@@ -55,7 +55,6 @@ function Index() {
   const navigate = useNavigate();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [fontTheme, setFontTheme] = useState("kufi");
-  const [fontMenuOpen, setFontMenuOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [profile, setProfile] = useState({ display_name: "سلطان العفري", job_title: "وكيل الشؤون التعليمية" });
   const [message, setMessage] = useState("");
@@ -84,7 +83,6 @@ function Index() {
     localStorage.setItem("sultan-font-theme", id);
     if (id === "kufi") delete document.documentElement.dataset.fontTheme;
     else document.documentElement.dataset.fontTheme = id;
-    setFontMenuOpen(false);
   }
 
 
