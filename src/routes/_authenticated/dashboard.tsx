@@ -228,12 +228,8 @@ function Index() {
             <div className="relative grid gap-8 p-7 sm:p-10 lg:grid-cols-[1fr_auto] lg:items-end">
               <div>
                 <img src={sultanLogo.url} alt="منصة السلطان الذكية" className="mb-7 h-auto w-32 rounded-xl bg-white p-2 shadow-[0_14px_30px_-16px_oklch(0.08_0.04_264/0.5)] ring-1 ring-white/40 sm:w-36 lg:hidden" />
-                <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-gold/30 px-3 py-1 text-[11px] font-medium text-gold">
-                  <span className="h-1 w-1 rotate-45 bg-gold" /> مركز القيادة التعليمية
-                </div>
-                <h1 className="font-display text-3xl leading-[1.5] sm:text-4xl lg:text-5xl">
+                <h1 className="font-display text-2xl leading-[1.5] sm:text-3xl lg:text-4xl">
                   مرحبًا، {profile.display_name.split(" ")[0]}
-                  <span className="mt-1 block text-gold">نصنع أثرًا يرتقي بالمستقبل</span>
                 </h1>
                 <p className="mt-4 max-w-xl text-sm leading-7 text-rail-muted">منظومة موحّدة تجمع أدوات القيادة والتنظيم والجودة في تجربة رقمية متقدمة.</p>
               </div>
