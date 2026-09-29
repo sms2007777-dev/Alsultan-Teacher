@@ -1,7 +1,9 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowRight, Plus, Search, Sparkles, Trash2, X } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { analyzeLateness, type LatenessInsights } from "@/lib/lateness-insights.functions";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated/discipline_/attendance")({
@@ -44,7 +46,7 @@ type Teacher = { id: string; full_name: string; specialization: string };
 type Late = { id: string; teacher_id: string; late_date: string; kind: Kind; minutes: number; excused: boolean; note: string };
 
 function AttendancePage() {
-  const [tab, setTab] = useState<"absence" | "late" | "reports">("absence");
+  const [tab, setTab] = useState<"absence" | "late" | "reports" | "insights">("absence");
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   useEffect(() => {
     supabase.from("teachers").select("id, full_name, specialization").order("full_name").then(({ data }) => setTeachers(data ?? []));
@@ -63,11 +65,11 @@ function AttendancePage() {
       <main className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8">
         <h1 className="ds-rise font-display text-3xl sm:text-4xl">سجل الدوام</h1>
         <div className="mt-6 flex w-fit max-w-full overflow-x-auto rounded-xl border border-border bg-card p-1">
-          {([["absence", "الغياب"], ["late", "التأخر"], ["reports", "التقارير"]] as const).map(([k, l]) => (
+          {([["absence", "الغياب"], ["late", "التأخر"], ["reports", "التقارير"], ["insights", "التحليل الذكي"]] as const).map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-6 py-2 text-sm font-medium transition ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>
           ))}
         </div>
-        <div className="mt-6">{tab === "absence" ? <Absence teachers={teachers} /> : tab === "late" ? <Lateness teachers={teachers} /> : <Reports teachers={teachers} />}</div>
+        <div className="mt-6">{tab === "absence" ? <Absence teachers={teachers} /> : tab === "late" ? <Lateness teachers={teachers} /> : tab === "reports" ? <Reports teachers={teachers} /> : <Insights goToLate={() => setTab("late")} />}</div>
       </main>
     </div>
   );
@@ -405,6 +407,100 @@ function Reports({ teachers }: { teachers: Teacher[] }) {
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+
+const SEV = {
+  high: { label: "متابعة عاجلة", cls: "border-destructive/40 bg-destructive/5 text-destructive" },
+  medium: { label: "تستحق المتابعة", cls: "border-gold/50 bg-gold/10 text-foreground" },
+  low: { label: "للعلم", cls: "border-border bg-muted/40 text-muted-foreground" },
+} as const;
+
+function Insights({ goToLate }: { goToLate: () => void }) {
+  const run = useServerFn(analyzeLateness);
+  const [from, setFrom] = useState(today().slice(0, 8) + "01");
+  const [to, setTo] = useState(today());
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [res, setRes] = useState<LatenessInsights | null>(null);
+
+  async function analyze() {
+    setBusy(true); setErr(""); setRes(null);
+    try {
+      setRes(await run({ data: { from: from || undefined, to: to || undefined } }));
+    } catch (e: any) {
+      setErr(e?.message || "تعذّر إجراء التحليل الآن");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="ds-rise space-y-6">
+      <div className="rounded-xl border border-border bg-card p-5">
+        <div className="flex items-start gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-gold/15 text-gold"><Sparkles className="h-5 w-5" /></span>
+          <div className="min-w-0">
+            <h2 className="font-display text-lg">تحليل أنماط التأخر بالذكاء الاصطناعي</h2>
+            <p className="mt-1 text-xs leading-6 text-muted-foreground">
+              يقرأ سجلات التأخر التي أدخلتها في الفترة المحددة، ويلخّص الأنماط المتكررة ويبرز الحالات التي تستحق المتابعة. تُرسل السجلات بدون أسماء المعلمين.
+              لإضافة سجل جديد استخدم تبويب <button onClick={goToLate} className="text-primary underline underline-offset-2">التأخر</button>.
+            </p>
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap items-end gap-3">
+          <label className="text-xs text-muted-foreground">من<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={`${inputCls} mt-1 w-44`} />{from && <Hj d={from} />}</label>
+          <label className="text-xs text-muted-foreground">إلى<input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={`${inputCls} mt-1 w-44`} />{to && <Hj d={to} />}</label>
+          <button onClick={analyze} disabled={busy} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-6 text-sm font-medium text-primary-foreground shadow transition hover:opacity-90 disabled:opacity-60">
+            <Sparkles className="h-4 w-4" />{busy ? "جارٍ التحليل…" : "حلّل السجلات"}
+          </button>
+        </div>
+      </div>
+
+      {err && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{err}</p>}
+      {busy && <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">يجري تحليل السجلات، قد يستغرق ذلك عدة ثوانٍ…</p>}
+
+      {res && (
+        <div className="space-y-6">
+          <div className="rounded-xl border border-primary/20 bg-primary/5 p-5">
+            <div className="text-xs text-muted-foreground">الملخص · بناءً على {ar(res.recordCount)} سجل</div>
+            <p className="mt-2 text-sm leading-7">{res.summary}</p>
+          </div>
+
+          {res.patterns.length > 0 && (
+            <div>
+              <h3 className="mb-3 font-display text-base">الأنماط المتكررة</h3>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {res.patterns.map((p, i) => (
+                  <div key={i} className="rounded-xl border border-border bg-card p-4">
+                    <div className="text-sm font-medium"><span className="ml-2 text-gold">{ar(i + 1)}</span>{p.title}</div>
+                    <p className="mt-1.5 text-xs leading-6 text-muted-foreground">{p.detail}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div>
+            <h3 className="mb-3 font-display text-base">حالات تستحق المتابعة</h3>
+            {res.followUp.length === 0 && <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">لا توجد حالات تستدعي المتابعة في هذه الفترة</p>}
+            <div className="space-y-3">
+              {res.followUp.map((f, i) => (
+                <div key={i} className={`flex flex-wrap items-start gap-3 rounded-xl border p-4 ${SEV[f.severity].cls}`}>
+                  <span className="rounded-full border border-current px-3 py-1 text-[11px] font-medium">{SEV[f.severity].label}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-medium text-foreground">{f.name}</div>
+                    <p className="mt-1 text-xs leading-6 text-muted-foreground">{f.reason}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <p className="text-[11px] text-muted-foreground">التحليل مساعد آلي مبني على السجلات المدخلة فقط؛ راجع الحالات قبل اتخاذ أي إجراء.</p>
         </div>
       )}
     </section>
