@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Crown, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
@@ -19,6 +20,7 @@ export const Route = createFileRoute("/")({
 
 function Login() {
   const navigate = useNavigate();
+  const prepareAdminAccount = useServerFn(ensureAdminAccount);
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -32,7 +34,7 @@ function Login() {
     const password = String(form.get("password") ?? "");
     if (!/^\S+@\S+\.\S+$/.test(email) || password.length < 6 || password.length > 128) { setError("تحقق من البريد الإلكتروني وكلمة المرور."); setLoading(false); return; }
     try {
-      await ensureAdminAccount();
+      await prepareAdminAccount();
       const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
       if (signInError) { setError("بيانات الدخول غير صحيحة."); return; }
       const { data: userData } = await supabase.auth.getUser();
