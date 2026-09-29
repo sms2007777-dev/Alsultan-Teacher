@@ -528,11 +528,23 @@ function CommitteeDrawer({ c, profile, members, tasks, meetings, reload, onClose
 
           {tab === "tasks" && (
             <>
-              <div className="flex gap-2">
-                <input value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addTask(taskTitle)} placeholder="مهمة جديدة" className={`${inputCls} flex-1`} />
-                <button onClick={() => addTask(taskTitle)} className="h-11 rounded-lg bg-primary px-4 text-sm text-primary-foreground"><Plus className="h-4 w-4" /></button>
+              <div className="space-y-2 rounded-xl border-2 border-dashed border-gold/60 bg-gold/5 p-3">
+                <p className="text-xs font-medium text-foreground">إضافة مهمة جديدة (غير موجودة في القائمة المقترحة)</p>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <input value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addTask(taskTitle)} placeholder="اكتب نص المهمة ثم اضغط إضافة" className={`${inputCls} flex-1`} />
+                  <button onClick={() => addTask(taskTitle)} disabled={!taskTitle.trim()} className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm text-primary-foreground transition disabled:opacity-50"><Plus className="h-4 w-4" />إضافة مهمة جديدة</button>
+                </div>
               </div>
-              {c.tasks.some((t) => !tasks.find((x) => x.title === t)) && <button onClick={addSuggested} className="inline-flex items-center gap-2 rounded-lg bg-gold/10 px-3 py-2 text-xs"><Sparkles className="h-3.5 w-3.5 text-gold" />إضافة المهام المقترحة من الدليل التنظيمي</button>}
+              {c.tasks.some((t) => !tasks.find((x) => x.title === t)) && (
+                <div className="space-y-2">
+                  <button onClick={addSuggested} className="inline-flex items-center gap-2 rounded-lg bg-gold/10 px-3 py-2 text-xs"><Sparkles className="h-3.5 w-3.5 text-gold" />إضافة كل المهام المقترحة من الدليل التنظيمي</button>
+                  <div className="flex flex-wrap gap-2">
+                    {c.tasks.filter((t) => !tasks.find((x) => x.title === t)).map((t) => (
+                      <button key={t} onClick={() => addTask(t)} className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1 text-xs transition hover:border-primary"><Plus className="h-3 w-3" />{t}</button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <ul className="space-y-2">
                 {tasks.map((t) => (
                   <li key={t.id} className="flex items-center gap-3 rounded-xl border border-border p-3">
