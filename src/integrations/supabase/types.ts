@@ -139,6 +139,7 @@ export type Database = {
       committee_meetings: {
         Row: {
           agenda: string
+          attendees: Json
           committee_code: string
           created_at: string
           decisions: string
@@ -148,6 +149,7 @@ export type Database = {
         }
         Insert: {
           agenda?: string
+          attendees?: Json
           committee_code: string
           created_at?: string
           decisions?: string
@@ -157,6 +159,7 @@ export type Database = {
         }
         Update: {
           agenda?: string
+          attendees?: Json
           committee_code?: string
           created_at?: string
           decisions?: string

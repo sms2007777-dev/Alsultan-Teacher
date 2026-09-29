@@ -1,0 +1,1 @@
+ALTER TABLE public.committee_meetings ADD COLUMN IF NOT EXISTS attendees jsonb NOT NULL DEFAULT '[]'::jsonb;

@@ -85,6 +85,13 @@
       "when": 1790706425802,
       "tag": "0011_lov_database_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1790707863832,
+      "tag": "0012_meeting_attendees",
+      "breakpoints": true
     }
   ]
 }
