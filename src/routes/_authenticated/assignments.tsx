@@ -238,6 +238,10 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
         <button onClick={() => openNew(cat)} className="mr-auto inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground shadow transition hover:-translate-y-0.5"><Plus className="h-4 w-4" />قرار تكليف جديد</button>
       </div>
 
+      <button onClick={() => openNew(cat)} aria-label="إضافة قرار تكليف" className="fixed bottom-6 left-6 z-40 inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl ring-4 ring-primary/15 transition hover:scale-110 active:scale-95">
+        <Plus className="h-6 w-6" />
+      </button>
+
       {list.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border p-10 text-center">
           <FileSignature className="mx-auto h-10 w-10 text-gold" />
