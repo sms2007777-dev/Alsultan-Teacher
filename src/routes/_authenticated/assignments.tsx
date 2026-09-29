@@ -1,7 +1,7 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, Building2, CalendarDays, Check, CheckCircle2, FileSignature, Gavel, HandCoins, HeartHandshake, ListChecks, Plus, Printer, Search, ShieldCheck, Sparkles, Trash2, TrendingUp, Users, X } from "lucide-react";
+import { ArrowRight, Building2, CalendarDays, Check, CheckCircle2, FileSignature, Gavel, HandCoins, HeartHandshake, ListChecks, Pencil, Plus, Printer, Search, ShieldCheck, Sparkles, Trash2, TrendingUp, Users, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconCommittees } from "@/components/sultan-icons";
 import moeLogo from "@/assets/moe-official-logo.png";
@@ -238,6 +238,10 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
         <button onClick={() => openNew(cat)} className="mr-auto inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground shadow transition hover:-translate-y-0.5"><Plus className="h-4 w-4" />قرار تكليف جديد</button>
       </div>
 
+      <button onClick={() => openNew(cat)} aria-label="إضافة قرار تكليف" className="fixed bottom-6 left-6 z-40 inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl ring-4 ring-primary/15 transition hover:scale-110 active:scale-95">
+        <Plus className="h-6 w-6" />
+      </button>
+
       {list.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border p-10 text-center">
           <FileSignature className="mx-auto h-10 w-10 text-gold" />
@@ -431,6 +435,8 @@ function CommitteeDrawer({ c, profile, members, tasks, meetings, reload, onClose
   const [name, setName] = useState("");
   const [role, setRole] = useState<Role>("member");
   const [taskTitle, setTaskTitle] = useState("");
+  const [editTask, setEditTask] = useState<{ id: string; title: string } | null>(null);
+  async function saveTaskEdit() { if (editTask && editTask.title.trim()) { await supabase.from("committee_tasks").update({ title: editTask.title.trim() }).eq("id", editTask.id); } setEditTask(null); reload(); }
   const [meet, setMeet] = useState<Omit<Meeting, "id" | "committee_code"> | null>(null);
   const I = c.icon;
   const sorted = [...members].sort((a, b) => ["chair", "rapporteur", "member"].indexOf(a.member_role) - ["chair", "rapporteur", "member"].indexOf(b.member_role));
@@ -531,8 +537,17 @@ function CommitteeDrawer({ c, profile, members, tasks, meetings, reload, onClose
                 {tasks.map((t) => (
                   <li key={t.id} className="flex items-center gap-3 rounded-xl border border-border p-3">
                     <button onClick={async () => { await supabase.from("committee_tasks").update({ done: !t.done }).eq("id", t.id); reload(); }} className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border transition ${t.done ? "border-primary bg-primary text-primary-foreground" : "border-border"}`} aria-label="إنجاز">{t.done && <Check className="h-4 w-4" />}</button>
-                    <span className={`flex-1 text-sm ${t.done ? "text-muted-foreground line-through" : ""}`}>{t.title}</span>
-                    <button onClick={async () => { await supabase.from("committee_tasks").delete().eq("id", t.id); reload(); }} aria-label="حذف" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
+                    {editTask?.id === t.id ? (
+                      <input autoFocus value={editTask.title} onChange={(e) => setEditTask({ id: t.id, title: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") saveTaskEdit(); if (e.key === "Escape") setEditTask(null); }} className={`${inputCls} h-8 flex-1 text-sm`} />
+                    ) : (
+                      <span className={`flex-1 text-sm ${t.done ? "text-muted-foreground line-through" : ""}`}>{t.title}</span>
+                    )}
+                    {editTask?.id === t.id ? (
+                      <button onClick={saveTaskEdit} aria-label="حفظ التعديل" className="text-primary hover:opacity-80"><Check className="h-4 w-4" /></button>
+                    ) : (
+                      <button onClick={() => setEditTask({ id: t.id, title: t.title })} aria-label="تعديل" className="text-muted-foreground hover:text-primary"><Pencil className="h-4 w-4" /></button>
+                    )}
+                    <button onClick={async () => { await supabase.from("committee_tasks").delete().eq("id", t.id); if (editTask?.id === t.id) setEditTask(null); reload(); }} aria-label="حذف" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
                   </li>
                 ))}
               </ul>
