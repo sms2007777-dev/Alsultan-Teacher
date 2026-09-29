@@ -190,10 +190,10 @@ function Index() {
               <div className="whitespace-nowrap text-sm text-muted-foreground"><span className="hidden sm:inline">الرئيسية <span className="mx-1.5 text-gold">/</span></span> <span className="font-medium text-foreground">مساحة العمل</span></div>
             </div>
             <div className="flex items-center gap-2">
-            <div className="hidden items-center rounded-lg border border-border bg-card sm:flex">
-              <button onClick={() => changeZoom(-0.05)} className="grid h-10 w-9 place-items-center rounded-md text-muted-foreground transition-colors duration-200 hover:text-primary" aria-label="تصغير حجم النص" title="تصغير النص"><ZoomOut className="h-4 w-4" /></button>
-              <button onClick={() => changeZoom(1 - zoom)} className="min-w-10 text-center text-[11px] font-medium text-muted-foreground transition-colors duration-200 hover:text-primary" aria-label="إرجاع حجم النص الافتراضي" title="إرجاع الحجم الافتراضي">{arabicDigits(Math.round(zoom * 100))}٪</button>
-              <button onClick={() => changeZoom(0.05)} className="grid h-10 w-9 place-items-center rounded-md text-muted-foreground transition-colors duration-200 hover:text-primary" aria-label="تكبير حجم النص" title="تكبير النص"><ZoomIn className="h-4 w-4" /></button>
+            <div className="flex h-10 items-center rounded-lg border border-border bg-card" aria-label="التحكم في حجم النص">
+              <Button type="button" variant="ghost" size="icon" onClick={() => changeZoom(-0.05)} className="h-9 w-8 rounded-md sm:w-9" aria-label="تصغير حجم النص" title="تصغير النص"><ZoomOut className="h-4 w-4" /></Button>
+              <Button type="button" variant="ghost" onClick={() => changeZoom(1 - zoom)} className="h-9 min-w-9 rounded-md px-1 text-[10px] font-medium text-muted-foreground sm:min-w-10 sm:text-[11px]" aria-label="إرجاع حجم النص الافتراضي" title="إرجاع الحجم الافتراضي">{arabicDigits(Math.round(zoom * 100))}٪</Button>
+              <Button type="button" variant="ghost" size="icon" onClick={() => changeZoom(0.05)} className="h-9 w-8 rounded-md sm:w-9" aria-label="تكبير حجم النص" title="تكبير النص"><ZoomIn className="h-4 w-4" /></Button>
             </div>
             <button onClick={() => setSettingsOpen(true)} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition-all duration-300 hover:rotate-45 hover:border-gold hover:text-gold" aria-label="الإعدادات" title="الإعدادات"><Settings2 className="h-5 w-5" /></button>
             <div className="hidden items-center gap-2 whitespace-nowrap rounded-full sm:flex border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground">
