@@ -19,27 +19,33 @@ export type Database = {
           active_season: string
           id: number
           summer_end: string
+          summer_from: string | null
           summer_start: string
           updated_at: string
           winter_end: string
+          winter_from: string | null
           winter_start: string
         }
         Insert: {
           active_season?: string
           id?: number
           summer_end?: string
+          summer_from?: string | null
           summer_start?: string
           updated_at?: string
           winter_end?: string
+          winter_from?: string | null
           winter_start?: string
         }
         Update: {
           active_season?: string
           id?: number
           summer_end?: string
+          summer_from?: string | null
           summer_start?: string
           updated_at?: string
           winter_end?: string
+          winter_from?: string | null
           winter_start?: string
         }
         Relationships: []

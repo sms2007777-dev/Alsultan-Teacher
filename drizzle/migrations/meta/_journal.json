@@ -64,6 +64,13 @@
       "when": 1790703508841,
       "tag": "0008_school_periods",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1790703587067,
+      "tag": "0009_season_dates",
+      "breakpoints": true
     }
   ]
 }
