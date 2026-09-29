@@ -185,7 +185,7 @@ function TeacherTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: S
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
+    <div className="grid gap-6 print:grid-cols-1 lg:grid-cols-[260px_1fr]">
       <aside className="no-print rounded-2xl border border-border bg-card p-3">
         <div className="mb-2 px-2 text-xs font-bold text-muted-foreground">المعلمون ({ar(teachers.length)})</div>
         <div className="max-h-[70vh] space-y-1 overflow-y-auto">
