@@ -2,6 +2,9 @@ export const DAYS = ["الأحد", "الإثنين", "الثلاثاء", "الأ
 export const PERIODS = [1, 2, 3, 4, 5, 6, 7] as const;
 export const ar = (n: number) => n.toLocaleString("ar-SA");
 
+/** يعرض الصف بدون كلمة «ابتدائي» لأنها واضحة وتأخذ مساحة. */
+export const shortGrade = (g: string) => g.replace(/الابتدائي|ابتدائي/g, "").replace(/\s+/g, " ").trim();
+
 export const normName = (s: string) =>
   s.replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
     .replace(/[^\u0600-\u06FFa-zA-Z ]/g, " ").replace(/\s+/g, " ").trim();

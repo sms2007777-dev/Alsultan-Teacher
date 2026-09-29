@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { IconSchedule } from "@/components/sultan-icons";
 import moeLogo from "@/assets/moe-official-logo.png";
 import { extractSchedule, type ExtractedSlot } from "@/lib/schedule-import.functions";
-import { DAYS, PERIODS, ar, matchTeacher, pdfToImages, schoolDay, toneFor } from "@/lib/schedule-utils";
+import { DAYS, PERIODS, ar, matchTeacher, pdfToImages, schoolDay, shortGrade, toneFor } from "@/lib/schedule-utils";
 
 export const Route = createFileRoute("/_authenticated/schedule")({
   head: () => ({
@@ -49,7 +49,7 @@ function SchedulePage() {
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
-      <style>{`@media print{.no-print{display:none!important}.print-only{display:block!important}body{background:#fff}@page{size:A4 landscape;margin:10mm}}`}</style>
+      <style>{`@media print{.no-print{display:none!important}.print-only{display:block!important}table{min-width:0!important}body{background:#fff}@page{size:A4 landscape;margin:10mm}}`}</style>
       <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-5 sm:px-8">
           <Link to="/dashboard" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold" aria-label="رجوع"><ArrowRight className="h-5 w-5" /></Link>
@@ -107,7 +107,7 @@ function WeekGrid({ slots, onCell, label }: { slots: Slot[]; onCell?: (day: numb
                         {s ? (
                           <>
                             <span className="line-clamp-1 text-[13px] font-bold">{s.subject || "حصة"}</span>
-                            <span className="mt-0.5 line-clamp-1 text-[11px] opacity-80">{label ? label(s) : `${s.grade}${s.section ? ` / ${s.section}` : ""}`}</span>
+                            <span className="mt-0.5 line-clamp-1 text-[11px] opacity-80">{label ? label(s) : `${shortGrade(s.grade)}${s.section ? ` / ${s.section}` : ""}`}</span>
                           </>
                         ) : <span className="text-xs">{onCell ? <span className="opacity-0 transition group-hover:opacity-100">+ إضافة</span> : "فراغ"}</span>}
                       </Tag>
@@ -130,6 +130,21 @@ function PrintHead({ title, sub }: { title: string; sub?: string }) {
       <img src={moeLogo} alt="وزارة التعليم" className="mx-auto h-14" />
       <h2 className="mt-1 text-lg font-bold">{title}</h2>
       {sub && <p className="text-xs">{sub}</p>}
+    </div>
+  );
+}
+
+/** سطر توقيع المعلم يظهر عند الطباعة فقط. */
+function PrintSign({ teacher }: { teacher?: string }) {
+  return (
+    <div className="print-only mt-6 hidden">
+      <div className="flex items-end justify-between text-sm">
+        <div>
+          <div className="font-bold">توقيع المعلم{teacher ? `: ${teacher}` : ""}</div>
+          <div className="mt-12 w-56 border-t border-dashed border-foreground/60" />
+        </div>
+        <div className="text-muted-foreground">التاريخ: &nbsp;&nbsp;/&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;14هـ</div>
+      </div>
     </div>
   );
 }
@@ -170,7 +185,7 @@ function TeacherTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: S
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
+    <div className="grid gap-6 print:grid-cols-1 lg:grid-cols-[260px_1fr]">
       <aside className="no-print rounded-2xl border border-border bg-card p-3">
         <div className="mb-2 px-2 text-xs font-bold text-muted-foreground">المعلمون ({ar(teachers.length)})</div>
         <div className="max-h-[70vh] space-y-1 overflow-y-auto">
@@ -199,6 +214,7 @@ function TeacherTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: S
           </div>
         </div>
         <WeekGrid slots={mine} onCell={(d, p) => setEdit(mine.find((s) => s.day === d && s.period === p) ?? { teacher_id: tid, day: d, period: p, subject: classes[0]?.subject ?? "", grade: classes[0]?.grade ?? "", section: classes[0]?.section ?? "" })} />
+        <PrintSign teacher={teacher?.full_name ?? ""} />
         <p className="no-print mt-3 text-xs text-muted-foreground">اضغط على أي خانة لإضافة حصة أو تعديلها يدويًا.</p>
       </section>
 
@@ -222,7 +238,7 @@ function SlotEditor({ slot, classes, exists, onClose, onSave, onDelete }: { slot
             <div className="mb-1.5 text-xs font-bold text-primary">اختيار سريع من إسناد المعلم</div>
             <div className="flex flex-wrap gap-1.5">
               {classes.map((c, i) => (
-                <button key={i} onClick={() => setS({ ...s, ...c })} className="rounded-full border border-gold/40 px-3 py-1 text-xs hover:bg-gold/10">{c.subject} · {c.grade} / {c.section}</button>
+                <button key={i} onClick={() => setS({ ...s, ...c })} className="rounded-full border border-gold/40 px-3 py-1 text-xs hover:bg-gold/10">{c.subject} · {shortGrade(c.grade)} / {c.section}</button>
               ))}
             </div>
           </div>
@@ -455,7 +471,7 @@ function SubsTab({ teachers, slots }: { teachers: Teacher[]; slots: Slot[] }) {
                     <tr key={`${n.teacher_id}-${n.period}`} className="border-t border-border">
                       <td className="p-3"><span className="inline-grid h-8 w-8 place-items-center rounded-full border border-gold/50 font-display text-gold">{ar(n.period)}</span></td>
                       <td className="p-3">{name(n.teacher_id)}</td>
-                      <td className="p-3">{n.grade}{n.section ? ` / ${n.section}` : ""}</td>
+                      <td className="p-3">{shortGrade(n.grade)}{n.section ? ` / ${n.section}` : ""}</td>
                       <td className="p-3">{n.subject}</td>
                       <td className="p-3">
                         <select value={cur?.substitute_teacher_id ?? ""} onChange={(e) => setSub(n, e.target.value)} className={`no-print ${inputCls} ${cur?.substitute_teacher_id ? "" : "border-destructive/50"}`}>
@@ -503,10 +519,11 @@ function TeacherSelfView({ teachers, slots }: { teachers: Teacher[]; slots: Slot
       <PrintHead title={`جدول المعلم: ${me.full_name}`} />
       <div className="no-print flex items-center justify-between"><h2 className="font-display text-2xl">جدولي الأسبوعي</h2><button onClick={() => window.print()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary"><Printer className="h-4 w-4" />طباعة</button></div>
       <WeekGrid slots={slots.filter((s) => s.teacher_id === me.id)} />
+      <PrintSign teacher={me.full_name} />
       <div className="no-print rounded-2xl border border-border bg-card p-4">
         <h3 className="mb-2 font-display text-lg">حصص الانتظار القادمة</h3>
         {!mySubs.length ? <p className="text-sm text-muted-foreground">لا توجد حصص انتظار مسندة إليك.</p> : (
-          <ul className="space-y-1 text-sm">{mySubs.map((s, i) => <li key={i} className="flex justify-between border-b border-border py-1.5"><span>{hijri(s.sub_date)} · الحصة {ar(s.period)}</span><span>{s.subject} — {s.grade} / {s.section}</span></li>)}</ul>
+          <ul className="space-y-1 text-sm">{mySubs.map((s, i) => <li key={i} className="flex justify-between border-b border-border py-1.5"><span>{hijri(s.sub_date)} · الحصة {ar(s.period)}</span><span>{s.subject} — {shortGrade(s.grade)} / {s.section}</span></li>)}</ul>
         )}
       </div>
     </div>
