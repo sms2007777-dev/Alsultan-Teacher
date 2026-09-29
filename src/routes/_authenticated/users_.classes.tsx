@@ -44,7 +44,7 @@ type Form = Omit<Row, "id"> & { id?: string };
 function ClassesPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [teachers, setTeachers] = useState<{ id: string; full_name: string }[]>([]);
-  const [year, setYear] = useState("1447هـ");
+  const [year, setYear] = useState("1448هـ");
   const [q, setQ] = useState("");
   const [form, setForm] = useState<Form | null>(null);
   const [msg, setMsg] = useState("");
