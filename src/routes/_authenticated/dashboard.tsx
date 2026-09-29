@@ -203,7 +203,7 @@ function Index() {
           <div className="flex h-16 items-center justify-between px-5 sm:px-8 lg:px-10">
             <div className="flex items-center gap-3">
               <button onClick={() => setNavOpen(true)} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary lg:hidden" aria-label="القائمة"><Menu className="h-5 w-5" /></button>
-              <div className="whitespace-nowrap text-sm text-muted-foreground"><span className="hidden sm:inline">الرئيسية <span className="mx-1.5 text-gold">/</span></span> <span className="font-medium text-foreground">مساحة العمل</span></div>
+              <div className="whitespace-nowrap text-sm text-muted-foreground font-medium text-foreground">الرئيسية</div>
             </div>
             <div className="flex items-center gap-2">
             <button onClick={() => setSettingsOpen(true)} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition-all duration-300 hover:-translate-y-0.5 hover:border-gold hover:text-gold hover:shadow-[0_8px_20px_-8px] hover:shadow-gold/40" aria-label="الإعدادات" title="الإعدادات"><UserCog className="h-5 w-5" /></button>
