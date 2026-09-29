@@ -43,7 +43,7 @@ function DisciplinePage() {
             <div className="ds-glyph h-16 w-16"><ClipboardCheck className="h-9 w-9" /></div>
             <div>
               <h2 className="font-display text-xl">سجل الدوام</h2>
-              <p className="mt-1 text-xs text-muted-foreground">الغياب والتأخر</p>
+              <p className="mt-1 text-xs text-muted-foreground">الغياب والتأخر والتقارير</p>
             </div>
           </Link>
         </div>

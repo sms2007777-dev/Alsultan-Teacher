@@ -44,7 +44,7 @@ type Teacher = { id: string; full_name: string; specialization: string };
 type Late = { id: string; teacher_id: string; late_date: string; kind: Kind; minutes: number; excused: boolean; note: string };
 
 function AttendancePage() {
-  const [tab, setTab] = useState<"absence" | "late">("absence");
+  const [tab, setTab] = useState<"absence" | "late" | "reports">("absence");
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   useEffect(() => {
     supabase.from("teachers").select("id, full_name, specialization").order("full_name").then(({ data }) => setTeachers(data ?? []));
@@ -62,12 +62,12 @@ function AttendancePage() {
       </header>
       <main className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8">
         <h1 className="ds-rise font-display text-3xl sm:text-4xl">سجل الدوام</h1>
-        <div className="mt-6 inline-flex rounded-xl border border-border bg-card p-1">
-          {([["absence", "الغياب"], ["late", "التأخر"]] as const).map(([k, l]) => (
+        <div className="mt-6 flex w-fit max-w-full overflow-x-auto rounded-xl border border-border bg-card p-1">
+          {([["absence", "الغياب"], ["late", "التأخر"], ["reports", "التقارير"]] as const).map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-6 py-2 text-sm font-medium transition ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>
           ))}
         </div>
-        <div className="mt-6">{tab === "absence" ? <Absence teachers={teachers} /> : <Lateness teachers={teachers} />}</div>
+        <div className="mt-6">{tab === "absence" ? <Absence teachers={teachers} /> : tab === "late" ? <Lateness teachers={teachers} /> : <Reports teachers={teachers} />}</div>
       </main>
     </div>
   );
@@ -258,6 +258,132 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
             <button onClick={save} className="h-11 w-full rounded-lg bg-primary text-sm font-medium text-primary-foreground">حفظ</button>
           </div>
         </div>, document.body
+      )}
+    </section>
+  );
+}
+
+
+const weekday = (d: string) => { try { return new Intl.DateTimeFormat("ar-SA", { weekday: "long" }).format(new Date(d + "T12:00:00")); } catch { return ""; } };
+
+function Reports({ teachers }: { teachers: Teacher[] }) {
+  const [report, setReport] = useState<"absence" | "late">("absence");
+  const [teacherId, setTeacherId] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [absences, setAbsences] = useState<string[]>([]);
+  const [lates, setLates] = useState<Late[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!teacherId) { setAbsences([]); setLates([]); return; }
+    let live = true;
+    setLoading(true);
+    if (report === "absence") {
+      let q = supabase.from("teacher_absences").select("absence_date").eq("teacher_id", teacherId).order("absence_date", { ascending: false });
+      if (from) q = q.gte("absence_date", from);
+      if (to) q = q.lte("absence_date", to);
+      q.then(({ data }) => { if (live) { setAbsences((data ?? []).map((r) => r.absence_date)); setLoading(false); } });
+    } else {
+      let q = supabase.from("teacher_lateness").select("*").eq("teacher_id", teacherId).order("late_date", { ascending: false });
+      if (from) q = q.gte("late_date", from);
+      if (to) q = q.lte("late_date", to);
+      q.then(({ data }) => { if (live) { setLates((data ?? []) as Late[]); setLoading(false); } });
+    }
+    return () => { live = false; };
+  }, [report, teacherId, from, to]);
+
+  const teacher = teachers.find((t) => t.id === teacherId);
+  const unexcused = lates.filter((r) => !r.excused);
+  const unexcusedTotal = unexcused.reduce((a, r) => a + r.minutes, 0);
+  const excusedTotal = lates.filter((r) => r.excused).reduce((a, r) => a + r.minutes, 0);
+  const byKind = (Object.keys(KINDS) as Kind[]).map((k) => ({ k, m: unexcused.filter((r) => r.kind === k).reduce((a, r) => a + r.minutes, 0) })).filter((x) => x.m > 0);
+
+  return (
+    <section className="ds-rise space-y-6">
+      <div className="inline-flex rounded-xl border border-border bg-card p-1">
+        {([["absence", "تقرير الغياب"], ["late", "تقرير التأخر"]] as const).map(([k, l]) => (
+          <button key={k} onClick={() => setReport(k)} className={`rounded-lg px-5 py-2 text-sm font-medium transition ${report === k ? "bg-gold/20 text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-start gap-3">
+        <label className="min-w-56 flex-1 text-xs text-muted-foreground">المعلم
+          <select value={teacherId} onChange={(e) => setTeacherId(e.target.value)} className={`${inputCls} mt-1`}>
+            <option value="">اختر المعلم</option>
+            {teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}
+          </select>
+        </label>
+        <label className="text-xs text-muted-foreground">من (اختياري)<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={`${inputCls} mt-1 w-44`} />{from && <Hj d={from} />}</label>
+        <label className="text-xs text-muted-foreground">إلى (اختياري)<input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={`${inputCls} mt-1 w-44`} />{to && <Hj d={to} />}</label>
+      </div>
+
+      {!teacherId && <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">اختر المعلم لعرض التقرير</p>}
+
+      {teacherId && report === "absence" && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="font-display text-lg">غيابات {teacher?.full_name}</h2>
+            <span className="rounded-full bg-destructive/10 px-3 py-1.5 text-xs text-destructive">إجمالي أيام الغياب: {ar(absences.length)}</span>
+          </div>
+          <div className="overflow-hidden rounded-xl border border-border bg-card">
+            {loading && <p className="p-6 text-center text-sm text-muted-foreground">جارٍ التحميل…</p>}
+            {!loading && absences.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">لا توجد غيابات مسجلة لهذا المعلم</p>}
+            {absences.map((d, i) => (
+              <div key={d} className="flex items-center gap-3 border-b border-border px-4 py-3 last:border-0">
+                <span className="w-6 text-xs text-gold">{ar(i + 1)}</span>
+                <span className="w-20 text-sm font-medium">{weekday(d)}</span>
+                <span className="flex-1 text-sm">{d}<Hj d={d} /></span>
+                <span className="rounded-full bg-destructive px-3 py-1 text-xs text-destructive-foreground">غائب</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {teacherId && report === "late" && (
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5 sm:col-span-1">
+              <div className="text-xs text-muted-foreground">إجمالي التأخر بدون عذر</div>
+              <div className="mt-2 font-display text-3xl text-destructive">{fmtMin(unexcusedTotal)}</div>
+              <div className="mt-1 text-xs text-muted-foreground">{ar(Math.round((unexcusedTotal / 60) * 100) / 100)} ساعة · {ar(unexcusedTotal)} دقيقة</div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-5">
+              <div className="text-xs text-muted-foreground">تأخر بعذر (غير محتسب)</div>
+              <div className="mt-2 font-display text-2xl text-primary">{fmtMin(excusedTotal)}</div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-5">
+              <div className="text-xs text-muted-foreground">عدد المرات بدون عذر</div>
+              <div className="mt-2 font-display text-2xl">{ar(unexcused.length)}</div>
+            </div>
+          </div>
+
+          {byKind.length > 0 && (
+            <div className="flex flex-wrap gap-2 text-xs">
+              {byKind.map(({ k, m }) => <span key={k} className="rounded-full bg-muted px-3 py-1.5">{KINDS[k].label}: {fmtMin(m)}</span>)}
+            </div>
+          )}
+
+          <div className="overflow-x-auto rounded-xl border border-border bg-card">
+            <table className="w-full min-w-[560px] text-sm">
+              <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>
+                {["التاريخ", "النوع", "الدقائق", "العذر"].map((h) => <th key={h} className="px-4 py-3 text-right font-medium">{h}</th>)}
+              </tr></thead>
+              <tbody>
+                {!loading && lates.length === 0 && <tr><td colSpan={4} className="p-6 text-center text-muted-foreground">لا توجد سجلات تأخر لهذا المعلم</td></tr>}
+                {lates.map((r) => (
+                  <tr key={r.id} className="border-t border-border">
+                    <td className="px-4 py-3 text-xs">{r.late_date}<Hj d={r.late_date} /></td>
+                    <td className="px-4 py-3">{KINDS[r.kind].label}</td>
+                    <td className="px-4 py-3">{ar(r.minutes)}</td>
+                    <td className="px-4 py-3">{r.excused ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">بعذر</span> : <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs text-destructive">بدون عذر</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
     </section>
   );
