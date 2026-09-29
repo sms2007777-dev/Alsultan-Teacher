@@ -214,7 +214,7 @@ function TeacherTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: S
           </div>
         </div>
         <WeekGrid slots={mine} onCell={(d, p) => setEdit(mine.find((s) => s.day === d && s.period === p) ?? { teacher_id: tid, day: d, period: p, subject: classes[0]?.subject ?? "", grade: classes[0]?.grade ?? "", section: classes[0]?.section ?? "" })} />
-        <PrintSign teacher={teacher?.full_name} />
+        <PrintSign teacher={teacher?.full_name ?? ""} />
         <p className="no-print mt-3 text-xs text-muted-foreground">اضغط على أي خانة لإضافة حصة أو تعديلها يدويًا.</p>
       </section>
 
