@@ -331,7 +331,7 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
 }
 
 /* ---------------- اللجان ---------------- */
-function CommitteesTab({ profile, print }: { profile: Profile; names: { name: string; hint: string }[]; print: (n: ReactNode) => void }) {
+function CommitteesTab({ profile, names, print }: { profile: Profile; names: { name: string; hint: string }[]; print: (n: ReactNode) => void }) {
   const [members, setMembers] = useState<Member[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [meetings, setMeetings] = useState<Meeting[]>([]);
@@ -430,14 +430,15 @@ function CommitteesTab({ profile, print }: { profile: Profile; names: { name: st
             </div>
           </div>
         </div>, document.body)}
-      {c && createPortal(<CommitteeDrawer c={c} profile={profile} members={members.filter((m) => m.committee_code === c.code)} tasks={tasks.filter((t) => t.committee_code === c.code)} meetings={meetings.filter((m) => m.committee_code === c.code)} reload={reloadTab} onClose={() => setOpen(null)} print={print} />, document.body)}
+      {c && createPortal(<CommitteeDrawer c={c} profile={profile} names={names} members={members.filter((m) => m.committee_code === c.code)} tasks={tasks.filter((t) => t.committee_code === c.code)} meetings={meetings.filter((m) => m.committee_code === c.code)} reload={reloadTab} onClose={() => setOpen(null)} print={print} />, document.body)}
     </section>
   );
 }
 
-function CommitteeDrawer({ c, profile, members, tasks, meetings, reload, onClose, print }: { c: CommitteeMeta; profile: Profile; members: Member[]; tasks: Task[]; meetings: Meeting[]; reload: () => void; onClose: () => void; print: (n: ReactNode) => void }) {
+function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, onClose, print }: { c: CommitteeMeta; profile: Profile; names: { name: string; hint: string }[]; members: Member[]; tasks: Task[]; meetings: Meeting[]; reload: () => void; onClose: () => void; print: (n: ReactNode) => void }) {
   const [tab, setTab] = useState<"members" | "tasks" | "meetings">("members");
   const [name, setName] = useState("");
+  const [manualName, setManualName] = useState(false);
   const [role, setRole] = useState<Role>("member");
   const [taskTitle, setTaskTitle] = useState("");
   const [editTask, setEditTask] = useState<{ id: string; title: string } | null>(null);
@@ -446,12 +447,15 @@ function CommitteeDrawer({ c, profile, members, tasks, meetings, reload, onClose
   const [guest, setGuest] = useState("");
   const I = c.icon;
   const sorted = [...members].sort((a, b) => ["chair", "rapporteur", "member"].indexOf(a.member_role) - ["chair", "rapporteur", "member"].indexOf(b.member_role));
+  const people = [...names].sort((a, b) => a.name.localeCompare(b.name, "ar-SA", { sensitivity: "base" }));
 
   async function addMember() {
     if (!name.trim()) return;
+    if (members.some((m) => m.person_name.trim() === name.trim())) return alert("هذا المستخدم مضاف بالفعل إلى تشكيل اللجنة");
     if (role !== "member" && members.some((m) => m.member_role === role)) return alert(`يوجد ${ROLE[role]} بالفعل — احذفه أولًا أو غيّر الدور`);
-    await supabase.from("committee_members").insert({ committee_code: c.code, person_name: name.trim(), member_role: role });
-    setName(""); setRole("member"); reload();
+    const { error } = await supabase.from("committee_members").insert({ committee_code: c.code, person_name: name.trim(), member_role: role });
+    if (error) return alert("تعذّرت إضافة العضو: " + error.message);
+    setName(""); setRole("member"); setManualName(false); reload();
   }
   async function addTask(title: string) {
     if (!title.trim()) return;
@@ -531,10 +535,28 @@ function CommitteeDrawer({ c, profile, members, tasks, meetings, reload, onClose
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
           {tab === "members" && (
             <>
-              <div className="flex flex-wrap gap-2">
-                <input list="people" value={name} onChange={(e) => setName(e.target.value)} placeholder="اسم العضو" className={`${inputCls} min-w-[160px] flex-1`} onKeyDown={(e) => e.key === "Enter" && addMember()} />
-                <select value={role} onChange={(e) => setRole(e.target.value as Role)} className={`${inputCls} w-32`}>{(Object.keys(ROLE) as Role[]).map((r) => <option key={r} value={r}>{ROLE[r]}</option>)}</select>
-                <button onClick={addMember} className="h-11 rounded-lg bg-primary px-4 text-sm text-primary-foreground"><Plus className="h-4 w-4" /></button>
+              <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-3">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-xs font-medium">اختيار المكلَّف من جميع المستخدمين</p>
+                  <button type="button" onClick={() => { setManualName((value) => !value); setName(""); }} className="shrink-0 text-xs font-medium text-primary transition hover:text-gold">
+                    {manualName ? "العودة إلى قائمة المستخدمين" : "+ إدخال اسم يدويًا"}
+                  </button>
+                </div>
+                {manualName ? (
+                  <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="اكتب اسم العضو" className={inputCls} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); void addMember(); } }} />
+                ) : (
+                  <select value={name} onChange={(e) => setName(e.target.value)} className={inputCls} aria-label="اختر مستخدمًا من منسوبي المدرسة">
+                    <option value="">اختر من جميع المستخدمين ({ar(people.length)})</option>
+                    {people.map((person, index) => {
+                      const alreadyAdded = members.some((m) => m.person_name.trim() === person.name.trim());
+                      return <option key={`${person.name}-${person.hint}-${index}`} value={person.name} disabled={alreadyAdded}>{person.name} — {person.hint}{alreadyAdded ? " (مضاف)" : ""}</option>;
+                    })}
+                  </select>
+                )}
+                <div className="flex gap-2">
+                  <select value={role} onChange={(e) => setRole(e.target.value as Role)} className={`${inputCls} flex-1`}>{(Object.keys(ROLE) as Role[]).map((r) => <option key={r} value={r}>{ROLE[r]}</option>)}</select>
+                  <button onClick={addMember} disabled={!name.trim()} className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm text-primary-foreground transition disabled:cursor-not-allowed disabled:opacity-40"><Plus className="h-4 w-4" />إضافة</button>
+                </div>
               </div>
               {sorted.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">أضف رئيس اللجنة والمقرر والأعضاء</p> : (
                 <ul className="space-y-2">
