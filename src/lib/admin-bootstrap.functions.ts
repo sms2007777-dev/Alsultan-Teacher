@@ -1,0 +1,45 @@
+import { createServerFn } from "@tanstack/react-start";
+
+const ADMIN_EMAIL = "s.m.s.2007@gmail.com";
+
+export const ensureAdminAccount = createServerFn({ method: "POST" }).handler(async () => {
+  const initialPassword = process.env["ADMIN_INITIAL_PASSWORD"];
+  if (!initialPassword) throw new Error("تعذر تهيئة حساب المسؤول");
+
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: users, error: listError } = await supabaseAdmin.auth.admin.listUsers({
+    page: 1,
+    perPage: 1000,
+  });
+  if (listError) throw listError;
+
+  let admin = users.users.find((user) => user.email?.toLowerCase() === ADMIN_EMAIL);
+  if (!admin) {
+    const { data, error } = await supabaseAdmin.auth.admin.createUser({
+      email: ADMIN_EMAIL,
+      password: initialPassword,
+      email_confirm: true,
+      user_metadata: { display_name: "سلطان العفري" },
+    });
+    if (error) throw error;
+    admin = data.user;
+  }
+
+  const { error: profileError } = await supabaseAdmin.from("profiles").upsert(
+    {
+      user_id: admin.id,
+      display_name: "سلطان العفري",
+      job_title: "وكيل الشؤون التعليمية",
+    },
+    { onConflict: "user_id", ignoreDuplicates: true },
+  );
+  if (profileError) throw profileError;
+
+  const { error: roleError } = await supabaseAdmin.from("user_roles").upsert(
+    { user_id: admin.id, role: "admin" },
+    { onConflict: "user_id,role", ignoreDuplicates: true },
+  );
+  if (roleError) throw roleError;
+
+  return { ready: true };
+});

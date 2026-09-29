@@ -1,162 +1,53 @@
-import { createFileRoute } from "@tanstack/react-router";
-import {
-  ArrowUpLeft,
-  Award,
-  BookOpenCheck,
-  BriefcaseBusiness,
-  CalendarDays,
-  ChartNoAxesCombined,
-  CheckCircle2,
-  ClipboardCheck,
-  Crown,
-  GraduationCap,
-  LayoutGrid,
-  Menu,
-  School,
-  ShieldCheck,
-  Sparkles,
-  UserRoundCog,
-  UsersRound,
-} from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Crown, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { supabase } from "@/integrations/supabase/client";
+import { ensureAdminAccount } from "@/lib/admin-bootstrap.functions";
 
 export const Route = createFileRoute("/")({
-  head: () => ({
-    meta: [
-      { title: "الرئيسية | منصة السلطان الذكية" },
-      {
-        name: "description",
-        content: "الواجهة القيادية لوكيل الشؤون التعليمية في منصة السلطان الذكية.",
-      },
-      { property: "og:title", content: "منصة السلطان الذكية – وكيل الشؤون التعليمية" },
-      {
-        property: "og:description",
-        content: "تجربة قيادية متقدمة لتنظيم ومتابعة الشؤون التعليمية.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
-  component: Index,
+  head: () => ({ meta: [
+    { title: "تسجيل الدخول | منصة السلطان الذكية" },
+    { name: "description", content: "الدخول الآمن إلى منصة السلطان الذكية لإدارة الشؤون التعليمية." },
+    { property: "og:title", content: "تسجيل الدخول | منصة السلطان الذكية" },
+    { property: "og:description", content: "الدخول الآمن إلى منصة السلطان الذكية لإدارة الشؤون التعليمية." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
+  ] }), component: Login,
 });
 
-const sections = [
-  { title: "إدارة المستخدمين", description: "المستخدمون والصلاحيات", icon: UsersRound, tone: "azure" },
-  { title: "الانضباط المدرسي", description: "متابعة الحضور والانضباط", icon: ShieldCheck, tone: "emerald" },
-  { title: "التكليفات واللجان", description: "التكليف والمتابعة المؤسسية", icon: BriefcaseBusiness, tone: "violet" },
-  { title: "الجدول المدرسي", description: "تنظيم اليوم الدراسي", icon: CalendarDays, tone: "coral" },
-  { title: "منصة مدرستي", description: "تكامل الخدمات التعليمية", icon: School, tone: "sky" },
-  { title: "أعمال المعلم", description: "متابعة الممارسات التعليمية", icon: ClipboardCheck, tone: "amber" },
-  { title: "النمو المهني", description: "التطوير المستمر للكفاءات", icon: ChartNoAxesCombined, tone: "teal" },
-  { title: "الزيارات الصفية", description: "جودة الممارسات الصفية", icon: BookOpenCheck, tone: "indigo" },
-  { title: "التحفيز والتكريم", description: "تقدير الإنجاز والتميّز", icon: Award, tone: "gold" },
-  { title: "شواهد الأداء الوظيفي", description: "توثيق الأثر والإنجاز", icon: CheckCircle2, tone: "jade" },
-  { title: "متابعة الإداريين", description: "الفاعلية والأداء الإداري", icon: UserRoundCog, tone: "rose" },
-  { title: "الاختبارات والكنترول", description: "إدارة الاختبارات والنتائج", icon: GraduationCap, tone: "royal" },
-] as const;
+function Login() {
+  const navigate = useNavigate();
+  const prepareAdminAccount = useServerFn(ensureAdminAccount);
+  const [show, setShow] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-function Index() {
-  return (
-    <div className="min-h-screen overflow-hidden bg-background font-sans text-foreground">
-      <header className="relative z-20 border-b border-header-border bg-header text-header-foreground">
-        <div className="mx-auto flex h-20 max-w-[1440px] items-center justify-between px-5 sm:px-8 lg:px-12">
-          <div className="flex items-center gap-3.5">
-            <div className="brand-mark" aria-hidden="true">
-              <Crown className="h-5 w-5" strokeWidth={1.8} />
-            </div>
-            <div>
-              <div className="text-lg font-extrabold leading-none sm:text-xl">منصة السلطان</div>
-              <div className="mt-1.5 text-[10px] font-medium text-header-muted sm:text-xs">وكيل الشؤون التعليمية</div>
-            </div>
-          </div>
+  useEffect(() => { supabase.auth.getUser().then(({ data }) => { if (data.user) void navigate({ to: "/dashboard", replace: true }); }); }, [navigate]);
 
-          <div className="hidden items-center gap-5 sm:flex">
-            <div className="text-left">
-              <div className="text-sm font-bold">سلطان العفري</div>
-              <div className="mt-1 text-[11px] text-header-muted">القيادة التعليمية</div>
-            </div>
-            <div className="grid h-10 w-10 place-items-center rounded-full border border-header-border bg-header-raised text-sm font-extrabold text-gold">
-              سع
-            </div>
-          </div>
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setLoading(true); setError("");
+    const form = new FormData(event.currentTarget);
+    const email = String(form.get("email") ?? "").trim().toLowerCase();
+    const password = String(form.get("password") ?? "");
+    if (!/^\S+@\S+\.\S+$/.test(email) || password.length < 6 || password.length > 128) { setError("تحقق من البريد الإلكتروني وكلمة المرور."); setLoading(false); return; }
+    try {
+      await prepareAdminAccount();
+      const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+      if (signInError) { setError("بيانات الدخول غير صحيحة."); return; }
+      const { data: userData } = await supabase.auth.getUser();
+      if (!userData.user) { setError("تعذر التحقق من الحساب."); return; }
+      const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userData.user.id, _role: "admin" });
+      if (!isAdmin) { await supabase.auth.signOut(); setError("هذا الحساب غير مخول للدخول."); return; }
+      await navigate({ to: "/dashboard", replace: true });
+    } catch { setError("تعذر الاتصال بخدمة الدخول الآن. حاول مجددًا."); }
+    finally { setLoading(false); }
+  }
 
-          <div className="grid h-10 w-10 place-items-center rounded-md border border-header-border text-gold sm:hidden" aria-label="القائمة">
-            <Menu className="h-5 w-5" />
-          </div>
-        </div>
-      </header>
-
-      <main>
-        <section className="leadership-hero relative overflow-hidden bg-hero text-hero-foreground">
-          <div className="hero-grid absolute inset-0" aria-hidden="true" />
-          <div className="hero-sigil" aria-hidden="true">
-            <Crown />
-          </div>
-          <div className="relative mx-auto flex min-h-[360px] max-w-[1440px] flex-col justify-center px-5 py-14 sm:min-h-[410px] sm:px-8 lg:px-12">
-            <div className="mb-6 flex w-fit items-center gap-2 border border-gold/25 bg-hero-raised px-3 py-2 text-xs font-bold text-gold">
-              <Sparkles className="h-4 w-4" />
-              مركز القيادة التعليمية
-            </div>
-            <h1 className="max-w-4xl text-3xl font-black leading-[1.45] sm:text-5xl lg:text-[58px]">
-              نصنع أثرًا تعليميًا<br />
-              <span className="text-gold">يرتقي بالمستقبل</span>
-            </h1>
-            <p className="mt-5 max-w-2xl text-sm leading-7 text-hero-muted sm:text-base sm:leading-8">
-              منظومة موحّدة تجمع أدوات القيادة والتنظيم والجودة في تجربة رقمية متقدمة وواضحة.
-            </p>
-            <div className="mt-8 flex items-center gap-3 text-xs text-hero-muted">
-              <span className="h-px w-10 bg-gold" />
-              العام الدراسي ١٤٤٨ هـ
-            </div>
-          </div>
-        </section>
-
-        <section className="relative bg-canvas px-5 pb-20 pt-12 sm:px-8 sm:pt-16 lg:px-12">
-          <div className="mx-auto max-w-[1440px]">
-            <div className="mb-8 flex items-end justify-between gap-6 sm:mb-10">
-              <div>
-                <div className="mb-3 flex items-center gap-2 text-xs font-extrabold text-primary">
-                  <LayoutGrid className="h-4 w-4" />
-                  مساحة العمل
-                </div>
-                <h2 className="text-2xl font-black sm:text-3xl">إدارة الشؤون التعليمية</h2>
-                <p className="mt-2 text-sm text-muted-foreground">اختر المجال الذي تريد الوصول إليه</p>
-              </div>
-              <div className="hidden text-left sm:block">
-                <div className="text-3xl font-black text-primary">١٢</div>
-                <div className="mt-1 text-xs text-muted-foreground">مجالًا متكاملًا</div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {sections.map((section, index) => {
-                const Icon = section.icon;
-                return (
-                  <article key={section.title} className="section-card group" tabIndex={0}>
-                    <div className={`section-icon icon-${section.tone}`}>
-                      <Icon className="h-6 w-6" strokeWidth={1.8} />
-                    </div>
-                    <div className="mt-8">
-                      <h3 className="text-lg font-extrabold leading-7">{section.title}</h3>
-                      <p className="mt-2 text-xs leading-6 text-muted-foreground">{section.description}</p>
-                    </div>
-                    <div className="mt-7 flex items-end justify-between">
-                      <span className="text-[11px] font-bold text-card-number">{String(index + 1).padStart(2, "0")}</span>
-                      <ArrowUpLeft className="h-5 w-5 text-card-arrow transition-transform duration-300 group-hover:-translate-x-1 group-hover:-translate-y-1" />
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-      </main>
-
-      <footer className="border-t border-border bg-background px-5 py-6 sm:px-8 lg:px-12">
-        <div className="mx-auto flex max-w-[1440px] flex-col gap-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <span>منصة السلطان الذكية © ٢٠٢٦</span>
-          <span className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-status" /> منظومة القيادة التعليمية</span>
-        </div>
-      </footer>
-    </div>
-  );
+  return <main className="min-h-screen bg-hero text-hero-foreground"><div className="hero-grid fixed inset-0" aria-hidden="true" /><div className="relative grid min-h-screen lg:grid-cols-[1.1fr_0.9fr]">
+    <section className="hidden flex-col justify-between p-12 lg:flex xl:p-20"><div className="flex items-center gap-4"><div className="brand-mark"><Crown className="h-5 w-5" /></div><div><div className="text-xl font-extrabold">منصة السلطان</div><div className="mt-1 text-xs text-header-muted">وكيل الشؤون التعليمية</div></div></div><div className="max-w-2xl"><div className="mb-7 h-px w-16 bg-gold" /><h1 className="text-5xl font-black leading-[1.45] xl:text-6xl">قيادة تعليمية<br /><span className="text-gold">برؤية أكثر ذكاءً</span></h1><p className="mt-6 max-w-lg text-base leading-8 text-hero-muted">بوابتك الآمنة إلى منظومة متكاملة للتنظيم والجودة والتميّز.</p></div><p className="text-xs text-header-muted">منظومة القيادة التعليمية · ٢٠٢٦</p></section>
+    <section className="flex items-center justify-center bg-auth-surface px-5 py-10 text-foreground sm:px-10"><div className="w-full max-w-md"><div className="mb-10 flex items-center gap-3 lg:hidden"><div className="brand-mark"><Crown className="h-5 w-5" /></div><div className="text-xl font-extrabold text-hero-foreground">منصة السلطان</div></div><div className="mb-9"><div className="mb-3 text-xs font-extrabold text-primary">بوابة المسؤول</div><h2 className="text-3xl font-black">مرحبًا بعودتك</h2><p className="mt-3 text-sm text-muted-foreground">سجّل الدخول للوصول إلى لوحة القيادة التعليمية.</p></div><form onSubmit={submit} className="space-y-5"><div><label className="mb-2 block text-sm font-bold">البريد الإلكتروني</label><div className="relative"><Mail className="absolute right-3.5 top-3.5 h-5 w-5 text-muted-foreground" /><Input name="email" type="email" defaultValue="s.m.s.2007@gmail.com" required maxLength={255} dir="ltr" className="h-12 pr-11 text-left" autoComplete="email" /></div></div><div><div className="mb-2 flex items-center justify-between"><label className="text-sm font-bold">كلمة المرور</label><Link to="/forgot-password" className="text-xs font-bold text-primary hover:underline">نسيت كلمة المرور؟</Link></div><div className="relative"><LockKeyhole className="absolute right-3.5 top-3.5 h-5 w-5 text-muted-foreground" /><Input name="password" type={show ? "text" : "password"} required minLength={6} maxLength={128} className="h-12 px-11" autoComplete="current-password" /><Button type="button" variant="ghost" size="icon" className="absolute left-1.5 top-1.5" onClick={() => setShow(!show)} aria-label="إظهار كلمة المرور">{show ? <EyeOff /> : <Eye />}</Button></div></div>{error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">{error}</p>}<Button className="h-12 w-full text-base" disabled={loading}>{loading ? "جارٍ التحقق..." : "دخول المنصة"}</Button></form><div className="mt-8 flex items-center justify-center gap-2 text-xs text-muted-foreground"><LockKeyhole className="h-4 w-4" /> اتصال آمن ومشفّر</div></div></section>
+  </div></main>;
 }
