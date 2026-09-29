@@ -90,7 +90,7 @@ function ClassAssignmentsPage() {
                 ) : (
                   <button onClick={() => setEditing(true)} disabled={!rows.length} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary hover:border-gold disabled:opacity-50"><Pencil className="h-4 w-4" />تعديل الأعداد</button>
                 )}
-                <button onClick={() => window.print()} className="inline-flex h-10 items-center gap-2 rounded-lg bg-gold px-4 text-sm font-bold text-gold-foreground"><FileDown className="h-4 w-4" />تقرير PDF</button>
+                <button onClick={() => window.print()} className="inline-flex h-10 items-center gap-2 rounded-lg bg-gold px-4 text-sm font-bold text-primary-foreground"><FileDown className="h-4 w-4" />تقرير PDF</button>
               </div>
             </div>
             {msg && <p className="mb-3 text-sm text-destructive">{msg}</p>}
