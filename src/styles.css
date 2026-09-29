@@ -506,8 +506,9 @@ html[data-font-theme="cairo"] {
 .print-doc { display: none; }
 @media print {
   @page { size: A4; margin: 11mm 14mm; }
+  html, body, body.printing { background: #fff !important; }
   body.printing > *:not(.print-doc) { display: none !important; }
-  body.printing .print-doc { display: block !important; color: #000; background: #fff; font-size: 10.5pt; line-height: 1.55; max-height: 275mm; overflow: hidden; }
+  body.printing .print-doc { display: block !important; min-height: 275mm; color: #000; background: #fff; font-size: 10.5pt; line-height: 1.55; }
   .print-doc-header { position: relative; display: grid; grid-template-columns: 1fr 125px 1fr; align-items: start; min-height: 75px; border-bottom: 1.5px solid #000; padding-bottom: 6px; }
   .print-doc-logo { display: block; width: 105px; height: 72px; margin: 0 auto; object-fit: contain; }
   .print-doc-meta { font-size: 9pt; line-height: 1.5; }
