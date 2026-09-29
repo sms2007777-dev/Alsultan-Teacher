@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowUpLeft, LogOut, Menu, Settings2, X } from "lucide-react";
+import { ArrowUpLeft, Check, Eye, EyeOff, LogOut, Menu, Settings2, X } from "lucide-react";
 import {
   IconAdmins, IconAward, IconCommittees, IconCrown, IconDiscipline, IconEvidence, IconExams,
   IconGrowth, IconMadrasati, IconSchedule, IconTeacher, IconUsers, IconVisits,
@@ -54,6 +54,9 @@ function Index() {
   const [message, setMessage] = useState("");
   const [currentEmail, setCurrentEmail] = useState("");
   const [pendingEmail, setPendingEmail] = useState("");
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [newPasswordValue, setNewPasswordValue] = useState("");
 
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
@@ -240,7 +243,65 @@ function Index() {
           </div>
         </footer>
       </div>
-      {settingsOpen && <div className="fixed inset-0 z-50 grid place-items-center bg-overlay px-5" role="dialog" aria-modal="true"><section className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-2xl sm:p-8 ds-rise"><div className="mb-6 flex items-start justify-between"><div><h2 className="font-display text-2xl">إعدادات الحساب</h2><p className="mt-2 text-sm text-muted-foreground">الملف الشخصي والبريد الإلكتروني وكلمة المرور</p></div><Button variant="ghost" size="icon" onClick={() => setSettingsOpen(false)} aria-label="إغلاق"><X /></Button></div><form onSubmit={saveSettings} className="space-y-4"><div><label className="mb-2 block text-sm font-bold">الاسم</label><Input name="displayName" defaultValue={profile.display_name} minLength={2} maxLength={100} required className="h-11" /></div><div><label className="mb-2 block text-sm font-bold">المسمى الوظيفي</label><Input name="jobTitle" defaultValue={profile.job_title} minLength={2} maxLength={120} required className="h-11" /></div><div className="my-5 border-t border-border" /><div className="text-sm font-black">البريد الإلكتروني</div><p className="text-xs text-muted-foreground">الحالي: <span dir="ltr">{currentEmail}</span></p>{pendingEmail && <p className="rounded-md bg-muted p-2 text-xs text-muted-foreground">بانتظار تأكيد: <span dir="ltr">{pendingEmail}</span> — افتح الرابط المرسل للبريد الجديد لاعتماده.</p>}<Input name="newEmail" type="email" dir="ltr" placeholder="البريد الجديد (اختياري)" maxLength={255} className="h-11" autoComplete="email" /><div className="my-5 border-t border-border" /><div className="text-sm font-black">تغيير كلمة المرور</div><Input name="currentPassword" type="password" placeholder="كلمة المرور الحالية" minLength={6} maxLength={128} className="h-11" autoComplete="current-password" /><Input name="newPassword" type="password" placeholder="كلمة المرور الجديدة" minLength={10} maxLength={128} className="h-11" autoComplete="new-password" />{message && <p className="text-sm text-primary" role="status">{message}</p>}<div className="flex gap-3 pt-2"><Button className="flex-1">حفظ التغييرات</Button><Button type="button" variant="outline" onClick={() => setSettingsOpen(false)}>إلغاء</Button></div></form></section></div>}
+        {settingsOpen && (
+          <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-overlay px-5 py-8" role="dialog" aria-modal="true">
+            <section className="ds-rise w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-2xl sm:p-8">
+              <div className="mb-6 flex items-start justify-between">
+                <div>
+                  <h2 className="font-display text-2xl">إعدادات الحساب</h2>
+                  <p className="mt-2 text-sm text-muted-foreground">الملف الشخصي والبريد الإلكتروني وكلمة المرور</p>
+                </div>
+                <Button variant="ghost" size="icon" onClick={() => setSettingsOpen(false)} aria-label="إغلاق"><X /></Button>
+              </div>
+              <form onSubmit={saveSettings} className="space-y-4">
+                <div>
+                  <label className="mb-2 block text-sm font-bold">الاسم</label>
+                  <Input name="displayName" defaultValue={profile.display_name} minLength={2} maxLength={100} required className="h-11" />
+                </div>
+                <div>
+                  <label className="mb-2 block text-sm font-bold">المسمى الوظيفي</label>
+                  <Input name="jobTitle" defaultValue={profile.job_title} minLength={2} maxLength={120} required className="h-11" />
+                </div>
+                <div className="my-5 border-t border-border" />
+                <div className="text-sm font-black">البريد الإلكتروني</div>
+                <p className="text-xs text-muted-foreground">الحالي: <span dir="ltr">{currentEmail}</span></p>
+                {pendingEmail && <p className="rounded-md bg-muted p-2 text-xs text-muted-foreground">بانتظار تأكيد: <span dir="ltr">{pendingEmail}</span> — افتح الرابط المرسل للبريد الجديد لاعتماده.</p>}
+                <Input name="newEmail" type="email" dir="ltr" placeholder="البريد الجديد (اختياري)" maxLength={255} className="h-11" autoComplete="email" />
+                <div className="my-5 border-t border-border" />
+                <div className="text-sm font-black">تغيير كلمة المرور</div>
+                <div className="relative">
+                  <Input name="currentPassword" type={showCurrent ? "text" : "password"} placeholder="كلمة المرور الحالية" minLength={6} maxLength={128} className="h-11 pe-11" autoComplete="current-password" />
+                  <button type="button" onClick={() => setShowCurrent((v) => !v)} aria-label={showCurrent ? "إخفاء كلمة المرور الحالية" : "إظهار كلمة المرور الحالية"} aria-pressed={showCurrent} className="absolute inset-y-0 end-1 grid h-9 w-9 place-items-center rounded-md text-muted-foreground transition-colors duration-200 hover:bg-muted hover:text-primary">
+                    {showCurrent ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                <div className="relative">
+                  <Input name="newPassword" type={showNew ? "text" : "password"} placeholder="كلمة المرور الجديدة" minLength={10} maxLength={128} value={newPasswordValue} onChange={(e) => setNewPasswordValue(e.target.value)} className="h-11 pe-11" autoComplete="new-password" />
+                  <button type="button" onClick={() => setShowNew((v) => !v)} aria-label={showNew ? "إخفاء كلمة المرور الجديدة" : "إظهار كلمة المرور الجديدة"} aria-pressed={showNew} className="absolute inset-y-0 end-1 grid h-9 w-9 place-items-center rounded-md text-muted-foreground transition-colors duration-200 hover:bg-muted hover:text-primary">
+                    {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-x-4 gap-y-1.5 rounded-lg bg-muted/60 px-3 py-2.5" aria-live="polite">
+                  {[
+                    { met: newPasswordValue.length >= 10, label: "١٠ أحرف على الأقل" },
+                    { met: /[A-Za-z]/.test(newPasswordValue), label: "تتضمن حروفًا" },
+                    { met: /\d/.test(newPasswordValue), label: "تتضمن أرقامًا" },
+                  ].map((r) => (
+                    <span key={r.label} className={`flex items-center gap-1.5 text-[11px] transition-colors duration-300 ${r.met ? "text-status" : "text-muted-foreground"}`}>
+                      <Check className="h-3 w-3" strokeWidth={2.5} />
+                      {r.label}
+                    </span>
+                  ))}
+                </div>
+                {message && <p className="text-sm text-primary" role="status">{message}</p>}
+                <div className="flex gap-3 pt-2">
+                  <Button className="flex-1">حفظ التغييرات</Button>
+                  <Button type="button" variant="outline" onClick={() => setSettingsOpen(false)}>إلغاء</Button>
+                </div>
+              </form>
+            </section>
+          </div>
+        )}
     </div>
   );
 }
