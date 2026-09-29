@@ -537,8 +537,17 @@ function CommitteeDrawer({ c, profile, members, tasks, meetings, reload, onClose
                 {tasks.map((t) => (
                   <li key={t.id} className="flex items-center gap-3 rounded-xl border border-border p-3">
                     <button onClick={async () => { await supabase.from("committee_tasks").update({ done: !t.done }).eq("id", t.id); reload(); }} className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border transition ${t.done ? "border-primary bg-primary text-primary-foreground" : "border-border"}`} aria-label="إنجاز">{t.done && <Check className="h-4 w-4" />}</button>
-                    <span className={`flex-1 text-sm ${t.done ? "text-muted-foreground line-through" : ""}`}>{t.title}</span>
-                    <button onClick={async () => { await supabase.from("committee_tasks").delete().eq("id", t.id); reload(); }} aria-label="حذف" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
+                    {editTask?.id === t.id ? (
+                      <input autoFocus value={editTask.title} onChange={(e) => setEditTask({ id: t.id, title: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") saveTaskEdit(); if (e.key === "Escape") setEditTask(null); }} className={`${inputCls} h-8 flex-1 text-sm`} />
+                    ) : (
+                      <span className={`flex-1 text-sm ${t.done ? "text-muted-foreground line-through" : ""}`}>{t.title}</span>
+                    )}
+                    {editTask?.id === t.id ? (
+                      <button onClick={saveTaskEdit} aria-label="حفظ التعديل" className="text-primary hover:opacity-80"><Check className="h-4 w-4" /></button>
+                    ) : (
+                      <button onClick={() => setEditTask({ id: t.id, title: t.title })} aria-label="تعديل" className="text-muted-foreground hover:text-primary"><Pencil className="h-4 w-4" /></button>
+                    )}
+                    <button onClick={async () => { await supabase.from("committee_tasks").delete().eq("id", t.id); if (editTask?.id === t.id) setEditTask(null); reload(); }} aria-label="حذف" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
                   </li>
                 ))}
               </ul>
