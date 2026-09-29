@@ -130,6 +130,35 @@ export type Database = {
         }
         Relationships: []
       }
+      teacher_absences: {
+        Row: {
+          absence_date: string
+          created_at: string
+          id: string
+          teacher_id: string
+        }
+        Insert: {
+          absence_date: string
+          created_at?: string
+          id?: string
+          teacher_id: string
+        }
+        Update: {
+          absence_date?: string
+          created_at?: string
+          id?: string
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teacher_absences_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       teacher_assignments: {
         Row: {
           created_at: string
@@ -158,6 +187,47 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "teacher_assignments_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      teacher_lateness: {
+        Row: {
+          created_at: string
+          excused: boolean
+          id: string
+          kind: string
+          late_date: string
+          minutes: number
+          note: string
+          teacher_id: string
+        }
+        Insert: {
+          created_at?: string
+          excused?: boolean
+          id?: string
+          kind: string
+          late_date: string
+          minutes: number
+          note?: string
+          teacher_id: string
+        }
+        Update: {
+          created_at?: string
+          excused?: boolean
+          id?: string
+          kind?: string
+          late_date?: string
+          minutes?: number
+          note?: string
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teacher_lateness_teacher_id_fkey"
             columns: ["teacher_id"]
             isOneToOne: false
             referencedRelation: "teachers"
