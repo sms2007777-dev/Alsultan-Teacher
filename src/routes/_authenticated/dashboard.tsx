@@ -64,10 +64,14 @@ function Index() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profile, setProfile] = useState({ display_name: "سلطان العفري", job_title: "وكيل الشؤون التعليمية" });
   const [message, setMessage] = useState("");
+  const [currentEmail, setCurrentEmail] = useState("");
+  const [pendingEmail, setPendingEmail] = useState("");
 
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) return;
+      setCurrentEmail(data.user.email ?? "");
+      setPendingEmail(data.user.new_email ?? "");
       const { data: row } = await supabase.from("profiles").select("display_name, job_title").eq("user_id", data.user.id).maybeSingle();
       if (row) setProfile(row);
     });
@@ -90,12 +94,21 @@ function Index() {
     if (!data.user) return;
     const { error } = await supabase.from("profiles").update({ display_name: displayName, job_title: jobTitle }).eq("user_id", data.user.id);
     if (error) { setMessage("تعذر حفظ الملف الشخصي."); return; }
+    const newEmail = String(form.get("newEmail") ?? "").trim().toLowerCase();
+    let emailNote = "";
+    if (newEmail && newEmail !== data.user.email?.toLowerCase()) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail) || newEmail.length > 255) { setMessage("أدخل بريدًا إلكترونيًا صحيحًا."); return; }
+      const { error: emailError } = await supabase.auth.updateUser({ email: newEmail }, { emailRedirectTo: `${window.location.origin}/dashboard` });
+      if (emailError) { setMessage("تعذر طلب تغيير البريد. تأكد أنه غير مستخدم وحاول لاحقًا."); return; }
+      setPendingEmail(newEmail);
+      emailNote = ` أُرسل رابط تأكيد إلى ${newEmail}، ويبقى الدخول بالبريد الحالي حتى إتمام التحقق.`;
+    }
     if (newPassword) {
       if (!currentPassword || newPassword.length < 10 || !/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) { setMessage("أدخل كلمة المرور الحالية، واجعل الجديدة 10 أحرف على الأقل وتتضمن حروفًا وأرقامًا."); return; }
       const { error: passwordError } = await supabase.auth.updateUser({ password: newPassword, current_password: currentPassword });
       if (passwordError) { setMessage("كلمة المرور الحالية غير صحيحة أو الجديدة غير مقبولة."); return; }
     }
-    setProfile({ display_name: displayName, job_title: jobTitle }); setMessage("تم حفظ التغييرات بنجاح.");
+    setProfile({ display_name: displayName, job_title: jobTitle }); setMessage("تم حفظ التغييرات بنجاح." + emailNote);
   }
 
   return (
@@ -199,7 +212,7 @@ function Index() {
           <span className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-status" /> منظومة القيادة التعليمية</span>
         </div>
       </footer>
-      {settingsOpen && <div className="fixed inset-0 z-50 grid place-items-center bg-overlay px-5" role="dialog" aria-modal="true"><section className="w-full max-w-lg rounded-lg border border-border bg-background p-6 shadow-2xl sm:p-8"><div className="mb-6 flex items-start justify-between"><div><h2 className="text-2xl font-black">إعدادات الحساب</h2><p className="mt-2 text-sm text-muted-foreground">الملف الشخصي وكلمة المرور</p></div><Button variant="ghost" size="icon" onClick={() => setSettingsOpen(false)} aria-label="إغلاق">×</Button></div><form onSubmit={saveSettings} className="space-y-4"><div><label className="mb-2 block text-sm font-bold">الاسم</label><Input name="displayName" defaultValue={profile.display_name} minLength={2} maxLength={100} required className="h-11" /></div><div><label className="mb-2 block text-sm font-bold">المسمى الوظيفي</label><Input name="jobTitle" defaultValue={profile.job_title} minLength={2} maxLength={120} required className="h-11" /></div><div className="my-5 border-t border-border" /><div className="text-sm font-black">تغيير كلمة المرور</div><Input name="currentPassword" type="password" placeholder="كلمة المرور الحالية" minLength={6} maxLength={128} className="h-11" autoComplete="current-password" /><Input name="newPassword" type="password" placeholder="كلمة المرور الجديدة" minLength={10} maxLength={128} className="h-11" autoComplete="new-password" />{message && <p className="text-sm text-primary" role="status">{message}</p>}<div className="flex gap-3 pt-2"><Button className="flex-1">حفظ التغييرات</Button><Button type="button" variant="outline" onClick={() => setSettingsOpen(false)}>إلغاء</Button></div></form></section></div>}
+      {settingsOpen && <div className="fixed inset-0 z-50 grid place-items-center bg-overlay px-5" role="dialog" aria-modal="true"><section className="w-full max-w-lg rounded-lg border border-border bg-background p-6 shadow-2xl sm:p-8"><div className="mb-6 flex items-start justify-between"><div><h2 className="text-2xl font-black">إعدادات الحساب</h2><p className="mt-2 text-sm text-muted-foreground">الملف الشخصي وكلمة المرور</p></div><Button variant="ghost" size="icon" onClick={() => setSettingsOpen(false)} aria-label="إغلاق">×</Button></div><form onSubmit={saveSettings} className="space-y-4"><div><label className="mb-2 block text-sm font-bold">الاسم</label><Input name="displayName" defaultValue={profile.display_name} minLength={2} maxLength={100} required className="h-11" /></div><div><label className="mb-2 block text-sm font-bold">المسمى الوظيفي</label><Input name="jobTitle" defaultValue={profile.job_title} minLength={2} maxLength={120} required className="h-11" /></div><div className="my-5 border-t border-border" /><div className="text-sm font-black">البريد الإلكتروني</div><p className="text-xs text-muted-foreground">الحالي: <span dir="ltr">{currentEmail}</span></p>{pendingEmail && <p className="rounded-md bg-muted p-2 text-xs text-muted-foreground">بانتظار تأكيد: <span dir="ltr">{pendingEmail}</span> — افتح الرابط المرسل للبريد الجديد لاعتماده.</p>}<Input name="newEmail" type="email" dir="ltr" placeholder="البريد الجديد (اختياري)" maxLength={255} className="h-11" autoComplete="email" /><div className="my-5 border-t border-border" /><div className="text-sm font-black">تغيير كلمة المرور</div><Input name="currentPassword" type="password" placeholder="كلمة المرور الحالية" minLength={6} maxLength={128} className="h-11" autoComplete="current-password" /><Input name="newPassword" type="password" placeholder="كلمة المرور الجديدة" minLength={10} maxLength={128} className="h-11" autoComplete="new-password" />{message && <p className="text-sm text-primary" role="status">{message}</p>}<div className="flex gap-3 pt-2"><Button className="flex-1">حفظ التغييرات</Button><Button type="button" variant="outline" onClick={() => setSettingsOpen(false)}>إلغاء</Button></div></form></section></div>}
     </div>
   );
 }

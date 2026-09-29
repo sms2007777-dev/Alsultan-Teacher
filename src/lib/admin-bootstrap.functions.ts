@@ -7,6 +7,9 @@ export const ensureAdminAccount = createServerFn({ method: "POST" }).handler(asy
   if (!initialPassword) throw new Error("تعذر تهيئة حساب المسؤول");
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  // An admin already exists (possibly with a changed email): never recreate the original account.
+  const { data: existingAdmins } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin").limit(1);
+  if (existingAdmins && existingAdmins.length > 0) return { ready: true };
   const { data: users, error: listError } = await supabaseAdmin.auth.admin.listUsers({
     page: 1,
     perPage: 1000,
