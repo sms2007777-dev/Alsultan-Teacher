@@ -23,6 +23,7 @@ export const Route = createFileRoute("/_authenticated/discipline_/attendance")({
 
 const KINDS = {
   morning: { label: "التأخر الصباحي", group: "تأخر" },
+  early_leave: { label: "الخروج قبل نهاية الدوام", group: "تأخر" },
   late_entry: { label: "التأخر عن دخول الحصة", group: "هدر" },
   early_exit: { label: "الخروج قبل نهاية الحصة", group: "هدر" },
   missed_standby: { label: "عدم حضور حصة الانتظار", group: "هدر" },
@@ -35,6 +36,8 @@ const fmtMin = (m: number) => {
   const h = Math.floor(m / 60), r = m % 60;
   return h ? `${ar(h)} س ${r ? `${ar(r)} د` : ""}` : `${ar(r)} د`;
 };
+const hijri = (d: string) => { try { return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d + "T12:00:00")); } catch { return ""; } };
+const Hj = ({ d }: { d: string }) => <span className="mt-1 block text-[11px] text-gold">{hijri(d)}</span>;
 const inputCls = "h-11 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
 
 type Teacher = { id: string; full_name: string; specialization: string };
@@ -100,8 +103,8 @@ function Absence({ teachers }: { teachers: Teacher[] }) {
   const list = teachers.filter((t) => t.full_name.includes(q.trim()));
   return (
     <section className="ds-rise">
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="text-xs text-muted-foreground">التاريخ<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={`${inputCls} mt-1 w-44`} /></label>
+      <div className="flex flex-wrap items-start gap-3">
+        <label className="text-xs text-muted-foreground">التاريخ<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={`${inputCls} mt-1 w-44`} /><Hj d={date} /></label>
         <div className="relative min-w-52 flex-1"><Search className="absolute right-3 top-3.5 h-4 w-4 text-muted-foreground" /><input placeholder="بحث باسم المعلم" value={q} onChange={(e) => setQ(e.target.value)} className={`${inputCls} pr-9`} /></div>
         <div className="flex gap-2 text-xs">
           <span className="rounded-full bg-primary/10 px-3 py-1.5 text-primary">حاضر: {ar(teachers.length - absent.size)}</span>
@@ -159,7 +162,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
     const m: Record<string, { morning: number; waste: number; excused: number }> = {};
     for (const r of rows) {
       const s = (m[r.teacher_id] ??= { morning: 0, waste: 0, excused: 0 });
-      if (r.kind === "morning") s.morning += r.minutes; else s.waste += r.minutes;
+      if (KINDS[r.kind].group === "تأخر") s.morning += r.minutes; else s.waste += r.minutes;
       if (r.excused) s.excused += r.minutes;
     }
     return Object.entries(m).map(([id, s]) => ({ id, ...s, total: s.morning + s.waste, net: s.morning + s.waste - s.excused })).sort((a, b) => b.net - a.net);
@@ -167,9 +170,9 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
 
   return (
     <section className="space-y-6">
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="text-xs text-muted-foreground">من<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={`${inputCls} mt-1 w-44`} /></label>
-        <label className="text-xs text-muted-foreground">إلى<input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={`${inputCls} mt-1 w-44`} /></label>
+      <div className="flex flex-wrap items-start gap-3">
+        <label className="text-xs text-muted-foreground">من<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={`${inputCls} mt-1 w-44`} /><Hj d={from} /></label>
+        <label className="text-xs text-muted-foreground">إلى<input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={`${inputCls} mt-1 w-44`} /><Hj d={to} /></label>
         <button onClick={() => { setMsg(""); setForm({ teacher_id: "", late_date: today(), kind: "morning", minutes: 0, excused: false, note: "" }); }} className="mr-auto inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition hover:-translate-y-0.5"><Plus className="h-4 w-4" />تسجيل تأخر</button>
       </div>
 
@@ -178,7 +181,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <table className="w-full min-w-[640px] text-sm">
             <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>
-              {["المعلم", "التأخر الصباحي", "ساعات الهدر", "الإجمالي", "بعذر (يُخصم)", "الصافي المحتسب"].map((h) => <th key={h} className="px-4 py-3 text-right font-medium">{h}</th>)}
+              {["المعلم", "التأخر والخروج المبكر", "ساعات الهدر", "الإجمالي", "بعذر (يُخصم)", "الصافي المحتسب"].map((h) => <th key={h} className="px-4 py-3 text-right font-medium">{h}</th>)}
             </tr></thead>
             <tbody>
               {summary.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-muted-foreground">لا توجد سجلات في هذه الفترة</td></tr>}
@@ -207,7 +210,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} className="border-t border-border">
-                  <td className="px-4 py-3 text-xs">{r.late_date}</td>
+                  <td className="px-4 py-3 text-xs">{r.late_date}<Hj d={r.late_date} /></td>
                   <td className="px-4 py-3 font-medium">{names[r.teacher_id] ?? "—"}</td>
                   <td className="px-4 py-3">{KINDS[r.kind].label}{KINDS[r.kind].group === "هدر" && <span className="mr-1 text-[10px] text-gold">هدر</span>}</td>
                   <td className="px-4 py-3">{ar(r.minutes)}</td>
@@ -233,6 +236,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
             <label className="block text-xs text-muted-foreground">نوع التأخر
               <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as Kind })} className={`${inputCls} mt-1`}>
                 <option value="morning">التأخر الصباحي</option>
+                <option value="early_leave">الخروج قبل نهاية الدوام</option>
                 <optgroup label="ساعات الهدر">
                   <option value="late_entry">التأخر عن دخول الحصة</option>
                   <option value="early_exit">الخروج قبل نهاية الحصة</option>
@@ -241,7 +245,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
               </select>
             </label>
             <div className="grid grid-cols-2 gap-3">
-              <label className="block text-xs text-muted-foreground">التاريخ<input type="date" value={form.late_date} onChange={(e) => setForm({ ...form, late_date: e.target.value })} className={`${inputCls} mt-1`} /></label>
+              <label className="block text-xs text-muted-foreground">التاريخ<input type="date" value={form.late_date} onChange={(e) => setForm({ ...form, late_date: e.target.value })} className={`${inputCls} mt-1`} /><Hj d={form.late_date} /></label>
               <label className="block text-xs text-muted-foreground">الدقائق<input type="number" min={1} value={form.minutes || ""} onChange={(e) => setForm({ ...form, minutes: Number(e.target.value) })} className={`${inputCls} mt-1`} /></label>
             </div>
             <div className="flex gap-2">
