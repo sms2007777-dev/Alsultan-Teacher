@@ -65,6 +65,7 @@ function Index() {
   const [showNew, setShowNew] = useState(false);
   const [newPasswordValue, setNewPasswordValue] = useState("");
   const [zoom, setZoom] = useState(1);
+  const { isAdmin } = Route.useRouteContext();
 
   useEffect(() => {
     const saved = Number(localStorage.getItem("sultan-zoom"));
@@ -166,7 +167,7 @@ function Index() {
                     {(() => {
                       const cls = "group flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-[13px] text-rail-muted transition-colors duration-300 hover:bg-rail-active hover:text-rail-foreground";
                       const c = (<><Icon className="h-[18px] w-[18px] shrink-0 transition-colors group-hover:text-gold" />{s.title}</>);
-                      return s.title === "إدارة المستخدمين" ? <Link to="/users" className={cls}>{c}</Link> : <span className={cls}>{c}</span>;
+                      return s.title === "إدارة المستخدمين" && isAdmin ? <Link to="/users" className={cls}>{c}</Link> : <span className={cls}>{c}</span>;
                     })()}
                   </li>
                 );
@@ -266,7 +267,7 @@ function Index() {
                       </div>
                       <ArrowUpLeft className="h-4 w-4 shrink-0 text-muted-foreground opacity-40 transition-all duration-300 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary group-hover:opacity-100" />
                     </>);
-                        return s.title === "إدارة المستخدمين"
+                        return s.title === "إدارة المستخدمين" && isAdmin
                           ? <Link key={s.title} to="/users" className={cls} style={st}>{content}</Link>
                           : <article key={s.title} tabIndex={0} className={cls} style={st}>{content}</article>;
                       })()

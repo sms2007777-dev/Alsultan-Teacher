@@ -11,11 +11,15 @@ export const Route = createFileRoute("/_authenticated")({
       _user_id: data.user.id,
       _role: "admin",
     });
-    if (!isAdmin) {
+    const { data: isTeacher } = isAdmin ? { data: false } : await supabase.rpc("has_role", {
+      _user_id: data.user.id,
+      _role: "teacher",
+    });
+    if (!isAdmin && !isTeacher) {
       await supabase.auth.signOut();
       throw redirect({ to: "/" });
     }
-    return { user: data.user };
+    return { user: data.user, isAdmin: Boolean(isAdmin) };
   },
   component: () => <Outlet />,
 });
