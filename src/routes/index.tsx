@@ -57,17 +57,17 @@ function Login() {
           <div className="auth-form-panel order-2 flex items-center justify-center p-6 sm:p-10 lg:order-1 lg:p-14">
             <div className="w-full max-w-md">
               <div className="mb-8">
-                <div className="mb-3 flex items-center gap-3 text-xs font-bold text-gold"><span className="h-px w-8 bg-gold" />بوابة المسؤول</div>
+                <div className="mb-3 flex items-center gap-3 text-xs font-bold text-primary"><span className="h-px w-8 bg-gold" />بوابة المسؤول</div>
                 <h1 className="font-display text-3xl font-black leading-relaxed sm:text-4xl">مرحبًا بعودتك</h1>
                 <p className="mt-2 text-sm leading-7 text-auth-muted">سجّل الدخول للوصول إلى مساحة القيادة التعليمية.</p>
               </div>
               <form onSubmit={submit} className="space-y-5">
                 <div>
-                  <label className="mb-2 block text-xs font-bold text-gold">البريد الإلكتروني</label>
+                  <label className="mb-2 block text-xs font-bold text-primary">البريد الإلكتروني</label>
                   <div className="relative"><Mail className="absolute right-4 top-4 h-5 w-5 text-auth-muted" /><Input name="email" type="email" defaultValue="s.m.s.2007777@gmail.com" required maxLength={255} dir="ltr" className="auth-input h-13 pr-12 text-left" autoComplete="email" /></div>
                 </div>
                 <div>
-                  <div className="mb-2 flex items-center justify-between"><label className="text-xs font-bold text-gold">كلمة المرور</label><Link to="/forgot-password" className="text-xs text-auth-muted transition-colors hover:text-gold">نسيت كلمة المرور؟</Link></div>
+                  <div className="mb-2 flex items-center justify-between"><label className="text-xs font-bold text-primary">كلمة المرور</label><Link to="/forgot-password" className="text-xs text-auth-muted transition-colors hover:text-primary">نسيت كلمة المرور؟</Link></div>
                   <div className="relative"><LockKeyhole className="absolute right-4 top-4 h-5 w-5 text-auth-muted" /><Input name="password" type={show ? "text" : "password"} required minLength={6} maxLength={128} className="auth-input h-13 px-12" autoComplete="current-password" /><Button type="button" variant="ghost" size="icon" className="absolute left-2 top-2 text-auth-muted hover:bg-auth-raised hover:text-gold" onClick={() => setShow(!show)} aria-label={show ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}>{show ? <EyeOff /> : <Eye />}</Button></div>
                 </div>
                 {error && <p className="rounded-lg border border-destructive/25 bg-destructive/10 px-3 py-2 text-sm text-auth-foreground" role="alert">{error}</p>}
@@ -77,16 +77,14 @@ function Login() {
             </div>
           </div>
 
-          <div className="auth-brand-panel order-1 flex min-h-[360px] flex-col items-center justify-between p-7 text-center sm:p-10 lg:order-2 lg:min-h-[720px] lg:p-14">
+          <div className="auth-brand-panel order-1 flex min-h-[360px] flex-col items-center justify-center p-7 text-center sm:p-10 lg:order-2 lg:min-h-[720px] lg:p-14">
             <div className="auth-logo-frame ds-rise">
               <img src={sultanLogo.url} alt="منصة السلطان الذكية" className="h-auto w-40 sm:w-48" />
             </div>
             <div className="my-9 max-w-xl ds-rise">
               <div className="mx-auto mb-6 h-px w-14 bg-gold" />
               <h2 className="font-display text-4xl font-black leading-[1.55] sm:text-5xl">قيادة تعليمية<br /><span className="text-gold">برؤية أكثر ذكاءً</span></h2>
-              <p className="mx-auto mt-5 max-w-md text-sm leading-8 text-auth-muted">بوابتك الآمنة إلى منظومة متكاملة للتنظيم والجودة والتميّز.</p>
             </div>
-            <p className="text-[11px] text-auth-muted">منظومة القيادة التعليمية · ٢٠٢٦</p>
           </div>
         </section>
       </div>
