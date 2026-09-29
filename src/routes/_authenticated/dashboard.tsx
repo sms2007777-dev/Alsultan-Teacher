@@ -94,7 +94,14 @@ function Index() {
     if (newPassword) {
       if (!currentPassword || newPassword.length < 10 || !/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) { setMessage("أدخل كلمة المرور الحالية، واجعل الجديدة 10 أحرف على الأقل وتتضمن حروفًا وأرقامًا."); return; }
       const { error: passwordError } = await supabase.auth.updateUser({ password: newPassword, current_password: currentPassword });
-      if (passwordError) { setMessage("كلمة المرور الحالية غير صحيحة أو الجديدة غير مقبولة."); return; }
+      if (passwordError) {
+        const code = (passwordError as { code?: string }).code;
+        setMessage(code === "current_password_invalid" ? "كلمة المرور الحالية غير صحيحة. أدخل كلمة المرور التي تسجّل بها الدخول الآن (مثل 123456 إن لم تغيّرها)."
+          : code === "same_password" ? "كلمة المرور الجديدة يجب أن تختلف عن الحالية."
+          : code === "weak_password" ? "كلمة المرور الجديدة ضعيفة أو مسرّبة سابقًا في الإنترنت. اختر كلمة أقوى وغير شائعة."
+          : "تعذر تغيير كلمة المرور: " + passwordError.message);
+        return;
+      }
     }
     setProfile({ display_name: displayName, job_title: jobTitle }); setMessage("تم حفظ التغييرات بنجاح." + emailNote);
   }
