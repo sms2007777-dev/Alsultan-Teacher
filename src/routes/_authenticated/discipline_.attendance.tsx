@@ -76,28 +76,44 @@ function AttendancePage() {
 function Absence({ teachers }: { teachers: Teacher[] }) {
   const [date, setDate] = useState(today());
   const [absent, setAbsent] = useState<Set<string>>(new Set());
+  const [saved, setSaved] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
   const [msg, setMsg] = useState("");
+  const [ok, setOk] = useState("");
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    setMsg(""); setOk("");
     supabase.from("teacher_absences").select("teacher_id").eq("absence_date", date)
-      .then(({ data }) => setAbsent(new Set((data ?? []).map((r) => r.teacher_id))));
+      .then(({ data }) => {
+        const ids = new Set((data ?? []).map((r) => r.teacher_id));
+        setSaved(ids); setAbsent(new Set(ids));
+      });
   }, [date]);
 
-  async function toggle(id: string) {
-    setMsg("");
-    const isAbsent = absent.has(id);
+  function toggle(id: string) {
+    setMsg(""); setOk("");
     const next = new Set(absent);
-    if (isAbsent) {
-      const { error } = await supabase.from("teacher_absences").delete().eq("teacher_id", id).eq("absence_date", date);
-      if (error) return setMsg("تعذّر الحفظ");
-      next.delete(id);
-    } else {
-      const { error } = await supabase.from("teacher_absences").insert({ teacher_id: id, absence_date: date });
-      if (error) return setMsg("تعذّر الحفظ");
-      next.add(id);
-    }
+    if (next.has(id)) next.delete(id); else next.add(id);
     setAbsent(next);
+  }
+
+  const toAdd = [...absent].filter((id) => !saved.has(id));
+  const toRemove = [...saved].filter((id) => !absent.has(id));
+  const dirty = toAdd.length + toRemove.length > 0;
+
+  async function save() {
+    setMsg(""); setOk(""); setSaving(true);
+    if (toRemove.length) {
+      const { error } = await supabase.from("teacher_absences").delete().eq("absence_date", date).in("teacher_id", toRemove);
+      if (error) { setSaving(false); return setMsg("تعذّر الحفظ"); }
+    }
+    if (toAdd.length) {
+      const { error } = await supabase.from("teacher_absences").insert(toAdd.map((teacher_id) => ({ teacher_id, absence_date: date })));
+      if (error) { setSaving(false); return setMsg("تعذّر الحفظ"); }
+    }
+    setSaved(new Set(absent)); setSaving(false);
+    setOk(`تم حفظ الغياب بنجاح (${ar(absent.size)} غائب، ${ar(teachers.length - absent.size)} حاضر)`);
   }
 
   const list = teachers.filter((t) => t.full_name.includes(q.trim()));
@@ -113,6 +129,7 @@ function Absence({ teachers }: { teachers: Teacher[] }) {
       </div>
       <p className="mt-3 text-xs text-muted-foreground">أشّر على المعلم لتحويله إلى غائب، ومن لم يُؤشَّر عليه يُعدّ حاضرًا في هذا اليوم.</p>
       {msg && <p className="mt-2 text-sm text-destructive">{msg}</p>}
+      {ok && !dirty && <p role="status" className="mt-2 text-sm text-primary">{ok}</p>}
       <div className="mt-4 overflow-hidden rounded-xl border border-border bg-card">
         {list.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">لا يوجد معلمون</p>}
         {list.map((t, i) => {
@@ -126,6 +143,10 @@ function Absence({ teachers }: { teachers: Teacher[] }) {
             </label>
           );
         })}
+      </div>
+      <div className="sticky bottom-4 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur">
+        <span className="text-xs text-muted-foreground">{dirty ? "لديك تغييرات غير محفوظة" : "لا توجد تغييرات"}</span>
+        <button onClick={save} disabled={!dirty || saving} className="rounded-lg bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground shadow transition hover:opacity-90 disabled:opacity-50">{saving ? "جارٍ الحفظ…" : "حفظ الغياب"}</button>
       </div>
     </section>
   );
