@@ -203,7 +203,7 @@ function Index() {
           <div className="flex h-16 items-center justify-between px-5 sm:px-8 lg:px-10">
             <div className="flex items-center gap-3">
               <button onClick={() => setNavOpen(true)} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary lg:hidden" aria-label="القائمة"><Menu className="h-5 w-5" /></button>
-              <div className="whitespace-nowrap text-sm text-muted-foreground"><span className="hidden sm:inline">الرئيسية <span className="mx-1.5 text-gold">/</span></span> <span className="font-medium text-foreground">مساحة العمل</span></div>
+              <div className="whitespace-nowrap text-sm text-muted-foreground font-medium text-foreground">الرئيسية</div>
             </div>
             <div className="flex items-center gap-2">
             <button onClick={() => setSettingsOpen(true)} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition-all duration-300 hover:-translate-y-0.5 hover:border-gold hover:text-gold hover:shadow-[0_8px_20px_-8px] hover:shadow-gold/40" aria-label="الإعدادات" title="الإعدادات"><UserCog className="h-5 w-5" /></button>
@@ -220,7 +220,7 @@ function Index() {
             <IconCrown className="pointer-events-none absolute -top-8 start-1/3 h-56 w-56 text-gold opacity-[0.07]" strokeWidth={0.8} />
             <div className="relative grid gap-8 p-7 sm:p-10 lg:grid-cols-[1fr_auto] lg:items-end">
               <div>
-                <img src={sultanLogo.url} alt="منصة السلطان الذكية" className="mb-7 h-auto w-32 rounded-lg bg-gold-soft p-2 sm:w-36 lg:hidden" />
+                <img src={sultanLogo.url} alt="منصة السلطان الذكية" className="mb-7 h-auto w-32 rounded-xl bg-white p-2 shadow-[0_14px_30px_-16px_oklch(0.08_0.04_264/0.5)] ring-1 ring-white/40 sm:w-36 lg:hidden" />
                 <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-gold/30 px-3 py-1 text-[11px] font-medium text-gold">
                   <span className="h-1 w-1 rotate-45 bg-gold" /> مركز القيادة التعليمية
                 </div>
