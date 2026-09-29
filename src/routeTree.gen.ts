@@ -15,7 +15,7 @@ import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
-import { Route as AuthenticatedUsersTeachersRouteImport } from './routes/_authenticated/users.teachers'
+import { Route as AuthenticatedUsersTeachersRouteImport } from './routes/_authenticated/users_.teachers'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -48,9 +48,9 @@ const AuthenticatedUsersRoute = AuthenticatedUsersRouteImport.update({
 } as any)
 const AuthenticatedUsersTeachersRoute =
   AuthenticatedUsersTeachersRouteImport.update({
-    id: '/teachers',
-    path: '/teachers',
-    getParentRoute: () => AuthenticatedUsersRoute,
+    id: '/users_/teachers',
+    path: '/users/teachers',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -58,7 +58,7 @@ export interface FileRoutesByFullPath {
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
-  '/users': typeof AuthenticatedUsersRouteWithChildren
+  '/users': typeof AuthenticatedUsersRoute
   '/users/teachers': typeof AuthenticatedUsersTeachersRoute
 }
 export interface FileRoutesByTo {
@@ -66,7 +66,7 @@ export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
-  '/users': typeof AuthenticatedUsersRouteWithChildren
+  '/users': typeof AuthenticatedUsersRoute
   '/users/teachers': typeof AuthenticatedUsersTeachersRoute
 }
 export interface FileRoutesById {
@@ -76,8 +76,8 @@ export interface FileRoutesById {
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
-  '/_authenticated/users': typeof AuthenticatedUsersRouteWithChildren
-  '/_authenticated/users/teachers': typeof AuthenticatedUsersTeachersRoute
+  '/_authenticated/users': typeof AuthenticatedUsersRoute
+  '/_authenticated/users_/teachers': typeof AuthenticatedUsersTeachersRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -104,7 +104,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/_authenticated/dashboard'
     | '/_authenticated/users'
-    | '/_authenticated/users/teachers'
+    | '/_authenticated/users_/teachers'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -158,35 +158,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedUsersRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/users/teachers': {
-      id: '/_authenticated/users/teachers'
-      path: '/teachers'
+    '/_authenticated/users_/teachers': {
+      id: '/_authenticated/users_/teachers'
+      path: '/users/teachers'
       fullPath: '/users/teachers'
       preLoaderRoute: typeof AuthenticatedUsersTeachersRouteImport
-      parentRoute: typeof AuthenticatedUsersRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
   }
 }
 
-interface AuthenticatedUsersRouteChildren {
-  AuthenticatedUsersTeachersRoute: typeof AuthenticatedUsersTeachersRoute
-}
-
-const AuthenticatedUsersRouteChildren: AuthenticatedUsersRouteChildren = {
-  AuthenticatedUsersTeachersRoute: AuthenticatedUsersTeachersRoute,
-}
-
-const AuthenticatedUsersRouteWithChildren =
-  AuthenticatedUsersRoute._addFileChildren(AuthenticatedUsersRouteChildren)
-
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
-  AuthenticatedUsersRoute: typeof AuthenticatedUsersRouteWithChildren
+  AuthenticatedUsersRoute: typeof AuthenticatedUsersRoute
+  AuthenticatedUsersTeachersRoute: typeof AuthenticatedUsersTeachersRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
-  AuthenticatedUsersRoute: AuthenticatedUsersRouteWithChildren,
+  AuthenticatedUsersRoute: AuthenticatedUsersRoute,
+  AuthenticatedUsersTeachersRoute: AuthenticatedUsersTeachersRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
