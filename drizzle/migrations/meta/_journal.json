@@ -43,6 +43,13 @@
       "when": 1790699689374,
       "tag": "0005_teacher_self_attendance",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1790699884703,
+      "tag": "0006_close_teacher_self_recording",
+      "breakpoints": true
     }
   ]
 }

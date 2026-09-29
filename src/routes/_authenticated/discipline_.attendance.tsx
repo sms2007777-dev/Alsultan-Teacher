@@ -54,10 +54,6 @@ function MyAttendance() {
   const [me, setMe] = useState<Teacher | null | undefined>(undefined);
   const [absences, setAbsences] = useState<string[]>([]);
   const [lates, setLates] = useState<Late[]>([]);
-  const [aDate, setADate] = useState(today());
-  const [form, setForm] = useState<{ late_date: string; kind: Kind; minutes: number; excused: boolean; note: string }>({ late_date: today(), kind: "morning", minutes: 0, excused: false, note: "" });
-  const [msg, setMsg] = useState("");
-  const [ok, setOk] = useState("");
 
   async function load(id: string) {
     const [a, l] = await Promise.all([
@@ -74,23 +70,6 @@ function MyAttendance() {
       if (t) load(t.id);
     });
   }, []);
-
-  async function addAbsence() {
-    if (!me) return;
-    setMsg(""); setOk("");
-    if (absences.includes(aDate)) return setMsg("هذا اليوم مسجّل غيابًا مسبقًا");
-    const { error } = await supabase.from("teacher_absences").insert({ teacher_id: me.id, absence_date: aDate });
-    if (error) return setMsg("تعذّر تسجيل الغياب");
-    setOk("تم تسجيل الغياب"); load(me.id);
-  }
-  async function addLate() {
-    if (!me) return;
-    setMsg(""); setOk("");
-    if (!(form.minutes > 0)) return setMsg("أدخل عدد الدقائق");
-    const { error } = await supabase.from("teacher_lateness").insert({ teacher_id: me.id, ...form });
-    if (error) return setMsg("تعذّر تسجيل التأخر");
-    setOk("تم تسجيل التأخر"); setForm({ ...form, minutes: 0, note: "" }); load(me.id);
-  }
 
   const netUnexcused = lates.filter((r) => !r.excused).reduce((n, r) => n + r.minutes, 0);
 
@@ -115,42 +94,7 @@ function MyAttendance() {
               <span className="rounded-full bg-primary/10 px-3 py-1.5 text-primary">التأخر بدون عذر: {fmtMin(netUnexcused)}</span>
             </div>
           </div>
-          {msg && <p className="text-sm text-destructive">{msg}</p>}
-          {ok && <p role="status" className="text-sm text-primary">{ok}</p>}
-
-          <section className="rounded-2xl border border-border bg-card p-5">
-            <h2 className="font-display text-lg">تسجيل غياب</h2>
-            <div className="mt-3 flex flex-wrap items-end gap-3">
-              <label className="text-xs text-muted-foreground">التاريخ<input type="date" value={aDate} onChange={(e) => setADate(e.target.value)} className={`${inputCls} mt-1 w-44`} /><Hj d={aDate} /></label>
-              <button onClick={addAbsence} className="h-11 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition hover:-translate-y-0.5">تسجيل الغياب</button>
-            </div>
-          </section>
-
-          <section className="rounded-2xl border border-border bg-card p-5">
-            <h2 className="font-display text-lg">تسجيل تأخر</h2>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <label className="text-xs text-muted-foreground">نوع التأخر
-                <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as Kind })} className={`${inputCls} mt-1`}>
-                  <option value="morning">التأخر الصباحي</option>
-                  <option value="early_leave">الخروج قبل نهاية الدوام</option>
-                  <optgroup label="ساعات الهدر">
-                    <option value="late_entry">التأخر عن دخول الحصة</option>
-                    <option value="early_exit">الخروج قبل نهاية الحصة</option>
-                    <option value="missed_standby">عدم حضور حصة الانتظار</option>
-                  </optgroup>
-                </select>
-              </label>
-              <label className="text-xs text-muted-foreground">الدقائق<input type="number" min={1} value={form.minutes || ""} onChange={(e) => setForm({ ...form, minutes: Number(e.target.value) })} className={`${inputCls} mt-1`} /></label>
-              <label className="text-xs text-muted-foreground">التاريخ<input type="date" value={form.late_date} onChange={(e) => setForm({ ...form, late_date: e.target.value })} className={`${inputCls} mt-1`} /><Hj d={form.late_date} /></label>
-              <div className="flex items-end gap-2">
-                {[false, true].map((v) => (
-                  <button key={String(v)} onClick={() => setForm({ ...form, excused: v })} className={`h-11 flex-1 rounded-lg border px-3 text-sm transition ${form.excused === v ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary"}`}>{v ? "بعذر" : "بدون عذر"}</button>
-                ))}
-              </div>
-              {form.excused && <input placeholder="سبب العذر (اختياري)" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} className={`${inputCls} sm:col-span-2`} />}
-            </div>
-            <button onClick={addLate} className="mt-4 h-11 w-full rounded-lg bg-primary text-sm font-medium text-primary-foreground sm:w-auto sm:px-8">حفظ التأخر</button>
-          </section>
+          <p className="rounded-xl border border-border bg-gold/5 px-4 py-3 text-xs text-muted-foreground">تسجيل الغياب والتأخر يتم من قِبل الإدارة. هذه الصفحة لعرض سجلاتك وإجمالياتك فقط.</p>
 
           <section>
             <h2 className="mb-2 font-display text-lg">سجلاتي</h2>
