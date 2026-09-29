@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowUpLeft, Check, Eye, EyeOff, LogOut, Menu, Settings2, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowUpLeft, Check, Eye, EyeOff, LogOut, Menu, UserCog, X, ZoomIn, ZoomOut } from "lucide-react";
 import {
   IconAdmins, IconAward, IconCommittees, IconCrown, IconDiscipline, IconEvidence, IconExams,
   IconGrowth, IconMadrasati, IconSchedule, IconTeacher, IconUsers, IconVisits,
@@ -165,7 +165,7 @@ function Index() {
             <div className="truncate text-sm font-medium">{profile.display_name}</div>
             <div className="truncate text-[11px] text-rail-muted">{profile.job_title}</div>
           </div>
-          <button onClick={() => { setNavOpen(false); setSettingsOpen(true); }} className="grid h-8 w-8 place-items-center rounded-md text-rail-muted transition-colors hover:bg-rail hover:text-gold" aria-label="إعدادات الحساب"><Settings2 className="h-4 w-4" /></button>
+          <button onClick={() => { setNavOpen(false); setSettingsOpen(true); }} className="grid h-8 w-8 place-items-center rounded-md text-rail-muted transition-colors hover:bg-rail hover:text-gold" aria-label="إعدادات الحساب"><UserCog className="h-4 w-4" /></button>
           <button onClick={signOut} className="grid h-8 w-8 place-items-center rounded-md text-rail-muted transition-colors hover:bg-rail hover:text-rail-foreground" aria-label="تسجيل الخروج"><LogOut className="h-4 w-4" /></button>
         </div>
       </div>
@@ -195,7 +195,7 @@ function Index() {
               <Button type="button" variant="ghost" onClick={() => changeZoom(1 - zoom)} className="h-9 min-w-9 rounded-md px-1 text-[10px] font-medium text-muted-foreground sm:min-w-10 sm:text-[11px]" aria-label="إرجاع حجم النص الافتراضي" title="إرجاع الحجم الافتراضي">{arabicDigits(Math.round(zoom * 100))}٪</Button>
               <Button type="button" variant="ghost" size="icon" onClick={() => changeZoom(0.05)} className="h-9 w-8 rounded-md sm:w-9" aria-label="تكبير حجم النص" title="تكبير النص"><ZoomIn className="h-4 w-4" /></Button>
             </div>
-            <button onClick={() => setSettingsOpen(true)} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition-all duration-300 hover:rotate-45 hover:border-gold hover:text-gold" aria-label="الإعدادات" title="الإعدادات"><Settings2 className="h-5 w-5" /></button>
+            <button onClick={() => setSettingsOpen(true)} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition-all duration-300 hover:-translate-y-0.5 hover:border-gold hover:text-gold hover:shadow-[0_8px_20px_-8px] hover:shadow-gold/40" aria-label="الإعدادات" title="الإعدادات"><UserCog className="h-5 w-5" /></button>
             <div className="hidden items-center gap-2 whitespace-nowrap rounded-full sm:flex border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground">
               <span className="h-1.5 w-1.5 rounded-full bg-status" /> العام الدراسي ١٤٤٨ هـ
             </div>
