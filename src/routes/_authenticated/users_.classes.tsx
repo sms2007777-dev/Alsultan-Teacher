@@ -68,6 +68,24 @@ function ClassesPage() {
     .filter((r) => r.academic_year === year && (!q || r.grade.includes(q) || r.name.includes(q)))
     .sort((a, b) => GRADES.indexOf(a.grade) - GRADES.indexOf(b.grade) || Number(a.section) - Number(b.section));
   const tName = (id: string | null) => teachers.find((t) => t.id === id)?.full_name ?? "—";
+  const years = Array.from(new Set<string>([...DEFAULT_YEARS, ...customYears, ...rows.map((r) => r.academic_year)]));
+
+  function rememberYear(y: string) {
+    const next = [...customYears, y];
+    setCustomYears(next);
+    try { window.localStorage.setItem(YEARS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  }
+
+  function addYear() {
+    const y = newYear.trim();
+    if (!y) return;
+    if (years.includes(y)) return setMsg("هذا العام موجود بالفعل.");
+    rememberYear(y);
+    setYear(y);
+    setNewYear("");
+    setAddingYear(false);
+    setMsg("");
+  }
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
