@@ -41,6 +41,20 @@ const ar = (n: number) => n.toLocaleString("ar-SA");
 const arabicNameSort = new Intl.Collator("ar-SA", { sensitivity: "base", ignorePunctuation: true });
 const inputCls = "h-11 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
 
+function groupAssignments<T extends Assignment>(assignments: T[]) {
+  const groups = new Map<string, { grade: string; section: string; assignments: T[] }>();
+  for (const assignment of assignments) {
+    const key = `${assignment.grade}\u0000${assignment.section}`;
+    const group = groups.get(key);
+    if (group) group.assignments.push(assignment);
+    else groups.set(key, { grade: assignment.grade, section: assignment.section, assignments: [assignment] });
+  }
+  return [...groups.values()].sort((a, b) => {
+    const gradeOrder = GRADES.indexOf(a.grade) - GRADES.indexOf(b.grade);
+    return gradeOrder || Number(a.section) - Number(b.section);
+  });
+}
+
 function TeachersPage() {
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [loading, setLoading] = useState(true);
@@ -228,23 +242,26 @@ function TeachersPage() {
                     <td className="p-3 font-medium">{t.full_name}<div className="text-xs text-muted-foreground" dir="ltr">{t.email ?? ""}</div></td>
                     <td className="p-3 tabular-nums" dir="ltr">{t.national_id}</td>
                     <td className="p-3">{t.specialization || "—"}</td>
-                    <td className="w-[280px] max-w-[280px] p-3">
-                      {t.teacher_assignments.length ? (
-                        <div className="space-y-1.5">
+                    <td className="w-[320px] max-w-[320px] p-3">
+                      {t.teacher_assignments.length ? (() => {
+                        const classGroups = groupAssignments(t.teacher_assignments);
+                        return (
+                        <div className="space-y-2">
                           <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
-                            <span>الإسنادات</span>
-                            <span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 font-bold text-foreground">{ar(t.teacher_assignments.length)} فصول</span>
+                            <span>{ar(t.teacher_assignments.length)} إسنادات</span>
+                            <span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 font-bold text-foreground">{ar(classGroups.length)} {classGroups.length === 1 ? "فصل" : "فصول"}</span>
                           </div>
-                          <div className="flex max-w-full gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label={`الفصول المسندة إلى ${t.full_name}`}>
-                            {t.teacher_assignments.map((a) => (
-                              <span key={a.id} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-primary/15 bg-primary/5 px-2.5 py-1 text-[10px] font-medium text-primary" title={`${a.subject} · ${a.grade} / فصل ${a.section}`}>
-                                <span className="h-1.5 w-1.5 rounded-full bg-gold" aria-hidden="true" />
-                                {a.subject} · {a.grade} / {a.section}
-                              </span>
+                          <div className="max-h-24 space-y-1.5 overflow-y-auto pl-1" aria-label={`الفصول المسندة إلى ${t.full_name}`}>
+                            {classGroups.map((group) => (
+                              <div key={`${group.grade}-${group.section}`} className="flex items-start gap-2 rounded-lg border border-primary/15 bg-primary/5 px-2.5 py-2">
+                                <span className="shrink-0 rounded-md bg-primary px-2 py-1 text-[10px] font-bold text-primary-foreground">{group.grade} · {group.section}</span>
+                                <span className="min-w-0 flex-1 text-[10px] leading-5 text-foreground">{group.assignments.map((assignment) => assignment.subject).join("، ")}</span>
+                              </div>
                             ))}
                           </div>
                         </div>
-                      ) : <span className="text-muted-foreground">—</span>}
+                        );
+                      })() : <span className="text-muted-foreground">—</span>}
                     </td>
                     <td className="p-3 tabular-nums" dir="ltr">{t.phone || "—"}</td>
                     <td className="p-3"><span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${t.user_id ? "bg-primary/10 text-primary" : t.email ? "bg-gold/15 text-foreground" : "bg-muted text-muted-foreground"}`}>{t.user_id ? "مفعّل" : t.email ? "لم يُنشأ" : "بلا بريد"}</span></td>
