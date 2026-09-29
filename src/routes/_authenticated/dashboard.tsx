@@ -220,7 +220,7 @@ function Index() {
             <IconCrown className="pointer-events-none absolute -top-8 start-1/3 h-56 w-56 text-gold opacity-[0.07]" strokeWidth={0.8} />
             <div className="relative grid gap-8 p-7 sm:p-10 lg:grid-cols-[1fr_auto] lg:items-end">
               <div>
-                <img src={sultanLogo.url} alt="منصة السلطان الذكية" className="mb-7 h-auto w-32 rounded-lg bg-gold-soft p-2 sm:w-36 lg:hidden" />
+                <img src={sultanLogo.url} alt="منصة السلطان الذكية" className="mb-7 h-auto w-32 rounded-xl bg-white p-2 shadow-[0_14px_30px_-16px_oklch(0.08_0.04_264/0.5)] ring-1 ring-white/40 sm:w-36 lg:hidden" />
                 <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-gold/30 px-3 py-1 text-[11px] font-medium text-gold">
                   <span className="h-1 w-1 rotate-45 bg-gold" /> مركز القيادة التعليمية
                 </div>
