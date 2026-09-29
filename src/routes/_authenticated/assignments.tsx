@@ -342,7 +342,7 @@ function CommitteesTab({ profile, print }: { profile: Profile; names: { name: st
       supabase.from("committee_meetings").select("*").order("meeting_date", { ascending: false }),
       supabase.from("custom_committees").select("*").order("created_at"),
     ]);
-    setMembers((m.data ?? []) as Member[]); setTasks((t.data ?? []) as Task[]); setMeetings((g.data ?? []) as Meeting[]); setCustom((cc.data ?? []) as CustomCommittee[]);
+    setMembers((m.data ?? []) as Member[]); setTasks((t.data ?? []) as Task[]); setMeetings((g.data ?? []) as unknown as Meeting[]); setCustom((cc.data ?? []) as CustomCommittee[]);
   }
   useEffect(() => { load(); }, []);
 
