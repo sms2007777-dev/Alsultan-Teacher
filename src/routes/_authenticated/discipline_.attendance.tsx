@@ -159,13 +159,13 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
   }
 
   const summary = useMemo(() => {
-    const m: Record<string, { morning: number; waste: number; excused: number }> = {};
+    const m: Record<string, { morning: number; early: number; waste: number; excused: number }> = {};
     for (const r of rows) {
-      const s = (m[r.teacher_id] ??= { morning: 0, waste: 0, excused: 0 });
-      if (KINDS[r.kind].group === "تأخر") s.morning += r.minutes; else s.waste += r.minutes;
+      const s = (m[r.teacher_id] ??= { morning: 0, early: 0, waste: 0, excused: 0 });
+      if (r.kind === "morning") s.morning += r.minutes; else if (r.kind === "early_leave") s.early += r.minutes; else s.waste += r.minutes;
       if (r.excused) s.excused += r.minutes;
     }
-    return Object.entries(m).map(([id, s]) => ({ id, ...s, total: s.morning + s.waste, net: s.morning + s.waste - s.excused })).sort((a, b) => b.net - a.net);
+    return Object.entries(m).map(([id, s]) => ({ id, ...s, total: s.morning + s.early + s.waste, net: s.morning + s.early + s.waste - s.excused })).sort((a, b) => b.net - a.net);
   }, [rows]);
 
   return (
@@ -179,16 +179,17 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
       <div>
         <h2 className="mb-3 font-display text-lg">الإجمالي لكل معلم</h2>
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
-          <table className="w-full min-w-[640px] text-sm">
+          <table className="w-full min-w-[760px] text-sm">
             <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>
-              {["المعلم", "التأخر والخروج المبكر", "ساعات الهدر", "الإجمالي", "بعذر (يُخصم)", "الصافي المحتسب"].map((h) => <th key={h} className="px-4 py-3 text-right font-medium">{h}</th>)}
+              {["المعلم", "التأخر الصباحي", "الخروج قبل نهاية الدوام", "ساعات الهدر", "الإجمالي", "بعذر (يُخصم)", "الصافي المحتسب"].map((h) => <th key={h} className="px-4 py-3 text-right font-medium">{h}</th>)}
             </tr></thead>
             <tbody>
-              {summary.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-muted-foreground">لا توجد سجلات في هذه الفترة</td></tr>}
+              {summary.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">لا توجد سجلات في هذه الفترة</td></tr>}
               {summary.map((s) => (
                 <tr key={s.id} className="border-t border-border">
                   <td className="px-4 py-3 font-medium">{names[s.id] ?? "—"}</td>
                   <td className="px-4 py-3">{fmtMin(s.morning)}</td>
+                  <td className="px-4 py-3">{fmtMin(s.early)}</td>
                   <td className="px-4 py-3">{fmtMin(s.waste)}</td>
                   <td className="px-4 py-3">{fmtMin(s.total)}</td>
                   <td className="px-4 py-3 text-primary">{fmtMin(s.excused)}</td>
@@ -297,7 +298,7 @@ function Reports({ teachers }: { teachers: Teacher[] }) {
   const unexcused = lates.filter((r) => !r.excused);
   const unexcusedTotal = unexcused.reduce((a, r) => a + r.minutes, 0);
   const excusedTotal = lates.filter((r) => r.excused).reduce((a, r) => a + r.minutes, 0);
-  const byKind = (Object.keys(KINDS) as Kind[]).map((k) => ({ k, m: unexcused.filter((r) => r.kind === k).reduce((a, r) => a + r.minutes, 0) })).filter((x) => x.m > 0);
+  const byKind = (Object.keys(KINDS) as Kind[]).map((k) => ({ k, m: unexcused.filter((r) => r.kind === k).reduce((a, r) => a + r.minutes, 0) })).filter((x) => x.m > 0 || x.k === "morning" || x.k === "early_leave");
 
   return (
     <section className="ds-rise space-y-6">
