@@ -33,9 +33,13 @@ const COMMITTEES = [
   { code: "fund", name: "فريق الصندوق المدرسي", icon: HandCoins, brief: "إدارة موارد الصندوق ومصروفاته", tasks: ["إعداد ميزانية الصندوق وإقرارها", "اعتماد أوجه الصرف وفق اللائحة", "متابعة المقصف المدرسي", "ضبط السجلات والمستندات المالية", "رفع التقارير المالية الدورية"] },
   { code: "safety", name: "فريق الأمن والسلامة المدرسية", icon: ShieldCheck, brief: "سلامة البيئة المدرسية وخطط الطوارئ", tasks: ["إعداد خطة الإخلاء والطوارئ", "تنفيذ الفرضيات الدورية", "فحص وسائل السلامة وصيانتها", "متابعة الإسعافات الأولية والصحة", "رصد المخاطر ومعالجتها"] },
 ] as const;
+type CommitteeMeta = { code: string; name: string; brief: string; icon: typeof Gavel; tasks: readonly string[] };
+const COMMITTEES = [...] as const;
 type Code = (typeof COMMITTEES)[number]["code"];
 const ROLE = { chair: "رئيس اللجنة", rapporteur: "المقرر", member: "عضو" } as const;
 type Role = keyof typeof ROLE;
+
+type CustomCommittee = { id: string; code: string; name: string; brief: string };
 
 type Assignment = { id: string; person_name: string; category: string; task: string; decision_no: string; decision_date: string; start_date: string | null; end_date: string | null; body: string; signed: boolean };
 type Member = { id: string; committee_code: string; person_name: string; member_role: Role };
