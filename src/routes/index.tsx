@@ -41,7 +41,8 @@ function Login() {
       const { data: userData } = await supabase.auth.getUser();
       if (!userData.user) { setError("تعذر التحقق من الحساب."); return; }
       const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userData.user.id, _role: "admin" });
-      if (!isAdmin) { await supabase.auth.signOut(); setError("هذا الحساب غير مخول للدخول."); return; }
+      const { data: isTeacher } = isAdmin ? { data: false } : await supabase.rpc("has_role", { _user_id: userData.user.id, _role: "teacher" });
+      if (!isAdmin && !isTeacher) { await supabase.auth.signOut(); setError("هذا الحساب غير مخول للدخول."); return; }
       await navigate({ to: "/dashboard", replace: true });
     } catch { setError("تعذر الاتصال بخدمة الدخول الآن. حاول مجددًا."); }
     finally { setLoading(false); }
