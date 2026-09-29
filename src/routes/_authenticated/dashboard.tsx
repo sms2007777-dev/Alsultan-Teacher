@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
   ArrowUpLeft,
   Award,
@@ -11,6 +11,7 @@ import {
   Crown,
   GraduationCap,
   LayoutGrid,
+  LogOut,
   Menu,
   School,
   ShieldCheck,
@@ -18,6 +19,10 @@ import {
   UserRoundCog,
   UsersRound,
 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -55,6 +60,44 @@ const sections = [
 ] as const;
 
 function Index() {
+  const navigate = useNavigate();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [profile, setProfile] = useState({ display_name: "سلطان العفري", job_title: "وكيل الشؤون التعليمية" });
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    supabase.auth.getUser().then(async ({ data }) => {
+      if (!data.user) return;
+      const { data: row } = await supabase.from("profiles").select("display_name, job_title").eq("user_id", data.user.id).maybeSingle();
+      if (row) setProfile(row);
+    });
+  }, []);
+
+  async function signOut() {
+    await supabase.auth.signOut();
+    await navigate({ to: "/", replace: true });
+  }
+
+  async function saveSettings(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setMessage("");
+    const form = new FormData(event.currentTarget);
+    const displayName = String(form.get("displayName") ?? "").trim();
+    const jobTitle = String(form.get("jobTitle") ?? "").trim();
+    const currentPassword = String(form.get("currentPassword") ?? "");
+    const newPassword = String(form.get("newPassword") ?? "");
+    if (displayName.length < 2 || displayName.length > 100 || jobTitle.length < 2 || jobTitle.length > 120) { setMessage("تحقق من الاسم والمسمى الوظيفي."); return; }
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) return;
+    const { error } = await supabase.from("profiles").update({ display_name: displayName, job_title: jobTitle }).eq("user_id", data.user.id);
+    if (error) { setMessage("تعذر حفظ الملف الشخصي."); return; }
+    if (newPassword) {
+      if (!currentPassword || newPassword.length < 10 || !/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) { setMessage("أدخل كلمة المرور الحالية، واجعل الجديدة 10 أحرف على الأقل وتتضمن حروفًا وأرقامًا."); return; }
+      const { error: passwordError } = await supabase.auth.updateUser({ password: newPassword, current_password: currentPassword });
+      if (passwordError) { setMessage("كلمة المرور الحالية غير صحيحة أو الجديدة غير مقبولة."); return; }
+    }
+    setProfile({ display_name: displayName, job_title: jobTitle }); setMessage("تم حفظ التغييرات بنجاح.");
+  }
+
   return (
     <div className="min-h-screen overflow-hidden bg-background font-sans text-foreground">
       <header className="relative z-20 border-b border-header-border bg-header text-header-foreground">
@@ -69,14 +112,13 @@ function Index() {
             </div>
           </div>
 
-          <div className="hidden items-center gap-5 sm:flex">
+          <div className="hidden items-center gap-3 sm:flex">
             <div className="text-left">
-              <div className="text-sm font-bold">سلطان العفري</div>
-              <div className="mt-1 text-[11px] text-header-muted">القيادة التعليمية</div>
+              <div className="text-sm font-bold">{profile.display_name}</div>
+              <div className="mt-1 text-[11px] text-header-muted">{profile.job_title}</div>
             </div>
-            <div className="grid h-10 w-10 place-items-center rounded-full border border-header-border bg-header-raised text-sm font-extrabold text-gold">
-              سع
-            </div>
+            <Button variant="ghost" size="icon" onClick={() => setSettingsOpen(true)} className="border border-header-border text-gold hover:bg-header-raised hover:text-gold" aria-label="إعدادات الحساب"><UserRoundCog /></Button>
+            <Button variant="ghost" size="icon" onClick={signOut} className="border border-header-border text-header-muted hover:bg-header-raised hover:text-hero-foreground" aria-label="تسجيل الخروج"><LogOut /></Button>
           </div>
 
           <div className="grid h-10 w-10 place-items-center rounded-md border border-header-border text-gold sm:hidden" aria-label="القائمة">
@@ -157,6 +199,7 @@ function Index() {
           <span className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-status" /> منظومة القيادة التعليمية</span>
         </div>
       </footer>
+      {settingsOpen && <div className="fixed inset-0 z-50 grid place-items-center bg-overlay px-5" role="dialog" aria-modal="true"><section className="w-full max-w-lg rounded-lg border border-border bg-background p-6 shadow-2xl sm:p-8"><div className="mb-6 flex items-start justify-between"><div><h2 className="text-2xl font-black">إعدادات الحساب</h2><p className="mt-2 text-sm text-muted-foreground">الملف الشخصي وكلمة المرور</p></div><Button variant="ghost" size="icon" onClick={() => setSettingsOpen(false)} aria-label="إغلاق">×</Button></div><form onSubmit={saveSettings} className="space-y-4"><div><label className="mb-2 block text-sm font-bold">الاسم</label><Input name="displayName" defaultValue={profile.display_name} minLength={2} maxLength={100} required className="h-11" /></div><div><label className="mb-2 block text-sm font-bold">المسمى الوظيفي</label><Input name="jobTitle" defaultValue={profile.job_title} minLength={2} maxLength={120} required className="h-11" /></div><div className="my-5 border-t border-border" /><div className="text-sm font-black">تغيير كلمة المرور</div><Input name="currentPassword" type="password" placeholder="كلمة المرور الحالية" minLength={6} maxLength={128} className="h-11" autoComplete="current-password" /><Input name="newPassword" type="password" placeholder="كلمة المرور الجديدة" minLength={10} maxLength={128} className="h-11" autoComplete="new-password" />{message && <p className="text-sm text-primary" role="status">{message}</p>}<div className="flex gap-3 pt-2"><Button className="flex-1">حفظ التغييرات</Button><Button type="button" variant="outline" onClick={() => setSettingsOpen(false)}>إلغاء</Button></div></form></section></div>}
     </div>
   );
 }
