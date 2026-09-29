@@ -209,25 +209,6 @@ function Index() {
               <div className="whitespace-nowrap text-sm text-muted-foreground"><span className="hidden sm:inline">الرئيسية <span className="mx-1.5 text-gold">/</span></span> <span className="font-medium text-foreground">مساحة العمل</span></div>
             </div>
             <div className="flex items-center gap-2">
-            <div className="flex h-10 items-center rounded-lg border border-border bg-card" aria-label="التحكم في حجم النص">
-              <Button type="button" variant="ghost" size="icon" onClick={() => changeZoom(-0.05)} className="h-9 w-8 rounded-md sm:w-9" aria-label="تصغير حجم النص" title="تصغير النص"><ZoomOut className="h-4 w-4" /></Button>
-              <Button type="button" variant="ghost" onClick={() => changeZoom(1 - zoom)} className="h-9 min-w-9 rounded-md px-1 text-[10px] font-medium text-muted-foreground sm:min-w-10 sm:text-[11px]" aria-label="إرجاع حجم النص الافتراضي" title="إرجاع الحجم الافتراضي">{arabicDigits(Math.round(zoom * 100))}٪</Button>
-              <Button type="button" variant="ghost" size="icon" onClick={() => changeZoom(0.05)} className="h-9 w-8 rounded-md sm:w-9" aria-label="تكبير حجم النص" title="تكبير النص"><ZoomIn className="h-4 w-4" /></Button>
-            </div>
-            <div className="relative">
-              <Button type="button" variant="ghost" onClick={() => setFontMenuOpen((v) => !v)} className="h-10 gap-1.5 rounded-lg px-2.5 text-sm text-primary hover:text-gold" aria-label="تغيير نوع الخط" title="تغيير نوع الخط"><Type className="h-4.5 w-4.5" /><span className="hidden text-xs sm:inline">{fontThemes.find((f) => f.id === fontTheme)?.name}</span></Button>
-              {fontMenuOpen && (<>
-                <div className="fixed inset-0 z-30" onClick={() => setFontMenuOpen(false)} aria-hidden="true" />
-                <div className="absolute end-0 top-12 z-40 w-52 rounded-xl border border-border bg-card p-1.5 shadow-[var(--shadow-lift)]">
-                  {fontThemes.map((f) => (
-                    <button key={f.id} onClick={() => chooseFont(f.id)} className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-accent ${fontTheme === f.id ? "text-gold" : "text-foreground"}`}>
-                      <span>{f.name}</span>
-                      {fontTheme === f.id && <Check className="h-4 w-4" />}
-                    </button>
-                  ))}
-                </div>
-              </>)}
-            </div>
             <button onClick={() => setSettingsOpen(true)} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition-all duration-300 hover:-translate-y-0.5 hover:border-gold hover:text-gold hover:shadow-[0_8px_20px_-8px] hover:shadow-gold/40" aria-label="الإعدادات" title="الإعدادات"><UserCog className="h-5 w-5" /></button>
             <div className="hidden items-center gap-2 whitespace-nowrap rounded-full sm:flex border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground">
               <span className="h-1.5 w-1.5 rounded-full bg-status" /> العام الدراسي ١٤٤٨ هـ
