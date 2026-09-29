@@ -298,7 +298,7 @@ function Reports({ teachers }: { teachers: Teacher[] }) {
   const unexcused = lates.filter((r) => !r.excused);
   const unexcusedTotal = unexcused.reduce((a, r) => a + r.minutes, 0);
   const excusedTotal = lates.filter((r) => r.excused).reduce((a, r) => a + r.minutes, 0);
-  const byKind = (Object.keys(KINDS) as Kind[]).map((k) => ({ k, m: unexcused.filter((r) => r.kind === k).reduce((a, r) => a + r.minutes, 0) })).filter((x) => x.m > 0);
+  const byKind = (Object.keys(KINDS) as Kind[]).map((k) => ({ k, m: unexcused.filter((r) => r.kind === k).reduce((a, r) => a + r.minutes, 0) })).filter((x) => x.m > 0 || x.k === "morning" || x.k === "early_leave");
 
   return (
     <section className="ds-rise space-y-6">
