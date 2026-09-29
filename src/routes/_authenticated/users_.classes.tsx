@@ -90,9 +90,13 @@ function ClassesPage() {
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!form) return;
+    const y = form.academic_year.trim();
+    if (!y) return setMsg("أدخل العام الدراسي أو اختر واحدًا من القائمة.");
     if (form.capacity < 1 || form.capacity > 60) return setMsg("السعة بين ١ و٦٠.");
+    if (!years.includes(y)) rememberYear(y);
     setBusy(true); setMsg("");
     const { id, ...row } = form;
+    row.academic_year = y;
     const res = id ? await supabase.from("classes").update(row).eq("id", id) : await supabase.from("classes").insert(row);
     setBusy(false);
     if (res.error) return setMsg(res.error.code === "23505" ? "هذا الفصل موجود مسبقًا في نفس العام الدراسي." : "تعذر الحفظ.");
@@ -122,11 +126,20 @@ function ClassesPage() {
               <p className="mt-1 text-sm text-muted-foreground">فصول العام {year}: {ar(shown.length)}</p>
             </div>
           </div>
-          <button onClick={() => { setMsg(""); setForm({ academic_year: year, grade: GRADES[0]!, section: "1", name: "", capacity: 30, homeroom_teacher_id: null }); }} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground transition hover:-translate-y-0.5"><Plus className="h-4 w-4" />إنشاء فصل</button>
+          <button onClick={() => { setMsg(""); setNewYearInForm(false); setForm({ academic_year: year, grade: GRADES[0]!, section: "1", name: "", capacity: 30, homeroom_teacher_id: null }); }} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground transition hover:-translate-y-0.5"><Plus className="h-4 w-4" />إنشاء فصل</button>
         </div>
-        <div className="mb-4 grid gap-2 sm:grid-cols-[200px_1fr]">
-          <select value={year} onChange={(e) => setYear(e.target.value)} className={inputCls} aria-label="العام الدراسي">{YEARS.map((y) => <option key={y} value={y}>العام الدراسي {y}</option>)}</select>
+        <div className="mb-4 grid gap-2 sm:grid-cols-[200px_1fr_auto]">
+          <select value={year} onChange={(e) => setYear(e.target.value)} className={inputCls} aria-label="العام الدراسي">{years.map((y) => <option key={y} value={y}>العام الدراسي {y}</option>)}</select>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث بالصف أو اسم الفصل" className={inputCls} aria-label="بحث" />
+          {addingYear ? (
+            <div className="flex items-center gap-2">
+              <input value={newYear} onChange={(e) => setNewYear(e.target.value)} placeholder="مثال: 1450هـ" maxLength={20} className={inputCls + " w-44"} aria-label="عام دراسي جديد" />
+              <button type="button" onClick={addYear} className="h-11 whitespace-nowrap rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground transition hover:-translate-y-0.5">إضافة</button>
+              <button type="button" onClick={() => { setAddingYear(false); setNewYear(""); }} aria-label="إلغاء" className="grid h-11 w-11 place-items-center rounded-lg border border-border text-muted-foreground transition hover:text-foreground">✕</button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => { setMsg(""); setAddingYear(true); }} className="h-11 whitespace-nowrap rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary transition hover:-translate-y-0.5 hover:border-gold">+ عام دراسي</button>
+          )}
         </div>
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <table className="w-full min-w-[720px] text-sm">
