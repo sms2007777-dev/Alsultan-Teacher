@@ -54,10 +54,6 @@ function MyAttendance() {
   const [me, setMe] = useState<Teacher | null | undefined>(undefined);
   const [absences, setAbsences] = useState<string[]>([]);
   const [lates, setLates] = useState<Late[]>([]);
-  const [aDate, setADate] = useState(today());
-  const [form, setForm] = useState<{ late_date: string; kind: Kind; minutes: number; excused: boolean; note: string }>({ late_date: today(), kind: "morning", minutes: 0, excused: false, note: "" });
-  const [msg, setMsg] = useState("");
-  const [ok, setOk] = useState("");
 
   async function load(id: string) {
     const [a, l] = await Promise.all([
@@ -74,23 +70,6 @@ function MyAttendance() {
       if (t) load(t.id);
     });
   }, []);
-
-  async function addAbsence() {
-    if (!me) return;
-    setMsg(""); setOk("");
-    if (absences.includes(aDate)) return setMsg("هذا اليوم مسجّل غيابًا مسبقًا");
-    const { error } = await supabase.from("teacher_absences").insert({ teacher_id: me.id, absence_date: aDate });
-    if (error) return setMsg("تعذّر تسجيل الغياب");
-    setOk("تم تسجيل الغياب"); load(me.id);
-  }
-  async function addLate() {
-    if (!me) return;
-    setMsg(""); setOk("");
-    if (!(form.minutes > 0)) return setMsg("أدخل عدد الدقائق");
-    const { error } = await supabase.from("teacher_lateness").insert({ teacher_id: me.id, ...form });
-    if (error) return setMsg("تعذّر تسجيل التأخر");
-    setOk("تم تسجيل التأخر"); setForm({ ...form, minutes: 0, note: "" }); load(me.id);
-  }
 
   const netUnexcused = lates.filter((r) => !r.excused).reduce((n, r) => n + r.minutes, 0);
 
