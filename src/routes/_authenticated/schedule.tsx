@@ -49,7 +49,7 @@ function SchedulePage() {
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
-      <style>{`@media print{.no-print{display:none!important}.print-only{display:block!important}body{background:#fff}@page{size:A4 landscape;margin:10mm}}`}</style>
+      <style>{`@media print{.no-print{display:none!important}.print-only{display:block!important}table{min-width:0!important}body{background:#fff}@page{size:A4 landscape;margin:10mm}}`}</style>
       <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-5 sm:px-8">
           <Link to="/dashboard" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold" aria-label="رجوع"><ArrowRight className="h-5 w-5" /></Link>
