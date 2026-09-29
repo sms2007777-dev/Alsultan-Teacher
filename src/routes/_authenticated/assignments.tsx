@@ -427,7 +427,7 @@ function CommitteesTab({ profile, print }: { profile: Profile; names: { name: st
   );
 }
 
-function CommitteeDrawer({ c, profile, members, tasks, meetings, reload, onClose, print }: { c: (typeof COMMITTEES)[number]; profile: Profile; members: Member[]; tasks: Task[]; meetings: Meeting[]; reload: () => void; onClose: () => void; print: (n: ReactNode) => void }) {
+function CommitteeDrawer({ c, profile, members, tasks, meetings, reload, onClose, print }: { c: CommitteeMeta; profile: Profile; members: Member[]; tasks: Task[]; meetings: Meeting[]; reload: () => void; onClose: () => void; print: (n: ReactNode) => void }) {
   const [tab, setTab] = useState<"members" | "tasks" | "meetings">("members");
   const [name, setName] = useState("");
   const [role, setRole] = useState<Role>("member");
