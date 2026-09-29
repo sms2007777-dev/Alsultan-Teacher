@@ -127,8 +127,8 @@
   --canvas: oklch(0.975 0.008 250);
   --header: oklch(0.205 0.085 261);
   --header-foreground: oklch(0.98 0.006 250);
-  --header-muted: oklch(0.76 0.035 253);
-  --header-border: oklch(0.48 0.075 261 / 45%);
+  --header-muted: oklch(0.48 0.028 265);
+  --header-border: oklch(0.45 0.2 266 / 0.2);
   --header-raised: oklch(0.28 0.1 261);
   --hero: oklch(0.975 0.014 260);
   --hero-foreground: oklch(0.19 0.03 265);
