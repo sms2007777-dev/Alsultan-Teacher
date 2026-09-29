@@ -66,7 +66,7 @@ function AttendancePage() {
         <h1 className="ds-rise font-display text-3xl sm:text-4xl">سجل الدوام</h1>
         <div className="mt-6 flex w-fit max-w-full overflow-x-auto rounded-xl border border-border bg-card p-1">
           {([["absence", "الغياب"], ["late", "التأخر"], ["reports", "التقارير"], ["insights", "التحليل الذكي"]] as const).map(([k, l]) => (
-            <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-6 py-2 text-sm font-medium transition ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>
+            <button key={k} onClick={() => setTab(k)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition sm:px-6 ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>
           ))}
         </div>
         <div className="mt-6">{tab === "absence" ? <Absence teachers={teachers} /> : tab === "late" ? <Lateness teachers={teachers} /> : tab === "reports" ? <Reports teachers={teachers} /> : <Insights goToLate={() => setTab("late")} />}</div>
@@ -200,23 +200,24 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
       </div>
 
       <div>
-        <h2 className="mb-3 font-display text-lg">الإجمالي لكل معلم</h2>
+        <h2 className="mb-1 font-display text-lg">الإجمالي لكل معلم</h2>
+        <p className="mb-3 text-[11px] text-muted-foreground sm:hidden">اسحب الجدول جانبيًا لعرض باقي الأعمدة</p>
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <table className="w-full min-w-[760px] text-sm">
             <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>
-              {["المعلم", "التأخر الصباحي", "الخروج قبل نهاية الدوام", "ساعات الهدر", "الإجمالي", "بعذر (يُخصم)", "الصافي المحتسب"].map((h) => <th key={h} className="px-4 py-3 text-right font-medium">{h}</th>)}
+              {["المعلم", "التأخر الصباحي", "الخروج قبل نهاية الدوام", "ساعات الهدر", "الإجمالي", "بعذر (يُخصم)", "الصافي المحتسب"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">{h}</th>)}
             </tr></thead>
             <tbody>
               {summary.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">لا توجد سجلات في هذه الفترة</td></tr>}
               {summary.map((s) => (
                 <tr key={s.id} className="border-t border-border">
-                  <td className="px-4 py-3 font-medium">{names[s.id] ?? "—"}</td>
-                  <td className="px-4 py-3">{fmtMin(s.morning)}</td>
-                  <td className="px-4 py-3">{fmtMin(s.early)}</td>
-                  <td className="px-4 py-3">{fmtMin(s.waste)}</td>
-                  <td className="px-4 py-3">{fmtMin(s.total)}</td>
-                  <td className="px-4 py-3 text-primary">{fmtMin(s.excused)}</td>
-                  <td className="px-4 py-3 font-semibold text-destructive">{fmtMin(s.net)}</td>
+                  <td className="sticky right-0 bg-card px-3 py-3 font-medium shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.12)] sm:px-4">{names[s.id] ?? "—"}</td>
+                  <td className="whitespace-nowrap px-3 py-3 sm:px-4">{fmtMin(s.morning)}</td>
+                  <td className="whitespace-nowrap px-3 py-3 sm:px-4">{fmtMin(s.early)}</td>
+                  <td className="whitespace-nowrap px-3 py-3 sm:px-4">{fmtMin(s.waste)}</td>
+                  <td className="whitespace-nowrap px-3 py-3 sm:px-4">{fmtMin(s.total)}</td>
+                  <td className="whitespace-nowrap px-3 py-3 text-primary sm:px-4">{fmtMin(s.excused)}</td>
+                  <td className="whitespace-nowrap px-3 py-3 font-semibold text-destructive sm:px-4">{fmtMin(s.net)}</td>
                 </tr>
               ))}
             </tbody>
@@ -225,21 +226,22 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
       </div>
 
       <div>
-        <h2 className="mb-3 font-display text-lg">السجلات</h2>
+        <h2 className="mb-1 font-display text-lg">السجلات</h2>
+        <p className="mb-3 text-[11px] text-muted-foreground sm:hidden">اسحب الجدول جانبيًا لعرض باقي الأعمدة</p>
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <table className="w-full min-w-[640px] text-sm">
             <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>
-              {["التاريخ", "المعلم", "النوع", "الدقائق", "العذر", ""].map((h, i) => <th key={i} className="px-4 py-3 text-right font-medium">{h}</th>)}
+              {["التاريخ", "المعلم", "النوع", "الدقائق", "العذر", ""].map((h, i) => <th key={i} className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">{h}</th>)}
             </tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} className="border-t border-border">
-                  <td className="px-4 py-3 text-xs">{r.late_date}<Hj d={r.late_date} /></td>
-                  <td className="px-4 py-3 font-medium">{names[r.teacher_id] ?? "—"}</td>
-                  <td className="px-4 py-3">{KINDS[r.kind].label}{KINDS[r.kind].group === "هدر" && <span className="mr-1 text-[10px] text-gold">هدر</span>}</td>
-                  <td className="px-4 py-3">{ar(r.minutes)}</td>
-                  <td className="px-4 py-3">{r.excused ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">بعذر</span> : <span className="text-xs text-muted-foreground">بدون عذر</span>}{r.note && <div className="text-[11px] text-muted-foreground">{r.note}</div>}</td>
-                  <td className="px-4 py-3"><button onClick={() => remove(r.id)} aria-label="حذف" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button></td>
+                  <td className="px-3 py-3 sm:px-4 text-xs">{r.late_date}<Hj d={r.late_date} /></td>
+                  <td className="px-3 py-3 sm:px-4 font-medium">{names[r.teacher_id] ?? "—"}</td>
+                  <td className="whitespace-nowrap px-3 py-3 sm:px-4">{KINDS[r.kind].label}{KINDS[r.kind].group === "هدر" && <span className="mr-1 text-[10px] text-gold">هدر</span>}</td>
+                  <td className="px-3 py-3 sm:px-4">{ar(r.minutes)}</td>
+                  <td className="px-3 py-3 sm:px-4">{r.excused ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">بعذر</span> : <span className="text-xs text-muted-foreground">بدون عذر</span>}{r.note && <div className="text-[11px] text-muted-foreground">{r.note}</div>}</td>
+                  <td className="px-3 py-3 sm:px-4"><button onClick={() => remove(r.id)} aria-label="حذف" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button></td>
                 </tr>
               ))}
             </tbody>
@@ -392,16 +394,16 @@ function Reports({ teachers }: { teachers: Teacher[] }) {
           <div className="overflow-x-auto rounded-xl border border-border bg-card">
             <table className="w-full min-w-[560px] text-sm">
               <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>
-                {["التاريخ", "النوع", "الدقائق", "العذر"].map((h) => <th key={h} className="px-4 py-3 text-right font-medium">{h}</th>)}
+                {["التاريخ", "النوع", "الدقائق", "العذر"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">{h}</th>)}
               </tr></thead>
               <tbody>
                 {!loading && lates.length === 0 && <tr><td colSpan={4} className="p-6 text-center text-muted-foreground">لا توجد سجلات تأخر لهذا المعلم</td></tr>}
                 {lates.map((r) => (
                   <tr key={r.id} className="border-t border-border">
-                    <td className="px-4 py-3 text-xs">{r.late_date}<Hj d={r.late_date} /></td>
-                    <td className="px-4 py-3">{KINDS[r.kind].label}</td>
-                    <td className="px-4 py-3">{ar(r.minutes)}</td>
-                    <td className="px-4 py-3">{r.excused ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">بعذر</span> : <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs text-destructive">بدون عذر</span>}</td>
+                    <td className="px-3 py-3 sm:px-4 text-xs">{r.late_date}<Hj d={r.late_date} /></td>
+                    <td className="whitespace-nowrap px-3 py-3 sm:px-4">{KINDS[r.kind].label}</td>
+                    <td className="px-3 py-3 sm:px-4">{ar(r.minutes)}</td>
+                    <td className="px-3 py-3 sm:px-4">{r.excused ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">بعذر</span> : <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs text-destructive">بدون عذر</span>}</td>
                   </tr>
                 ))}
               </tbody>
