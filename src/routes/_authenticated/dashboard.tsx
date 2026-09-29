@@ -74,15 +74,15 @@ function Index() {
     const savedFont = localStorage.getItem("sultan-font-theme");
     if (savedFont === "reem" || savedFont === "cairo") {
       setFontTheme(savedFont);
-      document.documentElement.dataset.fontTheme = savedFont;
+      document.documentElement.dataset["fontTheme"] = savedFont;
     }
   }, []);
 
   function chooseFont(id: string) {
     setFontTheme(id);
     localStorage.setItem("sultan-font-theme", id);
-    if (id === "kufi") delete document.documentElement.dataset.fontTheme;
-    else document.documentElement.dataset.fontTheme = id;
+    if (id === "kufi") delete document.documentElement.dataset["fontTheme"];
+    else document.documentElement.dataset["fontTheme"] = id;
   }
 
 
