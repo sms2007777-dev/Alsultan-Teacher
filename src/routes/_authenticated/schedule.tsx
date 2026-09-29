@@ -49,7 +49,29 @@ function SchedulePage() {
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
-      <style>{`@media print{.no-print{display:none!important}.print-only{display:block!important}table{min-width:0!important}body{background:#fff}@page{size:A4 landscape;margin:10mm}}`}</style>
+      <style>{`@media print{
+        @page{size:A4 landscape;margin:7mm}
+        html,body{height:auto!important;min-height:0!important;background:#fff!important}
+        body{font-size:10px}
+        .no-print{display:none!important}
+        .print-only{display:block!important}
+        main{max-width:none!important;padding:0!important}
+        .schedule-print-page{display:block!important;break-inside:avoid!important;page-break-inside:avoid!important}
+        .schedule-print-head{margin-bottom:4px!important}
+        .schedule-print-head img{height:38px!important}
+        .schedule-print-head h2{margin-top:1px!important;font-size:14px!important;line-height:18px!important}
+        .schedule-print-head p{font-size:9px!important;line-height:12px!important}
+        .schedule-print-grid{overflow:visible!important;border-radius:6px!important;box-shadow:none!important}
+        .schedule-print-grid table{min-width:0!important;border-spacing:3px!important;padding:2px!important;font-size:10px!important}
+        .schedule-print-grid th{padding:3px!important}
+        .schedule-print-grid thead span{height:22px!important;width:22px!important;font-size:10px!important}
+        .schedule-print-grid tbody th{padding:4px!important}
+        .schedule-print-grid tbody td>div,.schedule-print-grid tbody td>button{height:48px!important;border-radius:6px!important}
+        .schedule-print-grid tbody td span{font-size:9px!important;line-height:12px!important}
+        .schedule-print-sign{margin-top:8px!important}
+        .schedule-print-sign>div{font-size:10px!important}
+        .schedule-print-sign .signature-line{margin-top:24px!important;width:180px!important}
+      }`}</style>
       <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-5 sm:px-8">
           <Link to="/dashboard" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold" aria-label="رجوع"><ArrowRight className="h-5 w-5" /></Link>
@@ -85,7 +107,7 @@ function SchedulePage() {
 function WeekGrid({ slots, onCell, label }: { slots: Slot[]; onCell?: (day: number, period: number) => void; label?: (s: Slot) => string }) {
   const at = (d: number, p: number) => slots.find((s) => s.day === d && s.period === p);
   return (
-    <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-sm">
+    <div className="schedule-print-grid overflow-x-auto rounded-2xl border border-border bg-card shadow-sm">
       <table className="w-full min-w-[820px] border-separate border-spacing-1.5 p-2 text-sm">
         <thead><tr>
           <th className="w-24 p-2 text-right text-xs text-muted-foreground">اليوم / الحصة</th>
@@ -126,7 +148,7 @@ function WeekGrid({ slots, onCell, label }: { slots: Slot[]; onCell?: (day: numb
 
 function PrintHead({ title, sub }: { title: string; sub?: string }) {
   return (
-    <div className="print-only mb-3 hidden text-center">
+    <div className="schedule-print-head print-only mb-3 hidden text-center">
       <img src={moeLogo} alt="وزارة التعليم" className="mx-auto h-14" />
       <h2 className="mt-1 text-lg font-bold">{title}</h2>
       {sub && <p className="text-xs">{sub}</p>}
@@ -137,11 +159,11 @@ function PrintHead({ title, sub }: { title: string; sub?: string }) {
 /** سطر توقيع المعلم يظهر عند الطباعة فقط. */
 function PrintSign({ teacher }: { teacher?: string }) {
   return (
-    <div className="print-only mt-6 hidden">
+    <div className="schedule-print-sign print-only mt-6 hidden">
       <div className="flex items-end justify-between text-sm">
         <div>
           <div className="font-bold">توقيع المعلم{teacher ? `: ${teacher}` : ""}</div>
-          <div className="mt-12 w-56 border-t border-dashed border-foreground/60" />
+          <div className="signature-line mt-12 w-56 border-t border-dashed border-foreground/60" />
         </div>
         <div className="text-muted-foreground">التاريخ: &nbsp;&nbsp;/&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;14هـ</div>
       </div>
@@ -200,7 +222,7 @@ function TeacherTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: S
           })}
         </div>
       </aside>
-      <section>
+      <section className="schedule-print-page">
         <PrintHead title={`جدول المعلم: ${teacher?.full_name ?? ""}`} sub={`النصاب: ${ar(mine.length)} حصة`} />
         <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -515,7 +537,7 @@ function TeacherSelfView({ teachers, slots }: { teachers: Teacher[]; slots: Slot
   }, []);
   if (!me) return <p className="text-muted-foreground">لم يُربط حسابك بسجل معلم بعد.</p>;
   return (
-    <div className="space-y-6">
+    <div className="schedule-print-page space-y-6 print:space-y-0">
       <PrintHead title={`جدول المعلم: ${me.full_name}`} />
       <div className="no-print flex items-center justify-between"><h2 className="font-display text-2xl">جدولي الأسبوعي</h2><button onClick={() => window.print()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary"><Printer className="h-4 w-4" />طباعة</button></div>
       <WeekGrid slots={slots.filter((s) => s.teacher_id === me.id)} />
