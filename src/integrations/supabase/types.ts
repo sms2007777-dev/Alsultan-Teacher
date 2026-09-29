@@ -118,6 +118,36 @@ export type Database = {
         }
         Relationships: []
       }
+      school_periods: {
+        Row: {
+          created_at: string
+          end_time: string
+          id: string
+          label: string
+          period_no: number
+          season: string
+          start_time: string
+        }
+        Insert: {
+          created_at?: string
+          end_time: string
+          id?: string
+          label?: string
+          period_no: number
+          season: string
+          start_time: string
+        }
+        Update: {
+          created_at?: string
+          end_time?: string
+          id?: string
+          label?: string
+          period_no?: number
+          season?: string
+          start_time?: string
+        }
+        Relationships: []
+      }
       staff: {
         Row: {
           created_at: string
@@ -234,6 +264,7 @@ export type Database = {
           late_date: string
           minutes: number
           note: string
+          period_no: number | null
           season: string | null
           shift_time: string | null
           teacher_id: string
@@ -247,6 +278,7 @@ export type Database = {
           late_date: string
           minutes: number
           note?: string
+          period_no?: number | null
           season?: string | null
           shift_time?: string | null
           teacher_id: string
@@ -260,6 +292,7 @@ export type Database = {
           late_date?: string
           minutes?: number
           note?: string
+          period_no?: number | null
           season?: string | null
           shift_time?: string | null
           teacher_id?: string
