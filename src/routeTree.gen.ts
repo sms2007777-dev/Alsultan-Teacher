@@ -15,6 +15,8 @@ import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
+import { Route as AuthenticatedUsersClassesRouteImport } from './routes/_authenticated/users_.classes'
+import { Route as AuthenticatedUsersStaffRouteImport } from './routes/_authenticated/users_.staff'
 import { Route as AuthenticatedUsersTeachersRouteImport } from './routes/_authenticated/users_.teachers'
 
 const IndexRoute = IndexRouteImport.update({
@@ -46,6 +48,17 @@ const AuthenticatedUsersRoute = AuthenticatedUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedUsersClassesRoute =
+  AuthenticatedUsersClassesRouteImport.update({
+    id: '/users_/classes',
+    path: '/users/classes',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedUsersStaffRoute = AuthenticatedUsersStaffRouteImport.update({
+  id: '/users_/staff',
+  path: '/users/staff',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedUsersTeachersRoute =
   AuthenticatedUsersTeachersRouteImport.update({
     id: '/users_/teachers',
@@ -59,6 +72,8 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/users': typeof AuthenticatedUsersRoute
+  '/users/classes': typeof AuthenticatedUsersClassesRoute
+  '/users/staff': typeof AuthenticatedUsersStaffRoute
   '/users/teachers': typeof AuthenticatedUsersTeachersRoute
 }
 export interface FileRoutesByTo {
@@ -67,6 +82,8 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/users': typeof AuthenticatedUsersRoute
+  '/users/classes': typeof AuthenticatedUsersClassesRoute
+  '/users/staff': typeof AuthenticatedUsersStaffRoute
   '/users/teachers': typeof AuthenticatedUsersTeachersRoute
 }
 export interface FileRoutesById {
@@ -77,6 +94,8 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/users': typeof AuthenticatedUsersRoute
+  '/_authenticated/users_/classes': typeof AuthenticatedUsersClassesRoute
+  '/_authenticated/users_/staff': typeof AuthenticatedUsersStaffRoute
   '/_authenticated/users_/teachers': typeof AuthenticatedUsersTeachersRoute
 }
 export interface FileRouteTypes {
@@ -87,6 +106,8 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/dashboard'
     | '/users'
+    | '/users/classes'
+    | '/users/staff'
     | '/users/teachers'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -95,6 +116,8 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/dashboard'
     | '/users'
+    | '/users/classes'
+    | '/users/staff'
     | '/users/teachers'
   id:
     | '__root__'
@@ -104,6 +127,8 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/_authenticated/dashboard'
     | '/_authenticated/users'
+    | '/_authenticated/users_/classes'
+    | '/_authenticated/users_/staff'
     | '/_authenticated/users_/teachers'
   fileRoutesById: FileRoutesById
 }
@@ -158,6 +183,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedUsersRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/users_/classes': {
+      id: '/_authenticated/users_/classes'
+      path: '/users/classes'
+      fullPath: '/users/classes'
+      preLoaderRoute: typeof AuthenticatedUsersClassesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/users_/staff': {
+      id: '/_authenticated/users_/staff'
+      path: '/users/staff'
+      fullPath: '/users/staff'
+      preLoaderRoute: typeof AuthenticatedUsersStaffRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/users_/teachers': {
       id: '/_authenticated/users_/teachers'
       path: '/users/teachers'
@@ -171,12 +210,16 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedUsersRoute: typeof AuthenticatedUsersRoute
+  AuthenticatedUsersClassesRoute: typeof AuthenticatedUsersClassesRoute
+  AuthenticatedUsersStaffRoute: typeof AuthenticatedUsersStaffRoute
   AuthenticatedUsersTeachersRoute: typeof AuthenticatedUsersTeachersRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedUsersRoute: AuthenticatedUsersRoute,
+  AuthenticatedUsersClassesRoute: AuthenticatedUsersClassesRoute,
+  AuthenticatedUsersStaffRoute: AuthenticatedUsersStaffRoute,
   AuthenticatedUsersTeachersRoute: AuthenticatedUsersTeachersRoute,
 }
 

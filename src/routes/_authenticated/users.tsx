@@ -58,9 +58,8 @@ function UsersPage() {
                   <p className="mt-1 text-xs text-muted-foreground">{it.description}</p>
                 </div>
             </>);
-            return it.title === "المعلمون"
-              ? <Link key={it.title} to="/users/teachers" className={cls} style={st}>{body}</Link>
-              : <article key={it.title} tabIndex={0} className={cls} style={st}>{body}</article>;
+            const to = it.title === "المعلمون" ? "/users/teachers" : it.title === "الهيئة الإدارية" ? "/users/staff" : "/users/classes";
+            return <Link key={it.title} to={to} className={cls} style={st}>{body}</Link>;
           })}
         </div>
       </main>
