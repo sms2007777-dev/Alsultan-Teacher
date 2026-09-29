@@ -43,7 +43,7 @@ const Hj = ({ d }: { d: string }) => <span className="mt-1 block text-[11px] tex
 const inputCls = "h-11 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
 
 type Teacher = { id: string; full_name: string; specialization: string };
-type Late = { id: string; teacher_id: string; late_date: string; kind: Kind; minutes: number; excused: boolean; note: string; event_time?: string | null; season?: string | null; shift_time?: string | null };
+type Late = { id: string; teacher_id: string; late_date: string; kind: Kind; minutes: number; excused: boolean; note: string; event_time?: string | null; season?: string | null; shift_time?: string | null; period_no?: number | null };
 type Shift = { active_season: "summer" | "winter"; summer_start: string; summer_end: string; winter_start: string; winter_end: string };
 const DEFAULT_SHIFT: Shift = { active_season: "winter", summer_start: "06:30", summer_end: "12:30", winter_start: "07:00", winter_end: "13:00" };
 const toMin = (t: string) => { const [h, m] = t.split(":").map(Number); return (h || 0) * 60 + (m || 0); };
@@ -285,6 +285,10 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
   const [editShift, setEditShift] = useState<Shift | null>(null);
   const [tH, setTH] = useState(7); const [tM, setTM] = useState(0);
   const [dH, setDH] = useState(0); const [dM, setDM] = useState(0);
+  const [periodNo, setPeriodNo] = useState(0);
+  const [periods, setPeriods] = useState<{ period_no: number; label: string; start_time: string; end_time: string; season: string }[]>([]);
+  useEffect(() => { supabase.from("school_periods").select("period_no,label,start_time,end_time,season").order("period_no").then(({ data }) => setPeriods(data ?? [])); }, []);
+  const seasonPeriods = periods.filter((p) => p.season === shift.active_season);
   const names = useMemo(() => Object.fromEntries(teachers.map((t) => [t.id, t.full_name])), [teachers]);
   useEffect(() => { supabase.from("attendance_settings").select("*").eq("id", 1).maybeSingle().then(({ data }) => { if (data) setShift(data as Shift); }); }, []);
   const isTimed = form?.kind === "morning" || form?.kind === "early_leave";
@@ -293,7 +297,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
   const eventTime = `${pad(tH)}:${pad(tM)}`;
   const autoMin = !form ? 0 : form.kind === "morning" ? Math.max(0, toMin(eventTime) - toMin(start)) : form.kind === "early_leave" ? Math.max(0, toMin(end) - toMin(eventTime)) : dH * 60 + dM;
   function openForm() {
-    setMsg(""); const [h = 7, m = 0] = start.split(":").map(Number); setTH(h); setTM(m); setDH(0); setDM(0);
+    setMsg(""); const [h = 7, m = 0] = start.split(":").map(Number); setTH(h); setTM(m); setDH(0); setDM(0); setPeriodNo(0);
     setForm({ teacher_id: "", late_date: today(), kind: "morning", minutes: 0, excused: false, note: "" });
   }
   function pickKind(k: Kind) {
@@ -317,7 +321,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
     if (!form) return;
     if (!form.teacher_id) return setMsg("اختر المعلم");
     if (!(autoMin > 0)) return setMsg(form.kind === "morning" ? "وقت الحضور ليس بعد بداية الدوام" : form.kind === "early_leave" ? "وقت الخروج ليس قبل نهاية الدوام" : "حدد مدة التأخر");
-    const { error } = await supabase.from("teacher_lateness").insert({ ...form, minutes: autoMin, event_time: isTimed ? eventTime : null, season: isTimed ? shift.active_season : null, shift_time: isTimed ? (form.kind === "morning" ? start : end) : null });
+    const { error } = await supabase.from("teacher_lateness").insert({ ...form, minutes: autoMin, event_time: isTimed ? eventTime : null, season: isTimed ? shift.active_season : null, shift_time: isTimed ? (form.kind === "morning" ? start : end) : null, period_no: !isTimed && periodNo ? periodNo : null });
     if (error) return setMsg("تعذّر الحفظ");
     setForm(null); setMsg(""); load();
   }
@@ -419,6 +423,14 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
               </select>
             </label>
             <label className="block text-xs text-muted-foreground">التاريخ<input type="date" value={form.late_date} onChange={(e) => setForm({ ...form, late_date: e.target.value })} className={`${inputCls} mt-1`} /><Hj d={form.late_date} /></label>
+            {!isTimed && (
+              <label className="block text-xs text-muted-foreground">الحصة
+                <select value={periodNo} onChange={(e) => setPeriodNo(+e.target.value)} className={`${inputCls} mt-1`}>
+                  <option value={0}>{seasonPeriods.length ? "اختر الحصة" : "لم يُحدد جدول الحصص بعد"}</option>
+                  {seasonPeriods.map((p) => <option key={p.period_no} value={p.period_no}>{p.label || `الحصة ${ar(p.period_no)}`} ({fmtTime(p.start_time)} – {fmtTime(p.end_time)})</option>)}
+                </select>
+              </label>
+            )}
             <div className="rounded-xl border border-border bg-muted/30 p-3">
               <p className="mb-2 text-xs text-muted-foreground">{isTimed ? (form.kind === "morning" ? `وقت الحضور — بداية الدوام ${fmtTime(start)}` : `وقت الخروج — نهاية الدوام ${fmtTime(end)}`) : "مدة التأخر"} {isTimed && <span className="text-gold">({SEASON[shift.active_season]})</span>}</p>
               <div className="grid grid-cols-2 gap-2">
