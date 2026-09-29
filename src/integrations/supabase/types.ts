@@ -14,6 +14,36 @@ export type Database = {
   }
   public: {
     Tables: {
+      attendance_settings: {
+        Row: {
+          active_season: string
+          id: number
+          summer_end: string
+          summer_start: string
+          updated_at: string
+          winter_end: string
+          winter_start: string
+        }
+        Insert: {
+          active_season?: string
+          id?: number
+          summer_end?: string
+          summer_start?: string
+          updated_at?: string
+          winter_end?: string
+          winter_start?: string
+        }
+        Update: {
+          active_season?: string
+          id?: number
+          summer_end?: string
+          summer_start?: string
+          updated_at?: string
+          winter_end?: string
+          winter_start?: string
+        }
+        Relationships: []
+      }
       classes: {
         Row: {
           academic_year: string
@@ -197,32 +227,41 @@ export type Database = {
       teacher_lateness: {
         Row: {
           created_at: string
+          event_time: string | null
           excused: boolean
           id: string
           kind: string
           late_date: string
           minutes: number
           note: string
+          season: string | null
+          shift_time: string | null
           teacher_id: string
         }
         Insert: {
           created_at?: string
+          event_time?: string | null
           excused?: boolean
           id?: string
           kind: string
           late_date: string
           minutes: number
           note?: string
+          season?: string | null
+          shift_time?: string | null
           teacher_id: string
         }
         Update: {
           created_at?: string
+          event_time?: string | null
           excused?: boolean
           id?: string
           kind?: string
           late_date?: string
           minutes?: number
           note?: string
+          season?: string | null
+          shift_time?: string | null
           teacher_id?: string
         }
         Relationships: [
