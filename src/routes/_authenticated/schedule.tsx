@@ -1,0 +1,514 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight, CalendarClock, FileUp, Printer, Sparkles, Trash2, UserMinus, Wand2, X, Save, Loader2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { IconSchedule } from "@/components/sultan-icons";
+import moeLogo from "@/assets/moe-official-logo.png";
+import { extractSchedule, type ExtractedSlot } from "@/lib/schedule-import.functions";
+import { DAYS, PERIODS, ar, matchTeacher, pdfToImages, schoolDay, toneFor } from "@/lib/schedule-utils";
+
+export const Route = createFileRoute("/_authenticated/schedule")({
+  head: () => ({
+    meta: [
+      { title: "الجدول المدرسي | منصة السلطان الذكية" },
+      { name: "description", content: "جداول المعلمين من ملفات PDF مع التعديل اليدوي وتوليد جدول الانتظار بعدالة." },
+      { property: "og:title", content: "الجدول المدرسي | منصة السلطان الذكية" },
+      { property: "og:description", content: "جداول المعلمين وجدول الانتظار الذكي." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: SchedulePage,
+});
+
+type Teacher = { id: string; full_name: string; specialization: string };
+type Slot = { id?: string; teacher_id: string; day: number; period: number; subject: string; grade: string; section: string };
+type Sub = { absent_teacher_id: string; period: number; substitute_teacher_id: string | null; subject: string; grade: string; section: string };
+
+const coll = new Intl.Collator("ar-SA", { sensitivity: "base" });
+const today = () => new Date().toLocaleDateString("en-CA");
+const inputCls = "h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
+const hijri = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" });
+
+function SchedulePage() {
+  const { isAdmin } = Route.useRouteContext();
+  const [tab, setTab] = useState<"teacher" | "subs">("teacher");
+  const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const [slots, setSlots] = useState<Slot[]>([]);
+
+  async function loadAll() {
+    const [t, s] = await Promise.all([
+      supabase.from("teachers").select("id, full_name, specialization"),
+      supabase.from("teacher_schedule").select("id, teacher_id, day, period, subject, grade, section"),
+    ]);
+    setTeachers(((t.data ?? []) as Teacher[]).sort((a, b) => coll.compare(a.full_name, b.full_name)));
+    setSlots((s.data ?? []) as Slot[]);
+  }
+  useEffect(() => { loadAll(); }, []);
+
+  return (
+    <div className="min-h-screen bg-background font-sans text-foreground">
+      <style>{`@media print{.no-print{display:none!important}.print-only{display:block!important}body{background:#fff}@page{size:A4 landscape;margin:10mm}}`}</style>
+      <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-5 sm:px-8">
+          <Link to="/dashboard" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold" aria-label="رجوع"><ArrowRight className="h-5 w-5" /></Link>
+          <div className="text-sm text-muted-foreground">الرئيسية <span className="mx-1">/</span> <span className="font-medium text-foreground">الجدول المدرسي</span></div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-7xl px-5 pb-16 pt-8 sm:px-8">
+        <div className="no-print ds-rise mb-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="ds-glyph"><IconSchedule className="h-6 w-6" /></div>
+            <div>
+              <h1 className="font-display text-3xl">الجدول المدرسي</h1>
+              <p className="mt-1 text-sm text-muted-foreground">{ar(new Set(slots.map((s) => s.teacher_id)).size)} معلم بجداول · {ar(slots.length)} حصة أسبوعيًا</p>
+            </div>
+          </div>
+          {isAdmin && (
+            <div className="inline-flex rounded-xl border border-border bg-card p-1">
+              {([["teacher", "جداول المعلمين", CalendarClock], ["subs", "جدول الانتظار", UserMinus]] as const).map(([k, l, I]) => (
+                <button key={k} onClick={() => setTab(k)} className={`inline-flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-bold transition ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-primary"}`}><I className="h-4 w-4" />{l}</button>
+              ))}
+            </div>
+          )}
+        </div>
+        {!isAdmin ? <TeacherSelfView teachers={teachers} slots={slots} />
+          : tab === "teacher" ? <TeacherTab teachers={teachers} slots={slots} reload={loadAll} />
+          : <SubsTab teachers={teachers} slots={slots} />}
+      </main>
+    </div>
+  );
+}
+
+/* ---------------- Weekly grid ---------------- */
+function WeekGrid({ slots, onCell, label }: { slots: Slot[]; onCell?: (day: number, period: number) => void; label?: (s: Slot) => string }) {
+  const at = (d: number, p: number) => slots.find((s) => s.day === d && s.period === p);
+  return (
+    <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-sm">
+      <table className="w-full min-w-[820px] border-separate border-spacing-1.5 p-2 text-sm">
+        <thead><tr>
+          <th className="w-24 p-2 text-right text-xs text-muted-foreground">اليوم / الحصة</th>
+          {PERIODS.map((p) => <th key={p} className="p-2 text-center"><span className="inline-grid h-8 w-8 place-items-center rounded-full border border-gold/50 font-display text-gold">{ar(p)}</span></th>)}
+          <th className="p-2 text-center text-xs text-muted-foreground">النصاب</th>
+        </tr></thead>
+        <tbody>
+          {DAYS.map((dn, d) => {
+            const n = slots.filter((s) => s.day === d).length;
+            return (
+              <tr key={d}>
+                <th className="rounded-lg bg-muted/60 p-2 text-right font-display text-primary">{dn}</th>
+                {PERIODS.map((p) => {
+                  const s = at(d, p);
+                  const Tag = onCell ? "button" : "div";
+                  return (
+                    <td key={p} className="p-0">
+                      <Tag onClick={onCell ? () => onCell(d, p) : undefined} className={`group flex h-20 w-full flex-col items-center justify-center rounded-xl border px-1 text-center transition ${s ? toneFor(s.subject) : "border-dashed border-border text-muted-foreground/60"} ${onCell ? "hover:-translate-y-0.5 hover:border-gold hover:shadow-md" : ""}`}>
+                        {s ? (
+                          <>
+                            <span className="line-clamp-1 text-[13px] font-bold">{s.subject || "حصة"}</span>
+                            <span className="mt-0.5 line-clamp-1 text-[11px] opacity-80">{label ? label(s) : `${s.grade}${s.section ? ` / ${s.section}` : ""}`}</span>
+                          </>
+                        ) : <span className="text-xs">{onCell ? <span className="opacity-0 transition group-hover:opacity-100">+ إضافة</span> : "فراغ"}</span>}
+                      </Tag>
+                    </td>
+                  );
+                })}
+                <td className="text-center font-display text-lg text-gold">{ar(n)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function PrintHead({ title, sub }: { title: string; sub?: string }) {
+  return (
+    <div className="print-only mb-3 hidden text-center">
+      <img src={moeLogo} alt="وزارة التعليم" className="mx-auto h-14" />
+      <h2 className="mt-1 text-lg font-bold">{title}</h2>
+      {sub && <p className="text-xs">{sub}</p>}
+    </div>
+  );
+}
+
+/* ---------------- Teacher schedules (admin) ---------------- */
+function TeacherTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot[]; reload: () => Promise<void> }) {
+  const [tid, setTid] = useState("");
+  const [edit, setEdit] = useState<Slot | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [classes, setClasses] = useState<{ grade: string; section: string; subject: string }[]>([]);
+  useEffect(() => { if (!tid && teachers[0]) setTid(teachers[0].id); }, [teachers, tid]);
+  useEffect(() => {
+    if (!tid) return;
+    supabase.from("teacher_assignments").select("grade, section, subject").eq("teacher_id", tid).then(({ data }) => setClasses(data ?? []));
+  }, [tid]);
+
+  const mine = slots.filter((s) => s.teacher_id === tid);
+  const teacher = teachers.find((t) => t.id === tid);
+  const load = useMemo(() => {
+    const m = new Map<string, number>();
+    slots.forEach((s) => m.set(s.teacher_id, (m.get(s.teacher_id) ?? 0) + 1));
+    return m;
+  }, [slots]);
+
+  async function saveSlot(s: Slot) {
+    const { error } = await supabase.from("teacher_schedule").upsert({ teacher_id: s.teacher_id, day: s.day, period: s.period, subject: s.subject.trim(), grade: s.grade.trim(), section: s.section.trim() }, { onConflict: "teacher_id,day,period" });
+    if (error) return alert("تعذّر الحفظ: " + error.message);
+    setEdit(null); reload();
+  }
+  async function delSlot(s: Slot) {
+    await supabase.from("teacher_schedule").delete().eq("teacher_id", s.teacher_id).eq("day", s.day).eq("period", s.period);
+    setEdit(null); reload();
+  }
+  async function clearAll() {
+    if (!teacher || !confirm(`مسح جدول ${teacher.full_name} بالكامل؟`)) return;
+    await supabase.from("teacher_schedule").delete().eq("teacher_id", tid);
+    reload();
+  }
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
+      <aside className="no-print rounded-2xl border border-border bg-card p-3">
+        <div className="mb-2 px-2 text-xs font-bold text-muted-foreground">المعلمون ({ar(teachers.length)})</div>
+        <div className="max-h-[70vh] space-y-1 overflow-y-auto">
+          {teachers.map((t) => {
+            const n = load.get(t.id) ?? 0;
+            return (
+              <button key={t.id} onClick={() => setTid(t.id)} className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-right text-sm transition ${tid === t.id ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>
+                <span className="line-clamp-1">{t.full_name}</span>
+                <span className={`shrink-0 rounded-full px-2 text-[11px] font-bold ${n ? (tid === t.id ? "bg-primary-foreground/20" : "bg-gold/15 text-gold") : "text-muted-foreground"}`}>{n ? ar(n) : "—"}</span>
+              </button>
+            );
+          })}
+        </div>
+      </aside>
+      <section>
+        <PrintHead title={`جدول المعلم: ${teacher?.full_name ?? ""}`} sub={`النصاب: ${ar(mine.length)} حصة`} />
+        <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-2xl">{teacher?.full_name ?? "اختر معلمًا"}</h2>
+            <p className="text-sm text-muted-foreground">{teacher?.specialization || "—"} · النصاب {ar(mine.length)} حصة · الفراغ {ar(35 - mine.length)}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => setImportOpen(true)} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground transition hover:-translate-y-0.5"><FileUp className="h-4 w-4" />رفع جدول PDF</button>
+            <button onClick={() => window.print()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary hover:border-gold"><Printer className="h-4 w-4" />طباعة</button>
+            {!!mine.length && <button onClick={clearAll} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm text-destructive"><Trash2 className="h-4 w-4" /></button>}
+          </div>
+        </div>
+        <WeekGrid slots={mine} onCell={(d, p) => setEdit(mine.find((s) => s.day === d && s.period === p) ?? { teacher_id: tid, day: d, period: p, subject: classes[0]?.subject ?? "", grade: classes[0]?.grade ?? "", section: classes[0]?.section ?? "" })} />
+        <p className="no-print mt-3 text-xs text-muted-foreground">اضغط على أي خانة لإضافة حصة أو تعديلها يدويًا.</p>
+      </section>
+
+      {edit && <SlotEditor slot={edit} classes={classes} exists={!!mine.find((s) => s.day === edit.day && s.period === edit.period)} onClose={() => setEdit(null)} onSave={saveSlot} onDelete={delSlot} />}
+      {importOpen && <ImportDialog teachers={teachers} current={teacher ?? null} onClose={() => setImportOpen(false)} onDone={() => { setImportOpen(false); reload(); }} />}
+    </div>
+  );
+}
+
+function SlotEditor({ slot, classes, exists, onClose, onSave, onDelete }: { slot: Slot; classes: { grade: string; section: string; subject: string }[]; exists: boolean; onClose: () => void; onSave: (s: Slot) => void; onDelete: (s: Slot) => void }) {
+  const [s, setS] = useState(slot);
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4 backdrop-blur-sm" onClick={onClose}>
+      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl">
+        <div className="mb-4 flex items-center justify-between">
+          <h3 className="font-display text-xl">{DAYS[s.day]} · الحصة {ar(s.period)}</h3>
+          <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-lg hover:bg-muted" aria-label="إغلاق"><X className="h-4 w-4" /></button>
+        </div>
+        {!!classes.length && (
+          <div className="mb-4">
+            <div className="mb-1.5 text-xs font-bold text-primary">اختيار سريع من إسناد المعلم</div>
+            <div className="flex flex-wrap gap-1.5">
+              {classes.map((c, i) => (
+                <button key={i} onClick={() => setS({ ...s, ...c })} className="rounded-full border border-gold/40 px-3 py-1 text-xs hover:bg-gold/10">{c.subject} · {c.grade} / {c.section}</button>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="grid gap-3">
+          <label><span className="mb-1 block text-xs font-bold text-primary">المادة</span><input value={s.subject} maxLength={60} onChange={(e) => setS({ ...s, subject: e.target.value })} className={inputCls} /></label>
+          <div className="grid grid-cols-2 gap-3">
+            <label><span className="mb-1 block text-xs font-bold text-primary">الصف</span><input value={s.grade} maxLength={40} onChange={(e) => setS({ ...s, grade: e.target.value })} className={inputCls} /></label>
+            <label><span className="mb-1 block text-xs font-bold text-primary">الفصل</span><input value={s.section} maxLength={10} onChange={(e) => setS({ ...s, section: e.target.value })} className={inputCls} /></label>
+          </div>
+        </div>
+        <div className="mt-6 flex items-center justify-between gap-2">
+          {exists ? <button onClick={() => onDelete(s)} className="inline-flex h-10 items-center gap-1 rounded-lg px-3 text-sm text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" />حذف الحصة</button> : <span />}
+          <button onClick={() => onSave(s)} className="h-10 rounded-lg bg-primary px-6 text-sm font-bold text-primary-foreground">حفظ</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ImportDialog({ teachers, current, onClose, onDone }: { teachers: Teacher[]; current: Teacher | null; onClose: () => void; onDone: () => void }) {
+  const extract = useServerFn(extractSchedule);
+  const [mode, setMode] = useState<"one" | "all">(current ? "one" : "all");
+  const [stage, setStage] = useState<"pick" | "reading" | "review" | "saving">("pick");
+  const [err, setErr] = useState("");
+  const [groups, setGroups] = useState<{ name: string; teacherId: string; slots: ExtractedSlot[] }[]>([]);
+
+  async function onFile(f: File | undefined) {
+    if (!f) return;
+    if (f.type !== "application/pdf") return setErr("الملف يجب أن يكون PDF");
+    setErr(""); setStage("reading");
+    try {
+      const images = await pdfToImages(f);
+      const res = await extract({ data: { images, teacherHint: mode === "one" ? current?.full_name : undefined } });
+      const by = new Map<string, ExtractedSlot[]>();
+      res.forEach((s) => { const k = mode === "one" ? current!.full_name : s.teacher.trim() || "غير معروف"; by.set(k, [...(by.get(k) ?? []), s]); });
+      setGroups([...by.entries()].map(([name, sl]) => ({ name, slots: sl, teacherId: mode === "one" ? current!.id : matchTeacher(name, teachers)?.id ?? "" })));
+      setStage("review");
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "تعذّر قراءة الملف"); setStage("pick");
+    }
+  }
+
+  async function commit() {
+    setStage("saving");
+    for (const g of groups.filter((g) => g.teacherId)) {
+      await supabase.from("teacher_schedule").delete().eq("teacher_id", g.teacherId);
+      const seen = new Set<string>();
+      const rows = g.slots.filter((s) => { const k = `${s.day}-${s.period}`; if (seen.has(k)) return false; seen.add(k); return true; })
+        .map((s) => ({ teacher_id: g.teacherId, day: s.day, period: s.period, subject: s.subject, grade: s.grade, section: s.section }));
+      const { error } = await supabase.from("teacher_schedule").insert(rows);
+      if (error) { setErr(error.message); setStage("review"); return; }
+    }
+    onDone();
+  }
+
+  const matched = groups.filter((g) => g.teacherId).length;
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4 backdrop-blur-sm" onClick={stage === "reading" || stage === "saving" ? undefined : onClose}>
+      <div onClick={(e) => e.stopPropagation()} className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-2xl">
+        <div className="mb-4 flex items-center justify-between">
+          <h3 className="flex items-center gap-2 font-display text-xl"><Sparkles className="h-5 w-5 text-gold" />قراءة الجدول من ملف PDF</h3>
+          <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-lg hover:bg-muted" aria-label="إغلاق"><X className="h-4 w-4" /></button>
+        </div>
+        {stage === "pick" && (
+          <>
+            <div className="mb-4 grid grid-cols-2 gap-2">
+              {current && <button onClick={() => setMode("one")} className={`rounded-xl border p-3 text-right text-sm ${mode === "one" ? "border-gold bg-gold/10" : "border-border"}`}><b className="block">جدول معلم واحد</b><span className="text-xs text-muted-foreground">{current.full_name}</span></button>}
+              <button onClick={() => setMode("all")} className={`rounded-xl border p-3 text-right text-sm ${mode === "all" ? "border-gold bg-gold/10" : "border-border"}`}><b className="block">جدول المدرسة كاملًا</b><span className="text-xs text-muted-foreground">يتعرف على كل المعلمين تلقائيًا</span></button>
+            </div>
+            <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-gold/50 bg-gold/5 p-10 text-center transition hover:bg-gold/10">
+              <FileUp className="h-10 w-10 text-gold" />
+              <span className="font-bold text-primary">اختر ملف PDF</span>
+              <span className="text-xs text-muted-foreground">حتى ١٢ صفحة · ستراجع النتيجة قبل الحفظ</span>
+              <input type="file" accept="application/pdf" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+            </label>
+          </>
+        )}
+        {(stage === "reading" || stage === "saving") && (
+          <div className="flex flex-col items-center gap-3 py-12 text-center">
+            <Loader2 className="h-10 w-10 animate-spin text-gold" />
+            <p className="font-bold">{stage === "reading" ? "جارٍ قراءة الجدول بالذكاء الاصطناعي…" : "جارٍ حفظ الجداول…"}</p>
+            {stage === "reading" && <p className="text-xs text-muted-foreground">قد يستغرق ذلك دقيقة للملفات الكبيرة</p>}
+          </div>
+        )}
+        {stage === "review" && (
+          <>
+            <p className="mb-3 text-sm text-muted-foreground">تم التعرف على {ar(groups.length)} جدول، منها {ar(matched)} مطابق لمعلمين في المنصة. صحّح المطابقة إن لزم؛ الجداول غير المطابقة لن تُحفظ. سيُستبدل الجدول السابق لكل معلم.</p>
+            <div className="space-y-2">
+              {groups.map((g, i) => (
+                <div key={i} className={`grid items-center gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_1fr_auto] ${g.teacherId ? "border-border" : "border-destructive/40 bg-destructive/5"}`}>
+                  <div className="text-sm"><b>{g.name}</b><div className="text-xs text-muted-foreground">{ar(g.slots.length)} حصة</div></div>
+                  <select value={g.teacherId} onChange={(e) => setGroups(groups.map((x, j) => j === i ? { ...x, teacherId: e.target.value } : x))} className={inputCls}>
+                    <option value="">— تجاهل —</option>
+                    {teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}
+                  </select>
+                  <span className={`text-xs font-bold ${g.teacherId ? "text-primary" : "text-destructive"}`}>{g.teacherId ? "مطابق" : "غير مطابق"}</span>
+                </div>
+              ))}
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button onClick={() => setStage("pick")} className="h-10 rounded-lg border border-border px-4 text-sm">ملف آخر</button>
+              <button disabled={!matched} onClick={commit} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-bold text-primary-foreground disabled:opacity-50"><Save className="h-4 w-4" />حفظ {ar(matched)} جدول</button>
+            </div>
+          </>
+        )}
+        {err && <p className="mt-3 text-sm text-destructive">{err}</p>}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- Substitution (waiting) schedule ---------------- */
+function SubsTab({ teachers, slots }: { teachers: Teacher[]; slots: Slot[] }) {
+  const [date, setDate] = useState(today());
+  const [absent, setAbsent] = useState<string[]>([]);
+  const [subs, setSubs] = useState<Sub[]>([]);
+  const [monthCount, setMonthCount] = useState<Map<string, number>>(new Map());
+  const [addId, setAddId] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const [msg, setMsg] = useState("");
+  const day = schoolDay(date);
+  const name = (id: string | null) => teachers.find((t) => t.id === id)?.full_name ?? "—";
+
+  async function load() {
+    setMsg(""); setDirty(false);
+    const month = date.slice(0, 7);
+    const [ab, sb, mc] = await Promise.all([
+      supabase.from("teacher_absences").select("teacher_id").eq("absence_date", date),
+      supabase.from("substitutions").select("absent_teacher_id, period, substitute_teacher_id, subject, grade, section").eq("sub_date", date),
+      supabase.from("substitutions").select("substitute_teacher_id, sub_date").gte("sub_date", `${month}-01`).lte("sub_date", `${month}-31`).neq("sub_date", date),
+    ]);
+    const existing = (sb.data ?? []) as Sub[];
+    setSubs(existing);
+    setAbsent([...new Set([...(ab.data ?? []).map((r) => r.teacher_id), ...existing.map((s) => s.absent_teacher_id)])]);
+    const m = new Map<string, number>();
+    (mc.data ?? []).forEach((r) => r.substitute_teacher_id && m.set(r.substitute_teacher_id, (m.get(r.substitute_teacher_id) ?? 0) + 1));
+    setMonthCount(m);
+  }
+  useEffect(() => { load(); }, [date]);
+
+  // Classes of absent teachers that need cover today
+  const needs = useMemo(() => day === null ? [] : slots.filter((s) => absent.includes(s.teacher_id) && s.day === day).sort((a, b) => a.period - b.period), [slots, absent, day]);
+  const busyAt = (tid: string, p: number) => slots.some((s) => s.teacher_id === tid && s.day === day && s.period === p);
+  const subOf = (n: Slot) => subs.find((s) => s.absent_teacher_id === n.teacher_id && s.period === n.period);
+  const withSchedule = new Set(slots.map((s) => s.teacher_id));
+
+  function candidates(p: number, ignoreFor?: Slot) {
+    return teachers.filter((t) => withSchedule.has(t.id) && !absent.includes(t.id) && !busyAt(t.id, p)
+      && !subs.some((s) => s.period === p && s.substitute_teacher_id === t.id && !(ignoreFor && s.absent_teacher_id === ignoreFor.teacher_id)));
+  }
+
+  function generate() {
+    const next: Sub[] = [];
+    const todayCount = new Map<string, number>();
+    for (const n of needs) {
+      const taken = new Set(next.filter((s) => s.period === n.period).map((s) => s.substitute_teacher_id));
+      const pool = teachers.filter((t) => withSchedule.has(t.id) && !absent.includes(t.id) && !busyAt(t.id, n.period) && !taken.has(t.id));
+      const score = (t: Teacher) => {
+        const today = todayCount.get(t.id) ?? 0;
+        const load = slots.filter((s) => s.teacher_id === t.id && s.day === day).length;
+        const adj = busyAt(t.id, n.period - 1) && busyAt(t.id, n.period + 1) ? 1 : 0; // avoid sandwiching
+        return (monthCount.get(t.id) ?? 0) * 10 + today * 25 + load * 2 + adj * 3;
+      };
+      pool.sort((a, b) => score(a) - score(b) || coll.compare(a.full_name, b.full_name));
+      const pick = pool[0]?.id ?? null;
+      if (pick) todayCount.set(pick, (todayCount.get(pick) ?? 0) + 1);
+      next.push({ absent_teacher_id: n.teacher_id, period: n.period, substitute_teacher_id: pick, subject: n.subject, grade: n.grade, section: n.section });
+    }
+    setSubs(next); setDirty(true);
+    setMsg(next.some((s) => !s.substitute_teacher_id) ? "بعض الحصص لا يوجد لها معلم فارغ؛ اختر يدويًا." : "تم التوزيع بعدالة. راجع ثم احفظ.");
+  }
+
+  function setSub(n: Slot, tid: string) {
+    const rest = subs.filter((s) => !(s.absent_teacher_id === n.teacher_id && s.period === n.period));
+    setSubs([...rest, { absent_teacher_id: n.teacher_id, period: n.period, substitute_teacher_id: tid || null, subject: n.subject, grade: n.grade, section: n.section }]);
+    setDirty(true);
+  }
+
+  async function save() {
+    await supabase.from("substitutions").delete().eq("sub_date", date);
+    const rows = subs.filter((s) => absent.includes(s.absent_teacher_id)).map((s) => ({ ...s, sub_date: date }));
+    if (rows.length) {
+      const { error } = await supabase.from("substitutions").insert(rows);
+      if (error) return setMsg("تعذّر الحفظ: " + error.message);
+    }
+    setDirty(false); setMsg("تم حفظ جدول الانتظار.");
+  }
+
+  const fairness = teachers.filter((t) => withSchedule.has(t.id)).map((t) => ({ t, n: (monthCount.get(t.id) ?? 0) + subs.filter((s) => s.substitute_teacher_id === t.id).length })).sort((a, b) => b.n - a.n);
+  const maxN = Math.max(1, ...fairness.map((f) => f.n));
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
+      <section>
+        <PrintHead title="جدول الانتظار اليومي" sub={`${day !== null ? DAYS[day] : ""} ${hijri(date)} — ${date}`} />
+        <div className="no-print mb-4 grid gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[200px_1fr]">
+          <label><span className="mb-1 block text-xs font-bold text-primary">التاريخ</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} /><span className="mt-1 block text-xs text-muted-foreground">{day !== null ? DAYS[day] : "عطلة نهاية الأسبوع"} · {hijri(date)}</span></label>
+          <div>
+            <span className="mb-1 block text-xs font-bold text-primary">المعلمون الغائبون (يُجلب الغياب المسجّل تلقائيًا)</span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {absent.map((id) => (
+                <span key={id} className="inline-flex items-center gap-1 rounded-full border border-destructive/40 bg-destructive/5 px-3 py-1 text-xs">{name(id)}<button onClick={() => { setAbsent(absent.filter((a) => a !== id)); setDirty(true); }} aria-label="إزالة"><X className="h-3 w-3" /></button></span>
+              ))}
+              <select value={addId} onChange={(e) => { const v = e.target.value; if (v && !absent.includes(v)) { setAbsent([...absent, v]); setDirty(true); } setAddId(""); }} className="h-8 rounded-full border border-border bg-background px-3 text-xs">
+                <option value="">+ إضافة غائب</option>
+                {teachers.filter((t) => !absent.includes(t.id)).map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}
+              </select>
+            </div>
+          </div>
+        </div>
+        <div className="no-print mb-3 flex flex-wrap gap-2">
+          <button onClick={generate} disabled={!needs.length} className="inline-flex h-10 items-center gap-2 rounded-lg bg-gold px-4 text-sm font-bold text-primary-foreground transition hover:-translate-y-0.5 disabled:opacity-50"><Wand2 className="h-4 w-4" />توليد تلقائي بعدالة</button>
+          <button onClick={save} disabled={!dirty} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50"><Save className="h-4 w-4" />حفظ</button>
+          <button onClick={() => window.print()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary hover:border-gold"><Printer className="h-4 w-4" />طباعة للتوقيع</button>
+          {dirty && <span className="self-center text-xs text-gold">تغييرات غير محفوظة</span>}
+        </div>
+        {msg && <p className="no-print mb-3 text-sm text-primary">{msg}</p>}
+        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+          <table className="w-full min-w-[640px] text-sm">
+            <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>{["الحصة", "المعلم الغائب", "الفصل", "المادة", "المعلم المنتظر", "التوقيع"].map((h) => <th key={h} className="p-3 text-right">{h}</th>)}</tr></thead>
+            <tbody>
+              {day === null ? <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">اليوم المختار عطلة.</td></tr>
+                : !absent.length ? <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">لا يوجد غياب مسجل لهذا اليوم. أضف الغائبين لتوليد الانتظار.</td></tr>
+                : !needs.length ? <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">لا توجد حصص للغائبين في هذا اليوم (تأكد من إدخال جداولهم).</td></tr>
+                : needs.map((n) => {
+                  const cur = subOf(n);
+                  const cands = candidates(n.period, n);
+                  return (
+                    <tr key={`${n.teacher_id}-${n.period}`} className="border-t border-border">
+                      <td className="p-3"><span className="inline-grid h-8 w-8 place-items-center rounded-full border border-gold/50 font-display text-gold">{ar(n.period)}</span></td>
+                      <td className="p-3">{name(n.teacher_id)}</td>
+                      <td className="p-3">{n.grade}{n.section ? ` / ${n.section}` : ""}</td>
+                      <td className="p-3">{n.subject}</td>
+                      <td className="p-3">
+                        <select value={cur?.substitute_teacher_id ?? ""} onChange={(e) => setSub(n, e.target.value)} className={`no-print ${inputCls} ${cur?.substitute_teacher_id ? "" : "border-destructive/50"}`}>
+                          <option value="">— اختر —</option>
+                          {cands.map((t) => <option key={t.id} value={t.id}>{t.full_name} ({ar(monthCount.get(t.id) ?? 0)} هذا الشهر)</option>)}
+                          {cur?.substitute_teacher_id && !cands.some((c) => c.id === cur.substitute_teacher_id) && <option value={cur.substitute_teacher_id}>{name(cur.substitute_teacher_id)}</option>}
+                        </select>
+                        <span className="print-only hidden font-bold">{name(cur?.substitute_teacher_id ?? null)}</span>
+                      </td>
+                      <td className="w-28 p-3" />
+                    </tr>
+                  );
+                })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <aside className="no-print h-fit rounded-2xl border border-border bg-card p-4">
+        <h3 className="mb-1 font-display text-lg">ميزان العدالة</h3>
+        <p className="mb-3 text-xs text-muted-foreground">حصص الانتظار لكل معلم خلال الشهر</p>
+        <div className="max-h-[60vh] space-y-2 overflow-y-auto">
+          {!fairness.length && <p className="text-xs text-muted-foreground">أدخل جداول المعلمين أولًا.</p>}
+          {fairness.map(({ t, n }) => (
+            <div key={t.id}>
+              <div className="flex justify-between text-xs"><span className="line-clamp-1">{t.full_name}</span><b className="text-gold">{ar(n)}</b></div>
+              <div className="mt-1 h-1.5 rounded-full bg-muted"><div className="h-full rounded-full bg-gradient-to-l from-gold to-primary transition-all" style={{ width: `${(n / maxN) * 100}%` }} /></div>
+            </div>
+          ))}
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+/* ---------------- Teacher self view ---------------- */
+function TeacherSelfView({ teachers, slots }: { teachers: Teacher[]; slots: Slot[] }) {
+  const me = teachers[0];
+  const [mySubs, setMySubs] = useState<(Sub & { sub_date: string })[]>([]);
+  useEffect(() => {
+    supabase.from("substitutions").select("sub_date, period, absent_teacher_id, substitute_teacher_id, subject, grade, section").gte("sub_date", today()).order("sub_date").then(({ data }) => setMySubs((data ?? []) as never));
+  }, []);
+  if (!me) return <p className="text-muted-foreground">لم يُربط حسابك بسجل معلم بعد.</p>;
+  return (
+    <div className="space-y-6">
+      <PrintHead title={`جدول المعلم: ${me.full_name}`} />
+      <div className="no-print flex items-center justify-between"><h2 className="font-display text-2xl">جدولي الأسبوعي</h2><button onClick={() => window.print()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary"><Printer className="h-4 w-4" />طباعة</button></div>
+      <WeekGrid slots={slots.filter((s) => s.teacher_id === me.id)} />
+      <div className="no-print rounded-2xl border border-border bg-card p-4">
+        <h3 className="mb-2 font-display text-lg">حصص الانتظار القادمة</h3>
+        {!mySubs.length ? <p className="text-sm text-muted-foreground">لا توجد حصص انتظار مسندة إليك.</p> : (
+          <ul className="space-y-1 text-sm">{mySubs.map((s, i) => <li key={i} className="flex justify-between border-b border-border py-1.5"><span>{hijri(s.sub_date)} · الحصة {ar(s.period)}</span><span>{s.subject} — {s.grade} / {s.section}</span></li>)}</ul>
+        )}
+      </div>
+    </div>
+  );
+}
