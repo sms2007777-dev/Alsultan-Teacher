@@ -19,27 +19,33 @@ export type Database = {
           active_season: string
           id: number
           summer_end: string
+          summer_from: string | null
           summer_start: string
           updated_at: string
           winter_end: string
+          winter_from: string | null
           winter_start: string
         }
         Insert: {
           active_season?: string
           id?: number
           summer_end?: string
+          summer_from?: string | null
           summer_start?: string
           updated_at?: string
           winter_end?: string
+          winter_from?: string | null
           winter_start?: string
         }
         Update: {
           active_season?: string
           id?: number
           summer_end?: string
+          summer_from?: string | null
           summer_start?: string
           updated_at?: string
           winter_end?: string
+          winter_from?: string | null
           winter_start?: string
         }
         Relationships: []
@@ -115,6 +121,36 @@ export type Database = {
           job_title?: string
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      school_periods: {
+        Row: {
+          created_at: string
+          end_time: string
+          id: string
+          label: string
+          period_no: number
+          season: string
+          start_time: string
+        }
+        Insert: {
+          created_at?: string
+          end_time: string
+          id?: string
+          label?: string
+          period_no: number
+          season: string
+          start_time: string
+        }
+        Update: {
+          created_at?: string
+          end_time?: string
+          id?: string
+          label?: string
+          period_no?: number
+          season?: string
+          start_time?: string
         }
         Relationships: []
       }
@@ -234,6 +270,7 @@ export type Database = {
           late_date: string
           minutes: number
           note: string
+          period_no: number | null
           season: string | null
           shift_time: string | null
           teacher_id: string
@@ -247,6 +284,7 @@ export type Database = {
           late_date: string
           minutes: number
           note?: string
+          period_no?: number | null
           season?: string | null
           shift_time?: string | null
           teacher_id: string
@@ -260,6 +298,7 @@ export type Database = {
           late_date?: string
           minutes?: number
           note?: string
+          period_no?: number | null
           season?: string | null
           shift_time?: string | null
           teacher_id?: string

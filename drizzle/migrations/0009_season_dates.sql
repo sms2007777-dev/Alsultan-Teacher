@@ -1,0 +1,1 @@
+ALTER TABLE public.attendance_settings ADD COLUMN summer_from date, ADD COLUMN winter_from date;
