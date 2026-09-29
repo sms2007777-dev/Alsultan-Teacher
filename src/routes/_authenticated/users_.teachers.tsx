@@ -49,6 +49,9 @@ function TeachersPage() {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [cred, setCred] = useState<{ teacher: Teacher; password: string; email?: string; saved: boolean } | null>(null);
+  const [q, setQ] = useState("");
+  const [statusF, setStatusF] = useState("all");
+  const [specF, setSpecF] = useState("all");
   const fileRef = useRef<HTMLInputElement>(null);
   const provision = useServerFn(provisionTeacherAccount);
   const remove = useServerFn(deleteTeachers);
@@ -63,7 +66,16 @@ function TeachersPage() {
   function toggle(id: string) {
     setSelected((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   }
-  const allChecked = teachers.length > 0 && selected.size === teachers.length;
+  const specs = [...new Set(teachers.map((t) => t.specialization).filter(Boolean))];
+  const status = (t: Teacher) => (t.user_id ? "active" : t.email ? "ready" : "noemail");
+  const shown = teachers.filter((t) => {
+    const k = q.trim();
+    if (k && ![t.full_name, t.national_id, t.phone, t.email ?? ""].some((v) => v.includes(k))) return false;
+    if (statusF !== "all" && status(t) !== statusF) return false;
+    if (specF !== "all" && t.specialization !== specF) return false;
+    return true;
+  });
+  const allChecked = shown.length > 0 && shown.every((t) => selected.has(t.id));
 
   function openEdit() {
     const t = teachers.find((x) => selected.has(x.id));
@@ -162,7 +174,7 @@ function TeachersPage() {
             <div className="ds-glyph"><IconTeachers className="h-6 w-6" /></div>
             <div>
               <h1 className="font-display text-3xl">المعلمون</h1>
-              <p className="mt-1 text-sm text-muted-foreground">عدد المعلمين: {ar(teachers.length)}</p>
+              <p className="mt-1 text-sm text-muted-foreground">عدد المعلمين: {ar(teachers.length)}{shown.length !== teachers.length ? ` · المعروض: ${ar(shown.length)}` : ""}</p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -178,26 +190,37 @@ function TeachersPage() {
           <button onClick={removeSelected} disabled={!selected.size || busy} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-medium text-destructive transition disabled:opacity-40"><Trash2 className="h-4 w-4" />حذف</button>
           <span className="text-xs text-muted-foreground">{selected.size ? `محدد: ${ar(selected.size)}` : "أشّر على المعلم لتعديله"}</span>
         </div>
+        <div className="mb-3 grid gap-2 sm:grid-cols-[1fr_180px_180px]">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث بالاسم أو الهوية أو الجوال أو البريد" className={inputCls} aria-label="بحث" />
+          <select value={statusF} onChange={(e) => setStatusF(e.target.value)} className={inputCls} aria-label="حالة الحساب">
+            <option value="all">كل الحسابات</option><option value="active">حساب مفعّل</option><option value="ready">بلا حساب (له بريد)</option><option value="noemail">بلا بريد</option>
+          </select>
+          <select value={specF} onChange={(e) => setSpecF(e.target.value)} className={inputCls} aria-label="التخصص">
+            <option value="all">كل التخصصات</option>{specs.map((x) => <option key={x}>{x}</option>)}
+          </select>
+        </div>
         {msg && <p role="status" className="mb-3 rounded-lg border border-gold/40 bg-gold/10 px-4 py-2 text-sm">{msg}</p>}
 
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <table className="w-full min-w-[820px] text-sm">
             <thead className="bg-muted/50 text-xs text-muted-foreground">
               <tr>
-                <th className="w-10 p-3"><input type="checkbox" aria-label="تحديد الكل" checked={allChecked} onChange={() => setSelected(allChecked ? new Set() : new Set(teachers.map((t) => t.id)))} className="h-4 w-4 accent-[var(--primary)]" /></th>
+                <th className="w-10 p-3"><input type="checkbox" aria-label="تحديد الكل" checked={allChecked} onChange={() => setSelected(allChecked ? new Set() : new Set(shown.map((t) => t.id)))} className="h-4 w-4 accent-[var(--primary)]" /></th>
                 <th className="w-12 p-3 text-right">م</th>
                 <th className="p-3 text-right">اسم المعلم</th>
                 <th className="p-3 text-right">رقم الهوية</th>
                 <th className="p-3 text-right">التخصص</th>
                 <th className="p-3 text-right">الفصول المسندة</th>
                 <th className="p-3 text-right">رقم الجوال</th>
+                <th className="p-3 text-right">حالة الحساب</th>
                 <th className="p-3 text-right">الحساب</th>
               </tr>
             </thead>
             <tbody>
-              {loading ? <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">جارٍ التحميل…</td></tr>
-                : !teachers.length ? <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">لا يوجد معلمون بعد. أضف معلمًا أو ارفع ملف إكسل.</td></tr>
-                : teachers.map((t, i) => (
+              {loading ? <tr><td colSpan={9} className="p-8 text-center text-muted-foreground">جارٍ التحميل…</td></tr>
+                : !teachers.length ? <tr><td colSpan={9} className="p-8 text-center text-muted-foreground">لا يوجد معلمون بعد. أضف معلمًا أو ارفع ملف إكسل.</td></tr>
+                : !shown.length ? <tr><td colSpan={9} className="p-8 text-center text-muted-foreground">لا توجد نتائج مطابقة.</td></tr>
+                : shown.map((t, i) => (
                   <tr key={t.id} className={`border-t border-border transition-colors ${selected.has(t.id) ? "bg-primary/5" : "hover:bg-muted/30"}`}>
                     <td className="p-3 text-center"><input type="checkbox" aria-label={`تحديد ${t.full_name}`} checked={selected.has(t.id)} onChange={() => toggle(t.id)} className="h-4 w-4 accent-[var(--primary)]" /></td>
                     <td className="p-3 font-bold text-gold">{ar(i + 1)}</td>
@@ -206,6 +229,7 @@ function TeachersPage() {
                     <td className="p-3">{t.specialization || "—"}</td>
                     <td className="p-3"><div className="flex max-w-[240px] flex-wrap gap-1">{t.teacher_assignments.length ? t.teacher_assignments.map((a) => <span key={a.id} className="rounded-md bg-muted px-2 py-0.5 text-[11px]">{a.subject} · {a.grade} / {a.section}</span>) : <span className="text-muted-foreground">—</span>}</div></td>
                     <td className="p-3 tabular-nums" dir="ltr">{t.phone || "—"}</td>
+                    <td className="p-3"><span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${t.user_id ? "bg-primary/10 text-primary" : t.email ? "bg-gold/15 text-foreground" : "bg-muted text-muted-foreground"}`}>{t.user_id ? "مفعّل" : t.email ? "لم يُنشأ" : "بلا بريد"}</span></td>
                     <td className="p-3">
                       <button onClick={() => openPassword(t)} className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition hover:border-gold ${t.user_id ? "border-border text-primary" : "border-gold/50 bg-gold/10 text-foreground"}`}>
                         <KeyRound className="h-3.5 w-3.5" />{t.user_id ? "كلمة السر" : "إنشاء حساب"}
