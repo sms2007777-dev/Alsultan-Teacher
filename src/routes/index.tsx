@@ -77,7 +77,7 @@ function Login() {
             </div>
           </div>
 
-          <div className="auth-brand-panel order-1 flex min-h-[360px] flex-col items-center justify-between p-7 text-center sm:p-10 lg:order-2 lg:min-h-[720px] lg:p-14">
+          <div className="auth-brand-panel order-1 flex min-h-[360px] flex-col items-center justify-center p-7 text-center sm:p-10 lg:order-2 lg:min-h-[720px] lg:p-14">
             <div className="auth-logo-frame ds-rise">
               <img src={sultanLogo.url} alt="منصة السلطان الذكية" className="h-auto w-40 sm:w-48" />
             </div>
