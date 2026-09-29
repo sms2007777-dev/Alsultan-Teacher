@@ -180,10 +180,12 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
   useEffect(() => { load(); }, []);
 
   const list = rows.filter((r) => (!cat || r.category === cat) && (!q || `${r.person_name} ${r.task} ${r.decision_no}`.includes(q)));
-  const counts = useMemo(() => Object.fromEntries(CATEGORIES.map((c) => [c, rows.filter((r) => r.category === c).length])), [rows]);
+  const allCats = useMemo(() => [...CATEGORIES, ...Array.from(new Set(rows.map((r) => r.category).filter((c) => c && !(CATEGORIES as readonly string[]).includes(c))))], [rows]);
+  const counts = useMemo(() => Object.fromEntries(allCats.map((c) => [c, rows.filter((r) => r.category === c).length])), [rows, allCats]);
+  const [otherCat, setOtherCat] = useState(false);
 
   function openNew(category = "") {
-    setMsg(""); setStep(1); setCustom(false);
+    setMsg(""); setStep(1); setCustom(false); setOtherCat(!!category && !allCats.includes(category));
     const next = String(rows.length + 1);
     setForm({ person_name: "", category, task: "", decision_no: next, decision_date: today(), start_date: today(), end_date: null, body: "" });
   }
@@ -224,7 +226,7 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
   return (
     <section className="space-y-6">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        {CATEGORIES.map((c, i) => (
+        {allCats.map((c, i) => (
           <button key={c} onClick={() => setCat(cat === c ? "" : c)} style={{ animationDelay: `${i * 40}ms` }} className={`ds-rise group relative overflow-hidden rounded-xl border p-4 text-right transition hover:-translate-y-0.5 ${cat === c ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-gold"}`}>
             <div className="text-sm font-medium">{c}</div>
             <div className={`mt-1 font-display text-2xl ${cat === c ? "" : "text-primary"}`}>{ar(counts[c] ?? 0)}</div>
@@ -288,7 +290,9 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
             <div className="space-y-4">
               <div>
                 <p className="mb-2 text-xs text-muted-foreground">فئة المكلَّف</p>
-                <div className="flex flex-wrap gap-2">{CATEGORIES.map((c) => <button key={c} onClick={() => setForm({ ...form, category: c })} className={`rounded-full border px-3 py-1.5 text-xs transition ${form.category === c ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary"}`}>{c}</button>)}</div>
+                <div className="flex flex-wrap gap-2">{allCats.map((c) => <button key={c} onClick={() => { setOtherCat(false); setForm({ ...form, category: c }); }} className={`rounded-full border px-3 py-1.5 text-xs transition ${!otherCat && form.category === c ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary"}`}>{c}</button>)}
+                  <button onClick={() => { setOtherCat(true); setForm({ ...form, category: allCats.includes(form.category) ? "" : form.category }); }} className={`inline-flex items-center gap-1 rounded-full border border-dashed px-3 py-1.5 text-xs transition ${otherCat ? "border-gold bg-gold/20" : "border-gold/60 hover:bg-gold/10"}`}><Plus className="h-3 w-3" />فئة أخرى (إضافة يدوية)</button></div>
+                {otherCat && <input autoFocus value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder="اكتب اسم الفئة، مثل: مشرف تغذية، مراقب اختبارات…" className={`${inputCls} mt-3`} />}
               </div>
               <label className="block text-xs text-muted-foreground">اسم المكلَّف<input list="people" autoFocus value={form.person_name} onChange={(e) => { const v = e.target.value; const hit = names.find((n) => n.name === v); setForm({ ...form, person_name: v, category: form.category || (hit ? (hit.hint === "معلم" ? "معلم" : (CATEGORIES as readonly string[]).find((c) => hit.hint.includes(c)) ?? "") : "") }); }} placeholder="اكتب الاسم أو اختره من منسوبي المدرسة" className={`${inputCls} mt-1`} /></label>
             </div>
