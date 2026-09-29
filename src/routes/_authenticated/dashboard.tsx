@@ -161,9 +161,9 @@ function Index() {
           <div className="flex h-16 items-center justify-between px-5 sm:px-8 lg:px-10">
             <div className="flex items-center gap-3">
               <button onClick={() => setNavOpen(true)} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary lg:hidden" aria-label="القائمة"><Menu className="h-5 w-5" /></button>
-              <div className="text-sm text-muted-foreground">الرئيسية <span className="mx-1.5 text-gold">/</span> <span className="font-medium text-foreground">مساحة العمل</span></div>
+              <div className="whitespace-nowrap text-sm text-muted-foreground"><span className="hidden sm:inline">الرئيسية <span className="mx-1.5 text-gold">/</span></span> <span className="font-medium text-foreground">مساحة العمل</span></div>
             </div>
-            <div className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground">
+            <div className="flex items-center gap-2 whitespace-nowrap rounded-full border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground">
               <span className="h-1.5 w-1.5 rounded-full bg-status" /> العام الدراسي ١٤٤٨ هـ
             </div>
           </div>
@@ -172,7 +172,7 @@ function Index() {
         <main className="px-5 pb-16 pt-8 sm:px-8 lg:px-10 lg:pt-10">
           <section className="ds-rise relative overflow-hidden rounded-2xl bg-rail text-rail-foreground">
             <div className="rail-grid absolute inset-0" aria-hidden="true" />
-            <IconCrown className="pointer-events-none absolute -bottom-10 end-6 h-56 w-56 text-gold opacity-[0.07]" strokeWidth={0.8} />
+            <IconCrown className="pointer-events-none absolute -top-8 start-1/3 h-56 w-56 text-gold opacity-[0.07]" strokeWidth={0.8} />
             <div className="relative grid gap-8 p-7 sm:p-10 lg:grid-cols-[1fr_auto] lg:items-end">
               <div>
                 <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-gold/30 px-3 py-1 text-[11px] font-medium text-gold">
@@ -202,7 +202,7 @@ function Index() {
                 <span className="h-px flex-1 bg-border" />
                 <span className="text-xs text-muted-foreground">{arabicDigits(gi + 1)} / ٠٣</span>
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 min-[1440px]:grid-cols-4">
                 {sections.filter((s) => s.group === g).map((s, i) => {
                   const Icon = s.icon;
                   const idx = sections.indexOf(s);
