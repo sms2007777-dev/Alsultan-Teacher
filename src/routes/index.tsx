@@ -84,8 +84,6 @@ function Login() {
             <div className="my-9 max-w-xl ds-rise">
               <div className="mx-auto mb-6 h-px w-14 bg-gold" />
               <h2 className="font-display text-4xl font-black leading-[1.55] sm:text-5xl">قيادة تعليمية<br /><span className="text-gold">برؤية أكثر ذكاءً</span></h2>
-            </div>
-            <p className="text-[11px] text-auth-muted">منظومة القيادة التعليمية · ٢٠٢٦</p>
           </div>
         </section>
       </div>
