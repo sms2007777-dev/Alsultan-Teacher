@@ -435,6 +435,8 @@ function CommitteeDrawer({ c, profile, members, tasks, meetings, reload, onClose
   const [name, setName] = useState("");
   const [role, setRole] = useState<Role>("member");
   const [taskTitle, setTaskTitle] = useState("");
+  const [editTask, setEditTask] = useState<{ id: string; title: string } | null>(null);
+  async function saveTaskEdit() { if (editTask && editTask.title.trim()) { await supabase.from("committee_tasks").update({ title: editTask.title.trim() }).eq("id", editTask.id); } setEditTask(null); reload(); }
   const [meet, setMeet] = useState<Omit<Meeting, "id" | "committee_code"> | null>(null);
   const I = c.icon;
   const sorted = [...members].sort((a, b) => ["chair", "rapporteur", "member"].indexOf(a.member_role) - ["chair", "rapporteur", "member"].indexOf(b.member_role));
