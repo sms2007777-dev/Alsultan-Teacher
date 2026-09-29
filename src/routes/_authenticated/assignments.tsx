@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { ArrowRight, Building2, CalendarDays, Check, CheckCircle2, FileSignature, Gavel, HandCoins, HeartHandshake, ListChecks, Plus, Printer, Search, ShieldCheck, Sparkles, Trash2, TrendingUp, Users, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconCommittees } from "@/components/sultan-icons";
+import moeLogo from "@/assets/moe-official-logo.png";
 
 export const Route = createFileRoute("/_authenticated/assignments")({
   beforeLoad: ({ context }) => {
@@ -69,11 +70,12 @@ function usePrint() {
 function DocHeader({ p, no, date, title }: { p: Profile; no?: string; date: string; title: string }) {
   return (
     <>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", borderBottom: "2px solid #000", paddingBottom: 8 }}>
-        <div style={{ fontSize: "12pt", lineHeight: 1.7 }}>المملكة العربية السعودية<br />وزارة التعليم<br />{p.edu_dept || "إدارة التعليم"}<br />{p.school_name || "المدرسة"}</div>
-        <div style={{ fontSize: "12pt", lineHeight: 1.7, textAlign: "left" }}>الرقم: {no || "………"}<br />التاريخ: {hijri(date)}<br />الموافق: {greg(date)}</div>
+      <div className="print-doc-header">
+        <div className="print-doc-meta">المملكة العربية السعودية<br />{p.edu_dept || "إدارة التعليم"}<br />{p.school_name || "المدرسة"}</div>
+        <img className="print-doc-logo" src={moeLogo} alt="شعار وزارة التعليم" />
+        <div className="print-doc-meta print-doc-meta-date">الرقم: {no || "………"}<br />التاريخ: {hijri(date)}<br />الموافق: {greg(date)}</div>
       </div>
-      <h1 style={{ textAlign: "center", fontSize: "20pt", margin: "18px 0" }}>{title}</h1>
+      <h1 className="print-doc-title">{title}</h1>
     </>
   );
 }
@@ -203,7 +205,7 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
     print(
       <div>
         <DocHeader p={profile} no={a.decision_no} date={a.decision_date} title="قرار تكليف" />
-        <p style={{ fontSize: "13pt" }}><b>الموضوع:</b> تكليف {a.category} / {a.person_name} بمهمة {a.task}</p>
+        <p><b>الموضوع:</b> تكليف {a.category} / {a.person_name} بمهمة {a.task}</p>
         <div style={{ whiteSpace: "pre-wrap", marginTop: 12, textAlign: "justify" }}>{a.body}</div>
         <p style={{ textAlign: "center", marginTop: 20 }}>والله الموفق،،،</p>
         <div style={{ display: "flex", gap: 24, marginTop: 40 }}>
