@@ -14,7 +14,9 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedDisciplineRouteImport } from './routes/_authenticated/discipline'
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
+import { Route as AuthenticatedDisciplineAttendanceRouteImport } from './routes/_authenticated/discipline_.attendance'
 import { Route as AuthenticatedUsersClassesRouteImport } from './routes/_authenticated/users_.classes'
 import { Route as AuthenticatedUsersStaffRouteImport } from './routes/_authenticated/users_.staff'
 import { Route as AuthenticatedUsersTeachersRouteImport } from './routes/_authenticated/users_.teachers'
@@ -43,11 +45,22 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedDisciplineRoute = AuthenticatedDisciplineRouteImport.update({
+  id: '/discipline',
+  path: '/discipline',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedUsersRoute = AuthenticatedUsersRouteImport.update({
   id: '/users',
   path: '/users',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedDisciplineAttendanceRoute =
+  AuthenticatedDisciplineAttendanceRouteImport.update({
+    id: '/discipline_/attendance',
+    path: '/discipline/attendance',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedUsersClassesRoute =
   AuthenticatedUsersClassesRouteImport.update({
     id: '/users_/classes',
@@ -71,7 +84,9 @@ export interface FileRoutesByFullPath {
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/discipline': typeof AuthenticatedDisciplineRoute
   '/users': typeof AuthenticatedUsersRoute
+  '/discipline/attendance': typeof AuthenticatedDisciplineAttendanceRoute
   '/users/classes': typeof AuthenticatedUsersClassesRoute
   '/users/staff': typeof AuthenticatedUsersStaffRoute
   '/users/teachers': typeof AuthenticatedUsersTeachersRoute
@@ -81,7 +96,9 @@ export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/discipline': typeof AuthenticatedDisciplineRoute
   '/users': typeof AuthenticatedUsersRoute
+  '/discipline/attendance': typeof AuthenticatedDisciplineAttendanceRoute
   '/users/classes': typeof AuthenticatedUsersClassesRoute
   '/users/staff': typeof AuthenticatedUsersStaffRoute
   '/users/teachers': typeof AuthenticatedUsersTeachersRoute
@@ -93,7 +110,9 @@ export interface FileRoutesById {
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/_authenticated/discipline': typeof AuthenticatedDisciplineRoute
   '/_authenticated/users': typeof AuthenticatedUsersRoute
+  '/_authenticated/discipline_/attendance': typeof AuthenticatedDisciplineAttendanceRoute
   '/_authenticated/users_/classes': typeof AuthenticatedUsersClassesRoute
   '/_authenticated/users_/staff': typeof AuthenticatedUsersStaffRoute
   '/_authenticated/users_/teachers': typeof AuthenticatedUsersTeachersRoute
@@ -105,7 +124,9 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/reset-password'
     | '/dashboard'
+    | '/discipline'
     | '/users'
+    | '/discipline/attendance'
     | '/users/classes'
     | '/users/staff'
     | '/users/teachers'
@@ -115,7 +136,9 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/reset-password'
     | '/dashboard'
+    | '/discipline'
     | '/users'
+    | '/discipline/attendance'
     | '/users/classes'
     | '/users/staff'
     | '/users/teachers'
@@ -126,7 +149,9 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/reset-password'
     | '/_authenticated/dashboard'
+    | '/_authenticated/discipline'
     | '/_authenticated/users'
+    | '/_authenticated/discipline_/attendance'
     | '/_authenticated/users_/classes'
     | '/_authenticated/users_/staff'
     | '/_authenticated/users_/teachers'
@@ -176,11 +201,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/discipline': {
+      id: '/_authenticated/discipline'
+      path: '/discipline'
+      fullPath: '/discipline'
+      preLoaderRoute: typeof AuthenticatedDisciplineRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/users': {
       id: '/_authenticated/users'
       path: '/users'
       fullPath: '/users'
       preLoaderRoute: typeof AuthenticatedUsersRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/discipline_/attendance': {
+      id: '/_authenticated/discipline_/attendance'
+      path: '/discipline/attendance'
+      fullPath: '/discipline/attendance'
+      preLoaderRoute: typeof AuthenticatedDisciplineAttendanceRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/users_/classes': {
@@ -209,7 +248,9 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedDisciplineRoute: typeof AuthenticatedDisciplineRoute
   AuthenticatedUsersRoute: typeof AuthenticatedUsersRoute
+  AuthenticatedDisciplineAttendanceRoute: typeof AuthenticatedDisciplineAttendanceRoute
   AuthenticatedUsersClassesRoute: typeof AuthenticatedUsersClassesRoute
   AuthenticatedUsersStaffRoute: typeof AuthenticatedUsersStaffRoute
   AuthenticatedUsersTeachersRoute: typeof AuthenticatedUsersTeachersRoute
@@ -217,7 +258,10 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedDisciplineRoute: AuthenticatedDisciplineRoute,
   AuthenticatedUsersRoute: AuthenticatedUsersRoute,
+  AuthenticatedDisciplineAttendanceRoute:
+    AuthenticatedDisciplineAttendanceRoute,
   AuthenticatedUsersClassesRoute: AuthenticatedUsersClassesRoute,
   AuthenticatedUsersStaffRoute: AuthenticatedUsersStaffRoute,
   AuthenticatedUsersTeachersRoute: AuthenticatedUsersTeachersRoute,
