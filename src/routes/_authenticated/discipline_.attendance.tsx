@@ -1,5 +1,6 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { ArrowRight, Plus, Search, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -219,7 +220,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
         </div>
       </div>
 
-      {form && (
+      {form && createPortal(
         <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4" onClick={() => setForm(null)}>
           <div className="w-full max-w-md space-y-4 rounded-2xl border border-border bg-card p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between"><h3 className="font-display text-xl">تسجيل تأخر</h3><button onClick={() => setForm(null)} aria-label="إغلاق"><X className="h-5 w-5" /></button></div>
@@ -252,7 +253,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
             {msg && <p className="text-sm text-destructive">{msg}</p>}
             <button onClick={save} className="h-11 w-full rounded-lg bg-primary text-sm font-medium text-primary-foreground">حفظ</button>
           </div>
-        </div>
+        </div>, document.body
       )}
     </section>
   );
