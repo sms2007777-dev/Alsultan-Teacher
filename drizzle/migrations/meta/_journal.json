@@ -92,6 +92,13 @@
       "when": 1790707863832,
       "tag": "0012_meeting_attendees",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1790713074407,
+      "tag": "0013_assignment_periods",
+      "breakpoints": true
     }
   ]
 }
