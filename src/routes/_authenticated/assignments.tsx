@@ -34,7 +34,6 @@ const COMMITTEES = [
   { code: "safety", name: "فريق الأمن والسلامة المدرسية", icon: ShieldCheck, brief: "سلامة البيئة المدرسية وخطط الطوارئ", tasks: ["إعداد خطة الإخلاء والطوارئ", "تنفيذ الفرضيات الدورية", "فحص وسائل السلامة وصيانتها", "متابعة الإسعافات الأولية والصحة", "رصد المخاطر ومعالجتها"] },
 ] as const;
 type CommitteeMeta = { code: string; name: string; brief: string; icon: typeof Gavel; tasks: readonly string[] };
-type Code = (typeof COMMITTEES)[number]["code"];
 const ROLE = { chair: "رئيس اللجنة", rapporteur: "المقرر", member: "عضو" } as const;
 type Role = keyof typeof ROLE;
 
