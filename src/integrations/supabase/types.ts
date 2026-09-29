@@ -14,6 +14,48 @@ export type Database = {
   }
   public: {
     Tables: {
+      assignments: {
+        Row: {
+          body: string
+          category: string
+          created_at: string
+          decision_date: string
+          decision_no: string
+          end_date: string | null
+          id: string
+          person_name: string
+          signed: boolean
+          start_date: string | null
+          task: string
+        }
+        Insert: {
+          body?: string
+          category: string
+          created_at?: string
+          decision_date?: string
+          decision_no?: string
+          end_date?: string | null
+          id?: string
+          person_name: string
+          signed?: boolean
+          start_date?: string | null
+          task: string
+        }
+        Update: {
+          body?: string
+          category?: string
+          created_at?: string
+          decision_date?: string
+          decision_no?: string
+          end_date?: string | null
+          id?: string
+          person_name?: string
+          signed?: boolean
+          start_date?: string | null
+          task?: string
+        }
+        Relationships: []
+      }
       attendance_settings: {
         Row: {
           active_season: string
@@ -94,6 +136,84 @@ export type Database = {
           },
         ]
       }
+      committee_meetings: {
+        Row: {
+          agenda: string
+          committee_code: string
+          created_at: string
+          decisions: string
+          id: string
+          meeting_date: string
+          title: string
+        }
+        Insert: {
+          agenda?: string
+          committee_code: string
+          created_at?: string
+          decisions?: string
+          id?: string
+          meeting_date: string
+          title?: string
+        }
+        Update: {
+          agenda?: string
+          committee_code?: string
+          created_at?: string
+          decisions?: string
+          id?: string
+          meeting_date?: string
+          title?: string
+        }
+        Relationships: []
+      }
+      committee_members: {
+        Row: {
+          committee_code: string
+          created_at: string
+          id: string
+          member_role: string
+          person_name: string
+        }
+        Insert: {
+          committee_code: string
+          created_at?: string
+          id?: string
+          member_role?: string
+          person_name: string
+        }
+        Update: {
+          committee_code?: string
+          created_at?: string
+          id?: string
+          member_role?: string
+          person_name?: string
+        }
+        Relationships: []
+      }
+      committee_tasks: {
+        Row: {
+          committee_code: string
+          created_at: string
+          done: boolean
+          id: string
+          title: string
+        }
+        Insert: {
+          committee_code: string
+          created_at?: string
+          done?: boolean
+          id?: string
+          title: string
+        }
+        Update: {
+          committee_code?: string
+          created_at?: string
+          done?: boolean
+          id?: string
+          title?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -151,6 +271,30 @@ export type Database = {
           period_no?: number
           season?: string
           start_time?: string
+        }
+        Relationships: []
+      }
+      school_profile: {
+        Row: {
+          edu_dept: string
+          id: number
+          principal_name: string
+          school_name: string
+          updated_at: string
+        }
+        Insert: {
+          edu_dept?: string
+          id?: number
+          principal_name?: string
+          school_name?: string
+          updated_at?: string
+        }
+        Update: {
+          edu_dept?: string
+          id?: number
+          principal_name?: string
+          school_name?: string
+          updated_at?: string
         }
         Relationships: []
       }

@@ -71,6 +71,13 @@
       "when": 1790703587067,
       "tag": "0009_season_dates",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1790704238152,
+      "tag": "0010_assignments_committees",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,525 @@
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { ArrowRight, Building2, CalendarDays, Check, CheckCircle2, FileSignature, Gavel, HandCoins, HeartHandshake, ListChecks, Plus, Printer, Search, ShieldCheck, Sparkles, Trash2, TrendingUp, Users, X } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { IconCommittees } from "@/components/sultan-icons";
+
+export const Route = createFileRoute("/_authenticated/assignments")({
+  beforeLoad: ({ context }) => {
+    if (!context.isAdmin) throw redirect({ to: "/dashboard" });
+  },
+  head: () => ({
+    meta: [
+      { title: "التكليفات واللجان | منصة السلطان الذكية" },
+      { name: "description", content: "إصدار قرارات تكليف منسوبي المدرسة وطباعتها، وإدارة اللجان المدرسية الرسمية." },
+      { property: "og:title", content: "التكليفات واللجان | منصة السلطان الذكية" },
+      { property: "og:description", content: "قرارات التكليف واللجان المدرسية: الأعضاء والمهام والاجتماعات." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: AssignmentsPage,
+});
+
+const CATEGORIES = ["معلم", "وكيل", "موجه طلابي", "رائد النشاط", "أمين مصادر التعلم", "محضر المختبر", "مساعد إداري", "سكرتير", "مستخدم", "حارس المدرسة"] as const;
+
+const COMMITTEES = [
+  { code: "admin", name: "اللجنة الإدارية", icon: Gavel, brief: "تنظيم العمل المدرسي واتخاذ القرارات الإدارية", tasks: ["إقرار الخطة التشغيلية للمدرسة ومتابعة تنفيذها", "اعتماد التشكيلات والتكليفات المدرسية", "دراسة احتياجات المدرسة البشرية والمادية", "متابعة تطبيق الأنظمة والتعليمات", "تقويم أداء اللجان والفرق المدرسية"] },
+  { code: "guidance", name: "لجنة التوجيه والإرشاد", icon: HeartHandshake, brief: "رعاية الطلاب سلوكيًا ونفسيًا واجتماعيًا", tasks: ["إقرار خطة التوجيه والإرشاد السنوية", "دراسة الحالات الطلابية واتخاذ الإجراءات", "متابعة السلوك والمواظبة", "تنفيذ البرامج الوقائية والإنمائية", "التواصل مع أولياء الأمور"] },
+  { code: "achievement", name: "لجنة التحصيل الدراسي", icon: TrendingUp, brief: "رفع مستوى التحصيل ومتابعة النتائج", tasks: ["تحليل نتائج الطلاب في الاختبارات", "إعداد الخطط العلاجية والإثرائية", "متابعة الطلاب المتأخرين دراسيًا", "متابعة الاختبارات الوطنية والدولية", "تكريم المتفوقين"] },
+  { code: "excellence", name: "لجنة التميز", icon: Sparkles, brief: "التحسين المستمر والتقويم الذاتي", tasks: ["تطبيق التقويم الذاتي للمدرسة", "إعداد خطة التحسين المدرسي", "متابعة مؤشرات الأداء", "توثيق الشواهد والممارسات المتميزة", "نشر ثقافة الجودة والتميز"] },
+  { code: "fund", name: "فريق الصندوق المدرسي", icon: HandCoins, brief: "إدارة موارد الصندوق ومصروفاته", tasks: ["إعداد ميزانية الصندوق وإقرارها", "اعتماد أوجه الصرف وفق اللائحة", "متابعة المقصف المدرسي", "ضبط السجلات والمستندات المالية", "رفع التقارير المالية الدورية"] },
+  { code: "safety", name: "فريق الأمن والسلامة المدرسية", icon: ShieldCheck, brief: "سلامة البيئة المدرسية وخطط الطوارئ", tasks: ["إعداد خطة الإخلاء والطوارئ", "تنفيذ الفرضيات الدورية", "فحص وسائل السلامة وصيانتها", "متابعة الإسعافات الأولية والصحة", "رصد المخاطر ومعالجتها"] },
+] as const;
+type Code = (typeof COMMITTEES)[number]["code"];
+const ROLE = { chair: "رئيس اللجنة", rapporteur: "المقرر", member: "عضو" } as const;
+type Role = keyof typeof ROLE;
+
+type Assignment = { id: string; person_name: string; category: string; task: string; decision_no: string; decision_date: string; start_date: string | null; end_date: string | null; body: string; signed: boolean };
+type Member = { id: string; committee_code: string; person_name: string; member_role: Role };
+type Task = { id: string; committee_code: string; title: string; done: boolean };
+type Meeting = { id: string; committee_code: string; meeting_date: string; title: string; agenda: string; decisions: string };
+type Profile = { school_name: string; edu_dept: string; principal_name: string };
+
+const ar = (n: number) => n.toLocaleString("ar-SA");
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const hijri = (d: string) => { try { return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d + "T12:00:00")); } catch { return ""; } };
+const greg = (d: string) => { try { return new Intl.DateTimeFormat("ar-SA-u-ca-gregory", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d + "T12:00:00")); } catch { return d; } };
+const inputCls = "h-11 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
+const areaCls = "w-full rounded-lg border border-border bg-background p-3 text-sm leading-7 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
+
+const decisionText = (a: { person_name: string; category: string; task: string; start_date: string | null; end_date: string | null }) =>
+  `إن مدير المدرسة، بناءً على الصلاحيات الممنوحة له، ولما تقتضيه مصلحة العمل، يقرر ما يلي:\n\nأولًا: تكليف ${a.category || "…"} / ${a.person_name || "…"} بمهمة: ${a.task || "…"}${a.start_date ? `، اعتبارًا من ${hijri(a.start_date)}` : ""}${a.end_date ? ` وحتى ${hijri(a.end_date)}` : ""}.\n\nثانيًا: على المذكور القيام بالمهام المسندة إليه وفق الأنظمة والتعليمات المنظمة لذلك.\n\nثالثًا: يُبلَّغ هذا القرار لمن يلزم لتنفيذه والعمل بموجبه.`;
+
+function usePrint() {
+  const [doc, setDoc] = useState<ReactNode>(null);
+  useEffect(() => {
+    if (!doc) return;
+    document.body.classList.add("printing");
+    const done = () => { document.body.classList.remove("printing"); setDoc(null); };
+    window.addEventListener("afterprint", done, { once: true });
+    const t = setTimeout(() => window.print(), 80);
+    return () => { clearTimeout(t); window.removeEventListener("afterprint", done); };
+  }, [doc]);
+  const portal = doc ? createPortal(<div className="print-doc" dir="rtl">{doc}</div>, document.body) : null;
+  return { print: setDoc, portal };
+}
+
+function DocHeader({ p, no, date, title }: { p: Profile; no?: string; date: string; title: string }) {
+  return (
+    <>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", borderBottom: "2px solid #000", paddingBottom: 8 }}>
+        <div style={{ fontSize: "12pt", lineHeight: 1.7 }}>المملكة العربية السعودية<br />وزارة التعليم<br />{p.edu_dept || "إدارة التعليم"}<br />{p.school_name || "المدرسة"}</div>
+        <div style={{ fontSize: "12pt", lineHeight: 1.7, textAlign: "left" }}>الرقم: {no || "………"}<br />التاريخ: {hijri(date)}<br />الموافق: {greg(date)}</div>
+      </div>
+      <h1 style={{ textAlign: "center", fontSize: "20pt", margin: "18px 0" }}>{title}</h1>
+    </>
+  );
+}
+function Signature({ label, name }: { label: string; name: string }) {
+  return (
+    <div style={{ flex: 1, textAlign: "center", lineHeight: 2.4 }}>
+      <b>{label}</b><br />الاسم: {name || "……………………"}<br />التوقيع: ……………………<br />التاريخ: ……/……/……١٤هـ
+    </div>
+  );
+}
+
+function AssignmentsPage() {
+  const [tab, setTab] = useState<"assign" | "committees">("assign");
+  const [profile, setProfile] = useState<Profile>({ school_name: "", edu_dept: "", principal_name: "" });
+  const [editProfile, setEditProfile] = useState<Profile | null>(null);
+  const [names, setNames] = useState<{ name: string; hint: string }[]>([]);
+  const { print, portal } = usePrint();
+
+  useEffect(() => {
+    supabase.from("school_profile").select("*").eq("id", 1).maybeSingle().then(({ data }) => { if (data) setProfile(data); });
+    Promise.all([supabase.from("teachers").select("full_name"), supabase.from("staff").select("full_name,position")]).then(([t, s]) =>
+      setNames([...(t.data ?? []).map((x) => ({ name: x.full_name, hint: "معلم" })), ...(s.data ?? []).map((x) => ({ name: x.full_name, hint: x.position }))]));
+  }, []);
+  async function saveProfile() {
+    if (!editProfile) return;
+    const { error } = await supabase.from("school_profile").upsert({ id: 1, ...editProfile, updated_at: new Date().toISOString() });
+    if (error) return alert("تعذّر الحفظ");
+    setProfile(editProfile); setEditProfile(null);
+  }
+
+  return (
+    <div className="min-h-screen bg-background font-sans text-foreground">
+      <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5 sm:px-8">
+          <Link to="/dashboard" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition hover:-translate-y-0.5 hover:border-gold hover:text-gold" aria-label="العودة إلى الرئيسية"><ArrowRight className="h-5 w-5" /></Link>
+          <div className="text-sm text-muted-foreground">الرئيسية <span className="mx-1">/</span> <span className="font-medium text-foreground">التكليفات واللجان</span></div>
+          <button onClick={() => setEditProfile(profile)} className="mr-auto inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs transition hover:border-primary"><Building2 className="h-4 w-4 text-gold" /><span className="hidden sm:inline">بيانات الترويسة</span></button>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl space-y-8 px-5 pb-16 pt-8 sm:px-8">
+        <div className="ds-rise flex items-center gap-4">
+          <div className="ds-glyph"><IconCommittees className="h-6 w-6" /></div>
+          <div>
+            <h1 className="font-display text-3xl sm:text-4xl">التكليفات واللجان</h1>
+            <p className="mt-2 text-sm text-muted-foreground">قرارات رسمية جاهزة للطباعة والتوقيع، ولجان منظمة وفق الدليل التنظيمي</p>
+          </div>
+        </div>
+        {!profile.school_name && <button onClick={() => setEditProfile(profile)} className="w-full rounded-xl border border-dashed border-gold/60 bg-gold/5 p-4 text-right text-sm">أكمل بيانات الترويسة (اسم المدرسة وإدارة التعليم واسم المدير) لتظهر في القرارات المطبوعة ←</button>}
+
+        <div className="inline-flex rounded-xl border border-border bg-card p-1">
+          {([["assign", "التكليفات", FileSignature], ["committees", "اللجان", Users]] as const).map(([k, l, I]) => (
+            <button key={k} onClick={() => setTab(k)} className={`inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm transition ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}><I className="h-4 w-4" />{l}</button>
+          ))}
+        </div>
+
+        {tab === "assign" ? <AssignTab profile={profile} names={names} print={print} /> : <CommitteesTab profile={profile} names={names} print={print} />}
+      </main>
+
+      <datalist id="people">{names.map((n, i) => <option key={i} value={n.name}>{n.hint}</option>)}</datalist>
+
+      {editProfile && createPortal(
+        <Modal title="بيانات الترويسة" onClose={() => setEditProfile(null)}>
+          <label className="block text-xs text-muted-foreground">اسم المدرسة<input value={editProfile.school_name} onChange={(e) => setEditProfile({ ...editProfile, school_name: e.target.value })} className={`${inputCls} mt-1`} /></label>
+          <label className="block text-xs text-muted-foreground">إدارة التعليم<input placeholder="مثال: الإدارة العامة للتعليم بمنطقة …" value={editProfile.edu_dept} onChange={(e) => setEditProfile({ ...editProfile, edu_dept: e.target.value })} className={`${inputCls} mt-1`} /></label>
+          <label className="block text-xs text-muted-foreground">اسم مدير المدرسة<input value={editProfile.principal_name} onChange={(e) => setEditProfile({ ...editProfile, principal_name: e.target.value })} className={`${inputCls} mt-1`} /></label>
+          <button onClick={saveProfile} className="h-11 w-full rounded-lg bg-primary text-sm font-medium text-primary-foreground">حفظ</button>
+        </Modal>, document.body)}
+      {portal}
+    </div>
+  );
+}
+
+function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4 backdrop-blur-sm" onClick={onClose}>
+      <div className={`max-h-[92vh] w-full ${wide ? "max-w-2xl" : "max-w-md"} space-y-4 overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-xl`} onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between"><h3 className="font-display text-xl">{title}</h3><button onClick={onClose} aria-label="إغلاق"><X className="h-5 w-5" /></button></div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- التكليفات ---------------- */
+function AssignTab({ profile, names, print }: { profile: Profile; names: { name: string; hint: string }[]; print: (n: ReactNode) => void }) {
+  const [rows, setRows] = useState<Assignment[]>([]);
+  const [q, setQ] = useState("");
+  const [cat, setCat] = useState("");
+  const [form, setForm] = useState<Omit<Assignment, "id" | "signed"> & { id?: string; signed?: boolean } | null>(null);
+  const [step, setStep] = useState(1);
+  const [custom, setCustom] = useState(false);
+  const [msg, setMsg] = useState("");
+
+  async function load() {
+    const { data } = await supabase.from("assignments").select("*").order("created_at", { ascending: false });
+    setRows((data ?? []) as Assignment[]);
+  }
+  useEffect(() => { load(); }, []);
+
+  const list = rows.filter((r) => (!cat || r.category === cat) && (!q || `${r.person_name} ${r.task} ${r.decision_no}`.includes(q)));
+  const counts = useMemo(() => Object.fromEntries(CATEGORIES.map((c) => [c, rows.filter((r) => r.category === c).length])), [rows]);
+
+  function openNew(category = "") {
+    setMsg(""); setStep(1); setCustom(false);
+    const next = String(rows.length + 1);
+    setForm({ person_name: "", category, task: "", decision_no: next, decision_date: today(), start_date: today(), end_date: null, body: "" });
+  }
+  function next() {
+    if (!form) return;
+    if (step === 1 && (!form.category || !form.person_name.trim())) return setMsg("اختر الفئة واكتب الاسم");
+    if (step === 2 && !form.task.trim()) return setMsg("اكتب مهمة التكليف");
+    setMsg("");
+    if (step === 2 && !custom) setForm({ ...form, body: decisionText(form) });
+    setStep(step + 1);
+  }
+  async function save(andPrint: boolean) {
+    if (!form) return;
+    const payload = { person_name: form.person_name.trim(), category: form.category, task: form.task.trim(), decision_no: form.decision_no, decision_date: form.decision_date, start_date: form.start_date || null, end_date: form.end_date || null, body: form.body };
+    const { error } = form.id ? await supabase.from("assignments").update(payload).eq("id", form.id) : await supabase.from("assignments").insert(payload);
+    if (error) return setMsg("تعذّر الحفظ");
+    const doc = { ...payload, id: form.id ?? "", signed: false } as Assignment;
+    setForm(null); load();
+    if (andPrint) printDoc(doc);
+  }
+  function printDoc(a: Assignment) {
+    print(
+      <div>
+        <DocHeader p={profile} no={a.decision_no} date={a.decision_date} title="قرار تكليف" />
+        <p style={{ fontSize: "13pt" }}><b>الموضوع:</b> تكليف {a.category} / {a.person_name} بمهمة {a.task}</p>
+        <div style={{ whiteSpace: "pre-wrap", marginTop: 12, textAlign: "justify" }}>{a.body}</div>
+        <p style={{ textAlign: "center", marginTop: 20 }}>والله الموفق،،،</p>
+        <div style={{ display: "flex", gap: 24, marginTop: 40 }}>
+          <Signature label="المكلَّف (بالعلم والتنفيذ)" name={a.person_name} />
+          <div style={{ flex: 1, textAlign: "center", lineHeight: 2.4 }}><b>مدير المدرسة</b><br />{profile.principal_name || "……………………"}<br />التوقيع: ……………………<br /><span style={{ display: "inline-block", marginTop: 8, border: "1px dashed #000", borderRadius: 999, padding: "18px 26px" }}>الختم</span></div>
+        </div>
+      </div>
+    );
+  }
+  async function toggleSigned(r: Assignment) { await supabase.from("assignments").update({ signed: !r.signed }).eq("id", r.id); load(); }
+  async function remove(r: Assignment) { if (!confirm(`حذف قرار تكليف ${r.person_name}؟`)) return; await supabase.from("assignments").delete().eq("id", r.id); load(); }
+
+  return (
+    <section className="space-y-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {CATEGORIES.map((c, i) => (
+          <button key={c} onClick={() => setCat(cat === c ? "" : c)} style={{ animationDelay: `${i * 40}ms` }} className={`ds-rise group relative overflow-hidden rounded-xl border p-4 text-right transition hover:-translate-y-0.5 ${cat === c ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-gold"}`}>
+            <div className="text-sm font-medium">{c}</div>
+            <div className={`mt-1 font-display text-2xl ${cat === c ? "" : "text-primary"}`}>{ar(counts[c] ?? 0)}</div>
+            <span onClick={(e) => { e.stopPropagation(); openNew(c); }} className={`absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full opacity-0 transition group-hover:opacity-100 ${cat === c ? "bg-primary-foreground/20" : "bg-gold/15 text-foreground"}`} aria-label={`تكليف ${c}`}><Plus className="h-4 w-4" /></span>
+          </button>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative w-full sm:w-72"><Search className="absolute right-3 top-3.5 h-4 w-4 text-muted-foreground" /><input placeholder="ابحث بالاسم أو المهمة أو رقم القرار" value={q} onChange={(e) => setQ(e.target.value)} className={`${inputCls} pr-9`} /></div>
+        {cat && <button onClick={() => setCat("")} className="text-xs text-primary">عرض كل الفئات ×</button>}
+        <button onClick={() => openNew(cat)} className="mr-auto inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground shadow transition hover:-translate-y-0.5"><Plus className="h-4 w-4" />قرار تكليف جديد</button>
+      </div>
+
+      {list.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-border p-10 text-center">
+          <FileSignature className="mx-auto h-10 w-10 text-gold" />
+          <p className="mt-3 text-sm text-muted-foreground">لا توجد قرارات تكليف{cat ? ` لفئة «${cat}»` : ""} بعد</p>
+        </div>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2">
+          {list.map((r) => (
+            <article key={r.id} className="group relative rounded-2xl border border-border bg-card p-5 transition hover:-translate-y-0.5 hover:border-gold hover:shadow-lg">
+              <span className="absolute inset-y-4 right-0 w-1 rounded-l-full bg-gold" />
+              <div className="flex items-start gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">{r.category}</span><span className="text-[11px] text-muted-foreground">قرار رقم {r.decision_no || "—"}</span></div>
+                  <h3 className="mt-2 font-display text-lg">{r.person_name}</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">{r.task}</p>
+                  <p className="mt-2 text-[11px] text-gold">{hijri(r.decision_date)}</p>
+                </div>
+                <button onClick={() => toggleSigned(r)} className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition ${r.signed ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:border-primary"}`}>{r.signed ? <CheckCircle2 className="h-3.5 w-3.5" /> : <FileSignature className="h-3.5 w-3.5" />}{r.signed ? "موقَّع" : "بانتظار التوقيع"}</button>
+              </div>
+              <div className="mt-4 flex gap-2 border-t border-border pt-3">
+                <button onClick={() => printDoc(r)} className="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 px-3 py-1.5 text-xs text-primary hover:bg-primary hover:text-primary-foreground"><Printer className="h-3.5 w-3.5" />طباعة</button>
+                <button onClick={() => { setMsg(""); setStep(3); setCustom(true); setForm({ ...r }); }} className="rounded-lg px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted">تعديل</button>
+                <button onClick={() => remove(r)} aria-label="حذف" className="mr-auto rounded-lg px-2 text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {form && createPortal(
+        <Modal title={form.id ? "تعديل قرار التكليف" : "قرار تكليف جديد"} onClose={() => setForm(null)} wide>
+          <ol className="flex items-center gap-2 text-xs">
+            {["المكلَّف", "التكليف", "نص القرار"].map((l, i) => (
+              <li key={l} className="flex flex-1 items-center gap-2">
+                <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border text-[11px] ${step > i + 1 ? "border-primary bg-primary text-primary-foreground" : step === i + 1 ? "border-gold bg-gold/15" : "border-border text-muted-foreground"}`}>{step > i + 1 ? <Check className="h-3.5 w-3.5" /> : ar(i + 1)}</span>
+                <span className={step === i + 1 ? "font-medium" : "text-muted-foreground"}>{l}</span>
+                {i < 2 && <span className="h-px flex-1 bg-border" />}
+              </li>
+            ))}
+          </ol>
+
+          {step === 1 && (
+            <div className="space-y-4">
+              <div>
+                <p className="mb-2 text-xs text-muted-foreground">فئة المكلَّف</p>
+                <div className="flex flex-wrap gap-2">{CATEGORIES.map((c) => <button key={c} onClick={() => setForm({ ...form, category: c })} className={`rounded-full border px-3 py-1.5 text-xs transition ${form.category === c ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary"}`}>{c}</button>)}</div>
+              </div>
+              <label className="block text-xs text-muted-foreground">اسم المكلَّف<input list="people" autoFocus value={form.person_name} onChange={(e) => { const v = e.target.value; const hit = names.find((n) => n.name === v); setForm({ ...form, person_name: v, category: form.category || (hit ? (hit.hint === "معلم" ? "معلم" : (CATEGORIES as readonly string[]).find((c) => hit.hint.includes(c)) ?? "") : "") }); }} placeholder="اكتب الاسم أو اختره من منسوبي المدرسة" className={`${inputCls} mt-1`} /></label>
+            </div>
+          )}
+          {step === 2 && (
+            <div className="space-y-4">
+              <label className="block text-xs text-muted-foreground">مهمة التكليف<input autoFocus value={form.task} onChange={(e) => setForm({ ...form, task: e.target.value })} placeholder="مثال: رائد فصل ٣/١، الإشراف على الفسحة، مسؤول النشاط…" className={`${inputCls} mt-1`} /></label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block text-xs text-muted-foreground">رقم القرار<input value={form.decision_no} onChange={(e) => setForm({ ...form, decision_no: e.target.value })} className={`${inputCls} mt-1`} /></label>
+                <label className="block text-xs text-muted-foreground">تاريخ القرار<input type="date" value={form.decision_date} onChange={(e) => setForm({ ...form, decision_date: e.target.value })} className={`${inputCls} mt-1`} /><span className="mt-1 block text-[11px] text-gold">{hijri(form.decision_date)}</span></label>
+                <label className="block text-xs text-muted-foreground">يبدأ من<input type="date" value={form.start_date ?? ""} onChange={(e) => setForm({ ...form, start_date: e.target.value || null })} className={`${inputCls} mt-1`} />{form.start_date && <span className="mt-1 block text-[11px] text-gold">{hijri(form.start_date)}</span>}</label>
+                <label className="block text-xs text-muted-foreground">ينتهي في (اختياري)<input type="date" value={form.end_date ?? ""} onChange={(e) => setForm({ ...form, end_date: e.target.value || null })} className={`${inputCls} mt-1`} />{form.end_date && <span className="mt-1 block text-[11px] text-gold">{hijri(form.end_date)}</span>}</label>
+              </div>
+            </div>
+          )}
+          {step === 3 && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between text-xs text-muted-foreground"><span>نص القرار — يمكنك تعديله قبل الطباعة</span><button onClick={() => { setCustom(false); setForm({ ...form, body: decisionText(form) }); }} className="text-primary">إعادة توليد النص</button></div>
+              <textarea rows={11} value={form.body} onChange={(e) => { setCustom(true); setForm({ ...form, body: e.target.value }); }} className={areaCls} />
+            </div>
+          )}
+
+          {msg && <p className="text-sm text-destructive">{msg}</p>}
+          <div className="flex gap-2">
+            {step > 1 && <button onClick={() => setStep(step - 1)} className="h-11 rounded-lg border border-border px-5 text-sm">السابق</button>}
+            {step < 3 ? <button onClick={next} className="h-11 flex-1 rounded-lg bg-primary text-sm font-medium text-primary-foreground">التالي</button> : (
+              <>
+                <button onClick={() => save(false)} className="h-11 flex-1 rounded-lg border border-primary text-sm font-medium text-primary">حفظ</button>
+                <button onClick={() => save(true)} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-primary text-sm font-medium text-primary-foreground"><Printer className="h-4 w-4" />حفظ وطباعة</button>
+              </>
+            )}
+          </div>
+        </Modal>, document.body)}
+    </section>
+  );
+}
+
+/* ---------------- اللجان ---------------- */
+function CommitteesTab({ profile, print }: { profile: Profile; names: { name: string; hint: string }[]; print: (n: ReactNode) => void }) {
+  const [members, setMembers] = useState<Member[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [meetings, setMeetings] = useState<Meeting[]>([]);
+  const [open, setOpen] = useState<Code | null>(null);
+
+  async function load() {
+    const [m, t, g] = await Promise.all([
+      supabase.from("committee_members").select("*").order("created_at"),
+      supabase.from("committee_tasks").select("*").order("created_at"),
+      supabase.from("committee_meetings").select("*").order("meeting_date", { ascending: false }),
+    ]);
+    setMembers((m.data ?? []) as Member[]); setTasks((t.data ?? []) as Task[]); setMeetings((g.data ?? []) as Meeting[]);
+  }
+  useEffect(() => { load(); }, []);
+
+  const c = COMMITTEES.find((x) => x.code === open);
+  return (
+    <section>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {COMMITTEES.map((cm, i) => {
+          const mem = members.filter((m) => m.committee_code === cm.code);
+          const tk = tasks.filter((t) => t.committee_code === cm.code);
+          const done = tk.filter((t) => t.done).length;
+          const pct = tk.length ? Math.round((done / tk.length) * 100) : 0;
+          const chair = mem.find((m) => m.member_role === "chair");
+          const nextMeet = meetings.filter((m) => m.committee_code === cm.code && m.meeting_date >= today()).at(-1);
+          const I = cm.icon;
+          return (
+            <button key={cm.code} onClick={() => setOpen(cm.code)} style={{ animationDelay: `${i * 70}ms` }} className="ds-card ds-rise group flex-col items-stretch gap-5 p-6 text-right">
+              <div className="flex items-start justify-between">
+                <div className="ds-glyph h-14 w-14"><I className="h-7 w-7" /></div>
+                <div className="relative grid h-14 w-14 place-items-center">
+                  <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90"><circle cx="18" cy="18" r="15.5" fill="none" className="stroke-border" strokeWidth="3" /><circle cx="18" cy="18" r="15.5" fill="none" className="stroke-gold transition-all duration-700" strokeWidth="3" strokeLinecap="round" strokeDasharray={`${pct * 0.974} 100`} /></svg>
+                  <span className="text-[11px] font-semibold">{ar(pct)}٪</span>
+                </div>
+              </div>
+              <div>
+                <h3 className="font-display text-xl">{cm.name}</h3>
+                <p className="mt-1 text-xs text-muted-foreground">{cm.brief}</p>
+              </div>
+              <div className="space-y-2 border-t border-border pt-4 text-xs">
+                <div className="flex justify-between"><span className="text-muted-foreground">الرئيس</span><span className="font-medium">{chair?.person_name ?? "لم يُحدد"}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">الأعضاء</span><span className="flex -space-x-1.5 space-x-reverse">{mem.slice(0, 5).map((m) => <span key={m.id} className="grid h-6 w-6 place-items-center rounded-full border-2 border-card bg-primary/15 text-[10px] text-primary">{m.person_name.charAt(0)}</span>)}{mem.length === 0 && <span className="text-muted-foreground">—</span>}{mem.length > 5 && <span className="grid h-6 w-6 place-items-center rounded-full border-2 border-card bg-muted text-[10px]">+{ar(mem.length - 5)}</span>}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">الاجتماع القادم</span><span className="text-gold">{nextMeet ? hijri(nextMeet.meeting_date) : "—"}</span></div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+      {c && createPortal(<CommitteeDrawer c={c} profile={profile} members={members.filter((m) => m.committee_code === c.code)} tasks={tasks.filter((t) => t.committee_code === c.code)} meetings={meetings.filter((m) => m.committee_code === c.code)} reload={load} onClose={() => setOpen(null)} print={print} />, document.body)}
+    </section>
+  );
+}
+
+function CommitteeDrawer({ c, profile, members, tasks, meetings, reload, onClose, print }: { c: (typeof COMMITTEES)[number]; profile: Profile; members: Member[]; tasks: Task[]; meetings: Meeting[]; reload: () => void; onClose: () => void; print: (n: ReactNode) => void }) {
+  const [tab, setTab] = useState<"members" | "tasks" | "meetings">("members");
+  const [name, setName] = useState("");
+  const [role, setRole] = useState<Role>("member");
+  const [taskTitle, setTaskTitle] = useState("");
+  const [meet, setMeet] = useState<Omit<Meeting, "id" | "committee_code"> | null>(null);
+  const I = c.icon;
+  const sorted = [...members].sort((a, b) => ["chair", "rapporteur", "member"].indexOf(a.member_role) - ["chair", "rapporteur", "member"].indexOf(b.member_role));
+
+  async function addMember() {
+    if (!name.trim()) return;
+    if (role !== "member" && members.some((m) => m.member_role === role)) return alert(`يوجد ${ROLE[role]} بالفعل — احذفه أولًا أو غيّر الدور`);
+    await supabase.from("committee_members").insert({ committee_code: c.code, person_name: name.trim(), member_role: role });
+    setName(""); setRole("member"); reload();
+  }
+  async function addTask(title: string) { if (!title.trim()) return; await supabase.from("committee_tasks").insert({ committee_code: c.code, title: title.trim() }); setTaskTitle(""); reload(); }
+  async function addSuggested() { const have = new Set(tasks.map((t) => t.title)); const rows = c.tasks.filter((t) => !have.has(t)).map((title) => ({ committee_code: c.code, title })); if (rows.length) await supabase.from("committee_tasks").insert(rows); reload(); }
+  async function saveMeeting() { if (!meet) return; await supabase.from("committee_meetings").insert({ committee_code: c.code, ...meet }); setMeet(null); reload(); }
+
+  function printFormation() {
+    print(
+      <div>
+        <DocHeader p={profile} date={today()} title={`قرار تشكيل ${c.name}`} />
+        <p>إن مدير المدرسة، بناءً على الدليل التنظيمي لمدارس التعليم العام، ولما تقتضيه مصلحة العمل، يقرر تشكيل {c.name} على النحو التالي:</p>
+        <table style={{ marginTop: 12 }}><thead><tr><th style={{ width: 40 }}>م</th><th>الاسم</th><th>الصفة</th><th style={{ width: 140 }}>التوقيع</th></tr></thead>
+          <tbody>{sorted.map((m, i) => <tr key={m.id}><td>{ar(i + 1)}</td><td>{m.person_name}</td><td>{ROLE[m.member_role]}</td><td /></tr>)}</tbody></table>
+        {tasks.length > 0 && <><p style={{ marginTop: 16 }}><b>مهام اللجنة:</b></p><ol style={{ paddingRight: 24 }}>{tasks.map((t) => <li key={t.id}>{t.title}</li>)}</ol></>}
+        <p>ويُبلَّغ هذا القرار لمن يلزم لتنفيذه والعمل بموجبه، والله الموفق،،،</p>
+        <div style={{ textAlign: "left", marginTop: 32, lineHeight: 2.4 }}><b>مدير المدرسة</b><br />{profile.principal_name || "……………………"}<br />التوقيع: ……………………</div>
+      </div>
+    );
+  }
+  function printMinutes(m: Meeting) {
+    print(
+      <div>
+        <DocHeader p={profile} date={m.meeting_date} title={`محضر اجتماع ${c.name}`} />
+        <p><b>عنوان الاجتماع:</b> {m.title || "—"}</p>
+        <p><b>جدول الأعمال:</b></p><div style={{ whiteSpace: "pre-wrap" }}>{m.agenda || "—"}</div>
+        <p><b>القرارات والتوصيات:</b></p><div style={{ whiteSpace: "pre-wrap" }}>{m.decisions || "—"}</div>
+        <table style={{ marginTop: 16 }}><thead><tr><th style={{ width: 40 }}>م</th><th>الحضور</th><th>الصفة</th><th style={{ width: 140 }}>التوقيع</th></tr></thead>
+          <tbody>{sorted.map((x, i) => <tr key={x.id}><td>{ar(i + 1)}</td><td>{x.person_name}</td><td>{ROLE[x.member_role]}</td><td /></tr>)}</tbody></table>
+        <div style={{ display: "flex", marginTop: 28 }}>
+          <Signature label="مقرر اللجنة" name={members.find((x) => x.member_role === "rapporteur")?.person_name ?? ""} />
+          <Signature label="رئيس اللجنة" name={members.find((x) => x.member_role === "chair")?.person_name ?? ""} />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex bg-foreground/40 backdrop-blur-sm" onClick={onClose}>
+      <aside className="mr-auto flex h-full w-full max-w-xl flex-col overflow-hidden bg-card shadow-2xl animate-in slide-in-from-left duration-300" onClick={(e) => e.stopPropagation()}>
+        <div className="relative overflow-hidden bg-primary p-6 text-primary-foreground">
+          <div className="absolute -left-10 -top-10 h-40 w-40 rounded-full bg-gold/25 blur-2xl" />
+          <div className="relative flex items-start gap-4">
+            <div className="grid h-14 w-14 place-items-center rounded-xl border border-gold/50 bg-primary-foreground/10"><I className="h-7 w-7 text-gold" /></div>
+            <div className="flex-1"><h2 className="font-display text-2xl">{c.name}</h2><p className="mt-1 text-xs opacity-80">{c.brief}</p></div>
+            <button onClick={onClose} aria-label="إغلاق"><X className="h-5 w-5" /></button>
+          </div>
+          <div className="relative mt-5 grid grid-cols-3 gap-2 text-center text-xs">
+            <div className="rounded-lg bg-primary-foreground/10 p-2"><div className="font-display text-xl">{ar(members.length)}</div>عضو</div>
+            <div className="rounded-lg bg-primary-foreground/10 p-2"><div className="font-display text-xl">{ar(tasks.filter((t) => t.done).length)}/{ar(tasks.length)}</div>مهام منجزة</div>
+            <div className="rounded-lg bg-primary-foreground/10 p-2"><div className="font-display text-xl">{ar(meetings.length)}</div>اجتماع</div>
+          </div>
+        </div>
+        <div className="flex border-b border-border">
+          {([["members", "التشكيل", Users], ["tasks", "المهام", ListChecks], ["meetings", "الاجتماعات", CalendarDays]] as const).map(([k, l, TI]) => (
+            <button key={k} onClick={() => setTab(k)} className={`flex flex-1 items-center justify-center gap-2 border-b-2 py-3 text-sm transition ${tab === k ? "border-gold font-medium text-foreground" : "border-transparent text-muted-foreground"}`}><TI className="h-4 w-4" />{l}</button>
+          ))}
+        </div>
+
+        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+          {tab === "members" && (
+            <>
+              <div className="flex flex-wrap gap-2">
+                <input list="people" value={name} onChange={(e) => setName(e.target.value)} placeholder="اسم العضو" className={`${inputCls} min-w-[160px] flex-1`} onKeyDown={(e) => e.key === "Enter" && addMember()} />
+                <select value={role} onChange={(e) => setRole(e.target.value as Role)} className={`${inputCls} w-32`}>{(Object.keys(ROLE) as Role[]).map((r) => <option key={r} value={r}>{ROLE[r]}</option>)}</select>
+                <button onClick={addMember} className="h-11 rounded-lg bg-primary px-4 text-sm text-primary-foreground"><Plus className="h-4 w-4" /></button>
+              </div>
+              {sorted.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">أضف رئيس اللجنة والمقرر والأعضاء</p> : (
+                <ul className="space-y-2">
+                  {sorted.map((m) => (
+                    <li key={m.id} className="flex items-center gap-3 rounded-xl border border-border p-3">
+                      <span className={`grid h-10 w-10 place-items-center rounded-full font-display ${m.member_role === "chair" ? "bg-gold/20 text-foreground ring-2 ring-gold" : m.member_role === "rapporteur" ? "bg-primary/15 text-primary ring-2 ring-primary/40" : "bg-muted"}`}>{m.person_name.charAt(0)}</span>
+                      <div className="flex-1"><div className="text-sm font-medium">{m.person_name}</div><div className="text-[11px] text-muted-foreground">{ROLE[m.member_role]}</div></div>
+                      <button onClick={async () => { await supabase.from("committee_members").delete().eq("id", m.id); reload(); }} aria-label="حذف" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <button onClick={printFormation} disabled={!members.length} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-primary text-sm text-primary transition hover:bg-primary hover:text-primary-foreground disabled:opacity-40"><Printer className="h-4 w-4" />طباعة قرار تشكيل اللجنة مع التوقيعات</button>
+            </>
+          )}
+
+          {tab === "tasks" && (
+            <>
+              <div className="flex gap-2">
+                <input value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addTask(taskTitle)} placeholder="مهمة جديدة" className={`${inputCls} flex-1`} />
+                <button onClick={() => addTask(taskTitle)} className="h-11 rounded-lg bg-primary px-4 text-sm text-primary-foreground"><Plus className="h-4 w-4" /></button>
+              </div>
+              {c.tasks.some((t) => !tasks.find((x) => x.title === t)) && <button onClick={addSuggested} className="inline-flex items-center gap-2 rounded-lg bg-gold/10 px-3 py-2 text-xs"><Sparkles className="h-3.5 w-3.5 text-gold" />إضافة المهام المقترحة من الدليل التنظيمي</button>}
+              <ul className="space-y-2">
+                {tasks.map((t) => (
+                  <li key={t.id} className="flex items-center gap-3 rounded-xl border border-border p-3">
+                    <button onClick={async () => { await supabase.from("committee_tasks").update({ done: !t.done }).eq("id", t.id); reload(); }} className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border transition ${t.done ? "border-primary bg-primary text-primary-foreground" : "border-border"}`} aria-label="إنجاز">{t.done && <Check className="h-4 w-4" />}</button>
+                    <span className={`flex-1 text-sm ${t.done ? "text-muted-foreground line-through" : ""}`}>{t.title}</span>
+                    <button onClick={async () => { await supabase.from("committee_tasks").delete().eq("id", t.id); reload(); }} aria-label="حذف" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          {tab === "meetings" && (
+            <>
+              {!meet ? <button onClick={() => setMeet({ meeting_date: today(), title: `الاجتماع ${ar(meetings.length + 1)}`, agenda: "", decisions: "" })} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm text-primary-foreground"><Plus className="h-4 w-4" />تسجيل اجتماع</button> : (
+                <div className="space-y-3 rounded-xl border border-gold/50 bg-gold/5 p-4">
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="text-xs text-muted-foreground">العنوان<input value={meet.title} onChange={(e) => setMeet({ ...meet, title: e.target.value })} className={`${inputCls} mt-1`} /></label>
+                    <label className="text-xs text-muted-foreground">التاريخ<input type="date" value={meet.meeting_date} onChange={(e) => setMeet({ ...meet, meeting_date: e.target.value })} className={`${inputCls} mt-1`} /><span className="mt-1 block text-[11px] text-gold">{hijri(meet.meeting_date)}</span></label>
+                  </div>
+                  <label className="block text-xs text-muted-foreground">جدول الأعمال<textarea rows={3} value={meet.agenda} onChange={(e) => setMeet({ ...meet, agenda: e.target.value })} className={`${areaCls} mt-1`} /></label>
+                  <label className="block text-xs text-muted-foreground">القرارات والتوصيات<textarea rows={3} value={meet.decisions} onChange={(e) => setMeet({ ...meet, decisions: e.target.value })} className={`${areaCls} mt-1`} /></label>
+                  <div className="flex gap-2"><button onClick={() => setMeet(null)} className="h-10 rounded-lg border border-border px-4 text-sm">إلغاء</button><button onClick={saveMeeting} className="h-10 flex-1 rounded-lg bg-primary text-sm text-primary-foreground">حفظ الاجتماع</button></div>
+                </div>
+              )}
+              <ol className="relative space-y-4 border-r-2 border-border pr-5">
+                {meetings.map((m) => (
+                  <li key={m.id} className="relative">
+                    <span className={`absolute -right-[27px] top-1.5 h-3 w-3 rounded-full ring-4 ring-card ${m.meeting_date >= today() ? "bg-gold" : "bg-primary"}`} />
+                    <div className="rounded-xl border border-border p-3">
+                      <div className="flex items-center gap-2"><span className="text-sm font-medium">{m.title}</span><span className="text-[11px] text-gold">{hijri(m.meeting_date)}</span>{m.meeting_date >= today() && <span className="rounded-full bg-gold/15 px-2 text-[10px]">قادم</span>}</div>
+                      {m.agenda && <p className="mt-2 whitespace-pre-wrap text-xs text-muted-foreground"><b>الأعمال:</b> {m.agenda}</p>}
+                      {m.decisions && <p className="mt-1 whitespace-pre-wrap text-xs"><b>القرارات:</b> {m.decisions}</p>}
+                      <div className="mt-2 flex gap-2">
+                        <button onClick={() => printMinutes(m)} className="inline-flex items-center gap-1 text-xs text-primary"><Printer className="h-3.5 w-3.5" />طباعة المحضر</button>
+                        <button onClick={async () => { if (!confirm("حذف الاجتماع؟")) return; await supabase.from("committee_meetings").delete().eq("id", m.id); reload(); }} className="mr-auto text-muted-foreground hover:text-destructive" aria-label="حذف"><Trash2 className="h-3.5 w-3.5" /></button>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+                {meetings.length === 0 && !meet && <li className="text-sm text-muted-foreground">لا توجد اجتماعات مسجلة</li>}
+              </ol>
+            </>
+          )}
+        </div>
+      </aside>
+    </div>
+  );
+}
