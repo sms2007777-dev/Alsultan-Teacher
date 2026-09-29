@@ -207,6 +207,10 @@ function Index() {
             <div className="flex items-center gap-3">
               <button onClick={() => setNavOpen(true)} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary lg:hidden" aria-label="القائمة"><Menu className="h-5 w-5" /></button>
               <div className="whitespace-nowrap text-sm text-muted-foreground font-medium text-foreground">الرئيسية</div>
+              <div className="leading-tight text-[11px] text-muted-foreground" suppressHydrationWarning>
+                <div className="text-gold">{new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date())}</div>
+                <div>{new Intl.DateTimeFormat("ar-SA-u-ca-gregory", { day: "numeric", month: "long", year: "numeric" }).format(new Date())}</div>
+              </div>
             </div>
             <div className="flex items-center gap-2">
             <button onClick={() => setSettingsOpen(true)} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition-all duration-300 hover:-translate-y-0.5 hover:border-gold hover:text-gold hover:shadow-[0_8px_20px_-8px] hover:shadow-gold/40" aria-label="الإعدادات" title="الإعدادات"><UserCog className="h-5 w-5" /></button>
