@@ -75,8 +75,8 @@
   --color-status: var(--status);
   --color-auth-surface: var(--auth-surface);
   --color-overlay: var(--overlay);
-  --font-sans: "Readex Pro", "Tahoma", sans-serif;
-  --font-display: "Reem Kufi", "Readex Pro", sans-serif;
+  --font-sans: "Noto Sans Arabic", "Readex Pro", "Tahoma", sans-serif;
+  --font-display: "Noto Kufi Arabic", "Readex Pro", sans-serif;
   --color-gold-soft: var(--gold-soft);
   --color-ink: var(--ink);
   --color-rail: var(--rail);

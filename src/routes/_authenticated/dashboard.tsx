@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowUpLeft, Check, Eye, EyeOff, LogOut, Menu, Settings2, X } from "lucide-react";
+import { ArrowUpLeft, Check, Eye, EyeOff, LogOut, Menu, Settings2, X, ZoomIn, ZoomOut } from "lucide-react";
 import {
   IconAdmins, IconAward, IconCommittees, IconCrown, IconDiscipline, IconEvidence, IconExams,
   IconGrowth, IconMadrasati, IconSchedule, IconTeacher, IconUsers, IconVisits,
@@ -57,6 +57,22 @@ function Index() {
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [newPasswordValue, setNewPasswordValue] = useState("");
+  const [zoom, setZoom] = useState(1);
+
+  useEffect(() => {
+    const saved = Number(localStorage.getItem("sultan-zoom"));
+    if (saved >= 0.85 && saved <= 1.3) {
+      setZoom(saved);
+      document.documentElement.style.zoom = saved === 1 ? "" : String(saved);
+    }
+  }, []);
+
+  function changeZoom(delta: number) {
+    const next = Math.min(1.3, Math.max(0.85, Math.round((zoom + delta) * 100) / 100));
+    setZoom(next);
+    document.documentElement.style.zoom = next === 1 ? "" : String(next);
+    localStorage.setItem("sultan-zoom", String(next));
+  }
 
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
@@ -174,6 +190,11 @@ function Index() {
               <div className="whitespace-nowrap text-sm text-muted-foreground"><span className="hidden sm:inline">الرئيسية <span className="mx-1.5 text-gold">/</span></span> <span className="font-medium text-foreground">مساحة العمل</span></div>
             </div>
             <div className="flex items-center gap-2">
+            <div className="hidden items-center rounded-lg border border-border bg-card sm:flex">
+              <button onClick={() => changeZoom(-0.05)} className="grid h-10 w-9 place-items-center rounded-md text-muted-foreground transition-colors duration-200 hover:text-primary" aria-label="تصغير حجم النص" title="تصغير النص"><ZoomOut className="h-4 w-4" /></button>
+              <button onClick={() => changeZoom(1 - zoom)} className="min-w-10 text-center text-[11px] font-medium text-muted-foreground transition-colors duration-200 hover:text-primary" aria-label="إرجاع حجم النص الافتراضي" title="إرجاع الحجم الافتراضي">{arabicDigits(Math.round(zoom * 100))}٪</button>
+              <button onClick={() => changeZoom(0.05)} className="grid h-10 w-9 place-items-center rounded-md text-muted-foreground transition-colors duration-200 hover:text-primary" aria-label="تكبير حجم النص" title="تكبير النص"><ZoomIn className="h-4 w-4" /></button>
+            </div>
             <button onClick={() => setSettingsOpen(true)} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition-all duration-300 hover:rotate-45 hover:border-gold hover:text-gold" aria-label="الإعدادات" title="الإعدادات"><Settings2 className="h-5 w-5" /></button>
             <div className="hidden items-center gap-2 whitespace-nowrap rounded-full sm:flex border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground">
               <span className="h-1.5 w-1.5 rounded-full bg-status" /> العام الدراسي ١٤٤٨ هـ
