@@ -22,6 +22,7 @@ import { Route as AuthenticatedDisciplineCalendarRouteImport } from './routes/_a
 import { Route as AuthenticatedUsersClassesRouteImport } from './routes/_authenticated/users_.classes'
 import { Route as AuthenticatedUsersStaffRouteImport } from './routes/_authenticated/users_.staff'
 import { Route as AuthenticatedUsersTeachersRouteImport } from './routes/_authenticated/users_.teachers'
+import { Route as AuthenticatedUsersClassesClassIdRouteImport } from './routes/_authenticated/users_.classes_.$classId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -92,6 +93,12 @@ const AuthenticatedUsersTeachersRoute =
     path: '/users/teachers',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedUsersClassesClassIdRoute =
+  AuthenticatedUsersClassesClassIdRouteImport.update({
+    id: '/users_/classes_/$classId',
+    path: '/users/classes/$classId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -106,6 +113,7 @@ export interface FileRoutesByFullPath {
   '/users/classes': typeof AuthenticatedUsersClassesRoute
   '/users/staff': typeof AuthenticatedUsersStaffRoute
   '/users/teachers': typeof AuthenticatedUsersTeachersRoute
+  '/users/classes/$classId': typeof AuthenticatedUsersClassesClassIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -120,6 +128,7 @@ export interface FileRoutesByTo {
   '/users/classes': typeof AuthenticatedUsersClassesRoute
   '/users/staff': typeof AuthenticatedUsersStaffRoute
   '/users/teachers': typeof AuthenticatedUsersTeachersRoute
+  '/users/classes/$classId': typeof AuthenticatedUsersClassesClassIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -136,6 +145,7 @@ export interface FileRoutesById {
   '/_authenticated/users_/classes': typeof AuthenticatedUsersClassesRoute
   '/_authenticated/users_/staff': typeof AuthenticatedUsersStaffRoute
   '/_authenticated/users_/teachers': typeof AuthenticatedUsersTeachersRoute
+  '/_authenticated/users_/classes_/$classId': typeof AuthenticatedUsersClassesClassIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -152,6 +162,7 @@ export interface FileRouteTypes {
     | '/users/classes'
     | '/users/staff'
     | '/users/teachers'
+    | '/users/classes/$classId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -166,6 +177,7 @@ export interface FileRouteTypes {
     | '/users/classes'
     | '/users/staff'
     | '/users/teachers'
+    | '/users/classes/$classId'
   id:
     | '__root__'
     | '/'
@@ -181,6 +193,7 @@ export interface FileRouteTypes {
     | '/_authenticated/users_/classes'
     | '/_authenticated/users_/staff'
     | '/_authenticated/users_/teachers'
+    | '/_authenticated/users_/classes_/$classId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -283,6 +296,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedUsersTeachersRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/users_/classes_/$classId': {
+      id: '/_authenticated/users_/classes_/$classId'
+      path: '/users/classes/$classId'
+      fullPath: '/users/classes/$classId'
+      preLoaderRoute: typeof AuthenticatedUsersClassesClassIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
@@ -296,6 +316,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedUsersClassesRoute: typeof AuthenticatedUsersClassesRoute
   AuthenticatedUsersStaffRoute: typeof AuthenticatedUsersStaffRoute
   AuthenticatedUsersTeachersRoute: typeof AuthenticatedUsersTeachersRoute
+  AuthenticatedUsersClassesClassIdRoute: typeof AuthenticatedUsersClassesClassIdRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -309,6 +330,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedUsersClassesRoute: AuthenticatedUsersClassesRoute,
   AuthenticatedUsersStaffRoute: AuthenticatedUsersStaffRoute,
   AuthenticatedUsersTeachersRoute: AuthenticatedUsersTeachersRoute,
+  AuthenticatedUsersClassesClassIdRoute: AuthenticatedUsersClassesClassIdRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
