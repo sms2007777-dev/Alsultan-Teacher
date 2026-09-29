@@ -501,3 +501,13 @@ html[data-font-theme="cairo"] {
   --font-sans: "Almarai", "Noto Sans Arabic", "Tahoma", sans-serif;
   --font-display: "Cairo", "Noto Kufi Arabic", sans-serif;
 }
+
+/* Official print documents (assignment decisions, committee formation) */
+.print-doc { display: none; }
+@media print {
+  @page { size: A4; margin: 16mm; }
+  body.printing > *:not(.print-doc) { display: none !important; }
+  body.printing .print-doc { display: block !important; color: #000; background: #fff; font-size: 14pt; line-height: 1.9; }
+  .print-doc table { width: 100%; border-collapse: collapse; }
+  .print-doc th, .print-doc td { border: 1px solid #000; padding: 6px 8px; text-align: right; }
+}
