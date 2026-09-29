@@ -254,7 +254,7 @@ function Index() {
                   const Icon = s.icon;
                   const idx = sections.indexOf(s);
                   return (
-{(() => {
+                    (() => {
                         const cls = "ds-card ds-rise group";
                         const st = { animationDelay: `${120 + (gi * 4 + i) * 45}ms` };
                         const content = (<>
@@ -269,9 +269,9 @@ function Index() {
                         return s.title === "إدارة المستخدمين"
                           ? <Link key={s.title} to="/users" className={cls} style={st}>{content}</Link>
                           : <article key={s.title} tabIndex={0} className={cls} style={st}>{content}</article>;
-                      })()}
-                  );
-                })}
+                      })()
+                   );
+                 })}
               </div>
             </section>
           ))}
