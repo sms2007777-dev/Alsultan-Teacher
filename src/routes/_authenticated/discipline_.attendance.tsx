@@ -48,7 +48,7 @@ type Shift = { active_season: "summer" | "winter"; summer_start: string; summer_
 const DEFAULT_SHIFT: Shift = { active_season: "winter", summer_start: "06:30", summer_end: "12:30", winter_start: "07:00", winter_end: "13:00" };
 const toMin = (t: string) => { const [h, m] = t.split(":").map(Number); return (h || 0) * 60 + (m || 0); };
 const pad = (n: number) => String(n).padStart(2, "0");
-const fmtTime = (t: string) => { const [h, m] = t.split(":").map(Number); const hh = h % 12 || 12; return `${ar(hh)}:${pad(m).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d])} ${h < 12 ? "ص" : "م"}`; };
+const fmtTime = (t: string) => { const [h = 0, m = 0] = t.split(":").map(Number); const hh = h % 12 || 12; return `${ar(hh)}:${pad(m).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d])} ${h < 12 ? "ص" : "م"}`; };
 const SEASON = { summer: "الدوام الصيفي", winter: "الدوام الشتوي" } as const;
 
 function AttendanceGate() {
@@ -293,12 +293,12 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
   const eventTime = `${pad(tH)}:${pad(tM)}`;
   const autoMin = !form ? 0 : form.kind === "morning" ? Math.max(0, toMin(eventTime) - toMin(start)) : form.kind === "early_leave" ? Math.max(0, toMin(end) - toMin(eventTime)) : dH * 60 + dM;
   function openForm() {
-    setMsg(""); const [h, m] = start.split(":").map(Number); setTH(h); setTM(m); setDH(0); setDM(0);
+    setMsg(""); const [h = 7, m = 0] = start.split(":").map(Number); setTH(h); setTM(m); setDH(0); setDM(0);
     setForm({ teacher_id: "", late_date: today(), kind: "morning", minutes: 0, excused: false, note: "" });
   }
   function pickKind(k: Kind) {
     if (!form) return; setForm({ ...form, kind: k });
-    const ref = k === "early_leave" ? end : start; const [h, m] = ref.split(":").map(Number); setTH(h); setTM(m);
+    const ref = k === "early_leave" ? end : start; const [h = 7, m = 0] = ref.split(":").map(Number); setTH(h); setTM(m);
   }
   async function saveShift() {
     if (!editShift) return;
