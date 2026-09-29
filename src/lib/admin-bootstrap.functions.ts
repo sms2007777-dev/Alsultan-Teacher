@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 
-const ADMIN_EMAIL = "s.m.s.2007@gmail.com";
+const ADMIN_EMAIL = "s.m.s.2007777@gmail.com";
 
 export const ensureAdminAccount = createServerFn({ method: "POST" }).handler(async () => {
   const initialPassword = process.env["ADMIN_INITIAL_PASSWORD"];
