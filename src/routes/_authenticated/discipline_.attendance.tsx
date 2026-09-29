@@ -44,7 +44,12 @@ const inputCls = "h-11 w-full rounded-lg border border-border bg-background px-3
 
 type Teacher = { id: string; full_name: string; specialization: string };
 type Late = { id: string; teacher_id: string; late_date: string; kind: Kind; minutes: number; excused: boolean; note: string; event_time?: string | null; season?: string | null; shift_time?: string | null; period_no?: number | null };
-type Shift = { active_season: "summer" | "winter"; summer_start: string; summer_end: string; winter_start: string; winter_end: string };
+type Shift = { active_season: "summer" | "winter"; summer_start: string; summer_end: string; winter_start: string; winter_end: string; summer_from?: string | null; winter_from?: string | null };
+const seasonFor = (s: Shift, d: string): "summer" | "winter" => {
+  if (!s.summer_from || !s.winter_from) return s.active_season;
+  if (s.summer_from < s.winter_from) return d >= s.summer_from && d < s.winter_from ? "summer" : "winter";
+  return d >= s.winter_from && d < s.summer_from ? "winter" : "summer";
+};
 const DEFAULT_SHIFT: Shift = { active_season: "winter", summer_start: "06:30", summer_end: "12:30", winter_start: "07:00", winter_end: "13:00" };
 const toMin = (t: string) => { const [h, m] = t.split(":").map(Number); return (h || 0) * 60 + (m || 0); };
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -288,12 +293,13 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
   const [periodNo, setPeriodNo] = useState(0);
   const [periods, setPeriods] = useState<{ period_no: number; label: string; start_time: string; end_time: string; season: string }[]>([]);
   useEffect(() => { supabase.from("school_periods").select("period_no,label,start_time,end_time,season").order("period_no").then(({ data }) => setPeriods(data ?? [])); }, []);
-  const seasonPeriods = periods.filter((p) => p.season === shift.active_season);
+  const seasonPeriods = periods.filter((p) => p.season === curSeason);
   const names = useMemo(() => Object.fromEntries(teachers.map((t) => [t.id, t.full_name])), [teachers]);
   useEffect(() => { supabase.from("attendance_settings").select("*").eq("id", 1).maybeSingle().then(({ data }) => { if (data) setShift(data as Shift); }); }, []);
   const isTimed = form?.kind === "morning" || form?.kind === "early_leave";
-  const start = shift.active_season === "summer" ? shift.summer_start : shift.winter_start;
-  const end = shift.active_season === "summer" ? shift.summer_end : shift.winter_end;
+  const curSeason = seasonFor(shift, form?.late_date ?? today());
+  const start = curSeason === "summer" ? shift.summer_start : shift.winter_start;
+  const end = curSeason === "summer" ? shift.summer_end : shift.winter_end;
   const eventTime = `${pad(tH)}:${pad(tM)}`;
   const autoMin = !form ? 0 : form.kind === "morning" ? Math.max(0, toMin(eventTime) - toMin(start)) : form.kind === "early_leave" ? Math.max(0, toMin(end) - toMin(eventTime)) : dH * 60 + dM;
   function openForm() {
@@ -321,7 +327,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
     if (!form) return;
     if (!form.teacher_id) return setMsg("اختر المعلم");
     if (!(autoMin > 0)) return setMsg(form.kind === "morning" ? "وقت الحضور ليس بعد بداية الدوام" : form.kind === "early_leave" ? "وقت الخروج ليس قبل نهاية الدوام" : "حدد مدة التأخر");
-    const { error } = await supabase.from("teacher_lateness").insert({ ...form, minutes: autoMin, event_time: isTimed ? eventTime : null, season: isTimed ? shift.active_season : null, shift_time: isTimed ? (form.kind === "morning" ? start : end) : null, period_no: !isTimed && periodNo ? periodNo : null });
+    const { error } = await supabase.from("teacher_lateness").insert({ ...form, minutes: autoMin, event_time: isTimed ? eventTime : null, season: isTimed ? curSeason : null, shift_time: isTimed ? (form.kind === "morning" ? start : end) : null, period_no: !isTimed && periodNo ? periodNo : null });
     if (error) return setMsg("تعذّر الحفظ");
     setForm(null); setMsg(""); load();
   }
@@ -345,7 +351,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
       <div className="flex flex-wrap items-start gap-3">
         <label className="text-xs text-muted-foreground">من<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={`${inputCls} mt-1 w-44`} /><Hj d={from} /></label>
         <label className="text-xs text-muted-foreground">إلى<input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={`${inputCls} mt-1 w-44`} /><Hj d={to} /></label>
-        <button onClick={() => setEditShift(shift)} className="mr-auto inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm transition hover:border-primary"><Clock className="h-4 w-4 text-gold" />إعدادات الدوام<span className="text-[11px] text-muted-foreground">({SEASON[shift.active_season]} · {fmtTime(start)})</span></button>
+        <button onClick={() => setEditShift(shift)} className="mr-auto inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm transition hover:border-primary"><Clock className="h-4 w-4 text-gold" />إعدادات الدوام<span className="text-[11px] text-muted-foreground">({SEASON[curSeason]} · {fmtTime(start)})</span></button>
         <button onClick={openForm} className=" inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition hover:-translate-y-0.5"><Plus className="h-4 w-4" />تسجيل تأخر</button>
       </div>
 
@@ -432,7 +438,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
               </label>
             )}
             <div className="rounded-xl border border-border bg-muted/30 p-3">
-              <p className="mb-2 text-xs text-muted-foreground">{isTimed ? (form.kind === "morning" ? `وقت الحضور — بداية الدوام ${fmtTime(start)}` : `وقت الخروج — نهاية الدوام ${fmtTime(end)}`) : "مدة التأخر"} {isTimed && <span className="text-gold">({SEASON[shift.active_season]})</span>}</p>
+              <p className="mb-2 text-xs text-muted-foreground">{isTimed ? (form.kind === "morning" ? `وقت الحضور — بداية الدوام ${fmtTime(start)}` : `وقت الخروج — نهاية الدوام ${fmtTime(end)}`) : "مدة التأخر"} {isTimed && <span className="text-gold">({SEASON[curSeason]})</span>}</p>
               <div className="grid grid-cols-2 gap-2">
                 <label className="text-[11px] text-muted-foreground">الساعة
                   {isTimed
@@ -461,6 +467,18 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
         <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4" onClick={() => setEditShift(null)}>
           <div className="w-full max-w-md space-y-4 rounded-2xl border border-border bg-card p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between"><h3 className="font-display text-xl">إعدادات الدوام</h3><button onClick={() => setEditShift(null)} aria-label="إغلاق"><X className="h-5 w-5" /></button></div>
+            <div className="rounded-xl border border-border p-3">
+              <p className="mb-2 text-sm font-medium">التقويم المدرسي للمواسم</p>
+              <div className="grid grid-cols-2 gap-2">
+                {(["winter", "summer"] as const).map((k) => (
+                  <label key={k} className="text-[11px] text-muted-foreground">بداية {SEASON[k]}
+                    <input type="date" value={editShift[`${k}_from`] ?? ""} onChange={(e) => setEditShift({ ...editShift, [`${k}_from`]: e.target.value || null })} className={`${inputCls} mt-1`} />
+                    {editShift[`${k}_from`] && <Hj d={editShift[`${k}_from`]!} />}
+                  </label>
+                ))}
+              </div>
+              <p className="mt-2 text-[11px] text-muted-foreground">{editShift.summer_from && editShift.winter_from ? `يُختار الدوام تلقائيًا حسب تاريخ التأخر — اليوم: ${SEASON[seasonFor(editShift, today())]}` : "إذا تركت التاريخين فارغين يُستخدم الدوام المختار يدويًا بالأسفل."}</p>
+            </div>
             <div className="flex gap-2">
               {(["winter", "summer"] as const).map((k) => (
                 <button key={k} onClick={() => setEditShift({ ...editShift, active_season: k })} className={`flex-1 rounded-lg border px-3 py-2 text-sm transition ${editShift.active_season === k ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary"}`}>{SEASON[k]}</button>

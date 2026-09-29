@@ -24,6 +24,7 @@ export const Route = createFileRoute("/_authenticated/discipline_/calendar")({
 type Season = "summer" | "winter";
 type Period = { id?: string; season: Season; period_no: number; label: string; start_time: string; end_time: string };
 type Late = { id: string; teacher_id: string; late_date: string; kind: string; minutes: number; excused: boolean; event_time: string | null; period_no: number | null };
+type Cfg = { active_season: Season; summer_from?: string | null; winter_from?: string | null };
 type Teacher = { id: string; full_name: string };
 
 const SEASON = { summer: "الدوام الصيفي", winter: "الدوام الشتوي" } as const;
@@ -43,7 +44,11 @@ function CalendarPage() {
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [teacherId, setTeacherId] = useState("");
   const [date, setDate] = useState(today());
-  const [season, setSeason] = useState<Season>("winter");
+  const [cfg, setCfg] = useState<Cfg>({ active_season: "winter" });
+  const [override, setOverride] = useState<Season | null>(null);
+  const autoSeason: Season = !cfg.summer_from || !cfg.winter_from ? cfg.active_season : cfg.summer_from < cfg.winter_from ? (date >= cfg.summer_from && date < cfg.winter_from ? "summer" : "winter") : (date >= cfg.winter_from && date < cfg.summer_from ? "winter" : "summer");
+  const season = override ?? autoSeason;
+  const setSeason = (s: Season) => setOverride(s === autoSeason ? null : s);
   const [periods, setPeriods] = useState<Period[]>([]);
   const [lates, setLates] = useState<Late[]>([]);
   const [absent, setAbsent] = useState(false);
@@ -56,7 +61,7 @@ function CalendarPage() {
   }
   useEffect(() => {
     loadPeriods();
-    supabase.from("attendance_settings").select("active_season").eq("id", 1).maybeSingle().then(({ data }) => { if (data) setSeason(data.active_season as Season); });
+    supabase.from("attendance_settings").select("active_season,summer_from,winter_from").eq("id", 1).maybeSingle().then(({ data }) => { if (data) setCfg(data as Cfg); });
     if (isAdmin) supabase.from("teachers").select("id,full_name").order("full_name").then(({ data }) => setTeachers(data ?? []));
     else supabase.from("teachers").select("id,full_name").eq("user_id", user.id).maybeSingle().then(({ data }) => { if (data) { setTeachers([data]); setTeacherId(data.id); } });
   }, []);
