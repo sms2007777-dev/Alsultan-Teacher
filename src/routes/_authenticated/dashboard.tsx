@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowUpLeft, Check, Eye, EyeOff, LogOut, Menu, Settings2, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowUpLeft, Check, Eye, EyeOff, LogOut, Menu, Type, UserCog, X, ZoomIn, ZoomOut } from "lucide-react";
 import {
   IconAdmins, IconAward, IconCommittees, IconCrown, IconDiscipline, IconEvidence, IconExams,
   IconGrowth, IconMadrasati, IconSchedule, IconTeacher, IconUsers, IconVisits,
@@ -44,11 +44,18 @@ const sections = [
   { title: "الاختبارات والكنترول", description: "إدارة الاختبارات والنتائج", icon: IconExams, group: "الجودة" },
 ] as const;
 const groups = ["الإدارة", "التعليم", "الجودة"] as const;
+const fontThemes = [
+  { id: "kufi", name: "الكوفي الحديث" },
+  { id: "reem", name: "الملكي الفخم" },
+  { id: "cairo", name: "العصري الواضح" },
+] as const;
 const arabicDigits = (n: number) => String(n).padStart(2, "0").replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩".charAt(Number(d)));
 
 function Index() {
   const navigate = useNavigate();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [fontTheme, setFontTheme] = useState("kufi");
+  const [fontMenuOpen, setFontMenuOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [profile, setProfile] = useState({ display_name: "سلطان العفري", job_title: "وكيل الشؤون التعليمية" });
   const [message, setMessage] = useState("");
@@ -65,7 +72,21 @@ function Index() {
       setZoom(saved);
       document.documentElement.style.zoom = saved === 1 ? "" : String(saved);
     }
+    const savedFont = localStorage.getItem("sultan-font-theme");
+    if (savedFont === "reem" || savedFont === "cairo") {
+      setFontTheme(savedFont);
+      document.documentElement.dataset.fontTheme = savedFont;
+    }
   }, []);
+
+  function chooseFont(id: string) {
+    setFontTheme(id);
+    localStorage.setItem("sultan-font-theme", id);
+    if (id === "kufi") delete document.documentElement.dataset.fontTheme;
+    else document.documentElement.dataset.fontTheme = id;
+    setFontMenuOpen(false);
+  }
+
 
   function changeZoom(delta: number) {
     const next = Math.min(1.3, Math.max(0.85, Math.round((zoom + delta) * 100) / 100));
@@ -165,7 +186,7 @@ function Index() {
             <div className="truncate text-sm font-medium">{profile.display_name}</div>
             <div className="truncate text-[11px] text-rail-muted">{profile.job_title}</div>
           </div>
-          <button onClick={() => { setNavOpen(false); setSettingsOpen(true); }} className="grid h-8 w-8 place-items-center rounded-md text-rail-muted transition-colors hover:bg-rail hover:text-gold" aria-label="إعدادات الحساب"><Settings2 className="h-4 w-4" /></button>
+          <button onClick={() => { setNavOpen(false); setSettingsOpen(true); }} className="grid h-8 w-8 place-items-center rounded-md text-rail-muted transition-colors hover:bg-rail hover:text-gold" aria-label="إعدادات الحساب"><UserCog className="h-4 w-4" /></button>
           <button onClick={signOut} className="grid h-8 w-8 place-items-center rounded-md text-rail-muted transition-colors hover:bg-rail hover:text-rail-foreground" aria-label="تسجيل الخروج"><LogOut className="h-4 w-4" /></button>
         </div>
       </div>
@@ -195,7 +216,21 @@ function Index() {
               <Button type="button" variant="ghost" onClick={() => changeZoom(1 - zoom)} className="h-9 min-w-9 rounded-md px-1 text-[10px] font-medium text-muted-foreground sm:min-w-10 sm:text-[11px]" aria-label="إرجاع حجم النص الافتراضي" title="إرجاع الحجم الافتراضي">{arabicDigits(Math.round(zoom * 100))}٪</Button>
               <Button type="button" variant="ghost" size="icon" onClick={() => changeZoom(0.05)} className="h-9 w-8 rounded-md sm:w-9" aria-label="تكبير حجم النص" title="تكبير النص"><ZoomIn className="h-4 w-4" /></Button>
             </div>
-            <button onClick={() => setSettingsOpen(true)} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition-all duration-300 hover:rotate-45 hover:border-gold hover:text-gold" aria-label="الإعدادات" title="الإعدادات"><Settings2 className="h-5 w-5" /></button>
+            <div className="relative">
+              <Button type="button" variant="ghost" onClick={() => setFontMenuOpen((v) => !v)} className="h-10 gap-1.5 rounded-lg px-2.5 text-sm text-primary hover:text-gold" aria-label="تغيير نوع الخط" title="تغيير نوع الخط"><Type className="h-4.5 w-4.5" /><span className="hidden text-xs sm:inline">{fontThemes.find((f) => f.id === fontTheme)?.name}</span></Button>
+              {fontMenuOpen && (<>
+                <div className="fixed inset-0 z-30" onClick={() => setFontMenuOpen(false)} aria-hidden="true" />
+                <div className="absolute end-0 top-12 z-40 w-52 rounded-xl border border-border bg-card p-1.5 shadow-[var(--shadow-lift)]">
+                  {fontThemes.map((f) => (
+                    <button key={f.id} onClick={() => chooseFont(f.id)} className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-accent ${fontTheme === f.id ? "text-gold" : "text-foreground"}`}>
+                      <span>{f.name}</span>
+                      {fontTheme === f.id && <Check className="h-4 w-4" />}
+                    </button>
+                  ))}
+                </div>
+              </>)}
+            </div>
+            <button onClick={() => setSettingsOpen(true)} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition-all duration-300 hover:-translate-y-0.5 hover:border-gold hover:text-gold hover:shadow-[0_8px_20px_-8px] hover:shadow-gold/40" aria-label="الإعدادات" title="الإعدادات"><UserCog className="h-5 w-5" /></button>
             <div className="hidden items-center gap-2 whitespace-nowrap rounded-full sm:flex border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground">
               <span className="h-1.5 w-1.5 rounded-full bg-status" /> العام الدراسي ١٤٤٨ هـ
             </div>

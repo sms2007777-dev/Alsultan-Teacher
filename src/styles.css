@@ -383,3 +383,13 @@
 @media (prefers-reduced-motion: reduce) {
   .ds-card, .ds-glyph, .ds-rise { transition: none !important; animation: none !important; }
 }
+
+/* Sultan font themes — switched via html[data-font-theme] */
+html[data-font-theme="reem"] {
+  --font-sans: "Readex Pro", "Noto Sans Arabic", "Tahoma", sans-serif;
+  --font-display: "Reem Kufi", "Noto Kufi Arabic", "Readex Pro", sans-serif;
+}
+html[data-font-theme="cairo"] {
+  --font-sans: "Almarai", "Noto Sans Arabic", "Tahoma", sans-serif;
+  --font-display: "Cairo", "Noto Kufi Arabic", sans-serif;
+}
