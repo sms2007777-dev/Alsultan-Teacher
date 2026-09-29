@@ -63,11 +63,11 @@ function Login() {
               </div>
               <form onSubmit={submit} className="space-y-5">
                 <div>
-                  <label className="mb-2 block text-xs font-bold text-gold">البريد الإلكتروني</label>
+                  <label className="mb-2 block text-xs font-bold text-primary">البريد الإلكتروني</label>
                   <div className="relative"><Mail className="absolute right-4 top-4 h-5 w-5 text-auth-muted" /><Input name="email" type="email" defaultValue="s.m.s.2007777@gmail.com" required maxLength={255} dir="ltr" className="auth-input h-13 pr-12 text-left" autoComplete="email" /></div>
                 </div>
                 <div>
-                  <div className="mb-2 flex items-center justify-between"><label className="text-xs font-bold text-gold">كلمة المرور</label><Link to="/forgot-password" className="text-xs text-auth-muted transition-colors hover:text-gold">نسيت كلمة المرور؟</Link></div>
+                  <div className="mb-2 flex items-center justify-between"><label className="text-xs font-bold text-primary">كلمة المرور</label><Link to="/forgot-password" className="text-xs text-auth-muted transition-colors hover:text-primary">نسيت كلمة المرور؟</Link></div>
                   <div className="relative"><LockKeyhole className="absolute right-4 top-4 h-5 w-5 text-auth-muted" /><Input name="password" type={show ? "text" : "password"} required minLength={6} maxLength={128} className="auth-input h-13 px-12" autoComplete="current-password" /><Button type="button" variant="ghost" size="icon" className="absolute left-2 top-2 text-auth-muted hover:bg-auth-raised hover:text-gold" onClick={() => setShow(!show)} aria-label={show ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}>{show ? <EyeOff /> : <Eye />}</Button></div>
                 </div>
                 {error && <p className="rounded-lg border border-destructive/25 bg-destructive/10 px-3 py-2 text-sm text-auth-foreground" role="alert">{error}</p>}
