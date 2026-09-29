@@ -1,0 +1,1 @@
+ALTER TABLE public.teacher_assignments ADD COLUMN IF NOT EXISTS periods integer NOT NULL DEFAULT 0;

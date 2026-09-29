@@ -401,6 +401,7 @@ export type Database = {
           created_at: string
           grade: string
           id: string
+          periods: number
           section: string
           subject: string
           teacher_id: string
@@ -409,6 +410,7 @@ export type Database = {
           created_at?: string
           grade: string
           id?: string
+          periods?: number
           section: string
           subject: string
           teacher_id: string
@@ -417,6 +419,7 @@ export type Database = {
           created_at?: string
           grade?: string
           id?: string
+          periods?: number
           section?: string
           subject?: string
           teacher_id?: string
