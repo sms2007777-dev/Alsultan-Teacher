@@ -157,6 +157,7 @@ function ClassesPage() {
                     <td className="p-3">{ar(r.capacity)}</td>
                     <td className="p-3">{tName(r.homeroom_teacher_id)}</td>
                     <td className="p-3"><div className="flex justify-end gap-1">
+                      <Link to="/users/classes/$classId" params={{ classId: r.id }} className="inline-flex h-8 items-center rounded-md border border-border px-2 text-xs font-bold text-primary hover:border-gold">المواد المسندة</Link>
                       <button onClick={() => { setMsg(""); setNewYearInForm(false); setForm({ ...r }); }} aria-label="تعديل" className="grid h-8 w-8 place-items-center rounded-md border border-border text-primary hover:border-gold"><Pencil className="h-3.5 w-3.5" /></button>
                       <button onClick={() => remove(r)} aria-label="حذف" className="grid h-8 w-8 place-items-center rounded-md border border-border text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
                     </div></td>
