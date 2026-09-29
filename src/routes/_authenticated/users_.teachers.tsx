@@ -38,6 +38,7 @@ type Form = { id?: string; full_name: string; national_id: string; specializatio
 
 const emptyForm: Form = { full_name: "", national_id: "", specialization: "", phone: "", email: "", assignments: [] };
 const ar = (n: number) => n.toLocaleString("ar-SA");
+const arabicNameSort = new Intl.Collator("ar-SA", { sensitivity: "base", ignorePunctuation: true });
 const inputCls = "h-11 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
 
 function TeachersPage() {
@@ -57,8 +58,8 @@ function TeachersPage() {
   const remove = useServerFn(deleteTeachers);
 
   async function load() {
-    const { data } = await supabase.from("teachers").select("id, full_name, national_id, specialization, phone, email, user_id, teacher_assignments(id, subject, grade, section)").order("created_at");
-    setTeachers((data as Teacher[]) ?? []);
+    const { data } = await supabase.from("teachers").select("id, full_name, national_id, specialization, phone, email, user_id, teacher_assignments(id, subject, grade, section)").order("full_name");
+    setTeachers(((data as Teacher[]) ?? []).sort((a, b) => arabicNameSort.compare(a.full_name, b.full_name)));
     setLoading(false);
   }
   useEffect(() => { load(); }, []);
@@ -227,7 +228,24 @@ function TeachersPage() {
                     <td className="p-3 font-medium">{t.full_name}<div className="text-xs text-muted-foreground" dir="ltr">{t.email ?? ""}</div></td>
                     <td className="p-3 tabular-nums" dir="ltr">{t.national_id}</td>
                     <td className="p-3">{t.specialization || "—"}</td>
-                    <td className="p-3"><div className="flex max-w-[240px] flex-wrap gap-1">{t.teacher_assignments.length ? t.teacher_assignments.map((a) => <span key={a.id} className="rounded-md bg-muted px-2 py-0.5 text-[11px]">{a.subject} · {a.grade} / {a.section}</span>) : <span className="text-muted-foreground">—</span>}</div></td>
+                    <td className="w-[280px] max-w-[280px] p-3">
+                      {t.teacher_assignments.length ? (
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+                            <span>الإسنادات</span>
+                            <span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 font-bold text-foreground">{ar(t.teacher_assignments.length)} فصول</span>
+                          </div>
+                          <div className="flex max-w-full gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label={`الفصول المسندة إلى ${t.full_name}`}>
+                            {t.teacher_assignments.map((a) => (
+                              <span key={a.id} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-primary/15 bg-primary/5 px-2.5 py-1 text-[10px] font-medium text-primary" title={`${a.subject} · ${a.grade} / فصل ${a.section}`}>
+                                <span className="h-1.5 w-1.5 rounded-full bg-gold" aria-hidden="true" />
+                                {a.subject} · {a.grade} / {a.section}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      ) : <span className="text-muted-foreground">—</span>}
+                    </td>
                     <td className="p-3 tabular-nums" dir="ltr">{t.phone || "—"}</td>
                     <td className="p-3"><span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${t.user_id ? "bg-primary/10 text-primary" : t.email ? "bg-gold/15 text-foreground" : "bg-muted text-muted-foreground"}`}>{t.user_id ? "مفعّل" : t.email ? "لم يُنشأ" : "بلا بريد"}</span></td>
                     <td className="p-3">

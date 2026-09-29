@@ -26,6 +26,7 @@ export const Route = createFileRoute("/_authenticated/users_/staff")({
 const POSITIONS = ["إداري", "وكيل", "موجه طلابي", "رائد النشاط", "معلم الموهوبين", "أمين مصادر التعلم", "محضر المختبر"];
 const PERMISSIONS = ["عرض لوحة القيادة", "إدارة المستخدمين", "الجداول والحصص", "الحضور والغياب", "الاختبارات والتقويم", "شؤون الطلاب", "الأنشطة", "التقارير", "الجودة والتميّز"];
 const ar = (n: number) => n.toLocaleString("ar-SA");
+const arabicNameSort = new Intl.Collator("ar-SA", { sensitivity: "base", ignorePunctuation: true });
 const inputCls = "h-11 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
 
 type Staff = { id: string; full_name: string; national_id: string; phone: string; email: string | null; position: string; permissions: string[]; is_active: boolean; user_id: string | null };
@@ -52,8 +53,8 @@ function StaffPage() {
   const remove = useServerFn(deleteStaff);
 
   async function load() {
-    const { data } = await supabase.from("staff").select("id, full_name, national_id, phone, email, position, permissions, is_active, user_id").order("created_at");
-    setRows((data as Staff[]) ?? []);
+    const { data } = await supabase.from("staff").select("id, full_name, national_id, phone, email, position, permissions, is_active, user_id").order("full_name");
+    setRows(((data as Staff[]) ?? []).sort((a, b) => arabicNameSort.compare(a.full_name, b.full_name)));
   }
   useEffect(() => { load(); }, []);
 
