@@ -36,6 +36,13 @@
       "when": 1790698301728,
       "tag": "0004_lateness_early_leave",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1790699689374,
+      "tag": "0005_teacher_self_attendance",
+      "breakpoints": true
     }
   ]
 }
