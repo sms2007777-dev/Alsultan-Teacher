@@ -1,24 +1,9 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { ArrowUpLeft, LogOut, Menu, Settings2, X } from "lucide-react";
 import {
-  ArrowUpLeft,
-  Award,
-  BookOpenCheck,
-  BriefcaseBusiness,
-  CalendarDays,
-  ChartNoAxesCombined,
-  CheckCircle2,
-  ClipboardCheck,
-  Crown,
-  GraduationCap,
-  LayoutGrid,
-  LogOut,
-  Menu,
-  School,
-  ShieldCheck,
-  Sparkles,
-  UserRoundCog,
-  UsersRound,
-} from "lucide-react";
+  IconAdmins, IconAward, IconCommittees, IconCrown, IconDiscipline, IconEvidence, IconExams,
+  IconGrowth, IconMadrasati, IconSchedule, IconTeacher, IconUsers, IconVisits,
+} from "@/components/sultan-icons";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,23 +30,26 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 });
 
 const sections = [
-  { title: "إدارة المستخدمين", description: "المستخدمون والصلاحيات", icon: UsersRound, tone: "azure" },
-  { title: "الانضباط المدرسي", description: "متابعة الحضور والانضباط", icon: ShieldCheck, tone: "emerald" },
-  { title: "التكليفات واللجان", description: "التكليف والمتابعة المؤسسية", icon: BriefcaseBusiness, tone: "violet" },
-  { title: "الجدول المدرسي", description: "تنظيم اليوم الدراسي", icon: CalendarDays, tone: "coral" },
-  { title: "منصة مدرستي", description: "تكامل الخدمات التعليمية", icon: School, tone: "sky" },
-  { title: "أعمال المعلم", description: "متابعة الممارسات التعليمية", icon: ClipboardCheck, tone: "amber" },
-  { title: "النمو المهني", description: "التطوير المستمر للكفاءات", icon: ChartNoAxesCombined, tone: "teal" },
-  { title: "الزيارات الصفية", description: "جودة الممارسات الصفية", icon: BookOpenCheck, tone: "indigo" },
-  { title: "التحفيز والتكريم", description: "تقدير الإنجاز والتميّز", icon: Award, tone: "gold" },
-  { title: "شواهد الأداء الوظيفي", description: "توثيق الأثر والإنجاز", icon: CheckCircle2, tone: "jade" },
-  { title: "متابعة الإداريين", description: "الفاعلية والأداء الإداري", icon: UserRoundCog, tone: "rose" },
-  { title: "الاختبارات والكنترول", description: "إدارة الاختبارات والنتائج", icon: GraduationCap, tone: "royal" },
+  { title: "إدارة المستخدمين", description: "المستخدمون والصلاحيات", icon: IconUsers, group: "الإدارة" },
+  { title: "الانضباط المدرسي", description: "متابعة الحضور والانضباط", icon: IconDiscipline, group: "الإدارة" },
+  { title: "التكليفات واللجان", description: "التكليف والمتابعة المؤسسية", icon: IconCommittees, group: "الإدارة" },
+  { title: "الجدول المدرسي", description: "تنظيم اليوم الدراسي", icon: IconSchedule, group: "الإدارة" },
+  { title: "منصة مدرستي", description: "تكامل الخدمات التعليمية", icon: IconMadrasati, group: "التعليم" },
+  { title: "أعمال المعلم", description: "متابعة الممارسات التعليمية", icon: IconTeacher, group: "التعليم" },
+  { title: "النمو المهني", description: "التطوير المستمر للكفاءات", icon: IconGrowth, group: "التعليم" },
+  { title: "الزيارات الصفية", description: "جودة الممارسات الصفية", icon: IconVisits, group: "التعليم" },
+  { title: "التحفيز والتكريم", description: "تقدير الإنجاز والتميّز", icon: IconAward, group: "الجودة" },
+  { title: "شواهد الأداء الوظيفي", description: "توثيق الأثر والإنجاز", icon: IconEvidence, group: "الجودة" },
+  { title: "متابعة الإداريين", description: "الفاعلية والأداء الإداري", icon: IconAdmins, group: "الجودة" },
+  { title: "الاختبارات والكنترول", description: "إدارة الاختبارات والنتائج", icon: IconExams, group: "الجودة" },
 ] as const;
+const groups = ["الإدارة", "التعليم", "الجودة"] as const;
+const arabicDigits = (n: number) => String(n).padStart(2, "0").replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)]);
 
 function Index() {
   const navigate = useNavigate();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
   const [profile, setProfile] = useState({ display_name: "سلطان العفري", job_title: "وكيل الشؤون التعليمية" });
   const [message, setMessage] = useState("");
   const [currentEmail, setCurrentEmail] = useState("");
@@ -111,108 +99,138 @@ function Index() {
     setProfile({ display_name: displayName, job_title: jobTitle }); setMessage("تم حفظ التغييرات بنجاح." + emailNote);
   }
 
-  return (
-    <div className="min-h-screen overflow-hidden bg-background font-sans text-foreground">
-      <header className="relative z-20 border-b border-header-border bg-header text-header-foreground">
-        <div className="mx-auto flex h-20 max-w-[1440px] items-center justify-between px-5 sm:px-8 lg:px-12">
-          <div className="flex items-center gap-3.5">
-            <div className="brand-mark" aria-hidden="true">
-              <Crown className="h-5 w-5" strokeWidth={1.8} />
-            </div>
-            <div>
-              <div className="text-lg font-extrabold leading-none sm:text-xl">منصة السلطان</div>
-              <div className="mt-1.5 text-[10px] font-medium text-header-muted sm:text-xs">وكيل الشؤون التعليمية</div>
-            </div>
-          </div>
+  const initials = profile.display_name.trim().charAt(0) || "س";
 
-          <div className="hidden items-center gap-3 sm:flex">
-            <div className="text-left">
-              <div className="text-sm font-bold">{profile.display_name}</div>
-              <div className="mt-1 text-[11px] text-header-muted">{profile.job_title}</div>
-            </div>
-            <Button variant="ghost" size="icon" onClick={() => setSettingsOpen(true)} className="border border-header-border text-gold hover:bg-header-raised hover:text-gold" aria-label="إعدادات الحساب"><UserRoundCog /></Button>
-            <Button variant="ghost" size="icon" onClick={signOut} className="border border-header-border text-header-muted hover:bg-header-raised hover:text-hero-foreground" aria-label="تسجيل الخروج"><LogOut /></Button>
-          </div>
-
-          <div className="grid h-10 w-10 place-items-center rounded-md border border-header-border text-gold sm:hidden" aria-label="القائمة">
-            <Menu className="h-5 w-5" />
-          </div>
+  const rail = (
+    <div className="rail-grid flex h-full flex-col bg-rail text-rail-foreground">
+      <div className="flex items-center gap-3 px-6 pb-8 pt-7">
+        <div className="sigil"><IconCrown className="h-4 w-4" /></div>
+        <div>
+          <div className="font-display text-xl leading-none">منصة السلطان</div>
+          <div className="mt-2 text-[11px] text-rail-muted">وكيل الشؤون التعليمية</div>
         </div>
-      </header>
-
-      <main>
-        <section className="leadership-hero relative overflow-hidden bg-hero text-hero-foreground">
-          <div className="hero-grid absolute inset-0" aria-hidden="true" />
-          <div className="hero-sigil" aria-hidden="true">
-            <Crown />
-          </div>
-          <div className="relative mx-auto flex min-h-[360px] max-w-[1440px] flex-col justify-center px-5 py-14 sm:min-h-[410px] sm:px-8 lg:px-12">
-            <div className="mb-6 flex w-fit items-center gap-2 border border-gold/25 bg-hero-raised px-3 py-2 text-xs font-bold text-gold">
-              <Sparkles className="h-4 w-4" />
-              مركز القيادة التعليمية
+      </div>
+      <nav className="flex-1 space-y-6 overflow-y-auto px-4 pb-6" aria-label="الأقسام">
+        {groups.map((g) => (
+          <div key={g}>
+            <div className="mb-2 flex items-center gap-2 px-2 text-[10px] font-semibold tracking-wide text-gold">
+              <span className="h-px w-3 bg-gold" />{g}
             </div>
-            <h1 className="max-w-4xl text-3xl font-black leading-[1.45] sm:text-5xl lg:text-[58px]">
-              نصنع أثرًا تعليميًا<br />
-              <span className="text-gold">يرتقي بالمستقبل</span>
-            </h1>
-            <p className="mt-5 max-w-2xl text-sm leading-7 text-hero-muted sm:text-base sm:leading-8">
-              منظومة موحّدة تجمع أدوات القيادة والتنظيم والجودة في تجربة رقمية متقدمة وواضحة.
-            </p>
-            <div className="mt-8 flex items-center gap-3 text-xs text-hero-muted">
-              <span className="h-px w-10 bg-gold" />
-              العام الدراسي ١٤٤٨ هـ
-            </div>
-          </div>
-        </section>
-
-        <section className="relative bg-canvas px-5 pb-20 pt-12 sm:px-8 sm:pt-16 lg:px-12">
-          <div className="mx-auto max-w-[1440px]">
-            <div className="mb-8 flex items-end justify-between gap-6 sm:mb-10">
-              <div>
-                <div className="mb-3 flex items-center gap-2 text-xs font-extrabold text-primary">
-                  <LayoutGrid className="h-4 w-4" />
-                  مساحة العمل
-                </div>
-                <h2 className="text-2xl font-black sm:text-3xl">إدارة الشؤون التعليمية</h2>
-                <p className="mt-2 text-sm text-muted-foreground">اختر المجال الذي تريد الوصول إليه</p>
-              </div>
-              <div className="hidden text-left sm:block">
-                <div className="text-3xl font-black text-primary">١٢</div>
-                <div className="mt-1 text-xs text-muted-foreground">مجالًا متكاملًا</div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {sections.map((section, index) => {
-                const Icon = section.icon;
+            <ul className="space-y-0.5">
+              {sections.filter((s) => s.group === g).map((s) => {
+                const Icon = s.icon;
                 return (
-                  <article key={section.title} className="section-card group" tabIndex={0}>
-                    <div className={`section-icon icon-${section.tone}`}>
-                      <Icon className="h-6 w-6" strokeWidth={1.8} />
-                    </div>
-                    <div className="mt-8">
-                      <h3 className="text-lg font-extrabold leading-7">{section.title}</h3>
-                      <p className="mt-2 text-xs leading-6 text-muted-foreground">{section.description}</p>
-                    </div>
-                    <div className="mt-7 flex items-end justify-between">
-                      <span className="text-[11px] font-bold text-card-number">{String(index + 1).padStart(2, "0")}</span>
-                      <ArrowUpLeft className="h-5 w-5 text-card-arrow transition-transform duration-300 group-hover:-translate-x-1 group-hover:-translate-y-1" />
-                    </div>
-                  </article>
+                  <li key={s.title}>
+                    <span className="group flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-[13px] text-rail-muted transition-colors duration-300 hover:bg-rail-active hover:text-rail-foreground">
+                      <Icon className="h-[18px] w-[18px] shrink-0 transition-colors group-hover:text-gold" />
+                      {s.title}
+                    </span>
+                  </li>
                 );
               })}
+            </ul>
+          </div>
+        ))}
+      </nav>
+      <div className="border-t border-rail-border p-4">
+        <div className="flex items-center gap-3 rounded-xl bg-rail-active p-3">
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gold font-display text-lg text-rail">{initials}</div>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-medium">{profile.display_name}</div>
+            <div className="truncate text-[11px] text-rail-muted">{profile.job_title}</div>
+          </div>
+          <button onClick={() => { setNavOpen(false); setSettingsOpen(true); }} className="grid h-8 w-8 place-items-center rounded-md text-rail-muted transition-colors hover:bg-rail hover:text-gold" aria-label="إعدادات الحساب"><Settings2 className="h-4 w-4" /></button>
+          <button onClick={signOut} className="grid h-8 w-8 place-items-center rounded-md text-rail-muted transition-colors hover:bg-rail hover:text-rail-foreground" aria-label="تسجيل الخروج"><LogOut className="h-4 w-4" /></button>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-background font-sans text-foreground">
+      <aside className="fixed inset-y-0 start-0 z-30 hidden w-[272px] lg:block">{rail}</aside>
+      {navOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <button className="absolute inset-0 bg-overlay" aria-label="إغلاق القائمة" onClick={() => setNavOpen(false)} />
+          <aside className="ds-rise absolute inset-y-0 start-0 w-[280px] shadow-2xl">{rail}</aside>
+        </div>
+      )}
+
+      <div className="lg:ps-[272px]">
+        <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
+          <div className="flex h-16 items-center justify-between px-5 sm:px-8 lg:px-10">
+            <div className="flex items-center gap-3">
+              <button onClick={() => setNavOpen(true)} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary lg:hidden" aria-label="القائمة"><Menu className="h-5 w-5" /></button>
+              <div className="text-sm text-muted-foreground">الرئيسية <span className="mx-1.5 text-gold">/</span> <span className="font-medium text-foreground">مساحة العمل</span></div>
+            </div>
+            <div className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground">
+              <span className="h-1.5 w-1.5 rounded-full bg-status" /> العام الدراسي ١٤٤٨ هـ
             </div>
           </div>
-        </section>
-      </main>
+        </header>
 
-      <footer className="border-t border-border bg-background px-5 py-6 sm:px-8 lg:px-12">
-        <div className="mx-auto flex max-w-[1440px] flex-col gap-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <span>منصة السلطان الذكية © ٢٠٢٦</span>
-          <span className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-status" /> منظومة القيادة التعليمية</span>
-        </div>
-      </footer>
-      {settingsOpen && <div className="fixed inset-0 z-50 grid place-items-center bg-overlay px-5" role="dialog" aria-modal="true"><section className="w-full max-w-lg rounded-lg border border-border bg-background p-6 shadow-2xl sm:p-8"><div className="mb-6 flex items-start justify-between"><div><h2 className="text-2xl font-black">إعدادات الحساب</h2><p className="mt-2 text-sm text-muted-foreground">الملف الشخصي وكلمة المرور</p></div><Button variant="ghost" size="icon" onClick={() => setSettingsOpen(false)} aria-label="إغلاق">×</Button></div><form onSubmit={saveSettings} className="space-y-4"><div><label className="mb-2 block text-sm font-bold">الاسم</label><Input name="displayName" defaultValue={profile.display_name} minLength={2} maxLength={100} required className="h-11" /></div><div><label className="mb-2 block text-sm font-bold">المسمى الوظيفي</label><Input name="jobTitle" defaultValue={profile.job_title} minLength={2} maxLength={120} required className="h-11" /></div><div className="my-5 border-t border-border" /><div className="text-sm font-black">البريد الإلكتروني</div><p className="text-xs text-muted-foreground">الحالي: <span dir="ltr">{currentEmail}</span></p>{pendingEmail && <p className="rounded-md bg-muted p-2 text-xs text-muted-foreground">بانتظار تأكيد: <span dir="ltr">{pendingEmail}</span> — افتح الرابط المرسل للبريد الجديد لاعتماده.</p>}<Input name="newEmail" type="email" dir="ltr" placeholder="البريد الجديد (اختياري)" maxLength={255} className="h-11" autoComplete="email" /><div className="my-5 border-t border-border" /><div className="text-sm font-black">تغيير كلمة المرور</div><Input name="currentPassword" type="password" placeholder="كلمة المرور الحالية" minLength={6} maxLength={128} className="h-11" autoComplete="current-password" /><Input name="newPassword" type="password" placeholder="كلمة المرور الجديدة" minLength={10} maxLength={128} className="h-11" autoComplete="new-password" />{message && <p className="text-sm text-primary" role="status">{message}</p>}<div className="flex gap-3 pt-2"><Button className="flex-1">حفظ التغييرات</Button><Button type="button" variant="outline" onClick={() => setSettingsOpen(false)}>إلغاء</Button></div></form></section></div>}
+        <main className="px-5 pb-16 pt-8 sm:px-8 lg:px-10 lg:pt-10">
+          <section className="ds-rise relative overflow-hidden rounded-2xl bg-rail text-rail-foreground">
+            <div className="rail-grid absolute inset-0" aria-hidden="true" />
+            <IconCrown className="pointer-events-none absolute -bottom-10 end-6 h-56 w-56 text-gold opacity-[0.07]" strokeWidth={0.8} />
+            <div className="relative grid gap-8 p-7 sm:p-10 lg:grid-cols-[1fr_auto] lg:items-end">
+              <div>
+                <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-gold/30 px-3 py-1 text-[11px] font-medium text-gold">
+                  <span className="h-1 w-1 rotate-45 bg-gold" /> مركز القيادة التعليمية
+                </div>
+                <h1 className="font-display text-3xl leading-[1.5] sm:text-4xl lg:text-5xl">
+                  مرحبًا، {profile.display_name.split(" ")[0]}
+                  <span className="mt-1 block text-gold">نصنع أثرًا يرتقي بالمستقبل</span>
+                </h1>
+                <p className="mt-4 max-w-xl text-sm leading-7 text-rail-muted">منظومة موحّدة تجمع أدوات القيادة والتنظيم والجودة في تجربة رقمية متقدمة.</p>
+              </div>
+              <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-rail-border bg-rail-border text-center">
+                {[["١٢", "مجالًا"], ["٣", "محاور"], ["١", "منصة موحّدة"]].map(([n, l]) => (
+                  <div key={l} className="bg-rail px-5 py-4">
+                    <dt className="font-display text-2xl text-gold">{n}</dt>
+                    <dd className="mt-1 text-[11px] text-rail-muted">{l}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </section>
+
+          {groups.map((g, gi) => (
+            <section key={g} className="mt-10">
+              <div className="mb-4 flex items-center gap-3">
+                <h2 className="font-display text-xl">{g}</h2>
+                <span className="h-px flex-1 bg-border" />
+                <span className="text-xs text-muted-foreground">{arabicDigits(gi + 1)} / ٠٣</span>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                {sections.filter((s) => s.group === g).map((s, i) => {
+                  const Icon = s.icon;
+                  const idx = sections.indexOf(s);
+                  return (
+                    <article key={s.title} tabIndex={0} className="ds-card ds-rise group" style={{ animationDelay: `${120 + (gi * 4 + i) * 45}ms` }}>
+                      <div className="ds-glyph"><Icon className="h-6 w-6" /></div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[10px] font-medium text-gold">{arabicDigits(idx + 1)}</div>
+                        <h3 className="mt-0.5 truncate text-[15px] font-semibold">{s.title}</h3>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">{s.description}</p>
+                      </div>
+                      <ArrowUpLeft className="h-4 w-4 shrink-0 text-muted-foreground opacity-40 transition-all duration-300 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary group-hover:opacity-100" />
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </main>
+
+        <footer className="border-t border-border px-5 py-5 text-xs text-muted-foreground sm:px-8 lg:px-10">
+          <div className="flex flex-col gap-2 sm:flex-row sm:justify-between">
+            <span>منصة السلطان الذكية © ٢٠٢٦</span>
+            <span>منظومة القيادة التعليمية</span>
+          </div>
+        </footer>
+      </div>
+      {settingsOpen && <div className="fixed inset-0 z-50 grid place-items-center bg-overlay px-5" role="dialog" aria-modal="true"><section className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-2xl sm:p-8 ds-rise"><div className="mb-6 flex items-start justify-between"><div><h2 className="font-display text-2xl">إعدادات الحساب</h2><p className="mt-2 text-sm text-muted-foreground">الملف الشخصي وكلمة المرور</p></div><Button variant="ghost" size="icon" onClick={() => setSettingsOpen(false)} aria-label="إغلاق"><X /></Button></div><form onSubmit={saveSettings} className="space-y-4"><div><label className="mb-2 block text-sm font-bold">الاسم</label><Input name="displayName" defaultValue={profile.display_name} minLength={2} maxLength={100} required className="h-11" /></div><div><label className="mb-2 block text-sm font-bold">المسمى الوظيفي</label><Input name="jobTitle" defaultValue={profile.job_title} minLength={2} maxLength={120} required className="h-11" /></div><div className="my-5 border-t border-border" /><div className="text-sm font-black">البريد الإلكتروني</div><p className="text-xs text-muted-foreground">الحالي: <span dir="ltr">{currentEmail}</span></p>{pendingEmail && <p className="rounded-md bg-muted p-2 text-xs text-muted-foreground">بانتظار تأكيد: <span dir="ltr">{pendingEmail}</span> — افتح الرابط المرسل للبريد الجديد لاعتماده.</p>}<Input name="newEmail" type="email" dir="ltr" placeholder="البريد الجديد (اختياري)" maxLength={255} className="h-11" autoComplete="email" /><div className="my-5 border-t border-border" /><div className="text-sm font-black">تغيير كلمة المرور</div><Input name="currentPassword" type="password" placeholder="كلمة المرور الحالية" minLength={6} maxLength={128} className="h-11" autoComplete="current-password" /><Input name="newPassword" type="password" placeholder="كلمة المرور الجديدة" minLength={10} maxLength={128} className="h-11" autoComplete="new-password" />{message && <p className="text-sm text-primary" role="status">{message}</p>}<div className="flex gap-3 pt-2"><Button className="flex-1">حفظ التغييرات</Button><Button type="button" variant="outline" onClick={() => setSettingsOpen(false)}>إلغاء</Button></div></form></section></div>}
     </div>
   );
 }
