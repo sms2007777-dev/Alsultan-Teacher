@@ -224,6 +224,51 @@ function Absence({ teachers }: { teachers: Teacher[] }) {
   );
 }
 
+const ALERT_STEPS = [30, 60, 120, 180, 240, 300, 420, 630, 840, 1260, 1680, 2100, 2520, 2940, 3360, 3780, 4200];
+
+function LateAlerts({ names, refresh }: { names: Record<string, string>; refresh: unknown }) {
+  const [all, setAll] = useState<Late[]>([]);
+  useEffect(() => {
+    supabase.from("teacher_lateness").select("*").eq("excused", false).order("late_date").order("created_at").then(({ data }) => setAll((data ?? []) as Late[]));
+  }, [refresh]);
+  const alerts = useMemo(() => {
+    const cum: Record<string, number> = {};
+    const out: { tid: string; step: number; date: string; idx: number }[] = [];
+    for (const r of all) {
+      const before = cum[r.teacher_id] ?? 0;
+      const after = before + r.minutes;
+      cum[r.teacher_id] = after;
+      ALERT_STEPS.forEach((s, i) => { if (before < s && after >= s) out.push({ tid: r.teacher_id, step: s, date: r.late_date, idx: i + 1 }); });
+    }
+    return { list: out.reverse(), cum };
+  }, [all]);
+  return (
+    <div>
+      <h2 className="mb-1 font-display text-lg">سجل تنبيهات التأخر</h2>
+      <p className="mb-3 text-xs text-muted-foreground">يُسجَّل تنبيه تلقائيًا عند بلوغ مجموع تأخر المعلم بدون عذر: {ALERT_STEPS.map(ar).join("، ")} دقيقة.</p>
+      <div className="overflow-x-auto rounded-xl border border-border bg-card">
+        <table className="w-full min-w-[560px] text-sm">
+          <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>
+            {["المعلم", "التنبيه", "الحد المبلوغ", "تاريخ البلوغ", "الإجمالي الحالي"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">{h}</th>)}
+          </tr></thead>
+          <tbody>
+            {alerts.list.length === 0 && <tr><td colSpan={5} className="p-6 text-center text-muted-foreground">لا توجد تنبيهات</td></tr>}
+            {alerts.list.map((a) => (
+              <tr key={a.tid + a.step} className="border-t border-border">
+                <td className="sticky right-0 bg-card px-3 py-3 font-medium sm:px-4">{names[a.tid] ?? "—"}</td>
+                <td className="whitespace-nowrap px-3 py-3 sm:px-4"><span className={`rounded-full px-2 py-0.5 text-xs ${a.idx >= 7 ? "bg-destructive/15 text-destructive" : "bg-accent/20 text-foreground"}`}>التنبيه {ar(a.idx)}</span></td>
+                <td className="whitespace-nowrap px-3 py-3 font-semibold text-destructive sm:px-4">{ar(a.step)} دقيقة</td>
+                <td className="whitespace-nowrap px-3 py-3 text-xs sm:px-4">{a.date}<Hj d={a.date} /></td>
+                <td className="whitespace-nowrap px-3 py-3 sm:px-4">{fmtMin(alerts.cum[a.tid] ?? 0)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function Lateness({ teachers }: { teachers: Teacher[] }) {
   const [rows, setRows] = useState<Late[]>([]);
   const [from, setFrom] = useState(today().slice(0, 8) + "01");
@@ -268,6 +313,8 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
         <label className="text-xs text-muted-foreground">إلى<input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={`${inputCls} mt-1 w-44`} /><Hj d={to} /></label>
         <button onClick={() => { setMsg(""); setForm({ teacher_id: "", late_date: today(), kind: "morning", minutes: 0, excused: false, note: "" }); }} className="mr-auto inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition hover:-translate-y-0.5"><Plus className="h-4 w-4" />تسجيل تأخر</button>
       </div>
+
+      <LateAlerts names={names} refresh={rows} />
 
       <div>
         <h2 className="mb-1 font-display text-lg">الإجمالي لكل معلم</h2>
