@@ -27,7 +27,14 @@ const GRADES = [
   ...["الأول", "الثاني", "الثالث"].map((g) => `${g} ثانوي`),
 ];
 const SECTIONS = Array.from({ length: 10 }, (_, i) => String(i + 1));
-const YEARS = ["1446هـ", "1447هـ", "1448هـ", "1449هـ"];
+const DEFAULT_YEARS = ["1446هـ", "1447هـ", "1448هـ", "1449هـ"];
+const YEARS_KEY = "sultan-custom-years";
+const loadYears = () => {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(YEARS_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x: unknown): x is string => typeof x === "string" && !!x) : [];
+  } catch { return []; }
+};
 const ar = (n: number) => n.toLocaleString("ar-SA");
 const inputCls = "h-11 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
 
@@ -42,6 +49,10 @@ function ClassesPage() {
   const [form, setForm] = useState<Form | null>(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [customYears, setCustomYears] = useState<string[]>(loadYears);
+  const [addingYear, setAddingYear] = useState(false);
+  const [newYear, setNewYear] = useState("");
+  const [newYearInForm, setNewYearInForm] = useState(false);
 
   async function load() {
     const [{ data }, { data: t }] = await Promise.all([
