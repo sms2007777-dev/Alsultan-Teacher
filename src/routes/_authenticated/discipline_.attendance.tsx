@@ -165,7 +165,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
   }, [rows]);
 
   return (
-    <section className="ds-rise space-y-6">
+    <section className="space-y-6">
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-xs text-muted-foreground">من<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={`${inputCls} mt-1 w-44`} /></label>
         <label className="text-xs text-muted-foreground">إلى<input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={`${inputCls} mt-1 w-44`} /></label>
