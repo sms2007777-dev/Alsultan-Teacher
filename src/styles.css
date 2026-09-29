@@ -75,6 +75,10 @@
   --color-status: var(--status);
   --color-auth-surface: var(--auth-surface);
   --color-overlay: var(--overlay);
+  --color-auth-foreground: var(--auth-foreground);
+  --color-auth-muted: var(--auth-muted);
+  --color-auth-border: var(--auth-border);
+  --color-auth-raised: var(--auth-raised);
   --font-sans: "Noto Sans Arabic", "Readex Pro", "Tahoma", sans-serif;
   --font-display: "Noto Kufi Arabic", "Readex Pro", sans-serif;
   --color-gold-soft: var(--gold-soft);
@@ -293,6 +297,10 @@
   --rail-active: oklch(0.3 0.11 266);
   --shadow-soft: 0 1px 2px oklch(0.24 0.1 266 / 0.04), 0 8px 24px -12px oklch(0.24 0.1 266 / 0.12);
   --shadow-lift: 0 2px 4px oklch(0.24 0.1 266 / 0.05), 0 24px 48px -20px oklch(0.45 0.2 266 / 0.28);
+  --auth-foreground: oklch(0.97 0.008 265);
+  --auth-muted: oklch(0.73 0.025 260);
+  --auth-border: oklch(0.82 0.08 88 / 0.2);
+  --auth-raised: oklch(0.25 0.075 263);
 }
 
 .font-display { font-family: var(--font-display); }
@@ -379,6 +387,101 @@
 
 @keyframes ds-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @utility ds-rise { animation: ds-rise 0.6s cubic-bezier(.2,.8,.2,1) both; }
+
+@utility auth-shell {
+  background:
+    radial-gradient(circle at 18% 18%, oklch(0.77 0.14 88 / 0.08), transparent 28%),
+    radial-gradient(circle at 82% 82%, oklch(0.45 0.2 266 / 0.16), transparent 32%),
+    oklch(0.2 0.085 264);
+}
+
+@utility auth-grid {
+  opacity: 0.16;
+  background-image:
+    linear-gradient(var(--auth-border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--auth-border) 1px, transparent 1px);
+  background-size: 72px 72px;
+  mask-image: radial-gradient(circle at center, black, transparent 78%);
+}
+
+@utility auth-halo {
+  position: fixed;
+  width: 24rem;
+  height: 24rem;
+  border: 1px solid var(--auth-border);
+  transform: rotate(45deg);
+  pointer-events: none;
+  &::after { content: ""; position: absolute; inset: 3rem; border: 1px solid var(--auth-border); }
+}
+
+.auth-halo-top { inset-inline-start: -14rem; top: -14rem; }
+.auth-halo-bottom { inset-inline-end: -14rem; bottom: -14rem; }
+
+@utility auth-stage {
+  min-height: min(760px, calc(100vh - 4rem));
+  border-radius: 0.5rem;
+  background: oklch(0.19 0.075 264 / 0.92);
+  box-shadow: 0 40px 100px -38px oklch(0.04 0.03 264 / 0.85);
+  backdrop-filter: blur(18px);
+}
+
+@utility auth-form-panel {
+  background: oklch(0.17 0.052 264 / 0.96);
+  border-inline-end: 1px solid var(--auth-border);
+}
+
+@utility auth-brand-panel {
+  position: relative;
+  background:
+    linear-gradient(135deg, oklch(0.23 0.105 264 / 0.96), oklch(0.18 0.075 264 / 0.98));
+  overflow: hidden;
+  &::before { content: ""; position: absolute; inset: 1.25rem; border: 1px solid var(--auth-border); pointer-events: none; }
+  & > * { position: relative; }
+}
+
+@utility auth-logo-frame {
+  display: grid;
+  place-items: center;
+  min-height: 10.5rem;
+  min-width: 13rem;
+  padding: 1rem 1.4rem;
+  border-radius: 0.5rem;
+  background: linear-gradient(145deg, oklch(0.97 0.012 88), oklch(0.91 0.035 88));
+  box-shadow: 0 18px 42px -22px oklch(0.77 0.14 88 / 0.7);
+}
+
+@utility auth-input {
+  color: var(--auth-foreground);
+  background: oklch(0.11 0.035 264 / 0.56);
+  border-color: var(--auth-border);
+  box-shadow: none;
+  &::placeholder { color: var(--auth-muted); }
+  &:focus-visible { border-color: var(--gold); box-shadow: 0 0 0 2px oklch(0.77 0.14 88 / 0.16); }
+}
+
+@utility auth-submit {
+  color: oklch(0.18 0.055 264);
+  background: linear-gradient(90deg, oklch(0.68 0.13 75), var(--gold), oklch(0.84 0.12 88));
+  box-shadow: 0 16px 34px -18px oklch(0.77 0.14 88 / 0.7);
+  transition: transform 260ms ease, filter 260ms ease, box-shadow 260ms ease;
+  &:hover { transform: translateY(-2px); filter: brightness(1.08); box-shadow: 0 20px 38px -16px oklch(0.77 0.14 88 / 0.78); }
+}
+
+@utility rail-logo-frame {
+  display: grid;
+  width: 100%;
+  min-height: 7.75rem;
+  place-items: center;
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  background: linear-gradient(145deg, oklch(0.97 0.012 88), oklch(0.92 0.03 88));
+  border: 1px solid oklch(0.77 0.14 88 / 0.35);
+}
+
+@media (max-width: 1023px) {
+  .auth-stage { min-height: auto; }
+  .auth-form-panel { border-inline-end: 0; border-top: 1px solid var(--auth-border); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .ds-card, .ds-glyph, .ds-rise { transition: none !important; animation: none !important; }
