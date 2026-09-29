@@ -157,7 +157,7 @@ function ClassesPage() {
                     <td className="p-3">{ar(r.capacity)}</td>
                     <td className="p-3">{tName(r.homeroom_teacher_id)}</td>
                     <td className="p-3"><div className="flex justify-end gap-1">
-                      <button onClick={() => { setMsg(""); setForm({ ...r }); }} aria-label="تعديل" className="grid h-8 w-8 place-items-center rounded-md border border-border text-primary hover:border-gold"><Pencil className="h-3.5 w-3.5" /></button>
+                      <button onClick={() => { setMsg(""); setNewYearInForm(false); setForm({ ...r }); }} aria-label="تعديل" className="grid h-8 w-8 place-items-center rounded-md border border-border text-primary hover:border-gold"><Pencil className="h-3.5 w-3.5" /></button>
                       <button onClick={() => remove(r)} aria-label="حذف" className="grid h-8 w-8 place-items-center rounded-md border border-border text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
                     </div></td>
                   </tr>
@@ -175,7 +175,14 @@ function ClassesPage() {
               <button type="button" onClick={() => setForm(null)} aria-label="إغلاق" className="grid h-9 w-9 place-items-center rounded-lg hover:bg-muted"><X className="h-4 w-4" /></button>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <label><span className="mb-1.5 block text-xs font-bold text-primary">العام الدراسي</span><select value={form.academic_year} onChange={(e) => setForm({ ...form, academic_year: e.target.value })} className={inputCls}>{YEARS.map((y) => <option key={y}>{y}</option>)}</select></label>
+              <label>
+                <span className="mb-1.5 block text-xs font-bold text-primary">العام الدراسي</span>
+                <select value={newYearInForm ? "__new" : form.academic_year} onChange={(e) => { if (e.target.value === "__new") { setNewYearInForm(true); setForm({ ...form, academic_year: "" }); } else { setNewYearInForm(false); setForm({ ...form, academic_year: e.target.value }); } }} className={inputCls}>
+                  {years.map((y) => <option key={y}>{y}</option>)}
+                  <option value="__new">＋ إضافة عام دراسي…</option>
+                </select>
+                {newYearInForm && <input value={form.academic_year} onChange={(e) => setForm({ ...form, academic_year: e.target.value })} placeholder="مثال: 1450هـ" maxLength={20} autoFocus className={inputCls + " mt-2"} aria-label="عام دراسي جديد" />}
+              </label>
               <label><span className="mb-1.5 block text-xs font-bold text-primary">الصف</span><select value={form.grade} onChange={(e) => setForm({ ...form, grade: e.target.value })} className={inputCls}>{GRADES.map((g) => <option key={g}>{g}</option>)}</select></label>
               <label><span className="mb-1.5 block text-xs font-bold text-primary">الفصل</span><select value={form.section} onChange={(e) => setForm({ ...form, section: e.target.value })} className={inputCls}>{SECTIONS.map((s) => <option key={s} value={s}>فصل {s}</option>)}</select></label>
               <label><span className="mb-1.5 block text-xs font-bold text-primary">السعة</span><input type="number" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: Number(e.target.value) })} className={inputCls} /></label>
