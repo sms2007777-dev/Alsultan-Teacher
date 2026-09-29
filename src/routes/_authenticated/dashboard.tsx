@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowUpLeft, Check, Eye, EyeOff, LogOut, Menu, UserCog, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowUpLeft, Check, Eye, EyeOff, LogOut, Menu, Type, UserCog, X, ZoomIn, ZoomOut } from "lucide-react";
 import {
   IconAdmins, IconAward, IconCommittees, IconCrown, IconDiscipline, IconEvidence, IconExams,
   IconGrowth, IconMadrasati, IconSchedule, IconTeacher, IconUsers, IconVisits,
@@ -44,11 +44,18 @@ const sections = [
   { title: "الاختبارات والكنترول", description: "إدارة الاختبارات والنتائج", icon: IconExams, group: "الجودة" },
 ] as const;
 const groups = ["الإدارة", "التعليم", "الجودة"] as const;
+const fontThemes = [
+  { id: "kufi", name: "الكوفي الحديث" },
+  { id: "reem", name: "الملكي الفخم" },
+  { id: "cairo", name: "العصري الواضح" },
+] as const;
 const arabicDigits = (n: number) => String(n).padStart(2, "0").replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩".charAt(Number(d)));
 
 function Index() {
   const navigate = useNavigate();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [fontTheme, setFontTheme] = useState("kufi");
+  const [fontMenuOpen, setFontMenuOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [profile, setProfile] = useState({ display_name: "سلطان العفري", job_title: "وكيل الشؤون التعليمية" });
   const [message, setMessage] = useState("");
@@ -65,7 +72,21 @@ function Index() {
       setZoom(saved);
       document.documentElement.style.zoom = saved === 1 ? "" : String(saved);
     }
+    const savedFont = localStorage.getItem("sultan-font-theme");
+    if (savedFont === "reem" || savedFont === "cairo") {
+      setFontTheme(savedFont);
+      document.documentElement.dataset.fontTheme = savedFont;
+    }
   }, []);
+
+  function chooseFont(id: string) {
+    setFontTheme(id);
+    localStorage.setItem("sultan-font-theme", id);
+    if (id === "kufi") delete document.documentElement.dataset.fontTheme;
+    else document.documentElement.dataset.fontTheme = id;
+    setFontMenuOpen(false);
+  }
+
 
   function changeZoom(delta: number) {
     const next = Math.min(1.3, Math.max(0.85, Math.round((zoom + delta) * 100) / 100));
