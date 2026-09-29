@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
+import sultanLogo from "@/assets/sultan-platform-logo.png.asset.json";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -149,11 +150,7 @@ function Index() {
   const rail = (
     <div className="rail-grid flex h-full flex-col bg-rail text-rail-foreground">
       <div className="flex items-center gap-3 px-6 pb-8 pt-7">
-        <div className="sigil"><IconCrown className="h-4 w-4" /></div>
-        <div>
-          <div className="font-display text-xl leading-none">منصة السلطان</div>
-          <div className="mt-2 text-[11px] text-rail-muted">وكيل الشؤون التعليمية</div>
-        </div>
+        <div className="rail-logo-frame"><img src={sultanLogo.url} alt="منصة السلطان الذكية" className="h-auto w-36" /></div>
       </div>
       <nav className="flex-1 space-y-6 overflow-y-auto px-4 pb-6" aria-label="الأقسام">
         {groups.map((g) => (
@@ -223,6 +220,7 @@ function Index() {
             <IconCrown className="pointer-events-none absolute -top-8 start-1/3 h-56 w-56 text-gold opacity-[0.07]" strokeWidth={0.8} />
             <div className="relative grid gap-8 p-7 sm:p-10 lg:grid-cols-[1fr_auto] lg:items-end">
               <div>
+                <img src={sultanLogo.url} alt="منصة السلطان الذكية" className="mb-7 h-auto w-32 rounded-lg bg-gold-soft p-2 sm:w-36 lg:hidden" />
                 <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-gold/30 px-3 py-1 text-[11px] font-medium text-gold">
                   <span className="h-1 w-1 rotate-45 bg-gold" /> مركز القيادة التعليمية
                 </div>
