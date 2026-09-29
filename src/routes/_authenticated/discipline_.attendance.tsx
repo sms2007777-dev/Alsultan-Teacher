@@ -1,7 +1,7 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, Plus, Search, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowRight, Clock, Plus, Search, Sparkles, Trash2, X } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { analyzeLateness, type LatenessInsights } from "@/lib/lateness-insights.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -43,7 +43,13 @@ const Hj = ({ d }: { d: string }) => <span className="mt-1 block text-[11px] tex
 const inputCls = "h-11 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
 
 type Teacher = { id: string; full_name: string; specialization: string };
-type Late = { id: string; teacher_id: string; late_date: string; kind: Kind; minutes: number; excused: boolean; note: string };
+type Late = { id: string; teacher_id: string; late_date: string; kind: Kind; minutes: number; excused: boolean; note: string; event_time?: string | null; season?: string | null; shift_time?: string | null };
+type Shift = { active_season: "summer" | "winter"; summer_start: string; summer_end: string; winter_start: string; winter_end: string };
+const DEFAULT_SHIFT: Shift = { active_season: "winter", summer_start: "06:30", summer_end: "12:30", winter_start: "07:00", winter_end: "13:00" };
+const toMin = (t: string) => { const [h, m] = t.split(":").map(Number); return (h || 0) * 60 + (m || 0); };
+const pad = (n: number) => String(n).padStart(2, "0");
+const fmtTime = (t: string) => { const [h, m] = t.split(":").map(Number); const hh = h % 12 || 12; return `${ar(hh)}:${pad(m).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d])} ${h < 12 ? "ص" : "م"}`; };
+const SEASON = { summer: "الدوام الصيفي", winter: "الدوام الشتوي" } as const;
 
 function AttendanceGate() {
   const { isAdmin } = Route.useRouteContext();
@@ -275,7 +281,31 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
   const [to, setTo] = useState(today());
   const [form, setForm] = useState<Omit<Late, "id"> | null>(null);
   const [msg, setMsg] = useState("");
+  const [shift, setShift] = useState<Shift>(DEFAULT_SHIFT);
+  const [editShift, setEditShift] = useState<Shift | null>(null);
+  const [tH, setTH] = useState(7); const [tM, setTM] = useState(0);
+  const [dH, setDH] = useState(0); const [dM, setDM] = useState(0);
   const names = useMemo(() => Object.fromEntries(teachers.map((t) => [t.id, t.full_name])), [teachers]);
+  useEffect(() => { supabase.from("attendance_settings").select("*").eq("id", 1).maybeSingle().then(({ data }) => { if (data) setShift(data as Shift); }); }, []);
+  const isTimed = form?.kind === "morning" || form?.kind === "early_leave";
+  const start = shift.active_season === "summer" ? shift.summer_start : shift.winter_start;
+  const end = shift.active_season === "summer" ? shift.summer_end : shift.winter_end;
+  const eventTime = `${pad(tH)}:${pad(tM)}`;
+  const autoMin = !form ? 0 : form.kind === "morning" ? Math.max(0, toMin(eventTime) - toMin(start)) : form.kind === "early_leave" ? Math.max(0, toMin(end) - toMin(eventTime)) : dH * 60 + dM;
+  function openForm() {
+    setMsg(""); const [h, m] = start.split(":").map(Number); setTH(h); setTM(m); setDH(0); setDM(0);
+    setForm({ teacher_id: "", late_date: today(), kind: "morning", minutes: 0, excused: false, note: "" });
+  }
+  function pickKind(k: Kind) {
+    if (!form) return; setForm({ ...form, kind: k });
+    const ref = k === "early_leave" ? end : start; const [h, m] = ref.split(":").map(Number); setTH(h); setTM(m);
+  }
+  async function saveShift() {
+    if (!editShift) return;
+    const { error } = await supabase.from("attendance_settings").upsert({ id: 1, ...editShift, updated_at: new Date().toISOString() });
+    if (error) return alert("تعذّر حفظ إعدادات الدوام");
+    setShift(editShift); setEditShift(null);
+  }
 
   async function load() {
     const { data } = await supabase.from("teacher_lateness").select("*").gte("late_date", from).lte("late_date", to).order("late_date", { ascending: false });
@@ -286,8 +316,8 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
   async function save() {
     if (!form) return;
     if (!form.teacher_id) return setMsg("اختر المعلم");
-    if (!(form.minutes > 0)) return setMsg("أدخل عدد الدقائق");
-    const { error } = await supabase.from("teacher_lateness").insert(form);
+    if (!(autoMin > 0)) return setMsg(form.kind === "morning" ? "وقت الحضور ليس بعد بداية الدوام" : form.kind === "early_leave" ? "وقت الخروج ليس قبل نهاية الدوام" : "حدد مدة التأخر");
+    const { error } = await supabase.from("teacher_lateness").insert({ ...form, minutes: autoMin, event_time: isTimed ? eventTime : null, season: isTimed ? shift.active_season : null, shift_time: isTimed ? (form.kind === "morning" ? start : end) : null });
     if (error) return setMsg("تعذّر الحفظ");
     setForm(null); setMsg(""); load();
   }
@@ -311,7 +341,8 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
       <div className="flex flex-wrap items-start gap-3">
         <label className="text-xs text-muted-foreground">من<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={`${inputCls} mt-1 w-44`} /><Hj d={from} /></label>
         <label className="text-xs text-muted-foreground">إلى<input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={`${inputCls} mt-1 w-44`} /><Hj d={to} /></label>
-        <button onClick={() => { setMsg(""); setForm({ teacher_id: "", late_date: today(), kind: "morning", minutes: 0, excused: false, note: "" }); }} className="mr-auto inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition hover:-translate-y-0.5"><Plus className="h-4 w-4" />تسجيل تأخر</button>
+        <button onClick={() => setEditShift(shift)} className="mr-auto inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm transition hover:border-primary"><Clock className="h-4 w-4 text-gold" />إعدادات الدوام<span className="text-[11px] text-muted-foreground">({SEASON[shift.active_season]} · {fmtTime(start)})</span></button>
+        <button onClick={openForm} className=" inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition hover:-translate-y-0.5"><Plus className="h-4 w-4" />تسجيل تأخر</button>
       </div>
 
       <LateAlerts names={names} refresh={rows} />
@@ -356,7 +387,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
                   <td className="px-3 py-3 sm:px-4 text-xs">{r.late_date}<Hj d={r.late_date} /></td>
                   <td className="px-3 py-3 sm:px-4 font-medium">{names[r.teacher_id] ?? "—"}</td>
                   <td className="whitespace-nowrap px-3 py-3 sm:px-4">{KINDS[r.kind].label}{KINDS[r.kind].group === "هدر" && <span className="mr-1 text-[10px] text-gold">هدر</span>}</td>
-                  <td className="px-3 py-3 sm:px-4">{ar(r.minutes)}</td>
+                  <td className="px-3 py-3 sm:px-4">{ar(r.minutes)}{r.event_time && <div className="whitespace-nowrap text-[11px] text-muted-foreground">{r.kind === "morning" ? "حضر" : "خرج"} {fmtTime(r.event_time)}{r.shift_time && ` · الدوام ${fmtTime(r.shift_time)}`}</div>}</td>
                   <td className="px-3 py-3 sm:px-4">{r.excused ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">بعذر</span> : <span className="text-xs text-muted-foreground">بدون عذر</span>}{r.note && <div className="text-[11px] text-muted-foreground">{r.note}</div>}</td>
                   <td className="px-3 py-3 sm:px-4"><button onClick={() => remove(r.id)} aria-label="حذف" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button></td>
                 </tr>
@@ -377,7 +408,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
               </select>
             </label>
             <label className="block text-xs text-muted-foreground">نوع التأخر
-              <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as Kind })} className={`${inputCls} mt-1`}>
+              <select value={form.kind} onChange={(e) => pickKind(e.target.value as Kind)} className={`${inputCls} mt-1`}>
                 <option value="morning">التأخر الصباحي</option>
                 <option value="early_leave">الخروج قبل نهاية الدوام</option>
                 <optgroup label="ساعات الهدر">
@@ -387,9 +418,20 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
                 </optgroup>
               </select>
             </label>
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block text-xs text-muted-foreground">التاريخ<input type="date" value={form.late_date} onChange={(e) => setForm({ ...form, late_date: e.target.value })} className={`${inputCls} mt-1`} /><Hj d={form.late_date} /></label>
-              <label className="block text-xs text-muted-foreground">الدقائق<input type="number" min={1} value={form.minutes || ""} onChange={(e) => setForm({ ...form, minutes: Number(e.target.value) })} className={`${inputCls} mt-1`} /></label>
+            <label className="block text-xs text-muted-foreground">التاريخ<input type="date" value={form.late_date} onChange={(e) => setForm({ ...form, late_date: e.target.value })} className={`${inputCls} mt-1`} /><Hj d={form.late_date} /></label>
+            <div className="rounded-xl border border-border bg-muted/30 p-3">
+              <p className="mb-2 text-xs text-muted-foreground">{isTimed ? (form.kind === "morning" ? `وقت الحضور — بداية الدوام ${fmtTime(start)}` : `وقت الخروج — نهاية الدوام ${fmtTime(end)}`) : "مدة التأخر"} {isTimed && <span className="text-gold">({SEASON[shift.active_season]})</span>}</p>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="text-[11px] text-muted-foreground">الساعة
+                  {isTimed
+                    ? <select value={tH} onChange={(e) => setTH(+e.target.value)} className="h-11 w-full rounded-lg border border-border bg-background px-2 text-sm">{Array.from({ length: 14 }, (_, i) => i + 5).map((h) => <option key={h} value={h}>{fmtTime(`${pad(h)}:00`).replace(/:.*? /, " ")}</option>)}</select>
+                    : <select value={dH} onChange={(e) => setDH(+e.target.value)} className="h-11 w-full rounded-lg border border-border bg-background px-2 text-sm">{Array.from({ length: 8 }, (_, i) => <option key={i} value={i}>{ar(i)} ساعة</option>)}</select>}
+                </label>
+                <label className="text-[11px] text-muted-foreground">الدقيقة
+                  <select value={isTimed ? tM : dM} onChange={(e) => (isTimed ? setTM : setDM)(+e.target.value)} className="h-11 w-full rounded-lg border border-border bg-background px-2 text-sm">{Array.from({ length: 60 }, (_, i) => <option key={i} value={i}>{ar(i)} د</option>)}</select>
+                </label>
+              </div>
+              <p className="mt-3 text-sm">مدة التأخر المحسوبة: <b className={autoMin > 0 ? "text-destructive" : "text-muted-foreground"}>{fmtMin(autoMin)}</b></p>
             </div>
             <div className="flex gap-2">
               {[false, true].map((v) => (
@@ -399,6 +441,30 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
             {form.excused && <input placeholder="سبب العذر (اختياري)" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} className={inputCls} />}
             {msg && <p className="text-sm text-destructive">{msg}</p>}
             <button onClick={save} className="h-11 w-full rounded-lg bg-primary text-sm font-medium text-primary-foreground">حفظ</button>
+          </div>
+        </div>, document.body
+      )}
+
+      {editShift && createPortal(
+        <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4" onClick={() => setEditShift(null)}>
+          <div className="w-full max-w-md space-y-4 rounded-2xl border border-border bg-card p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between"><h3 className="font-display text-xl">إعدادات الدوام</h3><button onClick={() => setEditShift(null)} aria-label="إغلاق"><X className="h-5 w-5" /></button></div>
+            <div className="flex gap-2">
+              {(["winter", "summer"] as const).map((k) => (
+                <button key={k} onClick={() => setEditShift({ ...editShift, active_season: k })} className={`flex-1 rounded-lg border px-3 py-2 text-sm transition ${editShift.active_season === k ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary"}`}>{SEASON[k]}</button>
+              ))}
+            </div>
+            {(["winter", "summer"] as const).map((k) => (
+              <div key={k} className={`rounded-xl border p-3 ${editShift.active_season === k ? "border-gold/60 bg-gold/5" : "border-border"}`}>
+                <p className="mb-2 text-sm font-medium">{SEASON[k]}{editShift.active_season === k && <span className="mr-2 text-[11px] text-gold">المعتمد حاليًا</span>}</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="text-[11px] text-muted-foreground">بداية الدوام<input type="time" value={editShift[`${k}_start`]} onChange={(e) => setEditShift({ ...editShift, [`${k}_start`]: e.target.value })} className={`${inputCls} mt-1`} /></label>
+                  <label className="text-[11px] text-muted-foreground">نهاية الدوام<input type="time" value={editShift[`${k}_end`]} onChange={(e) => setEditShift({ ...editShift, [`${k}_end`]: e.target.value })} className={`${inputCls} mt-1`} /></label>
+                </div>
+              </div>
+            ))}
+            <p className="text-[11px] text-muted-foreground">تغيير أوقات الدوام يطبَّق على التسجيلات الجديدة فقط، والسجلات السابقة تبقى محفوظة بدقائقها ووقت دوامها.</p>
+            <button onClick={saveShift} className="h-11 w-full rounded-lg bg-primary text-sm font-medium text-primary-foreground">حفظ الإعدادات</button>
           </div>
         </div>, document.body
       )}
