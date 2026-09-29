@@ -33,9 +33,11 @@ const COMMITTEES = [
   { code: "fund", name: "فريق الصندوق المدرسي", icon: HandCoins, brief: "إدارة موارد الصندوق ومصروفاته", tasks: ["إعداد ميزانية الصندوق وإقرارها", "اعتماد أوجه الصرف وفق اللائحة", "متابعة المقصف المدرسي", "ضبط السجلات والمستندات المالية", "رفع التقارير المالية الدورية"] },
   { code: "safety", name: "فريق الأمن والسلامة المدرسية", icon: ShieldCheck, brief: "سلامة البيئة المدرسية وخطط الطوارئ", tasks: ["إعداد خطة الإخلاء والطوارئ", "تنفيذ الفرضيات الدورية", "فحص وسائل السلامة وصيانتها", "متابعة الإسعافات الأولية والصحة", "رصد المخاطر ومعالجتها"] },
 ] as const;
-type Code = (typeof COMMITTEES)[number]["code"];
+type CommitteeMeta = { code: string; name: string; brief: string; icon: typeof Gavel; tasks: readonly string[] };
 const ROLE = { chair: "رئيس اللجنة", rapporteur: "المقرر", member: "عضو" } as const;
 type Role = keyof typeof ROLE;
+
+type CustomCommittee = { id: string; code: string; name: string; brief: string };
 
 type Assignment = { id: string; person_name: string; category: string; task: string; decision_no: string; decision_date: string; start_date: string | null; end_date: string | null; body: string; signed: boolean };
 type Member = { id: string; committee_code: string; person_name: string; member_role: Role };
@@ -225,7 +227,7 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
           <button key={c} onClick={() => setCat(cat === c ? "" : c)} style={{ animationDelay: `${i * 40}ms` }} className={`ds-rise group relative overflow-hidden rounded-xl border p-4 text-right transition hover:-translate-y-0.5 ${cat === c ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-gold"}`}>
             <div className="text-sm font-medium">{c}</div>
             <div className={`mt-1 font-display text-2xl ${cat === c ? "" : "text-primary"}`}>{ar(counts[c] ?? 0)}</div>
-            <span onClick={(e) => { e.stopPropagation(); openNew(c); }} className={`absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full opacity-0 transition group-hover:opacity-100 ${cat === c ? "bg-primary-foreground/20" : "bg-gold/15 text-foreground"}`} aria-label={`تكليف ${c}`}><Plus className="h-4 w-4" /></span>
+            <span onClick={(e) => { e.stopPropagation(); openNew(c); }} className={`absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full transition hover:scale-110 ${cat === c ? "bg-primary-foreground/20" : "bg-gold/20 text-foreground"}`} aria-label={`تكليف ${c}`}><Plus className="h-4 w-4" /></span>
           </button>
         ))}
       </div>
@@ -324,29 +326,59 @@ function CommitteesTab({ profile, print }: { profile: Profile; names: { name: st
   const [members, setMembers] = useState<Member[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [meetings, setMeetings] = useState<Meeting[]>([]);
-  const [open, setOpen] = useState<Code | null>(null);
+  const [custom, setCustom] = useState<CustomCommittee[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
+  const [newC, setNewC] = useState<{ name: string; brief: string } | null>(null);
 
   async function load() {
-    const [m, t, g] = await Promise.all([
+    const [m, t, g, cc] = await Promise.all([
       supabase.from("committee_members").select("*").order("created_at"),
       supabase.from("committee_tasks").select("*").order("created_at"),
       supabase.from("committee_meetings").select("*").order("meeting_date", { ascending: false }),
+      supabase.from("custom_committees").select("*").order("created_at"),
     ]);
-    setMembers((m.data ?? []) as Member[]); setTasks((t.data ?? []) as Task[]); setMeetings((g.data ?? []) as Meeting[]);
+    setMembers((m.data ?? []) as Member[]); setTasks((t.data ?? []) as Task[]); setMeetings((g.data ?? []) as Meeting[]); setCustom((cc.data ?? []) as CustomCommittee[]);
   }
   useEffect(() => { load(); }, []);
 
-  const c = COMMITTEES.find((x) => x.code === open);
+  const list: CommitteeMeta[] = [
+    ...COMMITTEES,
+    ...custom.map((x) => ({ code: x.code, name: x.name, brief: x.brief || "لجنة مدرسية مضافة يدويًا", icon: Users, tasks: [] as readonly string[] })),
+  ];
+
+  async function saveNew() {
+    if (!newC?.name.trim()) return;
+    const code = `custom-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const { error } = await supabase.from("custom_committees").insert({ code, name: newC.name.trim(), brief: newC.brief.trim() });
+    if (error) return alert("تعذّر إضافة اللجنة");
+    setNewC(null); await load(); setOpen(code);
+  }
+  async function deleteCustom(x: CustomCommittee) {
+    if (!confirm(`حذف ${x.name}؟ سيُحذف تشكيلها ومهامها واجتماعاتها.`)) return;
+    await supabase.from("committee_members").delete().eq("committee_code", x.code);
+    await supabase.from("committee_tasks").delete().eq("committee_code", x.code);
+    await supabase.from("committee_meetings").delete().eq("committee_code", x.code);
+    await supabase.from("custom_committees").delete().eq("id", x.id);
+    if (open === x.code) setOpen(null);
+    reloadTab();
+  }
+  const reloadTab = () => { load(); };
+
+  const c = list.find((x) => x.code === open);
   return (
     <section>
+      <div className="mb-4 flex justify-start">
+        <button onClick={() => setNewC({ name: "", brief: "" })} className="inline-flex h-10 items-center gap-2 rounded-lg border border-gold/60 bg-gold/10 px-4 text-sm transition hover:bg-gold/20"><Plus className="h-4 w-4 text-gold" />لجنة جديدة</button>
+      </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {COMMITTEES.map((cm, i) => {
+        {list.map((cm, i) => {
           const mem = members.filter((m) => m.committee_code === cm.code);
           const tk = tasks.filter((t) => t.committee_code === cm.code);
           const done = tk.filter((t) => t.done).length;
           const pct = tk.length ? Math.round((done / tk.length) * 100) : 0;
           const chair = mem.find((m) => m.member_role === "chair");
           const nextMeet = meetings.filter((m) => m.committee_code === cm.code && m.meeting_date >= today()).at(-1);
+          const isCustom = cm.code.startsWith("custom-");
           const I = cm.icon;
           return (
             <button key={cm.code} onClick={() => setOpen(cm.code)} style={{ animationDelay: `${i * 70}ms` }} className="ds-card ds-rise group flex-col items-stretch gap-5 p-6 text-right">
@@ -364,18 +396,37 @@ function CommitteesTab({ profile, print }: { profile: Profile; names: { name: st
               <div className="space-y-2 border-t border-border pt-4 text-xs">
                 <div className="flex justify-between"><span className="text-muted-foreground">الرئيس</span><span className="font-medium">{chair?.person_name ?? "لم يُحدد"}</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">الأعضاء</span><span className="flex -space-x-1.5 space-x-reverse">{mem.slice(0, 5).map((m) => <span key={m.id} className="grid h-6 w-6 place-items-center rounded-full border-2 border-card bg-primary/15 text-[10px] text-primary">{m.person_name.charAt(0)}</span>)}{mem.length === 0 && <span className="text-muted-foreground">—</span>}{mem.length > 5 && <span className="grid h-6 w-6 place-items-center rounded-full border-2 border-card bg-muted text-[10px]">+{ar(mem.length - 5)}</span>}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">الاجتماع القادم</span><span className="text-gold">{nextMeet ? hijri(nextMeet.meeting_date) : "—"}</span></div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">الاجتماع القادم</span>
+                  <span className="flex items-center gap-2">
+                    {isCustom && <span onClick={(e) => { e.stopPropagation(); void deleteCustom(custom.find((x) => x.code === cm.code)!); }} aria-label={`حذف ${cm.name}`} className="text-muted-foreground transition hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></span>}
+                    <span className="text-gold">{nextMeet ? hijri(nextMeet.meeting_date) : "—"}</span>
+                  </span>
+                </div>
               </div>
             </button>
           );
         })}
       </div>
-      {c && createPortal(<CommitteeDrawer c={c} profile={profile} members={members.filter((m) => m.committee_code === c.code)} tasks={tasks.filter((t) => t.committee_code === c.code)} meetings={meetings.filter((m) => m.committee_code === c.code)} reload={load} onClose={() => setOpen(null)} print={print} />, document.body)}
+      {newC && createPortal(
+        <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4 backdrop-blur-sm" onClick={() => setNewC(null)}>
+          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <h3 className="font-display text-xl">لجنة جديدة</h3>
+            <p className="mt-1 text-xs text-muted-foreground">أضف لجنة غير مذكورة في اللجان الست الرسمية، وستحصل على التشكيل والمهام والاجتماعات كغيرها.</p>
+            <label className="mt-4 block text-xs text-muted-foreground">اسم اللجنة<input value={newC.name} onChange={(e) => setNewC({ ...newC, name: e.target.value })} placeholder="مثال: لجنة التربية الخاصة" className={`${inputCls} mt-1`} /></label>
+            <label className="mt-3 block text-xs text-muted-foreground">وصف مختصر (اختياري)<input value={newC.brief} onChange={(e) => setNewC({ ...newC, brief: e.target.value })} className={`${inputCls} mt-1`} /></label>
+            <div className="mt-5 flex gap-2">
+              <button onClick={() => setNewC(null)} className="h-11 rounded-lg border border-border px-5 text-sm">إلغاء</button>
+              <button onClick={saveNew} className="h-11 flex-1 rounded-lg bg-primary text-sm text-primary-foreground">إضافة اللجنة</button>
+            </div>
+          </div>
+        </div>, document.body)}
+      {c && createPortal(<CommitteeDrawer c={c} profile={profile} members={members.filter((m) => m.committee_code === c.code)} tasks={tasks.filter((t) => t.committee_code === c.code)} meetings={meetings.filter((m) => m.committee_code === c.code)} reload={reloadTab} onClose={() => setOpen(null)} print={print} />, document.body)}
     </section>
   );
 }
 
-function CommitteeDrawer({ c, profile, members, tasks, meetings, reload, onClose, print }: { c: (typeof COMMITTEES)[number]; profile: Profile; members: Member[]; tasks: Task[]; meetings: Meeting[]; reload: () => void; onClose: () => void; print: (n: ReactNode) => void }) {
+function CommitteeDrawer({ c, profile, members, tasks, meetings, reload, onClose, print }: { c: CommitteeMeta; profile: Profile; members: Member[]; tasks: Task[]; meetings: Meeting[]; reload: () => void; onClose: () => void; print: (n: ReactNode) => void }) {
   const [tab, setTab] = useState<"members" | "tasks" | "meetings">("members");
   const [name, setName] = useState("");
   const [role, setRole] = useState<Role>("member");

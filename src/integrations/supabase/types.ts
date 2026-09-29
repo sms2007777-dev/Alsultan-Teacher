@@ -214,6 +214,30 @@ export type Database = {
         }
         Relationships: []
       }
+      custom_committees: {
+        Row: {
+          brief: string
+          code: string
+          created_at: string
+          id: string
+          name: string
+        }
+        Insert: {
+          brief?: string
+          code: string
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          brief?: string
+          code?: string
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
