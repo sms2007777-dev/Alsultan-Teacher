@@ -14,6 +14,50 @@ export type Database = {
   }
   public: {
     Tables: {
+      classes: {
+        Row: {
+          academic_year: string
+          capacity: number
+          created_at: string
+          grade: string
+          homeroom_teacher_id: string | null
+          id: string
+          name: string
+          section: string
+          updated_at: string
+        }
+        Insert: {
+          academic_year: string
+          capacity?: number
+          created_at?: string
+          grade: string
+          homeroom_teacher_id?: string | null
+          id?: string
+          name?: string
+          section: string
+          updated_at?: string
+        }
+        Update: {
+          academic_year?: string
+          capacity?: number
+          created_at?: string
+          grade?: string
+          homeroom_teacher_id?: string | null
+          id?: string
+          name?: string
+          section?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "classes_homeroom_teacher_id_fkey"
+            columns: ["homeroom_teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -41,6 +85,48 @@ export type Database = {
           job_title?: string
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      staff: {
+        Row: {
+          created_at: string
+          email: string | null
+          full_name: string
+          id: string
+          is_active: boolean
+          national_id: string
+          permissions: string[]
+          phone: string
+          position: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          full_name: string
+          id?: string
+          is_active?: boolean
+          national_id: string
+          permissions?: string[]
+          phone?: string
+          position: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          full_name?: string
+          id?: string
+          is_active?: boolean
+          national_id?: string
+          permissions?: string[]
+          phone?: string
+          position?: string
+          updated_at?: string
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -147,7 +233,7 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "admin" | "user" | "teacher"
+      app_role: "admin" | "user" | "teacher" | "staff"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -275,7 +361,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "user", "teacher"],
+      app_role: ["admin", "user", "teacher", "staff"],
     },
   },
 } as const
