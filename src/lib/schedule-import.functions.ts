@@ -30,7 +30,7 @@ export const extractSchedule = createServerFn({ method: "POST" })
     const system = [
       "أنت مستخرج دقيق لجداول الحصص المدرسية السعودية من صور ملفات PDF.",
       "الأيام: الأحد=0، الإثنين=1، الثلاثاء=2، الأربعاء=3، الخميس=4. الحصص من 1 إلى 7.",
-      "لكل خانة فيها حصة أعد عنصرًا: اسم المعلم كما هو مكتوب، اليوم، رقم الحصة، المادة، الصف (مثل: الرابع ابتدائي)، رقم الفصل فقط (مثل 1).",
+      "لكل خانة فيها حصة أعد عنصرًا: اسم المعلم كما هو مكتوب، اليوم، رقم الحصة، المادة، الصف بدون كلمة «ابتدائي» (مثل: الرابع)، رقم الفصل فقط (مثل 1).",
       "إذا كان الجدول لفصل، فاسم المعلم مكتوب داخل الخانة. تجاهل الخانات الفارغة. لا تخترع بيانات.",
       'أجب بـ JSON فقط: {"slots":[{"teacher":"","day":0,"period":1,"subject":"","grade":"","section":""}]}',
     ].join("\n");
@@ -59,7 +59,7 @@ export const extractSchedule = createServerFn({ method: "POST" })
     const out: ExtractedSlot[] = [];
     for (const it of parsed.slots ?? []) {
       const r = slotSchema.safeParse(it);
-      if (r.success) out.push({ ...r.data, teacher: r.data.teacher || data.teacherHint || "" });
+      if (r.success) out.push({ ...r.data, teacher: r.data.teacher || data.teacherHint || "", grade: r.data.grade.replace(/الابتدائي|ابتدائي/g, "").replace(/\s+/g, " ").trim() });
     }
     if (!out.length) throw new Error("لم يتم التعرف على حصص في الملف");
     return out;
