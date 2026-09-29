@@ -225,7 +225,7 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
           <button key={c} onClick={() => setCat(cat === c ? "" : c)} style={{ animationDelay: `${i * 40}ms` }} className={`ds-rise group relative overflow-hidden rounded-xl border p-4 text-right transition hover:-translate-y-0.5 ${cat === c ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-gold"}`}>
             <div className="text-sm font-medium">{c}</div>
             <div className={`mt-1 font-display text-2xl ${cat === c ? "" : "text-primary"}`}>{ar(counts[c] ?? 0)}</div>
-            <span onClick={(e) => { e.stopPropagation(); openNew(c); }} className={`absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full opacity-0 transition group-hover:opacity-100 ${cat === c ? "bg-primary-foreground/20" : "bg-gold/15 text-foreground"}`} aria-label={`تكليف ${c}`}><Plus className="h-4 w-4" /></span>
+            <span onClick={(e) => { e.stopPropagation(); openNew(c); }} className={`absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full transition hover:scale-110 ${cat === c ? "bg-primary-foreground/20" : "bg-gold/20 text-foreground"}`} aria-label={`تكليف ${c}`}><Plus className="h-4 w-4" /></span>
           </button>
         ))}
       </div>
