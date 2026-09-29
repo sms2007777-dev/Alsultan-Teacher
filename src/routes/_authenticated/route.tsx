@@ -20,7 +20,7 @@ export const Route = createFileRoute("/_authenticated")({
       await supabase.auth.signOut();
       throw redirect({ to: "/" });
     }
-    return { user: data.user, isAdmin: Boolean(isAdmin) };
+    return { user: data.user, isAdmin: Boolean(isAdmin), isTeacher: Boolean(isTeacher) };
   },
   component: () => <Outlet />,
 });

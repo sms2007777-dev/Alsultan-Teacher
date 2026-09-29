@@ -4,7 +4,7 @@ import { IconDiscipline } from "@/components/sultan-icons";
 
 export const Route = createFileRoute("/_authenticated/discipline")({
   beforeLoad: ({ context }) => {
-    if (!context.isAdmin) throw redirect({ to: "/dashboard" });
+    if (!context.isAdmin && !context.isTeacher) throw redirect({ to: "/dashboard" });
   },
   head: () => ({
     meta: [
@@ -20,6 +20,7 @@ export const Route = createFileRoute("/_authenticated/discipline")({
 });
 
 function DisciplinePage() {
+  const { isAdmin } = Route.useRouteContext();
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
       <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
@@ -43,7 +44,7 @@ function DisciplinePage() {
             <div className="ds-glyph h-16 w-16"><ClipboardCheck className="h-9 w-9" /></div>
             <div>
               <h2 className="font-display text-xl">سجل الدوام</h2>
-              <p className="mt-1 text-xs text-muted-foreground">الغياب والتأخر والتقارير</p>
+              <p className="mt-1 text-xs text-muted-foreground">{isAdmin ? "الغياب والتأخر والتقارير" : "غيابي وتأخري"}</p>
             </div>
           </Link>
         </div>
