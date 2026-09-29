@@ -55,7 +55,6 @@ function Index() {
   const navigate = useNavigate();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [fontTheme, setFontTheme] = useState("kufi");
-  const [fontMenuOpen, setFontMenuOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [profile, setProfile] = useState({ display_name: "سلطان العفري", job_title: "وكيل الشؤون التعليمية" });
   const [message, setMessage] = useState("");
@@ -75,16 +74,15 @@ function Index() {
     const savedFont = localStorage.getItem("sultan-font-theme");
     if (savedFont === "reem" || savedFont === "cairo") {
       setFontTheme(savedFont);
-      document.documentElement.dataset.fontTheme = savedFont;
+      document.documentElement.dataset["fontTheme"] = savedFont;
     }
   }, []);
 
   function chooseFont(id: string) {
     setFontTheme(id);
     localStorage.setItem("sultan-font-theme", id);
-    if (id === "kufi") delete document.documentElement.dataset.fontTheme;
-    else document.documentElement.dataset.fontTheme = id;
-    setFontMenuOpen(false);
+    if (id === "kufi") delete document.documentElement.dataset["fontTheme"];
+    else document.documentElement.dataset["fontTheme"] = id;
   }
 
 
@@ -211,25 +209,6 @@ function Index() {
               <div className="whitespace-nowrap text-sm text-muted-foreground"><span className="hidden sm:inline">الرئيسية <span className="mx-1.5 text-gold">/</span></span> <span className="font-medium text-foreground">مساحة العمل</span></div>
             </div>
             <div className="flex items-center gap-2">
-            <div className="flex h-10 items-center rounded-lg border border-border bg-card" aria-label="التحكم في حجم النص">
-              <Button type="button" variant="ghost" size="icon" onClick={() => changeZoom(-0.05)} className="h-9 w-8 rounded-md sm:w-9" aria-label="تصغير حجم النص" title="تصغير النص"><ZoomOut className="h-4 w-4" /></Button>
-              <Button type="button" variant="ghost" onClick={() => changeZoom(1 - zoom)} className="h-9 min-w-9 rounded-md px-1 text-[10px] font-medium text-muted-foreground sm:min-w-10 sm:text-[11px]" aria-label="إرجاع حجم النص الافتراضي" title="إرجاع الحجم الافتراضي">{arabicDigits(Math.round(zoom * 100))}٪</Button>
-              <Button type="button" variant="ghost" size="icon" onClick={() => changeZoom(0.05)} className="h-9 w-8 rounded-md sm:w-9" aria-label="تكبير حجم النص" title="تكبير النص"><ZoomIn className="h-4 w-4" /></Button>
-            </div>
-            <div className="relative">
-              <Button type="button" variant="ghost" onClick={() => setFontMenuOpen((v) => !v)} className="h-10 gap-1.5 rounded-lg px-2.5 text-sm text-primary hover:text-gold" aria-label="تغيير نوع الخط" title="تغيير نوع الخط"><Type className="h-4.5 w-4.5" /><span className="hidden text-xs sm:inline">{fontThemes.find((f) => f.id === fontTheme)?.name}</span></Button>
-              {fontMenuOpen && (<>
-                <div className="fixed inset-0 z-30" onClick={() => setFontMenuOpen(false)} aria-hidden="true" />
-                <div className="absolute end-0 top-12 z-40 w-52 rounded-xl border border-border bg-card p-1.5 shadow-[var(--shadow-lift)]">
-                  {fontThemes.map((f) => (
-                    <button key={f.id} onClick={() => chooseFont(f.id)} className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-accent ${fontTheme === f.id ? "text-gold" : "text-foreground"}`}>
-                      <span>{f.name}</span>
-                      {fontTheme === f.id && <Check className="h-4 w-4" />}
-                    </button>
-                  ))}
-                </div>
-              </>)}
-            </div>
             <button onClick={() => setSettingsOpen(true)} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition-all duration-300 hover:-translate-y-0.5 hover:border-gold hover:text-gold hover:shadow-[0_8px_20px_-8px] hover:shadow-gold/40" aria-label="الإعدادات" title="الإعدادات"><UserCog className="h-5 w-5" /></button>
             <div className="hidden items-center gap-2 whitespace-nowrap rounded-full sm:flex border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground">
               <span className="h-1.5 w-1.5 rounded-full bg-status" /> العام الدراسي ١٤٤٨ هـ
@@ -323,6 +302,24 @@ function Index() {
                 <p className="text-xs text-muted-foreground">الحالي: <span dir="ltr">{currentEmail}</span></p>
                 {pendingEmail && <p className="rounded-md bg-muted p-2 text-xs text-muted-foreground">بانتظار تأكيد: <span dir="ltr">{pendingEmail}</span> — افتح الرابط المرسل للبريد الجديد لاعتماده.</p>}
                 <Input name="newEmail" type="email" dir="ltr" placeholder="البريد الجديد (اختياري)" maxLength={255} className="h-11" autoComplete="email" />
+                <div className="my-5 border-t border-border" />
+                <div className="text-sm font-black">الخط وحجم النص</div>
+                <div className="grid grid-cols-3 gap-2">
+                  {fontThemes.map((f) => (
+                    <button key={f.id} type="button" onClick={() => chooseFont(f.id)} aria-pressed={fontTheme === f.id} className={`flex flex-col items-center justify-center gap-1 rounded-lg border px-2 py-3 text-xs font-medium transition-all duration-300 ${fontTheme === f.id ? "border-gold bg-gold/10 text-gold" : "border-border bg-background text-foreground hover:border-gold/50 hover:text-primary"}`}>
+                      <span className="font-display text-sm">{f.name}</span>
+                      {fontTheme === f.id && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2">
+                  <span className="text-xs text-muted-foreground">حجم النص</span>
+                  <div className="flex items-center gap-1">
+                    <Button type="button" variant="ghost" size="icon" onClick={() => changeZoom(-0.05)} className="h-8 w-8 rounded-md" aria-label="تصغير حجم النص" title="تصغير النص"><ZoomOut className="h-4 w-4" /></Button>
+                    <button type="button" onClick={() => changeZoom(1 - zoom)} className="min-w-12 rounded-md px-1 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-primary" aria-label="إرجاع حجم النص الافتراضي" title="إرجاع الحجم الافتراضي">{arabicDigits(Math.round(zoom * 100))}٪</button>
+                    <Button type="button" variant="ghost" size="icon" onClick={() => changeZoom(0.05)} className="h-8 w-8 rounded-md" aria-label="تكبير حجم النص" title="تكبير النص"><ZoomIn className="h-4 w-4" /></Button>
+                  </div>
+                </div>
                 <div className="my-5 border-t border-border" />
                 <div className="text-sm font-black">تغيير كلمة المرور</div>
                 <div className="relative">
