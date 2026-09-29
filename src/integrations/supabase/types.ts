@@ -367,6 +367,57 @@ export type Database = {
         }
         Relationships: []
       }
+      substitutions: {
+        Row: {
+          absent_teacher_id: string
+          created_at: string
+          grade: string
+          id: string
+          period: number
+          section: string
+          sub_date: string
+          subject: string
+          substitute_teacher_id: string | null
+        }
+        Insert: {
+          absent_teacher_id: string
+          created_at?: string
+          grade?: string
+          id?: string
+          period: number
+          section?: string
+          sub_date: string
+          subject?: string
+          substitute_teacher_id?: string | null
+        }
+        Update: {
+          absent_teacher_id?: string
+          created_at?: string
+          grade?: string
+          id?: string
+          period?: number
+          section?: string
+          sub_date?: string
+          subject?: string
+          substitute_teacher_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "substitutions_absent_teacher_id_fkey"
+            columns: ["absent_teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "substitutions_substitute_teacher_id_fkey"
+            columns: ["substitute_teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       teacher_absences: {
         Row: {
           absence_date: string
@@ -480,6 +531,47 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "teacher_lateness_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      teacher_schedule: {
+        Row: {
+          created_at: string
+          day: number
+          grade: string
+          id: string
+          period: number
+          section: string
+          subject: string
+          teacher_id: string
+        }
+        Insert: {
+          created_at?: string
+          day: number
+          grade?: string
+          id?: string
+          period: number
+          section?: string
+          subject?: string
+          teacher_id: string
+        }
+        Update: {
+          created_at?: string
+          day?: number
+          grade?: string
+          id?: string
+          period?: number
+          section?: string
+          subject?: string
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teacher_schedule_teacher_id_fkey"
             columns: ["teacher_id"]
             isOneToOne: false
             referencedRelation: "teachers"
