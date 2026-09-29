@@ -134,6 +134,21 @@ function PrintHead({ title, sub }: { title: string; sub?: string }) {
   );
 }
 
+/** سطر توقيع المعلم يظهر عند الطباعة فقط. */
+function PrintSign({ teacher }: { teacher?: string }) {
+  return (
+    <div className="print-only mt-6 hidden">
+      <div className="flex items-end justify-between text-sm">
+        <div>
+          <div className="font-bold">توقيع المعلم{teacher ? `: ${teacher}` : ""}</div>
+          <div className="mt-12 w-56 border-t border-dashed border-foreground/60" />
+        </div>
+        <div className="text-muted-foreground">التاريخ: &nbsp;&nbsp;/&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;14هـ</div>
+      </div>
+    </div>
+  );
+}
+
 /* ---------------- Teacher schedules (admin) ---------------- */
 function TeacherTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot[]; reload: () => Promise<void> }) {
   const [tid, setTid] = useState("");
@@ -199,6 +214,7 @@ function TeacherTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: S
           </div>
         </div>
         <WeekGrid slots={mine} onCell={(d, p) => setEdit(mine.find((s) => s.day === d && s.period === p) ?? { teacher_id: tid, day: d, period: p, subject: classes[0]?.subject ?? "", grade: classes[0]?.grade ?? "", section: classes[0]?.section ?? "" })} />
+        <PrintSign teacher={teacher?.full_name} />
         <p className="no-print mt-3 text-xs text-muted-foreground">اضغط على أي خانة لإضافة حصة أو تعديلها يدويًا.</p>
       </section>
 
@@ -503,6 +519,7 @@ function TeacherSelfView({ teachers, slots }: { teachers: Teacher[]; slots: Slot
       <PrintHead title={`جدول المعلم: ${me.full_name}`} />
       <div className="no-print flex items-center justify-between"><h2 className="font-display text-2xl">جدولي الأسبوعي</h2><button onClick={() => window.print()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary"><Printer className="h-4 w-4" />طباعة</button></div>
       <WeekGrid slots={slots.filter((s) => s.teacher_id === me.id)} />
+      <PrintSign teacher={me.full_name} />
       <div className="no-print rounded-2xl border border-border bg-card p-4">
         <h3 className="mb-2 font-display text-lg">حصص الانتظار القادمة</h3>
         {!mySubs.length ? <p className="text-sm text-muted-foreground">لا توجد حصص انتظار مسندة إليك.</p> : (
