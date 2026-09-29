@@ -57,7 +57,7 @@ function Login() {
           <div className="auth-form-panel order-2 flex items-center justify-center p-6 sm:p-10 lg:order-1 lg:p-14">
             <div className="w-full max-w-md">
               <div className="mb-8">
-                <div className="mb-3 flex items-center gap-3 text-xs font-bold text-gold"><span className="h-px w-8 bg-gold" />بوابة المسؤول</div>
+                <div className="mb-3 flex items-center gap-3 text-xs font-bold text-primary"><span className="h-px w-8 bg-gold" />بوابة المسؤول</div>
                 <h1 className="font-display text-3xl font-black leading-relaxed sm:text-4xl">مرحبًا بعودتك</h1>
                 <p className="mt-2 text-sm leading-7 text-auth-muted">سجّل الدخول للوصول إلى مساحة القيادة التعليمية.</p>
               </div>
