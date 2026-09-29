@@ -211,7 +211,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
               {summary.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">لا توجد سجلات في هذه الفترة</td></tr>}
               {summary.map((s) => (
                 <tr key={s.id} className="border-t border-border">
-                  <td className="sticky right-0 bg-card px-3 py-3 font-medium shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.12)] sm:px-4">{names[s.id] ?? "—"}</td>
+                  <td className="sticky right-0 bg-card px-3 py-3 font-medium sm:px-4">{names[s.id] ?? "—"}</td>
                   <td className="whitespace-nowrap px-3 py-3 sm:px-4">{fmtMin(s.morning)}</td>
                   <td className="whitespace-nowrap px-3 py-3 sm:px-4">{fmtMin(s.early)}</td>
                   <td className="whitespace-nowrap px-3 py-3 sm:px-4">{fmtMin(s.waste)}</td>
