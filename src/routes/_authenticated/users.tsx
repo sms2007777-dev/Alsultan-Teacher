@@ -1,8 +1,11 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { IconClasses, IconStaff, IconTeachers, IconUsers } from "@/components/sultan-icons";
 
 export const Route = createFileRoute("/_authenticated/users")({
+  beforeLoad: ({ context }) => {
+    if (!context.isAdmin) throw redirect({ to: "/dashboard" });
+  },
   head: () => ({
     meta: [
       { title: "إدارة المستخدمين | منصة السلطان الذكية" },
@@ -46,15 +49,18 @@ function UsersPage() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {items.map((it, i) => {
             const Icon = it.icon;
-            return (
-              <article key={it.title} tabIndex={0} className="ds-card ds-rise group flex-col items-start gap-6 p-7" style={{ animationDelay: `${120 + i * 70}ms` }}>
+            const cls = "ds-card ds-rise group flex-col items-start gap-6 p-7";
+            const st = { animationDelay: `${120 + i * 70}ms` };
+            const body = (<>
                 <div className="ds-glyph h-16 w-16"><Icon className="h-9 w-9" /></div>
                 <div>
                   <h2 className="font-display text-xl">{it.title}</h2>
                   <p className="mt-1 text-xs text-muted-foreground">{it.description}</p>
                 </div>
-              </article>
-            );
+            </>);
+            return it.title === "المعلمون"
+              ? <Link key={it.title} to="/users/teachers" className={cls} style={st}>{body}</Link>
+              : <article key={it.title} tabIndex={0} className={cls} style={st}>{body}</article>;
           })}
         </div>
       </main>

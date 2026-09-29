@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { IconTeachers } from "@/components/sultan-icons";
 import { deleteTeachers, provisionTeacherAccount } from "@/lib/teachers.functions";
 
-export const Route = createFileRoute("/_authenticated/users/teachers")({
+export const Route = createFileRoute("/_authenticated/users_/teachers")({
   beforeLoad: ({ context }) => {
     if (!context.isAdmin) throw redirect({ to: "/dashboard" });
   },
