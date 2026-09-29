@@ -73,6 +73,8 @@
   --color-card-number: var(--card-number);
   --color-card-arrow: var(--card-arrow);
   --color-status: var(--status);
+  --color-auth-surface: var(--auth-surface);
+  --color-overlay: var(--overlay);
   --font-sans: "IBM Plex Sans Arabic", "Tahoma", sans-serif;
 }
 
@@ -124,6 +126,8 @@
   --card-number: oklch(0.75 0.02 255);
   --card-arrow: oklch(0.45 0.135 262);
   --status: oklch(0.69 0.17 155);
+  --auth-surface: oklch(0.985 0.006 250);
+  --overlay: oklch(0.12 0.04 260 / 72%);
 }
 
 .dark {

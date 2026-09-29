@@ -10,3 +10,4 @@
 <!-- LOVABLE:END -->
 
 - Keep the interface presentation-only until individual education sections are specified; this prevents premature workflows and data assumptions.
+- Use Lovable Cloud email authentication with an admin-only protected dashboard; profiles and roles remain separate for security.
