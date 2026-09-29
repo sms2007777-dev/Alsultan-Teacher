@@ -451,7 +451,7 @@
   border-radius: 0.75rem;
   border: 1px solid oklch(0.77 0.14 88 / 0.45);
   background: oklch(1 0 0);
-  box-shadow: 0 24px 48px -24px oklch(0.18 0.05 264 / 0.45);
+  box-shadow: 0 20px 44px -22px oklch(0.12 0.04 264 / 0.4), 0 0 0 5px oklch(1 0 0 / 0.14);
 }
 
 @utility auth-input {
@@ -480,6 +480,7 @@
   padding: 0.75rem;
   background: oklch(1 0 0);
   border: 1px solid oklch(0.77 0.14 88 / 0.35);
+  box-shadow: 0 14px 32px -20px oklch(0.08 0.04 264 / 0.55), 0 0 0 5px oklch(1 0 0 / 0.1);
 }
 
 @media (max-width: 1023px) {
