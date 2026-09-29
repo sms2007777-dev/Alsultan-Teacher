@@ -303,6 +303,24 @@ function Index() {
                 {pendingEmail && <p className="rounded-md bg-muted p-2 text-xs text-muted-foreground">بانتظار تأكيد: <span dir="ltr">{pendingEmail}</span> — افتح الرابط المرسل للبريد الجديد لاعتماده.</p>}
                 <Input name="newEmail" type="email" dir="ltr" placeholder="البريد الجديد (اختياري)" maxLength={255} className="h-11" autoComplete="email" />
                 <div className="my-5 border-t border-border" />
+                <div className="text-sm font-black">الخط وحجم النص</div>
+                <div className="grid grid-cols-3 gap-2">
+                  {fontThemes.map((f) => (
+                    <button key={f.id} type="button" onClick={() => chooseFont(f.id)} aria-pressed={fontTheme === f.id} className={`flex flex-col items-center justify-center gap-1 rounded-lg border px-2 py-3 text-xs font-medium transition-all duration-300 ${fontTheme === f.id ? "border-gold bg-gold/10 text-gold" : "border-border bg-background text-foreground hover:border-gold/50 hover:text-primary"}`}>
+                      <span className="font-display text-sm">{f.name}</span>
+                      {fontTheme === f.id && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2">
+                  <span className="text-xs text-muted-foreground">حجم النص</span>
+                  <div className="flex items-center gap-1">
+                    <Button type="button" variant="ghost" size="icon" onClick={() => changeZoom(-0.05)} className="h-8 w-8 rounded-md" aria-label="تصغير حجم النص" title="تصغير النص"><ZoomOut className="h-4 w-4" /></Button>
+                    <button type="button" onClick={() => changeZoom(1 - zoom)} className="min-w-12 rounded-md px-1 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-primary" aria-label="إرجاع حجم النص الافتراضي" title="إرجاع الحجم الافتراضي">{arabicDigits(Math.round(zoom * 100))}٪</button>
+                    <Button type="button" variant="ghost" size="icon" onClick={() => changeZoom(0.05)} className="h-8 w-8 rounded-md" aria-label="تكبير حجم النص" title="تكبير النص"><ZoomIn className="h-4 w-4" /></Button>
+                  </div>
+                </div>
+                <div className="my-5 border-t border-border" />
                 <div className="text-sm font-black">تغيير كلمة المرور</div>
                 <div className="relative">
                   <Input name="currentPassword" type={showCurrent ? "text" : "password"} placeholder="كلمة المرور الحالية" minLength={6} maxLength={128} className="h-11 pe-11" autoComplete="current-password" />
