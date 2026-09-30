@@ -510,24 +510,46 @@ function Reports({ teachers }: { teachers: Teacher[] }) {
   const [teacherId, setTeacherId] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [q, setQ] = useState("");
   const [absences, setAbsences] = useState<string[]>([]);
   const [lates, setLates] = useState<Late[]>([]);
+  const [allAbs, setAllAbs] = useState<{ teacher_id: string; absence_date: string }[]>([]);
+  const [allLate, setAllLate] = useState<Late[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!teacherId) { setAbsences([]); setLates([]); return; }
+    if (!teacherId) { setAbsences([]); setLates([]); setAllAbs([]); setAllLate([]); return; }
     let live = true;
     setLoading(true);
+    const isAll = teacherId === "all";
     if (report === "absence") {
-      let q = supabase.from("teacher_absences").select("absence_date").eq("teacher_id", teacherId).order("absence_date", { ascending: false });
-      if (from) q = q.gte("absence_date", from);
-      if (to) q = q.lte("absence_date", to);
-      q.then(({ data }) => { if (live) { setAbsences((data ?? []).map((r) => r.absence_date)); setLoading(false); } });
+      if (isAll) {
+        setAbsences([]); setLates([]);
+        let qa = supabase.from("teacher_absences").select("teacher_id, absence_date").order("absence_date", { ascending: false }).limit(5000);
+        if (from) qa = qa.gte("absence_date", from);
+        if (to) qa = qa.lte("absence_date", to);
+        qa.then(({ data }) => { if (live) { setAllAbs(data ?? []); setLoading(false); } });
+      } else {
+        setAllAbs([]); setAllLate([]);
+        let qs = supabase.from("teacher_absences").select("absence_date").eq("teacher_id", teacherId).order("absence_date", { ascending: false });
+        if (from) qs = qs.gte("absence_date", from);
+        if (to) qs = qs.lte("absence_date", to);
+        qs.then(({ data }) => { if (live) { setAbsences((data ?? []).map((r) => r.absence_date)); setLoading(false); } });
+      }
     } else {
-      let q = supabase.from("teacher_lateness").select("*").eq("teacher_id", teacherId).order("late_date", { ascending: false });
-      if (from) q = q.gte("late_date", from);
-      if (to) q = q.lte("late_date", to);
-      q.then(({ data }) => { if (live) { setLates((data ?? []) as Late[]); setLoading(false); } });
+      if (isAll) {
+        setAbsences([]); setLates([]);
+        let ql = supabase.from("teacher_lateness").select("*").order("late_date", { ascending: false }).limit(5000);
+        if (from) ql = ql.gte("late_date", from);
+        if (to) ql = ql.lte("late_date", to);
+        ql.then(({ data }) => { if (live) { setAllLate((data ?? []) as Late[]); setLoading(false); } });
+      } else {
+        setAllAbs([]); setAllLate([]);
+        let qs = supabase.from("teacher_lateness").select("*").eq("teacher_id", teacherId).order("late_date", { ascending: false });
+        if (from) qs = qs.gte("late_date", from);
+        if (to) qs = qs.lte("late_date", to);
+        qs.then(({ data }) => { if (live) { setLates((data ?? []) as Late[]); setLoading(false); } });
+      }
     }
     return () => { live = false; };
   }, [report, teacherId, from, to]);
@@ -537,6 +559,34 @@ function Reports({ teachers }: { teachers: Teacher[] }) {
   const unexcusedTotal = unexcused.reduce((a, r) => a + r.minutes, 0);
   const excusedTotal = lates.filter((r) => r.excused).reduce((a, r) => a + r.minutes, 0);
   const byKind = (Object.keys(KINDS) as Kind[]).map((k) => ({ k, m: unexcused.filter((r) => r.kind === k).reduce((a, r) => a + r.minutes, 0) })).filter((x) => x.m > 0 || x.k === "morning" || x.k === "early_leave");
+
+  const nameOf = (id: string) => teachers.find((t) => t.id === id)?.full_name ?? "—";
+  const matchQ = (id: string) => !q.trim() || nameOf(id).includes(q.trim());
+  const absByTeacher = useMemo(() => {
+    const m = new Map<string, string[]>();
+    for (const r of allAbs) {
+      const arr = m.get(r.teacher_id) ?? [];
+      arr.push(r.absence_date);
+      m.set(r.teacher_id, arr);
+    }
+    return [...m.entries()]
+      .filter(([id]) => matchQ(id))
+      .map(([id, dates]) => ({ id, name: nameOf(id), count: dates.length, last: dates[0] ?? "" }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "ar"));
+  }, [allAbs, q, teachers]);
+  const lateByTeacher = useMemo(() => {
+    const m = new Map<string, { u: number; e: number; n: number }>();
+    for (const r of allLate) {
+      const s = m.get(r.teacher_id) ?? { u: 0, e: 0, n: 0 };
+      if (r.excused) s.e += r.minutes;
+      else { s.u += r.minutes; s.n += 1; }
+      m.set(r.teacher_id, s);
+    }
+    return [...m.entries()]
+      .filter(([id]) => matchQ(id))
+      .map(([id, s]) => ({ id, name: nameOf(id), ...s }))
+      .sort((a, b) => b.u - a.u || a.name.localeCompare(b.name, "ar"));
+  }, [allLate, q, teachers]);
 
   return (
     <section className="ds-rise space-y-6">
@@ -550,8 +600,15 @@ function Reports({ teachers }: { teachers: Teacher[] }) {
         <label className="min-w-56 flex-1 text-xs text-muted-foreground">المعلم
           <select value={teacherId} onChange={(e) => setTeacherId(e.target.value)} className={`${inputCls} mt-1`}>
             <option value="">اختر المعلم</option>
-            {teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}
+            <option value="all">الكل</option>
+            {teachers.filter((t) => !q.trim() || t.full_name.includes(q.trim())).map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}
           </select>
+        </label>
+        <label className="min-w-52 flex-1 text-xs text-muted-foreground">بحث بالاسم
+          <div className="relative mt-1">
+            <Search className="absolute right-3 top-3.5 h-4 w-4 text-muted-foreground" />
+            <input placeholder="اكتب اسم المعلم للبحث…" value={q} onChange={(e) => setQ(e.target.value)} className={`${inputCls} pr-9`} />
+          </div>
         </label>
         <label className="text-xs text-muted-foreground">من (اختياري)<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={`${inputCls} mt-1 w-44`} />{from && <Hj d={from} />}</label>
         <label className="text-xs text-muted-foreground">إلى (اختياري)<input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={`${inputCls} mt-1 w-44`} />{to && <Hj d={to} />}</label>
@@ -559,7 +616,7 @@ function Reports({ teachers }: { teachers: Teacher[] }) {
 
       {!teacherId && <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">اختر المعلم لعرض التقرير</p>}
 
-      {teacherId && report === "absence" && (
+      {teacherId && teacherId !== "all" && report === "absence" && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="font-display text-lg">غيابات {teacher?.full_name}</h2>
@@ -580,7 +637,29 @@ function Reports({ teachers }: { teachers: Teacher[] }) {
         </div>
       )}
 
-      {teacherId && report === "late" && (
+      {teacherId === "all" && report === "absence" && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="font-display text-lg">غياب جميع المعلمين</h2>
+            <span className="rounded-full bg-destructive/10 px-3 py-1.5 text-xs text-destructive">إجمالي أيام الغياب: {ar(absByTeacher.reduce((a, r) => a + r.count, 0))}</span>
+            <span className="rounded-full bg-muted px-3 py-1.5 text-xs text-muted-foreground">عدد المعلمين المتغيبين: {ar(absByTeacher.length)}</span>
+          </div>
+          <div className="overflow-hidden rounded-xl border border-border bg-card">
+            {loading && <p className="p-6 text-center text-sm text-muted-foreground">جارٍ التحميل…</p>}
+            {!loading && absByTeacher.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">{q.trim() ? "لا يوجد معلم مطابق للبحث" : "لا توجد غيابات مسجلة في هذه الفترة"}</p>}
+            {absByTeacher.map((r, i) => (
+              <div key={r.id} className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 last:border-0">
+                <span className="w-6 text-xs text-gold">{ar(i + 1)}</span>
+                <span className="min-w-32 flex-1 text-sm font-medium">{r.name}</span>
+                <span className="rounded-full bg-destructive px-3 py-1 text-xs text-destructive-foreground">{ar(r.count)} {r.count === 1 ? "يوم" : "أيام"}</span>
+                <span className="text-xs text-muted-foreground">آخر غياب: {r.last}<Hj d={r.last} /></span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {teacherId && teacherId !== "all" && report === "late" && (
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5 sm:col-span-1">
@@ -617,6 +696,44 @@ function Reports({ teachers }: { teachers: Teacher[] }) {
                     <td className="whitespace-nowrap px-3 py-3 sm:px-4">{KINDS[r.kind].label}</td>
                     <td className="px-3 py-3 sm:px-4">{ar(r.minutes)}</td>
                     <td className="px-3 py-3 sm:px-4">{r.excused ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">بعذر</span> : <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs text-destructive">بدون عذر</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {teacherId === "all" && report === "late" && (
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5">
+              <div className="text-xs text-muted-foreground">إجمالي التأخر بدون عذر</div>
+              <div className="mt-2 font-display text-3xl text-destructive">{fmtMin(lateByTeacher.reduce((a, r) => a + r.u, 0))}</div>
+              <div className="mt-1 text-xs text-muted-foreground">{ar(lateByTeacher.reduce((a, r) => a + r.u, 0))} دقيقة</div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-5">
+              <div className="text-xs text-muted-foreground">تأخر بعذر (غير محتسب)</div>
+              <div className="mt-2 font-display text-2xl text-primary">{fmtMin(lateByTeacher.reduce((a, r) => a + r.e, 0))}</div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-5">
+              <div className="text-xs text-muted-foreground">عدد المعلمين المسجل عليهم</div>
+              <div className="mt-2 font-display text-2xl">{ar(lateByTeacher.length)}</div>
+            </div>
+          </div>
+          <div className="overflow-x-auto rounded-xl border border-border bg-card">
+            <table className="w-full min-w-[560px] text-sm">
+              <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>
+                {["المعلم", "بدون عذر", "بعذر", "المرات بدون عذر"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">{h}</th>)}
+              </tr></thead>
+              <tbody>
+                {!loading && lateByTeacher.length === 0 && <tr><td colSpan={4} className="p-6 text-center text-muted-foreground">{q.trim() ? "لا يوجد معلم مطابق للبحث" : "لا توجد سجلات تأخر في هذه الفترة"}</td></tr>}
+                {lateByTeacher.map((r) => (
+                  <tr key={r.id} className="border-t border-border">
+                    <td className="px-3 py-3 sm:px-4 font-medium">{r.name}</td>
+                    <td className="px-3 py-3 sm:px-4 text-destructive">{r.u ? fmtMin(r.u) : "—"}</td>
+                    <td className="px-3 py-3 sm:px-4 text-primary">{r.e ? fmtMin(r.e) : "—"}</td>
+                    <td className="px-3 py-3 sm:px-4">{ar(r.n)}</td>
                   </tr>
                 ))}
               </tbody>
