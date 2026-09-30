@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { IconMadrasati } from "@/components/sultan-icons";
 import moeLogo from "@/assets/moe-official-logo.png";
 import { ar } from "@/lib/schedule-utils";
+import { DEFAULT_CALENDAR, weekInfo, weekOrdinal, type Holiday, type SchoolCalendar } from "@/lib/school-weeks";
 
 export const Route = createFileRoute("/_authenticated/madrasati")({
   beforeLoad: ({ context }) => {
@@ -69,6 +70,12 @@ function MadrasatiPage() {
   const [noteFor, setNoteFor] = useState<Teacher | null>(null);
   const [noteText, setNoteText] = useState("");
   const [noteBusy, setNoteBusy] = useState(false);
+  const [cal, setCal] = useState<SchoolCalendar>(DEFAULT_CALENDAR);
+  useEffect(() => {
+    void supabase.from("school_calendar").select("first_week_start,total_weeks,holidays").eq("id", 1).maybeSingle().then(({ data }) => {
+      if (data) setCal({ first_week_start: data.first_week_start, total_weeks: data.total_weeks, holidays: (data.holidays as Holiday[]) ?? [] });
+    });
+  }, []);
 
   const load = async (w: string) => {
     setLoading(true);
@@ -166,6 +173,7 @@ function MadrasatiPage() {
 
   const weekDate = parseISO(week);
   const weekEnd = new Date(weekDate); weekEnd.setDate(weekEnd.getDate() + 6);
+  const wInfo = weekInfo(cal, week);
   const todayIdx = new Date().getDay();
 
   return (
