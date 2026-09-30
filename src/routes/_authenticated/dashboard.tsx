@@ -191,7 +191,7 @@ function Index() {
                     {(() => {
                       const cls = "group flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-[13px] text-rail-muted transition-colors duration-300 hover:bg-rail-active hover:text-rail-foreground";
                       const c = (<><Icon className="h-[18px] w-[18px] shrink-0 transition-colors group-hover:text-gold" />{s.title}</>);
-                      let lt: string | null = s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : null;
+                      let lt: string | null = s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : s.title === "منصة مدرستي" ? "/madrasati" : null;
                       if (lt === "/discipline" && !isAdmin && !isTeacher && isStaff) lt = "/discipline/permissions";
                       return lt && (isAdmin || (isTeacher && (lt === "/discipline" || lt === "/schedule")) || (isStaff && lt === "/discipline/permissions")) ? <Link to={lt as "/discipline"} className={cls}>{c}</Link> : <span className={cls}>{c}</span>;
                     })()}
@@ -352,7 +352,7 @@ function Index() {
                       </div>
                       <ArrowUpLeft className="h-4 w-4 shrink-0 text-muted-foreground opacity-40 transition-all duration-300 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary group-hover:opacity-100" />
                     </>);
-                        let lt2: string | null = s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : null;
+                        let lt2: string | null = s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : s.title === "منصة مدرستي" ? "/madrasati" : null;
                         if (lt2 === "/discipline" && !isAdmin && !isTeacher && isStaff) lt2 = "/discipline/permissions";
                       return lt2 && (isAdmin || (isTeacher && (lt2 === "/discipline" || lt2 === "/schedule")) || (isStaff && lt2 === "/discipline/permissions"))
                           ? <Link key={s.title} to={lt2} className={cls} style={st}>{content}</Link>
