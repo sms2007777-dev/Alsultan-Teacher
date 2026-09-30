@@ -133,7 +133,7 @@ function WeekGrid({ slots, onCell, onMove, label }: { slots: Slot[]; onCell?: (d
     let lx = sx, ly = sy, active = false, raf = 0;
     const cellAt = (x: number, y: number) => {
       const el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-cell]");
-      return el ? { day: Number(el.dataset.day), period: Number(el.dataset.period) } : null;
+      return el ? { day: Number(el.dataset['day']), period: Number(el.dataset['period']) } : null;
     };
     const block = (ev: TouchEvent) => { if (active && ev.cancelable) ev.preventDefault(); };
     function cleanup() {
@@ -188,7 +188,7 @@ function WeekGrid({ slots, onCell, onMove, label }: { slots: Slot[]; onCell?: (d
 
   const at = (d: number, p: number) => slots.find((s) => s.day === d && s.period === p);
   const src = drag ? at(drag.day, drag.period) : undefined;
-  const [od, op] = over ? over.split(":").map(Number) : [-1, -1];
+  const [od = -1, op = -1] = over ? over.split(":").map(Number) : [];
   const tgt = over ? at(od, op) : undefined;
   const isSelf = !!drag && od === drag.day && op === drag.period;
   return (
