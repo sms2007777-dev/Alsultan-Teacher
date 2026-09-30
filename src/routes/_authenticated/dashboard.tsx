@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowUpLeft, Bell, Check, ChevronLeft, Eye, EyeOff, LogOut, Menu, Send, Type, UserCog, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowUpLeft, Bell, Check, ChevronLeft, Eye, EyeOff, LogOut, Menu, Send, Settings, Type, UserCog, X, ZoomIn, ZoomOut } from "lucide-react";
 import {
   IconAdmins, IconAward, IconCommittees, IconCrown, IconDiscipline, IconEvidence, IconExams,
   IconGrowth, IconMadrasati, IconSchedule, IconTeacher, IconUsers, IconVisits,
@@ -368,7 +368,14 @@ function Index() {
         <footer className="border-t border-border px-5 py-5 text-xs text-muted-foreground sm:px-8 lg:px-10">
           <div className="flex flex-col gap-2 sm:flex-row sm:justify-between">
             <span>منصة السلطان الذكية © ٢٠٢٦</span>
-            <span>منظومة القيادة التعليمية</span>
+            <span className="flex items-center gap-3">
+              منظومة القيادة التعليمية
+              {isAdmin && (
+                <Link to="/settings" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 font-bold text-primary transition-colors hover:border-gold hover:text-gold" aria-label="الإعدادات العامة">
+                  <Settings className="h-4 w-4" /> الإعدادات العامة
+                </Link>
+              )}
+            </span>
           </div>
         </footer>
       </div>

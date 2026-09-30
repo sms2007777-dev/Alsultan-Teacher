@@ -605,6 +605,30 @@ export type Database = {
         }
         Relationships: []
       }
+      school_calendar: {
+        Row: {
+          first_week_start: string
+          holidays: Json
+          id: number
+          total_weeks: number
+          updated_at: string
+        }
+        Insert: {
+          first_week_start?: string
+          holidays?: Json
+          id?: number
+          total_weeks?: number
+          updated_at?: string
+        }
+        Update: {
+          first_week_start?: string
+          holidays?: Json
+          id?: number
+          total_weeks?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       school_periods: {
         Row: {
           created_at: string
