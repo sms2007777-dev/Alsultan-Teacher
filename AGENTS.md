@@ -12,3 +12,4 @@
 - Keep the interface presentation-only until individual education sections are specified; this prevents premature workflows and data assumptions.
 - Use Lovable Cloud email authentication with an admin-only protected dashboard; profiles and roles remain separate for security.
 - Use the official uploaded Sultan logo through the shared CDN asset in both login and dashboard branding; this keeps the visual identity consistent.
+- Keep printable documents scoped to dedicated print wrappers: schedules use A4 landscape, while reports and official letters use A4 portrait, preventing app chrome and wide layouts from leaking into print.
