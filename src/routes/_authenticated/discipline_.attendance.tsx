@@ -293,11 +293,11 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
   const [periodNo, setPeriodNo] = useState(0);
   const [periods, setPeriods] = useState<{ period_no: number; label: string; start_time: string; end_time: string; season: string }[]>([]);
   useEffect(() => { supabase.from("school_periods").select("period_no,label,start_time,end_time,season").order("period_no").then(({ data }) => setPeriods(data ?? [])); }, []);
-  const seasonPeriods = periods.filter((p) => p.season === curSeason);
   const names = useMemo(() => Object.fromEntries(teachers.map((t) => [t.id, t.full_name])), [teachers]);
   useEffect(() => { supabase.from("attendance_settings").select("*").eq("id", 1).maybeSingle().then(({ data }) => { if (data) setShift(data as Shift); }); }, []);
   const isTimed = form?.kind === "morning" || form?.kind === "early_leave";
   const curSeason = seasonFor(shift, form?.late_date ?? today());
+  const seasonPeriods = periods.filter((p) => p.season === curSeason);
   const start = curSeason === "summer" ? shift.summer_start : shift.winter_start;
   const end = curSeason === "summer" ? shift.summer_end : shift.winter_end;
   const eventTime = `${pad(tH)}:${pad(tM)}`;
