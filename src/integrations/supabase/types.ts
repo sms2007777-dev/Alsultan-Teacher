@@ -277,6 +277,41 @@ export type Database = {
         }
         Relationships: []
       }
+      morning_assembly: {
+        Row: {
+          absent: boolean
+          assembly_date: string
+          created_at: string
+          id: string
+          inactive: boolean
+          teacher_id: string
+        }
+        Insert: {
+          absent?: boolean
+          assembly_date: string
+          created_at?: string
+          id?: string
+          inactive?: boolean
+          teacher_id: string
+        }
+        Update: {
+          absent?: boolean
+          assembly_date?: string
+          created_at?: string
+          id?: string
+          inactive?: boolean
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "morning_assembly_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
