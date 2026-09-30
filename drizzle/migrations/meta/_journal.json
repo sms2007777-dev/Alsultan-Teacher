@@ -176,6 +176,13 @@
       "when": 1790771088805,
       "tag": "0024_duty_status",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1790771101708,
+      "tag": "0025_lateness_missed_duty",
+      "breakpoints": true
     }
   ]
 }

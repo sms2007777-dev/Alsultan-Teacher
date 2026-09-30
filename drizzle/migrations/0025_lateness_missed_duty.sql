@@ -1,0 +1,2 @@
+ALTER TABLE public.teacher_lateness DROP CONSTRAINT IF EXISTS teacher_lateness_kind_check;
+ALTER TABLE public.teacher_lateness ADD CONSTRAINT teacher_lateness_kind_check CHECK (kind IN ('morning','early_leave','late_entry','early_exit','missed_standby','missed_duty'));
