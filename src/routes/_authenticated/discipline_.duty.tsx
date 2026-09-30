@@ -1,4 +1,5 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createPortal } from "react-dom";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight, Printer, Save, Sparkles, Repeat, ClipboardList, CalendarDays, Check, X, Wand2, Moon, Eraser, BarChart3, UserX, AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -184,7 +185,7 @@ function DutyPage() {
 
   return (
     <div className="min-h-screen bg-background pb-28" dir="rtl">
-      <style>{`.duty-doc{display:none}@media print{@page{size:A4 portrait;margin:10mm 12mm} body *{visibility:hidden} .duty-doc,.duty-doc *{visibility:visible} .duty-doc{display:block;position:absolute;inset:0;background:#fff;color:#000} .no-print{display:none!important} .duty-doc td,.duty-doc th{border:1px solid #000;padding:5px 6px} .duty-doc thead{display:table-header-group} .duty-doc tr{break-inside:avoid;page-break-inside:avoid} .duty-doc.fit td,.duty-doc.fit th{padding:4.5px 5px;line-height:1.3} .duty-doc.fit{font-size:10pt} .duty-doc .duty-roster td,.duty-doc .duty-roster th{padding:0 5px;line-height:1.2;vertical-align:middle}}`}</style>
+      <style>{`.duty-doc{display:none}@media print{@page{size:A4 portrait;margin:10mm 12mm} html,body{height:auto!important;min-height:0!important;overflow:visible!important;background:#fff!important} body > *:not(.duty-doc){display:none!important} .duty-doc{display:block;position:static;background:#fff;color:#000} .no-print{display:none!important} .duty-doc td,.duty-doc th{border:1px solid #000;padding:5px 6px} .duty-doc thead{display:table-header-group} .duty-doc tr{break-inside:avoid;page-break-inside:avoid} .duty-doc.fit td,.duty-doc.fit th{padding:4.5px 5px;line-height:1.3} .duty-doc.fit{font-size:10pt} .duty-doc .duty-roster td,.duty-doc .duty-roster th{padding:0 5px;line-height:1.2;vertical-align:middle}}`}</style>
 
       {printDoc === "roster" && (
         <Doc fit title={`جدول مناوبة نهاية الدوام — شهر ${HMONTHS[month - 1]} ${ar(HYEAR)}هـ`}>
@@ -337,7 +338,11 @@ function DutyPage() {
   );
 }
 
-function Doc({ title, children, fit }: { title: string; children: React.ReactNode; fit?: boolean }) {
+function Doc(props: { title: string; children: React.ReactNode; fit?: boolean }) {
+  if (typeof document === "undefined") return null;
+  return createPortal(<DocInner {...props} />, document.body);
+}
+function DocInner({ title, children, fit }: { title: string; children: React.ReactNode; fit?: boolean }) {
   return (
     <div className={`duty-doc ${fit ? "fit" : ""}`} dir="rtl" style={{ fontSize: "10.5pt" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "2px solid #000", paddingBottom: 6, marginBottom: 10 }}>
