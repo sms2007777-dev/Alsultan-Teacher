@@ -242,7 +242,7 @@ function Absence({ teachers }: { teachers: Teacher[] }) {
             <label key={t.id} className={`flex cursor-pointer items-center gap-3 border-b border-border px-4 py-3 last:border-0 transition ${a ? "bg-destructive/5" : "hover:bg-muted/50"}`}>
               <input type="checkbox" checked={a} onChange={() => toggle(t.id)} className="h-5 w-5 accent-[var(--destructive)]" />
               <span className="w-6 text-xs text-gold">{ar(i + 1)}</span>
-              <span className="flex-1 text-sm font-medium">{t.full_name}<span className="mr-2 text-xs font-normal text-muted-foreground">{t.specialization}</span></span>
+              <span className="flex-1 text-sm font-medium">{t.full_name}<span className="mr-2 text-xs font-normal text-muted-foreground">{t.specialization}</span>{t.staff && <span className="mr-1 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] text-gold">إداري</span>}</span>
               <span className={`rounded-full px-3 py-1 text-xs ${a ? "bg-destructive text-destructive-foreground" : "bg-primary/10 text-primary"}`}>{a ? "غائب" : "حاضر"}</span>
             </label>
           );
