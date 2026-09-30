@@ -184,7 +184,7 @@ export function JobDescriptions({ print, header }: { print: (n: ReactNode) => vo
 
       <div className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-6">
         <div className="flex flex-wrap items-center gap-2">
-          <input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} className="h-11 min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 font-display text-2xl outline-none focus:border-border" />
+          <h2 className="min-w-0 flex-1 font-display text-2xl">{draft.title || "وصف وظيفي"}</h2>
           <button onClick={() => doPrint()} disabled={!draft.tasks.length} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm transition hover:border-primary disabled:opacity-50"><Printer className="h-4 w-4 text-gold" />طباعة A4</button>
           {draft.is_custom && <button onClick={removeRole} className="grid h-10 w-10 place-items-center rounded-lg border border-border text-destructive hover:border-destructive" aria-label="حذف الوظيفة"><Trash2 className="h-4 w-4" /></button>}
         </div>

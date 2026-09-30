@@ -591,15 +591,25 @@ html[data-font-theme="cairo"] {
   .print-doc-meta { font-size: 8pt; line-height: 1.45; overflow-wrap: anywhere; }
   .print-doc-meta-date { text-align: left; }
   .print-doc-title { margin: 3mm 0; text-align: center; font-size: 14pt; line-height: 1.3; overflow-wrap: anywhere; }
-  .jd-doc { font-size: 10.5pt; }
+  body.printing .print-doc:has(.jd-doc) { min-height: auto; overflow: visible; border: 0; padding: 0; }
+  .jd-doc { font-size: 9pt; }
   .jd-doc .jd-print-table { width: 100%; border-collapse: collapse; margin-bottom: 2.5mm; }
-  .jd-doc .jd-print-table th, .jd-doc .jd-print-table td { border: 1px solid #444; padding: 1.4mm 2.5mm; font-size: 1em; }
-  .jd-doc .jd-print-table th { background: #eef1f6 !important; font-weight: 700; }
+  .jd-doc .jd-print-table th, .jd-doc .jd-print-table td { border: 1px solid #444; padding: 1.3mm 2mm; font-size: .92em; line-height: 1.4; vertical-align: top; }
+  .jd-doc .jd-print-table th { background: #159a9c !important; color: #fff !important; font-weight: 700; text-align: center; }
+  .jd-doc .jd-summary-table { table-layout: fixed; break-inside: avoid; }
+  .jd-doc .jd-summary-table thead th { width: 25%; }
+  .jd-doc .jd-summary-table tbody td { min-height: 15mm; text-align: center; }
   .jd-print-sub { font-weight: 700; font-size: 1.1em; margin: 2mm 0 1.5mm; padding: 1.2mm 3mm; background: #1e3a6e !important; color: #fff !important; border-radius: 1.5mm; }
   .jd-count { font-weight: 400; font-size: .85em; opacity: .85; }
   .print-doc .jd-print-list { list-style: none; margin: 0; padding: 0; column-gap: 6mm; column-rule: 1px solid #ccc; }
   .jd-print-list li { break-inside: avoid; display: flex; gap: 2mm; align-items: baseline; padding: .5mm 0; border-bottom: 1px dotted #bbb; }
   .jd-n { flex: none; display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; border-radius: 50%; border: 1px solid #b8912f; color: #8a6a1c; font-weight: 700; font-size: .85em; }
+  .jd-doc .jd-task-table { width: 100%; table-layout: fixed; font-size: inherit; }
+  .jd-doc .jd-task-table thead { display: table-header-group; }
+  .jd-doc .jd-task-table thead th { padding: 1.3mm 2mm; background: #159a9c !important; color: #fff !important; text-align: right; font-size: 1em; }
+  .jd-doc .jd-task-table tr { break-inside: avoid; page-break-inside: avoid; }
+  .jd-doc .jd-task-table td { padding: .7mm 1.6mm; font-size: 1em; line-height: 1.35; vertical-align: top; }
+  .jd-doc .jd-task-table .jd-task-no { width: 8mm; text-align: center; font-weight: 700; }
   .jd-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; margin-top: 4mm; break-inside: avoid; }
   .jd-sign > div { border: 1px solid #999; border-radius: 2mm; padding: 2mm 3mm; display: flex; flex-direction: column; gap: 1mm; font-size: .95em; }
   .jd-sign b { text-align: center; border-bottom: 1px solid #ccc; padding-bottom: 1mm; }
