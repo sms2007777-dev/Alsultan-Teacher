@@ -2,6 +2,7 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowRight, FileDown, Pencil, Save, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { slotKey } from "@/lib/class-sync";
 import moeLogo from "@/assets/moe-official-logo.png";
 
 export const Route = createFileRoute("/_authenticated/users_/classes_/$classId")({
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/_authenticated/users_/classes_/$classId")
 });
 
 type Cls = { id: string; academic_year: string; grade: string; section: string; name: string };
-type Asg = { id: string; subject: string; periods: number; teacher_id: string; teachers: { full_name: string } | null };
+type Asg = { fromSchedule?: boolean; id: string; subject: string; periods: number; teacher_id: string; teachers: { full_name: string } | null };
 const ar = (n: number) => n.toLocaleString("ar-SA");
 
 function ClassAssignmentsPage() {
@@ -41,7 +42,25 @@ function ClassAssignmentsPage() {
     const { data } = await supabase.from("teacher_assignments")
       .select("id, subject, periods, teacher_id, teachers(full_name)")
       .eq("grade", c.grade).eq("section", c.section).order("subject");
-    setRows((data ?? []) as Asg[]);
+    const base = (data ?? []) as Asg[];
+    // الجدول المدرسي هو المصدر: أعداد الحصص تُحتسب منه مباشرة وتظهر المواد المجدولة غير المسندة
+    const { data: sl } = await supabase.from("teacher_schedule").select("teacher_id, grade, section, subject, teachers(full_name)").eq("section", c.section);
+    const mine = (sl ?? []).filter((s) => slotKey(s.grade, s.section, "") === slotKey(c.grade, c.section, ""));
+    const cnt = new Map<string, { n: number; teacher_id: string; subject: string; name: string }>();
+    mine.forEach((s) => {
+      const k = `${s.teacher_id}|${slotKey("", "", s.subject)}`;
+      const cur = cnt.get(k);
+      cnt.set(k, { n: (cur?.n ?? 0) + 1, teacher_id: s.teacher_id, subject: s.subject, name: (s as { teachers: { full_name: string } | null }).teachers?.full_name ?? "" });
+    });
+    const used = new Set<string>();
+    const merged: Asg[] = base.map((r) => {
+      const k = `${r.teacher_id}|${slotKey("", "", r.subject)}`;
+      used.add(k);
+      const c2 = cnt.get(k);
+      return c2 ? { ...r, periods: c2.n, fromSchedule: true } : r;
+    });
+    cnt.forEach((v, k) => { if (!used.has(k)) merged.push({ id: `sch:${k}`, subject: v.subject, periods: v.n, teacher_id: v.teacher_id, teachers: { full_name: v.name }, fromSchedule: true }); });
+    setRows(merged);
   }
   useEffect(() => { load(); }, [classId]);
 
@@ -50,7 +69,7 @@ function ClassAssignmentsPage() {
 
   async function save() {
     setBusy(true); setMsg("");
-    const changed = rows.filter((r) => draft[r.id] !== undefined && draft[r.id] !== r.periods);
+    const changed = rows.filter((r) => !r.fromSchedule && draft[r.id] !== undefined && draft[r.id] !== r.periods);
     for (const r of changed) {
       const { error } = await supabase.from("teacher_assignments").update({ periods: draft[r.id]! }).eq("id", r.id);
       if (error) { setMsg("تعذّر الحفظ: " + error.message); setBusy(false); return; }
@@ -120,11 +139,11 @@ function ClassAssignmentsPage() {
                         <td className="p-3 font-medium">{r.subject}</td>
                         <td className="p-3">{r.teachers?.full_name ?? "—"}</td>
                         <td className="p-3">
-                          {editing ? (
+                          {editing && !r.fromSchedule ? (
                             <input type="number" min={0} max={40} value={draft[r.id] ?? r.periods}
                               onChange={(e) => setDraft({ ...draft, [r.id]: Math.max(0, Math.min(40, Number(e.target.value) || 0)) })}
                               className="h-9 w-20 rounded-md border border-border bg-background px-2 text-center" aria-label={`عدد حصص ${r.subject}`} />
-                          ) : <span className="font-bold">{ar(r.periods)}</span>}
+                          ) : <span className="font-bold">{ar(r.periods)}{r.fromSchedule && <span className="no-print mr-2 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold">من الجدول</span>}</span>}
                         </td>
                       </tr>
                     ))}

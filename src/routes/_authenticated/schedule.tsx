@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { IconSchedule } from "@/components/sultan-icons";
 import moeLogo from "@/assets/moe-official-logo.png";
 import { extractSchedule, type ExtractedSlot } from "@/lib/schedule-import.functions";
+import { syncClassPeriods } from "@/lib/class-sync";
 import { DAYS, PERIODS, ar, matchTeacher, pdfToImages, schoolDay, shortGrade, toneFor } from "@/lib/schedule-utils";
 
 export const Route = createFileRoute("/_authenticated/schedule")({
@@ -290,6 +291,7 @@ function PrintSign({ teacher }: { teacher?: string }) {
 /* ---------------- Teacher schedules (admin) ---------------- */
 function TeacherTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot[]; reload: () => Promise<void> }) {
   const [tid, setTid] = useState("");
+  const after = async (ids: string[] = [tid]) => { await syncClassPeriods(ids); await reload(); };
   const [edit, setEdit] = useState<Slot | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [classes, setClasses] = useState<{ grade: string; section: string; subject: string }[]>([]);
@@ -310,11 +312,11 @@ function TeacherTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: S
   async function saveSlot(s: Slot) {
     const { error } = await supabase.from("teacher_schedule").upsert({ teacher_id: s.teacher_id, day: s.day, period: s.period, subject: s.subject.trim(), grade: s.grade.trim(), section: s.section.trim() }, { onConflict: "teacher_id,day,period" });
     if (error) return alert("تعذّر الحفظ: " + error.message);
-    setEdit(null); reload();
+    setEdit(null); after();
   }
   async function delSlot(s: Slot) {
     await supabase.from("teacher_schedule").delete().eq("teacher_id", s.teacher_id).eq("day", s.day).eq("period", s.period);
-    setEdit(null); reload();
+    setEdit(null); after();
   }
   async function moveSlot(from: { day: number; period: number }, to: { day: number; period: number }) {
     if (from.day === to.day && from.period === to.period) return;
@@ -327,12 +329,12 @@ function TeacherTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: S
     const { error } = await supabase.from("teacher_schedule").upsert(rows, { onConflict: "teacher_id,day,period" });
     if (error) return alert("تعذّر النقل: " + error.message);
     if (!b) await supabase.from("teacher_schedule").delete().eq("teacher_id", tid).eq("day", from.day).eq("period", from.period);
-    setEdit(null); reload();
+    setEdit(null); after();
   }
   async function clearAll() {
     if (!teacher || !confirm(`مسح جدول ${teacher.full_name} بالكامل؟`)) return;
     await supabase.from("teacher_schedule").delete().eq("teacher_id", tid);
-    reload();
+    after();
   }
 
   return (
@@ -370,7 +372,7 @@ function TeacherTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: S
       </section>
 
       {edit && <SlotEditor slot={edit} classes={classes} exists={!!mine.find((s) => s.day === edit.day && s.period === edit.period)} onClose={() => setEdit(null)} onSave={saveSlot} onDelete={delSlot} onMove={(to) => moveSlot({ day: edit.day, period: edit.period }, to)} />}
-      {importOpen && <ImportDialog teachers={teachers} current={teacher ?? null} onClose={() => setImportOpen(false)} onDone={() => { setImportOpen(false); reload(); }} />}
+      {importOpen && <ImportDialog teachers={teachers} current={teacher ?? null} onClose={() => setImportOpen(false)} onDone={() => { setImportOpen(false); after(teachers.map((x) => x.id)); }} />}
     </div>
   );
 }
