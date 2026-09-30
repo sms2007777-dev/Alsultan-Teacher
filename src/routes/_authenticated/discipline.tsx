@@ -40,46 +40,57 @@ function DisciplinePage() {
           </div>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Link to="/discipline/attendance" className="ds-card ds-rise group flex-col items-start gap-6 p-7" style={{ animationDelay: "120ms" }}>
+          <Link to="/discipline/today" className="ds-card-hero ds-rise group sm:col-span-3" style={{ animationDelay: "80ms" }}>
+            <div className="ds-glyph-hero"><Send className="h-8 w-8" /></div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <span className="hero-dot" aria-hidden="true" />
+                <span className="text-[11px] font-bold tracking-widest text-gold">مباشر الآن</span>
+              </div>
+              <h2 className="mt-1.5 font-display text-2xl sm:text-3xl">أعمالي اليوم</h2>
+              <p className="mt-1 text-sm text-primary-foreground/75">مناوب اليوم ومشرفوه · إرسال عبر واتساب</p>
+            </div>
+            <div className="hidden items-center gap-4 sm:flex">
+              <div className="rounded-lg border border-primary-foreground/20 bg-primary-foreground/10 px-4 py-2 text-center backdrop-blur-sm">
+                <div className="font-display text-sm font-bold">{todayName}</div>
+                <div className="mt-0.5 text-[11px] text-primary-foreground/70">{todayHijri}</div>
+              </div>
+              <ChevronLeft className="hero-arrow h-7 w-7 text-gold" />
+            </div>
+          </Link>
+          <Link to="/discipline/attendance" className="ds-card ds-rise group flex-col items-start gap-6 p-7" style={{ animationDelay: "160ms" }}>
             <div className="ds-glyph h-16 w-16"><ClipboardCheck className="h-9 w-9" /></div>
             <div>
               <h2 className="font-display text-xl">سجل الدوام</h2>
               <p className="mt-1 text-xs text-muted-foreground">{isAdmin ? "الغياب والتأخر والتقارير" : "عرض سجلاتي فقط"}</p>
             </div>
           </Link>
-          <Link to="/discipline/calendar" className="ds-card ds-rise group flex-col items-start gap-6 p-7" style={{ animationDelay: "200ms" }}>
+          <Link to="/discipline/calendar" className="ds-card ds-rise group flex-col items-start gap-6 p-7" style={{ animationDelay: "240ms" }}>
             <div className="ds-glyph h-16 w-16"><CalendarClock className="h-9 w-9" /></div>
             <div>
               <h2 className="font-display text-xl">التقويم المدرسي</h2>
               <p className="mt-1 text-xs text-muted-foreground">الحصص اليومية ومقارنتها بسجل الدوام</p>
             </div>
           </Link>
-          <Link to="/discipline/assembly" className="ds-card ds-rise group flex-col items-start gap-6 p-7" style={{ animationDelay: "280ms" }}>
+          <Link to="/discipline/assembly" className="ds-card ds-rise group flex-col items-start gap-6 p-7" style={{ animationDelay: "320ms" }}>
             <div className="ds-glyph h-16 w-16"><Flag className="h-9 w-9" /></div>
             <div>
               <h2 className="font-display text-xl">الطابور الصباحي</h2>
               <p className="mt-1 text-xs text-muted-foreground">الحضور والفاعلية بضغطة واحدة</p>
             </div>
           </Link>
-          <Link to="/discipline/supervision" className="ds-card ds-rise group flex-col items-start gap-6 p-7" style={{ animationDelay: "360ms" }}>
+          <Link to="/discipline/supervision" className="ds-card ds-rise group flex-col items-start gap-6 p-7" style={{ animationDelay: "400ms" }}>
             <div className="ds-glyph h-16 w-16"><ShieldCheck className="h-9 w-9" /></div>
             <div>
               <h2 className="font-display text-xl">الإشراف</h2>
               <p className="mt-1 text-xs text-muted-foreground">جدول مشرفي الفسحة الأسبوعي</p>
             </div>
           </Link>
-          <Link to="/discipline/duty" className="ds-card ds-rise group flex-col items-start gap-6 p-7" style={{ animationDelay: "440ms" }}>
+          <Link to="/discipline/duty" className="ds-card ds-rise group flex-col items-start gap-6 p-7" style={{ animationDelay: "480ms" }}>
             <div className="ds-glyph h-16 w-16"><Moon className="h-9 w-9" /></div>
             <div>
               <h2 className="font-display text-xl">المناوبة</h2>
               <p className="mt-1 text-xs text-muted-foreground">مناوبة نهاية الدوام · جدول شهري وتقارير</p>
-            </div>
-          </Link>
-          <Link to="/discipline/today" className="ds-card ds-rise group flex-col items-start gap-6 p-7" style={{ animationDelay: "520ms" }}>
-            <div className="ds-glyph h-16 w-16"><Send className="h-9 w-9" /></div>
-            <div>
-              <h2 className="font-display text-xl">أعمالي اليوم</h2>
-              <p className="mt-1 text-xs text-muted-foreground">مناوب اليوم ومشرفوه · إرسال عبر واتساب</p>
             </div>
           </Link>
         </div>
