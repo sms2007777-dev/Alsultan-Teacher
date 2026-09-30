@@ -42,7 +42,20 @@ const hijri = (d: string) => { try { return new Intl.DateTimeFormat("ar-SA-u-ca-
 const Hj = ({ d }: { d: string }) => <span className="mt-1 block text-[11px] text-gold">{hijri(d)}</span>;
 const inputCls = "h-11 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
 
-type Teacher = { id: string; full_name: string; specialization: string };
+type Teacher = { id: string; full_name: string; specialization: string; staff?: boolean };
+const byName = (a: { full_name: string }, b: { full_name: string }) => a.full_name.localeCompare(b.full_name, "ar");
+async function loadPeople(): Promise<Teacher[]> {
+  const [t, s] = await Promise.all([
+    supabase.from("teachers").select("id, full_name, specialization").order("full_name"),
+    supabase.from("staff").select("id, full_name, position").eq("is_active", true).order("full_name"),
+  ]);
+  const staff: Teacher[] = (s.data ?? []).map((r) => ({ id: r.id, full_name: r.full_name, specialization: r.position, staff: true }));
+  return [...(t.data ?? []), ...staff].sort(byName);
+}
+async function fetchLates(f: (q: any) => any): Promise<Late[]> {
+  const [a, b] = await Promise.all([f(supabase.from("teacher_lateness")), f(supabase.from("staff_lateness"))]);
+  return [...(a.data ?? []), ...(b.data ?? [])] as Late[];
+}
 type Late = { id: string; teacher_id: string; late_date: string; kind: Kind; minutes: number; excused: boolean; note: string; event_time?: string | null; season?: string | null; shift_time?: string | null; period_no?: number | null };
 type Shift = { active_season: "summer" | "winter"; summer_start: string; summer_end: string; winter_start: string; winter_end: string; summer_from?: string | null; winter_from?: string | null };
 const seasonFor = (s: Shift, d: string): "summer" | "winter" => {
@@ -129,8 +142,10 @@ function MyAttendance() {
 function AttendancePage() {
   const [tab, setTab] = useState<"absence" | "late" | "reports" | "insights" | "fairness" | "staffSubs" | "subsReport" | "subsNotifs" | "archive">("absence");
   const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const [people, setPeople] = useState<Teacher[]>([]);
   useEffect(() => {
     supabase.from("teachers").select("id, full_name, specialization").order("full_name").then(({ data }) => setTeachers(data ?? []));
+    loadPeople().then(setPeople);
   }, []);
 
   return (
@@ -150,7 +165,7 @@ function AttendancePage() {
             <button key={k} onClick={() => setTab(k)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition sm:px-6 ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>
           ))}
         </div>
-        <div className="mt-6">{tab === "absence" ? <Absence teachers={teachers} /> : tab === "late" ? <Lateness teachers={teachers} /> : tab === "reports" ? <Reports teachers={teachers} /> : tab === "fairness" ? <FairnessReport /> : tab === "staffSubs" ? <StaffSubsLog /> : tab === "subsReport" ? <SubsReport /> : tab === "subsNotifs" ? <SubsNotifs /> : tab === "archive" ? <Archive teachers={teachers} /> : <Insights goToLate={() => setTab("late")} />}</div>
+        <div className="mt-6">{tab === "absence" ? <Absence teachers={teachers} /> : tab === "late" ? <Lateness teachers={people} /> : tab === "reports" ? <Reports teachers={people} /> : tab === "fairness" ? <FairnessReport /> : tab === "staffSubs" ? <StaffSubsLog /> : tab === "subsReport" ? <SubsReport /> : tab === "subsNotifs" ? <SubsNotifs /> : tab === "archive" ? <Archive teachers={people} /> : <Insights goToLate={() => setTab("late")} />}</div>
       </main>
     </div>
   );
@@ -240,7 +255,7 @@ const ALERT_STEPS = [30, 60, 120, 180, 240, 300, 420, 630, 840, 1260, 1680, 2100
 function LateAlerts({ names, refresh }: { names: Record<string, string>; refresh: unknown }) {
   const [all, setAll] = useState<Late[]>([]);
   useEffect(() => {
-    supabase.from("teacher_lateness").select("*").eq("excused", false).gte("late_date", yStart(CUR_YEAR)).lte("late_date", yEnd(CUR_YEAR)).order("late_date").order("created_at").then(({ data }) => setAll((data ?? []) as Late[]));
+    fetchLates((q) => q.select("*").eq("excused", false).gte("late_date", yStart(CUR_YEAR)).lte("late_date", yEnd(CUR_YEAR)).order("late_date").order("created_at")).then((d) => setAll(d.sort((x, y) => x.late_date.localeCompare(y.late_date))));
   }, [refresh]);
   const alerts = useMemo(() => {
     const cum: Record<string, number> = {};
@@ -318,22 +333,24 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
   }
 
   async function load() {
-    const { data } = await supabase.from("teacher_lateness").select("*").gte("late_date", from).lte("late_date", to).order("late_date", { ascending: false });
-    setRows((data ?? []) as Late[]);
+    const d = await fetchLates((q) => q.select("*").gte("late_date", from).lte("late_date", to).order("late_date", { ascending: false }));
+    setRows(d.sort((x, y) => y.late_date.localeCompare(x.late_date)));
   }
   useEffect(() => { load(); }, [from, to]);
 
   async function save() {
     if (!form) return;
-    if (!form.teacher_id) return setMsg("اختر المعلم");
+    if (!form.teacher_id) return setMsg("اختر الشخص");
     if (!(autoMin > 0)) return setMsg(form.kind === "morning" ? "وقت الحضور ليس بعد بداية الدوام" : form.kind === "early_leave" ? "وقت الخروج ليس قبل نهاية الدوام" : "حدد مدة التأخر");
-    const { error } = await supabase.from("teacher_lateness").insert({ ...form, minutes: autoMin, event_time: isTimed ? eventTime : null, season: isTimed ? curSeason : null, shift_time: isTimed ? (form.kind === "morning" ? start : end) : null, period_no: !isTimed && periodNo ? periodNo : null });
+    const tbl = teachers.find((t) => t.id === form.teacher_id)?.staff ? "staff_lateness" : "teacher_lateness";
+    const { error } = await supabase.from(tbl).insert({ ...form, minutes: autoMin, event_time: isTimed ? eventTime : null, season: isTimed ? curSeason : null, shift_time: isTimed ? (form.kind === "morning" ? start : end) : null, period_no: !isTimed && periodNo ? periodNo : null });
     if (error) return setMsg("تعذّر الحفظ");
     setForm(null); setMsg(""); load();
   }
   async function remove(id: string) {
     if (!confirm("حذف هذا السجل؟")) return;
-    await supabase.from("teacher_lateness").delete().eq("id", id); load();
+    const tbl = teachers.find((t) => t.id === rows.find((r) => r.id === id)?.teacher_id)?.staff ? "staff_lateness" : "teacher_lateness";
+    await supabase.from(tbl).delete().eq("id", id); load();
   }
 
   const summary = useMemo(() => {
@@ -411,10 +428,11 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
         <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4" onClick={() => setForm(null)}>
           <div className="w-full max-w-md space-y-4 rounded-2xl border border-border bg-card p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between"><h3 className="font-display text-xl">تسجيل تأخر</h3><button onClick={() => setForm(null)} aria-label="إغلاق"><X className="h-5 w-5" /></button></div>
-            <label className="block text-xs text-muted-foreground">المعلم
+            <label className="block text-xs text-muted-foreground">المعلم / الهيئة الإدارية
               <select value={form.teacher_id} onChange={(e) => setForm({ ...form, teacher_id: e.target.value })} className={`${inputCls} mt-1`}>
-                <option value="">اختر المعلم</option>
-                {teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}
+                <option value="">اختر الاسم</option>
+                <optgroup label="المعلمون">{teachers.filter((t) => !t.staff).map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</optgroup>
+                <optgroup label="الهيئة الإدارية">{teachers.filter((t) => t.staff).map((t) => <option key={t.id} value={t.id}>{t.full_name} — {t.specialization}</option>)}</optgroup>
               </select>
             </label>
             <label className="block text-xs text-muted-foreground">نوع التأخر
@@ -561,13 +579,11 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
     } else {
       if (isAll) {
         setAbsences([]); setLates([]);
-        let ql = supabase.from("teacher_lateness").select("*").order("late_date", { ascending: false }).limit(5000);
-        ql = ql.gte("late_date", from > ys ? from : ys);
-        ql = ql.lte("late_date", to && to < ye ? to : ye);
-        ql.then(({ data }) => { if (live) { setAllLate((data ?? []) as Late[]); setLoading(false); } });
+        fetchLates((q) => q.select("*").order("late_date", { ascending: false }).limit(5000).gte("late_date", from > ys ? from : ys).lte("late_date", to && to < ye ? to : ye))
+          .then((d) => { if (live) { setAllLate(d.sort((x, y) => y.late_date.localeCompare(x.late_date))); setLoading(false); } });
       } else {
         setAllAbs([]); setAllLate([]);
-        let qs = supabase.from("teacher_lateness").select("*").eq("teacher_id", teacherId).order("late_date", { ascending: false });
+        let qs = supabase.from(teachers.find((t) => t.id === teacherId)?.staff ? "staff_lateness" : "teacher_lateness").select("*").eq("teacher_id", teacherId).order("late_date", { ascending: false });
         qs = qs.gte("late_date", from > ys ? from : ys);
         qs = qs.lte("late_date", to && to < ye ? to : ye);
         qs.then(({ data }) => { if (live) { setLates((data ?? []) as Late[]); setLoading(false); } });
@@ -682,7 +698,7 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
           <select value={teacherId} onChange={(e) => setTeacherId(e.target.value)} className={`${inputCls} mt-1`}>
             <option value="">اختر المعلم</option>
             <option value="all">الكل</option>
-            {teachers.filter((t) => !q.trim() || t.full_name.includes(q.trim())).map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}
+            {teachers.filter((t) => !q.trim() || t.full_name.includes(q.trim())).map((t) => <option key={t.id} value={t.id}>{t.full_name}{t.staff ? " — إداري" : ""}</option>)}
           </select>
         </label>
         <label className="min-w-52 flex-1 text-xs text-muted-foreground">بحث بالاسم
