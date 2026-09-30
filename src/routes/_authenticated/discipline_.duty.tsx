@@ -213,6 +213,34 @@ function DutyPage() {
               {isAdmin && <button onClick={autoFill} className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm text-primary-foreground shadow transition hover:-translate-y-0.5"><Sparkles className="h-4 w-4" />تعبئة الشهر تلقائيًا بعدالة</button>}
               <button onClick={() => doPrint("roster")} className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-sm hover:border-gold"><Printer className="h-4 w-4" />طباعة الشهر</button>
             </div>
+            {people.length > 0 && (
+              <div className="rounded-2xl border border-border bg-card p-5">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-lg">عدد المناوبات</h2>
+                    <p className="text-xs text-muted-foreground">إجمالي المناوبات المحفوظة لكل معلم وإداري خلال العام</p>
+                  </div>
+                  <div className="flex gap-1.5">
+                    <button onClick={() => setCountSort("alpha")} className={`rounded-full border px-3 py-1 text-xs transition ${countSort === "alpha" ? "border-gold bg-gold/15 text-foreground" : "border-border text-muted-foreground hover:border-gold"}`}>أبجديًا</button>
+                    <button onClick={() => setCountSort("most")} className={`rounded-full border px-3 py-1 text-xs transition ${countSort === "most" ? "border-gold bg-gold/15 text-foreground" : "border-border text-muted-foreground hover:border-gold"}`}>الأكثر مناوبة</button>
+                  </div>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {countList.map(({ p, total, month }) => (
+                    <div key={p.id} className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm transition ${total > 0 ? "border-gold/40 bg-gold/5" : "border-border"}`}>
+                      <div className="min-w-0">
+                        <div className="truncate">{p.full_name}</div>
+                        <div className="text-[11px] text-muted-foreground">{p.staff ? p.role : "معلم"}</div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {month > 0 && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">{ar(month)} هذا الشهر</span>}
+                        <span className={`grid h-7 min-w-7 place-items-center rounded-full px-1.5 text-xs font-bold ${total > 0 ? "bg-gold text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{ar(total)}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {days.map((d) => {
                 const r = roster[d]; const mine = r && myName && r.person_name === myName; const isToday = d === iso(new Date());
