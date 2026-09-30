@@ -103,6 +103,19 @@ function DutyPage() {
     return m;
   }, [roster]);
 
+  const monthCount = useMemo(() => {
+    const m = new Map<string, number>();
+    days.forEach((d) => { const r = roster[d]; if (r) m.set(r.person_id, (m.get(r.person_id) ?? 0) + 1); });
+    return m;
+  }, [roster, days]);
+
+  const countList = useMemo(() => {
+    const list = people.map((p) => ({ p, total: loadCount.get(p.id) ?? 0, month: monthCount.get(p.id) ?? 0 }));
+    return countSort === "alpha"
+      ? list.sort((a, b) => coll.compare(a.p.full_name, b.p.full_name))
+      : list.sort((a, b) => (b.total - a.total) || coll.compare(a.p.full_name, b.p.full_name));
+  }, [people, loadCount, monthCount, countSort]);
+
   const assign = (date: string, id: string) => {
     const n = { ...roster };
     const p = people.find((x) => x.id === id);
