@@ -587,6 +587,65 @@ function Reports({ teachers }: { teachers: Teacher[] }) {
       .map(([id, s]) => ({ id, name: nameOf(id), ...s }))
       .sort((a, b) => b.u - a.u || a.name.localeCompare(b.name, "ar"));
   }, [allLate, q, teachers]);
+  const lateByDay = useMemo(() => {
+    const src = teacherId === "all" ? allLate : lates;
+    const m = new Map<string, { recs: Late[]; teachers: Set<string>; u: number; e: number }>();
+    for (const r of src) {
+      const d = m.get(r.late_date) ?? { recs: [], teachers: new Set<string>(), u: 0, e: 0 };
+      d.recs.push(r);
+      d.teachers.add(r.teacher_id);
+      if (r.excused) d.e += r.minutes; else d.u += r.minutes;
+      m.set(r.late_date, d);
+    }
+    return [...m.entries()]
+      .filter(([, d]) => teacherId !== "all" || [...d.teachers].some((id) => matchQ(id)))
+      .map(([date, d]) => ({
+        date,
+        count: d.recs.length,
+        teachers: d.teachers.size,
+        u: d.u,
+        e: d.e,
+        kinds: (Object.keys(KINDS) as Kind[]).map((k) => ({ k, n: d.recs.filter((r) => r.kind === k).length })).filter((x) => x.n > 0),
+        ex: d.recs.filter((r) => r.excused).length,
+      }))
+      .sort((a, b) => b.date.localeCompare(a.date));
+  }, [teacherId, allLate, lates, q, teachers]);
+
+  const DayTable = () => (
+    <div>
+      <h3 className="mb-2 font-display text-base">الجدول اليومي</h3>
+      <div className="overflow-x-auto rounded-xl border border-border bg-card">
+        <table className="w-full min-w-[640px] text-sm">
+          <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>
+            {["التاريخ", "الحصص المتأخرة", "المعلمون المتأخرون", "السبب", "بدون عذر", "بعذر"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">{h}</th>)}
+          </tr></thead>
+          <tbody>
+            {loading && <tr><td colSpan={6} className="p-6 text-center text-muted-foreground">جارٍ التحميل…</td></tr>}
+            {!loading && lateByDay.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-muted-foreground">لا توجد سجلات تأخر في هذه الفترة</td></tr>}
+            {lateByDay.map((d) => (
+              <tr key={d.date} className="border-t border-border">
+                <td className="whitespace-nowrap px-3 py-3 sm:px-4 text-xs">
+                  <span className="font-medium">{weekday(d.date)} · {d.date}</span>
+                  <Hj d={d.date} />
+                </td>
+                <td className="px-3 py-3 sm:px-4">{ar(d.count)}</td>
+                <td className="px-3 py-3 sm:px-4">{ar(d.teachers)}</td>
+                <td className="px-3 py-3 sm:px-4">
+                  <div className="flex flex-wrap gap-1">
+                    {d.kinds.map(({ k, n }) => <span key={k} className="rounded-full bg-muted px-2 py-0.5 text-[11px]">{KINDS[k].label}{n > 1 ? ` ×${ar(n)}` : ""}</span>)}
+                    {d.ex > 0 && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">بعذر ×{ar(d.ex)}</span>}
+                    {d.count - d.ex > 0 && <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] text-destructive">بدون عذر ×{ar(d.count - d.ex)}</span>}
+                  </div>
+                </td>
+                <td className="px-3 py-3 sm:px-4 text-destructive">{d.u ? fmtMin(d.u) : "—"}</td>
+                <td className="px-3 py-3 sm:px-4 text-primary">{d.e ? fmtMin(d.e) : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
 
   return (
     <section className="ds-rise space-y-6">
