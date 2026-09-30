@@ -87,11 +87,11 @@ function MadrasatiPage() {
   const get = (tid: string, cat: string): Status => (records[`${tid}|${cat}`]?.status as Status) ?? "";
   const getNote = (tid: string) => records[`${tid}|note`]?.note ?? "";
 
-  const specs = useMemo(() => [...new Set(teachers.map((t) => t.specification).filter(Boolean))], [teachers]);
+  const specs = useMemo(() => [...new Set(teachers.map((t) => t.specialization).filter(Boolean))], [teachers]);
 
   const filtered = useMemo(() => {
     const q = query.trim();
-    const list = teachers.filter((t) => (!spec || t.specification === spec) && (!q || t.full_name.includes(q) || t.specification.includes(q)));
+    const list = teachers.filter((t) => (!spec || t.specialization === spec) && (!q || t.full_name.includes(q) || t.specialization.includes(q)));
     if (byName) return list;
     const total = (t: Teacher) => CATS.reduce((acc, c) => acc + score(get(t.id, c.key)), 0);
     return [...list].sort((a, b) => total(b) - total(a));
