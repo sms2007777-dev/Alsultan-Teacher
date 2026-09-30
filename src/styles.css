@@ -388,6 +388,82 @@
 @keyframes ds-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @utility ds-rise { animation: ds-rise 0.6s cubic-bezier(.2,.8,.2,1) both; }
 
+/* ===== بطاقة أعمالي اليوم — بطاقة بارزة بطابع ملكي ===== */
+@utility ds-card-hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1.375rem 1.5rem;
+  border-radius: var(--radius);
+  color: var(--primary-foreground);
+  background:
+    radial-gradient(140% 190% at 88% -10%, oklch(0.55 0.19 266 / 0.65), transparent 55%),
+    linear-gradient(130deg, var(--rail) 14%, var(--primary) 66%, oklch(0.32 0.14 260));
+  border: 1px solid oklch(0.55 0.15 266 / 0.5);
+  box-shadow: 0 18px 40px -18px oklch(0.24 0.1 266 / 0.6);
+  cursor: pointer;
+  outline: none;
+  transition: transform 0.35s cubic-bezier(.2,.8,.2,1), box-shadow 0.35s;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(oklch(0.95 0.02 260 / 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, oklch(0.95 0.02 260 / 0.05) 1px, transparent 1px);
+    background-size: 30px 30px;
+    pointer-events: none;
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: -40%;
+    width: 40%;
+    background: linear-gradient(100deg, transparent, oklch(1 0 0 / 0.07), transparent);
+    transform: skewX(-18deg);
+    transition: transform 0.7s cubic-bezier(.2,.8,.2,1);
+    pointer-events: none;
+  }
+  &:hover, &:focus-visible {
+    transform: translateY(-3px);
+    box-shadow: 0 26px 56px -20px oklch(0.24 0.1 266 / 0.72);
+  }
+  &:hover::after, &:focus-visible::after { transform: skewX(-18deg) translateX(340%); }
+}
+
+@utility ds-glyph-hero {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 1rem;
+  color: var(--rail);
+  background: linear-gradient(145deg, oklch(0.87 0.11 88), oklch(0.77 0.14 88));
+  border: 1px solid oklch(0.87 0.1 88 / 0.55);
+  box-shadow: 0 10px 24px -10px oklch(0.77 0.14 88 / 0.55);
+  transition: transform 0.35s cubic-bezier(.2,.8,.2,1);
+}
+
+.ds-card-hero:hover .ds-glyph-hero { transform: rotate(-6deg) scale(1.05); }
+.ds-card-hero .hero-arrow { transition: transform 0.35s cubic-bezier(.2,.8,.2,1); }
+.ds-card-hero:hover .hero-arrow { transform: translateX(-7px); }
+
+@keyframes hero-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 oklch(0.77 0.14 88 / 0.55); }
+  50% { box-shadow: 0 0 0 7px oklch(0.77 0.14 88 / 0); }
+}
+@utility hero-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--gold);
+  animation: hero-pulse 2s ease-in-out infinite;
+}
+
 @utility auth-shell {
   background:
     radial-gradient(circle at 16% 16%, oklch(0.92 0.09 88 / 0.32), transparent 30%),
