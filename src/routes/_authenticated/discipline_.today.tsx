@@ -1,7 +1,8 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Moon, ShieldCheck, Send, MapPin, ChevronRight, ChevronLeft } from "lucide-react";
+import { ArrowRight, Moon, ShieldCheck, Send, MapPin, ChevronRight, ChevronLeft, CalendarClock, Printer, MessageCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import moeLogo from "@/assets/moe-official-logo.png";
 
 export const Route = createFileRoute("/_authenticated/discipline_/today")({
   beforeLoad: ({ context }) => {
@@ -10,9 +11,9 @@ export const Route = createFileRoute("/_authenticated/discipline_/today")({
   head: () => ({
     meta: [
       { title: "أعمالي اليوم | منصة السلطان الذكية" },
-      { name: "description", content: "مناوب اليوم ومشرفو الفسحة مع إرسالها عبر واتساب." },
+      { name: "description", content: "مناوب اليوم ومشرفو الفسحة وجدول الانتظار مع الإرسال عبر واتساب والطباعة." },
       { property: "og:title", content: "أعمالي اليوم | منصة السلطان الذكية" },
-      { property: "og:description", content: "مناوبة وإشراف اليوم في رسالة واحدة." },
+      { property: "og:description", content: "مناوبة وإشراف وانتظار اليوم في رسالة واحدة." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -21,14 +22,35 @@ export const Route = createFileRoute("/_authenticated/discipline_/today")({
 });
 
 type Sup = { person_name: string; location: string };
+type Substitution = {
+  id: string;
+  period: number;
+  subject: string;
+  grade: string;
+  section: string;
+  absent_teacher_id: string;
+  substitute_teacher_id: string | null;
+  substitute_staff_id: string | null;
+};
+type Person = { full_name: string; phone: string };
+type WaitingRow = Substitution & { absentName: string; substituteName: string; phone: string };
 const WD = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
 const hFmt = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" });
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const ar = (n: number) => n.toLocaleString("ar-SA");
+const shortGrade = (grade: string) => grade.replace(/ابتدائي/gu, "").replace(/\s+/g, " ").trim();
+const waLink = (phone: string, text: string) => {
+  let value = phone.replace(/\D/g, "");
+  if (value.startsWith("05")) value = `966${value.slice(1)}`;
+  else if (value.startsWith("5") && value.length === 9) value = `966${value}`;
+  return `https://wa.me/${value}?text=${encodeURIComponent(text)}`;
+};
 
 function TodayPage() {
   const [date, setDate] = useState(() => new Date());
   const [duty, setDuty] = useState<string | null>(null);
   const [sups, setSups] = useState<Sup[]>([]);
+  const [waiting, setWaiting] = useState<WaitingRow[]>([]);
   const [loading, setLoading] = useState(true);
   const wd = date.getDay();
   const dayIdx = wd <= 4 ? wd : -1;
@@ -37,13 +59,23 @@ function TodayPage() {
     let off = false;
     setLoading(true);
     (async () => {
-      const [d, s] = await Promise.all([
-        supabase.from("duty_roster").select("person_name").eq("duty_date", iso(date)).maybeSingle(),
+      const dateKey = iso(date);
+      const [d, s, subs, teachers, staff] = await Promise.all([
+        supabase.from("duty_roster").select("person_name").eq("duty_date", dateKey).maybeSingle(),
         dayIdx >= 0 ? supabase.from("recess_supervision").select("person_name,location").eq("day", dayIdx).order("created_at") : Promise.resolve({ data: [] as Sup[] }),
+        supabase.from("substitutions").select("id,period,subject,grade,section,absent_teacher_id,substitute_teacher_id,substitute_staff_id").eq("sub_date", dateKey).order("period"),
+        supabase.from("teachers").select("id,full_name,phone"),
+        supabase.from("staff").select("id,full_name,phone").eq("is_active", true),
       ]);
       if (off) return;
       setDuty((d.data as any)?.person_name ?? null);
       setSups(((s as any).data ?? []) as Sup[]);
+      const teacherMap = new Map((teachers.data ?? []).map((person) => [person.id, person as Person]));
+      const staffMap = new Map((staff.data ?? []).map((person) => [person.id, person as Person]));
+      setWaiting(((subs.data ?? []) as Substitution[]).filter((row) => row.substitute_teacher_id || row.substitute_staff_id).map((row) => {
+        const substitute = row.substitute_teacher_id ? teacherMap.get(row.substitute_teacher_id) : row.substitute_staff_id ? staffMap.get(row.substitute_staff_id) : undefined;
+        return { ...row, absentName: teacherMap.get(row.absent_teacher_id)?.full_name ?? "—", substituteName: substitute?.full_name ?? "—", phone: substitute?.phone ?? "" };
+      }));
       setLoading(false);
     })();
     return () => { off = true; };
@@ -60,17 +92,30 @@ function TodayPage() {
       `🛡️ *الإشراف على الفسحة:*`,
       ...(sups.length ? sups.map((s, i) => `${i + 1}. ${s.person_name}${s.location ? ` — 📍 ${s.location}` : ""}`) : ["▫️ لا يوجد مشرفون"]),
       ``,
+      `⏱️ *انتظار اليوم:*`,
+      ...(waiting.length ? waiting.map((row) => `▫️ الحصة ${ar(row.period)} — ${row.substituteName} — ${shortGrade(row.grade)}${row.section ? ` / ${row.section}` : ""} — ${row.subject}`) : ["▫️ لا توجد حصص انتظار"]),
+      ``,
       `شاكرين تعاونكم 🌹`,
     ];
     return lines.join("\n");
-  }, [duty, sups, date, wd]);
+  }, [duty, sups, waiting, date, wd]);
+
+  const individualMessage = (row: WaitingRow) => [
+    `السلام عليكم أ. ${row.substituteName} 🌷`,
+    `لديك حصة انتظار اليوم *${WD[wd]}* ${hFmt.format(date)}:`,
+    `📌 الحصة ${ar(row.period)} — الصف ${shortGrade(row.grade)}${row.section ? ` / ${row.section}` : ""} — ${row.subject}`,
+    `المعلم الغائب: ${row.absentName}`,
+    ``,
+    `شاكرين تعاونكم 🌹`,
+  ].join("\n");
 
   const send = () => window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank");
   const shift = (n: number) => setDate((d) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; });
 
   return (
     <div dir="rtl" className="min-h-screen bg-background">
-      <main className="mx-auto max-w-3xl px-4 py-8">
+      <style>{`.today-print{display:none}@media print{@page{size:A4 portrait;margin:12mm}html,body{height:auto!important;background:#fff!important}.today-screen{display:none!important}.today-print{display:block!important;color:#000;background:#fff;font-size:10pt}.today-print-header{text-align:center;border-bottom:1.5px solid #222;padding-bottom:3mm;margin-bottom:5mm}.today-print-header img{width:30mm;height:19mm;object-fit:contain}.today-print table{width:100%;table-layout:fixed;border-collapse:collapse}.today-print th,.today-print td{border:1px solid #444;padding:2.3mm 2mm;text-align:right;vertical-align:middle;overflow-wrap:anywhere}.today-print th{background:#e8eef5!important;text-align:center}.today-print th:nth-child(1){width:10%}.today-print th:nth-child(2){width:22%}.today-print th:nth-child(3){width:18%}.today-print th:nth-child(4){width:16%}.today-print th:nth-child(5){width:20%}.today-print th:nth-child(6){width:14%}.today-print tr{break-inside:avoid}.today-print-sign{height:12mm}}`}</style>
+      <main className="today-screen mx-auto max-w-3xl px-4 py-8">
         <div className="mb-6 flex items-center gap-3">
           <Link to="/discipline" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold hover:text-gold" aria-label="رجوع"><ArrowRight className="h-5 w-5" /></Link>
           <h1 className="font-display text-2xl">أعمالي اليوم</h1>
@@ -105,6 +150,23 @@ function TodayPage() {
           </section>
         </div>
 
+        <section className="ds-card mt-5 flex-col items-stretch gap-4 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-primary"><CalendarClock className="h-5 w-5" /><h2 className="font-display">انتظار اليوم</h2><span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold">{ar(waiting.length)}</span></div>
+            <button onClick={() => window.print()} disabled={!waiting.length} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold text-primary hover:border-gold disabled:opacity-40"><Printer className="h-4 w-4" />طباعة للتوقيع</button>
+          </div>
+          {loading ? <p>…</p> : waiting.length ? (
+            <div className="space-y-2">
+              {waiting.map((row) => (
+                <div key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-3 py-3 text-sm">
+                  <div className="min-w-0"><p className="font-bold">{row.substituteName}</p><p className="mt-1 text-xs text-muted-foreground">الحصة {ar(row.period)} · {shortGrade(row.grade)}{row.section ? ` / ${row.section}` : ""} · {row.subject}</p></div>
+                  {row.phone ? <a href={waLink(row.phone, individualMessage(row))} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground"><MessageCircle className="h-4 w-4" />إرسال</a> : <span className="text-xs text-destructive">لا يوجد رقم جوال</span>}
+                </div>
+              ))}
+            </div>
+          ) : <p className="text-sm text-muted-foreground">لا توجد حصص انتظار محفوظة لهذا اليوم.</p>}
+        </section>
+
         <section className="ds-card mt-5 flex-col items-stretch gap-3 p-5">
           <h2 className="font-display">معاينة الرسالة</h2>
           <pre className="whitespace-pre-wrap rounded-lg bg-muted/50 p-4 font-sans text-sm leading-7">{message}</pre>
@@ -113,6 +175,13 @@ function TodayPage() {
           </button>
         </section>
       </main>
+      <section className="today-print" aria-hidden="true">
+        <div className="today-print-header"><img src={moeLogo} alt="وزارة التعليم" /><h1>جدول انتظار اليوم</h1><p>{WD[wd]} · {hFmt.format(date)} · {iso(date)}</p></div>
+        <table>
+          <thead><tr><th>الحصة</th><th>المعلم الغائب</th><th>الفصل</th><th>المادة</th><th>المكلّف بالانتظار</th><th>التوقيع</th></tr></thead>
+          <tbody>{waiting.map((row) => <tr key={row.id}><td>{ar(row.period)}</td><td>{row.absentName}</td><td>{shortGrade(row.grade)}{row.section ? ` / ${row.section}` : ""}</td><td>{row.subject}</td><td><b>{row.substituteName}</b></td><td className="today-print-sign" /></tr>)}</tbody>
+        </table>
+      </section>
     </div>
   );
 }
