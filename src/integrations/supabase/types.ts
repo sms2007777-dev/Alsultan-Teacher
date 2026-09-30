@@ -14,6 +14,36 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_notifications: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          is_read: boolean
+          kind: string
+          sub_id: string | null
+          title: string
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          kind?: string
+          sub_id?: string | null
+          title: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          kind?: string
+          sub_id?: string | null
+          title?: string
+        }
+        Relationships: []
+      }
       assignments: {
         Row: {
           body: string
@@ -377,6 +407,7 @@ export type Database = {
           section: string
           sub_date: string
           subject: string
+          substitute_staff_id: string | null
           substitute_teacher_id: string | null
         }
         Insert: {
@@ -388,6 +419,7 @@ export type Database = {
           section?: string
           sub_date: string
           subject?: string
+          substitute_staff_id?: string | null
           substitute_teacher_id?: string | null
         }
         Update: {
@@ -399,6 +431,7 @@ export type Database = {
           section?: string
           sub_date?: string
           subject?: string
+          substitute_staff_id?: string | null
           substitute_teacher_id?: string | null
         }
         Relationships: [
@@ -407,6 +440,13 @@ export type Database = {
             columns: ["absent_teacher_id"]
             isOneToOne: false
             referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "substitutions_substitute_staff_id_fkey"
+            columns: ["substitute_staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
             referencedColumns: ["id"]
           },
           {
