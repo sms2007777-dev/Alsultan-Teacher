@@ -1,5 +1,5 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { ArrowRight, CalendarClock, ClipboardCheck, ChevronLeft, Flag, ShieldCheck, Moon, LogOut } from "lucide-react";
+import { ArrowRight, CalendarClock, ClipboardCheck, Flag, ShieldCheck, Moon, LogOut } from "lucide-react";
 import { IconDiscipline } from "@/components/sultan-icons";
 
 export const Route = createFileRoute("/_authenticated/discipline")({
