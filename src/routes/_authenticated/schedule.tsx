@@ -111,7 +111,9 @@ function SchedulePage() {
 }
 
 /* ---------------- Weekly grid ---------------- */
-function WeekGrid({ slots, onCell, label }: { slots: Slot[]; onCell?: (day: number, period: number) => void; label?: (s: Slot) => string }) {
+function WeekGrid({ slots, onCell, onMove, label }: { slots: Slot[]; onCell?: (day: number, period: number) => void; onMove?: (from: { day: number; period: number }, to: { day: number; period: number }) => void; label?: (s: Slot) => string }) {
+  const [drag, setDrag] = useState<{ day: number; period: number } | null>(null);
+  const [over, setOver] = useState<string | null>(null);
   const at = (d: number, p: number) => slots.find((s) => s.day === d && s.period === p);
   return (
     <div className="schedule-print-grid overflow-x-auto rounded-2xl border border-border bg-card shadow-sm">
@@ -132,7 +134,15 @@ function WeekGrid({ slots, onCell, label }: { slots: Slot[]; onCell?: (day: numb
                   const Tag = onCell ? "button" : "div";
                   return (
                     <td key={p} className="p-0">
-                      <Tag onClick={onCell ? () => onCell(d, p) : undefined} className={`group flex h-20 w-full flex-col items-center justify-center rounded-xl border px-1 text-center transition ${s ? toneFor(s.subject) : "border-dashed border-border text-muted-foreground/60"} ${onCell ? "hover:-translate-y-0.5 hover:border-gold hover:shadow-md" : ""}`}>
+                      <Tag
+                        onClick={onCell ? () => onCell(d, p) : undefined}
+                        draggable={!!onMove && !!s}
+                        onDragStart={onMove && s ? (e: React.DragEvent) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", `${d}:${p}`); setDrag({ day: d, period: p }); } : undefined}
+                        onDragEnd={onMove ? () => { setDrag(null); setOver(null); } : undefined}
+                        onDragOver={onMove && drag ? (e: React.DragEvent) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; setOver(`${d}:${p}`); } : undefined}
+                        onDragLeave={onMove && drag ? () => setOver((o) => (o === `${d}:${p}` ? null : o)) : undefined}
+                        onDrop={onMove && drag ? (e: React.DragEvent) => { e.preventDefault(); const from = drag; setDrag(null); setOver(null); if (from.day !== d || from.period !== p) onMove(from, { day: d, period: p }); } : undefined}
+                        className={`group flex h-20 w-full flex-col items-center justify-center rounded-xl border px-1 text-center transition ${s ? toneFor(s.subject) : "border-dashed border-border text-muted-foreground/60"} ${onCell ? "hover:-translate-y-0.5 hover:border-gold hover:shadow-md" : ""} ${onMove && s ? "cursor-grab active:cursor-grabbing" : ""} ${drag && drag.day === d && drag.period === p ? "opacity-40" : ""} ${over === `${d}:${p}` && !(drag && drag.day === d && drag.period === p) ? "scale-[1.04] border-gold ring-2 ring-gold/60" : ""}`}>
                         {s ? (
                           <>
                             <span className="line-clamp-1 text-[13px] font-bold">{s.subject || "حصة"}</span>
@@ -207,6 +217,19 @@ function TeacherTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: S
     await supabase.from("teacher_schedule").delete().eq("teacher_id", s.teacher_id).eq("day", s.day).eq("period", s.period);
     setEdit(null); reload();
   }
+  async function moveSlot(from: { day: number; period: number }, to: { day: number; period: number }) {
+    if (from.day === to.day && from.period === to.period) return;
+    const a = mine.find((s) => s.day === from.day && s.period === from.period);
+    if (!a) return;
+    const b = mine.find((s) => s.day === to.day && s.period === to.period);
+    const row = (s: Slot, day: number, period: number) => ({ teacher_id: tid, day, period, subject: s.subject, grade: s.grade, section: s.section });
+    const rows = [row(a, to.day, to.period)];
+    if (b) rows.push(row(b, from.day, from.period));
+    const { error } = await supabase.from("teacher_schedule").upsert(rows, { onConflict: "teacher_id,day,period" });
+    if (error) return alert("تعذّر النقل: " + error.message);
+    if (!b) await supabase.from("teacher_schedule").delete().eq("teacher_id", tid).eq("day", from.day).eq("period", from.period);
+    setEdit(null); reload();
+  }
   async function clearAll() {
     if (!teacher || !confirm(`مسح جدول ${teacher.full_name} بالكامل؟`)) return;
     await supabase.from("teacher_schedule").delete().eq("teacher_id", tid);
@@ -242,19 +265,20 @@ function TeacherTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: S
             {!!mine.length && <button onClick={clearAll} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm text-destructive"><Trash2 className="h-4 w-4" /></button>}
           </div>
         </div>
-        <WeekGrid slots={mine} onCell={(d, p) => setEdit(mine.find((s) => s.day === d && s.period === p) ?? { teacher_id: tid, day: d, period: p, subject: classes[0]?.subject ?? "", grade: classes[0]?.grade ?? "", section: classes[0]?.section ?? "" })} />
+        <WeekGrid slots={mine} onMove={moveSlot} onCell={(d, p) => setEdit(mine.find((s) => s.day === d && s.period === p) ?? { teacher_id: tid, day: d, period: p, subject: classes[0]?.subject ?? "", grade: classes[0]?.grade ?? "", section: classes[0]?.section ?? "" })} />
         <PrintSign teacher={teacher?.full_name ?? ""} />
-        <p className="no-print mt-3 text-xs text-muted-foreground">اضغط على أي خانة لإضافة حصة أو تعديلها يدويًا.</p>
+        <p className="no-print mt-3 text-xs text-muted-foreground">اسحب أي حصة وأفلتها على خانة أخرى لنقلها (وإن كانت الخانة مشغولة تتبادل الحصتان)، أو اضغط على الخانة للتعديل والنقل.</p>
       </section>
 
-      {edit && <SlotEditor slot={edit} classes={classes} exists={!!mine.find((s) => s.day === edit.day && s.period === edit.period)} onClose={() => setEdit(null)} onSave={saveSlot} onDelete={delSlot} />}
+      {edit && <SlotEditor slot={edit} classes={classes} exists={!!mine.find((s) => s.day === edit.day && s.period === edit.period)} onClose={() => setEdit(null)} onSave={saveSlot} onDelete={delSlot} onMove={(to) => moveSlot({ day: edit.day, period: edit.period }, to)} />}
       {importOpen && <ImportDialog teachers={teachers} current={teacher ?? null} onClose={() => setImportOpen(false)} onDone={() => { setImportOpen(false); reload(); }} />}
     </div>
   );
 }
 
-function SlotEditor({ slot, classes, exists, onClose, onSave, onDelete }: { slot: Slot; classes: { grade: string; section: string; subject: string }[]; exists: boolean; onClose: () => void; onSave: (s: Slot) => void; onDelete: (s: Slot) => void }) {
+function SlotEditor({ slot, classes, exists, onClose, onSave, onDelete, onMove }: { slot: Slot; classes: { grade: string; section: string; subject: string }[]; exists: boolean; onClose: () => void; onSave: (s: Slot) => void; onDelete: (s: Slot) => void; onMove: (to: { day: number; period: number }) => void }) {
   const [s, setS] = useState(slot);
+  const [mv, setMv] = useState({ day: slot.day, period: slot.period });
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4 backdrop-blur-sm" onClick={onClose}>
       <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl">
@@ -279,6 +303,16 @@ function SlotEditor({ slot, classes, exists, onClose, onSave, onDelete }: { slot
             <label><span className="mb-1 block text-xs font-bold text-primary">الفصل</span><input value={s.section} maxLength={10} onChange={(e) => setS({ ...s, section: e.target.value })} className={inputCls} /></label>
           </div>
         </div>
+        {exists && (
+          <div className="mt-4 rounded-xl border border-gold/40 bg-gold/5 p-3">
+            <div className="mb-2 text-xs font-bold text-primary">نقل الحصة إلى</div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select value={mv.day} onChange={(e) => setMv({ ...mv, day: +e.target.value })} className={`${inputCls} flex-1`}>{DAYS.map((dn, i) => <option key={i} value={i}>{dn}</option>)}</select>
+              <select value={mv.period} onChange={(e) => setMv({ ...mv, period: +e.target.value })} className={`${inputCls} flex-1`}>{PERIODS.map((p) => <option key={p} value={p}>الحصة {ar(p)}</option>)}</select>
+              <button disabled={mv.day === slot.day && mv.period === slot.period} onClick={() => onMove(mv)} className="h-10 rounded-lg border border-gold px-4 text-sm font-bold text-primary disabled:opacity-40">نقل</button>
+            </div>
+          </div>
+        )}
         <div className="mt-6 flex items-center justify-between gap-2">
           {exists ? <button onClick={() => onDelete(s)} className="inline-flex h-10 items-center gap-1 rounded-lg px-3 text-sm text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" />حذف الحصة</button> : <span />}
           <button onClick={() => onSave(s)} className="h-10 rounded-lg bg-primary px-6 text-sm font-bold text-primary-foreground">حفظ</button>
