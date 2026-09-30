@@ -377,6 +377,9 @@ export type Database = {
           holders: Json
           id: string
           is_custom: boolean
+          job_goal: string
+          organizational_link: string
+          required_qualifications: string
           tasks: Json
           title: string
           updated_at: string
@@ -387,6 +390,9 @@ export type Database = {
           holders?: Json
           id?: string
           is_custom?: boolean
+          job_goal?: string
+          organizational_link?: string
+          required_qualifications?: string
           tasks?: Json
           title: string
           updated_at?: string
@@ -397,6 +403,9 @@ export type Database = {
           holders?: Json
           id?: string
           is_custom?: boolean
+          job_goal?: string
+          organizational_link?: string
+          required_qualifications?: string
           tasks?: Json
           title?: string
           updated_at?: string

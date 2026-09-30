@@ -204,6 +204,13 @@
       "when": 1790791310880,
       "tag": "0028_job_desc_holders",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1790791838743,
+      "tag": "0029_add_job_description_details",
+      "breakpoints": true
     }
   ]
 }
