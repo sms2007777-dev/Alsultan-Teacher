@@ -183,9 +183,11 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
   const allCats = useMemo(() => [...CATEGORIES, ...Array.from(new Set(rows.map((r) => r.category).filter((c) => c && !(CATEGORIES as readonly string[]).includes(c))))], [rows]);
   const counts = useMemo(() => Object.fromEntries(allCats.map((c) => [c, rows.filter((r) => r.category === c).length])), [rows, allCats]);
   const [otherCat, setOtherCat] = useState(false);
+  const [manualPerson, setManualPerson] = useState(false);
+  const sortedNames = useMemo(() => [...names].sort((a, b) => a.name.localeCompare(b.name, "ar-SA", { sensitivity: "base" })), [names]);
 
   function openNew(category = "") {
-    setMsg(""); setStep(1); setCustom(false); setOtherCat(!!category && !allCats.includes(category));
+    setMsg(""); setStep(1); setCustom(false); setManualPerson(false); setOtherCat(!!category && !allCats.includes(category));
     const next = String(rows.length + 1);
     setForm({ person_name: "", category, task: "", decision_no: next, decision_date: today(), start_date: today(), end_date: null, body: "" });
   }
@@ -294,7 +296,20 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
                   <button onClick={() => { setOtherCat(true); setForm({ ...form, category: allCats.includes(form.category) ? "" : form.category }); }} className={`inline-flex items-center gap-1 rounded-full border border-dashed px-3 py-1.5 text-xs transition ${otherCat ? "border-gold bg-gold/20" : "border-gold/60 hover:bg-gold/10"}`}><Plus className="h-3 w-3" />فئة أخرى (إضافة يدوية)</button></div>
                 {otherCat && <input autoFocus value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder="اكتب اسم الفئة، مثل: مشرف تغذية، مراقب اختبارات…" className={`${inputCls} mt-3`} />}
               </div>
-              <label className="block text-xs text-muted-foreground">اسم المكلَّف<input list="people" autoFocus value={form.person_name} onChange={(e) => { const v = e.target.value; const hit = names.find((n) => n.name === v); setForm({ ...form, person_name: v, category: form.category || (hit ? (hit.hint === "معلم" ? "معلم" : (CATEGORIES as readonly string[]).find((c) => hit.hint.includes(c)) ?? "") : "") }); }} placeholder="اكتب الاسم أو اختره من منسوبي المدرسة" className={`${inputCls} mt-1`} /></label>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-xs text-muted-foreground">اسم المكلَّف — من جميع المستخدمين</p>
+                  <button type="button" onClick={() => { setManualPerson((v) => !v); setForm({ ...form, person_name: "" }); }} className="shrink-0 text-xs font-medium text-primary transition hover:text-gold">{manualPerson ? "العودة إلى قائمة المستخدمين" : "+ إدخال اسم يدويًا"}</button>
+                </div>
+                {manualPerson ? (
+                  <input autoFocus value={form.person_name} onChange={(e) => setForm({ ...form, person_name: e.target.value })} placeholder="اكتب اسم المكلَّف" className={inputCls} />
+                ) : (
+                  <select value={form.person_name} aria-label="اختر المكلَّف من جميع المستخدمين" onChange={(e) => { const v = e.target.value; const hit = sortedNames.find((n) => n.name === v); setForm({ ...form, person_name: v, category: form.category || (hit ? (hit.hint === "معلم" ? "معلم" : (CATEGORIES as readonly string[]).find((c) => hit.hint.includes(c)) ?? "") : "") }); }} className={inputCls}>
+                    <option value="">اختر من جميع المستخدمين ({ar(sortedNames.length)})</option>
+                    {sortedNames.map((n, i) => <option key={`${n.name}-${n.hint}-${i}`} value={n.name}>{n.name} — {n.hint}</option>)}
+                  </select>
+                )}
+              </div>
             </div>
           )}
           {step === 2 && (
