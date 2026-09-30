@@ -2,6 +2,7 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, ShieldCheck, Sparkles, Plus, Minus, X, Ban, Save, Trash2, Printer, Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import moeLogo from "@/assets/moe-official-logo.png";
 
 export const Route = createFileRoute("/_authenticated/discipline_/supervision")({
   beforeLoad: ({ context }) => {
@@ -21,7 +22,7 @@ export const Route = createFileRoute("/_authenticated/discipline_/supervision")(
 });
 
 type Person = { id: string; full_name: string; staff: boolean; role: string };
-type Slot = { person_id: string; person_name: string; is_staff: boolean };
+type Slot = { person_id: string; person_name: string; is_staff: boolean; location: string };
 const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
 const ar = (n: number) => n.toLocaleString("ar-SA");
 const coll = new Intl.Collator("ar-SA");
@@ -44,7 +45,7 @@ function SupervisionPage() {
       const [t, s, r, st, mine] = await Promise.all([
         supabase.from("teachers").select("id,full_name,specialization"),
         isAdmin ? supabase.from("staff").select("id,full_name,position").eq("is_active", true) : Promise.resolve({ data: [] as any[] }),
-        supabase.from("recess_supervision").select("day,person_id,person_name,is_staff").order("created_at"),
+        supabase.from("recess_supervision").select("day,person_id,person_name,is_staff,location").order("created_at"),
         supabase.from("supervision_settings").select("*").eq("id", 1).maybeSingle(),
         supabase.from("teachers").select("id").eq("user_id", user.id),
       ]);
@@ -81,7 +82,7 @@ function SupervisionPage() {
       const need = Math.min(counts[d]!, pool.length);
       const order = [...pool].sort((a, b) => (cnt.get(a.id)! - cnt.get(b.id)!) || Math.random() - 0.5);
       for (const p of order.slice(0, need)) {
-        g[d]!.push({ person_id: p.id, person_name: p.full_name, is_staff: p.staff });
+        g[d]!.push({ person_id: p.id, person_name: p.full_name, is_staff: p.staff, location: "" });
         cnt.set(p.id, cnt.get(p.id)! + 1);
       }
     }
@@ -91,10 +92,11 @@ function SupervisionPage() {
   function add(d: number, p: Person) {
     if (grid[d]!.some((s) => s.person_id === p.id)) return;
     const g = grid.map((x) => [...x]);
-    g[d]!.push({ person_id: p.id, person_name: p.full_name, is_staff: p.staff });
+    g[d]!.push({ person_id: p.id, person_name: p.full_name, is_staff: p.staff, location: "" });
     setGrid(g); touch();
     if (g[d]!.length >= counts[d]!) setPicker(null);
   }
+  const setLoc = (d: number, id: string, v: string) => { setGrid(grid.map((x, i) => (i === d ? x.map((s) => (s.person_id === id ? { ...s, location: v } : s)) : x))); touch(); };
   const remove = (d: number, id: string) => { setGrid(grid.map((x, i) => (i === d ? x.filter((s) => s.person_id !== id) : x))); touch(); };
   const setCount = (d: number, v: number) => { const c = [...counts]; c[d] = Math.max(0, Math.min(20, v)); setCounts(c); touch(); };
   const toggleEx = (id: string) => {
@@ -123,7 +125,38 @@ function SupervisionPage() {
 
   return (
     <div className="min-h-screen bg-background pb-28" dir="rtl">
-      <style>{`@media print{@page{size:A4 landscape;margin:10mm} body *{visibility:hidden} .sup-print,.sup-print *{visibility:visible} .sup-print{position:absolute;inset:0} .no-print{display:none!important}}`}</style>
+      <style>{`.sup-doc{display:none}@media print{@page{size:A4 portrait;margin:10mm 12mm} body *{visibility:hidden} .sup-doc,.sup-doc *{visibility:visible} .sup-doc{display:block;position:absolute;inset:0;background:#fff;color:#000} .no-print{display:none!important}}`}</style>
+      <datalist id="sup-locs">{["الساحة الرئيسية", "المقصف", "الممرات", "دورات المياه", "البوابة", "الملاعب", "المصلى", "الدور العلوي"].map((l) => <option key={l} value={l} />)}</datalist>
+      <div className="sup-doc" dir="rtl" style={{ fontSize: "10.5pt" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "2px solid #000", paddingBottom: 6, marginBottom: 8 }}>
+          <div style={{ fontSize: "9pt", lineHeight: 1.6 }}>المملكة العربية السعودية<br />وزارة التعليم</div>
+          <img src={moeLogo} alt="" style={{ height: 52 }} />
+          <div style={{ fontSize: "9pt", lineHeight: 1.6, textAlign: "left" }}>العام الدراسي ١٤٤٨هـ<br />{new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura").format(new Date())}</div>
+        </div>
+        <h2 style={{ textAlign: "center", fontSize: "14pt", fontWeight: 700, margin: "4px 0 8px" }}>جدول الإشراف على الفسحة</h2>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead><tr>{["اليوم", "م", "اسم المشرف", "الصفة", "مكان الإشراف", "التوقيع"].map((h) => <th key={h} style={{ border: "1px solid #000", background: "#eee", padding: "4px 6px" }}>{h}</th>)}</tr></thead>
+          <tbody>
+            {DAYS.map((dn, d) => {
+              const rows = grid[d]!.length ? grid[d]! : [null];
+              return rows.map((s, i) => (
+                <tr key={dn + i} style={{ breakInside: "avoid" }}>
+                  {i === 0 && <td rowSpan={rows.length} style={{ border: "1px solid #000", padding: "4px 6px", fontWeight: 700, textAlign: "center", width: "12%" }}>{dn}</td>}
+                  <td style={{ border: "1px solid #000", padding: "4px 6px", textAlign: "center", width: "5%" }}>{s ? ar(i + 1) : ""}</td>
+                  <td style={{ border: "1px solid #000", padding: "4px 6px" }}>{s?.person_name ?? "—"}</td>
+                  <td style={{ border: "1px solid #000", padding: "4px 6px", width: "13%" }}>{s ? (s.is_staff ? people.find((p) => p.id === s.person_id)?.role ?? "إداري" : "معلم") : ""}</td>
+                  <td style={{ border: "1px solid #000", padding: "4px 6px", width: "20%" }}>{s?.location ?? ""}</td>
+                  <td style={{ border: "1px solid #000", padding: "4px 6px", width: "20%", height: 26 }}></td>
+                </tr>
+              ));
+            })}
+          </tbody>
+        </table>
+        <div style={{ display: "flex", justifyContent: "space-between", marginTop: 24, fontSize: "10pt" }}>
+          <div>وكيل الشؤون التعليمية: ....................</div>
+          <div>مدير المدرسة: ....................</div>
+        </div>
+      </div>
       <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
           <Link to="/discipline" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold hover:text-gold" aria-label="رجوع"><ArrowRight className="h-5 w-5" /></Link>
@@ -172,10 +205,13 @@ function SupervisionPage() {
                   )}
                   <ul className="flex-1 space-y-2">
                     {grid[d]!.map((s, i) => (
-                      <li key={s.person_id} className={`group flex items-center gap-2 rounded-xl border px-3 py-2 text-sm transition ${myIds.includes(s.person_id) ? "border-gold bg-gold/10" : "border-border bg-background"}`}>
+                      <li key={s.person_id} className={`group flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-sm transition ${myIds.includes(s.person_id) ? "border-gold bg-gold/10" : "border-border bg-background"}`}>
                         <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary/10 text-[11px] text-primary">{ar(i + 1)}</span>
                         <span className="flex-1 truncate">{s.person_name}</span>
                         {s.is_staff && <span className="rounded-full bg-gold/15 px-1.5 text-[10px] text-gold">إداري</span>}
+                        {isAdmin ? (
+                          <input list="sup-locs" value={s.location} onChange={(e) => setLoc(d, s.person_id, e.target.value)} placeholder="مكان الإشراف" className="order-last w-full rounded-lg border border-border bg-muted/40 px-2 py-1 text-xs outline-none focus:border-gold" />
+                        ) : s.location ? <span className="order-last w-full text-[11px] text-muted-foreground">📍 {s.location}</span> : null}
                         {isAdmin && <button onClick={() => remove(d, s.person_id)} className="no-print text-muted-foreground hover:text-destructive" aria-label="إزالة"><X className="h-4 w-4" /></button>}
                       </li>
                     ))}

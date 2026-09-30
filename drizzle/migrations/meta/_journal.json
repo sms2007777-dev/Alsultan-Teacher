@@ -155,6 +155,13 @@
       "when": 1790765817264,
       "tag": "0021_staff_absences",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1790766247215,
+      "tag": "0022_supervision_location",
+      "breakpoints": true
     }
   ]
 }

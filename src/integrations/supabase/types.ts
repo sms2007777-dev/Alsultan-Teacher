@@ -348,6 +348,7 @@ export type Database = {
           day: number
           id: string
           is_staff: boolean
+          location: string
           person_id: string
           person_name: string
         }
@@ -356,6 +357,7 @@ export type Database = {
           day: number
           id?: string
           is_staff?: boolean
+          location?: string
           person_id: string
           person_name: string
         }
@@ -364,6 +366,7 @@ export type Database = {
           day?: number
           id?: string
           is_staff?: boolean
+          location?: string
           person_id?: string
           person_name?: string
         }
