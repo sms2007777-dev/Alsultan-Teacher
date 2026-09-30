@@ -127,7 +127,7 @@ function MyAttendance() {
 }
 
 function AttendancePage() {
-  const [tab, setTab] = useState<"absence" | "late" | "reports" | "insights" | "fairness" | "staffSubs">("absence");
+  const [tab, setTab] = useState<"absence" | "late" | "reports" | "insights" | "fairness" | "staffSubs" | "subsReport" | "subsNotifs">("absence");
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   useEffect(() => {
     supabase.from("teachers").select("id, full_name, specialization").order("full_name").then(({ data }) => setTeachers(data ?? []));
@@ -146,11 +146,11 @@ function AttendancePage() {
       <main className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8">
         <h1 className="ds-rise font-display text-3xl sm:text-4xl">سجل الدوام</h1>
         <div className="mt-6 flex w-fit max-w-full overflow-x-auto rounded-xl border border-border bg-card p-1">
-          {([["absence", "الغياب"], ["late", "التأخر"], ["reports", "التقارير"], ["fairness", "ميزان العدالة"], ["staffSubs", "سند غير المعلمين"], ["insights", "التحليل الذكي"]] as const).map(([k, l]) => (
+          {([["absence", "الغياب"], ["late", "التأخر"], ["reports", "التقارير"], ["fairness", "ميزان العدالة"], ["staffSubs", "سند غير المعلمين"], ["subsReport", "تقرير السند"], ["subsNotifs", "إشعارات الانتظار"], ["insights", "التحليل الذكي"]] as const).map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition sm:px-6 ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>
           ))}
         </div>
-        <div className="mt-6">{tab === "absence" ? <Absence teachers={teachers} /> : tab === "late" ? <Lateness teachers={teachers} /> : tab === "reports" ? <Reports teachers={teachers} /> : tab === "fairness" ? <FairnessReport /> : tab === "staffSubs" ? <StaffSubsLog /> : <Insights goToLate={() => setTab("late")} />}</div>
+        <div className="mt-6">{tab === "absence" ? <Absence teachers={teachers} /> : tab === "late" ? <Lateness teachers={teachers} /> : tab === "reports" ? <Reports teachers={teachers} /> : tab === "fairness" ? <FairnessReport /> : tab === "staffSubs" ? <StaffSubsLog /> : tab === "subsReport" ? <SubsReport /> : tab === "subsNotifs" ? <SubsNotifs /> : <Insights goToLate={() => setTab("late")} />}</div>
       </main>
     </div>
   );
@@ -839,30 +839,38 @@ function Insights({ goToLate }: { goToLate: () => void }) {
   );
 }
 
+function monthEnd(d: string) {
+  const m = d.slice(0, 7);
+  return `${m}-${String(new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0).getDate()).padStart(2, "0")}`;
+}
+
 function FairnessReport() {
   const [q, setQ] = useState("");
   const [loading, setLoading] = useState(true);
-  const [rows, setRows] = useState<{ id: string; name: string; exempt: boolean; scheduled: boolean; n: number }[]>([]);
+  const [from, setFrom] = useState(today().slice(0, 7) + "-01");
+  const [to, setTo] = useState(monthEnd(today()));
+  const [rows, setRows] = useState<{ id: string; name: string; exempt: boolean; scheduled: boolean; n: number; days: number }[]>([]);
   useEffect(() => {
     (async () => {
-      const month = today().slice(0, 7);
-      const lastDay = () => `${month}-${String(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate()).padStart(2, "0")}`;
+      setLoading(true);
       const [t, sch, subs] = await Promise.all([
         supabase.from("teachers").select("id, full_name, no_substitution").order("full_name"),
         supabase.from("teacher_schedule").select("teacher_id"),
-        supabase.from("substitutions").select("substitute_teacher_id").gte("sub_date", `${month}-01`).lte("sub_date", lastDay()),
+        supabase.from("substitutions").select("substitute_teacher_id, sub_date").gte("sub_date", from).lte("sub_date", to),
       ]);
+      const daySets = new Map<string, Set<string>>();
+      (subs.data ?? []).forEach((r: { substitute_teacher_id: string | null; sub_date: string }) => { if (r.substitute_teacher_id) { const st = daySets.get(r.substitute_teacher_id) ?? new Set<string>(); st.add(r.sub_date); daySets.set(r.substitute_teacher_id, st); } });
       const scheduled = new Set<string>((sch.data ?? []).map((r: { teacher_id: string }) => r.teacher_id));
       const counts = new Map<string, number>();
       (subs.data ?? []).forEach((r: { substitute_teacher_id: string | null }) => { if (r.substitute_teacher_id) counts.set(r.substitute_teacher_id, (counts.get(r.substitute_teacher_id) ?? 0) + 1); });
       setRows(
         ((t.data ?? []) as { id: string; full_name: string; no_substitution: boolean }[])
-          .map((t) => ({ id: t.id, name: t.full_name, exempt: !!t.no_substitution, scheduled: scheduled.has(t.id), n: counts.get(t.id) ?? 0 }))
+          .map((t) => ({ id: t.id, name: t.full_name, exempt: !!t.no_substitution, scheduled: scheduled.has(t.id), n: counts.get(t.id) ?? 0, days: daySets.get(t.id)?.size ?? 0 }))
           .sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, "ar")),
       );
       setLoading(false);
     })();
-  }, []);
+  }, [from, to]);
   const inScale = rows.filter((r) => r.scheduled);
   const eligible = inScale.filter((r) => !r.exempt);
   const exempt = inScale.filter((r) => r.exempt);
@@ -873,8 +881,17 @@ function FairnessReport() {
       <div className="rounded-xl border border-border bg-card p-5">
         <h2 className="font-display text-lg">تقرير ميزان العدالة</h2>
         <p className="mt-1 text-xs leading-6 text-muted-foreground">
-          يشمل الميزان من لديه جدول مدرسي مسجّل، ويستثني من سُجّل عليه «لا يُسند إليه» من شاشة الجدول المدرسي ← جدول الانتظار ← ميزان العدالة. حصص الانتظار محسوبة للشهر الحالي ({today().slice(0, 7).replace("-", "/")}).
+          يشمل الميزان من لديه جدول مدرسي مسجّل، ويستثني من سُجّل عليه «لا يُسند إليه» من شاشة الجدول المدرسي ← جدول الانتظار ← ميزان العدالة. الفترة المعروضة: من {from} إلى {to}.
         </p>
+        <div className="mt-3 flex flex-wrap gap-3">
+          <label className="text-xs text-muted-foreground">من<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={`${inputCls} mt-1`} /></label>
+          <label className="text-xs text-muted-foreground">إلى<input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={`${inputCls} mt-1`} /></label>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2 text-xs">
+          <span className="rounded-full bg-gold/15 px-3 py-1 font-bold text-gold">إجمالي حصص الانتظار: {ar(inScale.reduce((a, r) => a + r.n, 0))}</span>
+          <span className="rounded-full bg-primary/10 px-3 py-1 font-bold text-primary">معلمون سُنِد إليهم: {ar(inScale.filter((r) => r.n > 0).length)}</span>
+          <span className="rounded-full bg-destructive/10 px-3 py-1 font-bold text-destructive">عدد الرافضين للسند: {ar(inScale.filter((r) => r.exempt).length)}</span>
+        </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-4">
         <div className="rounded-xl border border-gold/40 bg-gold/10 p-5">
@@ -911,7 +928,7 @@ function FairnessReport() {
               ? <span className="rounded-full border border-destructive/40 bg-destructive/5 px-3 py-1 text-xs font-bold text-destructive">لا يُسند إليه</span>
               : <span className="rounded-full bg-primary/10 px-3 py-1 text-xs text-primary">يُسند إليه</span>}
             <span className="w-40 shrink-0">
-              <span className="block text-xs text-muted-foreground">حصص الانتظار: <b className="text-gold">{ar(r.n)}</b></span>
+              <span className="block text-xs text-muted-foreground">حصص: <b className="text-gold">{ar(r.n)}</b> · أيام: <b className="text-primary">{ar(r.days)}</b></span>
               <span className="mt-1 block h-1.5 rounded-full bg-muted"><span className="block h-full rounded-full bg-gradient-to-l from-gold to-primary transition-all" style={{ width: `${(r.n / maxN) * 100}%` }} /></span>
             </span>
           </div>
@@ -959,6 +976,7 @@ function StaffSubsLog() {
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <span className="rounded-full bg-gold/15 px-3 py-1.5 text-xs font-bold text-gold">إجمالي الحصص المسندة: {ar(rows.length)}</span>
+        <span className="rounded-full bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary">عدد الأيام: {ar(new Set(rows.map((r) => r.sub_date)).size)}</span>
         <label className="block max-w-xs text-xs text-muted-foreground">بحث بالاسم
           <div className="relative mt-1">
             <Search className="absolute right-3 top-3.5 h-4 w-4 text-muted-foreground" />
@@ -966,6 +984,25 @@ function StaffSubsLog() {
           </div>
         </label>
       </div>
+      {rows.length > 0 && (
+        <div className="rounded-xl border border-border bg-card p-4">
+          <h3 className="mb-3 text-sm font-bold">التفاصيل اليومية</h3>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {[...new Set(rows.map((r) => r.sub_date))].map((d) => {
+              const dr = rows.filter((r) => r.sub_date === d);
+              return (
+                <div key={d} className="rounded-lg border border-gold/30 bg-gold/5 p-3 text-xs">
+                  <div className="flex items-center justify-between"><b>{d}</b><span className="rounded-full bg-gold px-2 py-0.5 font-bold text-primary-foreground">{ar(dr.length)} حصة</span></div>
+                  <Hj d={d} />
+                  <ul className="mt-2 space-y-0.5 text-muted-foreground">
+                    {[...new Set(dr.map((r) => r.staffName))].map((n) => <li key={n}>{n}: {ar(dr.filter((r) => r.staffName === n).length)}</li>)}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div className="overflow-hidden rounded-xl border border-border bg-card">
         {loading && <p className="p-6 text-center text-sm text-muted-foreground">جارٍ التحميل…</p>}
         {!loading && rows.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">{q.trim() ? "لا يوجد سجل مطابق للبحث" : "لا توجد حصص مسندة لغير المعلمين بعد"}</p>}
@@ -997,4 +1034,122 @@ function StaffSubsLog() {
 
 function shortGradeSafe(g: string) {
   return g.replace(" ابتدائي", "");
+}
+
+const methodLabel: Record<string, string> = { fair: "توليد بعدالة", staff: "توليد يدوي — غير المعلمين", manual: "إسناد يدوي" };
+
+function SubsReport() {
+  const [from, setFrom] = useState(today().slice(0, 7) + "-01");
+  const [to, setTo] = useState(monthEnd(today()));
+  const [loading, setLoading] = useState(true);
+  const [rows, setRows] = useState<{ id: string; sub_date: string; period: number; sub: string; staff: boolean; absent: string; cls: string; subject: string; created_at: string; email: string; method: string }[]>([]);
+  useEffect(() => {
+    (async () => {
+      setLoading(true);
+      const [subs, staff, teachers] = await Promise.all([
+        supabase.from("substitutions").select("id, sub_date, period, substitute_staff_id, substitute_teacher_id, absent_teacher_id, subject, grade, section, created_at, created_by_email, method").gte("sub_date", from).lte("sub_date", to).order("sub_date", { ascending: false }).order("period").limit(5000),
+        supabase.from("staff").select("id, full_name"),
+        supabase.from("teachers").select("id, full_name"),
+      ]);
+      const sM = new Map(((staff.data ?? []) as { id: string; full_name: string }[]).map((r) => [r.id, r.full_name]));
+      const tM = new Map(((teachers.data ?? []) as { id: string; full_name: string }[]).map((r) => [r.id, r.full_name]));
+      setRows((subs.data ?? []).map((r) => ({
+        id: r.id, sub_date: r.sub_date, period: r.period,
+        sub: r.substitute_staff_id ? sM.get(r.substitute_staff_id) ?? "—" : r.substitute_teacher_id ? tM.get(r.substitute_teacher_id) ?? "—" : "لم يُسند",
+        staff: !!r.substitute_staff_id, absent: tM.get(r.absent_teacher_id) ?? "—",
+        cls: `${shortGradeSafe(r.grade)}${r.section ? ` / ${r.section}` : ""}`, subject: r.subject,
+        created_at: r.created_at, email: r.created_by_email || "—", method: r.method,
+      })));
+      setLoading(false);
+    })();
+  }, [from, to]);
+  const assigned = rows.filter((r) => r.sub !== "لم يُسند");
+  return (
+    <section className="ds-rise space-y-6">
+      <div className="rounded-xl border border-border bg-card p-5">
+        <h2 className="font-display text-lg">تقرير السند من جدول الانتظار</h2>
+        <p className="mt-1 text-xs leading-6 text-muted-foreground">كل حصة سُنِدت، مع تاريخ السند والحساب الذي حفظها وطريقة التوليد. السجلات القديمة قبل هذا التحديث لا تحمل اسم الحساب.</p>
+        <div className="mt-3 flex flex-wrap gap-3">
+          <label className="text-xs text-muted-foreground">من<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={`${inputCls} mt-1`} /></label>
+          <label className="text-xs text-muted-foreground">إلى<input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={`${inputCls} mt-1`} /></label>
+        </div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-4">
+        {[["الحصص المسندة", assigned.length, "text-gold"], ["للمعلمين", assigned.filter((r) => !r.staff).length, "text-primary"], ["للهيئة الإدارية", assigned.filter((r) => r.staff).length, "text-gold"], ["بلا بديل", rows.length - assigned.length, "text-destructive"]].map(([l, n, c]) => (
+          <div key={l as string} className="rounded-xl border border-border bg-card p-5"><div className="text-xs text-muted-foreground">{l}</div><div className={`mt-2 font-display text-3xl ${c}`}>{ar(n as number)}</div></div>
+        ))}
+      </div>
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
+        {loading && <p className="p-6 text-center text-sm text-muted-foreground">جارٍ التحميل…</p>}
+        {!loading && rows.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">لا توجد حصص انتظار في هذه الفترة</p>}
+        {rows.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[820px] text-sm">
+              <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>
+                {["التاريخ", "الحصة", "الساند", "بدل", "الفصل", "الطريقة", "تاريخ السند", "الحساب"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 text-right font-medium">{h}</th>)}
+              </tr></thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id} className="border-t border-border">
+                    <td className="whitespace-nowrap px-3 py-3 text-xs">{r.sub_date}</td>
+                    <td className="px-3 py-3">{ar(r.period)}</td>
+                    <td className="px-3 py-3 font-medium">{r.sub}{r.staff && <span className="ms-1 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold">إداري</span>}</td>
+                    <td className="px-3 py-3">{r.absent}</td>
+                    <td className="whitespace-nowrap px-3 py-3 text-xs">{r.cls}{r.subject ? ` · ${r.subject}` : ""}</td>
+                    <td className="whitespace-nowrap px-3 py-3 text-xs">{methodLabel[r.method] ?? r.method}</td>
+                    <td className="whitespace-nowrap px-3 py-3 text-xs" dir="ltr">{new Date(r.created_at).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" })}</td>
+                    <td className="px-3 py-3 text-xs" dir="ltr">{r.email}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+type NotifDetail = { period: number; absent: string; substitute: string; staff: boolean; subject: string; grade: string; section: string };
+
+function SubsNotifs() {
+  const [loading, setLoading] = useState(true);
+  const [rows, setRows] = useState<{ id: string; title: string; body: string; created_at: string; created_by_email: string; details: NotifDetail[] }[]>([]);
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase.from("admin_notifications").select("id, title, body, created_at, created_by_email, details").order("created_at", { ascending: false }).limit(200);
+      setRows((data ?? []).map((r) => ({ ...r, details: (Array.isArray(r.details) ? r.details : []) as unknown as NotifDetail[] })));
+      setLoading(false);
+    })();
+  }, []);
+  return (
+    <section className="ds-rise space-y-4">
+      <div className="rounded-xl border border-border bg-card p-5">
+        <h2 className="font-display text-lg">إشعارات جدول الانتظار</h2>
+        <p className="mt-1 text-xs leading-6 text-muted-foreground">يُسجَّل إشعار تلقائيًا عند كل حفظ لتوليد الانتظار بعدالة أو التوليد اليدوي، مع تفاصيل كل حصة والساند.</p>
+      </div>
+      {loading && <p className="p-6 text-center text-sm text-muted-foreground">جارٍ التحميل…</p>}
+      {!loading && rows.length === 0 && <p className="rounded-xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">لا توجد إشعارات بعد</p>}
+      {rows.map((n) => (
+        <article key={n.id} className="rounded-xl border border-border bg-card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <b className="text-sm text-primary">{n.title}</b>
+            <span className="text-[11px] text-muted-foreground" dir="ltr">{new Date(n.created_at).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" })}{n.created_by_email ? ` · ${n.created_by_email}` : ""}</span>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">{n.body}</p>
+          {n.details.length > 0 && (
+            <ul className="mt-3 divide-y divide-border rounded-lg border border-border text-xs">
+              {n.details.map((d, i) => (
+                <li key={i} className="flex flex-wrap items-center gap-2 px-3 py-2">
+                  <span className="inline-grid h-6 w-6 place-items-center rounded-full border border-gold/50 text-gold">{ar(d.period)}</span>
+                  <b>{d.substitute}</b>{d.staff && <span className="rounded-full bg-gold/15 px-2 text-[10px] font-bold text-gold">إداري</span>}
+                  <span className="text-muted-foreground">بدل {d.absent} · {shortGradeSafe(d.grade)}{d.section ? ` / ${d.section}` : ""}{d.subject ? ` · ${d.subject}` : ""}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </article>
+      ))}
+    </section>
+  );
 }

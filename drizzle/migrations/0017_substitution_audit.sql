@@ -1,0 +1,2 @@
+ALTER TABLE public.substitutions ADD COLUMN IF NOT EXISTS created_by uuid, ADD COLUMN IF NOT EXISTS created_by_email text NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS method text NOT NULL DEFAULT 'manual';
+ALTER TABLE public.admin_notifications ADD COLUMN IF NOT EXISTS details jsonb NOT NULL DEFAULT '[]'::jsonb, ADD COLUMN IF NOT EXISTS created_by_email text NOT NULL DEFAULT '';
