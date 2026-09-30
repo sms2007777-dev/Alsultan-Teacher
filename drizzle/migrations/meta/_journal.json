@@ -169,6 +169,13 @@
       "when": 1790767092638,
       "tag": "0023_create_duty_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1790771088805,
+      "tag": "0024_duty_status",
+      "breakpoints": true
     }
   ]
 }
