@@ -55,7 +55,7 @@ function SupervisionPage() {
       ].sort((a, b) => coll.compare(a.full_name, b.full_name));
       setPeople(ps);
       const g: Slot[][] = [[], [], [], [], []];
-      for (const x of (r.data ?? []) as any[]) if (x.day >= 0 && x.day < 5) g[x.day].push(x);
+      for (const x of (r.data ?? []) as any[]) if (x.day >= 0 && x.day < 5) g[x.day]!.push(x);
       setGrid(g);
       if (st.data) {
         setCounts((st.data.day_counts as number[]) ?? [4, 4, 4, 4, 4]);
@@ -78,10 +78,10 @@ function SupervisionPage() {
     const cnt = new Map<string, number>(pool.map((p) => [p.id, 0]));
     const g: Slot[][] = [[], [], [], [], []];
     for (let d = 0; d < 5; d++) {
-      const need = Math.min(counts[d], pool.length);
+      const need = Math.min(counts[d]!, pool.length);
       const order = [...pool].sort((a, b) => (cnt.get(a.id)! - cnt.get(b.id)!) || Math.random() - 0.5);
       for (const p of order.slice(0, need)) {
-        g[d].push({ person_id: p.id, person_name: p.full_name, is_staff: p.staff });
+        g[d]!.push({ person_id: p.id, person_name: p.full_name, is_staff: p.staff });
         cnt.set(p.id, cnt.get(p.id)! + 1);
       }
     }
@@ -89,11 +89,11 @@ function SupervisionPage() {
   }
 
   function add(d: number, p: Person) {
-    if (grid[d].some((s) => s.person_id === p.id)) return;
+    if (grid[d]!.some((s) => s.person_id === p.id)) return;
     const g = grid.map((x) => [...x]);
-    g[d].push({ person_id: p.id, person_name: p.full_name, is_staff: p.staff });
+    g[d]!.push({ person_id: p.id, person_name: p.full_name, is_staff: p.staff });
     setGrid(g); touch();
-    if (g[d].length >= counts[d]) setPicker(null);
+    if (g[d]!.length >= counts[d]!) setPicker(null);
   }
   const remove = (d: number, id: string) => { setGrid(grid.map((x, i) => (i === d ? x.filter((s) => s.person_id !== id) : x))); touch(); };
   const setCount = (d: number, v: number) => { const c = [...counts]; c[d] = Math.max(0, Math.min(20, v)); setCounts(c); touch(); };
@@ -153,25 +153,25 @@ function SupervisionPage() {
           <h2 className="mb-3 hidden text-center font-display text-lg print:block">جدول الإشراف على الفسحة</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             {DAYS.map((dn, d) => {
-              const full = grid[d].length >= counts[d];
+              const full = grid[d]!.length >= counts[d]!;
               return (
                 <section key={d} className="ds-rise flex flex-col rounded-2xl border border-border bg-card p-4 transition hover:border-gold/60 hover:shadow-lg" style={{ animationDelay: `${d * 70}ms` }}>
                   <div className="mb-3 flex items-center justify-between">
                     <h3 className="font-display text-base">{dn}</h3>
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] ${full ? "bg-primary/10 text-primary" : "bg-gold/15 text-gold"}`}>{ar(grid[d].length)}/{ar(counts[d])}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] ${full ? "bg-primary/10 text-primary" : "bg-gold/15 text-gold"}`}>{ar(grid[d]!.length)}/{ar(counts[d]!)}</span>
                   </div>
                   {isAdmin && (
                     <div className="no-print mb-3 flex items-center justify-between rounded-lg bg-muted/50 px-2 py-1 text-xs">
                       <span className="text-muted-foreground">عدد المشرفين</span>
                       <div className="flex items-center gap-1">
-                        <button onClick={() => setCount(d, counts[d] - 1)} className="grid h-6 w-6 place-items-center rounded-md border border-border bg-card" aria-label="إنقاص"><Minus className="h-3 w-3" /></button>
-                        <span className="w-5 text-center font-medium">{ar(counts[d])}</span>
-                        <button onClick={() => setCount(d, counts[d] + 1)} className="grid h-6 w-6 place-items-center rounded-md border border-border bg-card" aria-label="زيادة"><Plus className="h-3 w-3" /></button>
+                        <button onClick={() => setCount(d, counts[d]! - 1)} className="grid h-6 w-6 place-items-center rounded-md border border-border bg-card" aria-label="إنقاص"><Minus className="h-3 w-3" /></button>
+                        <span className="w-5 text-center font-medium">{ar(counts[d]!)}</span>
+                        <button onClick={() => setCount(d, counts[d]! + 1)} className="grid h-6 w-6 place-items-center rounded-md border border-border bg-card" aria-label="زيادة"><Plus className="h-3 w-3" /></button>
                       </div>
                     </div>
                   )}
                   <ul className="flex-1 space-y-2">
-                    {grid[d].map((s, i) => (
+                    {grid[d]!.map((s, i) => (
                       <li key={s.person_id} className={`group flex items-center gap-2 rounded-xl border px-3 py-2 text-sm transition ${myIds.includes(s.person_id) ? "border-gold bg-gold/10" : "border-border bg-background"}`}>
                         <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary/10 text-[11px] text-primary">{ar(i + 1)}</span>
                         <span className="flex-1 truncate">{s.person_name}</span>
@@ -179,7 +179,7 @@ function SupervisionPage() {
                         {isAdmin && <button onClick={() => remove(d, s.person_id)} className="no-print text-muted-foreground hover:text-destructive" aria-label="إزالة"><X className="h-4 w-4" /></button>}
                       </li>
                     ))}
-                    {Array.from({ length: Math.max(0, counts[d] - grid[d].length) }).map((_, i) => (
+                    {Array.from({ length: Math.max(0, counts[d]! - grid[d]!.length) }).map((_, i) => (
                       <li key={"e" + i}>
                         <button disabled={!isAdmin} onClick={() => { setPicker(d); setQ(""); }} className="flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-border px-3 py-2 text-xs text-muted-foreground transition enabled:hover:border-primary enabled:hover:text-primary">
                           {isAdmin ? <><Plus className="h-3 w-3" /> اختيار مشرف</> : "—"}
@@ -235,7 +235,7 @@ function SupervisionPage() {
                   <div key={grp} className="mb-2">
                     <p className="px-1 py-1 text-xs text-muted-foreground">{grp}</p>
                     {list.map((p) => {
-                      const taken = grid[picker].some((s) => s.person_id === p.id);
+                      const taken = grid[picker]!.some((s) => s.person_id === p.id);
                       const ex = excluded.has(p.id);
                       return (
                         <button key={p.id} disabled={taken || ex} onClick={() => add(picker, p)} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-right text-sm transition enabled:hover:bg-muted disabled:opacity-40">
