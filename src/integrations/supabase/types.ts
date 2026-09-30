@@ -370,6 +370,36 @@ export type Database = {
         }
         Relationships: []
       }
+      job_descriptions: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          is_custom: boolean
+          tasks: Json
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          is_custom?: boolean
+          tasks?: Json
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          is_custom?: boolean
+          tasks?: Json
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       morning_assembly: {
         Row: {
           absent: boolean
