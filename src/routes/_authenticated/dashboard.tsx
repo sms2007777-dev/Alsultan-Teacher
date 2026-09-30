@@ -65,7 +65,8 @@ function Index() {
   const [showNew, setShowNew] = useState(false);
   const [newPasswordValue, setNewPasswordValue] = useState("");
   const [zoom, setZoom] = useState(1);
-  const { isAdmin, isTeacher } = Route.useRouteContext();
+  const { isAdmin, isTeacher, isStaff } = Route.useRouteContext();
+  const [capacities, setCapacities] = useState<string[]>([]);
 
   useEffect(() => {
     const saved = Number(localStorage.getItem("sultan-zoom"));
@@ -102,6 +103,13 @@ function Index() {
       setPendingEmail(data.user.new_email ?? "");
       const { data: row } = await supabase.from("profiles").select("display_name, job_title").eq("user_id", data.user.id).maybeSingle();
       if (row) setProfile(row);
+      if (!isAdmin) {
+        const [{ data: t }, { data: st }] = await Promise.all([
+          supabase.from("teachers").select("id").eq("user_id", data.user.id).maybeSingle(),
+          supabase.from("staff").select("position").eq("user_id", data.user.id).maybeSingle(),
+        ]);
+        setCapacities([...(t ? ["معلم"] : []), ...(st ? [st.position] : [])]);
+      }
     });
   }, []);
 
@@ -231,6 +239,12 @@ function Index() {
                 <h1 className="font-display text-2xl leading-[1.5] sm:text-3xl lg:text-4xl">
                   مرحبًا، {profile.display_name.split(" ")[0]}
                 </h1>
+                {capacities.length > 1 && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                    <span className="text-rail-muted">صفاتك في المنصة:</span>
+                    {capacities.map((c) => <span key={c} className="rounded-full border border-gold/60 bg-gold/15 px-3 py-1 font-bold text-gold">{c}</span>)}
+                  </div>
+                )}
                 <p className="mt-4 max-w-xl text-sm leading-7 text-rail-muted">منظومة موحّدة تجمع أدوات القيادة والتنظيم والجودة في تجربة رقمية متقدمة.</p>
               </div>
               <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-rail-border bg-rail-border text-center">
