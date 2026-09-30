@@ -1,4 +1,4 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight, BookCheck, CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardCheck,
@@ -46,7 +46,7 @@ const hijri = (d: Date, opts: Intl.DateTimeFormatOptions = { day: "numeric", mon
   new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", opts).format(d);
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const sunday = (d: Date) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - x.getDay()); return x; };
-const parseISO = (s: string) => { const [y, m, dd] = s.split("-").map(Number); return new Date(y, m - 1, dd); };
+const parseISO = (s: string) => { const [y = 1970, m = 1, dd = 1] = s.split("-").map(Number); return new Date(y, m - 1, dd); };
 
 const STATUS_CLASS: Record<Status, string> = {
   "": "border-dashed border-border bg-background text-muted-foreground hover:border-primary hover:text-primary",
