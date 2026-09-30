@@ -1,6 +1,6 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, CalendarRange, Loader2, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowRight, CalendarDays, CalendarRange, Loader2, Plus, Save, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ar } from "@/lib/schedule-utils";
 import { buildWeeks, DEFAULT_CALENDAR, isoDate, parseDate, weekOrdinal, type Holiday, type SchoolCalendar } from "@/lib/school-weeks";
@@ -44,6 +44,21 @@ function SettingsPage() {
   const setHoliday = (start: string, label: string | null) =>
     setCal((c) => ({ ...c, holidays: label === null ? c.holidays.filter((h) => h.start !== start) : [...c.holidays.filter((h) => h.start !== start), { start, label }] }));
 
+  const [dFrom, setDFrom] = useState("");
+  const [dTo, setDTo] = useState("");
+  const [dLabel, setDLabel] = useState("");
+  const dayHolidays = useMemo(() => cal.holidays.filter((h) => h.end).sort((a, b) => a.start.localeCompare(b.start)), [cal.holidays]);
+  const dayCount = (h: Holiday) => Math.round((parseDate(h.end ?? h.start).getTime() - parseDate(h.start).getTime()) / 86400000) + 1;
+  const fmt = (x: string) => `${hijri(parseDate(x))} (${ar(parseDate(x).getDate())}/${ar(parseDate(x).getMonth() + 1)})`;
+  const addDayHoliday = () => {
+    if (!dFrom) { setMsg("اختر تاريخ بداية الإجازة"); return; }
+    const end = dTo && dTo >= dFrom ? dTo : dFrom;
+    setCal((c) => ({ ...c, holidays: [...c.holidays, { start: dFrom, end, label: dLabel.trim() || "إجازة" }] }));
+    setDFrom(""); setDTo(""); setDLabel(""); setMsg("أُضيفت الإجازة — اضغط «حفظ» لاعتمادها");
+  };
+  const removeDayHoliday = (h: Holiday) =>
+    setCal((c) => ({ ...c, holidays: c.holidays.filter((x) => !(x.start === h.start && x.end === h.end && x.label === h.label)) }));
+
   async function save() {
     setSaving(true); setMsg("");
     const { error } = await supabase.from("school_calendar").upsert({ id: 1, ...cal, updated_at: new Date().toISOString() });
@@ -83,6 +98,44 @@ function SettingsPage() {
               </div>
             </section>
 
+            <section className="ds-card mb-6 p-5">
+              <h2 className="mb-1 flex items-center gap-2 font-display text-lg"><CalendarDays className="h-5 w-5 text-gold" /> إجازات بالأيام</h2>
+              <p className="mb-4 text-xs text-muted-foreground">لليوم الوطني أو الإجازات المطوّلة أو أي أيام محددة؛ اختر من تاريخ إلى تاريخ (أو يومًا واحدًا). إن غطّت الإجازة أيام الأسبوع الخمسة كلها صار الأسبوع إجازة ولا يُحتسب في الترقيم.</p>
+              <div className="mb-3 flex flex-wrap gap-2">
+                {["اليوم الوطني", "يوم التأسيس", "يوم العلم", "إجازة عيد الفطر", "إجازة عيد الأضحى", "إجازة مطوّلة", "إجازة منتصف الفصل"].map((n) => (
+                  <button key={n} type="button" onClick={() => setDLabel(n)} className={`rounded-full border px-3 py-1 text-xs transition-colors ${dLabel === n ? "border-gold bg-gold/15 text-gold" : "border-border hover:border-gold hover:text-gold"}`}>{n}</button>
+                ))}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-4">
+                <label className="text-sm">من تاريخ
+                  <input type="date" value={dFrom} onChange={(e) => { setDFrom(e.target.value); if (dTo && e.target.value > dTo) setDTo(""); }} className="mt-1 w-full rounded-lg border border-border bg-background p-2" />
+                </label>
+                <label className="text-sm">إلى تاريخ (اختياري)
+                  <input type="date" value={dTo} min={dFrom || undefined} onChange={(e) => setDTo(e.target.value)} className="mt-1 w-full rounded-lg border border-border bg-background p-2" />
+                </label>
+                <label className="text-sm">اسم الإجازة
+                  <input value={dLabel} onChange={(e) => setDLabel(e.target.value)} placeholder="مثال: اليوم الوطني" className="mt-1 w-full rounded-lg border border-border bg-background p-2" />
+                </label>
+                <div className="flex items-end">
+                  <button onClick={addDayHoliday} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-gold px-4 py-2 text-sm font-bold text-primary-foreground hover:opacity-90"><Plus className="h-4 w-4" /> إضافة الإجازة</button>
+                </div>
+              </div>
+              {dayHolidays.length > 0 && (
+                <ul className="mt-4 divide-y divide-border/60 rounded-lg border border-border">
+                  {dayHolidays.map((h) => (
+                    <li key={`${h.start}-${h.end}-${h.label}`} className="flex items-center justify-between gap-2 p-3 text-sm">
+                      <div>
+                        <div className="font-bold">{h.label}</div>
+                        <div className="text-[11px] text-muted-foreground">{h.end && h.end !== h.start ? `من ${fmt(h.start)} إلى ${fmt(h.end)}` : fmt(h.start)} · {ar(dayCount(h))} {dayCount(h) === 1 ? "يوم" : "أيام"}</div>
+                      </div>
+                      <button onClick={() => removeDayHoliday(h)} aria-label="حذف الإجازة" className="text-destructive"><Trash2 className="h-4 w-4" /></button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="mt-3 text-[11px] text-muted-foreground">لا تنس الضغط على «حفظ» في أعلى الصفحة بعد الإضافة أو الحذف.</p>
+            </section>
+
             <section className="ds-card overflow-hidden">
               <table className="w-full text-sm">
                 <thead className="bg-muted/60 text-[12px]">
@@ -97,11 +150,14 @@ function SettingsPage() {
                         <td className="p-2 font-bold">
                           {w.number ? `الأسبوع ${weekOrdinal(w.number)}` : "إجازة"}
                           {current && <span className="ms-2 rounded-full bg-gold px-2 py-0.5 text-[10px] text-primary-foreground">الحالي</span>}
+                          {w.offDays && !w.fromDays && <span className="ms-2 rounded-full border border-gold/50 px-2 py-0.5 text-[10px] font-normal text-gold">{w.offDays.map((o) => o.label).filter((v, i, a) => a.indexOf(v) === i).join("، ")} · {ar(w.offDays.length)} {w.offDays.length === 1 ? "يوم" : "أيام"}</span>}
                         </td>
                         <td className="p-2">{hijri(s)} <span className="text-[11px] text-muted-foreground">({ar(s.getDate())}/{ar(s.getMonth() + 1)})</span></td>
                         <td className="p-2">{hijri(e)}</td>
                         <td className="p-2">
-                          {w.holiday !== undefined ? (
+                          {w.fromDays ? (
+                            <span className="text-xs">{w.holiday} (بالأيام)</span>
+                          ) : w.holiday !== undefined ? (
                             <div className="flex items-center gap-1">
                               <input value={w.holiday} onChange={(ev) => setHoliday(w.start, ev.target.value)} placeholder="اسم الإجازة" className="w-32 rounded border border-border bg-background px-2 py-1 text-xs" />
                               <button onClick={() => setHoliday(w.start, null)} aria-label="إلغاء الإجازة" className="text-destructive"><Trash2 className="h-4 w-4" /></button>

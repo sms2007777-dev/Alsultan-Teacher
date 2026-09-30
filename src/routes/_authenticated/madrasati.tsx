@@ -223,6 +223,7 @@ function MadrasatiPage() {
               <button onClick={() => { const d = parseISO(week); d.setDate(d.getDate() - 7); setWeek(iso(d)); }} className="grid h-9 w-9 place-items-center rounded-lg border border-border text-muted-foreground transition-colors hover:border-gold hover:text-gold" aria-label="الأسبوع السابق"><ChevronRight className="h-4 w-4" /></button>
               <div className="rounded-xl bg-muted px-4 py-2 text-center">
                 <div className="font-display text-base font-bold text-gold">{wInfo?.number ? `الأسبوع ${weekOrdinal(wInfo.number)}` : wInfo?.holiday ? `إجازة: ${wInfo.holiday}` : "خارج التقويم الدراسي"}</div>
+                {wInfo?.offDays && !wInfo.holiday && <div className="text-[11px] text-muted-foreground">يتخلله: {wInfo.offDays.map((o) => o.label).filter((v, i, a) => a.indexOf(v) === i).join("، ")}</div>}
                 <div className="mt-0.5 text-[11px] text-muted-foreground">{hijri(weekDate)} — {hijri(weekEnd)}</div>
               </div>
               <button onClick={() => { const d = parseISO(week); d.setDate(d.getDate() + 7); setWeek(iso(d)); }} className="grid h-9 w-9 place-items-center rounded-lg border border-border text-muted-foreground transition-colors hover:border-gold hover:text-gold" aria-label="الأسبوع التالي"><ChevronLeft className="h-4 w-4" /></button>

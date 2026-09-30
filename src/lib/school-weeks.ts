@@ -1,4 +1,5 @@
-export type Holiday = { start: string; label: string };
+/** إجازة: بدون end = أسبوع كامل يبدأ من start (الأحد)؛ مع end = أيام من start إلى end. */
+export type Holiday = { start: string; end?: string; label: string };
 export type SchoolCalendar = { first_week_start: string; total_weeks: number; holidays: Holiday[] };
 
 export const DEFAULT_CALENDAR: SchoolCalendar = { first_week_start: "2026-08-23", total_weeks: 36, holidays: [] };
@@ -19,18 +20,36 @@ export function weekOrdinal(n: number): string {
 export const isoDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export const parseDate = (s: string) => { const [y = 1970, m = 1, d = 1] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 
-export type CalWeek = { start: string; number: number | null; holiday?: string };
+export type OffDay = { date: string; label: string };
+export type CalWeek = { start: string; number: number | null; holiday?: string; fromDays?: boolean; offDays?: OffDay[] };
 
-/** كل الأسابيع من أول أسبوع؛ أسابيع الإجازة لا تُحتسب في الترقيم. */
+const addDays = (s: string, n: number) => { const d = parseDate(s); d.setDate(d.getDate() + n); return isoDate(d); };
+
+/** خريطة (تاريخ → اسم الإجازة) لكل أيام الإجازات المحددة بنطاق أيام. */
+export function dayOffMap(cal: SchoolCalendar): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const h of cal.holidays) {
+    if (!h.end) continue;
+    let d = h.start;
+    for (let g = 0; d <= h.end && g < 400; g++) { if (!m.has(d)) m.set(d, h.label || "إجازة"); d = addDays(d, 1); }
+  }
+  return m;
+}
+
+/** كل الأسابيع من أول أسبوع؛ أسابيع الإجازة الكاملة لا تُحتسب في الترقيم. */
 export function buildWeeks(cal: SchoolCalendar): CalWeek[] {
   const out: CalWeek[] = [];
-  const hol = new Map(cal.holidays.map((h) => [h.start, h.label]));
+  const hol = new Map(cal.holidays.filter((h) => !h.end).map((h) => [h.start, h.label]));
+  const off = dayOffMap(cal);
   const d = parseDate(cal.first_week_start);
   let n = 0;
-  for (let guard = 0; n < cal.total_weeks && guard < 80; guard++) {
+  for (let guard = 0; n < cal.total_weeks && guard < 90; guard++) {
     const s = isoDate(d);
+    const days = [0, 1, 2, 3, 4].map((i) => addDays(s, i));
+    const offDays = days.filter((x) => off.has(x)).map((x) => ({ date: x, label: off.get(x) ?? "إجازة" }));
     if (hol.has(s)) out.push({ start: s, number: null, holiday: hol.get(s) ?? "إجازة" });
-    else { n++; out.push({ start: s, number: n }); }
+    else if (offDays.length === 5) out.push({ start: s, number: null, holiday: offDays[0]?.label ?? "إجازة", fromDays: true, offDays });
+    else { n++; out.push(offDays.length ? { start: s, number: n, offDays } : { start: s, number: n }); }
     d.setDate(d.getDate() + 7);
   }
   return out;
