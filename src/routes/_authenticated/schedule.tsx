@@ -707,6 +707,17 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
   return (
     <div className="schedule-print-layout grid gap-6 lg:grid-cols-[1fr_300px]">
       <section className="schedule-print-page">
+        {(() => { const c = needs.length; const pad = c <= 12 ? 2 : c <= 20 ? 1.3 : c <= 28 ? 0.8 : 0.4; const fs = c <= 20 ? 9.5 : c <= 28 ? 8.5 : 7.5; const bd = c <= 12 ? 8 : c <= 20 ? 6.5 : 5; return (
+          <style>{`@media print{
+            @page{size:A4 portrait;margin:8mm}
+            .schedule-print-page{padding:3mm!important;border:0!important}
+            .substitution-print-table table{font-size:${fs}px!important}
+            .substitution-print-table th,.substitution-print-table td{padding:${pad}mm 1.5mm!important;line-height:1.25!important}
+            .substitution-print-table th:nth-child(1){width:9%!important}.substitution-print-table th:nth-child(2){width:22%!important}.substitution-print-table th:nth-child(3){width:15%!important}.substitution-print-table th:nth-child(4){width:16%!important}.substitution-print-table th:nth-child(5){width:24%!important}.substitution-print-table th:nth-child(6){width:14%!important}
+            .substitution-print-table tr{break-inside:avoid!important;page-break-inside:avoid!important}
+            .substitution-print-table .sub-period-badge{width:${bd}mm!important;height:${bd}mm!important;font-size:${fs}px!important;border-width:1px!important}
+            .substitution-print-table .sub-staff-tag{display:none!important}
+          }`}</style>); })()}
         <PrintHead title="جدول الانتظار اليومي" sub={`${day !== null ? DAYS[day] : ""} ${hijri(date)} — ${date}`} />
         <div className="no-print mb-4 grid gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[200px_1fr]">
           <label><span className="mb-1 block text-xs font-bold text-primary">التاريخ</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} /><span className="mt-1 block text-xs text-muted-foreground">{day !== null ? DAYS[day] : "عطلة نهاية الأسبوع"} · {hijri(date)}</span></label>
@@ -775,7 +786,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
                   const cands = candidates(n.period, n);
                   return (
                     <tr key={`${n.teacher_id}-${n.period}`} className="border-t border-border">
-                      <td className="p-3"><span className="inline-grid h-8 w-8 place-items-center rounded-full border border-gold/50 font-display text-gold">{ar(n.period)}</span></td>
+                      <td className="p-3"><span className="sub-period-badge inline-grid h-8 w-8 place-items-center rounded-full border border-gold/50 font-display text-gold">{ar(n.period)}</span></td>
                       <td className="p-3">{name(n.teacher_id)}</td>
                       <td className="p-3">{shortGrade(n.grade)}{n.section ? ` / ${n.section}` : ""}</td>
                       <td className="p-3">{n.subject}</td>
@@ -783,7 +794,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
                         {cur?.substitute_staff_id ? (
                           <div className="mb-1 flex flex-wrap items-center gap-1">
                             <span className="inline-flex items-center rounded-full border border-gold/50 bg-gold/10 px-3 py-1 text-xs font-bold text-primary">{name(cur.substitute_staff_id)}</span>
-                            <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold">غير معلم</span>
+                            <span className="sub-staff-tag rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold">غير معلم</span>
                           </div>
                         ) : null}
                         <select value={cur?.substitute_teacher_id ?? ""} onChange={(e) => setSub(n, e.target.value)} className={`no-print ${inputCls} ${cur?.substitute_teacher_id || cur?.substitute_staff_id ? "" : "border-destructive/50"}`}>
