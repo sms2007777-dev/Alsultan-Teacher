@@ -73,6 +73,7 @@ function DutyPage() {
   const [msg, setMsg] = useState("");
   const [printDoc, setPrintDoc] = useState<"roster" | "swap" | "report" | null>(null);
   const [lastSwap, setLastSwap] = useState<Swap | null>(null);
+  const [countSort, setCountSort] = useState<"alpha" | "most">("alpha");
 
   useEffect(() => {
     (async () => {
