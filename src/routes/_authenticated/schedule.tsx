@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, CalendarClock, FileUp, Printer, Sparkles, Trash2, UserCog, UserMinus, Wand2, X, Save, Loader2, Ban } from "lucide-react";
+import { ArrowRight, CalendarClock, FileUp, Printer, Sparkles, Trash2, UserCog, UserMinus, Wand2, X, Save, Loader2, Ban, Send, MessageCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconSchedule } from "@/components/sultan-icons";
 import moeLogo from "@/assets/moe-official-logo.png";
@@ -23,7 +23,7 @@ export const Route = createFileRoute("/_authenticated/schedule")({
   component: SchedulePage,
 });
 
-type Teacher = { id: string; full_name: string; specialization: string; no_substitution?: boolean };
+type Teacher = { id: string; full_name: string; specialization: string; no_substitution?: boolean; phone?: string };
 type Slot = { id?: string; teacher_id: string; day: number; period: number; subject: string; grade: string; section: string };
 type Sub = { absent_teacher_id: string; period: number; substitute_teacher_id: string | null; substitute_staff_id?: string | null; subject: string; grade: string; section: string };
 
@@ -40,7 +40,7 @@ function SchedulePage() {
 
   async function loadAll() {
     const [t, s] = await Promise.all([
-      supabase.from("teachers").select("id, full_name, specialization, no_substitution"),
+      supabase.from("teachers").select("id, full_name, specialization, no_substitution, phone"),
       supabase.from("teacher_schedule").select("id, teacher_id, day, period, subject, grade, section"),
     ]);
     setTeachers(((t.data ?? []) as Teacher[]).sort((a, b) => coll.compare(a.full_name, b.full_name)));
@@ -524,11 +524,13 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
   const [addId, setAddId] = useState("");
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState("");
-  const [staff, setStaff] = useState<{ id: string; full_name: string; position: string }[]>([]);
+  const [staff, setStaff] = useState<{ id: string; full_name: string; position: string; phone?: string }[]>([]);
   const [staffSel, setStaffSel] = useState<string[]>([]);
   const [staffCounts, setStaffCounts] = useState<Map<string, number>>(new Map());
   const [staffPanel, setStaffPanel] = useState(false);
   const [method, setMethod] = useState<"fair" | "staff" | "manual">("manual");
+  const [sharing, setSharing] = useState(false);
+  const [notifyPanel, setNotifyPanel] = useState(false);
   const day = schoolDay(date);
   const name = (id: string | null) => staff.find((s) => s.id === id)?.full_name ?? teachers.find((t) => t.id === id)?.full_name ?? "—";
 
@@ -540,7 +542,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
       supabase.from("teacher_absences").select("teacher_id").eq("absence_date", date),
       supabase.from("substitutions").select("absent_teacher_id, period, substitute_teacher_id, substitute_staff_id, subject, grade, section").eq("sub_date", date),
       supabase.from("substitutions").select("substitute_teacher_id, substitute_staff_id, sub_date").gte("sub_date", `${month}-01`).lte("sub_date", lastDay).neq("sub_date", date),
-      supabase.from("staff").select("id, full_name, position").eq("is_active", true),
+      supabase.from("staff").select("id, full_name, position, phone").eq("is_active", true),
     ]);
     const existing = (sb.data ?? []) as Sub[];
     setSubs(existing);
@@ -551,12 +553,57 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
     const sm = new Map<string, number>();
     (mc.data ?? []).forEach((r) => { if (r.substitute_staff_id) sm.set(r.substitute_staff_id, (sm.get(r.substitute_staff_id) ?? 0) + 1); });
     setStaffCounts(sm);
-    setStaff(((st.data ?? []) as { id: string; full_name: string; position: string }[]).sort((a, b) => coll.compare(a.full_name, b.full_name)));
+    setStaff(((st.data ?? []) as { id: string; full_name: string; position: string; phone?: string }[]).sort((a, b) => coll.compare(a.full_name, b.full_name)));
   }
   useEffect(() => { load(); }, [date]);
 
   // Classes of absent teachers that need cover today
   const needs = useMemo(() => day === null ? [] : slots.filter((s) => absent.includes(s.teacher_id) && s.day === day).sort((a, b) => a.period - b.period), [slots, absent, day]);
+  const myList = useMemo(() => {
+    const g = new Map<string, { id: string; name: string; phone: string; items: Sub[] }>();
+    for (const n of needs) {
+      const c = subs.find((s) => s.absent_teacher_id === n.teacher_id && s.period === n.period);
+      const id = c?.substitute_teacher_id ?? c?.substitute_staff_id; if (!c || !id) continue;
+      const phone = (teachers.find((t) => t.id === id)?.phone ?? staff.find((t) => t.id === id)?.phone ?? "").trim();
+      if (!g.has(id)) g.set(id, { id, name: name(id), phone, items: [] });
+      g.get(id)!.items.push({ ...c, subject: n.subject, grade: n.grade, section: n.section });
+    }
+    return [...g.values()].sort((a, b) => coll.compare(a.name, b.name));
+  }, [needs, subs, teachers, staff]);
+  const waLink = (phone: string, text: string) => {
+    let p = phone.replace(/\D/g, ""); if (p.startsWith("05")) p = "966" + p.slice(1); else if (p.startsWith("5") && p.length === 9) p = "966" + p;
+    return `https://wa.me/${p}?text=${encodeURIComponent(text)}`;
+  };
+  const teacherMsg = (g: { name: string; items: Sub[] }) => [
+    `السلام عليكم أ. ${g.name} 🌷`,
+    `لديك حصة انتظار اليوم *${day !== null ? DAYS[day] : ""}* ${hijri(date)}:`,
+    ``,
+    ...g.items.sort((a, b) => a.period - b.period).map((i) => `📌 الحصة ${ar(i.period)} — الصف ${shortGrade(i.grade)}${i.section ? ` / ${i.section}` : ""} — ${i.subject}`),
+    ``, `شاكرين تعاونكم 🌹`,
+  ].join("\n");
+  async function sharePdf() {
+    const el = document.querySelector(".schedule-print-page .substitution-print-table") as HTMLElement | null; if (!el) return;
+    setSharing(true);
+    try {
+      const [{ toPng }, { jsPDF }] = await Promise.all([import("html-to-image"), import("jspdf")]);
+      const wrap = document.createElement("div");
+      wrap.dir = "rtl"; wrap.style.cssText = "position:fixed;left:-10000px;top:0;width:1000px;background:#fff;color:#000;padding:24px;font-family:inherit";
+      wrap.innerHTML = `<div style="text-align:center;font-weight:700;font-size:22px;margin-bottom:4px">جدول الانتظار اليومي</div><div style="text-align:center;font-size:15px;margin-bottom:14px">${day !== null ? DAYS[day] : ""} ${hijri(date)} — ${date}</div>`;
+      const rows = needs.map((n) => { const c = subOf(n); const sb = c?.substitute_teacher_id ? name(c.substitute_teacher_id) : c?.substitute_staff_id ? name(c.substitute_staff_id) : "—"; return `<tr><td>${ar(n.period)}</td><td>${name(n.teacher_id)}</td><td>${shortGrade(n.grade)}${n.section ? ` / ${n.section}` : ""}</td><td>${n.subject}</td><td style="font-weight:700">${sb}</td></tr>`; }).join("");
+      wrap.innerHTML += `<table style="width:100%;border-collapse:collapse;font-size:15px" border="1" cellpadding="8"><thead style="background:#e5e7eb"><tr><th>الحصة</th><th>المعلم الغائب</th><th>الفصل</th><th>المادة</th><th>المعلم المنتظر</th></tr></thead><tbody style="text-align:center">${rows}</tbody></table>`;
+      document.body.appendChild(wrap);
+      const img = await toPng(wrap, { pixelRatio: 2, backgroundColor: "#fff" });
+      const h = wrap.offsetHeight / wrap.offsetWidth; document.body.removeChild(wrap);
+      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+      const w = 190; pdf.addImage(img, "PNG", 10, 10, w, Math.min(277, w * h));
+      const blob = pdf.output("blob"); const fname = `جدول-الانتظار-${date}.pdf`;
+      const file = new File([blob], fname, { type: "application/pdf" });
+      const nav = navigator as any;
+      if (nav.canShare?.({ files: [file] })) { await nav.share({ files: [file], title: "جدول الانتظار", text: `جدول الانتظار — ${hijri(date)}` }); }
+      else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname; a.click(); window.open(`https://wa.me/?text=${encodeURIComponent(`📋 جدول الانتظار — ${day !== null ? DAYS[day] : ""} ${hijri(date)}\n(الملف مرفق)`)}`, "_blank"); setMsg("نُزّل ملف PDF — أرفقه في محادثة واتساب التي فُتحت."); }
+    } catch (e: any) { if (e?.name !== "AbortError") setMsg("تعذّر إنشاء PDF: " + (e?.message ?? "")); }
+    setSharing(false);
+  }
   const busyAt = (tid: string, p: number) => slots.some((s) => s.teacher_id === tid && s.day === day && s.period === p);
   const subOf = (n: Slot) => subs.find((s) => s.absent_teacher_id === n.teacher_id && s.period === n.period);
   const withSchedule = new Set(slots.map((s) => s.teacher_id));
@@ -679,9 +726,25 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
           <button onClick={generate} disabled={!needs.length} className="inline-flex h-10 items-center gap-2 rounded-lg bg-gold px-4 text-sm font-bold text-primary-foreground transition hover:-translate-y-0.5 disabled:opacity-50"><Wand2 className="h-4 w-4" />توليد تلقائي بعدالة</button>
           <button onClick={save} disabled={!dirty} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50"><Save className="h-4 w-4" />حفظ</button>
           <button onClick={() => window.print()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary hover:border-gold"><Printer className="h-4 w-4" />طباعة للتوقيع</button>
+          <button onClick={sharePdf} disabled={sharing || !needs.length} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[hsl(var(--success,142_70%_35%))] px-4 text-sm font-bold text-primary-foreground disabled:opacity-50" style={{ background: "#25D366" }}>{sharing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}إرسال PDF عبر واتساب</button>
+          <button onClick={() => setNotifyPanel(!notifyPanel)} disabled={!myList.length} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary hover:border-gold disabled:opacity-50"><MessageCircle className="h-4 w-4" />إبلاغ كل منتظر</button>
           {dirty && <span className="self-center text-xs text-gold">تغييرات غير محفوظة</span>}
         </div>
         {msg && <p className="no-print mb-3 text-sm text-primary">{msg}</p>}
+        {notifyPanel && (
+          <div className="no-print mb-3 rounded-xl border border-border bg-card p-4">
+            <h4 className="font-display text-sm font-bold">إبلاغ المنتظرين فرديًا عبر واتساب</h4>
+            <p className="mt-1 text-xs text-muted-foreground">اضغط «إرسال» بجانب كل اسم لفتح محادثته والرسالة جاهزة.</p>
+            <div className="mt-3 space-y-2">
+              {myList.map((g) => (
+                <div key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+                  <div><span className="font-bold">{g.name}</span><span className="ms-2 text-xs text-muted-foreground">{g.items.map((i) => `الحصة ${ar(i.period)}`).join("، ")}</span>{!g.phone && <span className="ms-2 text-[10px] text-destructive">لا يوجد رقم جوال</span>}</div>
+                  <a href={waLink(g.phone, teacherMsg(g))} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold text-primary-foreground" style={{ background: "#25D366" }}><Send className="h-3 w-3" />إرسال</a>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         {staffPanel && (
           <div className="no-print mb-3 rounded-xl border border-gold/40 bg-gold/5 p-4">
             <h4 className="font-display text-sm font-bold">اختر من الهيئة الإدارية ليُسند إليه الانتظار</h4>
