@@ -534,10 +534,12 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
   async function load() {
     setMsg(""); setDirty(false);
     const month = date.slice(0, 7);
+    const [y, mo] = month.split("-").map(Number);
+    const lastDay = `${month}-${String(new Date(y, mo, 0).getDate()).padStart(2, "0")}`;
     const [ab, sb, mc, st] = await Promise.all([
       supabase.from("teacher_absences").select("teacher_id").eq("absence_date", date),
       supabase.from("substitutions").select("absent_teacher_id, period, substitute_teacher_id, substitute_staff_id, subject, grade, section").eq("sub_date", date),
-      supabase.from("substitutions").select("substitute_teacher_id, substitute_staff_id, sub_date").gte("sub_date", `${month}-01`).lte("sub_date", `${month}-31`).neq("sub_date", date),
+      supabase.from("substitutions").select("substitute_teacher_id, substitute_staff_id, sub_date").gte("sub_date", `${month}-01`).lte("sub_date", lastDay).neq("sub_date", date),
       supabase.from("staff").select("id, full_name, position").eq("is_active", true),
     ]);
     const existing = (sb.data ?? []) as Sub[];

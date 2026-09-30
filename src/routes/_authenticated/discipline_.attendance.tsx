@@ -846,10 +846,11 @@ function FairnessReport() {
   useEffect(() => {
     (async () => {
       const month = today().slice(0, 7);
+      const lastDay = () => { const [y, m] = month.split("-").map(Number); return `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`; };
       const [t, sch, subs] = await Promise.all([
         supabase.from("teachers").select("id, full_name, no_substitution").order("full_name"),
         supabase.from("teacher_schedule").select("teacher_id"),
-        supabase.from("substitutions").select("substitute_teacher_id").gte("sub_date", `${month}-01`).lte("sub_date", `${month}-31`),
+        supabase.from("substitutions").select("substitute_teacher_id").gte("sub_date", `${month}-01`).lte("sub_date", lastDay()),
       ]);
       const scheduled = new Set<string>((sch.data ?? []).map((r: { teacher_id: string }) => r.teacher_id));
       const counts = new Map<string, number>();
