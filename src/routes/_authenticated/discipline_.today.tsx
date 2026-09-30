@@ -1,6 +1,6 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Moon, ShieldCheck, Send, MapPin, ChevronRight, ChevronLeft, CalendarClock, Printer, MessageCircle } from "lucide-react";
+import { ArrowRight, Moon, ShieldCheck, Send, MapPin, ChevronRight, ChevronLeft, CalendarClock, Printer, MessageCircle, UserX } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import moeLogo from "@/assets/moe-official-logo.png";
 
@@ -34,6 +34,7 @@ type Substitution = {
 };
 type Person = { full_name: string; phone: string };
 type WaitingRow = Substitution & { absentName: string; substituteName: string; phone: string };
+type AssemblyAbsent = { id: string; name: string; phone: string; kind: "معلم" | "إداري" };
 const WD = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
 const hFmt = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" });
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -51,6 +52,7 @@ function TodayPage() {
   const [duty, setDuty] = useState<string | null>(null);
   const [sups, setSups] = useState<Sup[]>([]);
   const [waiting, setWaiting] = useState<WaitingRow[]>([]);
+  const [assemblyAbsences, setAssemblyAbsences] = useState<AssemblyAbsent[]>([]);
   const [loading, setLoading] = useState(true);
   const wd = date.getDay();
   const dayIdx = wd <= 4 ? wd : -1;
@@ -60,12 +62,14 @@ function TodayPage() {
     setLoading(true);
     (async () => {
       const dateKey = iso(date);
-      const [d, s, subs, teachers, staff] = await Promise.all([
+      const [d, s, subs, teachers, staff, teacherAssembly, staffAssembly] = await Promise.all([
         supabase.from("duty_roster").select("person_name").eq("duty_date", dateKey).maybeSingle(),
         dayIdx >= 0 ? supabase.from("recess_supervision").select("person_name,location").eq("day", dayIdx).order("created_at") : Promise.resolve({ data: [] as Sup[] }),
         supabase.from("substitutions").select("id,period,subject,grade,section,absent_teacher_id,substitute_teacher_id,substitute_staff_id").eq("sub_date", dateKey).order("period"),
         supabase.from("teachers").select("id,full_name,phone"),
         supabase.from("staff").select("id,full_name,phone").eq("is_active", true),
+        supabase.from("morning_assembly").select("teacher_id").eq("assembly_date", dateKey).eq("absent", true),
+        supabase.from("staff_assembly").select("teacher_id").eq("assembly_date", dateKey).eq("absent", true),
       ]);
       if (off) return;
       setDuty((d.data as any)?.person_name ?? null);
@@ -76,6 +80,10 @@ function TodayPage() {
         const substitute = row.substitute_teacher_id ? teacherMap.get(row.substitute_teacher_id) : row.substitute_staff_id ? staffMap.get(row.substitute_staff_id) : undefined;
         return { ...row, absentName: teacherMap.get(row.absent_teacher_id)?.full_name ?? "—", substituteName: substitute?.full_name ?? "—", phone: substitute?.phone ?? "" };
       }));
+      setAssemblyAbsences([
+        ...(teacherAssembly.data ?? []).map((row) => { const person = teacherMap.get(row.teacher_id); return { id: row.teacher_id, name: person?.full_name ?? "—", phone: person?.phone ?? "", kind: "معلم" as const }; }),
+        ...(staffAssembly.data ?? []).map((row) => { const person = staffMap.get(row.teacher_id); return { id: row.teacher_id, name: person?.full_name ?? "—", phone: person?.phone ?? "", kind: "إداري" as const }; }),
+      ].sort((a, b) => a.name.localeCompare(b.name, "ar-SA")));
       setLoading(false);
     })();
     return () => { off = true; };
@@ -107,6 +115,13 @@ function TodayPage() {
     `المعلم الغائب: ${row.absentName}`,
     ``,
     `شاكرين تعاونكم 🌹`,
+  ].join("\n");
+
+  const assemblyMessage = (person: AssemblyAbsent) => [
+    `${person.kind === "معلم" ? "المعلم" : "الإداري"} الفاضل: ${person.name}`,
+    `لم يتم حضوركم الطابور الصباحي هذا اليوم ${WD[wd]}، الموافق ${hFmt.format(date)}.`,
+    ``,
+    `نرجو الالتزام بالحضور في قادم الأيام.`,
   ].join("\n");
 
   const send = () => window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank");
@@ -165,6 +180,20 @@ function TodayPage() {
               ))}
             </div>
           ) : <p className="text-sm text-muted-foreground">لا توجد حصص انتظار محفوظة لهذا اليوم.</p>}
+        </section>
+
+        <section className="ds-card mt-5 flex-col items-stretch gap-4 p-5">
+          <div className="flex items-center gap-2 text-primary"><UserX className="h-5 w-5" /><h2 className="font-display">لم يحضروا الطابور الصباحي</h2><span className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-bold text-destructive">{ar(assemblyAbsences.length)}</span></div>
+          {loading ? <p>…</p> : assemblyAbsences.length ? (
+            <div className="space-y-2">
+              {assemblyAbsences.map((person) => (
+                <div key={`${person.kind}-${person.id}`} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-3 py-3 text-sm">
+                  <div><p className="font-bold">{person.name}</p><p className="mt-1 text-xs text-muted-foreground">{person.kind} · لم يحضر طابور {WD[wd]}</p></div>
+                  {person.phone ? <a href={waLink(person.phone, assemblyMessage(person))} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground"><MessageCircle className="h-4 w-4" />توليد واتساب</a> : <span className="text-xs text-destructive">لا يوجد رقم جوال</span>}
+                </div>
+              ))}
+            </div>
+          ) : <p className="text-sm text-muted-foreground">لا يوجد مسجلون كغير حاضرين في طابور هذا اليوم.</p>}
         </section>
 
         <section className="ds-card mt-5 flex-col items-stretch gap-3 p-5">
