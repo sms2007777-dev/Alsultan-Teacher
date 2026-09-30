@@ -127,7 +127,7 @@ function MyAttendance() {
 }
 
 function AttendancePage() {
-  const [tab, setTab] = useState<"absence" | "late" | "reports" | "insights" | "fairness">("absence");
+  const [tab, setTab] = useState<"absence" | "late" | "reports" | "insights" | "fairness" | "staffSubs">("absence");
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   useEffect(() => {
     supabase.from("teachers").select("id, full_name, specialization").order("full_name").then(({ data }) => setTeachers(data ?? []));
@@ -146,11 +146,11 @@ function AttendancePage() {
       <main className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8">
         <h1 className="ds-rise font-display text-3xl sm:text-4xl">سجل الدوام</h1>
         <div className="mt-6 flex w-fit max-w-full overflow-x-auto rounded-xl border border-border bg-card p-1">
-          {([["absence", "الغياب"], ["late", "التأخر"], ["reports", "التقارير"], ["fairness", "ميزان العدالة"], ["insights", "التحليل الذكي"]] as const).map(([k, l]) => (
+          {([["absence", "الغياب"], ["late", "التأخر"], ["reports", "التقارير"], ["fairness", "ميزان العدالة"], ["staffSubs", "سند غير المعلمين"], ["insights", "التحليل الذكي"]] as const).map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition sm:px-6 ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>
           ))}
         </div>
-        <div className="mt-6">{tab === "absence" ? <Absence teachers={teachers} /> : tab === "late" ? <Lateness teachers={teachers} /> : tab === "reports" ? <Reports teachers={teachers} /> : tab === "fairness" ? <FairnessReport /> : <Insights goToLate={() => setTab("late")} />}</div>
+        <div className="mt-6">{tab === "absence" ? <Absence teachers={teachers} /> : tab === "late" ? <Lateness teachers={teachers} /> : tab === "reports" ? <Reports teachers={teachers} /> : tab === "fairness" ? <FairnessReport /> : tab === "staffSubs" ? <StaffSubsLog /> : <Insights goToLate={() => setTab("late")} />}</div>
       </main>
     </div>
   );
@@ -919,4 +919,81 @@ function FairnessReport() {
       <p className="text-[11px] text-muted-foreground">لإضافة أو إزالة الاستثناء من الإسناد: الجدول المدرسي ← جدول الانتظار ← زر علامة المنع بجانب المعلم في ميزان العدالة.</p>
     </section>
   );
+}
+
+function StaffSubsLog() {
+  const [q, setQ] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [rows, setRows] = useState<{ id: string; sub_date: string; period: number; staffName: string; absentName: string; grade: string; section: string; subject: string }[]>([]);
+  useEffect(() => {
+    (async () => {
+      const [subs, staff, teachers] = await Promise.all([
+        supabase.from("substitutions").select("id, sub_date, period, substitute_staff_id, absent_teacher_id, subject, grade, section").not("substitute_staff_id", "is", null).order("sub_date", { ascending: false }).limit(3000),
+        supabase.from("staff").select("id, full_name"),
+        supabase.from("teachers").select("id, full_name"),
+      ]);
+      type NameRow = { id: string; full_name: string };
+      const sMap = new Map<string, string>(((staff.data ?? []) as NameRow[]).map((r) => [r.id, r.full_name]));
+      const tMap = new Map<string, string>(((teachers.data ?? []) as NameRow[]).map((r) => [r.id, r.full_name]));
+      setRows(
+        ((subs.data ?? []) as { id: string; sub_date: string; period: number; substitute_staff_id: string | null; absent_teacher_id: string; subject: string; grade: string; section: string }[])
+          .map((r) => ({
+            id: r.id,
+            sub_date: r.sub_date,
+            period: r.period,
+            staffName: r.substitute_staff_id ? sMap.get(r.substitute_staff_id) ?? "إداري محذوف" : "—",
+            absentName: tMap.get(r.absent_teacher_id) ?? "—",
+            grade: r.grade, section: r.section, subject: r.subject,
+          }))
+          .filter((r) => !q.trim() || r.staffName.includes(q.trim()) || r.absentName.includes(q.trim())),
+      );
+      setLoading(false);
+    })();
+  }, [q]);
+  return (
+    <section className="ds-rise space-y-6">
+      <div className="rounded-xl border border-border bg-card p-5">
+        <h2 className="font-display text-lg">سجل السند لغير المعلمين</h2>
+        <p className="mt-1 text-xs leading-6 text-muted-foreground">كل حصة سُنِدت لشخص من الهيئة الإدارية بدل معلم غائب، مرتبطة بتاريخها في سجل الدوام. يُنشأ إشعار للإدارة تلقائيًا عند كل سند من شاشة الجدول المدرسي.</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="rounded-full bg-gold/15 px-3 py-1.5 text-xs font-bold text-gold">إجمالي الحصص المسندة: {ar(rows.length)}</span>
+        <label className="block max-w-xs text-xs text-muted-foreground">بحث بالاسم
+          <div className="relative mt-1">
+            <Search className="absolute right-3 top-3.5 h-4 w-4 text-muted-foreground" />
+            <input placeholder="اسم الساند أو المعلم الغائب…" value={q} onChange={(e) => setQ(e.target.value)} className={`${inputCls} pr-9`} />
+          </div>
+        </label>
+      </div>
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
+        {loading && <p className="p-6 text-center text-sm text-muted-foreground">جارٍ التحميل…</p>}
+        {!loading && rows.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">{q.trim() ? "لا يوجد سجل مطابق للبحث" : "لا توجد حصص مسندة لغير المعلمين بعد"}</p>}
+        {rows.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[680px] text-sm">
+              <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>
+                {["التاريخ", "الحصة", "الشخص الساند", "بدل المعلم الغائب", "الفصل", "المادة"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">{h}</th>)}
+              </tr></thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id} className="border-t border-border">
+                    <td className="whitespace-nowrap px-3 py-3 sm:px-4 text-xs">{r.sub_date}<Hj d={r.sub_date} /></td>
+                    <td className="px-3 py-3 sm:px-4"><span className="inline-grid h-7 w-7 place-items-center rounded-full border border-gold/50 font-display text-xs text-gold">{ar(r.period)}</span></td>
+                    <td className="px-3 py-3 sm:px-4 font-medium">{r.staffName}<span className="ms-1 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold">غير معلم</span></td>
+                    <td className="px-3 py-3 sm:px-4">{r.absentName}</td>
+                    <td className="whitespace-nowrap px-3 py-3 sm:px-4 text-xs">{shortGradeSafe(r.grade)}{r.section ? ` / ${r.section}` : ""}</td>
+                    <td className="px-3 py-3 sm:px-4">{r.subject || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function shortGradeSafe(g: string) {
+  return g.replace(" ابتدائي", "");
 }
