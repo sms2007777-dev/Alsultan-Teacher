@@ -571,7 +571,7 @@ function Reports({ teachers }: { teachers: Teacher[] }) {
     }
     return [...m.entries()]
       .filter(([id]) => matchQ(id))
-      .map(([id, dates]) => ({ id, name: nameOf(id), count: dates.length, last: dates[0] }))
+      .map(([id, dates]) => ({ id, name: nameOf(id), count: dates.length, last: dates[0] ?? "" }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "ar"));
   }, [allAbs, q, teachers]);
   const lateByTeacher = useMemo(() => {
