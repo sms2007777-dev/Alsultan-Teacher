@@ -65,7 +65,7 @@ function Index() {
   const [showNew, setShowNew] = useState(false);
   const [newPasswordValue, setNewPasswordValue] = useState("");
   const [zoom, setZoom] = useState(1);
-  const { isAdmin, isTeacher } = Route.useRouteContext();
+  const { isAdmin, isTeacher, isStaff } = Route.useRouteContext();
   const [capacities, setCapacities] = useState<string[]>([]);
   const [notifs, setNotifs] = useState<{ id: string; title: string; body: string; created_at: string; is_read: boolean }[]>([]);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -193,7 +193,7 @@ function Index() {
                       const c = (<><Icon className="h-[18px] w-[18px] shrink-0 transition-colors group-hover:text-gold" />{s.title}</>);
                       let lt: string | null = s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : null;
                       if (lt === "/discipline" && !isAdmin && !isTeacher && isStaff) lt = "/discipline/permissions";
-                      return lt && (isAdmin || ((isTeacher || isStaff) && (lt === "/discipline" || lt === "/schedule"))) ? <Link to={lt} className={cls}>{c}</Link> : <span className={cls}>{c}</span>;
+                      return lt && (isAdmin || (isTeacher && (lt === "/discipline" || lt === "/schedule")) || (isStaff && lt === "/discipline/permissions")) ? <Link to={lt as "/discipline"} className={cls}>{c}</Link> : <span className={cls}>{c}</span>;
                     })()}
                   </li>
                 );
@@ -327,7 +327,7 @@ function Index() {
                     </>);
                         let lt2: string | null = s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : null;
                         if (lt2 === "/discipline" && !isAdmin && !isTeacher && isStaff) lt2 = "/discipline/permissions";
-                      return lt2 && (isAdmin || ((isTeacher || isStaff) && (lt2 === "/discipline" || lt2 === "/schedule")))
+                      return lt2 && (isAdmin || (isTeacher && (lt2 === "/discipline" || lt2 === "/schedule")) || (isStaff && lt2 === "/discipline/permissions"))
                           ? <Link key={s.title} to={lt2} className={cls} style={st}>{content}</Link>
                           : <article key={s.title} tabIndex={0} className={cls} style={st}>{content}</article>;
                       })()
