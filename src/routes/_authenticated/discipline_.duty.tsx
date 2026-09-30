@@ -1,6 +1,6 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, ChevronLeft, ChevronRight, Printer, Save, Sparkles, Repeat, ClipboardList, CalendarDays, Check, X, Wand2, Moon, Eraser } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Printer, Save, Sparkles, Repeat, ClipboardList, CalendarDays, Check, X, Wand2, Moon, Eraser, BarChart3, UserX, AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import moeLogo from "@/assets/moe-official-logo.png";
 
@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_authenticated/discipline_/duty")({
 });
 
 type Person = { id: string; full_name: string; staff: boolean; role: string };
-type Duty = { duty_date: string; person_id: string; person_name: string; is_staff: boolean };
+type Duty = { duty_date: string; person_id: string; person_name: string; is_staff: boolean; status?: string };
 type Swap = { id: string; from_date: string; from_name: string; to_date: string; to_name: string; reason: string; created_at: string };
 
 const HMONTHS = ["محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة"];
@@ -62,7 +62,7 @@ const CHECKS = [
 
 function DutyPage() {
   const { isAdmin, user } = Route.useRouteContext();
-  const [tab, setTab] = useState<"roster" | "swap" | "report">("roster");
+  const [tab, setTab] = useState<"roster" | "swap" | "report" | "monthly">("roster");
   const [people, setPeople] = useState<Person[]>([]);
   const [roster, setRoster] = useState<Record<string, Duty>>({});
   const [swaps, setSwaps] = useState<Swap[]>([]);
@@ -71,7 +71,7 @@ function DutyPage() {
   const [month, setMonth] = useState(MONTH_DAYS[todayMonth] ? todayMonth : 3);
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState("");
-  const [printDoc, setPrintDoc] = useState<"roster" | "swap" | "report" | null>(null);
+  const [printDoc, setPrintDoc] = useState<"roster" | "swap" | "report" | "monthly" | null>(null);
   const [lastSwap, setLastSwap] = useState<Swap | null>(null);
   const [countSort, setCountSort] = useState<"alpha" | "most">("alpha");
 
@@ -80,7 +80,7 @@ function DutyPage() {
       const [t, s, r, sw, me] = await Promise.all([
         supabase.from("teachers").select("id,full_name"),
         supabase.from("staff").select("id,full_name,position").eq("is_active", true),
-        supabase.from("duty_roster").select("duty_date,person_id,person_name,is_staff"),
+        supabase.from("duty_roster").select("duty_date,person_id,person_name,is_staff,status"),
         supabase.from("duty_swaps").select("*").order("created_at", { ascending: false }),
         supabase.from("profiles").select("display_name").eq("user_id", user.id).maybeSingle(),
       ]);
@@ -121,7 +121,7 @@ function DutyPage() {
     const n = { ...roster };
     const p = people.find((x) => x.id === id);
     if (!p) delete n[date];
-    else n[date] = { duty_date: date, person_id: p.id, person_name: p.full_name, is_staff: p.staff };
+    else n[date] = { duty_date: date, person_id: p.id, person_name: p.full_name, is_staff: p.staff, status: "done" };
     setRoster(n); setDirty(true); setMsg("");
   };
 
@@ -134,7 +134,7 @@ function DutyPage() {
     for (const d of days) {
       const pick = [...people].filter((p) => p.id !== prev).sort((a, b) => (cnt.get(a.id)! - cnt.get(b.id)!) || coll.compare(a.full_name, b.full_name))[0]!;
       cnt.set(pick.id, cnt.get(pick.id)! + 1);
-      n[d] = { duty_date: d, person_id: pick.id, person_name: pick.full_name, is_staff: pick.staff };
+      n[d] = { duty_date: d, person_id: pick.id, person_name: pick.full_name, is_staff: pick.staff, status: "done" };
       prev = pick.id;
     }
     setRoster(n); setDirty(true); setMsg("تم التوزيع بعدالة — راجع ثم احفظ");
@@ -157,7 +157,29 @@ function DutyPage() {
     if (!err) setDirty(false);
   }
 
-  const doPrint = (d: "roster" | "swap" | "report") => { setPrintDoc(d); setTimeout(() => window.print(), 150); };
+  async function setStatus(date: string, status: string) {
+    const r = roster[date]; if (!r) return;
+    const prev = r.status ?? "done"; if (prev === status) status = "done";
+    const NOTE = "مناوبة نهاية الدوام";
+    const lt = r.is_staff ? "staff_lateness" : "teacher_lateness";
+    const ab = r.is_staff ? "staff_absences" : "teacher_absences";
+    // remove previous auto records
+    if (prev === "inactive") await supabase.from(lt as any).delete().eq("teacher_id", r.person_id).eq("late_date", date).eq("kind", "missed_duty");
+    if (prev === "absent") await supabase.from(ab as any).delete().eq("teacher_id", r.person_id).eq("absence_date", date);
+    let err: any = null;
+    if (status === "inactive") ({ error: err } = await supabase.from(lt as any).insert({ teacher_id: r.person_id, late_date: date, kind: "missed_duty", minutes: 0, excused: false, note: NOTE }));
+    if (status === "absent") {
+      const ex = await supabase.from(ab as any).select("id").eq("teacher_id", r.person_id).eq("absence_date", date).maybeSingle();
+      if (!ex.data) ({ error: err } = await supabase.from(ab as any).insert({ teacher_id: r.person_id, absence_date: date }));
+    }
+    const { error: e2 } = await supabase.from("duty_roster").update({ status }).eq("duty_date", date);
+    const e = err || e2;
+    if (e) { setMsg("تعذّر التحديث: " + e.message); return; }
+    setRoster({ ...roster, [date]: { ...r, status } });
+    setMsg(status === "inactive" ? `سُجّل ${r.person_name} غير فعّال — أُضيف تلقائيًا إلى سجل التأخر` : status === "absent" ? `سُجّل ${r.person_name} غائبًا — أُضيف تلقائيًا إلى سجل الغياب` : "أُعيدت الحالة: ناوب");
+  }
+
+  const doPrint = (d: "roster" | "swap" | "report" | "monthly") => { setPrintDoc(d); setTimeout(() => window.print(), 150); };
 
   return (
     <div className="min-h-screen bg-background pb-28" dir="rtl">
@@ -183,6 +205,12 @@ function DutyPage() {
           <Sigs />
         </Doc>
       )}
+      {printDoc === "monthly" && (
+        <Doc fit title={`التقرير الشهري لمناوبة نهاية الدوام — ${HMONTHS[month - 1]} ${ar(HYEAR)}هـ`}>
+          <MonthlyTable rows={monthlyRows(people, roster, days)} />
+          <Sigs />
+        </Doc>
+      )}
       {printDoc === "swap" && lastSwap && <SwapDoc s={lastSwap} />}
       {printDoc === "report" && <div id="report-print-slot" />}
 
@@ -196,7 +224,7 @@ function DutyPage() {
           </div>
         </div>
         <div className="mx-auto flex max-w-6xl gap-2 overflow-x-auto px-4 pb-3">
-          {([["roster", "الجدول الشهري", CalendarDays], ["swap", "تغيير المناوبة", Repeat], ["report", "تقرير المناوبة", ClipboardList]] as const).map(([k, l, I]) => (
+          {([["roster", "الجدول الشهري", CalendarDays], ["swap", "تغيير المناوبة", Repeat], ["report", "تقرير المناوبة", ClipboardList], ["monthly", "التقرير الشهري", BarChart3]] as const).map(([k, l, I]) => (
             <button key={k} onClick={() => setTab(k)} className={`inline-flex shrink-0 items-center gap-2 rounded-xl border px-4 py-2 text-sm transition ${tab === k ? "border-gold bg-primary text-primary-foreground shadow" : "border-border bg-card hover:border-gold"}`}><I className="h-4 w-4" />{l}</button>
           ))}
         </div>
@@ -271,6 +299,16 @@ function DutyPage() {
                     ) : (
                       <div className="rounded-xl bg-muted/50 px-3 py-2.5 text-sm">{r?.person_name ?? "لم يُحدد"}</div>
                     )}
+                    {r && d <= iso(new Date()) && (
+                      <div className="mt-2 flex gap-1.5">
+                        {isAdmin && !dirty ? (<>
+                          <button onClick={() => setStatus(d, "inactive")} className={`inline-flex flex-1 items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-xs transition ${r.status === "inactive" ? "border-gold bg-gold/20" : "border-border hover:border-gold"}`}><AlertTriangle className="h-3.5 w-3.5" />غير فعّال</button>
+                          <button onClick={() => setStatus(d, "absent")} className={`inline-flex flex-1 items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-xs transition ${r.status === "absent" ? "border-destructive bg-destructive/15 text-destructive" : "border-border hover:border-destructive"}`}><UserX className="h-3.5 w-3.5" />غائب</button>
+                        </>) : r.status && r.status !== "done" ? (
+                          <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] text-destructive">{r.status === "absent" ? "غائب" : "غير فعّال"}</span>
+                        ) : null}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -289,6 +327,7 @@ function DutyPage() {
         {tab === "swap" && (
           <SwapTab isAdmin={isAdmin} roster={roster} swaps={swaps} onDone={(s, r) => { setSwaps([s, ...swaps]); setRoster(r); setLastSwap(s); }} onPrint={(s) => { setLastSwap(s); doPrint("swap"); }} />
         )}
+        {tab === "monthly" && <MonthlyTab people={people} roster={roster} month={month} setMonth={setMonth} months={months} onPrint={() => doPrint("monthly")} />}
         {tab === "report" && <ReportTab roster={roster} userId={user.id} myName={myName} onPrint={() => doPrint("report")} printing={printDoc === "report"} />}
       </main>
     </div>
@@ -455,6 +494,94 @@ function ReportTab({ roster, userId, myName, onPrint, printing }: { roster: Reco
             <span className="rounded-full bg-gold/15 px-2 py-0.5 text-xs">{ar(CHECKS.filter((c) => r.checks?.[c]).length)}/{ar(CHECKS.length)}</span>
           </button>
         ))}
+      </div>
+    </div>
+  );
+}
+
+type MRow = { p: Person; days: string[]; missed: { d: string; st: string }[] };
+function monthlyRows(people: Person[], roster: Record<string, Duty>, days: string[]): MRow[] {
+  const m = new Map<string, MRow>();
+  people.forEach((p) => m.set(p.id, { p, days: [], missed: [] }));
+  days.forEach((d) => {
+    const r = roster[d]; if (!r) return;
+    let row = m.get(r.person_id);
+    if (!row) { row = { p: { id: r.person_id, full_name: r.person_name, staff: r.is_staff, role: r.is_staff ? "إداري" : "معلم" }, days: [], missed: [] }; m.set(r.person_id, row); }
+    row.days.push(d);
+    if (r.status && r.status !== "done") row.missed.push({ d, st: r.status });
+  });
+  return [...m.values()].sort((a, b) => (b.days.length - a.days.length) || coll.compare(a.p.full_name, b.p.full_name));
+}
+const dayLabel = (d: string) => `${WD[asDate(d).getUTCDay()]} ${hFull.format(asDate(d)).split(" ")[0]}`;
+
+function MonthlyTable({ rows }: { rows: MRow[] }) {
+  return (
+    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "10pt" }}>
+      <thead><tr style={{ background: "#eee" }}>{["م", "الاسم", "الصفة", "المناوبات", "الأيام", "المفقودة"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+      <tbody>
+        {rows.filter((r) => r.days.length).map((r, i) => (
+          <tr key={r.p.id}>
+            <td style={{ textAlign: "center" }}>{ar(i + 1)}</td><td>{r.p.full_name}</td><td>{r.p.staff ? r.p.role : "معلم"}</td>
+            <td style={{ textAlign: "center" }}>{ar(r.days.length)}</td>
+            <td>{r.days.map(dayLabel).join("، ")}</td>
+            <td style={{ textAlign: "center" }}>{ar(r.missed.length)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function MonthlyTab({ people, roster, month, setMonth, months, onPrint }: { people: Person[]; roster: Record<string, Duty>; month: number; setMonth: (m: number) => void; months: number[]; onPrint: () => void }) {
+  const days = MONTH_DAYS[month] ?? [];
+  const rows = useMemo(() => monthlyRows(people, roster, days), [people, roster, days]);
+  const filled = days.filter((d) => roster[d]).length;
+  const missed = rows.reduce((s, r) => s + r.missed.length, 0);
+  const done = filled - missed;
+  const [showAll, setShowAll] = useState(false);
+  const list = showAll ? rows : rows.filter((r) => r.days.length);
+  const stats = [["أيام الشهر", days.length], ["أيام مُعبّأة", filled], ["مناوبات منفّذة", done], ["مناوبات مفقودة", missed], ["أيام بلا مناوب", days.length - filled]] as const;
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        {months.map((m) => <button key={m} onClick={() => setMonth(m)} className={`rounded-full border px-3 py-1 text-xs ${m === month ? "border-gold bg-gold/15 text-foreground" : "border-border bg-card text-muted-foreground hover:border-gold"}`}>{HMONTHS[m - 1]}</button>)}
+        <button onClick={onPrint} className="ms-auto inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2 text-sm hover:border-gold"><Printer className="h-4 w-4" />طباعة التقرير</button>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {stats.map(([l, v], i) => (
+          <div key={l} className={`rounded-2xl border bg-card p-4 text-center ${i === 3 && v ? "border-destructive/40" : "border-border"}`}>
+            <div className={`font-display text-2xl ${i === 3 && v ? "text-destructive" : "text-primary"}`}>{ar(v)}</div>
+            <div className="text-xs text-muted-foreground">{l}</div>
+          </div>
+        ))}
+      </div>
+      <div className="rounded-2xl border border-border bg-card p-5">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="font-display text-lg">مناوبات شهر {HMONTHS[month - 1]}</h2>
+          <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />إظهار من ليس له مناوبة</label>
+        </div>
+        {!list.length ? <p className="py-6 text-center text-sm text-muted-foreground">لا توجد مناوبات محفوظة لهذا الشهر.</p> : (
+          <div className="space-y-2">
+            {list.map((r) => (
+              <div key={r.p.id} className={`rounded-xl border p-3 ${r.missed.length ? "border-destructive/40" : "border-border"}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0"><div className="truncate text-sm">{r.p.full_name}</div><div className="text-[11px] text-muted-foreground">{r.p.staff ? r.p.role : "معلم"}</div></div>
+                  <div className="flex shrink-0 gap-1.5 text-xs">
+                    <span className="rounded-full bg-gold px-2 py-0.5 font-bold text-primary-foreground">{ar(r.days.length)} مناوبة</span>
+                    {r.missed.length > 0 && <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-destructive">{ar(r.missed.length)} مفقودة</span>}
+                  </div>
+                </div>
+                {r.days.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {r.days.map((d) => { const ms = r.missed.find((x) => x.d === d); return (
+                      <span key={d} className={`rounded-full border px-2 py-0.5 text-[11px] ${ms ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-gold/40 bg-gold/5"}`}>{dayLabel(d)}{ms ? (ms.st === "absent" ? " · غائب" : " · غير فعّال") : ""}</span>
+                    ); })}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

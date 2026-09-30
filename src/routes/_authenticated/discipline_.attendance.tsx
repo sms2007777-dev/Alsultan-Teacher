@@ -29,6 +29,7 @@ const KINDS = {
   late_entry: { label: "التأخر عن دخول الحصة", group: "هدر" },
   early_exit: { label: "الخروج قبل نهاية الحصة", group: "هدر" },
   missed_standby: { label: "عدم حضور حصة الانتظار", group: "هدر" },
+  missed_duty: { label: "عدم تفعيل مناوبة نهاية الدوام", group: "هدر" },
 } as const;
 type Kind = keyof typeof KINDS;
 

@@ -318,6 +318,7 @@ export type Database = {
           is_staff: boolean
           person_id: string
           person_name: string
+          status: string
         }
         Insert: {
           created_at?: string
@@ -326,6 +327,7 @@ export type Database = {
           is_staff?: boolean
           person_id: string
           person_name: string
+          status?: string
         }
         Update: {
           created_at?: string
@@ -334,6 +336,7 @@ export type Database = {
           is_staff?: boolean
           person_id?: string
           person_name?: string
+          status?: string
         }
         Relationships: []
       }
