@@ -183,6 +183,13 @@
       "when": 1790771101708,
       "tag": "0025_lateness_missed_duty",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1790771634320,
+      "tag": "0026_lateness_allow_zero_minutes",
+      "breakpoints": true
     }
   ]
 }
