@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { ArrowRight, Clock, Plus, Search, Sparkles, Trash2, X } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { analyzeLateness, type LatenessInsights } from "@/lib/lateness-insights.functions";
+import { classLabel } from "@/lib/schedule-utils";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated/discipline_/attendance")({
@@ -1125,7 +1126,7 @@ function StaffSubsLog() {
                     <td className="px-3 py-3 sm:px-4"><span className="inline-grid h-7 w-7 place-items-center rounded-full border border-gold/50 font-display text-xs text-gold">{ar(r.period)}</span></td>
                     <td className="px-3 py-3 sm:px-4 font-medium">{r.staffName}<span className="ms-1 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold">غير معلم</span></td>
                     <td className="px-3 py-3 sm:px-4">{r.absentName}</td>
-                    <td className="whitespace-nowrap px-3 py-3 sm:px-4 text-xs">{shortGradeSafe(r.grade)}{r.section ? ` / ${r.section}` : ""}</td>
+                    <td className="whitespace-nowrap px-3 py-3 sm:px-4 text-xs">{classLabel(r.grade, r.section)}</td>
                     <td className="px-3 py-3 sm:px-4">{r.subject || "—"}</td>
                   </tr>
                 ))}
@@ -1138,9 +1139,6 @@ function StaffSubsLog() {
   );
 }
 
-function shortGradeSafe(g: string) {
-  return g.replace(" ابتدائي", "");
-}
 
 const methodLabel: Record<string, string> = { fair: "توليد بعدالة", staff: "توليد يدوي — غير المعلمين", manual: "إسناد يدوي" };
 
@@ -1163,7 +1161,7 @@ function SubsReport() {
         id: r.id, sub_date: r.sub_date, period: r.period,
         sub: r.substitute_staff_id ? sM.get(r.substitute_staff_id) ?? "—" : r.substitute_teacher_id ? tM.get(r.substitute_teacher_id) ?? "—" : "لم يُسند",
         staff: !!r.substitute_staff_id, absent: tM.get(r.absent_teacher_id) ?? "—",
-        cls: `${shortGradeSafe(r.grade)}${r.section ? ` / ${r.section}` : ""}`, subject: r.subject,
+        cls: classLabel(r.grade, r.section), subject: r.subject,
         created_at: r.created_at, email: r.created_by_email || "—", method: r.method,
       })));
       setLoading(false);
@@ -1249,7 +1247,7 @@ function SubsNotifs() {
                 <li key={i} className="flex flex-wrap items-center gap-2 px-3 py-2">
                   <span className="inline-grid h-6 w-6 place-items-center rounded-full border border-gold/50 text-gold">{ar(d.period)}</span>
                   <b>{d.substitute}</b>{d.staff && <span className="rounded-full bg-gold/15 px-2 text-[10px] font-bold text-gold">إداري</span>}
-                  <span className="text-muted-foreground">بدل {d.absent} · {shortGradeSafe(d.grade)}{d.section ? ` / ${d.section}` : ""}{d.subject ? ` · ${d.subject}` : ""}</span>
+                  <span className="text-muted-foreground">بدل {d.absent} · {classLabel(d.grade, d.section)}{d.subject ? ` · ${d.subject}` : ""}</span>
                 </li>
               ))}
             </ul>

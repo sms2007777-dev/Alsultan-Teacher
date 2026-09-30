@@ -7,7 +7,7 @@ import { IconSchedule } from "@/components/sultan-icons";
 import moeLogo from "@/assets/moe-official-logo.png";
 import { extractSchedule, type ExtractedSlot } from "@/lib/schedule-import.functions";
 import { syncClassPeriods } from "@/lib/class-sync";
-import { DAYS, PERIODS, ar, matchTeacher, pdfToImages, schoolDay, shortGrade, toneFor } from "@/lib/schedule-utils";
+import { classLabel, DAYS, PERIODS, ar, matchTeacher, pdfToImages, schoolDay, shortGrade, toneFor } from "@/lib/schedule-utils";
 
 export const Route = createFileRoute("/_authenticated/schedule")({
   head: () => ({
@@ -230,7 +230,7 @@ function WeekGrid({ slots, onCell, onMove, label }: { slots: Slot[]; onCell?: (d
                         {s ? (
                           <>
                             <span className="line-clamp-1 text-[13px] font-bold">{s.subject || "حصة"}</span>
-                            <span className="mt-0.5 line-clamp-1 text-[11px] opacity-80">{label ? label(s) : `${shortGrade(s.grade)}${s.section ? ` / ${s.section}` : ""}`}</span>
+                            <span className="mt-0.5 line-clamp-1 text-[11px] opacity-80">{label ? label(s) : classLabel(s.grade, s.section)}</span>
                           </>
                         ) : <span className="text-xs">{onCell ? <span className="opacity-0 transition group-hover:opacity-100">+ إضافة</span> : "فراغ"}</span>}
                       </Tag>
@@ -247,7 +247,7 @@ function WeekGrid({ slots, onCell, onMove, label }: { slots: Slot[]; onCell?: (d
     {ghost && src && (
       <div style={{ left: ghost.x, top: ghost.y }} className="no-print pointer-events-none fixed z-[60] flex h-16 w-28 -translate-x-1/2 -translate-y-[130%] rotate-3 flex-col items-center justify-center rounded-xl border-2 border-gold bg-card text-center shadow-2xl ring-4 ring-gold/30">
         <span className="line-clamp-1 text-[13px] font-bold">{src.subject || "حصة"}</span>
-        <span className="text-[11px] opacity-80">{shortGrade(src.grade)}{src.section ? ` / ${src.section}` : ""}</span>
+        <span className="text-[11px] opacity-80">{classLabel(src.grade, src.section)}</span>
       </div>
     )}
     {drag && src && (
@@ -392,7 +392,7 @@ function SlotEditor({ slot, classes, exists, onClose, onSave, onDelete, onMove }
             <div className="mb-1.5 text-xs font-bold text-primary">اختيار سريع من إسناد المعلم</div>
             <div className="flex flex-wrap gap-1.5">
               {classes.map((c, i) => (
-                <button key={i} onClick={() => setS({ ...s, ...c })} className="rounded-full border border-gold/40 px-3 py-1 text-xs hover:bg-gold/10">{c.subject} · {shortGrade(c.grade)} / {c.section}</button>
+                <button key={i} onClick={() => setS({ ...s, ...c })} className="rounded-full border border-gold/40 px-3 py-1 text-xs hover:bg-gold/10">{c.subject} · {classLabel(c.grade, c.section)}</button>
               ))}
             </div>
           </div>
@@ -578,7 +578,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
     `السلام عليكم أ. ${g.name} 🌷`,
     `لديك حصة انتظار اليوم *${day !== null ? DAYS[day] : ""}* ${hijri(date)}:`,
     ``,
-    ...g.items.sort((a, b) => a.period - b.period).map((i) => `📌 الحصة ${ar(i.period)} — الصف ${shortGrade(i.grade)}${i.section ? ` / ${i.section}` : ""} — ${i.subject}`),
+    ...g.items.sort((a, b) => a.period - b.period).map((i) => `📌 الحصة ${ar(i.period)} — الصف ${classLabel(i.grade, i.section)} — ${i.subject}`),
     ``, `شاكرين تعاونكم 🌹`,
   ].join("\n");
   async function sharePdf() {
@@ -589,7 +589,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
       const wrap = document.createElement("div");
       wrap.dir = "rtl"; wrap.style.cssText = "position:fixed;left:0;top:0;z-index:-9999;width:1000px;background:#fff;color:#000;padding:24px;font-family:inherit";
       wrap.innerHTML = `<div style="text-align:center;font-weight:700;font-size:22px;margin-bottom:4px">جدول الانتظار اليومي</div><div style="text-align:center;font-size:15px;margin-bottom:14px">${day !== null ? DAYS[day] : ""} ${hijri(date)} — ${date}</div>`;
-      const rows = needs.map((n) => { const c = subOf(n); const sb = c?.substitute_teacher_id ? name(c.substitute_teacher_id) : c?.substitute_staff_id ? name(c.substitute_staff_id) : "—"; return `<tr><td>${ar(n.period)}</td><td>${name(n.teacher_id)}</td><td>${shortGrade(n.grade)}${n.section ? ` / ${n.section}` : ""}</td><td>${n.subject}</td><td style="font-weight:700">${sb}</td></tr>`; }).join("");
+      const rows = needs.map((n) => { const c = subOf(n); const sb = c?.substitute_teacher_id ? name(c.substitute_teacher_id) : c?.substitute_staff_id ? name(c.substitute_staff_id) : "—"; return `<tr><td>${ar(n.period)}</td><td>${name(n.teacher_id)}</td><td>${classLabel(n.grade, n.section)}</td><td>${n.subject}</td><td style="font-weight:700">${sb}</td></tr>`; }).join("");
       wrap.innerHTML += `<style>.wa-t td,.wa-t th{border:1px solid #333;padding:8px}</style><table class="wa-t" style="width:100%;border-collapse:collapse;font-size:15px" border="1" cellpadding="8"><thead style="background:#e5e7eb"><tr><th>الحصة</th><th>المعلم الغائب</th><th>الفصل</th><th>المادة</th><th>المعلم المنتظر</th></tr></thead><tbody style="text-align:center">${rows}</tbody></table>`;
       document.body.appendChild(wrap);
       await new Promise((r) => requestAnimationFrame(() => r(null)));
@@ -788,7 +788,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
                     <tr key={`${n.teacher_id}-${n.period}`} className="border-t border-border">
                       <td className="p-3"><span className="sub-period-badge inline-grid h-8 w-8 place-items-center rounded-full border border-gold/50 font-display text-gold">{ar(n.period)}</span></td>
                       <td className="p-3">{name(n.teacher_id)}</td>
-                      <td className="p-3">{shortGrade(n.grade)}{n.section ? ` / ${n.section}` : ""}</td>
+                      <td className="p-3">{classLabel(n.grade, n.section)}</td>
                       <td className="p-3">{n.subject}</td>
                       <td className="p-3">
                         {cur?.substitute_staff_id ? (
@@ -857,7 +857,7 @@ function TeacherSelfView({ teachers, slots }: { teachers: Teacher[]; slots: Slot
       <div className="no-print rounded-2xl border border-border bg-card p-4">
         <h3 className="mb-2 font-display text-lg">حصص الانتظار القادمة</h3>
         {!mySubs.length ? <p className="text-sm text-muted-foreground">لا توجد حصص انتظار مسندة إليك.</p> : (
-          <ul className="space-y-1 text-sm">{mySubs.map((s, i) => <li key={i} className="flex justify-between border-b border-border py-1.5"><span>{hijri(s.sub_date)} · الحصة {ar(s.period)}</span><span>{s.subject} — {shortGrade(s.grade)} / {s.section}</span></li>)}</ul>
+          <ul className="space-y-1 text-sm">{mySubs.map((s, i) => <li key={i} className="flex justify-between border-b border-border py-1.5"><span>{hijri(s.sub_date)} · الحصة {ar(s.period)}</span><span>{s.subject} — {classLabel(s.grade, s.section)}</span></li>)}</ul>
         )}
       </div>
     </div>

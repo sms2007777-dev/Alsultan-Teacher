@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Pencil, Plus, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconClasses } from "@/components/sultan-icons";
+import { classLabel, normSection, sectionIndex } from "@/lib/schedule-utils";
 
 export const Route = createFileRoute("/_authenticated/users_/classes")({
   beforeLoad: ({ context }) => {
@@ -66,7 +67,7 @@ function ClassesPage() {
 
   const shown = rows
     .filter((r) => r.academic_year === year && (!q || r.grade.includes(q) || r.name.includes(q)))
-    .sort((a, b) => GRADES.indexOf(a.grade) - GRADES.indexOf(b.grade) || Number(a.section) - Number(b.section));
+    .sort((a, b) => GRADES.indexOf(a.grade) - GRADES.indexOf(b.grade) || sectionIndex(a.section) - sectionIndex(b.section));
   const tName = (id: string | null) => teachers.find((t) => t.id === id)?.full_name ?? "—";
   const years = Array.from(new Set<string>([...DEFAULT_YEARS, ...customYears, ...rows.map((r) => r.academic_year)]));
 
@@ -104,7 +105,7 @@ function ClassesPage() {
   }
 
   async function remove(r: Row) {
-    if (!confirm(`حذف فصل ${r.grade} / ${r.section}؟`)) return;
+    if (!confirm(`حذف فصل ${classLabel(r.grade, r.section)}؟`)) return;
     await supabase.from("classes").delete().eq("id", r.id);
     load();
   }
@@ -152,7 +153,7 @@ function ClassesPage() {
                   <tr key={r.id} className="border-t border-border hover:bg-muted/30">
                     <td className="p-3 font-bold text-gold">{ar(i + 1)}</td>
                     <td className="p-3 font-medium">{r.grade}</td>
-                    <td className="p-3">فصل {r.section}</td>
+                    <td className="p-3">فصل {normSection(r.section)}</td>
                     <td className="p-3">{r.name || "—"}</td>
                     <td className="p-3">{ar(r.capacity)}</td>
                     <td className="p-3">{tName(r.homeroom_teacher_id)}</td>
@@ -185,7 +186,7 @@ function ClassesPage() {
                 {newYearInForm && <input value={form.academic_year} onChange={(e) => setForm({ ...form, academic_year: e.target.value })} placeholder="مثال: 1450هـ" maxLength={20} autoFocus className={inputCls + " mt-2"} aria-label="عام دراسي جديد" />}
               </label>
               <label><span className="mb-1.5 block text-xs font-bold text-primary">الصف</span><select value={form.grade} onChange={(e) => setForm({ ...form, grade: e.target.value })} className={inputCls}>{GRADES.map((g) => <option key={g}>{g}</option>)}</select></label>
-              <label><span className="mb-1.5 block text-xs font-bold text-primary">الفصل</span><select value={form.section} onChange={(e) => setForm({ ...form, section: e.target.value })} className={inputCls}>{SECTIONS.map((s) => <option key={s} value={s}>فصل {s}</option>)}</select></label>
+              <label><span className="mb-1.5 block text-xs font-bold text-primary">الفصل</span><select value={form.section} onChange={(e) => setForm({ ...form, section: e.target.value })} className={inputCls}>{SECTIONS.map((s) => <option key={s} value={s}>فصل {normSection(s)}</option>)}</select></label>
               <label><span className="mb-1.5 block text-xs font-bold text-primary">السعة</span><input type="number" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: Number(e.target.value) })} className={inputCls} /></label>
               <label className="sm:col-span-2"><span className="mb-1.5 block text-xs font-bold text-primary">اسم الفصل (اختياري)</span><input value={form.name} maxLength={60} onChange={(e) => setForm({ ...form, name: e.target.value })} className={inputCls} /></label>
               <label className="sm:col-span-2"><span className="mb-1.5 block text-xs font-bold text-primary">رائد الفصل</span><select value={form.homeroom_teacher_id ?? ""} onChange={(e) => setForm({ ...form, homeroom_teacher_id: e.target.value || null })} className={inputCls}><option value="">— بدون —</option>{teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select></label>

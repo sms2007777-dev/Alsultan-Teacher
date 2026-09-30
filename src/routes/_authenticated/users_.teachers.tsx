@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { IconTeachers } from "@/components/sultan-icons";
 import { addAsOtherRole } from "@/lib/dual-role.functions";
 import { deleteTeachers, provisionTeacherAccount } from "@/lib/teachers.functions";
+import { normSection, sectionIndex } from "@/lib/schedule-utils";
 
 export const Route = createFileRoute("/_authenticated/users_/teachers")({
   beforeLoad: ({ context }) => {
@@ -46,14 +47,15 @@ const inputCls = "h-11 w-full rounded-lg border border-border bg-background px-3
 function groupAssignments<T extends Assignment>(assignments: T[]) {
   const groups = new Map<string, { grade: string; section: string; assignments: T[] }>();
   for (const assignment of assignments) {
-    const key = `${assignment.grade}\u0000${assignment.section}`;
+    const section = normSection(assignment.section);
+    const key = `${assignment.grade}\u0000${section}`;
     const group = groups.get(key);
     if (group) group.assignments.push(assignment);
-    else groups.set(key, { grade: assignment.grade, section: assignment.section, assignments: [assignment] });
+    else groups.set(key, { grade: assignment.grade, section, assignments: [assignment] });
   }
   return [...groups.values()].sort((a, b) => {
     const gradeOrder = GRADES.indexOf(a.grade) - GRADES.indexOf(b.grade);
-    return gradeOrder || Number(a.section) - Number(b.section);
+    return gradeOrder || sectionIndex(a.section) - sectionIndex(b.section);
   });
 }
 
@@ -274,7 +276,7 @@ function TeachersPage() {
                           <div className="max-h-24 space-y-1.5 overflow-y-auto pl-1" aria-label={`الفصول المسندة إلى ${t.full_name}`}>
                             {classGroups.map((group) => (
                               <div key={`${group.grade}-${group.section}`} className="flex items-start gap-2 rounded-lg border border-primary/15 bg-primary/5 px-2.5 py-2">
-                                <span className="shrink-0 rounded-md bg-primary px-2 py-1 text-[10px] font-bold text-primary-foreground">{group.grade} · {group.section}</span>
+                                <span className="shrink-0 rounded-md bg-primary px-2 py-1 text-[10px] font-bold text-primary-foreground">{group.grade} {group.section}</span>
                                 <span className="min-w-0 flex-1 text-[10px] leading-5 text-foreground">{group.assignments.map((assignment) => assignment.subject).join("، ")}</span>
                               </div>
                             ))}
@@ -337,13 +339,13 @@ function TeachersPage() {
               <div className="grid gap-2 sm:grid-cols-[1fr_1fr_90px_auto]">
                 <select value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} className={inputCls} aria-label="المادة">{SUBJECTS.map((s) => <option key={s}>{s}</option>)}</select>
                 <select value={draft.grade} onChange={(e) => setDraft({ ...draft, grade: e.target.value })} className={inputCls} aria-label="الصف">{GRADES.map((s) => <option key={s}>{s}</option>)}</select>
-                <select value={draft.section} onChange={(e) => setDraft({ ...draft, section: e.target.value })} className={inputCls} aria-label="الفصل">{SECTIONS.map((s) => <option key={s} value={s}>فصل {s}</option>)}</select>
+                <select value={draft.section} onChange={(e) => setDraft({ ...draft, section: e.target.value })} className={inputCls} aria-label="الفصل">{SECTIONS.map((s) => <option key={s} value={s}>فصل {normSection(s)}</option>)}</select>
                 <button type="button" onClick={() => !form.assignments.some((a) => a.subject === draft.subject && a.grade === draft.grade && a.section === draft.section) && setForm({ ...form, assignments: [...form.assignments, draft] })} className="inline-flex h-11 items-center justify-center gap-1 rounded-lg bg-gold px-4 text-sm font-bold text-foreground"><Plus className="h-4 w-4" />إسناد</button>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 {form.assignments.map((a, i) => (
                   <span key={i} className="inline-flex items-center gap-1.5 rounded-lg bg-muted px-2.5 py-1 text-xs">
-                    {a.subject} · {a.grade} / فصل {a.section}
+                    {a.subject} · {a.grade} / فصل {normSection(a.section)}
                     <button type="button" aria-label="إزالة" onClick={() => setForm({ ...form, assignments: form.assignments.filter((_, j) => j !== i) })}><X className="h-3 w-3" /></button>
                   </span>
                 ))}

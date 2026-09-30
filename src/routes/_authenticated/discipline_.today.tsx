@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Moon, ShieldCheck, Send, MapPin, ChevronRight, ChevronLeft, CalendarClock, Printer, MessageCircle, UserX } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import moeLogo from "@/assets/moe-official-logo.png";
+import { classLabel } from "@/lib/schedule-utils";
 
 export const Route = createFileRoute("/_authenticated/discipline_/today")({
   beforeLoad: ({ context }) => {
@@ -39,7 +40,6 @@ const WD = ["الأحد", "الاثنين", "الثلاثاء", "الأربعا�
 const hFmt = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" });
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const ar = (n: number) => n.toLocaleString("ar-SA");
-const shortGrade = (grade: string) => grade.replace(/ابتدائي/gu, "").replace(/\s+/g, " ").trim();
 const waLink = (phone: string, text: string) => {
   let value = phone.replace(/\D/g, "");
   if (value.startsWith("05")) value = `966${value.slice(1)}`;
@@ -101,7 +101,7 @@ function TodayPage() {
       ...(sups.length ? sups.map((s, i) => `${i + 1}. ${s.person_name}${s.location ? ` — 📍 ${s.location}` : ""}`) : ["▫️ لا يوجد مشرفون"]),
       ``,
       `⏱️ *انتظار اليوم:*`,
-      ...(waiting.length ? waiting.map((row) => `▫️ الحصة ${ar(row.period)} — ${row.substituteName} — ${shortGrade(row.grade)}${row.section ? ` / ${row.section}` : ""} — ${row.subject}`) : ["▫️ لا توجد حصص انتظار"]),
+      ...(waiting.length ? waiting.map((row) => `▫️ الحصة ${ar(row.period)} — ${row.substituteName} — ${classLabel(row.grade, row.section)} — ${row.subject}`) : ["▫️ لا توجد حصص انتظار"]),
       ``,
       `شاكرين تعاونكم 🌹`,
     ];
@@ -111,7 +111,7 @@ function TodayPage() {
   const individualMessage = (row: WaitingRow) => [
     `السلام عليكم أ. ${row.substituteName} 🌷`,
     `لديك حصة انتظار اليوم *${WD[wd]}* ${hFmt.format(date)}:`,
-    `📌 الحصة ${ar(row.period)} — الصف ${shortGrade(row.grade)}${row.section ? ` / ${row.section}` : ""} — ${row.subject}`,
+    `📌 الحصة ${ar(row.period)} — الصف ${classLabel(row.grade, row.section)} — ${row.subject}`,
     `المعلم الغائب: ${row.absentName}`,
     ``,
     `شاكرين تعاونكم 🌹`,
@@ -174,7 +174,7 @@ function TodayPage() {
             <div className="space-y-2">
               {waiting.map((row) => (
                 <div key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-3 py-3 text-sm">
-                  <div className="min-w-0"><p className="font-bold">{row.substituteName}</p><p className="mt-1 text-xs text-muted-foreground">الحصة {ar(row.period)} · {shortGrade(row.grade)}{row.section ? ` / ${row.section}` : ""} · {row.subject}</p></div>
+                  <div className="min-w-0"><p className="font-bold">{row.substituteName}</p><p className="mt-1 text-xs text-muted-foreground">الحصة {ar(row.period)} · {classLabel(row.grade, row.section)} · {row.subject}</p></div>
                   {row.phone ? <a href={waLink(row.phone, individualMessage(row))} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground"><MessageCircle className="h-4 w-4" />إرسال</a> : <span className="text-xs text-destructive">لا يوجد رقم جوال</span>}
                 </div>
               ))}
@@ -208,7 +208,7 @@ function TodayPage() {
         <div className="today-print-header"><img src={moeLogo} alt="وزارة التعليم" /><h1>جدول انتظار اليوم</h1><p>{WD[wd]} · {hFmt.format(date)} · {iso(date)}</p></div>
         <table>
           <thead><tr><th>الحصة</th><th>المعلم الغائب</th><th>الفصل</th><th>المادة</th><th>المكلّف بالانتظار</th><th>التوقيع</th></tr></thead>
-          <tbody>{waiting.map((row) => <tr key={row.id}><td>{ar(row.period)}</td><td>{row.absentName}</td><td>{shortGrade(row.grade)}{row.section ? ` / ${row.section}` : ""}</td><td>{row.subject}</td><td><b>{row.substituteName}</b></td><td className="today-print-sign" /></tr>)}</tbody>
+          <tbody>{waiting.map((row) => <tr key={row.id}><td>{ar(row.period)}</td><td>{row.absentName}</td><td>{classLabel(row.grade, row.section)}</td><td>{row.subject}</td><td><b>{row.substituteName}</b></td><td className="today-print-sign" /></tr>)}</tbody>
         </table>
       </section>
     </div>

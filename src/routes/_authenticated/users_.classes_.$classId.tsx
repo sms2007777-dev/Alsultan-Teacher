@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight, FileDown, Pencil, Save, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { pickAssignment, slotKey } from "@/lib/class-sync";
+import { classLabel } from "@/lib/schedule-utils";
 import moeLogo from "@/assets/moe-official-logo.png";
 
 export const Route = createFileRoute("/_authenticated/users_/classes_/$classId")({
@@ -77,7 +78,7 @@ function ClassAssignmentsPage() {
     setBusy(false); setEditing(false); setDraft({}); load();
   }
 
-  const title = cls ? `${cls.grade} — فصل ${cls.section}${cls.name ? ` (${cls.name})` : ""}` : "";
+  const title = cls ? `${classLabel(cls.grade, cls.section)}${cls.name ? ` (${cls.name})` : ""}` : "";
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
