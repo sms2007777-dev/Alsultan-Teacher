@@ -1,5 +1,5 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { ArrowRight, CalendarClock, ClipboardCheck, Flag, ShieldCheck, Moon, Send } from "lucide-react";
+import { ArrowRight, CalendarClock, ClipboardCheck, ChevronLeft, Flag, ShieldCheck, Moon, Send } from "lucide-react";
 import { IconDiscipline } from "@/components/sultan-icons";
 
 export const Route = createFileRoute("/_authenticated/discipline")({
@@ -21,6 +21,8 @@ export const Route = createFileRoute("/_authenticated/discipline")({
 
 function DisciplinePage() {
   const { isAdmin } = Route.useRouteContext();
+  const todayName = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"][new Date().getDay()];
+  const todayHijri = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(new Date());
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
       <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
