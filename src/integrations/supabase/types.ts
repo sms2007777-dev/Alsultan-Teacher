@@ -586,6 +586,7 @@ export type Database = {
           full_name: string
           id: string
           national_id: string
+          no_substitution: boolean
           phone: string
           specialization: string
           updated_at: string
@@ -597,6 +598,7 @@ export type Database = {
           full_name: string
           id?: string
           national_id: string
+          no_substitution?: boolean
           phone?: string
           specialization?: string
           updated_at?: string
@@ -608,6 +610,7 @@ export type Database = {
           full_name?: string
           id?: string
           national_id?: string
+          no_substitution?: boolean
           phone?: string
           specialization?: string
           updated_at?: string

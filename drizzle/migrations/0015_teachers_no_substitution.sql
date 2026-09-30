@@ -1,0 +1,1 @@
+ALTER TABLE public.teachers ADD COLUMN IF NOT EXISTS no_substitution boolean NOT NULL DEFAULT false;
