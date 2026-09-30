@@ -1,0 +1,186 @@
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight, Flag, Search, UserX, ZapOff, Check, RotateCcw, Save } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+
+export const Route = createFileRoute("/_authenticated/discipline_/assembly")({
+  beforeLoad: ({ context }) => {
+    if (!context.isAdmin && !context.isTeacher) throw redirect({ to: "/dashboard" });
+  },
+  head: () => ({
+    meta: [
+      { title: "الطابور الصباحي | منصة السلطان الذكية" },
+      { name: "description", content: "تسجيل حضور المعلمين وفاعليتهم في الطابور الصباحي بضغطة واحدة." },
+      { property: "og:title", content: "الطابور الصباحي | منصة السلطان الذكية" },
+      { property: "og:description", content: "حضور وفاعلية المعلمين في الطابور الصباحي." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: AssemblyPage,
+});
+
+type Teacher = { id: string; full_name: string };
+type Rec = { teacher_id: string; assembly_date: string; absent: boolean; inactive: boolean };
+const ar = (n: number) => n.toLocaleString("ar-SA");
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const hijri = (d: string) => { try { return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(d + "T12:00:00")); } catch { return ""; } };
+const coll = new Intl.Collator("ar-SA");
+
+function AssemblyPage() {
+  const { isAdmin, user } = Route.useRouteContext();
+  const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const [date, setDate] = useState(today());
+  const [absent, setAbsent] = useState<Set<string>>(new Set());
+  const [inactive, setInactive] = useState<Set<string>>(new Set());
+  const [year, setYear] = useState<Rec[]>([]);
+  const [q, setQ] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [tab, setTab] = useState<"day" | "report">("day");
+  const y = date.slice(0, 4);
+
+  useEffect(() => {
+    const qy = supabase.from("teachers").select("id,full_name");
+    (isAdmin ? qy : qy.eq("user_id", user.id)).then(({ data }) => setTeachers(((data ?? []) as Teacher[]).sort((a, b) => coll.compare(a.full_name, b.full_name))));
+  }, []);
+
+  async function loadYear() {
+    const { data } = await supabase.from("morning_assembly").select("teacher_id,assembly_date,absent,inactive").gte("assembly_date", `${y}-01-01`).lte("assembly_date", `${y}-12-31`);
+    setYear((data ?? []) as Rec[]);
+  }
+  useEffect(() => { loadYear(); }, [y]);
+  useEffect(() => {
+    const day = year.filter((r) => r.assembly_date === date);
+    setAbsent(new Set(day.filter((r) => r.absent).map((r) => r.teacher_id)));
+    setInactive(new Set(day.filter((r) => r.inactive).map((r) => r.teacher_id)));
+    setDirty(false);
+  }, [date, year]);
+
+  const toggle = (set: Set<string>, setter: (s: Set<string>) => void, id: string, other?: [Set<string>, (s: Set<string>) => void]) => {
+    const n = new Set(set); n.has(id) ? n.delete(id) : n.add(id); setter(n);
+    if (other && n.has(id)) { const o = new Set(other[0]); o.delete(id); other[1](o); }
+    setDirty(true); setMsg("");
+  };
+
+  async function save() {
+    setSaving(true);
+    await supabase.from("morning_assembly").delete().eq("assembly_date", date);
+    const rows = teachers.filter((t) => absent.has(t.id) || inactive.has(t.id)).map((t) => ({ teacher_id: t.id, assembly_date: date, absent: absent.has(t.id), inactive: inactive.has(t.id) }));
+    const { error } = rows.length ? await supabase.from("morning_assembly").insert(rows) : { error: null };
+    setSaving(false);
+    if (error) return setMsg("تعذّر الحفظ");
+    setMsg("تم حفظ الطابور ✓"); await loadYear();
+  }
+
+  const shown = teachers.filter((t) => t.full_name.includes(q.trim()));
+  const total = teachers.length, nAbs = absent.size, nIn = inactive.size, nPres = total - nAbs, nAct = nPres - nIn;
+  const rate = total ? Math.round((nPres / total) * 100) : 0;
+  const isWeekend = [5, 6].includes(new Date(date + "T12:00:00").getDay());
+
+  const report = useMemo(() => {
+    const days = new Set(year.map((r) => r.assembly_date)).size;
+    return teachers.map((t) => {
+      const rs = year.filter((r) => r.teacher_id === t.id);
+      return { t, abs: rs.filter((r) => r.absent).length, ina: rs.filter((r) => r.inactive).length, days };
+    }).sort((a, b) => b.abs + b.ina - (a.abs + a.ina) || coll.compare(a.t.full_name, b.t.full_name));
+  }, [year, teachers]);
+
+  const btn = (on: boolean, tone: "d" | "g") => `inline-flex h-10 min-w-[92px] items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition active:scale-95 ${on ? (tone === "d" ? "border-destructive bg-destructive text-destructive-foreground" : "border-gold bg-gold text-foreground") : "border-border bg-background text-muted-foreground hover:border-primary"}`;
+
+  return (
+    <div className="min-h-screen bg-background font-sans text-foreground">
+      <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-5 sm:px-8">
+          <Link to="/discipline" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition hover:-translate-y-0.5 hover:border-gold hover:text-gold" aria-label="رجوع"><ArrowRight className="h-5 w-5" /></Link>
+          <div className="text-sm text-muted-foreground">الانضباط المدرسي <span className="mx-1">/</span> <span className="font-medium text-foreground">الطابور الصباحي</span></div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-5xl space-y-6 px-5 pb-28 pt-8 sm:px-8">
+        <div className="flex items-center gap-4">
+          <div className="ds-glyph"><Flag className="h-6 w-6" /></div>
+          <div><h1 className="font-display text-3xl">الطابور الصباحي</h1><p className="mt-1 text-sm text-muted-foreground">{isAdmin ? "اضغط «لم يحضر» أو «غير فعّال» فقط — البقية حاضرون وفاعلون تلقائيًا" : "سجلي في الطابور الصباحي"}</p></div>
+        </div>
+
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-xs text-muted-foreground">اليوم<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-1 block h-11 w-44 rounded-lg border border-border bg-background px-3 text-sm" /><span className="mt-1 block text-[11px] text-gold">{hijri(date)}</span></label>
+          <div className="mr-auto flex gap-1 rounded-lg border border-border bg-card p-1">
+            {([["day", "تسجيل اليوم"], ["report", `تقرير ${ar(+y)}م`]] as const).map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`h-9 rounded-md px-4 text-sm ${tab === k ? "bg-primary text-primary-foreground" : ""}`}>{l}</button>)}
+          </div>
+        </div>
+
+        {tab === "day" && <>
+          {isWeekend && <p className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">هذا اليوم عطلة نهاية الأسبوع.</p>}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-4">
+              <div className="grid h-14 w-14 place-items-center rounded-full font-display text-sm" style={{ background: `conic-gradient(var(--primary) ${rate * 3.6}deg, var(--muted) 0)` }}><span className="grid h-11 w-11 place-items-center rounded-full bg-card">{ar(rate)}٪</span></div>
+              <div className="text-xs text-muted-foreground">نسبة الحضور</div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-4"><div className="text-xs text-muted-foreground">حاضر</div><div className="mt-1 font-display text-2xl text-primary">{ar(nPres)}</div></div>
+            <div className="rounded-xl border border-border bg-card p-4"><div className="text-xs text-muted-foreground">لم يحضر</div><div className="mt-1 font-display text-2xl text-destructive">{ar(nAbs)}</div></div>
+            <div className="rounded-xl border border-border bg-card p-4"><div className="text-xs text-muted-foreground">فاعل / غير فعّال</div><div className="mt-1 font-display text-2xl">{ar(nAct)} <span className="text-base text-gold">/ {ar(nIn)}</span></div></div>
+          </div>
+
+          {isAdmin && (
+            <div className="flex flex-wrap gap-2">
+              <div className="relative flex-1 min-w-[200px]"><Search className="absolute right-3 top-3 h-4 w-4 text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث بالاسم" className="h-10 w-full rounded-lg border border-border bg-background pr-9 text-sm" /></div>
+              <button onClick={() => { setAbsent(new Set()); setInactive(new Set()); setDirty(true); }} className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm"><RotateCcw className="h-4 w-4" />الكل حاضر وفاعل</button>
+            </div>
+          )}
+
+          <div className="overflow-hidden rounded-xl border border-border bg-card">
+            {shown.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">لا يوجد معلمون</p>}
+            {shown.map((t, i) => {
+              const a = absent.has(t.id), n = inactive.has(t.id);
+              return (
+                <div key={t.id} className={`flex flex-wrap items-center gap-3 border-t border-border p-3 first:border-t-0 transition ${a ? "bg-destructive/5" : n ? "bg-gold/10" : ""}`}>
+                  <span className="w-6 text-center text-xs text-muted-foreground">{ar(i + 1)}</span>
+                  <div className="min-w-[140px] flex-1">
+                    <div className="text-sm font-medium">{t.full_name}</div>
+                    <div className={`text-[11px] ${a ? "text-destructive" : n ? "text-gold" : "text-primary"}`}>{a ? "لم يحضر" : n ? "حاضر · غير فعّال" : "حاضر · فعّال"}</div>
+                  </div>
+                  {isAdmin ? <>
+                    <button onClick={() => toggle(absent, setAbsent, t.id, [inactive, setInactive])} className={btn(a, "d")}><UserX className="h-4 w-4" />لم يحضر</button>
+                    <button disabled={a} onClick={() => toggle(inactive, setInactive, t.id)} className={`${btn(n, "g")} disabled:opacity-40`}><ZapOff className="h-4 w-4" />غير فعّال</button>
+                  </> : !a && !n && <Check className="h-5 w-5 text-primary" />}
+                </div>
+              );
+            })}
+          </div>
+        </>}
+
+        {tab === "report" && (
+          <div className="overflow-x-auto rounded-xl border border-border bg-card">
+            <table className="w-full min-w-[520px] text-sm">
+              <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>{["المعلم", "أيام مسجلة", "لم يحضر", "غير فعّال", "مؤشر الالتزام"].map((h) => <th key={h} className="px-4 py-3 text-right font-medium">{h}</th>)}</tr></thead>
+              <tbody>
+                {report.map(({ t, abs, ina, days }) => {
+                  const score = days ? Math.max(0, Math.round(100 - ((abs + ina * 0.5) / days) * 100)) : 100;
+                  return (
+                    <tr key={t.id} className="border-t border-border">
+                      <td className="px-4 py-3 font-medium">{t.full_name}</td>
+                      <td className="px-4 py-3">{ar(days)}</td>
+                      <td className="px-4 py-3 text-destructive">{ar(abs)}</td>
+                      <td className="px-4 py-3 text-gold">{ar(ina)}</td>
+                      <td className="px-4 py-3"><div className="flex items-center gap-2"><div className="h-2 w-24 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${score}%` }} /></div><span className="text-xs">{ar(score)}٪</span></div></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </main>
+
+      {isAdmin && tab === "day" && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 backdrop-blur">
+          <div className="mx-auto flex max-w-5xl items-center gap-3 px-5 py-3 sm:px-8">
+            <span className="flex-1 text-xs text-muted-foreground">{msg || (dirty ? "تغييرات غير محفوظة" : "محفوظ")}</span>
+            <button onClick={save} disabled={saving} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-6 text-sm font-medium text-primary-foreground disabled:opacity-60"><Save className="h-4 w-4" />{saving ? "جارٍ الحفظ…" : "حفظ الطابور"}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
