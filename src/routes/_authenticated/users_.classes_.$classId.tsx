@@ -68,7 +68,8 @@ function ClassAssignmentsPage() {
         body{color:#000!important;font-size:10pt!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
         .no-print{display:none!important}.print-only{display:block!important}
         main{width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
-        .class-print-page{width:100%!important;max-width:100%!important;border:1px solid #777!important;padding:8mm!important;box-sizing:border-box!important}
+        .class-print-page{width:100%!important;max-width:100%!important;border:1px solid #777!important;background:#fff!important;color:#000!important;padding:8mm!important;box-sizing:border-box!important}
+        .class-print-page>div,.class-print-page table,.class-print-page thead,.class-print-page tbody,.class-print-page tfoot,.class-print-page tr{background:#fff!important}
         .class-print-head{margin:0 0 5mm!important;padding-bottom:3mm!important;border-bottom:1px solid #777!important}
         .class-print-head img{height:14mm!important;width:auto!important}
         .class-print-page table{width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important}

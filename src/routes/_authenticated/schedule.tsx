@@ -57,12 +57,12 @@ function SchedulePage() {
         .print-only{display:block!important}
         main{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
         main>div,.schedule-print-layout{display:block!important;width:100%!important;max-width:none!important}
-        .schedule-print-page{display:block!important;width:100%!important;max-width:100%!important;border:1px solid #777!important;padding:5mm!important;box-sizing:border-box!important;break-inside:avoid!important;page-break-inside:avoid!important}
+        .schedule-print-page{display:block!important;width:100%!important;max-width:100%!important;border:1px solid #777!important;background:#fff!important;color:#000!important;padding:5mm!important;box-sizing:border-box!important;break-inside:avoid!important;page-break-inside:avoid!important}
         .schedule-print-head{margin:0 0 3mm!important;padding-bottom:2mm!important;border-bottom:1px solid #777!important}
         .schedule-print-head img{height:34px!important;width:auto!important}
         .schedule-print-head h2{margin:1mm 0 0!important;font-size:13px!important;line-height:16px!important}
         .schedule-print-head p{margin:0!important;font-size:8px!important;line-height:11px!important}
-        .schedule-print-grid{width:100%!important;max-width:100%!important;overflow:visible!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+        .schedule-print-grid{width:100%!important;max-width:100%!important;overflow:visible!important;border:0!important;border-radius:0!important;background:#fff!important;box-shadow:none!important}
         .schedule-print-grid table{width:100%!important;max-width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important;border-spacing:0!important;padding:0!important;font-size:8px!important}
         .schedule-print-grid th,.schedule-print-grid td{border:1px solid #999!important;padding:1.5mm 1mm!important;overflow:hidden!important;overflow-wrap:anywhere!important;word-break:normal!important;vertical-align:middle!important}
         .schedule-print-grid thead th:first-child{width:14%!important}
@@ -74,7 +74,7 @@ function SchedulePage() {
         .schedule-print-sign{margin-top:4mm!important}
         .schedule-print-sign>div{font-size:8.5px!important}
         .schedule-print-sign .signature-line{margin-top:7mm!important;width:42mm!important}
-        .substitution-print-table{width:100%!important;max-width:100%!important;overflow:visible!important;border-radius:0!important}
+        .substitution-print-table{width:100%!important;max-width:100%!important;overflow:visible!important;border-radius:0!important;background:#fff!important}
         .substitution-print-table table{width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:8.5px!important}
         .substitution-print-table th,.substitution-print-table td{border:1px solid #777!important;padding:2mm!important;white-space:normal!important;overflow-wrap:anywhere!important;vertical-align:middle!important}
         .substitution-print-table th:nth-child(1){width:8%!important}.substitution-print-table th:nth-child(2){width:21%!important}.substitution-print-table th:nth-child(3){width:14%!important}.substitution-print-table th:nth-child(4){width:18%!important}.substitution-print-table th:nth-child(5){width:23%!important}.substitution-print-table th:nth-child(6){width:16%!important}
