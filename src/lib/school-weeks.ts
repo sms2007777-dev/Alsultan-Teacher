@@ -49,7 +49,7 @@ export function buildWeeks(cal: SchoolCalendar): CalWeek[] {
     const offDays = days.filter((x) => off.has(x)).map((x) => ({ date: x, label: off.get(x) ?? "إجازة" }));
     if (hol.has(s)) out.push({ start: s, number: null, holiday: hol.get(s) ?? "إجازة" });
     else if (offDays.length === 5) out.push({ start: s, number: null, holiday: offDays[0]?.label ?? "إجازة", fromDays: true, offDays });
-    else { n++; out.push({ start: s, number: n, offDays: offDays.length ? offDays : undefined }); }
+    else { n++; out.push(offDays.length ? { start: s, number: n, offDays } : { start: s, number: n }); }
     d.setDate(d.getDate() + 7);
   }
   return out;
