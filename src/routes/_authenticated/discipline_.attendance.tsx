@@ -616,7 +616,7 @@ function Reports({ teachers }: { teachers: Teacher[] }) {
 
       {!teacherId && <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">اختر المعلم لعرض التقرير</p>}
 
-      {teacherId && report === "absence" && (
+      {teacherId && teacherId !== "all" && report === "absence" && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="font-display text-lg">غيابات {teacher?.full_name}</h2>
@@ -659,7 +659,7 @@ function Reports({ teachers }: { teachers: Teacher[] }) {
         </div>
       )}
 
-      {teacherId && report === "late" && (
+      {teacherId && teacherId !== "all" && report === "late" && (
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5 sm:col-span-1">
