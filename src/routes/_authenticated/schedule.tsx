@@ -162,7 +162,8 @@ function WorkloadTab({ teachers, slots }: { teachers: Teacher[]; slots: Slot[] }
       <style>{`@media print{
         *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
         .schedule-print-page.wl-page{border:0!important;padding:0!important;break-inside:auto!important;page-break-inside:auto!important}
-        .wl-page .wl-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:3mm!important;align-items:start!important}
+        .wl-page .wl-grid{display:block!important;column-count:3!important;column-gap:3mm!important}
+        .wl-page .wl-grid>.wl-card{display:block!important;margin:0 0 3mm!important}
         .wl-card{break-inside:avoid!important;page-break-inside:avoid!important;border:1px solid #555!important;border-right:2.5px solid #000!important;border-radius:1.5mm!important;box-shadow:none!important;transform:none!important;background:#fff!important;color:#000!important}
         .wl-head{background:#e4e9f1!important;color:#000!important;border-bottom:1px solid #555!important;padding:1.6mm 2.5mm!important;gap:2mm!important}
         .wl-head .wl-idx{background:#fff!important;border:1px solid #555!important;color:#000!important;width:5mm!important;height:5mm!important;font-size:7px!important}
