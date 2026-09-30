@@ -239,6 +239,13 @@
       "when": 1790796811518,
       "tag": "0033_unify_class_labels",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1790800056537,
+      "tag": "0034_create_madrasati_records",
+      "breakpoints": true
     }
   ]
 }

@@ -412,6 +412,50 @@ export type Database = {
         }
         Relationships: []
       }
+      madrasati_records: {
+        Row: {
+          category: string
+          created_at: string
+          id: string
+          note: string
+          status: string
+          teacher_id: string
+          updated_at: string
+          updated_by: string | null
+          week_start: string
+        }
+        Insert: {
+          category: string
+          created_at?: string
+          id?: string
+          note?: string
+          status: string
+          teacher_id: string
+          updated_at?: string
+          updated_by?: string | null
+          week_start: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          id?: string
+          note?: string
+          status?: string
+          teacher_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          week_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "madrasati_records_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       morning_assembly: {
         Row: {
           absent: boolean
