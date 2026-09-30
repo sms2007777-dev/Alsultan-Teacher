@@ -32,6 +32,7 @@ const ar = (n: number) => n.toLocaleString("ar-SA");
 const coll = new Intl.Collator("ar-SA");
 const hParts = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC" });
 const hFull = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const hShort = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", timeZone: "UTC" });
 const gFmt = new Intl.DateTimeFormat("ar-SA-u-ca-gregory", { day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC" });
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const asDate = (s: string) => new Date(s + "T00:00:00Z");
@@ -183,25 +184,27 @@ function DutyPage() {
 
   return (
     <div className="min-h-screen bg-background pb-28" dir="rtl">
-      <style>{`.duty-doc{display:none}@media print{@page{size:A4 portrait;margin:10mm 12mm} body *{visibility:hidden} .duty-doc,.duty-doc *{visibility:visible} .duty-doc{display:block;position:absolute;inset:0;background:#fff;color:#000} .no-print{display:none!important} .duty-doc td,.duty-doc th{border:1px solid #000;padding:5px 6px} .duty-doc thead{display:table-header-group} .duty-doc tr{break-inside:avoid;page-break-inside:avoid} .duty-doc.fit td,.duty-doc.fit th{padding:4.5px 5px;line-height:1.3} .duty-doc.fit{font-size:10pt}}`}</style>
+      <style>{`.duty-doc{display:none}@media print{@page{size:A4 portrait;margin:10mm 12mm} body *{visibility:hidden} .duty-doc,.duty-doc *{visibility:visible} .duty-doc{display:block;position:absolute;inset:0;background:#fff;color:#000} .no-print{display:none!important} .duty-doc td,.duty-doc th{border:1px solid #000;padding:5px 6px} .duty-doc thead{display:table-header-group} .duty-doc tr{break-inside:avoid;page-break-inside:avoid} .duty-doc.fit td,.duty-doc.fit th{padding:4.5px 5px;line-height:1.3} .duty-doc.fit{font-size:10pt} .duty-doc .duty-roster td,.duty-doc .duty-roster th{padding:0 5px;line-height:1.2;vertical-align:middle}}`}</style>
 
       {printDoc === "roster" && (
         <Doc fit title={`جدول مناوبة نهاية الدوام — شهر ${HMONTHS[month - 1]} ${ar(HYEAR)}هـ`}>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "10pt" }}>
-            <thead><tr style={{ background: "#eee" }}>{["م", "اليوم", "التاريخ الهجري", "الميلادي", "اسم المناوب", "الصفة", "التوقيع"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+          {(() => { const rowH = Math.min(11, 200 / (days.length + 1)); return (
+          <table className="duty-roster" style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontSize: "9.5pt" }}>
+            <colgroup>{["6%", "11%", "17%", "14%", "28%", "11%", "13%"].map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
+            <thead><tr style={{ background: "#d9d9d9", height: `${rowH}mm` }}>{["م", "اليوم", "التاريخ الهجري", "الميلادي", "اسم المناوب", "الصفة", "التوقيع"].map((h) => <th key={h} style={{ textAlign: "center", whiteSpace: "nowrap" }}>{h}</th>)}</tr></thead>
             <tbody>
               {days.map((d, i) => { const r = roster[d]; return (
-                <tr key={d} style={{ breakInside: "avoid" }}>
-                  <td style={{ textAlign: "center", width: "5%" }}>{ar(i + 1)}</td>
-                  <td style={{ width: "11%" }}>{WD[asDate(d).getUTCDay()]}</td>
-                  <td style={{ width: "19%" }}>{hFull.format(asDate(d))}</td>
-                  <td style={{ width: "12%" }}>{gFmt.format(asDate(d))}</td>
-                  <td>{r?.person_name ?? ""}</td>
-                  <td style={{ width: "11%" }}>{r ? (r.is_staff ? people.find((p) => p.id === r.person_id)?.role ?? "إداري" : "معلم") : ""}</td>
-                  <td style={{ width: "16%", height: 26 }}></td>
+                <tr key={d} style={{ breakInside: "avoid", height: `${rowH}mm`, background: i % 2 ? "#f4f4f4" : "#fff" }}>
+                  <td style={{ textAlign: "center" }}>{ar(i + 1)}</td>
+                  <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>{WD[asDate(d).getUTCDay()]}</td>
+                  <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>{hShort.format(asDate(d))}</td>
+                  <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>{gFmt.format(asDate(d))}</td>
+                  <td style={{ fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden" }}>{r?.person_name ?? ""}</td>
+                  <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>{r ? (r.is_staff ? people.find((p) => p.id === r.person_id)?.role ?? "إداري" : "معلم") : ""}</td>
+                  <td></td>
                 </tr>); })}
             </tbody>
-          </table>
+          </table>); })()}
           <Sigs />
         </Doc>
       )}
