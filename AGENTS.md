@@ -13,3 +13,4 @@
 - Use Lovable Cloud email authentication with an admin-only protected dashboard; profiles and roles remain separate for security.
 - Use the official uploaded Sultan logo through the shared CDN asset in both login and dashboard branding; this keeps the visual identity consistent.
 - Keep printable documents scoped to dedicated print wrappers: schedules use A4 landscape, while reports and official letters use A4 portrait, preventing app chrome and wide layouts from leaking into print.
+- Admin staff lateness/assembly live in `staff_lateness`/`staff_assembly` (column `teacher_id` = staff id) — teacher tables FK to teachers, so separate tables avoid breaking schema changes.
