@@ -560,6 +560,34 @@ function Reports({ teachers }: { teachers: Teacher[] }) {
   const excusedTotal = lates.filter((r) => r.excused).reduce((a, r) => a + r.minutes, 0);
   const byKind = (Object.keys(KINDS) as Kind[]).map((k) => ({ k, m: unexcused.filter((r) => r.kind === k).reduce((a, r) => a + r.minutes, 0) })).filter((x) => x.m > 0 || x.k === "morning" || x.k === "early_leave");
 
+  const nameOf = (id: string) => teachers.find((t) => t.id === id)?.full_name ?? "—";
+  const matchQ = (id: string) => !q.trim() || nameOf(id).includes(q.trim());
+  const absByTeacher = useMemo(() => {
+    const m = new Map<string, string[]>();
+    for (const r of allAbs) {
+      const arr = m.get(r.teacher_id) ?? [];
+      arr.push(r.absence_date);
+      m.set(r.teacher_id, arr);
+    }
+    return [...m.entries()]
+      .filter(([id]) => matchQ(id))
+      .map(([id, dates]) => ({ id, name: nameOf(id), count: dates.length, last: dates[0] }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "ar"));
+  }, [allAbs, q, teachers]);
+  const lateByTeacher = useMemo(() => {
+    const m = new Map<string, { u: number; e: number; n: number }>();
+    for (const r of allLate) {
+      const s = m.get(r.teacher_id) ?? { u: 0, e: 0, n: 0 };
+      if (r.excused) s.e += r.minutes;
+      else { s.u += r.minutes; s.n += 1; }
+      m.set(r.teacher_id, s);
+    }
+    return [...m.entries()]
+      .filter(([id]) => matchQ(id))
+      .map(([id, s]) => ({ id, name: nameOf(id), ...s }))
+      .sort((a, b) => b.u - a.u || a.name.localeCompare(b.name, "ar"));
+  }, [allLate, q, teachers]);
+
   return (
     <section className="ds-rise space-y-6">
       <div className="inline-flex rounded-xl border border-border bg-card p-1">
@@ -572,8 +600,15 @@ function Reports({ teachers }: { teachers: Teacher[] }) {
         <label className="min-w-56 flex-1 text-xs text-muted-foreground">المعلم
           <select value={teacherId} onChange={(e) => setTeacherId(e.target.value)} className={`${inputCls} mt-1`}>
             <option value="">اختر المعلم</option>
-            {teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}
+            <option value="all">الكل</option>
+            {teachers.filter((t) => !q.trim() || t.full_name.includes(q.trim())).map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}
           </select>
+        </label>
+        <label className="min-w-52 flex-1 text-xs text-muted-foreground">بحث بالاسم
+          <div className="relative mt-1">
+            <Search className="absolute right-3 top-3.5 h-4 w-4 text-muted-foreground" />
+            <input placeholder="اكتب اسم المعلم للبحث…" value={q} onChange={(e) => setQ(e.target.value)} className={`${inputCls} pr-9`} />
+          </div>
         </label>
         <label className="text-xs text-muted-foreground">من (اختياري)<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={`${inputCls} mt-1 w-44`} />{from && <Hj d={from} />}</label>
         <label className="text-xs text-muted-foreground">إلى (اختياري)<input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={`${inputCls} mt-1 w-44`} />{to && <Hj d={to} />}</label>
