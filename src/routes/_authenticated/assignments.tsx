@@ -1,9 +1,10 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, Building2, CalendarDays, Check, CheckCircle2, FileSignature, Gavel, HandCoins, HeartHandshake, ListChecks, Pencil, Plus, Printer, Search, ShieldCheck, Sparkles, Trash2, TrendingUp, Users, X } from "lucide-react";
+import { ArrowRight, BookOpen, Building2, CalendarDays, Check, CheckCircle2, FileSignature, Gavel, HandCoins, HeartHandshake, ListChecks, Pencil, Plus, Printer, Search, ShieldCheck, Sparkles, Trash2, TrendingUp, Users, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconCommittees } from "@/components/sultan-icons";
+import { JobDescriptions } from "@/components/job-descriptions";
 import moeLogo from "@/assets/moe-official-logo.png";
 
 export const Route = createFileRoute("/_authenticated/assignments")({
@@ -91,7 +92,7 @@ function Signature({ label, name }: { label: string; name: string }) {
 }
 
 function AssignmentsPage() {
-  const [tab, setTab] = useState<"assign" | "committees">("assign");
+  const [tab, setTab] = useState<"assign" | "committees" | "jobs">("assign");
   const [profile, setProfile] = useState<Profile>({ school_name: "", edu_dept: "", principal_name: "" });
   const [editProfile, setEditProfile] = useState<Profile | null>(null);
   const [names, setNames] = useState<{ name: string; hint: string }[]>([]);
@@ -130,12 +131,12 @@ function AssignmentsPage() {
         {!profile.school_name && <button onClick={() => setEditProfile(profile)} className="w-full rounded-xl border border-dashed border-gold/60 bg-gold/5 p-4 text-right text-sm">أكمل بيانات الترويسة (اسم المدرسة وإدارة التعليم واسم المدير) لتظهر في القرارات المطبوعة ←</button>}
 
         <div className="inline-flex rounded-xl border border-border bg-card p-1">
-          {([["assign", "التكليفات", FileSignature], ["committees", "اللجان", Users]] as const).map(([k, l, I]) => (
+          {([["assign", "التكليفات", FileSignature], ["committees", "اللجان", Users], ["jobs", "الوصف الوظيفي", BookOpen]] as const).map(([k, l, I]) => (
             <button key={k} onClick={() => setTab(k)} className={`inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm transition ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}><I className="h-4 w-4" />{l}</button>
           ))}
         </div>
 
-        {tab === "assign" ? <AssignTab profile={profile} names={names} print={print} /> : <CommitteesTab profile={profile} names={names} print={print} />}
+        {tab === "assign" ? <AssignTab profile={profile} names={names} print={print} /> : tab === "committees" ? <CommitteesTab profile={profile} names={names} print={print} /> : <JobDescriptions print={print} header={(t) => <DocHeader p={profile} date={today()} title={t} />} />}
       </main>
 
       <datalist id="people">{names.map((n, i) => <option key={i} value={n.name}>{n.hint}</option>)}</datalist>
