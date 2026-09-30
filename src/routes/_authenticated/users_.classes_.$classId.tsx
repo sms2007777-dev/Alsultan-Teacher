@@ -2,7 +2,7 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowRight, FileDown, Pencil, Save, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { slotKey } from "@/lib/class-sync";
+import { pickAssignment, slotKey } from "@/lib/class-sync";
 import moeLogo from "@/assets/moe-official-logo.png";
 
 export const Route = createFileRoute("/_authenticated/users_/classes_/$classId")({
@@ -46,20 +46,20 @@ function ClassAssignmentsPage() {
     // الجدول المدرسي هو المصدر: أعداد الحصص تُحتسب منه مباشرة وتظهر المواد المجدولة غير المسندة
     const { data: sl } = await supabase.from("teacher_schedule").select("teacher_id, grade, section, subject, teachers(full_name)").eq("section", c.section);
     const mine = (sl ?? []).filter((s) => slotKey(s.grade, s.section, "") === slotKey(c.grade, c.section, ""));
+    const byT = new Map<string, Asg[]>();
+    base.forEach((r) => byT.set(r.teacher_id, [...(byT.get(r.teacher_id) ?? []), r]));
     const cnt = new Map<string, { n: number; teacher_id: string; subject: string; name: string }>();
     mine.forEach((s) => {
-      const k = `${s.teacher_id}|${slotKey("", "", s.subject)}`;
-      const cur = cnt.get(k);
-      cnt.set(k, { n: (cur?.n ?? 0) + 1, teacher_id: s.teacher_id, subject: s.subject, name: (s as { teachers: { full_name: string } | null }).teachers?.full_name ?? "" });
+      const hit = pickAssignment(byT.get(s.teacher_id) ?? [], s.subject);
+      const key = hit ? `a:${hit.id}` : `${s.teacher_id}|${s.subject}`;
+      const cur = cnt.get(key);
+      cnt.set(key, { n: (cur?.n ?? 0) + 1, teacher_id: s.teacher_id, subject: s.subject, name: (s as { teachers: { full_name: string } | null }).teachers?.full_name ?? "" });
     });
-    const used = new Set<string>();
     const merged: Asg[] = base.map((r) => {
-      const k = `${r.teacher_id}|${slotKey("", "", r.subject)}`;
-      used.add(k);
-      const c2 = cnt.get(k);
+      const c2 = cnt.get(`a:${r.id}`);
       return c2 ? { ...r, periods: c2.n, fromSchedule: true } : r;
     });
-    cnt.forEach((v, k) => { if (!used.has(k)) merged.push({ id: `sch:${k}`, subject: v.subject, periods: v.n, teacher_id: v.teacher_id, teachers: { full_name: v.name }, fromSchedule: true }); });
+    cnt.forEach((v, k) => { if (!k.startsWith("a:")) merged.push({ id: `sch:${k}`, subject: v.subject, periods: v.n, teacher_id: v.teacher_id, teachers: { full_name: v.name }, fromSchedule: true }); });
     setRows(merged);
   }
   useEffect(() => { load(); }, [classId]);
