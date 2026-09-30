@@ -253,6 +253,13 @@
       "when": 1790800628603,
       "tag": "0035_create_school_calendar",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1790801231880,
+      "tag": "0036_add_second_semester_start",
+      "breakpoints": true
     }
   ]
 }

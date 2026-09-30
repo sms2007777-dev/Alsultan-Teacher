@@ -610,6 +610,7 @@ export type Database = {
           first_week_start: string
           holidays: Json
           id: number
+          second_semester_start: string | null
           total_weeks: number
           updated_at: string
         }
@@ -617,6 +618,7 @@ export type Database = {
           first_week_start?: string
           holidays?: Json
           id?: number
+          second_semester_start?: string | null
           total_weeks?: number
           updated_at?: string
         }
@@ -624,6 +626,7 @@ export type Database = {
           first_week_start?: string
           holidays?: Json
           id?: number
+          second_semester_start?: string | null
           total_weeks?: number
           updated_at?: string
         }
