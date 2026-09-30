@@ -452,6 +452,22 @@
 .ds-card-hero .hero-arrow { transition: transform 0.35s cubic-bezier(.2,.8,.2,1); }
 .ds-card-hero:hover .hero-arrow { transform: translateX(-7px); }
 
+/* نسخة الرئيسية: أكبر ومؤطرة بذهبي كي تبدو مميزة وحدها */
+@utility ds-card-hero-royal {
+  padding: 1.75rem;
+  border: 1px solid oklch(0.77 0.14 88 / 0.4);
+  box-shadow:
+    0 22px 48px -18px oklch(0.24 0.1 266 / 0.65),
+    0 0 0 1px oklch(0.77 0.14 88 / 0.16),
+    inset 0 1px 0 oklch(0.95 0.05 88 / 0.14);
+  &::before { background-size: 42px 42px; }
+  &:hover, &:focus-visible {
+    box-shadow:
+      0 30px 64px -20px oklch(0.24 0.1 266 / 0.78),
+      0 0 0 1px oklch(0.77 0.14 88 / 0.32);
+  }
+}
+
 @keyframes hero-pulse {
   0%, 100% { box-shadow: 0 0 0 0 oklch(0.77 0.14 88 / 0.55); }
   50% { box-shadow: 0 0 0 7px oklch(0.77 0.14 88 / 0); }

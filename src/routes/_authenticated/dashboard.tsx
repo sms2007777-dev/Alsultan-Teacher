@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowUpLeft, Bell, Check, Eye, EyeOff, LogOut, Menu, Type, UserCog, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowUpLeft, Bell, Check, ChevronLeft, Eye, EyeOff, LogOut, Menu, Send, Type, UserCog, X, ZoomIn, ZoomOut } from "lucide-react";
 import {
   IconAdmins, IconAward, IconCommittees, IconCrown, IconDiscipline, IconEvidence, IconExams,
   IconGrowth, IconMadrasati, IconSchedule, IconTeacher, IconUsers, IconVisits,
@@ -191,7 +191,7 @@ function Index() {
                     {(() => {
                       const cls = "group flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-[13px] text-rail-muted transition-colors duration-300 hover:bg-rail-active hover:text-rail-foreground";
                       const c = (<><Icon className="h-[18px] w-[18px] shrink-0 transition-colors group-hover:text-gold" />{s.title}</>);
-                      let lt: string | null = s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : null;
+                      let lt: string | null = s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : s.title === "منصة مدرستي" ? "/madrasati" : null;
                       if (lt === "/discipline" && !isAdmin && !isTeacher && isStaff) lt = "/discipline/permissions";
                       return lt && (isAdmin || (isTeacher && (lt === "/discipline" || lt === "/schedule")) || (isStaff && lt === "/discipline/permissions")) ? <Link to={lt as "/discipline"} className={cls}>{c}</Link> : <span className={cls}>{c}</span>;
                     })()}
@@ -301,6 +301,33 @@ function Index() {
             </div>
           </section>
 
+          {(isAdmin || isTeacher) && (
+            <section className="mt-6">
+              <Link
+                to="/discipline/today"
+                className="ds-card-hero ds-card-hero-royal ds-rise group"
+                style={{ animationDelay: "60ms" }}
+              >
+                <div className="ds-glyph-hero"><Send className="h-8 w-8" /></div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="hero-dot" aria-hidden="true" />
+                    <span className="text-[11px] font-bold tracking-widest text-gold">مباشر الآن</span>
+                  </div>
+                  <h2 className="mt-1.5 font-display text-2xl sm:text-3xl">أعمالي اليوم</h2>
+                  <p className="mt-1 text-sm text-primary-foreground/75">مناوب اليوم ومشرفوه · الطابور · إرسال عبر واتساب</p>
+                </div>
+                <div className="hidden items-center gap-4 sm:flex">
+                  <div className="rounded-lg border border-primary-foreground/20 bg-primary-foreground/10 px-4 py-2 text-center backdrop-blur-sm" suppressHydrationWarning>
+                    <div className="font-display text-sm font-bold">{["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"][new Date().getDay()]}</div>
+                    <div className="mt-0.5 text-[11px] text-primary-foreground/70">{new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(new Date())}</div>
+                  </div>
+                  <ChevronLeft className="hero-arrow h-7 w-7 text-gold" />
+                </div>
+              </Link>
+            </section>
+          )}
+
           {groups.map((g, gi) => (
             <section key={g} className="mt-10">
               <div className="mb-4 flex items-center gap-3">
@@ -325,7 +352,7 @@ function Index() {
                       </div>
                       <ArrowUpLeft className="h-4 w-4 shrink-0 text-muted-foreground opacity-40 transition-all duration-300 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary group-hover:opacity-100" />
                     </>);
-                        let lt2: string | null = s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : null;
+                        let lt2: string | null = s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : s.title === "منصة مدرستي" ? "/madrasati" : null;
                         if (lt2 === "/discipline" && !isAdmin && !isTeacher && isStaff) lt2 = "/discipline/permissions";
                       return lt2 && (isAdmin || (isTeacher && (lt2 === "/discipline" || lt2 === "/schedule")) || (isStaff && lt2 === "/discipline/permissions"))
                           ? <Link key={s.title} to={lt2} className={cls} style={st}>{content}</Link>
