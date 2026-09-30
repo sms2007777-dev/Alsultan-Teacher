@@ -29,7 +29,7 @@ export function buildWeeks(cal: SchoolCalendar): CalWeek[] {
   let n = 0;
   for (let guard = 0; n < cal.total_weeks && guard < 80; guard++) {
     const s = isoDate(d);
-    if (hol.has(s)) out.push({ start: s, number: null, holiday: hol.get(s) });
+    if (hol.has(s)) out.push({ start: s, number: null, holiday: hol.get(s) ?? "إجازة" });
     else { n++; out.push({ start: s, number: n }); }
     d.setDate(d.getDate() + 7);
   }
