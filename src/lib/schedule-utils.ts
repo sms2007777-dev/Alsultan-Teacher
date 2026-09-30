@@ -5,6 +5,33 @@ export const ar = (n: number) => n.toLocaleString("ar-SA");
 /** يعرض الصف بدون كلمة «ابتدائي» لأنها واضحة وتأخذ مساحة. */
 export const shortGrade = (g: string) => g.replace(/الابتدائي|ابتدائي/g, "").replace(/\s+/g, " ").trim();
 
+/** تحويل الأرقام الغربية إلى أرقام عربية-هندية. */
+export const arDigits = (s: string) => String(s).replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩".charAt(Number(d)));
+
+/** توحيد اسم الفصل: «أ» و«1» و«١» كلها تصبح «١». */
+const SECTION_LETTERS: Record<string, string> = {
+  "أ": "١", "ا": "١", "ب": "٢", "ج": "٣", "د": "٤", "ه": "٥", "هـ": "٥", "و": "٦", "ز": "٧", "ح": "٨", "ط": "٩", "ي": "١٠", "ى": "١٠",
+};
+export const normSection = (s: string) => {
+  const t = s.trim().replace(/هـ/g, "ه").replace(/[\u064B-\u0652\u0640]/g, "").replace(/\s+/g, "");
+  if (!t) return "";
+  return SECTION_LETTERS[t] ?? (/^[0-9]+$/.test(t) ? arDigits(t) : t);
+};
+
+/** ترتيب الفصول رقميًا مهما كان أسلوب تسميتها (أ، 1، ١). */
+export const sectionIndex = (s: string) => {
+  const n = normSection(s).replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+  const num = parseInt(n, 10);
+  return Number.isNaN(num) ? 99 : num;
+};
+
+/** اسم فصل موحّد للعرض: «أول ١» بدل مزج «أول أ» و«أول 1». */
+export const classLabel = (grade: string, section: string) => {
+  const g = shortGrade(grade);
+  const s = normSection(section);
+  return s ? (g ? `${g} ${s}` : s) : g;
+};
+
 export const normName = (s: string) =>
   s.replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
     .replace(/[^\u0600-\u06FFa-zA-Z ]/g, " ").replace(/\s+/g, " ").trim();

@@ -1,9 +1,9 @@
 import { supabase } from "@/integrations/supabase/client";
-import { normName, shortGrade } from "@/lib/schedule-utils";
+import { normName, normSection, shortGrade } from "@/lib/schedule-utils";
 
 /** مفتاح موحّد للصف/الفصل/المادة لمطابقة الجدول المدرسي مع إسناد الفصول */
 export const slotKey = (grade: string, section: string, subject: string) =>
-  `${normName(shortGrade(grade))}|${section.trim()}|${normName(subject)}`;
+  `${normName(shortGrade(grade))}|${normSection(section)}|${normName(subject)}`;
 
 /** تطابق مرن لاسم المادة (مثل «بدنية» و«التربية البدنية») */
 export const subjectMatches = (a: string, b: string) => {

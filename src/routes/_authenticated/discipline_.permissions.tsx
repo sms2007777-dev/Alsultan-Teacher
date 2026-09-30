@@ -4,6 +4,7 @@ import { ArrowRight, Check, Clock3, FileCheck2, LogOut, Plus, Printer, Save, Shi
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import moeLogo from "@/assets/moe-official-logo.png";
+import { classLabel } from "@/lib/schedule-utils";
 
 export const Route = createFileRoute("/_authenticated/discipline_/permissions")({
   beforeLoad: ({ context }) => {
@@ -133,7 +134,7 @@ function PermissionsPage() {
           {!records.length && <div className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">لا توجد طلبات استئذان بعد.</div>}
           {records.map((r) => <article key={r.id} className="space-y-3 rounded-lg border border-border bg-card p-4">
             <div className="flex items-start justify-between gap-2"><div><h3 className="font-bold">{r.person_name}</h3><p className="mt-1 text-xs text-muted-foreground">{hijri(r.request_date)} · {r.start_time}—{r.end_time}</p></div><Status value={r.status} /></div>
-            <div className="flex flex-wrap gap-2 text-xs"><span className="rounded-full bg-muted px-2 py-1">{r.permission_type === "without_classes" ? "بدون حصص" : `تأمين ${ar(r.secured_periods.length)} حصة`}</span>{r.reason && <span className="rounded-full bg-muted px-2 py-1">{r.reason}</span>}</div>
+            <div className="flex flex-wrap gap-2 text-xs"><span className="rounded-full bg-muted px-2 py-1">{r.permission_type === "without_classes" ? "بدون حصص" : `تأمين ${ar(r.secured_periods.length)} حصة`}</span>{r.reason && <span className="rounded-full bg-muted px-2 py-1">{r.reason}</span>}{r.secured_periods.length > 0 && <div className="space-y-1 border-r-2 border-gold pr-3 text-xs">{r.secured_periods.map((p, i) => <p key={i}>الحصة {ar(p.period)} · {classLabel(p.grade, p.section)}{p.subject ? ` · ${p.subject}` : ""} — <b>{p.substitute}</b></p>)}</div>}</div>
             {r.secured_periods.length > 0 && <div className="space-y-1 border-r-2 border-gold pr-3 text-xs">{r.secured_periods.map((p, i) => <p key={i}>الحصة {ar(p.period)} · {[p.grade, p.section].filter(Boolean).join(" ")}{p.subject ? ` · ${p.subject}` : ""} — <b>{p.substitute}</b></p>)}</div>}
             <div className="flex flex-wrap gap-2 border-t border-border pt-3"><Button size="sm" variant="outline" onClick={() => print(r)}><Printer />طباعة</Button>{isAdmin && r.status === "pending" && <><Button size="sm" onClick={() => setStatus(r.id, "approved")}><Check />اعتماد</Button><Button size="sm" variant="destructive" onClick={() => setStatus(r.id, "rejected")}><X />رفض</Button></>} {(isAdmin || r.status === "pending") && <Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(r.id)}><Trash2 className="text-destructive" /></Button>}</div>
           </article>)}
@@ -143,7 +144,7 @@ function PermissionsPage() {
     {printing && <section className="permission-print">
       <div className="mb-6 text-center"><img src={moeLogo} alt="وزارة التعليم" className="mx-auto h-20 w-32 object-contain" /><h1 className="mt-3 text-xl font-bold">نموذج استئذان</h1></div>
       <table><tbody><tr><th>الاسم</th><td colSpan={3}>{printing.person_name}</td></tr><tr><th>التاريخ</th><td>{hijri(printing.request_date)}</td><th>نوع الاستئذان</th><td>{printing.permission_type === "without_classes" ? "بدون حصص" : "مع تأمين حصص"}</td></tr><tr><th>من الساعة</th><td>{printing.start_time}</td><th>إلى الساعة</th><td>{printing.end_time}</td></tr><tr><th>السبب</th><td colSpan={3}>{printing.reason || "—"}</td></tr></tbody></table>
-      {printing.secured_periods.length > 0 && <><h2 className="my-4 text-center font-bold">بيان الحصص المؤمّنة</h2><table><thead><tr><th>الحصة</th><th>الفصل</th><th>المؤمّن للحصة</th><th>التوقيع</th></tr></thead><tbody>{printing.secured_periods.map((p, i) => <tr key={i}><td>{ar(p.period)}</td><td>{[p.grade, p.section].filter(Boolean).join(" / ")}</td><td>{p.substitute}</td><td className="h-12" /></tr>)}</tbody></table></>}
+      {printing.secured_periods.length > 0 && <><h2 className="my-4 text-center font-bold">بيان الحصص المؤمّنة</h2><table><thead><tr><th>الحصة</th><th>الفصل</th><th>المؤمّن للحصة</th><th>التوقيع</th></tr></thead><tbody>{printing.secured_periods.map((p, i) => <tr key={i}><td>{ar(p.period)}</td><td>{classLabel(p.grade, p.section)}</td><td>{p.substitute}</td><td className="h-12" /></tr>)}</tbody></table></>}
       <div className="signatures"><div>مقدم الطلب<br /><br />التوقيع: …………………………</div><div>اعتماد الإدارة<br /><br />التوقيع: …………………………</div></div>
     </section>}
   </div>;
