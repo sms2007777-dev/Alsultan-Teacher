@@ -1,5 +1,5 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { ArrowRight, CalendarClock, ClipboardCheck, ChevronLeft, Flag, ShieldCheck, Moon, Send } from "lucide-react";
+import { ArrowRight, CalendarClock, ClipboardCheck, ChevronLeft, Flag, ShieldCheck, Moon, Send, LogOut } from "lucide-react";
 import { IconDiscipline } from "@/components/sultan-icons";
 
 export const Route = createFileRoute("/_authenticated/discipline")({
@@ -93,6 +93,13 @@ function DisciplinePage() {
             <div>
               <h2 className="font-display text-xl">المناوبة</h2>
               <p className="mt-1 text-xs text-muted-foreground">مناوبة نهاية الدوام · جدول شهري وتقارير</p>
+            </div>
+          </Link>
+          <Link to="/discipline/permissions" className="ds-card ds-rise group flex-col items-start gap-6 p-7" style={{ animationDelay: "560ms" }}>
+            <div className="ds-glyph h-16 w-16"><LogOut className="h-9 w-9" /></div>
+            <div>
+              <h2 className="font-display text-xl">الاستئذان</h2>
+              <p className="mt-1 text-xs text-muted-foreground">بدون حصص · أو مع تأمين الحصص</p>
             </div>
           </Link>
         </div>
