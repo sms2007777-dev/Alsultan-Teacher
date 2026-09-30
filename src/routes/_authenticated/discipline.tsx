@@ -68,6 +68,13 @@ function DisciplinePage() {
               <p className="mt-1 text-xs text-muted-foreground">جدول مشرفي الفسحة الأسبوعي</p>
             </div>
           </Link>
+          <Link to="/discipline/duty" className="ds-card ds-rise group flex-col items-start gap-6 p-7" style={{ animationDelay: "440ms" }}>
+            <div className="ds-glyph h-16 w-16"><Moon className="h-9 w-9" /></div>
+            <div>
+              <h2 className="font-display text-xl">المناوبة</h2>
+              <p className="mt-1 text-xs text-muted-foreground">مناوبة نهاية الدوام · جدول شهري وتقارير</p>
+            </div>
+          </Link>
         </div>
       </main>
     </div>

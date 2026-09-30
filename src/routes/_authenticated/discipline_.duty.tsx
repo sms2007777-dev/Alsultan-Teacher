@@ -1,0 +1,410 @@
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight, ChevronLeft, ChevronRight, Printer, Save, Sparkles, Repeat, ClipboardList, CalendarDays, Check, X, Wand2, Moon } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import moeLogo from "@/assets/moe-official-logo.png";
+
+export const Route = createFileRoute("/_authenticated/discipline_/duty")({
+  beforeLoad: ({ context }) => {
+    if (!context.isAdmin && !context.isTeacher) throw redirect({ to: "/dashboard" });
+  },
+  head: () => ({
+    meta: [
+      { title: "مناوبة نهاية الدوام | منصة السلطان الذكية" },
+      { name: "description", content: "جدول شهري هجري لمناوبة نهاية الدوام مع نموذج تغيير المناوبة وتقرير المناوب." },
+      { property: "og:title", content: "مناوبة نهاية الدوام | منصة السلطان الذكية" },
+      { property: "og:description", content: "جدول المناوبة الشهري وتقارير المناوبين." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: DutyPage,
+});
+
+type Person = { id: string; full_name: string; staff: boolean; role: string };
+type Duty = { duty_date: string; person_id: string; person_name: string; is_staff: boolean };
+type Swap = { id: string; from_date: string; from_name: string; to_date: string; to_name: string; reason: string; created_at: string };
+
+const HMONTHS = ["محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة"];
+const WD = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+const HYEAR = 1448;
+const ar = (n: number) => n.toLocaleString("ar-SA");
+const coll = new Intl.Collator("ar-SA");
+const hParts = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC" });
+const hFull = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const gFmt = new Intl.DateTimeFormat("ar-SA-u-ca-gregory", { day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC" });
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const asDate = (s: string) => new Date(s + "T00:00:00Z");
+
+// All school days (Sun–Thu) grouped by Hijri month of 1448
+const MONTH_DAYS: Record<number, string[]> = (() => {
+  const out: Record<number, string[]> = {};
+  for (let t = Date.UTC(2026, 4, 1); t < Date.UTC(2027, 7, 1); t += 86400000) {
+    const d = new Date(t);
+    const p = Object.fromEntries(hParts.formatToParts(d).map((x) => [x.type, x.value]));
+    if (Number(p.year) !== HYEAR) continue;
+    if (d.getUTCDay() > 4) continue;
+    (out[Number(p.month)] ??= []).push(iso(d));
+  }
+  return out;
+})();
+
+const CHECKS = [
+  "التأكد من انصراف جميع الطلاب",
+  "متابعة الطلاب المتأخر أولياء أمورهم",
+  "تنظيم خروج الطلاب من البوابة",
+  "متابعة الحافلات والنقل المدرسي",
+  "التأكد من إغلاق الفصول والمعامل",
+  "إطفاء الأجهزة والإنارة والمكيفات",
+  "خلو الساحات والممرات من الطلاب",
+  "إبلاغ الإدارة بأي ملاحظة طارئة",
+];
+
+function DutyPage() {
+  const { isAdmin, user } = Route.useRouteContext();
+  const [tab, setTab] = useState<"roster" | "swap" | "report">("roster");
+  const [people, setPeople] = useState<Person[]>([]);
+  const [roster, setRoster] = useState<Record<string, Duty>>({});
+  const [swaps, setSwaps] = useState<Swap[]>([]);
+  const [myName, setMyName] = useState("");
+  const todayMonth = Number(Object.fromEntries(hParts.formatToParts(new Date()).map((x) => [x.type, x.value])).month);
+  const [month, setMonth] = useState(MONTH_DAYS[todayMonth] ? todayMonth : 3);
+  const [dirty, setDirty] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [printDoc, setPrintDoc] = useState<"roster" | "swap" | "report" | null>(null);
+  const [lastSwap, setLastSwap] = useState<Swap | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      const [t, s, r, sw, me] = await Promise.all([
+        supabase.from("teachers").select("id,full_name"),
+        supabase.from("staff").select("id,full_name,position").eq("is_active", true),
+        supabase.from("duty_roster").select("duty_date,person_id,person_name,is_staff"),
+        supabase.from("duty_swaps").select("*").order("created_at", { ascending: false }),
+        supabase.from("profiles").select("display_name").eq("user_id", user.id).maybeSingle(),
+      ]);
+      setPeople([
+        ...(t.data ?? []).map((x: any) => ({ id: x.id, full_name: x.full_name, staff: false, role: "معلم" })),
+        ...(s.data ?? []).map((x: any) => ({ id: x.id, full_name: x.full_name, staff: true, role: x.position || "إداري" })),
+      ].sort((a, b) => coll.compare(a.full_name, b.full_name)));
+      setRoster(Object.fromEntries((r.data ?? []).map((x: any) => [x.duty_date, x])));
+      setSwaps((sw.data ?? []) as Swap[]);
+      setMyName(me.data?.display_name ?? "");
+    })();
+  }, []);
+
+  const days = MONTH_DAYS[month] ?? [];
+  const months = Object.keys(MONTH_DAYS).map(Number).sort((a, b) => a - b);
+  const filled = days.filter((d) => roster[d]).length;
+
+  const loadCount = useMemo(() => {
+    const m = new Map<string, number>();
+    Object.values(roster).forEach((d) => m.set(d.person_id, (m.get(d.person_id) ?? 0) + 1));
+    return m;
+  }, [roster]);
+
+  const assign = (date: string, id: string) => {
+    const n = { ...roster };
+    const p = people.find((x) => x.id === id);
+    if (!p) delete n[date];
+    else n[date] = { duty_date: date, person_id: p.id, person_name: p.full_name, is_staff: p.staff };
+    setRoster(n); setDirty(true); setMsg("");
+  };
+
+  function autoFill() {
+    if (!people.length) return;
+    const cnt = new Map(people.map((p) => [p.id, loadCount.get(p.id) ?? 0]));
+    days.forEach((d) => { if (roster[d]) cnt.set(roster[d]!.person_id, (cnt.get(roster[d]!.person_id) ?? 1) - 1); });
+    const n = { ...roster };
+    let prev = "";
+    for (const d of days) {
+      const pick = [...people].filter((p) => p.id !== prev).sort((a, b) => (cnt.get(a.id)! - cnt.get(b.id)!) || coll.compare(a.full_name, b.full_name))[0]!;
+      cnt.set(pick.id, cnt.get(pick.id)! + 1);
+      n[d] = { duty_date: d, person_id: pick.id, person_name: pick.full_name, is_staff: pick.staff };
+      prev = pick.id;
+    }
+    setRoster(n); setDirty(true); setMsg("تم التوزيع بعدالة — راجع ثم احفظ");
+  }
+
+  async function saveMonth() {
+    const { error: e0 } = await supabase.from("duty_roster").delete().in("duty_date", days);
+    const rows = days.filter((d) => roster[d]).map((d) => roster[d]!);
+    const { error } = rows.length ? await supabase.from("duty_roster").insert(rows) : { error: null };
+    const err = e0 || error;
+    setMsg(err ? "تعذّر الحفظ: " + err.message : `تم حفظ مناوبة شهر ${HMONTHS[month - 1]} ✓`);
+    if (!err) setDirty(false);
+  }
+
+  const doPrint = (d: "roster" | "swap" | "report") => { setPrintDoc(d); setTimeout(() => window.print(), 150); };
+
+  return (
+    <div className="min-h-screen bg-background pb-28" dir="rtl">
+      <style>{`.duty-doc{display:none}@media print{@page{size:A4 portrait;margin:10mm 12mm} body *{visibility:hidden} .duty-doc,.duty-doc *{visibility:visible} .duty-doc{display:block;position:absolute;inset:0;background:#fff;color:#000} .no-print{display:none!important} .duty-doc td,.duty-doc th{border:1px solid #000;padding:5px 6px}}`}</style>
+
+      {printDoc === "roster" && (
+        <Doc title={`جدول مناوبة نهاية الدوام — شهر ${HMONTHS[month - 1]} ${ar(HYEAR)}هـ`}>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "10.5pt" }}>
+            <thead><tr style={{ background: "#eee" }}>{["م", "اليوم", "التاريخ الهجري", "الميلادي", "اسم المناوب", "الصفة", "التوقيع"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+            <tbody>
+              {days.map((d, i) => { const r = roster[d]; return (
+                <tr key={d} style={{ breakInside: "avoid" }}>
+                  <td style={{ textAlign: "center", width: "5%" }}>{ar(i + 1)}</td>
+                  <td style={{ width: "11%" }}>{WD[asDate(d).getUTCDay()]}</td>
+                  <td style={{ width: "19%" }}>{hFull.format(asDate(d))}</td>
+                  <td style={{ width: "12%" }}>{gFmt.format(asDate(d))}</td>
+                  <td>{r?.person_name ?? ""}</td>
+                  <td style={{ width: "11%" }}>{r ? (r.is_staff ? people.find((p) => p.id === r.person_id)?.role ?? "إداري" : "معلم") : ""}</td>
+                  <td style={{ width: "16%", height: 24 }}></td>
+                </tr>); })}
+            </tbody>
+          </table>
+          <Sigs />
+        </Doc>
+      )}
+      {printDoc === "swap" && lastSwap && <SwapDoc s={lastSwap} />}
+      {printDoc === "report" && <div id="report-print-slot" />}
+
+      <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
+          <Link to="/discipline" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold hover:text-gold" aria-label="رجوع"><ArrowRight className="h-5 w-5" /></Link>
+          <div className="ds-glyph h-10 w-10"><Moon className="h-5 w-5" /></div>
+          <div className="flex-1">
+            <h1 className="font-display text-lg">مناوبة نهاية الدوام</h1>
+            <p className="text-xs text-muted-foreground">العام الدراسي {ar(HYEAR)}هـ · مناوب واحد لكل يوم</p>
+          </div>
+        </div>
+        <div className="mx-auto flex max-w-6xl gap-2 overflow-x-auto px-4 pb-3">
+          {([["roster", "الجدول الشهري", CalendarDays], ["swap", "تغيير المناوبة", Repeat], ["report", "تقرير المناوبة", ClipboardList]] as const).map(([k, l, I]) => (
+            <button key={k} onClick={() => setTab(k)} className={`inline-flex shrink-0 items-center gap-2 rounded-xl border px-4 py-2 text-sm transition ${tab === k ? "border-gold bg-primary text-primary-foreground shadow" : "border-border bg-card hover:border-gold"}`}><I className="h-4 w-4" />{l}</button>
+          ))}
+        </div>
+      </header>
+
+      <main className="no-print mx-auto max-w-6xl space-y-5 px-4 py-6">
+        {tab === "roster" && (
+          <>
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4">
+              <button disabled={month === months[0]} onClick={() => setMonth(months[months.indexOf(month) - 1]!)} className="grid h-10 w-10 place-items-center rounded-lg border border-border hover:border-gold disabled:opacity-30" aria-label="الشهر السابق"><ChevronRight className="h-5 w-5" /></button>
+              <div className="text-center">
+                <div className="font-display text-2xl text-primary">{HMONTHS[month - 1]}</div>
+                <div className="text-xs text-muted-foreground">{ar(HYEAR)}هـ · {ar(filled)} من {ar(days.length)} يوم مُعبّأ</div>
+                <div className="mx-auto mt-2 h-1.5 w-40 overflow-hidden rounded-full bg-muted"><div className="h-full bg-gold transition-all" style={{ width: `${days.length ? (filled / days.length) * 100 : 0}%` }} /></div>
+              </div>
+              <button disabled={month === months[months.length - 1]} onClick={() => setMonth(months[months.indexOf(month) + 1]!)} className="grid h-10 w-10 place-items-center rounded-lg border border-border hover:border-gold disabled:opacity-30" aria-label="الشهر التالي"><ChevronLeft className="h-5 w-5" /></button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {months.map((m) => <button key={m} onClick={() => setMonth(m)} className={`rounded-full border px-3 py-1 text-xs ${m === month ? "border-gold bg-gold/15 text-foreground" : "border-border bg-card text-muted-foreground hover:border-gold"}`}>{HMONTHS[m - 1]}</button>)}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {isAdmin && <button onClick={autoFill} className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm text-primary-foreground shadow transition hover:-translate-y-0.5"><Sparkles className="h-4 w-4" />تعبئة الشهر تلقائيًا بعدالة</button>}
+              <button onClick={() => doPrint("roster")} className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-sm hover:border-gold"><Printer className="h-4 w-4" />طباعة الشهر</button>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {days.map((d) => {
+                const r = roster[d]; const mine = r && myName && r.person_name === myName; const isToday = d === iso(new Date());
+                return (
+                  <div key={d} className={`rounded-2xl border bg-card p-4 transition hover:-translate-y-0.5 hover:shadow ${mine ? "border-gold ring-2 ring-gold/30" : isToday ? "border-primary" : "border-border"}`}>
+                    <div className="mb-3 flex items-center justify-between">
+                      <div>
+                        <div className="font-display">{WD[asDate(d).getUTCDay()]}</div>
+                        <div className="text-xs text-muted-foreground">{hFull.format(asDate(d))} · {gFmt.format(asDate(d))}</div>
+                      </div>
+                      {isToday && <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] text-primary-foreground">اليوم</span>}
+                    </div>
+                    {isAdmin ? (
+                      <select value={r?.person_id ?? ""} onChange={(e) => assign(d, e.target.value)} className={`w-full rounded-xl border px-3 py-2.5 text-sm ${r ? "border-gold/50 bg-gold/5" : "border-dashed border-border bg-background"}`}>
+                        <option value="">— اختر المناوب —</option>
+                        <optgroup label="المعلمون">{people.filter((p) => !p.staff).map((p) => <option key={p.id} value={p.id}>{p.full_name} ({ar(loadCount.get(p.id) ?? 0)})</option>)}</optgroup>
+                        <optgroup label="الهيئة الإدارية">{people.filter((p) => p.staff).map((p) => <option key={p.id} value={p.id}>{p.full_name} · {p.role} ({ar(loadCount.get(p.id) ?? 0)})</option>)}</optgroup>
+                      </select>
+                    ) : (
+                      <div className="rounded-xl bg-muted/50 px-3 py-2.5 text-sm">{r?.person_name ?? "لم يُحدد"}</div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            {isAdmin && (dirty || msg) && (
+              <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 p-3 backdrop-blur">
+                <div className="mx-auto flex max-w-6xl items-center gap-3">
+                  <span className="flex-1 text-sm text-muted-foreground">{msg || "لديك تغييرات غير محفوظة"}</span>
+                  {dirty && <button onClick={saveMonth} className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm text-primary-foreground"><Save className="h-4 w-4" />حفظ الشهر</button>}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {tab === "swap" && (
+          <SwapTab isAdmin={isAdmin} roster={roster} swaps={swaps} onDone={(s, r) => { setSwaps([s, ...swaps]); setRoster(r); setLastSwap(s); }} onPrint={(s) => { setLastSwap(s); doPrint("swap"); }} />
+        )}
+        {tab === "report" && <ReportTab roster={roster} userId={user.id} myName={myName} onPrint={() => doPrint("report")} printing={printDoc === "report"} />}
+      </main>
+    </div>
+  );
+}
+
+function Doc({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="duty-doc" dir="rtl" style={{ fontSize: "10.5pt" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "2px solid #000", paddingBottom: 6, marginBottom: 10 }}>
+        <div style={{ fontSize: "9pt", lineHeight: 1.6 }}>المملكة العربية السعودية<br />وزارة التعليم</div>
+        <img src={moeLogo} alt="" style={{ height: 52 }} />
+        <div style={{ fontSize: "9pt", lineHeight: 1.6, textAlign: "left" }}>العام الدراسي ١٤٤٨هـ<br />{hFull.format(new Date())}</div>
+      </div>
+      <h2 style={{ textAlign: "center", fontSize: "14pt", fontWeight: 700, margin: "4px 0 10px" }}>{title}</h2>
+      {children}
+    </div>
+  );
+}
+const Sigs = () => (
+  <div style={{ display: "flex", justifyContent: "space-between", marginTop: 26, fontSize: "10pt" }}>
+    <div>وكيل الشؤون التعليمية: ....................</div>
+    <div>مدير المدرسة: ....................</div>
+  </div>
+);
+
+function SwapDoc({ s }: { s: Swap }) {
+  return (
+    <Doc title="نموذج تغيير مناوبة نهاية الدوام">
+      <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: 14 }}>
+        <thead><tr style={{ background: "#eee" }}><th></th><th>المناوب الأول (صاحب الطلب)</th><th>المناوب الثاني (البديل)</th></tr></thead>
+        <tbody>
+          <tr><td style={{ fontWeight: 700 }}>الاسم</td><td>{s.from_name}</td><td>{s.to_name}</td></tr>
+          <tr><td style={{ fontWeight: 700 }}>يوم المناوبة الأصلي</td><td>{WD[asDate(s.from_date).getUTCDay()]} {hFull.format(asDate(s.from_date))}</td><td>{WD[asDate(s.to_date).getUTCDay()]} {hFull.format(asDate(s.to_date))}</td></tr>
+          <tr><td style={{ fontWeight: 700 }}>يصبح بعد التغيير</td><td>{WD[asDate(s.to_date).getUTCDay()]} {hFull.format(asDate(s.to_date))}</td><td>{WD[asDate(s.from_date).getUTCDay()]} {hFull.format(asDate(s.from_date))}</td></tr>
+          <tr><td style={{ fontWeight: 700, height: 44 }}>التوقيع</td><td></td><td></td></tr>
+        </tbody>
+      </table>
+      <div style={{ border: "1px solid #000", padding: 10, minHeight: 70 }}><b>سبب التغيير:</b> {s.reason}</div>
+      <p style={{ marginTop: 10, fontSize: "9.5pt" }}>أقرّ المناوبان أعلاه بالموافقة على تبادل المناوبة، ويتحمل كل منهما مسؤولية المناوبة في اليوم الجديد.</p>
+      <Sigs />
+    </Doc>
+  );
+}
+
+function SwapTab({ isAdmin, roster, swaps, onDone, onPrint }: { isAdmin: boolean; roster: Record<string, Duty>; swaps: Swap[]; onDone: (s: Swap, r: Record<string, Duty>) => void; onPrint: (s: Swap) => void }) {
+  const [a, setA] = useState(""); const [b, setB] = useState(""); const [reason, setReason] = useState(""); const [msg, setMsg] = useState("");
+  const dates = Object.keys(roster).sort();
+  const label = (d: string) => `${WD[asDate(d).getUTCDay()]} ${hFull.format(asDate(d))} — ${roster[d]!.person_name}`;
+  const REASONS = ["ظرف صحي", "ظرف عائلي طارئ", "موعد رسمي", "مهمة عمل خارج المدرسة"];
+  async function submit() {
+    if (!a || !b || a === b) return setMsg("اختر يومين مختلفين");
+    if (!reason.trim()) return setMsg("اكتب سبب التغيير");
+    const A = roster[a]!, B = roster[b]!;
+    const [u1, u2] = await Promise.all([
+      supabase.from("duty_roster").update({ person_id: B.person_id, person_name: B.person_name, is_staff: B.is_staff }).eq("duty_date", a),
+      supabase.from("duty_roster").update({ person_id: A.person_id, person_name: A.person_name, is_staff: A.is_staff }).eq("duty_date", b),
+    ]);
+    const ins = await supabase.from("duty_swaps").insert({ from_date: a, from_name: A.person_name, to_date: b, to_name: B.person_name, reason }).select().single();
+    const err = u1.error || u2.error || ins.error;
+    if (err) return setMsg("تعذّر التغيير: " + err.message);
+    onDone(ins.data as Swap, { ...roster, [a]: { ...B, duty_date: a }, [b]: { ...A, duty_date: b } });
+    setA(""); setB(""); setReason(""); setMsg("تم تبادل المناوبة ✓ — يمكنك طباعة النموذج للتوقيع");
+  }
+  return (
+    <div className="grid gap-5 lg:grid-cols-5">
+      {isAdmin && (
+        <div className="space-y-4 rounded-2xl border border-border bg-card p-5 lg:col-span-3">
+          <h2 className="font-display text-lg">نموذج تغيير المناوبة</h2>
+          <div className="grid items-end gap-3 sm:grid-cols-[1fr_auto_1fr]">
+            <label className="text-sm">المناوب الأول<select value={a} onChange={(e) => setA(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm"><option value="">— اختر اليوم —</option>{dates.map((d) => <option key={d} value={d}>{label(d)}</option>)}</select></label>
+            <div className="grid h-10 w-10 place-items-center self-center rounded-full bg-gold/15 text-gold"><Repeat className="h-5 w-5" /></div>
+            <label className="text-sm">المناوب البديل<select value={b} onChange={(e) => setB(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm"><option value="">— اختر اليوم —</option>{dates.filter((d) => d !== a).map((d) => <option key={d} value={d}>{label(d)}</option>)}</select></label>
+          </div>
+          {a && b && <div className="rounded-xl bg-muted/50 p-3 text-sm">بعد التغيير: <b>{roster[b]!.person_name}</b> يناوب {WD[asDate(a).getUTCDay()]} {hFull.format(asDate(a))}، و<b>{roster[a]!.person_name}</b> يناوب {WD[asDate(b).getUTCDay()]} {hFull.format(asDate(b))}.</div>}
+          <div>
+            <div className="mb-1 text-sm">سبب التغيير</div>
+            <div className="mb-2 flex flex-wrap gap-2">{REASONS.map((r) => <button key={r} onClick={() => setReason(r)} className={`rounded-full border px-3 py-1 text-xs ${reason === r ? "border-gold bg-gold/15" : "border-border hover:border-gold"}`}>{r}</button>)}</div>
+            <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} className="w-full rounded-xl border border-border bg-background p-3 text-sm" placeholder="اكتب السبب..." />
+          </div>
+          <div className="flex items-center gap-3"><button onClick={submit} className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm text-primary-foreground"><Check className="h-4 w-4" />اعتماد التغيير</button><span className="text-sm text-muted-foreground">{msg}</span></div>
+        </div>
+      )}
+      <div className="space-y-3 rounded-2xl border border-border bg-card p-5 lg:col-span-2">
+        <h2 className="font-display text-lg">سجل التغييرات</h2>
+        {!swaps.length && <p className="text-sm text-muted-foreground">لا توجد تغييرات بعد.</p>}
+        {swaps.map((s) => (
+          <div key={s.id} className="rounded-xl border border-border p-3 text-sm">
+            <div className="flex items-center justify-between gap-2"><b>{s.from_name}</b><Repeat className="h-4 w-4 text-gold" /><b>{s.to_name}</b></div>
+            <div className="mt-1 text-xs text-muted-foreground">{hFull.format(asDate(s.from_date))} ⇄ {hFull.format(asDate(s.to_date))}</div>
+            <div className="mt-1 text-xs">السبب: {s.reason}</div>
+            <button onClick={() => onPrint(s)} className="mt-2 inline-flex items-center gap-1 text-xs text-primary hover:text-gold"><Printer className="h-3.5 w-3.5" />طباعة للتوقيع</button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ReportTab({ roster, userId, myName, onPrint, printing }: { roster: Record<string, Duty>; userId: string; myName: string; onPrint: () => void; printing: boolean }) {
+  const [date, setDate] = useState(iso(new Date()));
+  const [checks, setChecks] = useState<Record<string, boolean>>({});
+  const [notes, setNotes] = useState(""); const [sugg, setSugg] = useState(""); const [msg, setMsg] = useState("");
+  const [list, setList] = useState<any[]>([]);
+  const duty = roster[date]?.person_name || myName;
+  useEffect(() => { supabase.from("duty_reports").select("*").order("duty_date", { ascending: false }).limit(30).then(({ data }) => setList(data ?? [])); }, []);
+  useEffect(() => {
+    const ex = list.find((x) => x.duty_date === date);
+    setChecks(ex?.checks ?? {}); setNotes(ex?.notes ?? ""); setSugg(ex?.suggestions ?? "");
+  }, [date, list]);
+  const auto = () => { setChecks(Object.fromEntries(CHECKS.map((c) => [c, true]))); if (!notes) setNotes("انصرف جميع الطلاب بانتظام ولم تُسجّل ملاحظات طارئة، وتم التأكد من إغلاق المرافق."); };
+  const done = CHECKS.filter((c) => checks[c]).length;
+  async function save() {
+    const ex = list.find((x) => x.duty_date === date);
+    const row = { duty_date: date, person_name: duty, checks, notes, suggestions: sugg };
+    const res = ex ? await supabase.from("duty_reports").update(row).eq("id", ex.id).select().single() : await supabase.from("duty_reports").insert({ ...row, created_by: userId }).select().single();
+    if (res.error) return setMsg("تعذّر الحفظ: " + res.error.message);
+    setList([res.data, ...list.filter((x) => x.id !== res.data.id)]); setMsg("تم حفظ التقرير ✓");
+  }
+  return (
+    <div className="grid gap-5 lg:grid-cols-5">
+      {printing && (
+        <Doc title="تقرير مناوبة نهاية الدوام">
+          <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: 10 }}><tbody>
+            <tr><td style={{ fontWeight: 700, width: "20%" }}>المناوب</td><td>{duty}</td><td style={{ fontWeight: 700, width: "14%" }}>اليوم</td><td>{WD[asDate(date).getUTCDay()]} {hFull.format(asDate(date))}</td></tr>
+          </tbody></table>
+          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <thead><tr style={{ background: "#eee" }}><th>م</th><th>البند</th><th>تم</th><th>لم يتم</th></tr></thead>
+            <tbody>{CHECKS.map((c, i) => <tr key={c}><td style={{ textAlign: "center", width: "6%" }}>{ar(i + 1)}</td><td>{c}</td><td style={{ textAlign: "center", width: "10%" }}>{checks[c] ? "✓" : ""}</td><td style={{ textAlign: "center", width: "10%" }}>{checks[c] ? "" : "✗"}</td></tr>)}</tbody>
+          </table>
+          <div style={{ border: "1px solid #000", padding: 8, minHeight: 60, marginTop: 10 }}><b>الملاحظات:</b> {notes}</div>
+          <div style={{ border: "1px solid #000", padding: 8, minHeight: 60, marginTop: 8 }}><b>المقترحات:</b> {sugg}</div>
+          <div style={{ display: "flex", justifyContent: "space-between", marginTop: 24 }}><div>توقيع المناوب: ....................</div><div>وكيل الشؤون التعليمية: ....................</div></div>
+        </Doc>
+      )}
+      <div className="space-y-4 rounded-2xl border border-border bg-card p-5 lg:col-span-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-sm">تاريخ المناوبة<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-1 block rounded-xl border border-border bg-background px-3 py-2 text-sm" /></label>
+          <div className="flex-1 text-sm"><div className="text-xs text-muted-foreground">{hFull.format(asDate(date))}</div>المناوب: <b>{duty || "—"}</b></div>
+          <button onClick={auto} className="inline-flex items-center gap-2 rounded-xl border border-gold bg-gold/10 px-4 py-2 text-sm hover:bg-gold/20"><Wand2 className="h-4 w-4" />توليد تلقائي</button>
+        </div>
+        <div className="flex items-center justify-between text-sm"><span className="font-display">بنود المناوبة</span><span className="text-muted-foreground">{ar(done)} / {ar(CHECKS.length)}</span></div>
+        <div className="space-y-2">
+          {CHECKS.map((c) => (
+            <button key={c} onClick={() => setChecks({ ...checks, [c]: !checks[c] })} className={`flex w-full items-center gap-3 rounded-xl border p-3 text-right text-sm transition ${checks[c] ? "border-gold bg-gold/10" : "border-border hover:border-gold/50"}`}>
+              <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border ${checks[c] ? "border-gold bg-gold text-primary-foreground" : "border-border"}`}>{checks[c] ? <Check className="h-4 w-4" /> : <X className="h-3 w-3 opacity-30" />}</span>{c}
+            </button>
+          ))}
+        </div>
+        <label className="block text-sm">الملاحظات<textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className="mt-1 w-full rounded-xl border border-border bg-background p-3" /></label>
+        <label className="block text-sm">المقترحات<textarea value={sugg} onChange={(e) => setSugg(e.target.value)} rows={3} className="mt-1 w-full rounded-xl border border-border bg-background p-3" /></label>
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={save} className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm text-primary-foreground"><Save className="h-4 w-4" />حفظ التقرير</button>
+          <button onClick={onPrint} className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm hover:border-gold"><Printer className="h-4 w-4" />طباعة</button>
+          <span className="text-sm text-muted-foreground">{msg}</span>
+        </div>
+      </div>
+      <div className="space-y-2 rounded-2xl border border-border bg-card p-5 lg:col-span-2">
+        <h2 className="font-display text-lg">التقارير السابقة</h2>
+        {!list.length && <p className="text-sm text-muted-foreground">لا توجد تقارير بعد.</p>}
+        {list.map((r) => (
+          <button key={r.id} onClick={() => setDate(r.duty_date)} className="flex w-full items-center justify-between rounded-xl border border-border p-3 text-right text-sm hover:border-gold">
+            <span><b>{r.person_name}</b><span className="block text-xs text-muted-foreground">{hFull.format(asDate(r.duty_date))}</span></span>
+            <span className="rounded-full bg-gold/15 px-2 py-0.5 text-xs">{ar(CHECKS.filter((c) => r.checks?.[c]).length)}/{ar(CHECKS.length)}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
