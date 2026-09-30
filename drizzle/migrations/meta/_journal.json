@@ -134,6 +134,13 @@
       "when": 1790763365174,
       "tag": "0018_morning_assembly",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1790765595266,
+      "tag": "0019_staff_lateness_assembly",
+      "breakpoints": true
     }
   ]
 }

@@ -438,6 +438,94 @@ export type Database = {
         }
         Relationships: []
       }
+      staff_assembly: {
+        Row: {
+          absent: boolean
+          assembly_date: string
+          created_at: string
+          id: string
+          inactive: boolean
+          teacher_id: string
+        }
+        Insert: {
+          absent?: boolean
+          assembly_date: string
+          created_at?: string
+          id?: string
+          inactive?: boolean
+          teacher_id: string
+        }
+        Update: {
+          absent?: boolean
+          assembly_date?: string
+          created_at?: string
+          id?: string
+          inactive?: boolean
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_assembly_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      staff_lateness: {
+        Row: {
+          created_at: string
+          event_time: string | null
+          excused: boolean
+          id: string
+          kind: string
+          late_date: string
+          minutes: number
+          note: string
+          period_no: number | null
+          season: string | null
+          shift_time: string | null
+          teacher_id: string
+        }
+        Insert: {
+          created_at?: string
+          event_time?: string | null
+          excused?: boolean
+          id?: string
+          kind?: string
+          late_date: string
+          minutes?: number
+          note?: string
+          period_no?: number | null
+          season?: string | null
+          shift_time?: string | null
+          teacher_id: string
+        }
+        Update: {
+          created_at?: string
+          event_time?: string | null
+          excused?: boolean
+          id?: string
+          kind?: string
+          late_date?: string
+          minutes?: number
+          note?: string
+          period_no?: number | null
+          season?: string | null
+          shift_time?: string | null
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_lateness_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       substitutions: {
         Row: {
           absent_teacher_id: string
