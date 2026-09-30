@@ -27,7 +27,7 @@ export const sectionIndex = (s: string) => {
 
 /** اسم فصل موحّد للعرض: «أول ١» بدل مزج «أول أ» و«أول 1». */
 export const classLabel = (grade: string, section: string) => {
-  const g = shortGrade(grade);
+  const g = shortGrade(grade).replace(/^ال(?=\S)/, "");
   const s = normSection(section);
   return s ? (g ? `${g} ${s}` : s) : g;
 };
