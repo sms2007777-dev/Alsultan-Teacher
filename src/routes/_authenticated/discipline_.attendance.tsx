@@ -703,6 +703,44 @@ function Reports({ teachers }: { teachers: Teacher[] }) {
           </div>
         </div>
       )}
+
+      {teacherId === "all" && report === "late" && (
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5">
+              <div className="text-xs text-muted-foreground">إجمالي التأخر بدون عذر</div>
+              <div className="mt-2 font-display text-3xl text-destructive">{fmtMin(lateByTeacher.reduce((a, r) => a + r.u, 0))}</div>
+              <div className="mt-1 text-xs text-muted-foreground">{ar(lateByTeacher.reduce((a, r) => a + r.u, 0))} دقيقة</div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-5">
+              <div className="text-xs text-muted-foreground">تأخر بعذر (غير محتسب)</div>
+              <div className="mt-2 font-display text-2xl text-primary">{fmtMin(lateByTeacher.reduce((a, r) => a + r.e, 0))}</div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-5">
+              <div className="text-xs text-muted-foreground">عدد المعلمين المسجل عليهم</div>
+              <div className="mt-2 font-display text-2xl">{ar(lateByTeacher.length)}</div>
+            </div>
+          </div>
+          <div className="overflow-x-auto rounded-xl border border-border bg-card">
+            <table className="w-full min-w-[560px] text-sm">
+              <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>
+                {["المعلم", "بدون عذر", "بعذر", "المرات بدون عذر"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">{h}</th>)}
+              </tr></thead>
+              <tbody>
+                {!loading && lateByTeacher.length === 0 && <tr><td colSpan={4} className="p-6 text-center text-muted-foreground">{q.trim() ? "لا يوجد معلم مطابق للبحث" : "لا توجد سجلات تأخر في هذه الفترة"}</td></tr>}
+                {lateByTeacher.map((r) => (
+                  <tr key={r.id} className="border-t border-border">
+                    <td className="px-3 py-3 sm:px-4 font-medium">{r.name}</td>
+                    <td className="px-3 py-3 sm:px-4 text-destructive">{r.u ? fmtMin(r.u) : "—"}</td>
+                    <td className="px-3 py-3 sm:px-4 text-primary">{r.e ? fmtMin(r.e) : "—"}</td>
+                    <td className="px-3 py-3 sm:px-4">{ar(r.n)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
