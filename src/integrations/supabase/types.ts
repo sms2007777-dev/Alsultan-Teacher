@@ -465,6 +465,35 @@ export type Database = {
         }
         Relationships: []
       }
+      staff_absences: {
+        Row: {
+          absence_date: string
+          created_at: string
+          id: string
+          teacher_id: string
+        }
+        Insert: {
+          absence_date: string
+          created_at?: string
+          id?: string
+          teacher_id: string
+        }
+        Update: {
+          absence_date?: string
+          created_at?: string
+          id?: string
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_absences_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       staff_assembly: {
         Row: {
           absent: boolean
