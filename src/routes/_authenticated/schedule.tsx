@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, CalendarClock, FileUp, Printer, Sparkles, Trash2, UserMinus, Wand2, X, Save, Loader2, Ban } from "lucide-react";
+import { ArrowRight, CalendarClock, FileUp, Printer, Sparkles, Trash2, UserCog, UserMinus, Wand2, X, Save, Loader2, Ban } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconSchedule } from "@/components/sultan-icons";
 import moeLogo from "@/assets/moe-official-logo.png";
@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_authenticated/schedule")({
 
 type Teacher = { id: string; full_name: string; specialization: string; no_substitution?: boolean };
 type Slot = { id?: string; teacher_id: string; day: number; period: number; subject: string; grade: string; section: string };
-type Sub = { absent_teacher_id: string; period: number; substitute_teacher_id: string | null; subject: string; grade: string; section: string };
+type Sub = { absent_teacher_id: string; period: number; substitute_teacher_id: string | null; substitute_staff_id?: string | null; subject: string; grade: string; section: string };
 
 const coll = new Intl.Collator("ar-SA", { sensitivity: "base" });
 const today = () => new Date().toLocaleDateString("en-CA");
@@ -524,16 +524,21 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
   const [addId, setAddId] = useState("");
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState("");
+  const [staff, setStaff] = useState<{ id: string; full_name: string; position: string }[]>([]);
+  const [staffSel, setStaffSel] = useState<string[]>([]);
+  const [staffCounts, setStaffCounts] = useState<Map<string, number>>(new Map());
+  const [staffPanel, setStaffPanel] = useState(false);
   const day = schoolDay(date);
-  const name = (id: string | null) => teachers.find((t) => t.id === id)?.full_name ?? "—";
+  const name = (id: string | null) => staff.find((s) => s.id === id)?.full_name ?? teachers.find((t) => t.id === id)?.full_name ?? "—";
 
   async function load() {
     setMsg(""); setDirty(false);
     const month = date.slice(0, 7);
-    const [ab, sb, mc] = await Promise.all([
+    const [ab, sb, mc, st] = await Promise.all([
       supabase.from("teacher_absences").select("teacher_id").eq("absence_date", date),
-      supabase.from("substitutions").select("absent_teacher_id, period, substitute_teacher_id, subject, grade, section").eq("sub_date", date),
-      supabase.from("substitutions").select("substitute_teacher_id, sub_date").gte("sub_date", `${month}-01`).lte("sub_date", `${month}-31`).neq("sub_date", date),
+      supabase.from("substitutions").select("absent_teacher_id, period, substitute_teacher_id, substitute_staff_id, subject, grade, section").eq("sub_date", date),
+      supabase.from("substitutions").select("substitute_teacher_id, substitute_staff_id, sub_date").gte("sub_date", `${month}-01`).lte("sub_date", `${month}-31`).neq("sub_date", date),
+      supabase.from("staff").select("id, full_name, position").eq("is_active", true),
     ]);
     const existing = (sb.data ?? []) as Sub[];
     setSubs(existing);
@@ -541,6 +546,10 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
     const m = new Map<string, number>();
     (mc.data ?? []).forEach((r) => r.substitute_teacher_id && m.set(r.substitute_teacher_id, (m.get(r.substitute_teacher_id) ?? 0) + 1));
     setMonthCount(m);
+    const sm = new Map<string, number>();
+    (mc.data ?? []).forEach((r) => { if (r.substitute_staff_id) sm.set(r.substitute_staff_id, (sm.get(r.substitute_staff_id) ?? 0) + 1); });
+    setStaffCounts(sm);
+    setStaff(((st.data ?? []) as { id: string; full_name: string; position: string }[]).sort((a, b) => coll.compare(a.full_name, b.full_name)));
   }
   useEffect(() => { load(); }, [date]);
 
@@ -578,8 +587,30 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
 
   function setSub(n: Slot, tid: string) {
     const rest = subs.filter((s) => !(s.absent_teacher_id === n.teacher_id && s.period === n.period));
-    setSubs([...rest, { absent_teacher_id: n.teacher_id, period: n.period, substitute_teacher_id: tid || null, subject: n.subject, grade: n.grade, section: n.section }]);
+    setSubs([...rest, { absent_teacher_id: n.teacher_id, period: n.period, substitute_teacher_id: tid || null, substitute_staff_id: null, subject: n.subject, grade: n.grade, section: n.section }]);
     setDirty(true);
+  }
+
+  function setStaffSub(n: Slot, sid: string) {
+    const rest = subs.filter((s) => !(s.absent_teacher_id === n.teacher_id && s.period === n.period));
+    setSubs([...rest, { absent_teacher_id: n.teacher_id, period: n.period, substitute_teacher_id: null, substitute_staff_id: sid || null, subject: n.subject, grade: n.grade, section: n.section }]);
+    setDirty(true);
+  }
+
+  function manualGenerate() {
+    if (!needs.length) return setMsg("لا توجد حصص فارغة لهذا اليوم.");
+    if (!staffSel.length) return setMsg("اختر من الهيئة الإدارية أولًا.");
+    const next: Sub[] = [];
+    const todayCount = new Map<string, number>();
+    for (const n of needs) {
+      const pool = staffSel.filter((sid) => !next.some((s) => s.period === n.period && s.substitute_staff_id === sid));
+      pool.sort((a, b) => ((staffCounts.get(a) ?? 0) + (todayCount.get(a) ?? 0)) - ((staffCounts.get(b) ?? 0) + (todayCount.get(b) ?? 0)) || coll.compare(staff.find((s) => s.id === a)?.full_name ?? "", staff.find((s) => s.id === b)?.full_name ?? ""));
+      const pick = pool[0] ?? null;
+      if (pick) todayCount.set(pick, (todayCount.get(pick) ?? 0) + 1);
+      next.push({ absent_teacher_id: n.teacher_id, period: n.period, substitute_teacher_id: null, substitute_staff_id: pick, subject: n.subject, grade: n.grade, section: n.section });
+    }
+    setSubs(next); setDirty(true);
+    setMsg("تم التوزيع على المختارين من غير المعلمين (الأقل حصص انتظار أولًا). راجع ثم احفظ.");
   }
 
   async function save() {
@@ -589,7 +620,16 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
       const { error } = await supabase.from("substitutions").insert(rows);
       if (error) return setMsg("تعذّر الحفظ: " + error.message);
     }
-    setDirty(false); setMsg("تم حفظ جدول الانتظار.");
+    const staffRows = rows.filter((s) => s.substitute_staff_id);
+    if (staffRows.length) {
+      await supabase.from("admin_notifications").insert(staffRows.map((s) => ({
+        kind: "staff_substitution",
+        title: "سند حصة لغير معلم",
+        body: `${name(s.substitute_staff_id ?? null)} سند حصة ${ar(s.period)} بدل ${name(s.absent_teacher_id)} بتاريخ ${s.sub_date}`,
+      })));
+      setStaffCounts(new Map([...staffCounts, ...staffRows.map((s) => [s.substitute_staff_id as string, (staffCounts.get(s.substitute_staff_id as string) ?? 0) + 1] as [string, number])]));
+    }
+    setDirty(false); setMsg("تم حفظ جدول الانتظار." + (staffRows.length ? ` وسُجّل إشعار سند ${ar(staffRows.length)} ${staffRows.length === 1 ? "حصة" : "حصص"} لغير المعلمين.` : ""));
   }
 
   async function toggleExempt(t: Teacher) {
@@ -622,12 +662,29 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
           </div>
         </div>
         <div className="no-print mb-3 flex flex-wrap gap-2">
+          <button onClick={() => setStaffPanel(!staffPanel)} className="inline-flex h-10 items-center gap-2 rounded-lg border border-gold/60 bg-gold/10 px-4 text-sm font-bold text-primary transition hover:-translate-y-0.5"><UserCog className="h-4 w-4" />سند يدوي — غير المعلمين{staffSel.length ? ` (${ar(staffSel.length)})` : ""}</button>
           <button onClick={generate} disabled={!needs.length} className="inline-flex h-10 items-center gap-2 rounded-lg bg-gold px-4 text-sm font-bold text-primary-foreground transition hover:-translate-y-0.5 disabled:opacity-50"><Wand2 className="h-4 w-4" />توليد تلقائي بعدالة</button>
           <button onClick={save} disabled={!dirty} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50"><Save className="h-4 w-4" />حفظ</button>
           <button onClick={() => window.print()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary hover:border-gold"><Printer className="h-4 w-4" />طباعة للتوقيع</button>
           {dirty && <span className="self-center text-xs text-gold">تغييرات غير محفوظة</span>}
         </div>
         {msg && <p className="no-print mb-3 text-sm text-primary">{msg}</p>}
+        {staffPanel && (
+          <div className="no-print mb-3 rounded-xl border border-gold/40 bg-gold/5 p-4">
+            <h4 className="font-display text-sm font-bold">اختر من الهيئة الإدارية ليُسند إليه الانتظار</h4>
+            <p className="mt-1 text-xs leading-6 text-muted-foreground">تُوزَّع الحصص الفارغة على المختارين بدءًا من الأقل حصص انتظار هذا الشهر، ويمكن تعديل أي حصة يدويًا من الجدول. عند الحفظ يُسجَّل إشعار للإدارة ويربط السجل بسجل الدوام.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {staff.map((s) => {
+                const on = staffSel.includes(s.id);
+                return (
+                  <button key={s.id} onClick={() => setStaffSel(on ? staffSel.filter((x) => x !== s.id) : [...staffSel, s.id])} className={`rounded-full border px-3 py-1.5 text-xs transition ${on ? "border-gold bg-gold font-bold text-primary-foreground" : "border-border bg-card text-muted-foreground hover:border-gold"}`}>{s.full_name}<span className="ms-1 opacity-70">{s.position}</span></button>
+                );
+              })}
+              {!staff.length && <p className="text-xs text-muted-foreground">لا يوجد إداريون مسجّلون.</p>}
+            </div>
+            <button onClick={manualGenerate} disabled={!staffSel.length || !needs.length} className="mt-3 inline-flex h-9 items-center gap-2 rounded-lg bg-gold px-4 text-sm font-bold text-primary-foreground disabled:opacity-50"><Wand2 className="h-4 w-4" />توزيع الحصص الفارغة على المختارين</button>
+          </div>
+        )}
         <div className="substitution-print-table overflow-x-auto rounded-2xl border border-border bg-card">
           <table className="w-full min-w-[640px] text-sm">
             <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>{["الحصة", "المعلم الغائب", "الفصل", "المادة", "المعلم المنتظر", "التوقيع"].map((h) => <th key={h} className="p-3 text-right">{h}</th>)}</tr></thead>
@@ -645,12 +702,24 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
                       <td className="p-3">{shortGrade(n.grade)}{n.section ? ` / ${n.section}` : ""}</td>
                       <td className="p-3">{n.subject}</td>
                       <td className="p-3">
-                        <select value={cur?.substitute_teacher_id ?? ""} onChange={(e) => setSub(n, e.target.value)} className={`no-print ${inputCls} ${cur?.substitute_teacher_id ? "" : "border-destructive/50"}`}>
-                          <option value="">— اختر —</option>
+                        {cur?.substitute_staff_id ? (
+                          <div className="mb-1 flex flex-wrap items-center gap-1">
+                            <span className="inline-flex items-center rounded-full border border-gold/50 bg-gold/10 px-3 py-1 text-xs font-bold text-primary">{name(cur.substitute_staff_id)}</span>
+                            <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold">غير معلم</span>
+                          </div>
+                        ) : null}
+                        <select value={cur?.substitute_teacher_id ?? ""} onChange={(e) => setSub(n, e.target.value)} className={`no-print ${inputCls} ${cur?.substitute_teacher_id || cur?.substitute_staff_id ? "" : "border-destructive/50"}`}>
+                          <option value="">— اختر معلمًا —</option>
                           {cands.map((t) => <option key={t.id} value={t.id}>{t.full_name} ({ar(monthCount.get(t.id) ?? 0)} هذا الشهر)</option>)}
                           {cur?.substitute_teacher_id && !cands.some((c) => c.id === cur.substitute_teacher_id) && <option value={cur.substitute_teacher_id}>{name(cur.substitute_teacher_id)}</option>}
                         </select>
-                        <span className="print-only hidden font-bold">{name(cur?.substitute_teacher_id ?? null)}</span>
+                        {staffSel.length > 0 && (
+                          <select value={cur?.substitute_staff_id ?? ""} onChange={(e) => setStaffSub(n, e.target.value)} className={`no-print ${inputCls} mt-1`}>
+                            <option value="">— أو سند إلى إداري —</option>
+                            {staffSel.map((sid) => <option key={sid} value={sid}>{staff.find((s) => s.id === sid)?.full_name ?? "—"}</option>)}
+                          </select>
+                        )}
+                        <span className="print-only hidden font-bold">{cur?.substitute_teacher_id ? name(cur.substitute_teacher_id) : cur?.substitute_staff_id ? `${name(cur.substitute_staff_id)} (غير معلم)` : ""}</span>
                       </td>
                       <td className="w-28 p-3" />
                     </tr>
