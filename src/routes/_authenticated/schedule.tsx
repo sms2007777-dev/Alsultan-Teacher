@@ -160,13 +160,29 @@ function WorkloadTab({ teachers, slots }: { teachers: Teacher[]; slots: Slot[] }
   return (
     <div className="space-y-5">
       <style>{`@media print{
-        .workload-table table{width:100%!important;table-layout:fixed!important}
-        .workload-table thead th:nth-child(1){width:4%!important}.workload-table thead th:nth-child(2){width:18%!important}
-        .workload-table thead th:nth-child(3){width:7%!important}.workload-table thead th:nth-child(4){width:7%!important}
-        .workload-table thead th:nth-child(5){width:64%!important}
-        .workload-table tr{break-inside:avoid!important;page-break-inside:avoid!important}
-        .workload-table .wl-bar{display:none!important}
-        .workload-table .wl-chip{border:1px solid #999!important;background:#fff!important;color:#000!important;padding:0 1mm!important;font-size:7.5px!important}
+        *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+        .schedule-print-page.wl-page{border:0!important;padding:0!important;break-inside:auto!important;page-break-inside:auto!important}
+        .wl-page .wl-grid{display:block!important;column-count:3!important;column-gap:3mm!important}
+        .wl-page .wl-grid>.wl-card{display:block!important;margin:0 0 3mm!important}
+        .wl-card{break-inside:avoid!important;page-break-inside:avoid!important;border:1px solid #555!important;border-right:2.5px solid #000!important;border-radius:1.5mm!important;box-shadow:none!important;transform:none!important;background:#fff!important;color:#000!important}
+        .wl-head{background:#e4e9f1!important;color:#000!important;border-bottom:1px solid #555!important;padding:1.6mm 2.5mm!important;gap:2mm!important}
+        .wl-head .wl-idx{background:#fff!important;border:1px solid #555!important;color:#000!important;width:5mm!important;height:5mm!important;font-size:7px!important}
+        .wl-name{font-size:9.5px!important;line-height:12px!important;white-space:normal!important;color:#000!important}
+        .wl-spec{font-size:7.5px!important;opacity:1!important;color:#333!important}
+        .wl-total{background:#fff!important;border:1px solid #000!important;color:#000!important;padding:0.6mm 2mm!important}
+        .wl-total div:first-child{font-size:11px!important}.wl-total div:last-child{font-size:6.5px!important}
+        .wl-body{padding:2mm 2.5mm!important}.wl-body>*+*{margin-top:1.6mm!important}
+        .wl-sub{padding-top:1.2mm!important;border-color:#999!important}
+        .wl-sub h4{font-size:8.5px!important;color:#000!important}.wl-sub h4 span:first-child{background:#000!important}
+        .wl-subtotal{font-size:7.5px!important;color:#333!important}
+        .wl-classes{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:1mm!important}
+        .wl-chip{border:1px solid #999!important;background:#fff!important;color:#000!important;padding:0.4mm 1.2mm!important;border-radius:1mm!important}
+        .wl-chip span:first-child{font-size:7.5px!important}
+        .wl-n{background:#eee!important;border:1px solid #666!important;color:#000!important;font-size:7.5px!important;padding:0 1mm!important}
+        .wl-foot{background:#f3f3f3!important;border-top:1px solid #999!important;padding:1mm 2.5mm!important;font-size:7.5px!important;color:#000!important}
+        .wl-bar{display:none!important}
+        .wl-total-row{border:1px solid #555!important;background:#f3f3f3!important;color:#000!important;font-size:9px!important;padding:1.5mm 3mm!important;break-inside:avoid!important}
+        .wl-total-row span{color:#000!important}
       }`}</style>
 
       <div className="no-print grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -201,63 +217,64 @@ function WorkloadTab({ teachers, slots }: { teachers: Teacher[]; slots: Slot[] }
         <button onClick={() => window.print()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary hover:border-gold"><Printer className="h-4 w-4" />طباعة</button>
       </div>
 
-      <div className="schedule-print-page">
+      <div className="schedule-print-page wl-page">
         <PrintHead title="خريطة توزيع الأنصبة" sub={`${ar(withLoad.length)} معلم · ${ar(totalPeriods)} حصة أسبوعيًا · متوسط النصاب ${ar(Math.round(avg * 10) / 10)}`} />
-        <div className="workload-table schedule-print-grid overflow-x-auto rounded-xl border border-border bg-card">
-          <table className="w-full min-w-[820px] text-sm">
-            <thead className="bg-muted/50 text-xs text-muted-foreground">
-              <tr>
-                <th className="w-10 p-2 text-center">#</th>
-                <th className="p-2 text-right">المعلم</th>
-                <th className="p-2 text-center">الحصص</th>
-                <th className="p-2 text-center">الفصول</th>
-                <th className="p-2 text-right">المواد والفصول المسندة (عدد الحصص)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.length === 0 && <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">لا توجد نتائج</td></tr>}
-              {shown.map((r, i) => (
-                <tr key={r.t.id} className="border-t border-border align-top hover:bg-muted/30">
-                  <td className="p-2 text-center text-xs text-muted-foreground">{ar(i + 1)}</td>
-                  <td className="p-2">
-                    <div className="font-bold">{r.t.full_name}</div>
-                    <div className="text-xs text-muted-foreground">{r.t.specialization || "—"}</div>
-                  </td>
-                  <td className="p-2 text-center">
-                    <div className="font-display text-lg text-primary">{ar(r.total)}</div>
-                    <div className="wl-bar mx-auto mt-1 h-1.5 w-14 overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full ${barTone(r.total)}`} style={{ width: `${Math.min(100, (r.total / MAX) * 100)}%` }} /></div>
-                  </td>
-                  <td className="p-2 text-center font-bold">{ar(r.classCount)}</td>
-                  <td className="p-2">
-                    {r.groups.length === 0 ? <span className="text-xs text-muted-foreground">لا توجد حصص مسندة في الجدول</span> : (
-                      <div className="space-y-1.5">
-                        {r.groups.map((g) => (
-                          <div key={g.subject} className="flex flex-wrap items-center gap-1.5">
-                            <span className="ml-1 text-xs font-bold text-primary">{g.subject} <span className="font-normal text-muted-foreground">({ar(g.total)})</span></span>
-                            {g.classes.map((c) => (
-                              <span key={c.label} className={`wl-chip rounded-md border px-2 py-0.5 text-xs ${toneFor(g.subject)}`}>{c.label} <b>×{ar(c.n)}</b></span>
-                            ))}
+        {shown.length === 0 && <div className="rounded-xl border border-border bg-card p-8 text-center text-muted-foreground">لا توجد نتائج</div>}
+        <div className="wl-grid grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {shown.map((r, i) => {
+            const pct = Math.min(100, (r.total / MAX) * 100);
+            return (
+              <article key={r.t.id} className="wl-card overflow-hidden rounded-xl border border-border border-r-4 border-r-gold bg-card shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                <header className="wl-head flex items-center justify-between gap-3 bg-primary px-4 py-3 text-primary-foreground">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="wl-idx grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary-foreground/15 text-xs font-bold">{ar(i + 1)}</span>
+                    <div className="min-w-0">
+                      <h3 className="wl-name truncate text-base font-bold leading-tight">{r.t.full_name}</h3>
+                      <div className="wl-spec truncate text-xs opacity-80">{r.t.specialization || "—"}</div>
+                    </div>
+                  </div>
+                  <div className="wl-total shrink-0 rounded-lg bg-gold px-3 py-1 text-center text-primary">
+                    <div className="font-display text-xl font-bold leading-none">{ar(r.total)}</div>
+                    <div className="mt-0.5 text-[10px] font-bold leading-none">حصة</div>
+                  </div>
+                </header>
+
+                <div className="wl-body space-y-3 p-4">
+                  {r.groups.length === 0 ? <p className="text-xs text-muted-foreground">لا توجد حصص مسندة في الجدول</p> : r.groups.map((g, gi) => (
+                    <section key={g.subject} className={gi > 0 ? "wl-sub border-t border-border pt-3" : "wl-sub"}>
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <h4 className="flex min-w-0 items-center gap-2 text-sm font-bold text-primary">
+                          <span className="h-4 w-1 shrink-0 rounded-full bg-primary" />
+                          <span className="truncate">{g.subject}</span>
+                        </h4>
+                        <span className="wl-subtotal shrink-0 text-xs text-muted-foreground">{ar(g.total)} حصة</span>
+                      </div>
+                      <div className="wl-classes grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                        {g.classes.map((c) => (
+                          <div key={c.label} className="wl-chip flex items-center justify-between gap-1 rounded-md border border-border bg-muted/40 px-2 py-1.5">
+                            <span className="truncate text-sm">{c.label}</span>
+                            <span className={`wl-n shrink-0 rounded border px-1.5 text-xs font-bold ${toneFor(g.subject)}`}>{ar(c.n)}</span>
                           </div>
                         ))}
                       </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            {shown.length > 0 && (
-              <tfoot className="border-t-2 border-border bg-muted/40 font-bold">
-                <tr>
-                  <td className="p-2" />
-                  <td className="p-2">الإجمالي</td>
-                  <td className="p-2 text-center text-primary">{ar(shown.reduce((x, r) => x + r.total, 0))}</td>
-                  <td className="p-2" />
-                  <td className="p-2 text-xs font-normal text-muted-foreground">{ar(shown.length)} معلم</td>
-                </tr>
-              </tfoot>
-            )}
-          </table>
+                    </section>
+                  ))}
+                </div>
+
+                <footer className="wl-foot flex items-center justify-between gap-3 border-t border-border bg-muted/40 px-4 py-2 text-[11px] font-medium text-muted-foreground">
+                  <span>{ar(r.classCount)} فصول</span>
+                  <div className="wl-bar h-1.5 w-24 overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full ${barTone(r.total)}`} style={{ width: `${pct}%` }} /></div>
+                </footer>
+              </article>
+            );
+          })}
         </div>
+        {shown.length > 0 && (
+          <div className="wl-total-row mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm font-bold">
+            <span>الإجمالي · {ar(shown.length)} معلم</span>
+            <span className="text-primary">{ar(shown.reduce((x, r) => x + r.total, 0))} حصة أسبوعيًا</span>
+          </div>
+        )}
       </div>
       <p className="no-print text-xs text-muted-foreground">تُحدَّث الخريطة تلقائيًا من الجدول المدرسي. شريط النصاب: أحمر أعلى من المتوسط بكثير، ذهبي أقل بكثير، أزرق معتدل.</p>
     </div>
