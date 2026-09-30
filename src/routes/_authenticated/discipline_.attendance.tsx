@@ -782,6 +782,8 @@ function Reports({ teachers }: { teachers: Teacher[] }) {
               <div className="mt-2 font-display text-2xl">{ar(lateByTeacher.length)}</div>
             </div>
           </div>
+          <DayTable />
+
           <div className="overflow-x-auto rounded-xl border border-border bg-card">
             <table className="w-full min-w-[560px] text-sm">
               <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>
