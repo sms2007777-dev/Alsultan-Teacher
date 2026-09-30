@@ -637,6 +637,28 @@ function Reports({ teachers }: { teachers: Teacher[] }) {
         </div>
       )}
 
+      {teacherId === "all" && report === "absence" && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="font-display text-lg">غياب جميع المعلمين</h2>
+            <span className="rounded-full bg-destructive/10 px-3 py-1.5 text-xs text-destructive">إجمالي أيام الغياب: {ar(absByTeacher.reduce((a, r) => a + r.count, 0))}</span>
+            <span className="rounded-full bg-muted px-3 py-1.5 text-xs text-muted-foreground">عدد المعلمين المتغيبين: {ar(absByTeacher.length)}</span>
+          </div>
+          <div className="overflow-hidden rounded-xl border border-border bg-card">
+            {loading && <p className="p-6 text-center text-sm text-muted-foreground">جارٍ التحميل…</p>}
+            {!loading && absByTeacher.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">{q.trim() ? "لا يوجد معلم مطابق للبحث" : "لا توجد غيابات مسجلة في هذه الفترة"}</p>}
+            {absByTeacher.map((r, i) => (
+              <div key={r.id} className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 last:border-0">
+                <span className="w-6 text-xs text-gold">{ar(i + 1)}</span>
+                <span className="min-w-32 flex-1 text-sm font-medium">{r.name}</span>
+                <span className="rounded-full bg-destructive px-3 py-1 text-xs text-destructive-foreground">{ar(r.count)} {r.count === 1 ? "يوم" : "أيام"}</span>
+                <span className="text-xs text-muted-foreground">آخر غياب: {r.last}<Hj d={r.last} /></span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {teacherId && report === "late" && (
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-3">
