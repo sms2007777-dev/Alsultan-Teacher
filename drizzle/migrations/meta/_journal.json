@@ -218,6 +218,13 @@
       "when": 1790794433806,
       "tag": "0030_create_permission_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1790795209021,
+      "tag": "0031_permission_directory",
+      "breakpoints": true
     }
   ]
 }

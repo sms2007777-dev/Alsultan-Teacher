@@ -7,7 +7,7 @@ import moeLogo from "@/assets/moe-official-logo.png";
 
 export const Route = createFileRoute("/_authenticated/discipline_/permissions")({
   beforeLoad: ({ context }) => {
-    if (!context.isAdmin && !context.isTeacher) throw redirect({ to: "/dashboard" });
+    if (!context.isAdmin && !context.isTeacher && !context.isStaff) throw redirect({ to: "/dashboard" });
   },
   head: () => ({ meta: [
     { title: "الاستئذان | منصة السلطان الذكية" },
@@ -27,7 +27,7 @@ const coll = new Intl.Collator("ar-SA");
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const ar = (n: number) => n.toLocaleString("ar-SA");
 const hijri = (d: string) => new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(`${d}T12:00:00`));
-const blankPeriod = (): SecuredPeriod => ({ period: 1, grade: "", section: "", subject: "", substitute: "" });
+const blankPeriod = (n = 1): SecuredPeriod => ({ period: n, grade: "", section: "", subject: "", substitute: "" });
 
 function PermissionsPage() {
   const { isAdmin, user } = Route.useRouteContext();
@@ -42,9 +42,11 @@ function PermissionsPage() {
   const [periods, setPeriods] = useState<SecuredPeriod[]>([blankPeriod()]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [dir, setDir] = useState<{ people: string[]; classes: string[] }>({ people: [], classes: [] });
   const [printing, setPrinting] = useState<Permission | null>(null);
 
   async function load() {
+    supabase.rpc("permission_directory" as never).then(({ data }) => { const d = (data ?? {}) as { people?: string[]; classes?: string[] }; setDir({ people: [...new Set(d.people ?? [])].sort(coll.compare), classes: d.classes ?? [] }); });
     const [t, s, r] = await Promise.all([
       supabase.from("teachers").select("id,full_name,user_id"),
       supabase.from("staff").select("id,full_name,position,user_id").eq("is_active", true),
@@ -62,11 +64,11 @@ function PermissionsPage() {
 
   const selected = people.find((p) => p.id === personId);
   const stats = useMemo(() => ({ pending: records.filter((r) => r.status === "pending").length, approved: records.filter((r) => r.status === "approved").length, secured: records.filter((r) => r.permission_type === "with_secured_classes").length }), [records]);
-  const validPeriods = periods.filter((p) => p.grade.trim() && p.subject.trim() && p.substitute.trim());
+  const validPeriods = periods.filter((p) => p.section.trim() && p.substitute.trim());
 
   async function save() {
     if (!selected || !date || !start || !end || end <= start) return setMsg("تحقق من الاسم ووقت بداية ونهاية الاستئذان.");
-    if (type === "with_secured_classes" && !validPeriods.length) return setMsg("أضف حصة مؤمّنة واحدة على الأقل مع اسم البديل.");
+    if (type === "with_secured_classes" && !validPeriods.length) return setMsg("أضف حصة مؤمّنة واحدة على الأقل مع الفصل واسم المعلم المؤمّن.");
     setBusy(true); setMsg("");
     const { error } = await supabase.from("permission_requests").insert({ person_id: selected.id, person_name: selected.full_name, is_staff: selected.staff, request_date: date, permission_type: type, start_time: start, end_time: end, reason: reason.trim(), secured_periods: type === "with_secured_classes" ? validPeriods : [], created_by: user.id });
     setBusy(false);
@@ -113,15 +115,14 @@ function PermissionsPage() {
           </div>
 
           {type === "with_secured_classes" && <div className="space-y-3 rounded-lg border border-border bg-card p-5">
-            <div className="flex items-center justify-between"><div><h2 className="font-display">خطة تأمين الحصص</h2><p className="text-xs text-muted-foreground">حدد كل حصة واسم من سيؤمّنها</p></div><Button variant="outline" size="sm" onClick={() => setPeriods([...periods, blankPeriod()])}><Plus />إضافة حصة</Button></div>
-            {periods.map((p, i) => <div key={i} className="grid gap-2 border-t border-border pt-3 first:border-t-0 sm:grid-cols-[80px_1fr_80px_1fr_40px]">
-              <input type="number" min={1} max={8} value={p.period} aria-label="رقم الحصة" onChange={(e) => changePeriod(i, "period", Number(e.target.value))} className="h-10 rounded-md border border-border bg-background px-2 text-sm" />
-              <input value={p.grade} placeholder="الصف" onChange={(e) => changePeriod(i, "grade", e.target.value)} className="h-10 rounded-md border border-border bg-background px-2 text-sm" />
-              <input value={p.section} placeholder="الفصل" onChange={(e) => changePeriod(i, "section", e.target.value)} className="h-10 rounded-md border border-border bg-background px-2 text-sm" />
-              <div className="grid gap-2 sm:grid-cols-2"><input value={p.subject} placeholder="المادة" onChange={(e) => changePeriod(i, "subject", e.target.value)} className="h-10 rounded-md border border-border bg-background px-2 text-sm" /><input value={p.substitute} list="permission-people" placeholder="المؤمّن للحصة" onChange={(e) => changePeriod(i, "substitute", e.target.value)} className="h-10 rounded-md border border-border bg-background px-2 text-sm" /></div>
+            <div className="flex items-center justify-between"><div><h2 className="font-display">خطة تأمين الحصص</h2><p className="text-xs text-muted-foreground">حدد كل حصة واسم من سيؤمّنها</p></div><Button variant="outline" size="sm" onClick={() => setPeriods([...periods, blankPeriod(Math.min(8, Math.max(0, ...periods.map((x) => x.period)) + 1))])}><Plus />إضافة حصة</Button></div>
+            {periods.map((p, i) => <div key={i} className="grid gap-2 border-t border-border pt-3 first:border-t-0 sm:grid-cols-[110px_1fr_1.4fr_40px]">
+              <select value={p.period} aria-label="رقم الحصة" onChange={(e) => changePeriod(i, "period", Number(e.target.value))} className="h-10 rounded-md border border-border bg-background px-2 text-sm">{[1,2,3,4,5,6,7,8].map((n) => <option key={n} value={n}>الحصة {ar(n)}</option>)}</select>
+              <select value={p.section} aria-label="الفصل" onChange={(e) => changePeriod(i, "section", e.target.value)} className="h-10 rounded-md border border-border bg-background px-2 text-sm"><option value="">اختر الفصل</option>{dir.classes.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+              <select value={p.substitute} aria-label="المعلم المؤمّن" onChange={(e) => changePeriod(i, "substitute", e.target.value)} className="h-10 rounded-md border border-border bg-background px-2 text-sm"><option value="">اختر المعلم المؤمّن</option>{dir.people.map((n) => <option key={n} value={n}>{n}</option>)}</select>
               <Button variant="ghost" size="icon" aria-label="حذف الحصة" disabled={periods.length === 1} onClick={() => setPeriods(periods.filter((_, x) => x !== i))}><Trash2 className="text-destructive" /></Button>
             </div>)}
-            <datalist id="permission-people">{people.map((p) => <option key={`${p.staff}-${p.id}`} value={p.full_name} />)}</datalist>
+            
           </div>}
           {msg && <p className="rounded-md border border-border bg-muted/50 p-3 text-sm">{msg}</p>}
           <Button size="lg" className="w-full" disabled={busy || !personId} onClick={save}><Save />{busy ? "جارٍ الحفظ…" : "حفظ طلب الاستئذان"}</Button>
@@ -133,7 +134,7 @@ function PermissionsPage() {
           {records.map((r) => <article key={r.id} className="space-y-3 rounded-lg border border-border bg-card p-4">
             <div className="flex items-start justify-between gap-2"><div><h3 className="font-bold">{r.person_name}</h3><p className="mt-1 text-xs text-muted-foreground">{hijri(r.request_date)} · {r.start_time}—{r.end_time}</p></div><Status value={r.status} /></div>
             <div className="flex flex-wrap gap-2 text-xs"><span className="rounded-full bg-muted px-2 py-1">{r.permission_type === "without_classes" ? "بدون حصص" : `تأمين ${ar(r.secured_periods.length)} حصة`}</span>{r.reason && <span className="rounded-full bg-muted px-2 py-1">{r.reason}</span>}</div>
-            {r.secured_periods.length > 0 && <div className="space-y-1 border-r-2 border-gold pr-3 text-xs">{r.secured_periods.map((p, i) => <p key={i}>الحصة {ar(p.period)} · {p.grade} {p.section} · {p.subject} — <b>{p.substitute}</b></p>)}</div>}
+            {r.secured_periods.length > 0 && <div className="space-y-1 border-r-2 border-gold pr-3 text-xs">{r.secured_periods.map((p, i) => <p key={i}>الحصة {ar(p.period)} · {[p.grade, p.section].filter(Boolean).join(" ")}{p.subject ? ` · ${p.subject}` : ""} — <b>{p.substitute}</b></p>)}</div>}
             <div className="flex flex-wrap gap-2 border-t border-border pt-3"><Button size="sm" variant="outline" onClick={() => print(r)}><Printer />طباعة</Button>{isAdmin && r.status === "pending" && <><Button size="sm" onClick={() => setStatus(r.id, "approved")}><Check />اعتماد</Button><Button size="sm" variant="destructive" onClick={() => setStatus(r.id, "rejected")}><X />رفض</Button></>} {(isAdmin || r.status === "pending") && <Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(r.id)}><Trash2 className="text-destructive" /></Button>}</div>
           </article>)}
         </aside>
@@ -142,7 +143,7 @@ function PermissionsPage() {
     {printing && <section className="permission-print">
       <div className="mb-6 text-center"><img src={moeLogo} alt="وزارة التعليم" className="mx-auto h-20 w-32 object-contain" /><h1 className="mt-3 text-xl font-bold">نموذج استئذان</h1></div>
       <table><tbody><tr><th>الاسم</th><td colSpan={3}>{printing.person_name}</td></tr><tr><th>التاريخ</th><td>{hijri(printing.request_date)}</td><th>نوع الاستئذان</th><td>{printing.permission_type === "without_classes" ? "بدون حصص" : "مع تأمين حصص"}</td></tr><tr><th>من الساعة</th><td>{printing.start_time}</td><th>إلى الساعة</th><td>{printing.end_time}</td></tr><tr><th>السبب</th><td colSpan={3}>{printing.reason || "—"}</td></tr></tbody></table>
-      {printing.secured_periods.length > 0 && <><h2 className="my-4 text-center font-bold">بيان الحصص المؤمّنة</h2><table><thead><tr><th>الحصة</th><th>الصف / الفصل</th><th>المادة</th><th>المؤمّن للحصة</th><th>التوقيع</th></tr></thead><tbody>{printing.secured_periods.map((p, i) => <tr key={i}><td>{ar(p.period)}</td><td>{p.grade} / {p.section}</td><td>{p.subject}</td><td>{p.substitute}</td><td className="h-12" /></tr>)}</tbody></table></>}
+      {printing.secured_periods.length > 0 && <><h2 className="my-4 text-center font-bold">بيان الحصص المؤمّنة</h2><table><thead><tr><th>الحصة</th><th>الفصل</th><th>المؤمّن للحصة</th><th>التوقيع</th></tr></thead><tbody>{printing.secured_periods.map((p, i) => <tr key={i}><td>{ar(p.period)}</td><td>{[p.grade, p.section].filter(Boolean).join(" / ")}</td><td>{p.substitute}</td><td className="h-12" /></tr>)}</tbody></table></>}
       <div className="signatures"><div>مقدم الطلب<br /><br />التوقيع: …………………………</div><div>اعتماد الإدارة<br /><br />التوقيع: …………………………</div></div>
     </section>}
   </div>;

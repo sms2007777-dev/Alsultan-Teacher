@@ -1095,6 +1095,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      permission_directory: { Args: never; Returns: Json }
     }
     Enums: {
       app_role: "admin" | "user" | "teacher" | "staff"
