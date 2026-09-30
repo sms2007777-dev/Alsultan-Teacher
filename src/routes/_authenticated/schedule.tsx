@@ -23,7 +23,7 @@ export const Route = createFileRoute("/_authenticated/schedule")({
   component: SchedulePage,
 });
 
-type Teacher = { id: string; full_name: string; specialization: string };
+type Teacher = { id: string; full_name: string; specialization: string; no_substitution?: boolean };
 type Slot = { id?: string; teacher_id: string; day: number; period: number; subject: string; grade: string; section: string };
 type Sub = { absent_teacher_id: string; period: number; substitute_teacher_id: string | null; subject: string; grade: string; section: string };
 
@@ -40,7 +40,7 @@ function SchedulePage() {
 
   async function loadAll() {
     const [t, s] = await Promise.all([
-      supabase.from("teachers").select("id, full_name, specialization"),
+      supabase.from("teachers").select("id, full_name, specialization, no_substitution"),
       supabase.from("teacher_schedule").select("id, teacher_id, day, period, subject, grade, section"),
     ]);
     setTeachers(((t.data ?? []) as Teacher[]).sort((a, b) => coll.compare(a.full_name, b.full_name)));
@@ -105,7 +105,7 @@ function SchedulePage() {
         </div>
         {!isAdmin ? <TeacherSelfView teachers={teachers} slots={slots} />
           : tab === "teacher" ? <TeacherTab teachers={teachers} slots={slots} reload={loadAll} />
-          : <SubsTab teachers={teachers} slots={slots} />}
+          : <SubsTab teachers={teachers} slots={slots} reload={loadAll} />}
       </main>
     </div>
   );
@@ -516,7 +516,7 @@ function ImportDialog({ teachers, current, onClose, onDone }: { teachers: Teache
 }
 
 /* ---------------- Substitution (waiting) schedule ---------------- */
-function SubsTab({ teachers, slots }: { teachers: Teacher[]; slots: Slot[] }) {
+function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot[]; reload: () => Promise<void> }) {
   const [date, setDate] = useState(today());
   const [absent, setAbsent] = useState<string[]>([]);
   const [subs, setSubs] = useState<Sub[]>([]);
@@ -551,7 +551,7 @@ function SubsTab({ teachers, slots }: { teachers: Teacher[]; slots: Slot[] }) {
   const withSchedule = new Set(slots.map((s) => s.teacher_id));
 
   function candidates(p: number, ignoreFor?: Slot) {
-    return teachers.filter((t) => withSchedule.has(t.id) && !absent.includes(t.id) && !busyAt(t.id, p)
+    return teachers.filter((t) => withSchedule.has(t.id) && !t.no_substitution && !absent.includes(t.id) && !busyAt(t.id, p)
       && !subs.some((s) => s.period === p && s.substitute_teacher_id === t.id && !(ignoreFor && s.absent_teacher_id === ignoreFor.teacher_id)));
   }
 
@@ -560,7 +560,7 @@ function SubsTab({ teachers, slots }: { teachers: Teacher[]; slots: Slot[] }) {
     const todayCount = new Map<string, number>();
     for (const n of needs) {
       const taken = new Set(next.filter((s) => s.period === n.period).map((s) => s.substitute_teacher_id));
-      const pool = teachers.filter((t) => withSchedule.has(t.id) && !absent.includes(t.id) && !busyAt(t.id, n.period) && !taken.has(t.id));
+      const pool = teachers.filter((t) => withSchedule.has(t.id) && !t.no_substitution && !absent.includes(t.id) && !busyAt(t.id, n.period) && !taken.has(t.id));
       const score = (t: Teacher) => {
         const today = todayCount.get(t.id) ?? 0;
         const load = slots.filter((s) => s.teacher_id === t.id && s.day === day).length;
@@ -590,6 +590,13 @@ function SubsTab({ teachers, slots }: { teachers: Teacher[]; slots: Slot[] }) {
       if (error) return setMsg("تعذّر الحفظ: " + error.message);
     }
     setDirty(false); setMsg("تم حفظ جدول الانتظار.");
+  }
+
+  async function toggleExempt(t: Teacher) {
+    const { error } = await supabase.from("teachers").update({ no_substitution: !t.no_substitution }).eq("id", t.id);
+    if (error) return setMsg("تعذّر التحديث: " + error.message);
+    await reload();
+    setMsg(t.no_substitution ? `أُعيد ${t.full_name} إلى قائمة الانتظار.` : `لن يُسند الانتظار إلى ${t.full_name}.`);
   }
 
   const fairness = teachers.filter((t) => withSchedule.has(t.id)).map((t) => ({ t, n: (monthCount.get(t.id) ?? 0) + subs.filter((s) => s.substitute_teacher_id === t.id).length })).sort((a, b) => b.n - a.n);
@@ -655,12 +662,17 @@ function SubsTab({ teachers, slots }: { teachers: Teacher[]; slots: Slot[] }) {
       </section>
       <aside className="no-print h-fit rounded-2xl border border-border bg-card p-4">
         <h3 className="mb-1 font-display text-lg">ميزان العدالة</h3>
-        <p className="mb-3 text-xs text-muted-foreground">حصص الانتظار لكل معلم خلال الشهر</p>
+        <p className="mb-3 text-xs text-muted-foreground">حصص الانتظار لكل معلم خلال الشهر. اضغط علامة المنع بجانب المعلم لاستثنائه من الانتظار.</p>
         <div className="max-h-[60vh] space-y-2 overflow-y-auto">
           {!fairness.length && <p className="text-xs text-muted-foreground">أدخل جداول المعلمين أولًا.</p>}
           {fairness.map(({ t, n }) => (
-            <div key={t.id}>
-              <div className="flex justify-between text-xs"><span className="line-clamp-1">{t.full_name}</span><b className="text-gold">{ar(n)}</b></div>
+            <div key={t.id} className={t.no_substitution ? "opacity-70" : ""}>
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="line-clamp-1 flex-1">{t.full_name}</span>
+                {t.no_substitution && <span className="shrink-0 rounded-full border border-destructive/40 bg-destructive/5 px-2 py-0.5 text-[10px] font-bold text-destructive">لا يُسند إليه</span>}
+                <b className="text-gold">{ar(n)}</b>
+                <button onClick={() => toggleExempt(t)} title={t.no_substitution ? "السماح بإسناد الانتظار" : "عدم إسناد انتظار لهذا المعلم"} aria-label={t.no_substitution ? "السماح بإسناد الانتظار" : "عدم إسناد انتظار"} className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border transition ${t.no_substitution ? "border-destructive bg-destructive text-destructive-foreground" : "border-border text-muted-foreground hover:border-destructive hover:text-destructive"}`}><Ban className="h-3 w-3" /></button>
+              </div>
               <div className="mt-1 h-1.5 rounded-full bg-muted"><div className="h-full rounded-full bg-gradient-to-l from-gold to-primary transition-all" style={{ width: `${(n / maxN) * 100}%` }} /></div>
             </div>
           ))}
