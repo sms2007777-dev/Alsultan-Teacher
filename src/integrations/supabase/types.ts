@@ -374,6 +374,7 @@ export type Database = {
         Row: {
           code: string
           created_at: string
+          holders: Json
           id: string
           is_custom: boolean
           tasks: Json
@@ -383,6 +384,7 @@ export type Database = {
         Insert: {
           code: string
           created_at?: string
+          holders?: Json
           id?: string
           is_custom?: boolean
           tasks?: Json
@@ -392,6 +394,7 @@ export type Database = {
         Update: {
           code?: string
           created_at?: string
+          holders?: Json
           id?: string
           is_custom?: boolean
           tasks?: Json

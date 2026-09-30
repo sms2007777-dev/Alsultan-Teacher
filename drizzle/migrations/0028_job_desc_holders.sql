@@ -1,0 +1,1 @@
+ALTER TABLE public.job_descriptions ADD COLUMN IF NOT EXISTS holders jsonb NOT NULL DEFAULT '[]'::jsonb;
