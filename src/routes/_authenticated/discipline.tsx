@@ -40,25 +40,7 @@ function DisciplinePage() {
           </div>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Link to="/discipline/today" className="ds-card-hero ds-rise group sm:col-span-3" style={{ animationDelay: "80ms" }}>
-            <div className="ds-glyph-hero"><Send className="h-8 w-8" /></div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <span className="hero-dot" aria-hidden="true" />
-                <span className="text-[11px] font-bold tracking-widest text-gold">مباشر الآن</span>
-              </div>
-              <h2 className="mt-1.5 font-display text-2xl sm:text-3xl">أعمالي اليوم</h2>
-              <p className="mt-1 text-sm text-primary-foreground/75">مناوب اليوم ومشرفوه · إرسال عبر واتساب</p>
-            </div>
-            <div className="hidden items-center gap-4 sm:flex">
-              <div className="rounded-lg border border-primary-foreground/20 bg-primary-foreground/10 px-4 py-2 text-center backdrop-blur-sm">
-                <div className="font-display text-sm font-bold">{todayName}</div>
-                <div className="mt-0.5 text-[11px] text-primary-foreground/70">{todayHijri}</div>
-              </div>
-              <ChevronLeft className="hero-arrow h-7 w-7 text-gold" />
-            </div>
-          </Link>
-          <Link to="/discipline/attendance" className="ds-card ds-rise group flex-col items-start gap-6 p-7" style={{ animationDelay: "160ms" }}>
+          <Link to="/discipline/attendance" className="ds-card ds-rise group flex-col items-start gap-6 p-7" style={{ animationDelay: "80ms" }}>
             <div className="ds-glyph h-16 w-16"><ClipboardCheck className="h-9 w-9" /></div>
             <div>
               <h2 className="font-display text-xl">سجل الدوام</h2>
