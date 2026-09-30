@@ -117,7 +117,7 @@ function MadrasatiPage() {
   const teacherPct = (tid: string) => Math.round((CATS.reduce((acc, c) => acc + score(get(tid, c.key)), 0) / CATS.length) * 100);
 
   async function cycle(tid: string, cat: string) {
-    const next = CYCLE[(CYCLE.indexOf(get(tid, cat)) + 1) % CYCLE.length];
+    const next = CYCLE[(CYCLE.indexOf(get(tid, cat)) + 1) % CYCLE.length] ?? "";
     const key = `${tid}|${cat}`;
     const prev = records[key];
     if (next) setRecords((r) => ({ ...r, [key]: { teacher_id: tid, category: cat, status: next, note: prev?.note ?? "" } }));
