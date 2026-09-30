@@ -447,6 +447,60 @@ export type Database = {
           },
         ]
       }
+      permission_requests: {
+        Row: {
+          admin_note: string
+          created_at: string
+          created_by: string
+          end_time: string
+          id: string
+          is_staff: boolean
+          permission_type: string
+          person_id: string
+          person_name: string
+          reason: string
+          request_date: string
+          secured_periods: Json
+          start_time: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          admin_note?: string
+          created_at?: string
+          created_by?: string
+          end_time: string
+          id?: string
+          is_staff?: boolean
+          permission_type: string
+          person_id: string
+          person_name: string
+          reason?: string
+          request_date?: string
+          secured_periods?: Json
+          start_time: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          admin_note?: string
+          created_at?: string
+          created_by?: string
+          end_time?: string
+          id?: string
+          is_staff?: boolean
+          permission_type?: string
+          person_id?: string
+          person_name?: string
+          reason?: string
+          request_date?: string
+          secured_periods?: Json
+          start_time?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
