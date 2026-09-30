@@ -16,6 +16,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedAssignmentsRouteImport } from './routes/_authenticated/assignments'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedDisciplineRouteImport } from './routes/_authenticated/discipline'
+import { Route as AuthenticatedMadrasatiRouteImport } from './routes/_authenticated/madrasati'
 import { Route as AuthenticatedScheduleRouteImport } from './routes/_authenticated/schedule'
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
 import { Route as AuthenticatedDisciplineAssemblyRouteImport } from './routes/_authenticated/discipline_.assembly'
@@ -63,6 +64,11 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
 const AuthenticatedDisciplineRoute = AuthenticatedDisciplineRouteImport.update({
   id: '/discipline',
   path: '/discipline',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedMadrasatiRoute = AuthenticatedMadrasatiRouteImport.update({
+  id: '/madrasati',
+  path: '/madrasati',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedScheduleRoute = AuthenticatedScheduleRouteImport.update({
@@ -148,6 +154,7 @@ export interface FileRoutesByFullPath {
   '/assignments': typeof AuthenticatedAssignmentsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/discipline': typeof AuthenticatedDisciplineRoute
+  '/madrasati': typeof AuthenticatedMadrasatiRoute
   '/schedule': typeof AuthenticatedScheduleRoute
   '/users': typeof AuthenticatedUsersRoute
   '/discipline/assembly': typeof AuthenticatedDisciplineAssemblyRoute
@@ -169,6 +176,7 @@ export interface FileRoutesByTo {
   '/assignments': typeof AuthenticatedAssignmentsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/discipline': typeof AuthenticatedDisciplineRoute
+  '/madrasati': typeof AuthenticatedMadrasatiRoute
   '/schedule': typeof AuthenticatedScheduleRoute
   '/users': typeof AuthenticatedUsersRoute
   '/discipline/assembly': typeof AuthenticatedDisciplineAssemblyRoute
@@ -192,6 +200,7 @@ export interface FileRoutesById {
   '/_authenticated/assignments': typeof AuthenticatedAssignmentsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/discipline': typeof AuthenticatedDisciplineRoute
+  '/_authenticated/madrasati': typeof AuthenticatedMadrasatiRoute
   '/_authenticated/schedule': typeof AuthenticatedScheduleRoute
   '/_authenticated/users': typeof AuthenticatedUsersRoute
   '/_authenticated/discipline_/assembly': typeof AuthenticatedDisciplineAssemblyRoute
@@ -215,6 +224,7 @@ export interface FileRouteTypes {
     | '/assignments'
     | '/dashboard'
     | '/discipline'
+    | '/madrasati'
     | '/schedule'
     | '/users'
     | '/discipline/assembly'
@@ -236,6 +246,7 @@ export interface FileRouteTypes {
     | '/assignments'
     | '/dashboard'
     | '/discipline'
+    | '/madrasati'
     | '/schedule'
     | '/users'
     | '/discipline/assembly'
@@ -258,6 +269,7 @@ export interface FileRouteTypes {
     | '/_authenticated/assignments'
     | '/_authenticated/dashboard'
     | '/_authenticated/discipline'
+    | '/_authenticated/madrasati'
     | '/_authenticated/schedule'
     | '/_authenticated/users'
     | '/_authenticated/discipline_/assembly'
@@ -329,6 +341,13 @@ declare module '@tanstack/react-router' {
       path: '/discipline'
       fullPath: '/discipline'
       preLoaderRoute: typeof AuthenticatedDisciplineRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/madrasati': {
+      id: '/_authenticated/madrasati'
+      path: '/madrasati'
+      fullPath: '/madrasati'
+      preLoaderRoute: typeof AuthenticatedMadrasatiRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/schedule': {
@@ -429,6 +448,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAssignmentsRoute: typeof AuthenticatedAssignmentsRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDisciplineRoute: typeof AuthenticatedDisciplineRoute
+  AuthenticatedMadrasatiRoute: typeof AuthenticatedMadrasatiRoute
   AuthenticatedScheduleRoute: typeof AuthenticatedScheduleRoute
   AuthenticatedUsersRoute: typeof AuthenticatedUsersRoute
   AuthenticatedDisciplineAssemblyRoute: typeof AuthenticatedDisciplineAssemblyRoute
@@ -448,6 +468,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAssignmentsRoute: AuthenticatedAssignmentsRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDisciplineRoute: AuthenticatedDisciplineRoute,
+  AuthenticatedMadrasatiRoute: AuthenticatedMadrasatiRoute,
   AuthenticatedScheduleRoute: AuthenticatedScheduleRoute,
   AuthenticatedUsersRoute: AuthenticatedUsersRoute,
   AuthenticatedDisciplineAssemblyRoute: AuthenticatedDisciplineAssemblyRoute,

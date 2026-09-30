@@ -228,7 +228,7 @@ function MadrasatiPage() {
               <p className="mt-1 max-w-44 text-xs leading-5 text-muted-foreground">متوسط إنجاز {ar(teachers.length)} معلمًا في {ar(CATS.length)} مجالات</p>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 sm:grid-cols-[repeat(5,1fr)]">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
             {catStats.map((c, i) => {
               const Icon = c.icon;
               return (
