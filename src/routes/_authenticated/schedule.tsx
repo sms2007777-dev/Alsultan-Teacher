@@ -1,13 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, CalendarClock, FileUp, Printer, Sparkles, Trash2, UserCog, UserMinus, Wand2, X, Save, Loader2, Ban, Send, MessageCircle } from "lucide-react";
+import { ArrowRight, BarChart3, Search, CalendarClock, FileUp, Printer, Sparkles, Trash2, UserCog, UserMinus, Wand2, X, Save, Loader2, Ban, Send, MessageCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconSchedule } from "@/components/sultan-icons";
 import moeLogo from "@/assets/moe-official-logo.png";
 import { extractSchedule, type ExtractedSlot } from "@/lib/schedule-import.functions";
 import { syncClassPeriods } from "@/lib/class-sync";
-import { classLabel, DAYS, PERIODS, ar, matchTeacher, pdfToImages, schoolDay, shortGrade, toneFor } from "@/lib/schedule-utils";
+import { classLabel, DAYS, PERIODS, ar, matchTeacher, pdfToImages, schoolDay, sectionIndex, shortGrade, toneFor } from "@/lib/schedule-utils";
 
 export const Route = createFileRoute("/_authenticated/schedule")({
   head: () => ({
@@ -34,7 +34,7 @@ const hijri = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ar-SA
 
 function SchedulePage() {
   const { isAdmin } = Route.useRouteContext();
-  const [tab, setTab] = useState<"teacher" | "subs">("teacher");
+  const [tab, setTab] = useState<"teacher" | "subs" | "load">("teacher");
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [slots, setSlots] = useState<Slot[]>([]);
 
@@ -97,7 +97,7 @@ function SchedulePage() {
           </div>
           {isAdmin && (
             <div className="inline-flex rounded-xl border border-border bg-card p-1">
-              {([["teacher", "جداول المعلمين", CalendarClock], ["subs", "جدول الانتظار", UserMinus]] as const).map(([k, l, I]) => (
+              {([["teacher", "جداول المعلمين", CalendarClock], ["subs", "جدول الانتظار", UserMinus], ["load", "خريطة توزيع الأنصبة", BarChart3]] as const).map(([k, l, I]) => (
                 <button key={k} onClick={() => setTab(k)} className={`inline-flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-bold transition ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-primary"}`}><I className="h-4 w-4" />{l}</button>
               ))}
             </div>
@@ -105,8 +105,161 @@ function SchedulePage() {
         </div>
         {!isAdmin ? <TeacherSelfView teachers={teachers} slots={slots} />
           : tab === "teacher" ? <TeacherTab teachers={teachers} slots={slots} reload={loadAll} />
+          : tab === "load" ? <WorkloadTab teachers={teachers} slots={slots} />
           : <SubsTab teachers={teachers} slots={slots} reload={loadAll} />}
       </main>
+    </div>
+  );
+}
+
+/* ---------------- Workload map ---------------- */
+function WorkloadTab({ teachers, slots }: { teachers: Teacher[]; slots: Slot[] }) {
+  const [q, setQ] = useState("");
+  const [sort, setSort] = useState<"name" | "load">("name");
+  const [spec, setSpec] = useState("");
+  const MAX = DAYS.length * PERIODS.length;
+
+  const rows = useMemo(() => {
+    const byT = new Map<string, Slot[]>();
+    slots.forEach((s) => { const a = byT.get(s.teacher_id); if (a) a.push(s); else byT.set(s.teacher_id, [s]); });
+    return teachers.map((t) => {
+      const mine = byT.get(t.id) ?? [];
+      const subj = new Map<string, Map<string, { grade: string; section: string; n: number }>>();
+      mine.forEach((s) => {
+        const sub = (s.subject || "—").trim() || "—";
+        const cl = classLabel(s.grade, s.section) || "—";
+        const m = subj.get(sub) ?? new Map();
+        const c = m.get(cl) ?? { grade: s.grade, section: s.section, n: 0 };
+        c.n += 1; m.set(cl, c); subj.set(sub, m);
+      });
+      const groups = [...subj.entries()].map(([subject, m]) => {
+        const classes = [...m.entries()].map(([label, v]) => ({ label, n: v.n, g: v.grade, s: v.section }))
+          .sort((a, b) => coll.compare(shortGrade(a.g), shortGrade(b.g)) || sectionIndex(a.s) - sectionIndex(b.s));
+        return { subject, classes, total: classes.reduce((x, c) => x + c.n, 0) };
+      }).sort((a, b) => b.total - a.total);
+      const classSet = new Set(groups.flatMap((g) => g.classes.map((c) => c.label)));
+      return { t, total: mine.length, classCount: classSet.size, groups };
+    });
+  }, [teachers, slots]);
+
+  const specs = useMemo(() => [...new Set(teachers.map((t) => t.specialization).filter(Boolean))].sort(coll.compare), [teachers]);
+  const shown = useMemo(() => {
+    const n = q.trim();
+    const f = rows.filter((r) => (!n || r.t.full_name.includes(n) || r.groups.some((g) => g.subject.includes(n) || g.classes.some((c) => c.label.includes(n)))) && (!spec || r.t.specialization === spec));
+    return [...f].sort((a, b) => sort === "load" ? b.total - a.total || coll.compare(a.t.full_name, b.t.full_name) : coll.compare(a.t.full_name, b.t.full_name));
+  }, [rows, q, sort, spec]);
+
+  const withLoad = rows.filter((r) => r.total > 0);
+  const totalPeriods = withLoad.reduce((x, r) => x + r.total, 0);
+  const avg = withLoad.length ? totalPeriods / withLoad.length : 0;
+  const top = withLoad.reduce<typeof rows[number] | null>((m, r) => (!m || r.total > m.total ? r : m), null);
+  const low = withLoad.reduce<typeof rows[number] | null>((m, r) => (!m || r.total < m.total ? r : m), null);
+  const noLoad = rows.length - withLoad.length;
+  const barTone = (n: number) => n === 0 ? "bg-muted-foreground/30" : n > avg * 1.25 ? "bg-destructive" : n < avg * 0.75 ? "bg-gold" : "bg-primary";
+
+  return (
+    <div className="space-y-5">
+      <style>{`@media print{
+        .workload-table table{width:100%!important;table-layout:fixed!important}
+        .workload-table thead th:nth-child(1){width:4%!important}.workload-table thead th:nth-child(2){width:18%!important}
+        .workload-table thead th:nth-child(3){width:7%!important}.workload-table thead th:nth-child(4){width:7%!important}
+        .workload-table thead th:nth-child(5){width:64%!important}
+        .workload-table tr{break-inside:avoid!important;page-break-inside:avoid!important}
+        .workload-table .wl-bar{display:none!important}
+        .workload-table .wl-chip{border:1px solid #999!important;background:#fff!important;color:#000!important;padding:0 1mm!important;font-size:7.5px!important}
+      }`}</style>
+
+      <div className="no-print grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          ["المعلمون بجداول", ar(withLoad.length), noLoad ? `${ar(noLoad)} بلا حصص` : "الكل مسند"],
+          ["إجمالي الحصص", ar(totalPeriods), "أسبوعيًا"],
+          ["متوسط النصاب", ar(Math.round(avg * 10) / 10), "حصة لكل معلم"],
+          ["أعلى / أدنى نصاب", `${ar(top?.total ?? 0)} / ${ar(low?.total ?? 0)}`, top && low ? `${top.t.full_name.split(" ")[0]} · ${low.t.full_name.split(" ")[0]}` : "—"],
+        ].map(([l, v, sub]) => (
+          <div key={l} className="rounded-xl border border-border bg-card p-4">
+            <div className="text-xs text-muted-foreground">{l}</div>
+            <div className="mt-1 font-display text-2xl text-primary">{v}</div>
+            <div className="mt-0.5 truncate text-xs text-muted-foreground">{sub}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="no-print flex flex-wrap items-center gap-3">
+        <div className="relative min-w-[220px] flex-1">
+          <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث بالمعلم أو المادة أو الفصل…" className={`${inputCls} pr-9`} />
+        </div>
+        <select value={spec} onChange={(e) => setSpec(e.target.value)} className={`${inputCls} !w-auto min-w-[160px]`}>
+          <option value="">كل التخصصات</option>
+          {specs.map((x) => <option key={x} value={x}>{x}</option>)}
+        </select>
+        <div className="inline-flex rounded-lg border border-border bg-card p-1">
+          {([["name", "أبجديًا"], ["load", "الأعلى نصابًا"]] as const).map(([k, l]) => (
+            <button key={k} onClick={() => setSort(k)} className={`h-8 rounded-md px-3 text-xs font-bold transition ${sort === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-primary"}`}>{l}</button>
+          ))}
+        </div>
+        <button onClick={() => window.print()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary hover:border-gold"><Printer className="h-4 w-4" />طباعة</button>
+      </div>
+
+      <div className="schedule-print-page">
+        <PrintHead title="خريطة توزيع الأنصبة" sub={`${ar(withLoad.length)} معلم · ${ar(totalPeriods)} حصة أسبوعيًا · متوسط النصاب ${ar(Math.round(avg * 10) / 10)}`} />
+        <div className="workload-table schedule-print-grid overflow-x-auto rounded-xl border border-border bg-card">
+          <table className="w-full min-w-[820px] text-sm">
+            <thead className="bg-muted/50 text-xs text-muted-foreground">
+              <tr>
+                <th className="w-10 p-2 text-center">#</th>
+                <th className="p-2 text-right">المعلم</th>
+                <th className="p-2 text-center">الحصص</th>
+                <th className="p-2 text-center">الفصول</th>
+                <th className="p-2 text-right">المواد والفصول المسندة (عدد الحصص)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.length === 0 && <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">لا توجد نتائج</td></tr>}
+              {shown.map((r, i) => (
+                <tr key={r.t.id} className="border-t border-border align-top hover:bg-muted/30">
+                  <td className="p-2 text-center text-xs text-muted-foreground">{ar(i + 1)}</td>
+                  <td className="p-2">
+                    <div className="font-bold">{r.t.full_name}</div>
+                    <div className="text-xs text-muted-foreground">{r.t.specialization || "—"}</div>
+                  </td>
+                  <td className="p-2 text-center">
+                    <div className="font-display text-lg text-primary">{ar(r.total)}</div>
+                    <div className="wl-bar mx-auto mt-1 h-1.5 w-14 overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full ${barTone(r.total)}`} style={{ width: `${Math.min(100, (r.total / MAX) * 100)}%` }} /></div>
+                  </td>
+                  <td className="p-2 text-center font-bold">{ar(r.classCount)}</td>
+                  <td className="p-2">
+                    {r.groups.length === 0 ? <span className="text-xs text-muted-foreground">لا توجد حصص مسندة في الجدول</span> : (
+                      <div className="space-y-1.5">
+                        {r.groups.map((g) => (
+                          <div key={g.subject} className="flex flex-wrap items-center gap-1.5">
+                            <span className="ml-1 text-xs font-bold text-primary">{g.subject} <span className="font-normal text-muted-foreground">({ar(g.total)})</span></span>
+                            {g.classes.map((c) => (
+                              <span key={c.label} className={`wl-chip rounded-md border px-2 py-0.5 text-xs ${toneFor(g.subject)}`}>{c.label} <b>×{ar(c.n)}</b></span>
+                            ))}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            {shown.length > 0 && (
+              <tfoot className="border-t-2 border-border bg-muted/40 font-bold">
+                <tr>
+                  <td className="p-2" />
+                  <td className="p-2">الإجمالي</td>
+                  <td className="p-2 text-center text-primary">{ar(shown.reduce((x, r) => x + r.total, 0))}</td>
+                  <td className="p-2" />
+                  <td className="p-2 text-xs font-normal text-muted-foreground">{ar(shown.length)} معلم</td>
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
+      </div>
+      <p className="no-print text-xs text-muted-foreground">تُحدَّث الخريطة تلقائيًا من الجدول المدرسي. شريط النصاب: أحمر أعلى من المتوسط بكثير، ذهبي أقل بكثير، أزرق معتدل.</p>
     </div>
   );
 }
