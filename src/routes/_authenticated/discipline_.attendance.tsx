@@ -510,24 +510,46 @@ function Reports({ teachers }: { teachers: Teacher[] }) {
   const [teacherId, setTeacherId] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [q, setQ] = useState("");
   const [absences, setAbsences] = useState<string[]>([]);
   const [lates, setLates] = useState<Late[]>([]);
+  const [allAbs, setAllAbs] = useState<{ teacher_id: string; absence_date: string }[]>([]);
+  const [allLate, setAllLate] = useState<Late[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!teacherId) { setAbsences([]); setLates([]); return; }
+    if (!teacherId) { setAbsences([]); setLates([]); setAllAbs([]); setAllLate([]); return; }
     let live = true;
     setLoading(true);
+    const isAll = teacherId === "all";
     if (report === "absence") {
-      let q = supabase.from("teacher_absences").select("absence_date").eq("teacher_id", teacherId).order("absence_date", { ascending: false });
-      if (from) q = q.gte("absence_date", from);
-      if (to) q = q.lte("absence_date", to);
-      q.then(({ data }) => { if (live) { setAbsences((data ?? []).map((r) => r.absence_date)); setLoading(false); } });
+      if (isAll) {
+        setAbsences([]); setLates([]);
+        let qa = supabase.from("teacher_absences").select("teacher_id, absence_date").order("absence_date", { ascending: false }).limit(5000);
+        if (from) qa = qa.gte("absence_date", from);
+        if (to) qa = qa.lte("absence_date", to);
+        qa.then(({ data }) => { if (live) { setAllAbs(data ?? []); setLoading(false); } });
+      } else {
+        setAllAbs([]); setAllLate([]);
+        let qs = supabase.from("teacher_absences").select("absence_date").eq("teacher_id", teacherId).order("absence_date", { ascending: false });
+        if (from) qs = qs.gte("absence_date", from);
+        if (to) qs = qs.lte("absence_date", to);
+        qs.then(({ data }) => { if (live) { setAbsences((data ?? []).map((r) => r.absence_date)); setLoading(false); } });
+      }
     } else {
-      let q = supabase.from("teacher_lateness").select("*").eq("teacher_id", teacherId).order("late_date", { ascending: false });
-      if (from) q = q.gte("late_date", from);
-      if (to) q = q.lte("late_date", to);
-      q.then(({ data }) => { if (live) { setLates((data ?? []) as Late[]); setLoading(false); } });
+      if (isAll) {
+        setAbsences([]); setLates([]);
+        let ql = supabase.from("teacher_lateness").select("*").order("late_date", { ascending: false }).limit(5000);
+        if (from) ql = ql.gte("late_date", from);
+        if (to) ql = ql.lte("late_date", to);
+        ql.then(({ data }) => { if (live) { setAllLate((data ?? []) as Late[]); setLoading(false); } });
+      } else {
+        setAllAbs([]); setAllLate([]);
+        let qs = supabase.from("teacher_lateness").select("*").eq("teacher_id", teacherId).order("late_date", { ascending: false });
+        if (from) qs = qs.gte("late_date", from);
+        if (to) qs = qs.lte("late_date", to);
+        qs.then(({ data }) => { if (live) { setLates((data ?? []) as Late[]); setLoading(false); } });
+      }
     }
     return () => { live = false; };
   }, [report, teacherId, from, to]);
