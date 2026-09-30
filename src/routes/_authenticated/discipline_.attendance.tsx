@@ -509,7 +509,7 @@ const yEnd = (y: number) => `${y}-12-31`;
 
 function Archive({ teachers }: { teachers: Teacher[] }) {
   const years = Array.from({ length: 6 }, (_, i) => CUR_YEAR - 1 - i);
-  const [y, setY] = useState(years[0]);
+  const [y, setY] = useState<number>(CUR_YEAR - 1);
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-gold/40 bg-card p-4">
