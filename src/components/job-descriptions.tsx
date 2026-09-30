@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { BookOpen, ClipboardPaste, Plus, Printer, RotateCcw, Save, Sparkles, Trash2, X } from "lucide-react";
+import { BookOpen, Users, ClipboardPaste, Plus, Printer, RotateCcw, Save, Sparkles, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 // المهام المرجعية وفق الدليل التنظيمي لمدارس التعليم العام
@@ -19,7 +19,9 @@ export const GUIDE: { code: string; title: string; tasks: string[] }[] = [
   { code: "guard", title: "حارس المدرسة", tasks: ["حراسة المبنى المدرسي ومحتوياته والمحافظة عليه.", "فتح أبواب المدرسة وإغلاقها في المواعيد المحددة.", "تنظيم دخول وخروج الزوار والتحقق من هوياتهم وتسجيلهم.", "منع خروج الطلاب أثناء الدوام إلا بإذن رسمي.", "الإبلاغ الفوري عن أي حادث أو خطر يهدد سلامة المدرسة.", "متابعة تشغيل الإنارة الخارجية ووسائل السلامة.", "المشاركة في خطط الإخلاء والطوارئ.", "تنفيذ ما يُسند إليه من مهام ذات علاقة بعمله."] },
 ];
 
-type Row = { id?: string; code: string; title: string; tasks: string[]; is_custom: boolean };
+type Row = { id?: string; code: string; title: string; tasks: string[]; is_custom: boolean; holders: string[] };
+type Person = { name: string; role: string; teacher: boolean };
+const coll = new Intl.Collator("ar-SA");
 const inputCls = "h-11 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
 
 export function JobDescriptions({ print, header }: { print: (n: ReactNode) => void; header: (title: string) => ReactNode }) {
@@ -30,28 +32,43 @@ export function JobDescriptions({ print, header }: { print: (n: ReactNode) => vo
   const [paste, setPaste] = useState<string | null>(null);
   const [newRole, setNewRole] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [pick, setPick] = useState("");
 
   async function load() {
     const { data } = await supabase.from("job_descriptions").select("*");
-    setSaved((data ?? []).map((d) => ({ id: d.id, code: d.code, title: d.title, tasks: (d.tasks as string[]) ?? [], is_custom: d.is_custom })));
+    setSaved((data ?? []).map((d) => ({ id: d.id, code: d.code, title: d.title, tasks: (d.tasks as string[]) ?? [], is_custom: d.is_custom, holders: ((d as { holders?: unknown }).holders as string[]) ?? [] })));
   }
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    (async () => {
+      const [t, st] = await Promise.all([
+        supabase.from("teachers").select("full_name"),
+        supabase.from("staff").select("full_name, position, is_active"),
+      ]);
+      const ps: Person[] = [
+        ...(t.data ?? []).map((x) => ({ name: x.full_name, role: "معلم", teacher: true })),
+        ...(st.data ?? []).filter((x) => x.is_active !== false).map((x) => ({ name: x.full_name, role: x.position || "إداري", teacher: false })),
+      ];
+      setPeople(ps.sort((a, b) => coll.compare(a.name, b.name)));
+    })();
+  }, []);
 
   const list: Row[] = useMemo(() => {
-    const base = GUIDE.map((g) => saved.find((s) => s.code === g.code) ?? { code: g.code, title: g.title, tasks: g.tasks, is_custom: false });
+    const base = GUIDE.map((g) => saved.find((s) => s.code === g.code) ?? { code: g.code, title: g.title, tasks: g.tasks, is_custom: false, holders: [] });
     return [...base, ...saved.filter((s) => s.is_custom)];
   }, [saved]);
   const current = list.find((r) => r.code === sel) ?? list[0]!;
-  useEffect(() => { setDraft({ ...current, tasks: [...current.tasks] }); setPaste(null); }, [sel, saved]); // eslint-disable-line
+  useEffect(() => { setDraft({ ...current, tasks: [...current.tasks], holders: [...current.holders] }); setPaste(null); setPick(""); }, [sel, saved]); // eslint-disable-line
 
   if (!draft) return null;
-  const dirty = JSON.stringify(draft.tasks) !== JSON.stringify(current.tasks) || draft.title !== current.title;
+  const dirty = JSON.stringify(draft.tasks) !== JSON.stringify(current.tasks) || JSON.stringify(draft.holders) !== JSON.stringify(current.holders) || draft.title !== current.title;
   const setTasks = (t: string[]) => setDraft({ ...draft, tasks: t });
   const splitLines = (txt: string) => txt.split(/\r?\n/).map((l) => l.replace(/^\s*([-•*▪●◦]|\(?[0-9٠-٩]+[).\-–:]|[أ-ي][).\-–])\s*/, "").trim()).filter(Boolean);
 
   async function save() {
     setBusy(true);
-    const { error } = await supabase.from("job_descriptions").upsert({ code: draft!.code, title: draft!.title.trim() || "وصف وظيفي", tasks: draft!.tasks, is_custom: draft!.is_custom, updated_at: new Date().toISOString() }, { onConflict: "code" });
+    const { error } = await supabase.from("job_descriptions").upsert({ code: draft!.code, title: draft!.title.trim() || "وصف وظيفي", tasks: draft!.tasks, holders: draft!.holders, is_custom: draft!.is_custom, updated_at: new Date().toISOString() }, { onConflict: "code" });
     setBusy(false);
     if (error) return alert("تعذّر الحفظ");
     await load();
@@ -70,26 +87,33 @@ export function JobDescriptions({ print, header }: { print: (n: ReactNode) => vo
   }
   const guide = GUIDE.find((g) => g.code === draft.code);
 
-  function doPrint() {
+  function doPrint(name?: string) {
+    const tasks = draft!.tasks;
+    const chars = tasks.reduce((n, t) => n + t.length, 0);
+    const load = Math.max(tasks.length / 14, chars / 900);
+    const fs = Math.max(6.5, Math.min(10.5, 10.5 / Math.sqrt(Math.max(1, load))));
+    const lh = fs < 8 ? 1.4 : fs < 9.5 ? 1.55 : 1.75;
+    const two = tasks.length > 26;
     print(
-      <>
-        {header(`الوصف الوظيفي: ${draft!.title}`)}
+      <div className="jd-doc" style={{ fontSize: `${fs}pt` }}>
+        {header(`الوصف الوظيفي — ${draft!.title}`)}
         <table className="jd-print-table">
           <tbody>
-            <tr><th style={{ width: "22%" }}>مسمى الوظيفة</th><td>{draft!.title}</td></tr>
-            <tr><th>الاسم</th><td>……………………………………</td></tr>
-            <tr><th>المرجع الإداري</th><td>مدير المدرسة</td></tr>
+            <tr><th style={{ width: "20%" }}>مسمى الوظيفة</th><td>{draft!.title}</td><th style={{ width: "16%" }}>المرجع الإداري</th><td>مدير المدرسة</td></tr>
+            <tr><th>اسم الموظف</th><td colSpan={3}><b>{name || "……………………………………"}</b></td></tr>
           </tbody>
         </table>
-        <div className="jd-print-sub">المهام والمسؤوليات</div>
-        <ol className="jd-print-list">{draft!.tasks.map((t, i) => <li key={i}>{t}</li>)}</ol>
-        <div style={{ display: "flex", gap: 24, marginTop: 18, lineHeight: 2.2, textAlign: "center" }}>
-          <div style={{ flex: 1 }}><b>اطلعت على ما ورد أعلاه</b><br />الاسم: ……………………<br />التوقيع: ……………………</div>
-          <div style={{ flex: 1 }}><b>مدير المدرسة</b><br />الاسم: ……………………<br />التوقيع: ……………………</div>
+        <div className="jd-print-sub">المهام والمسؤوليات <span className="jd-count">({tasks.length.toLocaleString("ar-SA")} مهمة)</span></div>
+        <ol className="jd-print-list" style={{ lineHeight: lh, columnCount: two ? 2 : 1 }}>{tasks.map((t, i) => <li key={i}><span className="jd-n">{(i + 1).toLocaleString("ar-SA")}</span>{t}</li>)}</ol>
+        <div className="jd-sign">
+          <div><b>الموظف</b><span>اطلعت على ما ورد أعلاه وألتزم بتنفيذه</span><span>الاسم: {name || "……………………"}</span><span>التوقيع: ……………………</span><span>التاريخ: ……/……/……١٤٤هـ</span></div>
+          <div><b>مدير المدرسة</b><span>&nbsp;</span><span>الاسم: ……………………</span><span>التوقيع: ……………………</span><span>الختم:</span></div>
         </div>
-      </>,
+      </div>,
     );
   }
+  const avail = people.filter((p) => (draft.code === "teacher" ? p.teacher : true) && !draft.holders.includes(p.name));
+  const addHolder = (n: string) => { const v = n.trim(); if (v && !draft.holders.includes(v)) setDraft({ ...draft, holders: [...draft.holders, v].sort(coll.compare) }); setPick(""); };
 
   return (
     <section className="grid gap-5 lg:grid-cols-[280px_1fr]">
@@ -116,14 +140,36 @@ export function JobDescriptions({ print, header }: { print: (n: ReactNode) => vo
       <div className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-6">
         <div className="flex flex-wrap items-center gap-2">
           <input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} className="h-11 min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 font-display text-2xl outline-none focus:border-border" />
-          <button onClick={doPrint} disabled={!draft.tasks.length} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm transition hover:border-primary disabled:opacity-50"><Printer className="h-4 w-4 text-gold" />طباعة A4</button>
+          <button onClick={() => doPrint()} disabled={!draft.tasks.length} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm transition hover:border-primary disabled:opacity-50"><Printer className="h-4 w-4 text-gold" />طباعة A4</button>
           {draft.is_custom && <button onClick={removeRole} className="grid h-10 w-10 place-items-center rounded-lg border border-border text-destructive hover:border-destructive" aria-label="حذف الوظيفة"><Trash2 className="h-4 w-4" /></button>}
+        </div>
+
+        <div className="space-y-3 rounded-xl border border-gold/40 bg-gold/5 p-3">
+          <div className="flex items-center gap-2 text-sm font-medium"><Users className="h-4 w-4 text-gold" />{draft.code === "teacher" ? "المعلمون المشمولون بهذا الوصف" : "الموظفون المشمولون بهذا الوصف"}<span className="rounded-full bg-gold/20 px-2 text-[11px] text-gold">{draft.holders.length.toLocaleString("ar-SA")}</span></div>
+          <div className="flex gap-2">
+            <select value={pick} onChange={(e) => addHolder(e.target.value)} className={inputCls}>
+              <option value="">{draft.code === "teacher" ? "اختر اسم المعلم لإضافته…" : "اختر الاسم لإضافته…"}</option>
+              {avail.map((p) => <option key={p.name + p.role} value={p.name}>{p.name} — {p.role}</option>)}
+            </select>
+                      </div>
+          {draft.holders.length > 0 && (
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {draft.holders.map((h) => (
+                <li key={h} className="flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-sm">
+                  <span className="min-w-0 flex-1 truncate">{h}</span>
+                  <button onClick={() => doPrint(h)} disabled={!draft.tasks.length} className="grid h-8 w-8 place-items-center rounded-md text-gold hover:bg-gold/10 disabled:opacity-40" aria-label={`طباعة وصف ${h}`}><Printer className="h-4 w-4" /></button>
+                  <button onClick={() => setDraft({ ...draft, holders: draft.holders.filter((x) => x !== h) })} className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:text-destructive" aria-label={`إزالة ${h}`}><X className="h-4 w-4" /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-[11px] text-muted-foreground">اضغط أيقونة الطابعة بجانب الاسم لطباعة وصفه باسمه، ثم «حفظ الوصف» لاعتماد القائمة.</p>
         </div>
 
         <div className="flex flex-wrap gap-2">
           {guide && <button onClick={() => setTasks([...guide.tasks])} className="inline-flex items-center gap-2 rounded-lg bg-gold/15 px-3 py-2 text-sm text-gold transition hover:bg-gold/25"><Sparkles className="h-4 w-4" />توليد من الدليل التنظيمي</button>}
           <button onClick={() => setPaste(paste === null ? "" : null)} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm transition hover:border-primary"><ClipboardPaste className="h-4 w-4 text-primary" />لصق مهام</button>
-          {dirty && <button onClick={() => setDraft({ ...current, tasks: [...current.tasks] })} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm"><RotateCcw className="h-4 w-4" />تراجع</button>}
+          {dirty && <button onClick={() => setDraft({ ...current, tasks: [...current.tasks], holders: [...current.holders] })} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm"><RotateCcw className="h-4 w-4" />تراجع</button>}
         </div>
 
         {paste !== null && (
