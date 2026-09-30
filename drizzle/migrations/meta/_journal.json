@@ -106,6 +106,13 @@
       "when": 1790713389994,
       "tag": "0014_school_schedule",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1790756869419,
+      "tag": "0015_teachers_no_substitution",
+      "breakpoints": true
     }
   ]
 }
