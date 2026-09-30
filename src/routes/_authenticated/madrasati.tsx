@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { IconMadrasati } from "@/components/sultan-icons";
 import moeLogo from "@/assets/moe-official-logo.png";
 import { ar } from "@/lib/schedule-utils";
-import { DEFAULT_CALENDAR, weekInfo, weekOrdinal, type Holiday, type SchoolCalendar } from "@/lib/school-weeks";
+import { DEFAULT_CALENDAR, semesterOf, weekInfo, weekOrdinal, type Holiday, type SchoolCalendar } from "@/lib/school-weeks";
 
 export const Route = createFileRoute("/_authenticated/madrasati")({
   beforeLoad: ({ context }) => {
@@ -72,8 +72,8 @@ function MadrasatiPage() {
   const [noteBusy, setNoteBusy] = useState(false);
   const [cal, setCal] = useState<SchoolCalendar>(DEFAULT_CALENDAR);
   useEffect(() => {
-    void supabase.from("school_calendar").select("first_week_start,total_weeks,holidays").eq("id", 1).maybeSingle().then(({ data }) => {
-      if (data) setCal({ first_week_start: data.first_week_start, total_weeks: data.total_weeks, holidays: (data.holidays as Holiday[]) ?? [] });
+    void supabase.from("school_calendar").select("first_week_start,total_weeks,holidays,second_semester_start").eq("id", 1).maybeSingle().then(({ data }) => {
+      if (data) setCal({ first_week_start: data.first_week_start, total_weeks: data.total_weeks, holidays: (data.holidays as Holiday[]) ?? [], second_semester_start: data.second_semester_start });
     });
   }, []);
 
