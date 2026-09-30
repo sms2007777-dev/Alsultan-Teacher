@@ -165,7 +165,7 @@ function AttendancePage() {
             <button key={k} onClick={() => setTab(k)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition sm:px-6 ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>
           ))}
         </div>
-        <div className="mt-6">{tab === "absence" ? <Absence teachers={teachers} /> : tab === "late" ? <Lateness teachers={people} /> : tab === "reports" ? <Reports teachers={people} /> : tab === "fairness" ? <FairnessReport /> : tab === "staffSubs" ? <StaffSubsLog /> : tab === "subsReport" ? <SubsReport /> : tab === "subsNotifs" ? <SubsNotifs /> : tab === "archive" ? <Archive teachers={people} /> : <Insights goToLate={() => setTab("late")} />}</div>
+        <div className="mt-6">{tab === "absence" ? <Absence teachers={people} /> : tab === "late" ? <Lateness teachers={people} /> : tab === "reports" ? <Reports teachers={people} /> : tab === "fairness" ? <FairnessReport /> : tab === "staffSubs" ? <StaffSubsLog /> : tab === "subsReport" ? <SubsReport /> : tab === "subsNotifs" ? <SubsNotifs /> : tab === "archive" ? <Archive teachers={people} /> : <Insights goToLate={() => setTab("late")} />}</div>
       </main>
     </div>
   );
@@ -182,9 +182,11 @@ function Absence({ teachers }: { teachers: Teacher[] }) {
 
   useEffect(() => {
     setMsg(""); setOk("");
-    supabase.from("teacher_absences").select("teacher_id").eq("absence_date", date)
-      .then(({ data }) => {
-        const ids = new Set((data ?? []).map((r) => r.teacher_id));
+    Promise.all([
+      supabase.from("teacher_absences").select("teacher_id").eq("absence_date", date),
+      supabase.from("staff_absences").select("teacher_id").eq("absence_date", date),
+    ]).then(([a, b]) => {
+        const ids = new Set([...(a.data ?? []), ...(b.data ?? [])].map((r) => r.teacher_id));
         setSaved(ids); setAbsent(new Set(ids));
       });
   }, [date]);
@@ -202,13 +204,17 @@ function Absence({ teachers }: { teachers: Teacher[] }) {
 
   async function save() {
     setMsg(""); setOk(""); setSaving(true);
-    if (toRemove.length) {
-      const { error } = await supabase.from("teacher_absences").delete().eq("absence_date", date).in("teacher_id", toRemove);
-      if (error) { setSaving(false); return setMsg("تعذّر الحفظ"); }
-    }
-    if (toAdd.length) {
-      const { error } = await supabase.from("teacher_absences").insert(toAdd.map((teacher_id) => ({ teacher_id, absence_date: date })));
-      if (error) { setSaving(false); return setMsg("تعذّر الحفظ"); }
+    const isStaff = (id: string) => !!teachers.find((t) => t.id === id)?.staff;
+    for (const [tbl, st] of [["teacher_absences", false], ["staff_absences", true]] as const) {
+      const rem = toRemove.filter((id) => isStaff(id) === st), add = toAdd.filter((id) => isStaff(id) === st);
+      if (rem.length) {
+        const { error } = await supabase.from(tbl).delete().eq("absence_date", date).in("teacher_id", rem);
+        if (error) { setSaving(false); return setMsg("تعذّر الحفظ"); }
+      }
+      if (add.length) {
+        const { error } = await supabase.from(tbl).insert(add.map((teacher_id) => ({ teacher_id, absence_date: date })));
+        if (error) { setSaving(false); return setMsg("تعذّر الحفظ"); }
+      }
     }
     setSaved(new Set(absent)); setSaving(false);
     setOk(`تم حفظ الغياب بنجاح (${ar(absent.size)} غائب، ${ar(teachers.length - absent.size)} حاضر)`);
@@ -236,7 +242,7 @@ function Absence({ teachers }: { teachers: Teacher[] }) {
             <label key={t.id} className={`flex cursor-pointer items-center gap-3 border-b border-border px-4 py-3 last:border-0 transition ${a ? "bg-destructive/5" : "hover:bg-muted/50"}`}>
               <input type="checkbox" checked={a} onChange={() => toggle(t.id)} className="h-5 w-5 accent-[var(--destructive)]" />
               <span className="w-6 text-xs text-gold">{ar(i + 1)}</span>
-              <span className="flex-1 text-sm font-medium">{t.full_name}<span className="mr-2 text-xs font-normal text-muted-foreground">{t.specialization}</span></span>
+              <span className="flex-1 text-sm font-medium">{t.full_name}<span className="mr-2 text-xs font-normal text-muted-foreground">{t.specialization}</span>{t.staff && <span className="mr-1 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] text-gold">إداري</span>}</span>
               <span className={`rounded-full px-3 py-1 text-xs ${a ? "bg-destructive text-destructive-foreground" : "bg-primary/10 text-primary"}`}>{a ? "غائب" : "حاضر"}</span>
             </label>
           );
@@ -565,13 +571,11 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
     if (report === "absence") {
       if (isAll) {
         setAbsences([]); setLates([]);
-        let qa = supabase.from("teacher_absences").select("teacher_id, absence_date").order("absence_date", { ascending: false }).limit(5000);
-        qa = qa.gte("absence_date", from > ys ? from : ys);
-        qa = qa.lte("absence_date", to && to < ye ? to : ye);
-        qa.then(({ data }) => { if (live) { setAllAbs(data ?? []); setLoading(false); } });
+        const mk = (tbl: "teacher_absences" | "staff_absences") => supabase.from(tbl).select("teacher_id, absence_date").order("absence_date", { ascending: false }).limit(5000).gte("absence_date", from > ys ? from : ys).lte("absence_date", to && to < ye ? to : ye);
+        Promise.all([mk("teacher_absences"), mk("staff_absences")]).then(([a, b]) => { if (live) { setAllAbs([...(a.data ?? []), ...(b.data ?? [])].sort((x, y) => y.absence_date.localeCompare(x.absence_date))); setLoading(false); } });
       } else {
         setAllAbs([]); setAllLate([]);
-        let qs = supabase.from("teacher_absences").select("absence_date").eq("teacher_id", teacherId).order("absence_date", { ascending: false });
+        let qs = supabase.from(teachers.find((t) => t.id === teacherId)?.staff ? "staff_absences" : "teacher_absences").select("absence_date").eq("teacher_id", teacherId).order("absence_date", { ascending: false });
         qs = qs.gte("absence_date", from > ys ? from : ys);
         qs = qs.lte("absence_date", to && to < ye ? to : ye);
         qs.then(({ data }) => { if (live) { setAbsences((data ?? []).map((r) => r.absence_date)); setLoading(false); } });

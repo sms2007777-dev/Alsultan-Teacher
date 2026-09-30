@@ -342,6 +342,33 @@ export type Database = {
         }
         Relationships: []
       }
+      recess_supervision: {
+        Row: {
+          created_at: string
+          day: number
+          id: string
+          is_staff: boolean
+          person_id: string
+          person_name: string
+        }
+        Insert: {
+          created_at?: string
+          day: number
+          id?: string
+          is_staff?: boolean
+          person_id: string
+          person_name: string
+        }
+        Update: {
+          created_at?: string
+          day?: number
+          id?: string
+          is_staff?: boolean
+          person_id?: string
+          person_name?: string
+        }
+        Relationships: []
+      }
       school_periods: {
         Row: {
           created_at: string
@@ -437,6 +464,35 @@ export type Database = {
           user_id?: string | null
         }
         Relationships: []
+      }
+      staff_absences: {
+        Row: {
+          absence_date: string
+          created_at: string
+          id: string
+          teacher_id: string
+        }
+        Insert: {
+          absence_date: string
+          created_at?: string
+          id?: string
+          teacher_id: string
+        }
+        Update: {
+          absence_date?: string
+          created_at?: string
+          id?: string
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_absences_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       staff_assembly: {
         Row: {
@@ -595,6 +651,27 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      supervision_settings: {
+        Row: {
+          day_counts: Json
+          excluded: Json
+          id: number
+          updated_at: string
+        }
+        Insert: {
+          day_counts?: Json
+          excluded?: Json
+          id?: number
+          updated_at?: string
+        }
+        Update: {
+          day_counts?: Json
+          excluded?: Json
+          id?: number
+          updated_at?: string
+        }
+        Relationships: []
       }
       teacher_absences: {
         Row: {

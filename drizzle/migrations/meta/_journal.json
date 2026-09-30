@@ -141,6 +141,20 @@
       "when": 1790765595266,
       "tag": "0019_staff_lateness_assembly",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1790765730134,
+      "tag": "0020_recess_supervision",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1790765817264,
+      "tag": "0021_staff_absences",
+      "breakpoints": true
     }
   ]
 }
