@@ -65,7 +65,7 @@ function Index() {
   const [showNew, setShowNew] = useState(false);
   const [newPasswordValue, setNewPasswordValue] = useState("");
   const [zoom, setZoom] = useState(1);
-  const { isAdmin, isTeacher, isStaff } = Route.useRouteContext();
+  const { isAdmin, isTeacher } = Route.useRouteContext();
   const [capacities, setCapacities] = useState<string[]>([]);
 
   useEffect(() => {
