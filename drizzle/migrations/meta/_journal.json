@@ -113,6 +113,13 @@
       "when": 1790756869419,
       "tag": "0015_teachers_no_substitution",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1790757789983,
+      "tag": "0016_create_staff_substitutions_and_notifications",
+      "breakpoints": true
     }
   ]
 }

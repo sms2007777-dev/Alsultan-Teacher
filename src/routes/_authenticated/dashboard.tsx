@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowUpLeft, Check, Eye, EyeOff, LogOut, Menu, Type, UserCog, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowUpLeft, Bell, Check, Eye, EyeOff, LogOut, Menu, Type, UserCog, X, ZoomIn, ZoomOut } from "lucide-react";
 import {
   IconAdmins, IconAward, IconCommittees, IconCrown, IconDiscipline, IconEvidence, IconExams,
   IconGrowth, IconMadrasati, IconSchedule, IconTeacher, IconUsers, IconVisits,
@@ -67,6 +67,8 @@ function Index() {
   const [zoom, setZoom] = useState(1);
   const { isAdmin, isTeacher } = Route.useRouteContext();
   const [capacities, setCapacities] = useState<string[]>([]);
+  const [notifs, setNotifs] = useState<{ id: string; title: string; body: string; created_at: string; is_read: boolean }[]>([]);
+  const [notifOpen, setNotifOpen] = useState(false);
 
   useEffect(() => {
     const saved = Number(localStorage.getItem("sultan-zoom"));
@@ -112,6 +114,20 @@ function Index() {
       }
     });
   }, []);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    supabase.from("admin_notifications").select("id, title, body, created_at, is_read").order("created_at", { ascending: false }).limit(30).then(({ data }) => setNotifs((data ?? []) as never));
+  }, [isAdmin]);
+
+  const unread = notifs.filter((n) => !n.is_read).length;
+
+  async function markAllRead() {
+    const ids = notifs.filter((n) => !n.is_read).map((n) => n.id);
+    if (!ids.length) return;
+    await supabase.from("admin_notifications").update({ is_read: true }).in("id", ids);
+    setNotifs(notifs.map((n) => ({ ...n, is_read: true })));
+  }
 
   async function signOut() {
     await supabase.auth.signOut();
@@ -221,6 +237,32 @@ function Index() {
               </div>
             </div>
             <div className="flex items-center gap-2">
+            {isAdmin && (
+              <div className="relative">
+                <button onClick={() => setNotifOpen(!notifOpen)} className="relative grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition-all duration-300 hover:-translate-y-0.5 hover:border-gold hover:text-gold" aria-label="الإشعارات" title="الإشعارات">
+                  <Bell className="h-5 w-5" />
+                  {unread > 0 && <span className="absolute -top-1 -end-1 grid h-5 min-w-5 place-items-center rounded-full bg-gold px-1 text-[10px] font-bold text-primary-foreground">{unread}</span>}
+                </button>
+                {notifOpen && (
+                  <div className="absolute end-0 top-12 z-40 w-80 max-w-[85vw] rounded-xl border border-border bg-card p-3 shadow-xl">
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="font-display text-sm font-bold">إشعارات الإدارة</span>
+                      {unread > 0 && <button onClick={markAllRead} className="text-xs text-primary underline underline-offset-2">تحديد الكل كمقروء</button>}
+                    </div>
+                    <div className="max-h-80 space-y-2 overflow-y-auto">
+                      {!notifs.length && <p className="py-4 text-center text-xs text-muted-foreground">لا توجد إشعارات بعد</p>}
+                      {notifs.map((n) => (
+                        <div key={n.id} className={`rounded-lg border p-2.5 text-xs ${n.is_read ? "border-border bg-background" : "border-gold/50 bg-gold/5"}`}>
+                          <div className="flex items-center gap-1.5 font-bold text-foreground">{!n.is_read && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />}{n.title}</div>
+                          <p className="mt-1 leading-5 text-muted-foreground">{n.body}</p>
+                          <div className="mt-1 text-[10px] text-muted-foreground">{new Date(n.created_at).toLocaleString("ar-SA")}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
             <button onClick={() => setSettingsOpen(true)} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition-all duration-300 hover:-translate-y-0.5 hover:border-gold hover:text-gold hover:shadow-[0_8px_20px_-8px] hover:shadow-gold/40" aria-label="الإعدادات" title="الإعدادات"><UserCog className="h-5 w-5" /></button>
             <div className="hidden items-center gap-2 whitespace-nowrap rounded-full sm:flex border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground">
               <span className="h-1.5 w-1.5 rounded-full bg-status" /> العام الدراسي ١٤٤٨ هـ
