@@ -160,13 +160,28 @@ function WorkloadTab({ teachers, slots }: { teachers: Teacher[]; slots: Slot[] }
   return (
     <div className="space-y-5">
       <style>{`@media print{
-        .workload-table table{width:100%!important;table-layout:fixed!important}
-        .workload-table thead th:nth-child(1){width:4%!important}.workload-table thead th:nth-child(2){width:18%!important}
-        .workload-table thead th:nth-child(3){width:7%!important}.workload-table thead th:nth-child(4){width:7%!important}
-        .workload-table thead th:nth-child(5){width:64%!important}
-        .workload-table tr{break-inside:avoid!important;page-break-inside:avoid!important}
-        .workload-table .wl-bar{display:none!important}
-        .workload-table .wl-chip{border:1px solid #999!important;background:#fff!important;color:#000!important;padding:0 1mm!important;font-size:7.5px!important}
+        *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+        .schedule-print-page.wl-page{border:0!important;padding:0!important;break-inside:auto!important;page-break-inside:auto!important}
+        .wl-page .wl-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:3mm!important;align-items:start!important}
+        .wl-card{break-inside:avoid!important;page-break-inside:avoid!important;border:1px solid #555!important;border-right:2.5px solid #000!important;border-radius:1.5mm!important;box-shadow:none!important;transform:none!important;background:#fff!important;color:#000!important}
+        .wl-head{background:#e4e9f1!important;color:#000!important;border-bottom:1px solid #555!important;padding:1.6mm 2.5mm!important;gap:2mm!important}
+        .wl-head .wl-idx{background:#fff!important;border:1px solid #555!important;color:#000!important;width:5mm!important;height:5mm!important;font-size:7px!important}
+        .wl-name{font-size:9.5px!important;line-height:12px!important;white-space:normal!important;color:#000!important}
+        .wl-spec{font-size:7.5px!important;opacity:1!important;color:#333!important}
+        .wl-total{background:#fff!important;border:1px solid #000!important;color:#000!important;padding:0.6mm 2mm!important}
+        .wl-total div:first-child{font-size:11px!important}.wl-total div:last-child{font-size:6.5px!important}
+        .wl-body{padding:2mm 2.5mm!important}.wl-body>*+*{margin-top:1.6mm!important}
+        .wl-sub{padding-top:1.2mm!important;border-color:#999!important}
+        .wl-sub h4{font-size:8.5px!important;color:#000!important}.wl-sub h4 span:first-child{background:#000!important}
+        .wl-subtotal{font-size:7.5px!important;color:#333!important}
+        .wl-classes{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:1mm!important}
+        .wl-chip{border:1px solid #999!important;background:#fff!important;color:#000!important;padding:0.4mm 1.2mm!important;border-radius:1mm!important}
+        .wl-chip span:first-child{font-size:7.5px!important}
+        .wl-n{background:#eee!important;border:1px solid #666!important;color:#000!important;font-size:7.5px!important;padding:0 1mm!important}
+        .wl-foot{background:#f3f3f3!important;border-top:1px solid #999!important;padding:1mm 2.5mm!important;font-size:7.5px!important;color:#000!important}
+        .wl-bar{display:none!important}
+        .wl-total-row{border:1px solid #555!important;background:#f3f3f3!important;color:#000!important;font-size:9px!important;padding:1.5mm 3mm!important;break-inside:avoid!important}
+        .wl-total-row span{color:#000!important}
       }`}</style>
 
       <div className="no-print grid grid-cols-2 gap-3 lg:grid-cols-4">
