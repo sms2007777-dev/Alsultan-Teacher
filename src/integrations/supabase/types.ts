@@ -18,6 +18,8 @@ export type Database = {
         Row: {
           body: string
           created_at: string
+          created_by_email: string
+          details: Json
           id: string
           is_read: boolean
           kind: string
@@ -27,6 +29,8 @@ export type Database = {
         Insert: {
           body?: string
           created_at?: string
+          created_by_email?: string
+          details?: Json
           id?: string
           is_read?: boolean
           kind?: string
@@ -36,6 +40,8 @@ export type Database = {
         Update: {
           body?: string
           created_at?: string
+          created_by_email?: string
+          details?: Json
           id?: string
           is_read?: boolean
           kind?: string
@@ -401,8 +407,11 @@ export type Database = {
         Row: {
           absent_teacher_id: string
           created_at: string
+          created_by: string | null
+          created_by_email: string
           grade: string
           id: string
+          method: string
           period: number
           section: string
           sub_date: string
@@ -413,8 +422,11 @@ export type Database = {
         Insert: {
           absent_teacher_id: string
           created_at?: string
+          created_by?: string | null
+          created_by_email?: string
           grade?: string
           id?: string
+          method?: string
           period: number
           section?: string
           sub_date: string
@@ -425,8 +437,11 @@ export type Database = {
         Update: {
           absent_teacher_id?: string
           created_at?: string
+          created_by?: string | null
+          created_by_email?: string
           grade?: string
           id?: string
+          method?: string
           period?: number
           section?: string
           sub_date?: string
