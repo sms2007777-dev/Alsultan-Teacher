@@ -20,7 +20,7 @@ export const Route = createFileRoute("/_authenticated/discipline_/assembly")({
   component: AssemblyPage,
 });
 
-type Teacher = { id: string; full_name: string };
+type Teacher = { id: string; full_name: string; staff?: boolean; role?: string };
 type Rec = { teacher_id: string; assembly_date: string; absent: boolean; inactive: boolean };
 const ar = (n: number) => n.toLocaleString("ar-SA");
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -43,12 +43,19 @@ function AssemblyPage() {
 
   useEffect(() => {
     const qy = supabase.from("teachers").select("id,full_name");
-    (isAdmin ? qy : qy.eq("user_id", user.id)).then(({ data }) => setTeachers(((data ?? []) as Teacher[]).sort((a, b) => coll.compare(a.full_name, b.full_name))));
+    Promise.all([
+      isAdmin ? qy : qy.eq("user_id", user.id),
+      isAdmin ? supabase.from("staff").select("id,full_name,position").eq("is_active", true) : Promise.resolve({ data: [] as { id: string; full_name: string; position: string }[] }),
+    ]).then(([t, s]) => {
+      const staff: Teacher[] = (s.data ?? []).map((r) => ({ id: r.id, full_name: r.full_name, staff: true, role: r.position }));
+      setTeachers([...((t.data ?? []) as Teacher[]), ...staff].sort((a, b) => coll.compare(a.full_name, b.full_name)));
+    });
   }, []);
 
   async function loadYear() {
-    const { data } = await supabase.from("morning_assembly").select("teacher_id,assembly_date,absent,inactive").gte("assembly_date", `${y}-01-01`).lte("assembly_date", `${y}-12-31`);
-    setYear((data ?? []) as Rec[]);
+    const f = (q: any) => q.select("teacher_id,assembly_date,absent,inactive").gte("assembly_date", `${y}-01-01`).lte("assembly_date", `${y}-12-31`);
+    const [a, b] = await Promise.all([f(supabase.from("morning_assembly")), isAdmin ? f(supabase.from("staff_assembly")) : Promise.resolve({ data: [] })]);
+    setYear([...(a.data ?? []), ...(b.data ?? [])] as Rec[]);
   }
   useEffect(() => { loadYear(); }, [y]);
   useEffect(() => {
@@ -66,9 +73,12 @@ function AssemblyPage() {
 
   async function save() {
     setSaving(true);
-    await supabase.from("morning_assembly").delete().eq("assembly_date", date);
-    const rows = teachers.filter((t) => absent.has(t.id) || inactive.has(t.id)).map((t) => ({ teacher_id: t.id, assembly_date: date, absent: absent.has(t.id), inactive: inactive.has(t.id) }));
-    const { error } = rows.length ? await supabase.from("morning_assembly").insert(rows) : { error: null };
+    await Promise.all([supabase.from("morning_assembly").delete().eq("assembly_date", date), supabase.from("staff_assembly").delete().eq("assembly_date", date)]);
+    const rows = teachers.filter((t) => absent.has(t.id) || inactive.has(t.id)).map((t) => ({ staff: t.staff, teacher_id: t.id, assembly_date: date, absent: absent.has(t.id), inactive: inactive.has(t.id) }));
+    const strip = (r: (typeof rows)[number]) => ({ teacher_id: r.teacher_id, assembly_date: r.assembly_date, absent: r.absent, inactive: r.inactive });
+    const tr = rows.filter((r) => !r.staff).map(strip), sr = rows.filter((r) => r.staff).map(strip);
+    const [e1, e2] = await Promise.all([tr.length ? supabase.from("morning_assembly").insert(tr) : { error: null }, sr.length ? supabase.from("staff_assembly").insert(sr) : { error: null }]);
+    const error = e1.error || e2.error;
     setSaving(false);
     if (error) return setMsg("تعذّر الحفظ");
     setMsg("تم حفظ الطابور ✓"); await loadYear();
@@ -130,14 +140,14 @@ function AssemblyPage() {
           )}
 
           <div className="overflow-hidden rounded-xl border border-border bg-card">
-            {shown.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">لا يوجد معلمون</p>}
+            {shown.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">لا يوجد معلمون أو إداريون</p>}
             {shown.map((t, i) => {
               const a = absent.has(t.id), n = inactive.has(t.id);
               return (
                 <div key={t.id} className={`flex flex-wrap items-center gap-3 border-t border-border p-3 first:border-t-0 transition ${a ? "bg-destructive/5" : n ? "bg-gold/10" : ""}`}>
                   <span className="w-6 text-center text-xs text-muted-foreground">{ar(i + 1)}</span>
                   <div className="min-w-[140px] flex-1">
-                    <div className="text-sm font-medium">{t.full_name}</div>
+                    <div className="text-sm font-medium">{t.full_name}{t.staff && <span className="mr-2 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-normal text-gold">{t.role || "إداري"}</span>}</div>
                     <div className={`text-[11px] ${a ? "text-destructive" : n ? "text-gold" : "text-primary"}`}>{a ? "لم يحضر" : n ? "حاضر · غير فعّال" : "حاضر · فعّال"}</div>
                   </div>
                   {isAdmin ? <>
@@ -153,13 +163,13 @@ function AssemblyPage() {
         {tab === "report" && (
           <div className="overflow-x-auto rounded-xl border border-border bg-card">
             <table className="w-full min-w-[520px] text-sm">
-              <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>{["المعلم", "أيام مسجلة", "لم يحضر", "غير فعّال", "مؤشر الالتزام"].map((h) => <th key={h} className="px-4 py-3 text-right font-medium">{h}</th>)}</tr></thead>
+              <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>{["الاسم", "أيام مسجلة", "لم يحضر", "غير فعّال", "مؤشر الالتزام"].map((h) => <th key={h} className="px-4 py-3 text-right font-medium">{h}</th>)}</tr></thead>
               <tbody>
                 {report.map(({ t, abs, ina, days }) => {
                   const score = days ? Math.max(0, Math.round(100 - ((abs + ina * 0.5) / days) * 100)) : 100;
                   return (
                     <tr key={t.id} className="border-t border-border">
-                      <td className="px-4 py-3 font-medium">{t.full_name}</td>
+                      <td className="px-4 py-3 font-medium">{t.full_name}{t.staff && <span className="mr-2 text-[10px] text-gold">{t.role || "إداري"}</span>}</td>
                       <td className="px-4 py-3">{ar(days)}</td>
                       <td className="px-4 py-3 text-destructive">{ar(abs)}</td>
                       <td className="px-4 py-3 text-gold">{ar(ina)}</td>

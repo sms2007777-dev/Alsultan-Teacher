@@ -698,7 +698,7 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
           <select value={teacherId} onChange={(e) => setTeacherId(e.target.value)} className={`${inputCls} mt-1`}>
             <option value="">اختر المعلم</option>
             <option value="all">الكل</option>
-            {teachers.filter((t) => !q.trim() || t.full_name.includes(q.trim())).map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}
+            {teachers.filter((t) => !q.trim() || t.full_name.includes(q.trim())).map((t) => <option key={t.id} value={t.id}>{t.full_name}{t.staff ? " — إداري" : ""}</option>)}
           </select>
         </label>
         <label className="min-w-52 flex-1 text-xs text-muted-foreground">بحث بالاسم
