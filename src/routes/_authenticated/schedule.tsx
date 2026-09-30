@@ -528,6 +528,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
   const [staffSel, setStaffSel] = useState<string[]>([]);
   const [staffCounts, setStaffCounts] = useState<Map<string, number>>(new Map());
   const [staffPanel, setStaffPanel] = useState(false);
+  const [method, setMethod] = useState<"fair" | "staff" | "manual">("manual");
   const day = schoolDay(date);
   const name = (id: string | null) => staff.find((s) => s.id === id)?.full_name ?? teachers.find((t) => t.id === id)?.full_name ?? "—";
 
@@ -582,7 +583,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
       if (pick) todayCount.set(pick, (todayCount.get(pick) ?? 0) + 1);
       next.push({ absent_teacher_id: n.teacher_id, period: n.period, substitute_teacher_id: pick, subject: n.subject, grade: n.grade, section: n.section });
     }
-    setSubs(next); setDirty(true);
+    setSubs(next); setDirty(true); setMethod("fair");
     setMsg(next.some((s) => !s.substitute_teacher_id) ? "بعض الحصص لا يوجد لها معلم فارغ؛ اختر يدويًا." : "تم التوزيع بعدالة. راجع ثم احفظ.");
   }
 
@@ -610,27 +611,38 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
       if (pick) todayCount.set(pick, (todayCount.get(pick) ?? 0) + 1);
       next.push({ absent_teacher_id: n.teacher_id, period: n.period, substitute_teacher_id: null, substitute_staff_id: pick, subject: n.subject, grade: n.grade, section: n.section });
     }
-    setSubs(next); setDirty(true);
+    setSubs(next); setDirty(true); setMethod("staff");
     setMsg("تم التوزيع على المختارين من غير المعلمين (الأقل حصص انتظار أولًا). راجع ثم احفظ.");
   }
 
   async function save() {
+    const { data: u } = await supabase.auth.getUser();
+    const by = u.user?.id ?? null, email = u.user?.email ?? "";
     await supabase.from("substitutions").delete().eq("sub_date", date);
-    const rows = subs.filter((s) => absent.includes(s.absent_teacher_id)).map((s) => ({ ...s, sub_date: date }));
+    const rows = subs.filter((s) => absent.includes(s.absent_teacher_id)).map((s) => ({ ...s, sub_date: date, created_by: by, created_by_email: email, method }));
     if (rows.length) {
       const { error } = await supabase.from("substitutions").insert(rows);
       if (error) return setMsg("تعذّر الحفظ: " + error.message);
     }
     const staffRows = rows.filter((s) => s.substitute_staff_id);
+    if (rows.length) {
+      const label = method === "fair" ? "توليد انتظار بعدالة" : method === "staff" ? "توليد يدوي — غير المعلمين" : "إسناد انتظار يدوي";
+      await supabase.from("admin_notifications").insert({
+        kind: method === "fair" ? "subs_fair" : method === "staff" ? "staff_substitution" : "subs_manual",
+        title: label,
+        body: `${ar(rows.length)} حصة بتاريخ ${date}` + (staffRows.length ? ` منها ${ar(staffRows.length)} لغير المعلمين` : ""),
+        created_by_email: email,
+        details: rows.sort((a, b) => a.period - b.period).map((s) => ({
+          period: s.period, absent: name(s.absent_teacher_id),
+          substitute: s.substitute_staff_id ? name(s.substitute_staff_id) : s.substitute_teacher_id ? name(s.substitute_teacher_id) : "—",
+          staff: !!s.substitute_staff_id, subject: s.subject, grade: s.grade, section: s.section,
+        })),
+      });
+    }
     if (staffRows.length) {
-      await supabase.from("admin_notifications").insert(staffRows.map((s) => ({
-        kind: "staff_substitution",
-        title: "سند حصة لغير معلم",
-        body: `${name(s.substitute_staff_id ?? null)} سند حصة ${ar(s.period)} بدل ${name(s.absent_teacher_id)} بتاريخ ${s.sub_date}`,
-      })));
       setStaffCounts(new Map([...staffCounts, ...staffRows.map((s) => [s.substitute_staff_id as string, (staffCounts.get(s.substitute_staff_id as string) ?? 0) + 1] as [string, number])]));
     }
-    setDirty(false); setMsg("تم حفظ جدول الانتظار." + (staffRows.length ? ` وسُجّل إشعار سند ${ar(staffRows.length)} ${staffRows.length === 1 ? "حصة" : "حصص"} لغير المعلمين.` : ""));
+    setDirty(false); setMethod("manual"); setMsg("تم حفظ جدول الانتظار" + (rows.length ? " وسُجّل إشعار بالتفاصيل في سجل الدوام." : "."));
   }
 
   async function toggleExempt(t: Teacher) {
