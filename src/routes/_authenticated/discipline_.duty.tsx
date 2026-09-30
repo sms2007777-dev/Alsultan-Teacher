@@ -42,9 +42,9 @@ const MONTH_DAYS: Record<number, string[]> = (() => {
   for (let t = Date.UTC(2026, 4, 1); t < Date.UTC(2027, 7, 1); t += 86400000) {
     const d = new Date(t);
     const p = Object.fromEntries(hParts.formatToParts(d).map((x) => [x.type, x.value]));
-    if (Number(p.year) !== HYEAR) continue;
+    if (Number(p["year"]) !== HYEAR) continue;
     if (d.getUTCDay() > 4) continue;
-    (out[Number(p.month)] ??= []).push(iso(d));
+    (out[Number(p["month"])] ??= []).push(iso(d));
   }
   return out;
 })();
@@ -67,7 +67,7 @@ function DutyPage() {
   const [roster, setRoster] = useState<Record<string, Duty>>({});
   const [swaps, setSwaps] = useState<Swap[]>([]);
   const [myName, setMyName] = useState("");
-  const todayMonth = Number(Object.fromEntries(hParts.formatToParts(new Date()).map((x) => [x.type, x.value])).month);
+  const todayMonth = Number(Object.fromEntries(hParts.formatToParts(new Date()).map((x) => [x.type, x.value]))["month"]);
   const [month, setMonth] = useState(MONTH_DAYS[todayMonth] ? todayMonth : 3);
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState("");
