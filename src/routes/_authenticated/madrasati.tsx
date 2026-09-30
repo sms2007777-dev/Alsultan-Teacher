@@ -116,6 +116,24 @@ function MadrasatiPage() {
 
   const teacherPct = (tid: string) => Math.round((CATS.reduce((acc, c) => acc + score(get(tid, c.key)), 0) / CATS.length) * 100);
 
+  async function markAllDone(cat?: string) {
+    const list = filtered;
+    const cats = cat ? [cat] : CATS.map((c) => c.key as string);
+    if (!list.length) return;
+    if (!window.confirm(cat ? `وضع «منجز» لجميع المعلمين الظاهرين في «${CATS.find((c) => c.key === cat)?.label}»؟` : "وضع «منجز» لجميع المعلمين الظاهرين في كل الفئات؟")) return;
+    const prev = records;
+    const next = { ...records };
+    const rows = list.flatMap((t) => cats.map((c) => {
+      next[`${t.id}|${c}`] = { teacher_id: t.id, category: c, status: "done", note: records[`${t.id}|${c}`]?.note ?? "" };
+      return { week_start: week, teacher_id: t.id, category: c, status: "done" };
+    }));
+    setRecords(next);
+    setSaving(true);
+    const { error } = await supabase.from("madrasati_records").upsert(rows, { onConflict: "week_start,teacher_id,category" });
+    setSaving(false);
+    if (error) setRecords(prev);
+  }
+
   async function cycle(tid: string, cat: string) {
     const next = CYCLE[(CYCLE.indexOf(get(tid, cat)) + 1) % CYCLE.length] ?? "";
     const key = `${tid}|${cat}`;
@@ -196,8 +214,8 @@ function MadrasatiPage() {
             <div className="flex items-center gap-2">
               <button onClick={() => { const d = parseISO(week); d.setDate(d.getDate() - 7); setWeek(iso(d)); }} className="grid h-9 w-9 place-items-center rounded-lg border border-border text-muted-foreground transition-colors hover:border-gold hover:text-gold" aria-label="الأسبوع السابق"><ChevronRight className="h-4 w-4" /></button>
               <div className="rounded-xl bg-muted px-4 py-2 text-center">
-                <div className="font-display text-sm font-bold">{hijri(weekDate)} — {hijri(weekEnd)}</div>
-                <div className="mt-0.5 text-[11px] text-muted-foreground">أسبوع {ar(weekDate.getMonth() + 1)} من العام {ar(weekDate.getFullYear())} م</div>
+                <div className="font-display text-base font-bold text-gold">{wInfo?.number ? `الأسبوع ${weekOrdinal(wInfo.number)}` : wInfo?.holiday ? `إجازة: ${wInfo.holiday}` : "خارج التقويم الدراسي"}</div>
+                <div className="mt-0.5 text-[11px] text-muted-foreground">{hijri(weekDate)} — {hijri(weekEnd)}</div>
               </div>
               <button onClick={() => { const d = parseISO(week); d.setDate(d.getDate() + 7); setWeek(iso(d)); }} className="grid h-9 w-9 place-items-center rounded-lg border border-border text-muted-foreground transition-colors hover:border-gold hover:text-gold" aria-label="الأسبوع التالي"><ChevronLeft className="h-4 w-4" /></button>
               {week !== iso(sunday(new Date())) && (
@@ -279,8 +297,16 @@ function MadrasatiPage() {
             <table className="w-full min-w-[760px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/60 text-[11px]">
-                  <th className="sticky start-0 z-10 bg-muted/95 px-3 py-2.5 text-start font-bold">المعلم</th>
-                  {CATS.map((c) => <th key={c.key} className="px-2 py-2.5 font-bold">{c.label}</th>)}
+                  <th className="sticky start-0 z-10 bg-muted/95 px-3 py-2.5 text-start font-bold">
+                    <div>المعلم</div>
+                    <button onClick={() => void markAllDone()} className="mt-1 inline-flex items-center gap-1 rounded-md border border-status/50 bg-status/10 px-2 py-0.5 text-[10px] font-bold text-status hover:bg-status/20"><Check className="h-3 w-3" /> تحديد الكل منجز</button>
+                  </th>
+                  {CATS.map((c) => (
+                    <th key={c.key} className="px-2 py-2.5 font-bold">
+                      <div>{c.label}</div>
+                      <button onClick={() => void markAllDone(c.key)} className="mt-1 inline-flex items-center gap-1 rounded-md border border-status/40 px-1.5 py-0.5 text-[10px] text-status hover:bg-status/15" title={`تحديد الكل منجز في ${c.label}`}><Check className="h-3 w-3" /> الكل</button>
+                    </th>
+                  ))}
                   <th className="px-2 py-2.5 font-bold">الإنجاز</th>
                   <th className="no-print px-2 py-2.5 font-bold">ملاحظة</th>
                 </tr>
