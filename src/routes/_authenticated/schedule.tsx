@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, CalendarClock, FileUp, Printer, Sparkles, Trash2, UserMinus, Wand2, X, Save, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconSchedule } from "@/components/sultan-icons";
@@ -114,9 +114,86 @@ function SchedulePage() {
 function WeekGrid({ slots, onCell, onMove, label }: { slots: Slot[]; onCell?: (day: number, period: number) => void; onMove?: (from: { day: number; period: number }, to: { day: number; period: number }) => void; label?: (s: Slot) => string }) {
   const [drag, setDrag] = useState<{ day: number; period: number } | null>(null);
   const [over, setOver] = useState<string | null>(null);
+  const [ghost, setGhost] = useState<{ x: number; y: number } | null>(null);
+  const [coarse, setCoarse] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const suppress = useRef(false);
+  useEffect(() => {
+    const m = window.matchMedia("(pointer: coarse)");
+    setCoarse(m.matches);
+    const f = () => setCoarse(m.matches);
+    m.addEventListener("change", f);
+    return () => m.removeEventListener("change", f);
+  }, []);
+
+  // سحب باللمس: ضغطة مطولة على الحصة ثم تحريك الإصبع فوق الخانة المستهدفة
+  function startTouch(e: React.PointerEvent, d: number, p: number) {
+    if (!onMove || e.pointerType === "mouse") return;
+    const sx = e.clientX, sy = e.clientY;
+    let lx = sx, ly = sy, active = false, raf = 0;
+    const cellAt = (x: number, y: number) => {
+      const el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-cell]");
+      return el ? { day: Number(el.dataset.day), period: Number(el.dataset.period) } : null;
+    };
+    const block = (ev: TouchEvent) => { if (active && ev.cancelable) ev.preventDefault(); };
+    function cleanup() {
+      clearTimeout(timer); cancelAnimationFrame(raf); active = false;
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", end);
+      document.removeEventListener("pointercancel", cleanup);
+      document.removeEventListener("touchmove", block);
+      setDrag(null); setGhost(null); setOver(null);
+    }
+    function move(ev: PointerEvent) {
+      lx = ev.clientX; ly = ev.clientY;
+      if (!active) { if (Math.hypot(lx - sx, ly - sy) > 8) cleanup(); return; }
+      setGhost({ x: lx, y: ly });
+      const c = cellAt(lx, ly);
+      setOver(c ? `${c.day}:${c.period}` : null);
+    }
+    function end(ev: PointerEvent) {
+      const was = active;
+      const c = cellAt(ev.clientX, ev.clientY);
+      cleanup();
+      if (was) {
+        suppress.current = true;
+        setTimeout(() => { suppress.current = false; }, 500);
+        if (c && (c.day !== d || c.period !== p)) onMove!({ day: d, period: p }, c);
+      }
+    }
+    function tick() {
+      if (!active) return;
+      const el = scrollRef.current;
+      if (el) {
+        const b = el.getBoundingClientRect();
+        if (lx < b.left + 44) el.scrollLeft -= 10;
+        else if (lx > b.right - 44) el.scrollLeft += 10;
+        const c = cellAt(lx, ly);
+        setOver(c ? `${c.day}:${c.period}` : null);
+      }
+      raf = requestAnimationFrame(tick);
+    }
+    const timer = setTimeout(() => {
+      active = true;
+      navigator.vibrate?.(15);
+      setDrag({ day: d, period: p });
+      setGhost({ x: lx, y: ly });
+      raf = requestAnimationFrame(tick);
+    }, 350);
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", end);
+    document.addEventListener("pointercancel", cleanup);
+    document.addEventListener("touchmove", block, { passive: false });
+  }
+
   const at = (d: number, p: number) => slots.find((s) => s.day === d && s.period === p);
+  const src = drag ? at(drag.day, drag.period) : undefined;
+  const [od, op] = over ? over.split(":").map(Number) : [-1, -1];
+  const tgt = over ? at(od, op) : undefined;
+  const isSelf = !!drag && od === drag.day && op === drag.period;
   return (
-    <div className="schedule-print-grid overflow-x-auto rounded-2xl border border-border bg-card shadow-sm">
+    <>
+    <div ref={scrollRef} className="schedule-print-grid overflow-x-auto rounded-2xl border border-border bg-card shadow-sm">
       <table className="w-full min-w-[820px] border-separate border-spacing-1.5 p-2 text-sm">
         <thead><tr>
           <th className="w-24 p-2 text-right text-xs text-muted-foreground">اليوم / الحصة</th>
@@ -135,14 +212,20 @@ function WeekGrid({ slots, onCell, onMove, label }: { slots: Slot[]; onCell?: (d
                   return (
                     <td key={p} className="p-0">
                       <Tag
-                        onClick={onCell ? () => onCell(d, p) : undefined}
-                        draggable={!!onMove && !!s}
+                        data-cell="" data-day={d} data-period={p}
+                        onClick={onCell ? () => { if (!suppress.current) onCell(d, p); } : undefined}
+                        onPointerDown={onMove && s ? (e: React.PointerEvent) => startTouch(e, d, p) : undefined}
+                        onContextMenu={onMove && s && coarse ? (e: React.MouseEvent) => e.preventDefault() : undefined}
+                        draggable={!!onMove && !!s && !coarse}
                         onDragStart={onMove && s ? (e: React.DragEvent) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", `${d}:${p}`); setDrag({ day: d, period: p }); } : undefined}
                         onDragEnd={onMove ? () => { setDrag(null); setOver(null); } : undefined}
                         onDragOver={onMove && drag ? (e: React.DragEvent) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; setOver(`${d}:${p}`); } : undefined}
                         onDragLeave={onMove && drag ? () => setOver((o) => (o === `${d}:${p}` ? null : o)) : undefined}
                         onDrop={onMove && drag ? (e: React.DragEvent) => { e.preventDefault(); const from = drag; setDrag(null); setOver(null); if (from.day !== d || from.period !== p) onMove(from, { day: d, period: p }); } : undefined}
-                        className={`group flex h-20 w-full flex-col items-center justify-center rounded-xl border px-1 text-center transition ${s ? toneFor(s.subject) : "border-dashed border-border text-muted-foreground/60"} ${onCell ? "hover:-translate-y-0.5 hover:border-gold hover:shadow-md" : ""} ${onMove && s ? "cursor-grab active:cursor-grabbing" : ""} ${drag && drag.day === d && drag.period === p ? "opacity-40" : ""} ${over === `${d}:${p}` && !(drag && drag.day === d && drag.period === p) ? "scale-[1.04] border-gold ring-2 ring-gold/60" : ""}`}>
+                        className={`group relative flex h-20 w-full select-none flex-col [-webkit-touch-callout:none] items-center justify-center rounded-xl border px-1 text-center transition ${s ? toneFor(s.subject) : "border-dashed border-border text-muted-foreground/60"} ${onCell ? "hover:-translate-y-0.5 hover:border-gold hover:shadow-md" : ""} ${onMove && s ? "cursor-grab active:cursor-grabbing" : ""} ${drag && drag.day === d && drag.period === p ? "opacity-40" : ""} ${over === `${d}:${p}` && !(drag && drag.day === d && drag.period === p) ? "scale-[1.04] border-gold ring-2 ring-gold/60" : ""}`}>
+                        {drag && over === `${d}:${p}` && !(drag.day === d && drag.period === p) && (
+                          <span className="absolute inset-x-1 top-1 z-10 rounded-md bg-gold px-1 text-[10px] font-bold text-primary-foreground">{s ? "⇄ تبادل" : "↓ هنا"}</span>
+                        )}
                         {s ? (
                           <>
                             <span className="line-clamp-1 text-[13px] font-bold">{s.subject || "حصة"}</span>
@@ -160,6 +243,22 @@ function WeekGrid({ slots, onCell, onMove, label }: { slots: Slot[]; onCell?: (d
         </tbody>
       </table>
     </div>
+    {ghost && src && (
+      <div style={{ left: ghost.x, top: ghost.y }} className="no-print pointer-events-none fixed z-[60] flex h-16 w-28 -translate-x-1/2 -translate-y-[130%] rotate-3 flex-col items-center justify-center rounded-xl border-2 border-gold bg-card text-center shadow-2xl ring-4 ring-gold/30">
+        <span className="line-clamp-1 text-[13px] font-bold">{src.subject || "حصة"}</span>
+        <span className="text-[11px] opacity-80">{shortGrade(src.grade)}{src.section ? ` / ${src.section}` : ""}</span>
+      </div>
+    )}
+    {drag && src && (
+      <div className="no-print pointer-events-none fixed inset-x-3 bottom-4 z-[60] mx-auto max-w-sm rounded-xl bg-primary px-4 py-2.5 text-center text-sm font-bold text-primary-foreground shadow-2xl">
+        {!over || isSelf
+          ? "حرّك إصبعك إلى الخانة المطلوبة ثم ارفعه للإفلات"
+          : tgt
+            ? `تبادل: ${src.subject || "حصة"} ⇄ ${tgt.subject || "حصة"}`
+            : `نقل ${src.subject || "حصة"} إلى ${DAYS[od]} · الحصة ${ar(op)}`}
+      </div>
+    )}
+    </>
   );
 }
 
@@ -267,7 +366,7 @@ function TeacherTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: S
         </div>
         <WeekGrid slots={mine} onMove={moveSlot} onCell={(d, p) => setEdit(mine.find((s) => s.day === d && s.period === p) ?? { teacher_id: tid, day: d, period: p, subject: classes[0]?.subject ?? "", grade: classes[0]?.grade ?? "", section: classes[0]?.section ?? "" })} />
         <PrintSign teacher={teacher?.full_name ?? ""} />
-        <p className="no-print mt-3 text-xs text-muted-foreground">اسحب أي حصة وأفلتها على خانة أخرى لنقلها (وإن كانت الخانة مشغولة تتبادل الحصتان)، أو اضغط على الخانة للتعديل والنقل.</p>
+        <p className="no-print mt-3 text-xs text-muted-foreground">اسحب أي حصة وأفلتها على خانة أخرى لنقلها (وإن كانت الخانة مشغولة تتبادل الحصتان)، أو اضغط على الحصة ضغطة مطولة (على الجوال) ثم حرّكها. اضغط الخانة للتعديل.</p>
       </section>
 
       {edit && <SlotEditor slot={edit} classes={classes} exists={!!mine.find((s) => s.day === edit.day && s.period === edit.period)} onClose={() => setEdit(null)} onSave={saveSlot} onDelete={delSlot} onMove={(to) => moveSlot({ day: edit.day, period: edit.period }, to)} />}
