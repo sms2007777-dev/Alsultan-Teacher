@@ -1,0 +1,1 @@
+ALTER TABLE public.recess_supervision ADD COLUMN location text NOT NULL DEFAULT '';
