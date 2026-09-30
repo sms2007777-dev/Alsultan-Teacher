@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { IconMadrasati } from "@/components/sultan-icons";
 import moeLogo from "@/assets/moe-official-logo.png";
 import { ar } from "@/lib/schedule-utils";
-import { DEFAULT_CALENDAR, weekInfo, weekOrdinal, type Holiday, type SchoolCalendar } from "@/lib/school-weeks";
+import { DEFAULT_CALENDAR, semesterOf, weekInfo, weekOrdinal, type Holiday, type SchoolCalendar } from "@/lib/school-weeks";
 
 export const Route = createFileRoute("/_authenticated/madrasati")({
   beforeLoad: ({ context }) => {
@@ -72,8 +72,8 @@ function MadrasatiPage() {
   const [noteBusy, setNoteBusy] = useState(false);
   const [cal, setCal] = useState<SchoolCalendar>(DEFAULT_CALENDAR);
   useEffect(() => {
-    void supabase.from("school_calendar").select("first_week_start,total_weeks,holidays").eq("id", 1).maybeSingle().then(({ data }) => {
-      if (data) setCal({ first_week_start: data.first_week_start, total_weeks: data.total_weeks, holidays: (data.holidays as Holiday[]) ?? [] });
+    void supabase.from("school_calendar").select("first_week_start,total_weeks,holidays,second_semester_start").eq("id", 1).maybeSingle().then(({ data }) => {
+      if (data) setCal({ first_week_start: data.first_week_start, total_weeks: data.total_weeks, holidays: (data.holidays as Holiday[]) ?? [], second_semester_start: data.second_semester_start });
     });
   }, []);
 
@@ -222,7 +222,7 @@ function MadrasatiPage() {
             <div className="flex items-center gap-2">
               <button onClick={() => { const d = parseISO(week); d.setDate(d.getDate() - 7); setWeek(iso(d)); }} className="grid h-9 w-9 place-items-center rounded-lg border border-border text-muted-foreground transition-colors hover:border-gold hover:text-gold" aria-label="الأسبوع السابق"><ChevronRight className="h-4 w-4" /></button>
               <div className="rounded-xl bg-muted px-4 py-2 text-center">
-                <div className="font-display text-base font-bold text-gold">{wInfo?.number ? `الأسبوع ${weekOrdinal(wInfo.number)}` : wInfo?.holiday ? `إجازة: ${wInfo.holiday}` : "خارج التقويم الدراسي"}</div>
+                <div className="font-display text-base font-bold text-gold">{wInfo?.number ? `الأسبوع ${weekOrdinal(wInfo.number)}${cal.second_semester_start ? ` · الفصل ${semesterOf(cal, week) === 2 ? "الثاني" : "الأول"}` : ""}` : wInfo?.holiday ? `إجازة: ${wInfo.holiday}` : "خارج التقويم الدراسي"}</div>
                 {wInfo?.offDays && !wInfo.holiday && <div className="text-[11px] text-muted-foreground">يتخلله: {wInfo.offDays.map((o) => o.label).filter((v, i, a) => a.indexOf(v) === i).join("، ")}</div>}
                 <div className="mt-0.5 text-[11px] text-muted-foreground">{hijri(weekDate)} — {hijri(weekEnd)}</div>
               </div>

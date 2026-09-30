@@ -1,6 +1,6 @@
 /** إجازة: بدون end = أسبوع كامل يبدأ من start (الأحد)؛ مع end = أيام من start إلى end. */
 export type Holiday = { start: string; end?: string; label: string };
-export type SchoolCalendar = { first_week_start: string; total_weeks: number; holidays: Holiday[] };
+export type SchoolCalendar = { first_week_start: string; total_weeks: number; holidays: Holiday[]; second_semester_start?: string | null };
 
 export const DEFAULT_CALENDAR: SchoolCalendar = { first_week_start: "2026-08-23", total_weeks: 36, holidays: [] };
 
@@ -57,4 +57,9 @@ export function buildWeeks(cal: SchoolCalendar): CalWeek[] {
 
 export function weekInfo(cal: SchoolCalendar, weekStart: string): CalWeek | null {
   return buildWeeks(cal).find((w) => w.start === weekStart) ?? null;
+}
+
+/** رقم الفصل الدراسي للأسبوع (2 إذا بدأ الفصل الثاني وإلا 1). */
+export function semesterOf(cal: SchoolCalendar, weekStart: string): 1 | 2 {
+  return cal.second_semester_start && weekStart >= cal.second_semester_start ? 2 : 1;
 }

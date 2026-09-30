@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, CalendarDays, CalendarRange, Loader2, Plus, Save, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ar } from "@/lib/schedule-utils";
-import { buildWeeks, DEFAULT_CALENDAR, isoDate, parseDate, weekOrdinal, type Holiday, type SchoolCalendar } from "@/lib/school-weeks";
+import { buildWeeks, DEFAULT_CALENDAR, isoDate, parseDate, semesterOf, weekOrdinal, type Holiday, type SchoolCalendar } from "@/lib/school-weeks";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   beforeLoad: ({ context }) => {
@@ -32,8 +32,8 @@ function SettingsPage() {
   const [msg, setMsg] = useState("");
 
   useEffect(() => {
-    void supabase.from("school_calendar").select("first_week_start,total_weeks,holidays").eq("id", 1).maybeSingle().then(({ data }) => {
-      if (data) setCal({ first_week_start: data.first_week_start, total_weeks: data.total_weeks, holidays: (data.holidays as Holiday[]) ?? [] });
+    void supabase.from("school_calendar").select("first_week_start,total_weeks,holidays,second_semester_start").eq("id", 1).maybeSingle().then(({ data }) => {
+      if (data) setCal({ first_week_start: data.first_week_start, total_weeks: data.total_weeks, holidays: (data.holidays as Holiday[]) ?? [], second_semester_start: data.second_semester_start });
       setLoading(false);
     });
   }, []);
@@ -61,7 +61,7 @@ function SettingsPage() {
 
   async function save() {
     setSaving(true); setMsg("");
-    const { error } = await supabase.from("school_calendar").upsert({ id: 1, ...cal, updated_at: new Date().toISOString() });
+    const { error } = await supabase.from("school_calendar").upsert({ id: 1, ...cal, second_semester_start: cal.second_semester_start || null, updated_at: new Date().toISOString() });
     setSaving(false);
     setMsg(error ? "تعذّر الحفظ" : "تم حفظ التقويم");
   }
@@ -89,7 +89,14 @@ function SettingsPage() {
                 <label className="text-sm">عدد الأسابيع الدراسية
                   <input type="number" min={1} max={60} value={cal.total_weeks} onChange={(e) => setCal((c) => ({ ...c, total_weeks: Math.max(1, Math.min(60, Number(e.target.value) || 1)) }))} className="mt-1 w-full rounded-lg border border-border bg-background p-2" />
                 </label>
-                <div className="flex items-end gap-2">
+                <label className="text-sm">بداية الفصل الدراسي الثاني (الأحد)
+                  <input type="date" value={cal.second_semester_start ?? ""} onChange={(e) => setCal((c) => ({ ...c, second_semester_start: e.target.value ? isoDate(sundayOf(parseDate(e.target.value))) : null }))} className="mt-1 w-full rounded-lg border border-border bg-background p-2" />
+                  <span className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
+                    <span>{cal.second_semester_start ? hijri(parseDate(cal.second_semester_start)) : "غير محدد"}</span>
+                    {cal.second_semester_start && <button type="button" onClick={() => setCal((c) => ({ ...c, second_semester_start: null }))} className="text-destructive">مسح</button>}
+                  </span>
+                </label>
+                <div className="flex items-end gap-2 sm:col-span-2">
                   <button onClick={save} disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
                     {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} حفظ
                   </button>
@@ -139,7 +146,7 @@ function SettingsPage() {
             <section className="ds-card overflow-hidden">
               <table className="w-full text-sm">
                 <thead className="bg-muted/60 text-[12px]">
-                  <tr><th className="p-2 text-start">الأسبوع</th><th className="p-2 text-start">من</th><th className="p-2 text-start">إلى</th><th className="p-2 text-start">إجازة</th></tr>
+                  <tr><th className="p-2 text-start">الأسبوع</th><th className="p-2 text-start">الفصل</th><th className="p-2 text-start">من</th><th className="p-2 text-start">إلى</th><th className="p-2 text-start">إجازة</th></tr>
                 </thead>
                 <tbody>
                   {weeks.map((w) => {
@@ -151,6 +158,12 @@ function SettingsPage() {
                           {w.number ? `الأسبوع ${weekOrdinal(w.number)}` : "إجازة"}
                           {current && <span className="ms-2 rounded-full bg-gold px-2 py-0.5 text-[10px] text-primary-foreground">الحالي</span>}
                           {w.offDays && !w.fromDays && <span className="ms-2 rounded-full border border-gold/50 px-2 py-0.5 text-[10px] font-normal text-gold">{w.offDays.map((o) => o.label).filter((v, i, a) => a.indexOf(v) === i).join("، ")} · {ar(w.offDays.length)} {w.offDays.length === 1 ? "يوم" : "أيام"}</span>}
+                        </td>
+                        <td className="p-2 text-xs">
+                          {cal.second_semester_start ? (
+                            <span className={`rounded-full px-2 py-0.5 ${semesterOf(cal, w.start) === 2 ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>{semesterOf(cal, w.start) === 2 ? "الثاني" : "الأول"}</span>
+                          ) : "—"}
+                          {cal.second_semester_start === w.start && <span className="ms-1 rounded-full bg-gold px-2 py-0.5 text-[10px] text-primary-foreground">بداية الفصل الثاني</span>}
                         </td>
                         <td className="p-2">{hijri(s)} <span className="text-[11px] text-muted-foreground">({ar(s.getDate())}/{ar(s.getMonth() + 1)})</span></td>
                         <td className="p-2">{hijri(e)}</td>

@@ -1,0 +1,1 @@
+ALTER TABLE public.school_calendar ADD COLUMN IF NOT EXISTS second_semester_start date;
