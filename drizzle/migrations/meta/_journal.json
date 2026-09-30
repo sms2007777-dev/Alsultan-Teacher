@@ -162,6 +162,13 @@
       "when": 1790766247215,
       "tag": "0022_supervision_location",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1790767092638,
+      "tag": "0023_create_duty_tables",
+      "breakpoints": true
     }
   ]
 }

@@ -277,6 +277,96 @@ export type Database = {
         }
         Relationships: []
       }
+      duty_reports: {
+        Row: {
+          checks: Json
+          created_at: string
+          created_by: string | null
+          duty_date: string
+          id: string
+          notes: string
+          person_name: string
+          suggestions: string
+        }
+        Insert: {
+          checks?: Json
+          created_at?: string
+          created_by?: string | null
+          duty_date: string
+          id?: string
+          notes?: string
+          person_name?: string
+          suggestions?: string
+        }
+        Update: {
+          checks?: Json
+          created_at?: string
+          created_by?: string | null
+          duty_date?: string
+          id?: string
+          notes?: string
+          person_name?: string
+          suggestions?: string
+        }
+        Relationships: []
+      }
+      duty_roster: {
+        Row: {
+          created_at: string
+          duty_date: string
+          id: string
+          is_staff: boolean
+          person_id: string
+          person_name: string
+        }
+        Insert: {
+          created_at?: string
+          duty_date: string
+          id?: string
+          is_staff?: boolean
+          person_id: string
+          person_name: string
+        }
+        Update: {
+          created_at?: string
+          duty_date?: string
+          id?: string
+          is_staff?: boolean
+          person_id?: string
+          person_name?: string
+        }
+        Relationships: []
+      }
+      duty_swaps: {
+        Row: {
+          created_at: string
+          from_date: string
+          from_name: string
+          id: string
+          reason: string
+          to_date: string
+          to_name: string
+        }
+        Insert: {
+          created_at?: string
+          from_date: string
+          from_name: string
+          id?: string
+          reason?: string
+          to_date: string
+          to_name: string
+        }
+        Update: {
+          created_at?: string
+          from_date?: string
+          from_name?: string
+          id?: string
+          reason?: string
+          to_date?: string
+          to_name?: string
+        }
+        Relationships: []
+      }
       morning_assembly: {
         Row: {
           absent: boolean
