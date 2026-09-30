@@ -587,12 +587,14 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
     try {
       const [{ toPng }, { jsPDF }] = await Promise.all([import("html-to-image"), import("jspdf")]);
       const wrap = document.createElement("div");
-      wrap.dir = "rtl"; wrap.style.cssText = "position:fixed;left:-10000px;top:0;width:1000px;background:#fff;color:#000;padding:24px;font-family:inherit";
+      wrap.dir = "rtl"; wrap.style.cssText = "position:fixed;left:0;top:0;z-index:-9999;width:1000px;background:#fff;color:#000;padding:24px;font-family:inherit";
       wrap.innerHTML = `<div style="text-align:center;font-weight:700;font-size:22px;margin-bottom:4px">جدول الانتظار اليومي</div><div style="text-align:center;font-size:15px;margin-bottom:14px">${day !== null ? DAYS[day] : ""} ${hijri(date)} — ${date}</div>`;
       const rows = needs.map((n) => { const c = subOf(n); const sb = c?.substitute_teacher_id ? name(c.substitute_teacher_id) : c?.substitute_staff_id ? name(c.substitute_staff_id) : "—"; return `<tr><td>${ar(n.period)}</td><td>${name(n.teacher_id)}</td><td>${shortGrade(n.grade)}${n.section ? ` / ${n.section}` : ""}</td><td>${n.subject}</td><td style="font-weight:700">${sb}</td></tr>`; }).join("");
-      wrap.innerHTML += `<table style="width:100%;border-collapse:collapse;font-size:15px" border="1" cellpadding="8"><thead style="background:#e5e7eb"><tr><th>الحصة</th><th>المعلم الغائب</th><th>الفصل</th><th>المادة</th><th>المعلم المنتظر</th></tr></thead><tbody style="text-align:center">${rows}</tbody></table>`;
+      wrap.innerHTML += `<style>.wa-t td,.wa-t th{border:1px solid #333;padding:8px}</style><table class="wa-t" style="width:100%;border-collapse:collapse;font-size:15px" border="1" cellpadding="8"><thead style="background:#e5e7eb"><tr><th>الحصة</th><th>المعلم الغائب</th><th>الفصل</th><th>المادة</th><th>المعلم المنتظر</th></tr></thead><tbody style="text-align:center">${rows}</tbody></table>`;
       document.body.appendChild(wrap);
-      const img = await toPng(wrap, { pixelRatio: 2, backgroundColor: "#fff" });
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+      const opts = { pixelRatio: 2, backgroundColor: "#fff", width: wrap.offsetWidth, height: wrap.offsetHeight, style: { position: "static", left: "0", top: "0", zIndex: "auto" }, skipFonts: true } as any;
+      await toPng(wrap, opts); const img = await toPng(wrap, opts);
       const h = wrap.offsetHeight / wrap.offsetWidth; document.body.removeChild(wrap);
       const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
       const w = 190; pdf.addImage(img, "PNG", 10, 10, w, Math.min(277, w * h));
