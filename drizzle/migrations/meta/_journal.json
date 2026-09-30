@@ -225,6 +225,13 @@
       "when": 1790795209021,
       "tag": "0031_permission_directory",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1790796337407,
+      "tag": "0032_permission_directory_schedule_classes",
+      "breakpoints": true
     }
   ]
 }
