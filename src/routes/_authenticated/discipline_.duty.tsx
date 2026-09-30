@@ -1,6 +1,6 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, ChevronLeft, ChevronRight, Printer, Save, Sparkles, Repeat, ClipboardList, CalendarDays, Check, X, Wand2, Moon } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Printer, Save, Sparkles, Repeat, ClipboardList, CalendarDays, Check, X, Wand2, Moon, Eraser } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import moeLogo from "@/assets/moe-official-logo.png";
 
@@ -140,6 +140,14 @@ function DutyPage() {
     setRoster(n); setDirty(true); setMsg("تم التوزيع بعدالة — راجع ثم احفظ");
   }
 
+  function clearMonth() {
+    if (!filled) return;
+    if (!window.confirm(`تفريغ مناوبة شهر ${HMONTHS[month - 1]} بالكامل؟ لن يُحذف شيء نهائيًا حتى تضغط «حفظ الشهر».`)) return;
+    const n = { ...roster };
+    days.forEach((d) => { delete n[d]; });
+    setRoster(n); setDirty(true); setMsg(`تم تفريغ شهر ${HMONTHS[month - 1]} — اضغط «حفظ الشهر» للتثبيت`);
+  }
+
   async function saveMonth() {
     const { error: e0 } = await supabase.from("duty_roster").delete().in("duty_date", days);
     const rows = days.filter((d) => roster[d]).map((d) => roster[d]!);
@@ -211,6 +219,7 @@ function DutyPage() {
             </div>
             <div className="flex flex-wrap gap-2">
               {isAdmin && <button onClick={autoFill} className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm text-primary-foreground shadow transition hover:-translate-y-0.5"><Sparkles className="h-4 w-4" />تعبئة الشهر تلقائيًا بعدالة</button>}
+              {isAdmin && <button onClick={clearMonth} disabled={!filled} className="inline-flex items-center gap-2 rounded-xl border border-destructive/40 bg-card px-4 py-2.5 text-sm text-destructive transition hover:bg-destructive/10 disabled:opacity-40"><Eraser className="h-4 w-4" />تفريغ الشهر</button>}
               <button onClick={() => doPrint("roster")} className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-sm hover:border-gold"><Printer className="h-4 w-4" />طباعة الشهر</button>
             </div>
             {people.length > 0 && (
