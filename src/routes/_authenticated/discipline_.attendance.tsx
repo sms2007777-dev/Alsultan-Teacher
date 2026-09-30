@@ -846,7 +846,7 @@ function FairnessReport() {
   useEffect(() => {
     (async () => {
       const month = today().slice(0, 7);
-      const lastDay = () => { const [y, m] = month.split("-").map(Number); return `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`; };
+      const lastDay = () => `${month}-${String(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate()).padStart(2, "0")}`;
       const [t, sch, subs] = await Promise.all([
         supabase.from("teachers").select("id, full_name, no_substitution").order("full_name"),
         supabase.from("teacher_schedule").select("teacher_id"),
