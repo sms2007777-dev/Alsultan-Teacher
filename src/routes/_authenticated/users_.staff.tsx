@@ -1,9 +1,10 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { ArrowRight, Copy, KeyRound, Pencil, Plus, Power, Trash2, X } from "lucide-react";
+import { ArrowRight, Copy, GraduationCap, KeyRound, Pencil, Plus, Power, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconStaff } from "@/components/sultan-icons";
+import { addAsOtherRole } from "@/lib/dual-role.functions";
 import { deleteStaff, provisionStaffAccount, setStaffActive } from "@/lib/staff.functions";
 
 export const Route = createFileRoute("/_authenticated/users_/staff")({
@@ -51,12 +52,26 @@ function StaffPage() {
   const provision = useServerFn(provisionStaffAccount);
   const setActive = useServerFn(setStaffActive);
   const remove = useServerFn(deleteStaff);
+  const addOther = useServerFn(addAsOtherRole);
+  const [teacherIds, setTeacherIds] = useState<Set<string>>(new Set());
 
   async function load() {
     const { data } = await supabase.from("staff").select("id, full_name, national_id, phone, email, position, permissions, is_active, user_id").order("full_name");
     setRows(((data as Staff[]) ?? []).sort((a, b) => arabicNameSort.compare(a.full_name, b.full_name)));
   }
-  useEffect(() => { load(); }, []);
+  async function loadTeacherIds() {
+    const { data } = await supabase.from("teachers").select("national_id");
+    setTeacherIds(new Set((data ?? []).map((r) => r.national_id)));
+  }
+  useEffect(() => { load(); loadTeacherIds(); }, []);
+
+  async function makeTeacher(s: Staff) {
+    if (!confirm(`إضافة ${s.full_name} كمعلم أيضًا بنفس حساب الدخول؟`)) return;
+    setBusy(true); setMsg("");
+    try { await addOther({ data: { source: "staff", id: s.id } }); setMsg(`أُضيف ${s.full_name} إلى المعلمين، وسيظهر له ذلك عند دخوله.`); loadTeacherIds(); }
+    catch (err) { setMsg((err as Error).message); }
+    setBusy(false);
+  }
 
   const shown = rows.filter((r) => (posF === "all" || r.position === posF) && (!q || [r.full_name, r.national_id, r.phone, r.email ?? ""].some((v) => v.includes(q.trim()))));
 
@@ -130,7 +145,7 @@ function StaffPage() {
                 : shown.map((s, i) => (
                   <tr key={s.id} className={`border-t border-border hover:bg-muted/30 ${s.is_active ? "" : "opacity-60"}`}>
                     <td className="p-3 font-bold text-gold">{ar(i + 1)}</td>
-                    <td className="p-3 font-medium">{s.full_name}<div className="text-xs text-muted-foreground" dir="ltr">{s.email ?? ""}</div></td>
+                    <td className="p-3 font-medium">{s.full_name}{teacherIds.has(s.national_id) && <span className="mr-2 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-foreground">معلم أيضًا</span>}<div className="text-xs text-muted-foreground" dir="ltr">{s.email ?? ""}</div></td>
                     <td className="p-3"><span className="rounded-md bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">{s.position}</span></td>
                     <td className="p-3"><div className="flex max-w-[260px] flex-wrap gap-1">{s.permissions.map((p) => <span key={p} className="rounded-md bg-muted px-2 py-0.5 text-[11px]">{p}</span>)}</div></td>
                     <td className="p-3" dir="ltr">{s.phone || "—"}</td>
@@ -138,6 +153,7 @@ function StaffPage() {
                     <td className="p-3"><div className="flex justify-end gap-1">
                       <button onClick={() => { if (!s.email) return setMsg("أضف البريد الإلكتروني أولًا."); setMsg(""); setCred({ s, password: randomPassword(), saved: false }); }} title={s.user_id ? "كلمة السر" : "إنشاء حساب"} aria-label="كلمة السر" className="grid h-8 w-8 place-items-center rounded-md border border-border text-primary hover:border-gold"><KeyRound className="h-3.5 w-3.5" /></button>
                       <button onClick={() => { setMsg(""); setForm({ id: s.id, full_name: s.full_name, national_id: s.national_id, phone: s.phone, email: s.email ?? "", position: s.position, permissions: s.permissions }); }} title="تعديل" aria-label="تعديل" className="grid h-8 w-8 place-items-center rounded-md border border-border text-primary hover:border-gold"><Pencil className="h-3.5 w-3.5" /></button>
+                      {!teacherIds.has(s.national_id) && <button onClick={() => makeTeacher(s)} disabled={busy} title="إضافة كمعلم بنفس الحساب" aria-label="إضافة كمعلم" className="grid h-8 w-8 place-items-center rounded-md border border-border text-primary hover:border-gold"><GraduationCap className="h-3.5 w-3.5" /></button>}
                       <button onClick={() => toggleActive(s)} disabled={busy} title={s.is_active ? "تعطيل" : "تفعيل"} aria-label={s.is_active ? "تعطيل" : "تفعيل"} className={`grid h-8 w-8 place-items-center rounded-md border border-border ${s.is_active ? "text-gold" : "text-primary"}`}><Power className="h-3.5 w-3.5" /></button>
                       <button onClick={() => del(s)} title="حذف" aria-label="حذف" className="grid h-8 w-8 place-items-center rounded-md border border-border text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
                     </div></td>

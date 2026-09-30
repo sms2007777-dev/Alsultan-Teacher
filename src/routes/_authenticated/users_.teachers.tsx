@@ -5,6 +5,7 @@ import * as XLSX from "xlsx";
 import { ArrowRight, Download, FileSpreadsheet, KeyRound, Pencil, Plus, Trash2, X, Copy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconTeachers } from "@/components/sultan-icons";
+import { addAsOtherRole } from "@/lib/dual-role.functions";
 import { deleteTeachers, provisionTeacherAccount } from "@/lib/teachers.functions";
 
 export const Route = createFileRoute("/_authenticated/users_/teachers")({
@@ -33,6 +34,7 @@ const GRADES = [
 const SECTIONS = Array.from({ length: 10 }, (_, i) => String(i + 1));
 
 type Assignment = { subject: string; grade: string; section: string };
+const DUAL_POSITIONS = ["إداري", "وكيل", "موجه طلابي", "رائد النشاط", "معلم الموهوبين", "أمين مصادر التعلم", "محضر المختبر"];
 type Teacher = { id: string; full_name: string; national_id: string; specialization: string; phone: string; email: string | null; user_id: string | null; teacher_assignments: (Assignment & { id: string })[] };
 type Form = { id?: string; full_name: string; national_id: string; specialization: string; phone: string; email: string; assignments: Assignment[] };
 
@@ -64,6 +66,9 @@ function TeachersPage() {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [cred, setCred] = useState<{ teacher: Teacher; password: string; email?: string; saved: boolean } | null>(null);
+  const addOther = useServerFn(addAsOtherRole);
+  const [staffIds, setStaffIds] = useState<Set<string>>(new Set());
+  const [dual, setDual] = useState<{ t: Teacher; position: string } | null>(null);
   const [q, setQ] = useState("");
   const [statusF, setStatusF] = useState("all");
   const [specF, setSpecF] = useState("all");
@@ -76,7 +81,22 @@ function TeachersPage() {
     setTeachers(((data as Teacher[]) ?? []).sort((a, b) => arabicNameSort.compare(a.full_name, b.full_name)));
     setLoading(false);
   }
-  useEffect(() => { load(); }, []);
+  async function loadStaffIds() {
+    const { data } = await supabase.from("staff").select("national_id");
+    setStaffIds(new Set((data ?? []).map((r) => r.national_id)));
+  }
+  useEffect(() => { load(); loadStaffIds(); }, []);
+
+  async function makeStaff() {
+    if (!dual) return;
+    setBusy(true); setMsg("");
+    try {
+      await addOther({ data: { source: "teacher", id: dual.t.id, position: dual.position } });
+      setMsg(`أُضيف ${dual.t.full_name} إلى الهيئة الإدارية بنفس حساب الدخول، وسيظهر له ذلك عند دخوله.`);
+      setDual(null); loadStaffIds();
+    } catch (err) { setMsg((err as Error).message); }
+    setBusy(false);
+  }
 
   function toggle(id: string) {
     setSelected((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
@@ -239,7 +259,7 @@ function TeachersPage() {
                   <tr key={t.id} className={`border-t border-border transition-colors ${selected.has(t.id) ? "bg-primary/5" : "hover:bg-muted/30"}`}>
                     <td className="p-3 text-center"><input type="checkbox" aria-label={`تحديد ${t.full_name}`} checked={selected.has(t.id)} onChange={() => toggle(t.id)} className="h-4 w-4 accent-[var(--primary)]" /></td>
                     <td className="p-3 font-bold text-gold">{ar(i + 1)}</td>
-                    <td className="p-3 font-medium">{t.full_name}<div className="text-xs text-muted-foreground" dir="ltr">{t.email ?? ""}</div></td>
+                    <td className="p-3 font-medium">{t.full_name}{staffIds.has(t.national_id) && <span className="mr-2 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-foreground">هيئة إدارية أيضًا</span>}<div className="text-xs text-muted-foreground" dir="ltr">{t.email ?? ""}</div></td>
                     <td className="p-3 tabular-nums" dir="ltr">{t.national_id}</td>
                     <td className="p-3">{t.specialization || "—"}</td>
                     <td className="w-[320px] max-w-[320px] p-3">
@@ -265,17 +285,37 @@ function TeachersPage() {
                     </td>
                     <td className="p-3 tabular-nums" dir="ltr">{t.phone || "—"}</td>
                     <td className="p-3"><span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${t.user_id ? "bg-primary/10 text-primary" : t.email ? "bg-gold/15 text-foreground" : "bg-muted text-muted-foreground"}`}>{t.user_id ? "مفعّل" : t.email ? "لم يُنشأ" : "بلا بريد"}</span></td>
-                    <td className="p-3">
+                    <td className="p-3"><div className="flex flex-col items-start gap-1.5">
                       <button onClick={() => openPassword(t)} className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition hover:border-gold ${t.user_id ? "border-border text-primary" : "border-gold/50 bg-gold/10 text-foreground"}`}>
                         <KeyRound className="h-3.5 w-3.5" />{t.user_id ? "كلمة السر" : "إنشاء حساب"}
                       </button>
-                    </td>
+                      {!staffIds.has(t.national_id) && <button onClick={() => { setMsg(""); setDual({ t, position: DUAL_POSITIONS[0]! }); }} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium text-primary transition hover:border-gold"><Plus className="h-3.5 w-3.5" />إضافة للهيئة الإدارية</button>}
+                    </div></td>
                   </tr>
                 ))}
             </tbody>
           </table>
         </div>
       </main>
+
+      {dual && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4 backdrop-blur-sm" onClick={() => setDual(null)}>
+          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="font-display text-xl">إضافة {dual.t.full_name} للهيئة الإدارية</h2>
+              <button type="button" onClick={() => setDual(null)} aria-label="إغلاق" className="grid h-9 w-9 place-items-center rounded-lg hover:bg-muted"><X className="h-4 w-4" /></button>
+            </div>
+            <p className="mb-3 text-sm text-muted-foreground">يبقى معلمًا ويُضاف كعضو إداري بنفس حساب الدخول، وتظهر له الصفتان عند دخوله.</p>
+            <label className="mb-1 block text-xs font-bold text-primary">الدور الإداري</label>
+            <select value={dual.position} onChange={(e) => setDual({ ...dual, position: e.target.value })} className="h-11 w-full rounded-lg border border-border bg-background px-3 text-sm">{DUAL_POSITIONS.map((p) => <option key={p}>{p}</option>)}</select>
+            {msg && <p className="mt-3 text-sm text-destructive">{msg}</p>}
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => setDual(null)} className="h-11 rounded-lg border border-border px-5 text-sm">إلغاء</button>
+              <button type="button" onClick={makeStaff} disabled={busy} className="h-11 rounded-lg bg-primary px-6 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "جارٍ الإضافة…" : "إضافة"}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {form && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4 backdrop-blur-sm" onClick={() => setForm(null)}>

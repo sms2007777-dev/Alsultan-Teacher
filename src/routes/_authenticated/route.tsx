@@ -15,12 +15,13 @@ export const Route = createFileRoute("/_authenticated")({
       _user_id: data.user.id,
       _role: "teacher",
     });
-    const { data: isStaff } = isAdmin || isTeacher ? { data: false } : await supabase.rpc("has_role", { _user_id: data.user.id, _role: "staff" });
+    // الشخص الواحد قد يكون معلمًا وعضوًا في الهيئة الإدارية معًا بنفس الحساب
+    const { data: isStaff } = isAdmin ? { data: false } : await supabase.rpc("has_role", { _user_id: data.user.id, _role: "staff" });
     if (!isAdmin && !isTeacher && !isStaff) {
       await supabase.auth.signOut();
       throw redirect({ to: "/" });
     }
-    return { user: data.user, isAdmin: Boolean(isAdmin), isTeacher: Boolean(isTeacher) };
+    return { user: data.user, isAdmin: Boolean(isAdmin), isTeacher: Boolean(isTeacher), isStaff: Boolean(isStaff) };
   },
   component: () => <Outlet />,
 });
