@@ -68,8 +68,8 @@ function MyAttendance() {
 
   async function load(id: string) {
     const [a, l] = await Promise.all([
-      supabase.from("teacher_absences").select("absence_date").eq("teacher_id", id).order("absence_date", { ascending: false }),
-      supabase.from("teacher_lateness").select("*").eq("teacher_id", id).order("late_date", { ascending: false }),
+      supabase.from("teacher_absences").select("absence_date").eq("teacher_id", id).gte("absence_date", yStart(CUR_YEAR)).lte("absence_date", yEnd(CUR_YEAR)).order("absence_date", { ascending: false }),
+      supabase.from("teacher_lateness").select("*").eq("teacher_id", id).gte("late_date", yStart(CUR_YEAR)).lte("late_date", yEnd(CUR_YEAR)).order("late_date", { ascending: false }),
     ]);
     setAbsences((a.data ?? []).map((r) => r.absence_date));
     setLates((l.data ?? []) as Late[]);
@@ -127,7 +127,7 @@ function MyAttendance() {
 }
 
 function AttendancePage() {
-  const [tab, setTab] = useState<"absence" | "late" | "reports" | "insights" | "fairness" | "staffSubs" | "subsReport" | "subsNotifs">("absence");
+  const [tab, setTab] = useState<"absence" | "late" | "reports" | "insights" | "fairness" | "staffSubs" | "subsReport" | "subsNotifs" | "archive">("absence");
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   useEffect(() => {
     supabase.from("teachers").select("id, full_name, specialization").order("full_name").then(({ data }) => setTeachers(data ?? []));
@@ -146,11 +146,11 @@ function AttendancePage() {
       <main className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8">
         <h1 className="ds-rise font-display text-3xl sm:text-4xl">سجل الدوام</h1>
         <div className="mt-6 flex w-fit max-w-full overflow-x-auto rounded-xl border border-border bg-card p-1">
-          {([["absence", "الغياب"], ["late", "التأخر"], ["reports", "التقارير"], ["fairness", "ميزان العدالة"], ["staffSubs", "سند غير المعلمين"], ["subsReport", "تقرير السند"], ["subsNotifs", "إشعارات الانتظار"], ["insights", "التحليل الذكي"]] as const).map(([k, l]) => (
+          {([["absence", "الغياب"], ["late", "التأخر"], ["reports", "التقارير"], ["fairness", "ميزان العدالة"], ["staffSubs", "سند غير المعلمين"], ["subsReport", "تقرير السند"], ["subsNotifs", "إشعارات الانتظار"], ["insights", "التحليل الذكي"], ["archive", "الأرشيف"]] as const).map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition sm:px-6 ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>
           ))}
         </div>
-        <div className="mt-6">{tab === "absence" ? <Absence teachers={teachers} /> : tab === "late" ? <Lateness teachers={teachers} /> : tab === "reports" ? <Reports teachers={teachers} /> : tab === "fairness" ? <FairnessReport /> : tab === "staffSubs" ? <StaffSubsLog /> : tab === "subsReport" ? <SubsReport /> : tab === "subsNotifs" ? <SubsNotifs /> : <Insights goToLate={() => setTab("late")} />}</div>
+        <div className="mt-6">{tab === "absence" ? <Absence teachers={teachers} /> : tab === "late" ? <Lateness teachers={teachers} /> : tab === "reports" ? <Reports teachers={teachers} /> : tab === "fairness" ? <FairnessReport /> : tab === "staffSubs" ? <StaffSubsLog /> : tab === "subsReport" ? <SubsReport /> : tab === "subsNotifs" ? <SubsNotifs /> : tab === "archive" ? <Archive teachers={teachers} /> : <Insights goToLate={() => setTab("late")} />}</div>
       </main>
     </div>
   );
@@ -240,7 +240,7 @@ const ALERT_STEPS = [30, 60, 120, 180, 240, 300, 420, 630, 840, 1260, 1680, 2100
 function LateAlerts({ names, refresh }: { names: Record<string, string>; refresh: unknown }) {
   const [all, setAll] = useState<Late[]>([]);
   useEffect(() => {
-    supabase.from("teacher_lateness").select("*").eq("excused", false).order("late_date").order("created_at").then(({ data }) => setAll((data ?? []) as Late[]));
+    supabase.from("teacher_lateness").select("*").eq("excused", false).gte("late_date", yStart(CUR_YEAR)).lte("late_date", yEnd(CUR_YEAR)).order("late_date").order("created_at").then(({ data }) => setAll((data ?? []) as Late[]));
   }, [refresh]);
   const alerts = useMemo(() => {
     const cum: Record<string, number> = {};
@@ -503,9 +503,31 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
 }
 
 
+const CUR_YEAR = new Date().getFullYear();
+const yStart = (y: number) => `${y}-01-01`;
+const yEnd = (y: number) => `${y}-12-31`;
+
+function Archive({ teachers }: { teachers: Teacher[] }) {
+  const years = Array.from({ length: 6 }, (_, i) => CUR_YEAR - 1 - i);
+  const [y, setY] = useState<number>(CUR_YEAR - 1);
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-gold/40 bg-card p-4">
+        <span className="text-sm text-muted-foreground">أرشيف السنة الميلادية:</span>
+        <select value={y} onChange={(e) => setY(+e.target.value)} className="rounded-lg border border-border bg-background px-3 py-2 text-sm">
+          {years.map((v) => <option key={v} value={v}>{v}م</option>)}
+        </select>
+        <span className="text-xs text-muted-foreground">سجلات محفوظة للاطلاع فقط ولا تُحتسب في تقارير السنة الحالية.</span>
+      </div>
+      <Reports key={y} teachers={teachers} year={y} />
+    </div>
+  );
+}
+
 const weekday = (d: string) => { try { return new Intl.DateTimeFormat("ar-SA", { weekday: "long" }).format(new Date(d + "T12:00:00")); } catch { return ""; } };
 
-function Reports({ teachers }: { teachers: Teacher[] }) {
+function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: number }) {
+  const ys = yStart(year), ye = yEnd(year);
   const [report, setReport] = useState<"absence" | "late">("absence");
   const [teacherId, setTeacherId] = useState("");
   const [from, setFrom] = useState("");
@@ -526,33 +548,33 @@ function Reports({ teachers }: { teachers: Teacher[] }) {
       if (isAll) {
         setAbsences([]); setLates([]);
         let qa = supabase.from("teacher_absences").select("teacher_id, absence_date").order("absence_date", { ascending: false }).limit(5000);
-        if (from) qa = qa.gte("absence_date", from);
-        if (to) qa = qa.lte("absence_date", to);
+        qa = qa.gte("absence_date", from > ys ? from : ys);
+        qa = qa.lte("absence_date", to && to < ye ? to : ye);
         qa.then(({ data }) => { if (live) { setAllAbs(data ?? []); setLoading(false); } });
       } else {
         setAllAbs([]); setAllLate([]);
         let qs = supabase.from("teacher_absences").select("absence_date").eq("teacher_id", teacherId).order("absence_date", { ascending: false });
-        if (from) qs = qs.gte("absence_date", from);
-        if (to) qs = qs.lte("absence_date", to);
+        qs = qs.gte("absence_date", from > ys ? from : ys);
+        qs = qs.lte("absence_date", to && to < ye ? to : ye);
         qs.then(({ data }) => { if (live) { setAbsences((data ?? []).map((r) => r.absence_date)); setLoading(false); } });
       }
     } else {
       if (isAll) {
         setAbsences([]); setLates([]);
         let ql = supabase.from("teacher_lateness").select("*").order("late_date", { ascending: false }).limit(5000);
-        if (from) ql = ql.gte("late_date", from);
-        if (to) ql = ql.lte("late_date", to);
+        ql = ql.gte("late_date", from > ys ? from : ys);
+        ql = ql.lte("late_date", to && to < ye ? to : ye);
         ql.then(({ data }) => { if (live) { setAllLate((data ?? []) as Late[]); setLoading(false); } });
       } else {
         setAllAbs([]); setAllLate([]);
         let qs = supabase.from("teacher_lateness").select("*").eq("teacher_id", teacherId).order("late_date", { ascending: false });
-        if (from) qs = qs.gte("late_date", from);
-        if (to) qs = qs.lte("late_date", to);
+        qs = qs.gte("late_date", from > ys ? from : ys);
+        qs = qs.lte("late_date", to && to < ye ? to : ye);
         qs.then(({ data }) => { if (live) { setLates((data ?? []) as Late[]); setLoading(false); } });
       }
     }
     return () => { live = false; };
-  }, [report, teacherId, from, to]);
+  }, [report, teacherId, from, to, ys, ye]);
 
   const teacher = teachers.find((t) => t.id === teacherId);
   const unexcused = lates.filter((r) => !r.excused);
