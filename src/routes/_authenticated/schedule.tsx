@@ -50,27 +50,34 @@ function SchedulePage() {
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
       <style>{`@media print{
-        @page{size:A4 landscape;margin:7mm}
-        html,body{height:auto!important;min-height:0!important;background:#fff!important}
-        body{font-size:10px}
+        @page{size:A4 landscape;margin:8mm}
+        html,body{width:100%!important;height:auto!important;min-height:0!important;background:#fff!important;overflow:visible!important}
+        body{font-size:9px;color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
         .no-print{display:none!important}
         .print-only{display:block!important}
-        main{max-width:none!important;padding:0!important}
-        .schedule-print-page{display:block!important;break-inside:avoid!important;page-break-inside:avoid!important}
-        .schedule-print-head{margin-bottom:4px!important}
-        .schedule-print-head img{height:38px!important}
-        .schedule-print-head h2{margin-top:1px!important;font-size:14px!important;line-height:18px!important}
-        .schedule-print-head p{font-size:9px!important;line-height:12px!important}
-        .schedule-print-grid{overflow:visible!important;border-radius:6px!important;box-shadow:none!important}
-        .schedule-print-grid table{min-width:0!important;border-spacing:3px!important;padding:2px!important;font-size:10px!important}
-        .schedule-print-grid th{padding:3px!important}
-        .schedule-print-grid thead span{height:22px!important;width:22px!important;font-size:10px!important}
-        .schedule-print-grid tbody th{padding:4px!important}
-        .schedule-print-grid tbody td>div,.schedule-print-grid tbody td>button{height:48px!important;border-radius:6px!important}
-        .schedule-print-grid tbody td span{font-size:9px!important;line-height:12px!important}
-        .schedule-print-sign{margin-top:8px!important}
-        .schedule-print-sign>div{font-size:10px!important}
-        .schedule-print-sign .signature-line{margin-top:24px!important;width:180px!important}
+        main{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
+        main>div,.schedule-print-layout{display:block!important;width:100%!important;max-width:none!important}
+        .schedule-print-page{display:block!important;width:100%!important;max-width:100%!important;border:1px solid #777!important;background:#fff!important;color:#000!important;padding:5mm!important;box-sizing:border-box!important;break-inside:avoid!important;page-break-inside:avoid!important}
+        .schedule-print-head{margin:0 0 3mm!important;padding-bottom:2mm!important;border-bottom:1px solid #777!important}
+        .schedule-print-head img{height:34px!important;width:auto!important}
+        .schedule-print-head h2{margin:1mm 0 0!important;font-size:13px!important;line-height:16px!important}
+        .schedule-print-head p{margin:0!important;font-size:8px!important;line-height:11px!important}
+        .schedule-print-grid{width:100%!important;max-width:100%!important;overflow:visible!important;border:0!important;border-radius:0!important;background:#fff!important;box-shadow:none!important}
+        .schedule-print-grid table{width:100%!important;max-width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important;border-spacing:0!important;padding:0!important;font-size:8px!important}
+        .schedule-print-grid th,.schedule-print-grid td{border:1px solid #999!important;padding:1.5mm 1mm!important;overflow:hidden!important;overflow-wrap:anywhere!important;word-break:normal!important;vertical-align:middle!important}
+        .schedule-print-grid thead th:first-child{width:14%!important}
+        .schedule-print-grid thead th:last-child{width:6%!important}
+        .schedule-print-grid thead span{height:auto!important;width:auto!important;border:0!important;font-size:8px!important}
+        .schedule-print-grid tbody th{padding:1.5mm 1mm!important;border-radius:0!important}
+        .schedule-print-grid tbody td>div,.schedule-print-grid tbody td>button{height:11mm!important;min-height:0!important;border:0!important;border-radius:0!important;padding:0.5mm!important}
+        .schedule-print-grid tbody td span{display:block!important;max-width:100%!important;font-size:7.5px!important;line-height:10px!important;white-space:normal!important;overflow-wrap:anywhere!important}
+        .schedule-print-sign{margin-top:4mm!important}
+        .schedule-print-sign>div{font-size:8.5px!important}
+        .schedule-print-sign .signature-line{margin-top:7mm!important;width:42mm!important}
+        .substitution-print-table{width:100%!important;max-width:100%!important;overflow:visible!important;border-radius:0!important;background:#fff!important}
+        .substitution-print-table table{width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:8.5px!important}
+        .substitution-print-table th,.substitution-print-table td{border:1px solid #777!important;padding:2mm!important;white-space:normal!important;overflow-wrap:anywhere!important;vertical-align:middle!important}
+        .substitution-print-table th:nth-child(1){width:8%!important}.substitution-print-table th:nth-child(2){width:21%!important}.substitution-print-table th:nth-child(3){width:14%!important}.substitution-print-table th:nth-child(4){width:18%!important}.substitution-print-table th:nth-child(5){width:23%!important}.substitution-print-table th:nth-child(6){width:16%!important}
       }`}</style>
       <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-5 sm:px-8">
@@ -207,7 +214,7 @@ function TeacherTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: S
   }
 
   return (
-    <div className="grid gap-6 print:grid-cols-1 lg:grid-cols-[260px_1fr]">
+    <div className="schedule-print-layout grid gap-6 print:grid-cols-1 lg:grid-cols-[260px_1fr]">
       <aside className="no-print rounded-2xl border border-border bg-card p-3">
         <div className="mb-2 px-2 text-xs font-bold text-muted-foreground">المعلمون ({ar(teachers.length)})</div>
         <div className="max-h-[70vh] space-y-1 overflow-y-auto">
@@ -454,8 +461,8 @@ function SubsTab({ teachers, slots }: { teachers: Teacher[]; slots: Slot[] }) {
   const maxN = Math.max(1, ...fairness.map((f) => f.n));
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
-      <section>
+    <div className="schedule-print-layout grid gap-6 lg:grid-cols-[1fr_300px]">
+      <section className="schedule-print-page">
         <PrintHead title="جدول الانتظار اليومي" sub={`${day !== null ? DAYS[day] : ""} ${hijri(date)} — ${date}`} />
         <div className="no-print mb-4 grid gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[200px_1fr]">
           <label><span className="mb-1 block text-xs font-bold text-primary">التاريخ</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} /><span className="mt-1 block text-xs text-muted-foreground">{day !== null ? DAYS[day] : "عطلة نهاية الأسبوع"} · {hijri(date)}</span></label>
@@ -479,7 +486,7 @@ function SubsTab({ teachers, slots }: { teachers: Teacher[]; slots: Slot[] }) {
           {dirty && <span className="self-center text-xs text-gold">تغييرات غير محفوظة</span>}
         </div>
         {msg && <p className="no-print mb-3 text-sm text-primary">{msg}</p>}
-        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+        <div className="substitution-print-table overflow-x-auto rounded-2xl border border-border bg-card">
           <table className="w-full min-w-[640px] text-sm">
             <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>{["الحصة", "المعلم الغائب", "الفصل", "المادة", "المعلم المنتظر", "التوقيع"].map((h) => <th key={h} className="p-3 text-right">{h}</th>)}</tr></thead>
             <tbody>
