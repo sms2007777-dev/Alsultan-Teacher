@@ -1,6 +1,6 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, CalendarDays, CalendarRange, Loader2, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowRight, CalendarDays, CalendarRange, Loader2, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ar } from "@/lib/schedule-utils";
 import { buildWeeks, DEFAULT_CALENDAR, isoDate, parseDate, semesterOf, weekOrdinal, type Holiday, type SchoolCalendar } from "@/lib/school-weeks";
@@ -50,14 +50,22 @@ function SettingsPage() {
   const dayHolidays = useMemo(() => cal.holidays.filter((h) => h.end).sort((a, b) => a.start.localeCompare(b.start)), [cal.holidays]);
   const dayCount = (h: Holiday) => Math.round((parseDate(h.end ?? h.start).getTime() - parseDate(h.start).getTime()) / 86400000) + 1;
   const fmt = (x: string) => `${hijri(parseDate(x))} (${ar(parseDate(x).getDate())}/${ar(parseDate(x).getMonth() + 1)})`;
+  const [editing, setEditing] = useState<Holiday | null>(null);
+  const same = (a: Holiday, b: Holiday) => a.start === b.start && a.end === b.end && a.label === b.label;
   const addDayHoliday = () => {
     if (!dFrom) { setMsg("اختر تاريخ بداية الإجازة"); return; }
     const end = dTo && dTo >= dFrom ? dTo : dFrom;
-    setCal((c) => ({ ...c, holidays: [...c.holidays, { start: dFrom, end, label: dLabel.trim() || "إجازة" }] }));
-    setDFrom(""); setDTo(""); setDLabel(""); setMsg("أُضيفت الإجازة — اضغط «حفظ» لاعتمادها");
+    const nh = { start: dFrom, end, label: dLabel.trim() || "إجازة" };
+    setCal((c) => ({ ...c, holidays: [...c.holidays.filter((x) => !(editing && same(x, editing))), nh] }));
+    setMsg(editing ? "عُدّلت الإجازة — اضغط «حفظ» لاعتمادها" : "أُضيفت الإجازة — اضغط «حفظ» لاعتمادها");
+    setDFrom(""); setDTo(""); setDLabel(""); setEditing(null);
   };
-  const removeDayHoliday = (h: Holiday) =>
-    setCal((c) => ({ ...c, holidays: c.holidays.filter((x) => !(x.start === h.start && x.end === h.end && x.label === h.label)) }));
+  const startEdit = (h: Holiday) => { setEditing(h); setDFrom(h.start); setDTo(h.end && h.end !== h.start ? h.end : ""); setDLabel(h.label); setMsg(""); };
+  const cancelEdit = () => { setEditing(null); setDFrom(""); setDTo(""); setDLabel(""); };
+  const removeDayHoliday = (h: Holiday) => {
+    if (editing && same(editing, h)) cancelEdit();
+    setCal((c) => ({ ...c, holidays: c.holidays.filter((x) => !same(x, h)) }));
+  };
 
   async function save() {
     setSaving(true); setMsg("");
@@ -123,19 +131,23 @@ function SettingsPage() {
                 <label className="text-sm">اسم الإجازة
                   <input value={dLabel} onChange={(e) => setDLabel(e.target.value)} placeholder="مثال: اليوم الوطني" className="mt-1 w-full rounded-lg border border-border bg-background p-2" />
                 </label>
-                <div className="flex items-end">
-                  <button onClick={addDayHoliday} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-gold px-4 py-2 text-sm font-bold text-primary-foreground hover:opacity-90"><Plus className="h-4 w-4" /> إضافة الإجازة</button>
+                <div className="flex items-end gap-2">
+                  <button onClick={addDayHoliday} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-gold px-4 py-2 text-sm font-bold text-primary-foreground hover:opacity-90">{editing ? <><Save className="h-4 w-4" /> حفظ التعديل</> : <><Plus className="h-4 w-4" /> إضافة الإجازة</>}</button>
+                  {editing && <button onClick={cancelEdit} className="rounded-lg border border-border px-3 py-2 text-sm">إلغاء</button>}
                 </div>
               </div>
               {dayHolidays.length > 0 && (
                 <ul className="mt-4 divide-y divide-border/60 rounded-lg border border-border">
                   {dayHolidays.map((h) => (
-                    <li key={`${h.start}-${h.end}-${h.label}`} className="flex items-center justify-between gap-2 p-3 text-sm">
+                    <li key={`${h.start}-${h.end}-${h.label}`} className={`flex items-center justify-between gap-2 p-3 text-sm ${editing && same(editing, h) ? "bg-gold/10" : ""}`}>
                       <div>
                         <div className="font-bold">{h.label}</div>
                         <div className="text-[11px] text-muted-foreground">{h.end && h.end !== h.start ? `من ${fmt(h.start)} إلى ${fmt(h.end)}` : fmt(h.start)} · {ar(dayCount(h))} {dayCount(h) === 1 ? "يوم" : "أيام"}</div>
                       </div>
-                      <button onClick={() => removeDayHoliday(h)} aria-label="حذف الإجازة" className="text-destructive"><Trash2 className="h-4 w-4" /></button>
+                      <div className="flex items-center gap-3">
+                        <button onClick={() => startEdit(h)} aria-label="تعديل الإجازة" className="text-primary hover:text-gold"><Pencil className="h-4 w-4" /></button>
+                        <button onClick={() => removeDayHoliday(h)} aria-label="حذف الإجازة" className="text-destructive"><Trash2 className="h-4 w-4" /></button>
+                      </div>
                     </li>
                   ))}
                 </ul>
