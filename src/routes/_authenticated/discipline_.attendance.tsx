@@ -127,7 +127,7 @@ function MyAttendance() {
 }
 
 function AttendancePage() {
-  const [tab, setTab] = useState<"absence" | "late" | "reports" | "insights">("absence");
+  const [tab, setTab] = useState<"absence" | "late" | "reports" | "insights" | "fairness">("absence");
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   useEffect(() => {
     supabase.from("teachers").select("id, full_name, specialization").order("full_name").then(({ data }) => setTeachers(data ?? []));
@@ -146,11 +146,11 @@ function AttendancePage() {
       <main className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8">
         <h1 className="ds-rise font-display text-3xl sm:text-4xl">سجل الدوام</h1>
         <div className="mt-6 flex w-fit max-w-full overflow-x-auto rounded-xl border border-border bg-card p-1">
-          {([["absence", "الغياب"], ["late", "التأخر"], ["reports", "التقارير"], ["insights", "التحليل الذكي"]] as const).map(([k, l]) => (
+          {([["absence", "الغياب"], ["late", "التأخر"], ["reports", "التقارير"], ["fairness", "ميزان العدالة"], ["insights", "التحليل الذكي"]] as const).map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition sm:px-6 ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>
           ))}
         </div>
-        <div className="mt-6">{tab === "absence" ? <Absence teachers={teachers} /> : tab === "late" ? <Lateness teachers={teachers} /> : tab === "reports" ? <Reports teachers={teachers} /> : <Insights goToLate={() => setTab("late")} />}</div>
+        <div className="mt-6">{tab === "absence" ? <Absence teachers={teachers} /> : tab === "late" ? <Lateness teachers={teachers} /> : tab === "reports" ? <Reports teachers={teachers} /> : tab === "fairness" ? <FairnessReport /> : <Insights goToLate={() => setTab("late")} />}</div>
       </main>
     </div>
   );
@@ -835,6 +835,88 @@ function Insights({ goToLate }: { goToLate: () => void }) {
           <p className="text-[11px] text-muted-foreground">التحليل مساعد آلي مبني على السجلات المدخلة فقط؛ راجع الحالات قبل اتخاذ أي إجراء.</p>
         </div>
       )}
+    </section>
+  );
+}
+
+function FairnessReport() {
+  const [q, setQ] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [rows, setRows] = useState<{ id: string; name: string; exempt: boolean; scheduled: boolean; n: number }[]>([]);
+  useEffect(() => {
+    (async () => {
+      const month = today().slice(0, 7);
+      const [t, sch, subs] = await Promise.all([
+        supabase.from("teachers").select("id, full_name, no_substitution").order("full_name"),
+        supabase.from("teacher_schedule").select("teacher_id"),
+        supabase.from("substitutions").select("substitute_teacher_id").gte("sub_date", `${month}-01`).lte("sub_date", `${month}-31`),
+      ]);
+      const scheduled = new Set<string>((sch.data ?? []).map((r: { teacher_id: string }) => r.teacher_id));
+      const counts = new Map<string, number>();
+      (subs.data ?? []).forEach((r: { substitute_teacher_id: string | null }) => { if (r.substitute_teacher_id) counts.set(r.substitute_teacher_id, (counts.get(r.substitute_teacher_id) ?? 0) + 1); });
+      setRows(
+        ((t.data ?? []) as { id: string; full_name: string; no_substitution: boolean }[])
+          .map((t) => ({ id: t.id, name: t.full_name, exempt: !!t.no_substitution, scheduled: scheduled.has(t.id), n: counts.get(t.id) ?? 0 }))
+          .sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, "ar")),
+      );
+      setLoading(false);
+    })();
+  }, []);
+  const inScale = rows.filter((r) => r.scheduled);
+  const eligible = inScale.filter((r) => !r.exempt);
+  const exempt = inScale.filter((r) => r.exempt);
+  const shown = inScale.filter((r) => !q.trim() || r.name.includes(q.trim()));
+  const maxN = Math.max(1, ...inScale.map((r) => r.n));
+  return (
+    <section className="ds-rise space-y-6">
+      <div className="rounded-xl border border-border bg-card p-5">
+        <h2 className="font-display text-lg">تقرير ميزان العدالة</h2>
+        <p className="mt-1 text-xs leading-6 text-muted-foreground">
+          يشمل الميزان من لديه جدول مدرسي مسجّل، ويستثني من سُجّل عليه «لا يُسند إليه» من شاشة الجدول المدرسي ← جدول الانتظار ← ميزان العدالة. حصص الانتظار محسوبة للشهر الحالي ({today().slice(0, 7).replace("-", "/")}).
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-4">
+        <div className="rounded-xl border border-gold/40 bg-gold/10 p-5">
+          <div className="text-xs text-muted-foreground">المعلمون في ميزان العدالة</div>
+          <div className="mt-2 font-display text-3xl text-gold">{ar(inScale.length)}</div>
+        </div>
+        <div className="rounded-xl border border-primary/20 bg-primary/5 p-5">
+          <div className="text-xs text-muted-foreground">يُسند إليهم الانتظار</div>
+          <div className="mt-2 font-display text-3xl text-primary">{ar(eligible.length)}</div>
+        </div>
+        <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5">
+          <div className="text-xs text-muted-foreground">لا يُسند إليهم (مستثنون)</div>
+          <div className="mt-2 font-display text-3xl text-destructive">{ar(exempt.length)}</div>
+        </div>
+        <div className="rounded-xl border border-border bg-card p-5">
+          <div className="text-xs text-muted-foreground">خارج الميزان (بلا جدول)</div>
+          <div className="mt-2 font-display text-3xl">{ar(rows.length - inScale.length)}</div>
+        </div>
+      </div>
+      <label className="block max-w-sm text-xs text-muted-foreground">بحث بالاسم
+        <div className="relative mt-1">
+          <Search className="absolute right-3 top-3.5 h-4 w-4 text-muted-foreground" />
+          <input placeholder="اكتب اسم المعلم للبحث…" value={q} onChange={(e) => setQ(e.target.value)} className={`${inputCls} pr-9`} />
+        </div>
+      </label>
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
+        {loading && <p className="p-6 text-center text-sm text-muted-foreground">جارٍ التحميل…</p>}
+        {!loading && shown.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">{q.trim() ? "لا يوجد معلم مطابق للبحث" : "لا يوجد معلمون في الميزان — أدخل جداول المعلمين أولًا"}</p>}
+        {shown.map((r, i) => (
+          <div key={r.id} className={`flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 last:border-0 ${r.exempt ? "opacity-70" : ""}`}>
+            <span className="w-6 text-xs text-gold">{ar(i + 1)}</span>
+            <span className="min-w-32 flex-1 text-sm font-medium">{r.name}</span>
+            {r.exempt
+              ? <span className="rounded-full border border-destructive/40 bg-destructive/5 px-3 py-1 text-xs font-bold text-destructive">لا يُسند إليه</span>
+              : <span className="rounded-full bg-primary/10 px-3 py-1 text-xs text-primary">يُسند إليه</span>}
+            <span className="w-40 shrink-0">
+              <span className="block text-xs text-muted-foreground">حصص الانتظار: <b className="text-gold">{ar(r.n)}</b></span>
+              <span className="mt-1 block h-1.5 rounded-full bg-muted"><span className="block h-full rounded-full bg-gradient-to-l from-gold to-primary transition-all" style={{ width: `${(r.n / maxN) * 100}%` }} /></span>
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="text-[11px] text-muted-foreground">لإضافة أو إزالة الاستثناء من الإسناد: الجدول المدرسي ← جدول الانتظار ← زر علامة المنع بجانب المعلم في ميزان العدالة.</p>
     </section>
   );
 }
