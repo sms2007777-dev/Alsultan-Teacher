@@ -147,6 +147,7 @@ export function JobDescriptions({ print, header }: { print: (n: ReactNode) => vo
           </tbody>
         </table>
         <table className="jd-task-table">
+          <colgroup><col className="jd-task-number-col" /><col /></colgroup>
           <thead><tr><th colSpan={2}>المهام والمسؤوليات الوظيفية ({tasks.length.toLocaleString("ar-SA")} مهمة)</th></tr></thead>
           <tbody>{tasks.map((t, i) => <tr key={i}><td className="jd-task-no">{(i + 1).toLocaleString("ar-SA")}</td><td>{t}</td></tr>)}</tbody>
         </table>
