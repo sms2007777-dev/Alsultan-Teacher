@@ -792,7 +792,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
                       <td className="p-3">{n.subject}</td>
                       <td className="p-3">
                         {cur?.substitute_staff_id ? (
-                          <div className="mb-1 flex flex-wrap items-center gap-1">
+                          <div className="no-print mb-1 flex flex-wrap items-center gap-1">
                             <span className="inline-flex items-center rounded-full border border-gold/50 bg-gold/10 px-3 py-1 text-xs font-bold text-primary">{name(cur.substitute_staff_id)}</span>
                             <span className="sub-staff-tag rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold">غير معلم</span>
                           </div>
