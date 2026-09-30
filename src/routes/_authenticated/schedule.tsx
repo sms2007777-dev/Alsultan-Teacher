@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, CalendarClock, FileUp, Printer, Sparkles, Trash2, UserMinus, Wand2, X, Save, Loader2 } from "lucide-react";
+import { ArrowRight, CalendarClock, FileUp, Printer, Sparkles, Trash2, UserMinus, Wand2, X, Save, Loader2, Ban } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconSchedule } from "@/components/sultan-icons";
 import moeLogo from "@/assets/moe-official-logo.png";
