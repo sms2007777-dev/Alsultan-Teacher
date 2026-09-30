@@ -161,11 +161,11 @@ function DutyPage() {
 
   return (
     <div className="min-h-screen bg-background pb-28" dir="rtl">
-      <style>{`.duty-doc{display:none}@media print{@page{size:A4 portrait;margin:10mm 12mm} body *{visibility:hidden} .duty-doc,.duty-doc *{visibility:visible} .duty-doc{display:block;position:absolute;inset:0;background:#fff;color:#000} .no-print{display:none!important} .duty-doc td,.duty-doc th{border:1px solid #000;padding:5px 6px}}`}</style>
+      <style>{`.duty-doc{display:none}@media print{@page{size:A4 portrait;margin:10mm 12mm} body *{visibility:hidden} .duty-doc,.duty-doc *{visibility:visible} .duty-doc{display:block;position:absolute;inset:0;background:#fff;color:#000} .no-print{display:none!important} .duty-doc td,.duty-doc th{border:1px solid #000;padding:5px 6px} .duty-doc thead{display:table-header-group} .duty-doc tr{break-inside:avoid;page-break-inside:avoid} .duty-doc.fit td,.duty-doc.fit th{padding:2.5px 5px;line-height:1.25} .duty-doc.fit{font-size:10pt}}`}</style>
 
       {printDoc === "roster" && (
-        <Doc title={`جدول مناوبة نهاية الدوام — شهر ${HMONTHS[month - 1]} ${ar(HYEAR)}هـ`}>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "10.5pt" }}>
+        <Doc fit title={`جدول مناوبة نهاية الدوام — شهر ${HMONTHS[month - 1]} ${ar(HYEAR)}هـ`}>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "10pt" }}>
             <thead><tr style={{ background: "#eee" }}>{["م", "اليوم", "التاريخ الهجري", "الميلادي", "اسم المناوب", "الصفة", "التوقيع"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
             <tbody>
               {days.map((d, i) => { const r = roster[d]; return (
@@ -176,7 +176,7 @@ function DutyPage() {
                   <td style={{ width: "12%" }}>{gFmt.format(asDate(d))}</td>
                   <td>{r?.person_name ?? ""}</td>
                   <td style={{ width: "11%" }}>{r ? (r.is_staff ? people.find((p) => p.id === r.person_id)?.role ?? "إداري" : "معلم") : ""}</td>
-                  <td style={{ width: "16%", height: 24 }}></td>
+                  <td style={{ width: "16%", height: 22 }}></td>
                 </tr>); })}
             </tbody>
           </table>
@@ -295,9 +295,9 @@ function DutyPage() {
   );
 }
 
-function Doc({ title, children }: { title: string; children: React.ReactNode }) {
+function Doc({ title, children, fit }: { title: string; children: React.ReactNode; fit?: boolean }) {
   return (
-    <div className="duty-doc" dir="rtl" style={{ fontSize: "10.5pt" }}>
+    <div className={`duty-doc ${fit ? "fit" : ""}`} dir="rtl" style={{ fontSize: "10.5pt" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "2px solid #000", paddingBottom: 6, marginBottom: 10 }}>
         <div style={{ fontSize: "9pt", lineHeight: 1.6 }}>المملكة العربية السعودية<br />وزارة التعليم</div>
         <img src={moeLogo} alt="" style={{ height: 52 }} />
