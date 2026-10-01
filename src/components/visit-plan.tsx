@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { format } from "date-fns";
 import { arSA } from "date-fns/locale";
 import { CalendarDays, Check, FileDown, Loader2, Plus, Printer, Save, Trash2, X } from "lucide-react";
@@ -187,8 +188,8 @@ function PlanPrint({ plan, days, name, onClose }: { plan: Plan; days: Day[]; nam
   const cell = { border: "1px solid #555", padding: "8px 6px", textAlign: "center" as const };
   let n = 0;
   const key = `visit-plan:${plan.semester}:${plan.visit_round}`;
-  return <div className="min-h-screen bg-background" dir="rtl">
-    <style>{`.vplan-print{width:190mm;min-height:277mm;margin:auto;background:#fff;color:#000;padding:10mm;box-sizing:border-box}.vplan-print table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11pt}.vplan-print th{background:#e8eef8}@media print{@page{size:A4 portrait;margin:0}html,body{background:#fff!important}.no-print{display:none!important}.vplan-print{width:210mm;min-height:0;padding:10mm;box-shadow:none}.vplan-print tr{break-inside:avoid}.vplan-print thead{display:table-header-group}}`}</style>
+  return createPortal(<div className="vplan-root fixed inset-0 z-[100] overflow-auto bg-background" dir="rtl">
+    <style>{`@media print{body>*:not(.vplan-root){display:none!important}.vplan-root{position:static!important;overflow:visible!important;background:#fff!important}}.vplan-print{width:190mm;min-height:277mm;margin:auto;background:#fff;color:#000;padding:10mm;box-sizing:border-box}.vplan-print table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11pt}.vplan-print th{background:#e8eef8}@media print{@page{size:A4 portrait;margin:0}html,body{background:#fff!important}.no-print{display:none!important}.vplan-print{width:210mm;min-height:0;padding:10mm;box-shadow:none}.vplan-print tr{break-inside:avoid}.vplan-print thead{display:table-header-group}}`}</style>
     <header className="no-print sticky top-0 z-20 border-b border-border bg-background/90"><div className="mx-auto flex h-16 max-w-5xl items-center gap-2 px-4"><Button type="button" variant="outline" size="icon" onClick={onClose} aria-label="إغلاق"><X /></Button><span className="text-sm font-bold">معاينة خطة الزيارات</span><Button type="button" variant="outline" className="ms-auto" onClick={() => safePrint(key)}><FileDown /> تصدير PDF</Button><Button type="button" onClick={() => safePrint(key)}><Printer /> طباعة</Button></div></header>
     <main className="p-3"><section className="vplan-print shadow-sm"><PrintHeader title="خطة الزيارات الصفية" sub={`${semesterName(plan.semester)} — ${roundName(plan.visit_round)} — العام الدراسي ${plan.academic_year}هـ`} />
       <table><thead><tr><th style={{ ...cell, width: "8%" }}>م</th><th style={{ ...cell, width: "14%" }}>اليوم</th><th style={{ ...cell, width: "17%" }}>التاريخ</th><th style={cell}>اسم المعلم</th><th style={{ ...cell, width: "24%" }}>التوقيع</th></tr></thead>
@@ -200,5 +201,5 @@ function PlanPrint({ plan, days, name, onClose }: { plan: Plan; days: Day[]; nam
         </tr>))}</tbody></table>
       <div style={{ marginTop: 32, display: "flex", justifyContent: "flex-end", fontWeight: 700 }}><span>مدير المدرسة: ........................................</span></div>
     </section></main>
-  </div>;
+  </div>, document.body);
 }
