@@ -613,6 +613,7 @@ export type Database = {
           second_semester_start: string | null
           total_weeks: number
           updated_at: string
+          week_overrides: Json
         }
         Insert: {
           first_week_start?: string
@@ -621,6 +622,7 @@ export type Database = {
           second_semester_start?: string | null
           total_weeks?: number
           updated_at?: string
+          week_overrides?: Json
         }
         Update: {
           first_week_start?: string
@@ -629,6 +631,7 @@ export type Database = {
           second_semester_start?: string | null
           total_weeks?: number
           updated_at?: string
+          week_overrides?: Json
         }
         Relationships: []
       }

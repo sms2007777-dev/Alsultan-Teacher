@@ -1,6 +1,8 @@
 /** إجازة: بدون end = أسبوع كامل يبدأ من start (الأحد)؛ مع end = أيام من start إلى end. */
 export type Holiday = { start: string; end?: string; label: string };
-export type SchoolCalendar = { first_week_start: string; total_weeks: number; holidays: Holiday[]; second_semester_start?: string | null };
+/** تعديل يدوي لأسبوع: رقم مخصص (تتابع بعده الأرقام) وملاحظة. */
+export type WeekOverride = { number?: number; note?: string };
+export type SchoolCalendar = { first_week_start: string; total_weeks: number; holidays: Holiday[]; second_semester_start?: string | null; week_overrides?: Record<string, WeekOverride> };
 
 export const DEFAULT_CALENDAR: SchoolCalendar = { first_week_start: "2026-08-23", total_weeks: 36, holidays: [] };
 
@@ -21,7 +23,7 @@ export const isoDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 
 export const parseDate = (s: string) => { const [y = 1970, m = 1, d = 1] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 
 export type OffDay = { date: string; label: string };
-export type CalWeek = { start: string; number: number | null; holiday?: string; fromDays?: boolean; offDays?: OffDay[] };
+export type CalWeek = { start: string; number: number | null; holiday?: string; fromDays?: boolean; offDays?: OffDay[]; note?: string; manual?: boolean };
 
 const addDays = (s: string, n: number) => { const d = parseDate(s); d.setDate(d.getDate() + n); return isoDate(d); };
 
@@ -49,7 +51,13 @@ export function buildWeeks(cal: SchoolCalendar): CalWeek[] {
     const offDays = days.filter((x) => off.has(x)).map((x) => ({ date: x, label: off.get(x) ?? "إجازة" }));
     if (hol.has(s)) out.push({ start: s, number: null, holiday: hol.get(s) ?? "إجازة" });
     else if (offDays.length === 5) out.push({ start: s, number: null, holiday: offDays[0]?.label ?? "إجازة", fromDays: true, offDays });
-    else { n++; out.push(offDays.length ? { start: s, number: n, offDays } : { start: s, number: n }); }
+    else {
+      const ov = cal.week_overrides?.[s];
+      n = ov?.number && ov.number > 0 ? ov.number : n + 1;
+      out.push({ start: s, number: n, ...(offDays.length ? { offDays } : {}), ...(ov?.number ? { manual: true } : {}) });
+    }
+    const ovn = cal.week_overrides?.[s]?.note;
+    if (ovn) { const last = out[out.length - 1]; if (last) last.note = ovn; }
     d.setDate(d.getDate() + 7);
   }
   return out;
