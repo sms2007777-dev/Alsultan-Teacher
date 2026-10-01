@@ -128,6 +128,96 @@ export type Database = {
         }
         Relationships: []
       }
+      class_visit_plan_entries: {
+        Row: {
+          allow_date_duplicate: boolean
+          allow_teacher_duplicate: boolean
+          created_at: string
+          day_name: string
+          id: string
+          plan_id: string
+          signature: string
+          teacher_id: string | null
+          updated_at: string
+          visit_date: string | null
+          visit_no: number
+        }
+        Insert: {
+          allow_date_duplicate?: boolean
+          allow_teacher_duplicate?: boolean
+          created_at?: string
+          day_name?: string
+          id?: string
+          plan_id: string
+          signature?: string
+          teacher_id?: string | null
+          updated_at?: string
+          visit_date?: string | null
+          visit_no: number
+        }
+        Update: {
+          allow_date_duplicate?: boolean
+          allow_teacher_duplicate?: boolean
+          created_at?: string
+          day_name?: string
+          id?: string
+          plan_id?: string
+          signature?: string
+          teacher_id?: string | null
+          updated_at?: string
+          visit_date?: string | null
+          visit_no?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_visit_plan_entries_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "class_visit_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "class_visit_plan_entries_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      class_visit_plans: {
+        Row: {
+          academic_year: string
+          created_at: string
+          created_by: string | null
+          id: string
+          is_approved: boolean
+          semester: number
+          updated_at: string
+          visit_count: number
+        }
+        Insert: {
+          academic_year?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_approved?: boolean
+          semester: number
+          updated_at?: string
+          visit_count?: number
+        }
+        Update: {
+          academic_year?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_approved?: boolean
+          semester?: number
+          updated_at?: string
+          visit_count?: number
+        }
+        Relationships: []
+      }
       class_visits: {
         Row: {
           analysis: Json | null
