@@ -130,6 +130,7 @@ export type Database = {
       }
       class_visits: {
         Row: {
+          analysis: Json | null
           created_at: string
           created_by: string | null
           grade: string
@@ -152,6 +153,7 @@ export type Database = {
           visit_date: string
         }
         Insert: {
+          analysis?: Json | null
           created_at?: string
           created_by?: string | null
           grade?: string
@@ -174,6 +176,7 @@ export type Database = {
           visit_date?: string
         }
         Update: {
+          analysis?: Json | null
           created_at?: string
           created_by?: string | null
           grade?: string

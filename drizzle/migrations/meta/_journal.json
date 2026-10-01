@@ -309,6 +309,13 @@
       "when": 1790863584825,
       "tag": "0043_class_visits",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1790864099236,
+      "tag": "0044_class_visits_analysis",
+      "breakpoints": true
     }
   ]
 }
