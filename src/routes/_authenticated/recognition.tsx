@@ -67,11 +67,11 @@ function RecognitionPage() {
     setForm({ teacher_id: r.id, rec_date: iso(new Date()), reason: r.reason, kind: KINDS[0], notes: "" });
   }
   async function saveForm() {
-    if (!form?.teacher_id || !form.reason?.trim()) return toast.error("اختر المعلم واكتب سبب التميز");
+    if (!form?.teacher_id || !form.reason?.trim()) { toast.error("اختر المعلم واكتب سبب التميز"); return; }
     const ind = results.find((r) => r.id === form.teacher_id)?.met.map((m) => m.key) ?? [];
     const row = { teacher_id: form.teacher_id, rec_date: form.rec_date || iso(new Date()), reason: form.reason, kind: form.kind || KINDS[0], notes: form.notes ?? "" };
     const { error } = form.id ? await supabase.from("recognitions").update(row).eq("id", form.id) : await supabase.from("recognitions").insert({ ...row, indicators: ind });
-    if (error) return toast.error("تعذّر الحفظ");
+    if (error) { toast.error("تعذّر الحفظ"); return; }
     toast.success("تم حفظ التكريم 🎖️"); setForm(null); refresh();
   }
   async function del(id: string) { if (!window.confirm("حذف هذا السجل؟")) return; await supabase.from("recognitions").delete().eq("id", id); refresh(); }
