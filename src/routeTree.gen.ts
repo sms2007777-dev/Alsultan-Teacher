@@ -21,6 +21,7 @@ import { Route as AuthenticatedScheduleRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedTeacherWorkRouteImport } from './routes/_authenticated/teacher-work'
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
+import { Route as SurveyTokenRouteImport } from './routes/survey.$token'
 import { Route as AuthenticatedDisciplineAssemblyRouteImport } from './routes/_authenticated/discipline_.assembly'
 import { Route as AuthenticatedDisciplineAttendanceRouteImport } from './routes/_authenticated/discipline_.attendance'
 import { Route as AuthenticatedDisciplineCalendarRouteImport } from './routes/_authenticated/discipline_.calendar'
@@ -94,6 +95,11 @@ const AuthenticatedUsersRoute = AuthenticatedUsersRouteImport.update({
   id: '/users',
   path: '/users',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const SurveyTokenRoute = SurveyTokenRouteImport.update({
+  id: '/survey/$token',
+  path: '/survey/$token',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedDisciplineAssemblyRoute =
   AuthenticatedDisciplineAssemblyRouteImport.update({
@@ -179,6 +185,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/teacher-work': typeof AuthenticatedTeacherWorkRoute
   '/users': typeof AuthenticatedUsersRoute
+  '/survey/$token': typeof SurveyTokenRoute
   '/discipline/assembly': typeof AuthenticatedDisciplineAssemblyRoute
   '/discipline/attendance': typeof AuthenticatedDisciplineAttendanceRoute
   '/discipline/calendar': typeof AuthenticatedDisciplineCalendarRoute
@@ -204,6 +211,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/teacher-work': typeof AuthenticatedTeacherWorkRoute
   '/users': typeof AuthenticatedUsersRoute
+  '/survey/$token': typeof SurveyTokenRoute
   '/discipline/assembly': typeof AuthenticatedDisciplineAssemblyRoute
   '/discipline/attendance': typeof AuthenticatedDisciplineAttendanceRoute
   '/discipline/calendar': typeof AuthenticatedDisciplineCalendarRoute
@@ -231,6 +239,7 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/teacher-work': typeof AuthenticatedTeacherWorkRoute
   '/_authenticated/users': typeof AuthenticatedUsersRoute
+  '/survey/$token': typeof SurveyTokenRoute
   '/_authenticated/discipline_/assembly': typeof AuthenticatedDisciplineAssemblyRoute
   '/_authenticated/discipline_/attendance': typeof AuthenticatedDisciplineAttendanceRoute
   '/_authenticated/discipline_/calendar': typeof AuthenticatedDisciplineCalendarRoute
@@ -258,6 +267,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/teacher-work'
     | '/users'
+    | '/survey/$token'
     | '/discipline/assembly'
     | '/discipline/attendance'
     | '/discipline/calendar'
@@ -283,6 +293,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/teacher-work'
     | '/users'
+    | '/survey/$token'
     | '/discipline/assembly'
     | '/discipline/attendance'
     | '/discipline/calendar'
@@ -309,6 +320,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/teacher-work'
     | '/_authenticated/users'
+    | '/survey/$token'
     | '/_authenticated/discipline_/assembly'
     | '/_authenticated/discipline_/attendance'
     | '/_authenticated/discipline_/calendar'
@@ -328,6 +340,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SurveyTokenRoute: typeof SurveyTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -415,6 +428,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/users'
       preLoaderRoute: typeof AuthenticatedUsersRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/survey/$token': {
+      id: '/survey/$token'
+      path: '/survey/$token'
+      fullPath: '/survey/$token'
+      preLoaderRoute: typeof SurveyTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/discipline_/assembly': {
       id: '/_authenticated/discipline_/assembly'
@@ -560,6 +580,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   ForgotPasswordRoute: ForgotPasswordRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SurveyTokenRoute: SurveyTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
