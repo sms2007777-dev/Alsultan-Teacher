@@ -129,7 +129,7 @@ function SettingsPage() {
               <h2 className="mb-1 flex items-center gap-2 font-display text-lg"><CalendarDays className="h-5 w-5 text-gold" /> إجازات بالأيام</h2>
               <p className="mb-4 text-xs text-muted-foreground">لليوم الوطني أو الإجازات المطوّلة أو أي أيام محددة؛ اختر من تاريخ إلى تاريخ (أو يومًا واحدًا). إن غطّت الإجازة أيام الأسبوع الخمسة كلها صار الأسبوع إجازة ولا يُحتسب في الترقيم.</p>
               <div className="mb-3 flex flex-wrap gap-2">
-                {["اليوم الوطني", "يوم التأسيس", "يوم العلم", "إجازة عيد الفطر", "إجازة عيد الأضحى", "إجازة مطوّلة", "إجازة منتصف الفصل"].map((n) => (
+                {["اليوم الوطني", "يوم التأسيس", "يوم العلم", "إجازة الخريف", "إجازة عيد الفطر", "إجازة عيد الأضحى", "إجازة مطوّلة", "إجازة منتصف الفصل"].map((n) => (
                   <button key={n} type="button" onClick={() => setDLabel(n)} className={`rounded-full border px-3 py-1 text-xs transition-colors ${dLabel === n ? "border-gold bg-gold/15 text-gold" : "border-border hover:border-gold hover:text-gold"}`}>{n}</button>
                 ))}
               </div>
