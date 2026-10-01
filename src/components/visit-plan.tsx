@@ -118,8 +118,9 @@ export function VisitPlan({ teachers }: { teachers: Teacher[] }) {
     }
     // معلم واحد متبقٍ: يُضم لليوم السابق إن أمكن
     const lastDay = out[out.length - 1];
-    if (out.length > 1 && lastDay.teacherIds.length === 1 && out[out.length - 2].teacherIds.length < MAX_PER_DAY) {
-      out[out.length - 2].teacherIds.push(...lastDay.teacherIds); out.pop();
+    const prevDay = out[out.length - 2];
+    if (lastDay && prevDay && lastDay.teacherIds.length === 1 && prevDay.teacherIds.length < MAX_PER_DAY) {
+      prevDay.teacherIds.push(...lastDay.teacherIds); out.pop();
     }
     const left = sorted.length - out.reduce((a, d) => a + d.teacherIds.length, 0);
     edit(out); setGenOpen(false);
