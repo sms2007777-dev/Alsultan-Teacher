@@ -8,11 +8,10 @@ export const getSurveyDirectory = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: s } = await supabaseAdmin.from("pd_surveys").select("audience, is_open").eq("token", data.token).maybeSingle();
     if (!s || !s.is_open) return { names: [] as string[] };
-    const table = s.audience === "staff" ? "staff" : "teachers";
-    let q = supabaseAdmin.from(table).select("full_name").order("full_name").limit(500);
-    if (table === "staff") q = q.eq("is_active", true);
-    const { data: rows } = await q;
-    const names = Array.from(new Set((rows ?? []).map((r: { full_name: string }) => r.full_name.trim()).filter(Boolean)));
+    const { data: rows } = s.audience === "staff"
+      ? await supabaseAdmin.from("staff").select("full_name").eq("is_active", true).limit(500)
+      : await supabaseAdmin.from("teachers").select("full_name").limit(500);
+    const names = Array.from(new Set((rows ?? []).map((r) => r.full_name.trim()).filter(Boolean)));
     names.sort((a, b) => a.localeCompare(b, "ar"));
     return { names };
   });
