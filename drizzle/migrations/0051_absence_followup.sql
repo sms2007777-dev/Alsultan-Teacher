@@ -1,0 +1,2 @@
+ALTER TABLE public.teacher_absences ADD COLUMN IF NOT EXISTS accountability_done boolean NOT NULL DEFAULT false, ADD COLUMN IF NOT EXISTS leave_uploaded boolean NOT NULL DEFAULT false;
+ALTER TABLE public.staff_absences ADD COLUMN IF NOT EXISTS accountability_done boolean NOT NULL DEFAULT false, ADD COLUMN IF NOT EXISTS leave_uploaded boolean NOT NULL DEFAULT false;
