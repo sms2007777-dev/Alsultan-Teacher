@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_authenticated/users_/staff")({
   component: StaffPage,
 });
 
-const POSITIONS = ["إداري", "وكيل", "موجه طلابي", "رائد النشاط", "معلم الموهوبين", "أمين مصادر التعلم", "محضر المختبر"];
+const POSITIONS = ["مدير المدرسة", "إداري", "وكيل", "موجه طلابي", "رائد النشاط", "معلم الموهوبين", "أمين مصادر التعلم", "محضر المختبر"];
 const PERMISSIONS = ["عرض لوحة القيادة", "إدارة المستخدمين", "الجداول والحصص", "الحضور والغياب", "الاختبارات والتقويم", "شؤون الطلاب", "الأنشطة", "التقارير", "الجودة والتميّز"];
 const ar = (n: number) => n.toLocaleString("ar-SA");
 const arabicNameSort = new Intl.Collator("ar-SA", { sensitivity: "base", ignorePunctuation: true });

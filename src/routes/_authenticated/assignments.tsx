@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_authenticated/assignments")({
   component: AssignmentsPage,
 });
 
-const CATEGORIES = ["معلم", "وكيل", "موجه طلابي", "رائد النشاط", "أمين مصادر التعلم", "محضر المختبر", "مساعد إداري", "سكرتير", "مستخدم", "حارس المدرسة"] as const;
+const CATEGORIES = ["مدير المدرسة", "معلم", "وكيل", "موجه طلابي", "رائد النشاط", "أمين مصادر التعلم", "محضر المختبر", "مساعد إداري", "سكرتير", "مستخدم", "حارس المدرسة"] as const;
 
 const COMMITTEES = [
   { code: "admin", name: "اللجنة الإدارية", icon: Gavel, brief: "تنظيم العمل المدرسي واتخاذ القرارات الإدارية", tasks: ["إقرار الخطة التشغيلية للمدرسة ومتابعة تنفيذها", "اعتماد التشكيلات والتكليفات المدرسية", "دراسة احتياجات المدرسة البشرية والمادية", "متابعة تطبيق الأنظمة والتعليمات", "تقويم أداء اللجان والفرق المدرسية"] },
@@ -99,9 +99,16 @@ function AssignmentsPage() {
   const { print, portal } = usePrint();
 
   useEffect(() => {
-    supabase.from("school_profile").select("*").eq("id", 1).maybeSingle().then(({ data }) => { if (data) setProfile(data); });
-    Promise.all([supabase.from("teachers").select("full_name"), supabase.from("staff").select("full_name,position")]).then(([t, s]) =>
-      setNames([...(t.data ?? []).map((x) => ({ name: x.full_name, hint: "معلم" })), ...(s.data ?? []).map((x) => ({ name: x.full_name, hint: x.position }))]));
+    Promise.all([supabase.from("school_profile").select("*").eq("id", 1).maybeSingle(), supabase.from("teachers").select("full_name"), supabase.from("staff").select("full_name,position")]).then(([p, t, s]) => {
+      const staffRows = s.data ?? [];
+      const principal = staffRows.find((x) => x.position === "مدير المدرسة");
+      if (p.data) setProfile({ ...p.data, principal_name: p.data.principal_name || principal?.full_name || "" });
+      else if (principal) setProfile((c) => ({ ...c, principal_name: principal.full_name }));
+      const list = [...(t.data ?? []).map((x) => ({ name: x.full_name, hint: "معلم" })), ...staffRows.map((x) => ({ name: x.full_name, hint: x.position }))];
+      const pn = p.data?.principal_name?.trim();
+      if (pn && !list.some((x) => x.name.trim() === pn)) list.push({ name: pn, hint: "مدير المدرسة" });
+      setNames(list);
+    });
   }, []);
   async function saveProfile() {
     if (!editProfile) return;
