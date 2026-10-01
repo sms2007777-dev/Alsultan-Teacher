@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight, Printer, Save, Sparkles, Repeat, ClipboardList, CalendarDays, Check, X, Wand2, Moon, Eraser, BarChart3, UserX, AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
+import { dayOffMap, type SchoolCalendar } from "@/lib/school-weeks";
 
 export const Route = createFileRoute("/_authenticated/discipline_/duty")({
   beforeLoad: ({ context }) => {
@@ -76,6 +77,16 @@ function DutyPage() {
   const [printDoc, setPrintDoc] = useState<"roster" | "swap" | "report" | "monthly" | null>(null);
   const [lastSwap, setLastSwap] = useState<Swap | null>(null);
   const [countSort, setCountSort] = useState<"alpha" | "most">("alpha");
+  const [off, setOff] = useState<Map<string, string>>(new Map());
+
+  useEffect(() => {
+    supabase.from("school_calendar").select("holidays").eq("id", 1).maybeSingle().then(({ data }) => {
+      const hol = ((data?.holidays ?? []) as unknown) as SchoolCalendar["holidays"];
+      const m = dayOffMap({ first_week_start: "", total_weeks: 0, holidays: hol });
+      for (const h of hol) if (!h.end) for (let i = 0; i < 5; i++) { const d = asDate(h.start); d.setUTCDate(d.getUTCDate() + i); const k = iso(d); if (!m.has(k)) m.set(k, h.label || "إجازة"); }
+      setOff(m);
+    });
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -96,7 +107,8 @@ function DutyPage() {
     })();
   }, []);
 
-  const days = MONTH_DAYS[month] ?? [];
+  const allDays = MONTH_DAYS[month] ?? [];
+  const days = allDays.filter((d) => !off.has(d));
   const months = Object.keys(MONTH_DAYS).map(Number).sort((a, b) => a - b);
   const filled = days.filter((d) => roster[d]).length;
 
@@ -151,7 +163,7 @@ function DutyPage() {
   }
 
   async function saveMonth() {
-    const { error: e0 } = await supabase.from("duty_roster").delete().in("duty_date", days);
+    const { error: e0 } = await supabase.from("duty_roster").delete().in("duty_date", allDays);
     const rows = days.filter((d) => roster[d]).map((d) => roster[d]!);
     const { error } = rows.length ? await supabase.from("duty_roster").insert(rows) : { error: null };
     const err = e0 || error;
@@ -189,20 +201,21 @@ function DutyPage() {
 
       {printDoc === "roster" && (
         <Doc fit title={`جدول مناوبة نهاية الدوام — شهر ${HMONTHS[month - 1]} ${ar(HYEAR)}هـ`}>
-          {(() => { const rowH = Math.min(11, 200 / (days.length + 1)); return (
+          {(() => { const rowH = Math.min(11, 200 / (allDays.length + 1)); let seq = 0; return (
           <table className="duty-roster" style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontSize: "9.5pt" }}>
             <colgroup>{["6%", "11%", "17%", "14%", "28%", "11%", "13%"].map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
             <thead><tr style={{ background: "#d9d9d9", height: `${rowH}mm` }}>{["م", "اليوم", "التاريخ الهجري", "الميلادي", "اسم المناوب", "الصفة", "التوقيع"].map((h) => <th key={h} style={{ textAlign: "center", whiteSpace: "nowrap" }}>{h}</th>)}</tr></thead>
             <tbody>
-              {days.map((d, i) => { const r = roster[d]; return (
-                <tr key={d} style={{ breakInside: "avoid", height: `${rowH}mm`, background: i % 2 ? "#f4f4f4" : "#fff" }}>
-                  <td style={{ textAlign: "center" }}>{ar(i + 1)}</td>
+              {allDays.map((d, i) => { const r = roster[d]; const h = off.get(d); return (
+                <tr key={d} style={{ breakInside: "avoid", height: `${rowH}mm`, background: h ? "#e6e6e6" : i % 2 ? "#f4f4f4" : "#fff" }}>
+                  <td style={{ textAlign: "center" }}>{h ? "" : ar(++seq)}</td>
                   <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>{WD[asDate(d).getUTCDay()]}</td>
                   <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>{hShort.format(asDate(d))}</td>
                   <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>{gFmt.format(asDate(d))}</td>
+                  {h ? <td colSpan={3} style={{ textAlign: "center", fontWeight: 700 }}>إجازة — {h}</td> : (<>
                   <td style={{ fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden" }}>{r?.person_name ?? ""}</td>
                   <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>{r ? (r.is_staff ? people.find((p) => p.id === r.person_id)?.role ?? "إداري" : "معلم") : ""}</td>
-                  <td></td>
+                  <td></td></>)}
                 </tr>); })}
             </tbody>
           </table>); })()}
@@ -283,7 +296,17 @@ function DutyPage() {
               </div>
             )}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {days.map((d) => {
+              {allDays.map((d) => {
+                const h = off.get(d);
+                if (h) return (
+                  <div key={d} className="rounded-2xl border border-dashed border-border bg-muted/40 p-4 opacity-80">
+                    <div className="mb-3">
+                      <div className="font-display text-muted-foreground">{WD[asDate(d).getUTCDay()]}</div>
+                      <div className="text-xs text-muted-foreground">{hFull.format(asDate(d))} · {gFmt.format(asDate(d))}</div>
+                    </div>
+                    <div className="rounded-xl bg-muted px-3 py-2.5 text-center text-sm text-muted-foreground">🔒 إجازة — {h}</div>
+                  </div>
+                );
                 const r = roster[d]; const mine = r && myName && r.person_name === myName; const isToday = d === iso(new Date());
                 return (
                   <div key={d} className={`rounded-2xl border bg-card p-4 transition hover:-translate-y-0.5 hover:shadow ${mine ? "border-gold ring-2 ring-gold/30" : isToday ? "border-primary" : "border-border"}`}>
