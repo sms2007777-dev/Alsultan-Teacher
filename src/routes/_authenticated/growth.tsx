@@ -118,14 +118,29 @@ function GrowthPage() {
   const primary = `${btn} bg-primary text-primary-foreground`;
   const ghost = `${btn} border border-border bg-card text-primary hover:border-gold`;
   const input = "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm";
-  const printCss = <style>{`@media print{@page{size:A4 ${print?.kind === "plan" ? "landscape" : "portrait"};margin:10mm}
+  const printCss = <style>{`
+    .gp-plan{width:277mm;min-height:190mm;margin-inline:auto}
+    .gp-plan table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px;line-height:1.65}
+    .gp-plan th,.gp-plan td{border:1px solid #64748b;padding:7px 6px;vertical-align:top;white-space:normal;overflow-wrap:break-word;word-break:normal}
+    .gp-plan th{background:#e8eef8;font-weight:800;text-align:center;vertical-align:middle}
+    .gp-plan tbody tr:nth-child(even){background:#f8fafc}
+    .gp-plan tbody td:first-child{text-align:center;font-weight:800;vertical-align:middle}
+    .gp-plan tbody tr{height:46px}
+    @media print{@page{size:A4 ${print?.kind === "plan" ? "landscape" : "portrait"};margin:8mm}
     body{color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     html,body,.min-h-screen{background:#fff!important}
     .no-print{display:none!important} main{padding:0!important;max-width:none!important}
     .gp{border:none!important;box-shadow:none!important;padding:0!important}
     .gp table{width:100%;border-collapse:collapse;font-size:10px;table-layout:fixed}
     .gp th,.gp td{border:1px solid #888!important;padding:1.2mm!important;overflow-wrap:anywhere}
-    .gp thead{display:table-header-group} .gp tr,.gp .avoid{break-inside:avoid}}`}</style>;
+    .gp thead{display:table-header-group} .gp tr,.gp .avoid{break-inside:avoid}
+    .gp-plan{width:auto!important;min-height:0!important}
+    .gp-plan table{font-size:9px!important;line-height:1.45!important}
+    .gp-plan th,.gp-plan td{padding:1.5mm 1.2mm!important;overflow-wrap:break-word!important;word-break:normal!important}
+    .gp-plan tbody tr{height:auto!important;min-height:13mm}
+    .gp-plan-header{margin-bottom:4mm!important}
+    .gp-plan-signatures{margin-top:8mm!important}}
+  `}</style>;
 
   /* ---------- عرض الطباعة ---------- */
   if (print) {
@@ -141,11 +156,12 @@ function GrowthPage() {
             <button onClick={() => window.print()} className={`${primary} ms-auto`}><Printer className="h-4 w-4" /> طباعة</button>
           </div>
         </header>
-        <main className="mx-auto max-w-5xl px-5 py-8">
-          <section className="gp rounded-2xl border border-border bg-card shadow-sm bg-white p-6 text-black">
-            <div className="mb-4 text-center">
+        <main className={`mx-auto px-5 py-8 ${print.kind === "plan" ? "max-w-none overflow-x-auto" : "max-w-5xl"}`}>
+          <section className={`gp rounded-2xl border border-border bg-card p-6 text-foreground shadow-sm ${print.kind === "plan" ? "gp-plan" : ""}`}>
+            <div className={`mb-4 text-center ${print.kind === "plan" ? "gp-plan-header" : ""}`}>
               <img src={moeLogo} alt="وزارة التعليم" className="mx-auto h-14 w-auto" />
               <h2 className="mt-2 text-lg font-bold">{head}</h2>
+              {print.kind === "plan" && <p className="mt-1 text-xs text-muted-foreground">وكالة الشؤون التعليمية</p>}
             </div>
             {print.kind === "person" && (() => {
               const a = print.r.analysis;
@@ -178,12 +194,13 @@ function GrowthPage() {
               );
             })()}
             {print.kind === "plan" && (
-              <table>
-                <thead><tr className="bg-gray-100"><th style={{ width: "4%" }}>م</th>{COLS.map((c) => <th key={c.k} style={{ width: `${c.w * 0.96}%` }}>{c.label}</th>)}</tr></thead>
-                <tbody>{plan.map((p, i) => <tr key={i}><td className="text-center">{ar(i + 1)}</td>{COLS.map((c) => <td key={c.k}>{p[c.k]}</td>)}</tr>)}</tbody>
+              <table aria-label="خطة النمو المهني">
+                <colgroup><col style={{ width: "4%" }} />{COLS.map((c) => <col key={c.k} style={{ width: `${c.w * 0.96}%` }} />)}</colgroup>
+                <thead><tr><th>م</th>{COLS.map((c) => <th key={c.k}>{c.label}</th>)}</tr></thead>
+                <tbody>{plan.map((p, i) => <tr key={i}><td>{ar(i + 1)}</td>{COLS.map((c) => <td key={c.k}>{p[c.k] || "—"}</td>)}</tr>)}</tbody>
               </table>
             )}
-            <div className="avoid mt-10 flex justify-between px-6 text-xs">
+            <div className={`avoid mt-10 flex justify-between px-6 text-xs ${print.kind === "plan" ? "gp-plan-signatures" : ""}`}>
               <span>وكيل الشؤون التعليمية: ....................</span>
               <span>مدير المدرسة: ....................</span>
             </div>
