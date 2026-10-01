@@ -1,0 +1,186 @@
+import { useEffect, useMemo, useState } from "react";
+import { Loader2, Pencil, Plus, Printer, Search, Trash2, X } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { PrintHeader } from "@/components/print-header";
+import { ar } from "@/lib/schedule-utils";
+
+/** التطوير المهني المستمر: سجل برامج لكل معلم + مؤشر ٢٥ ساعة لكل سنة ميلادية. */
+export const ANNUAL_TARGET = 25;
+export const HOURS_PER_DAY = 5;
+const TYPES = ["دورة", "ورشة", "لقاء"];
+type Teacher = { id: string; full_name: string };
+type Prog = { id: string; teacher_id: string; name: string; provider: string; date_from: string | null; date_to: string | null; program_type: string; mode: string; duration: number; duration_unit: string; year: number };
+type Draft = { id?: string; name: string; provider: string; date_from: string; date_to: string; typeSel: string; typeOther: string; mode: string; duration: string; duration_unit: string; year: string };
+
+export const hoursOf = (p: Pick<Prog, "duration" | "duration_unit">) => Number(p.duration || 0) * (p.duration_unit === "days" ? HOURS_PER_DAY : 1);
+const inp = "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/30";
+const thisYear = new Date().getFullYear();
+const empty = (): Draft => ({ name: "", provider: "", date_from: "", date_to: "", typeSel: "دورة", typeOther: "", mode: "حضوري", duration: "", duration_unit: "hours", year: String(thisYear) });
+const fmt = (v: string | null) => (v ? new Date(v + "T12:00:00").toLocaleDateString("ar-EG", { day: "numeric", month: "numeric", year: "numeric" }) : "—");
+const unitLabel = (p: Prog) => `${ar(Number(p.duration))} ${p.duration_unit === "days" ? "يوم" : "ساعة"}`;
+
+export function PdPrograms() {
+  const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const [tid, setTid] = useState("");
+  const [q, setQ] = useState("");
+  const [progs, setProgs] = useState<Prog[]>([]);
+  const [all, setAll] = useState<Pick<Prog, "teacher_id" | "duration" | "duration_unit" | "year">[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [printing, setPrinting] = useState(false);
+
+  useEffect(() => { supabase.from("teachers").select("id, full_name").order("full_name").then(({ data }) => setTeachers(data ?? [])); loadAll(); }, []);
+  async function loadAll() {
+    const { data } = await supabase.from("pd_programs").select("teacher_id, duration, duration_unit, year").eq("year", thisYear).limit(10000);
+    setAll(data ?? []);
+  }
+  async function load(id = tid) {
+    if (!id) return setProgs([]);
+    setLoading(true);
+    const { data } = await supabase.from("pd_programs").select("*").eq("teacher_id", id).order("date_from", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false });
+    setProgs((data ?? []) as Prog[]); setLoading(false);
+  }
+  useEffect(() => { load(); }, [tid]);
+
+  const teacher = teachers.find((t) => t.id === tid);
+  const listed = teachers.filter((t) => !q || t.full_name.includes(q.trim()));
+  const yearHours = useMemo(() => { const m = new Map<string, number>(); for (const r of all) m.set(r.teacher_id, (m.get(r.teacher_id) ?? 0) + hoursOf(r)); return m; }, [all]);
+  const years = useMemo(() => {
+    const m = new Map<number, { hours: number; items: Prog[] }>();
+    for (const p of progs) { const e = m.get(p.year) ?? { hours: 0, items: [] }; e.hours += hoursOf(p); e.items.push(p); m.set(p.year, e); }
+    return [...m.entries()].sort((a, b) => b[0] - a[0]);
+  }, [progs]);
+  const total = progs.reduce((s, p) => s + hoursOf(p), 0);
+
+  function edit(p: Prog) {
+    const known = TYPES.includes(p.program_type);
+    setDraft({ id: p.id, name: p.name, provider: p.provider, date_from: p.date_from ?? "", date_to: p.date_to ?? "", typeSel: known ? p.program_type : "other", typeOther: known ? "" : p.program_type, mode: p.mode, duration: String(p.duration), duration_unit: p.duration_unit, year: String(p.year) });
+  }
+  async function save() {
+    if (!draft || !tid) return;
+    const type = draft.typeSel === "other" ? draft.typeOther.trim() : draft.typeSel;
+    const dur = Number(draft.duration);
+    if (!draft.name.trim()) return void toast.error("اكتب اسم البرنامج");
+    if (!type) return void toast.error("اكتب نوع البرنامج");
+    if (!(dur > 0)) return void toast.error("أدخل مدة البرنامج");
+    if (draft.date_from && draft.date_to && draft.date_to < draft.date_from) return void toast.error("تاريخ النهاية قبل البداية");
+    const year = draft.date_from ? Number(draft.date_from.slice(0, 4)) : Number(draft.year) || thisYear;
+    const row = { teacher_id: tid, name: draft.name.trim(), provider: draft.provider.trim(), date_from: draft.date_from || null, date_to: draft.date_to || null, program_type: type, mode: draft.mode, duration: dur, duration_unit: draft.duration_unit, year };
+    const { error } = draft.id ? await supabase.from("pd_programs").update(row).eq("id", draft.id) : await supabase.from("pd_programs").insert(row);
+    if (error) return void toast.error("تعذّر الحفظ");
+    toast.success("تم الحفظ"); setDraft(null); load(); loadAll();
+  }
+  async function del(p: Prog) {
+    if (!window.confirm(`حذف برنامج «${p.name}»؟`)) return;
+    await supabase.from("pd_programs").delete().eq("id", p.id); load(); loadAll();
+  }
+  function doPrint() { setPrinting(true); setTimeout(() => window.print(), 400); }
+  useEffect(() => { const f = () => setPrinting(false); window.addEventListener("afterprint", f); return () => window.removeEventListener("afterprint", f); }, []);
+
+  const Status = ({ hours }: { hours: number }) => {
+    const done = hours >= ANNUAL_TARGET; const rem = Math.max(0, ANNUAL_TARGET - hours);
+    return (
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className={`rounded-full px-2.5 py-1 font-medium ${done ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>{done ? "🔵 منجز" : "🔴 لم ينجز"}</span>
+        <span>{ar(+hours.toFixed(1))} / {ar(ANNUAL_TARGET)} ساعة{rem > 0 ? ` – متبقي ${ar(+rem.toFixed(1))} ساعات` : ""}</span>
+      </div>
+    );
+  };
+
+  if (printing && teacher) return (
+    <div className="pdp-print fixed inset-0 z-[100] overflow-auto bg-white p-6 text-black" dir="rtl">
+      <style>{`@media print{@page{size:A4 portrait;margin:12mm}body>*:not(.pdp-host){} .no-print{display:none!important} .pdp-print{position:static!important}} .pdp-print table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed;margin-top:6px}.pdp-print th,.pdp-print td{border:1px solid #333;padding:5px;overflow-wrap:break-word;text-align:center}.pdp-print th{background:#e8eef8}`}</style>
+      <div className="no-print mb-4 flex gap-2"><button onClick={() => setPrinting(false)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={() => window.print()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button></div>
+      <PrintHeader title="سجل التطوير المهني المستمر" />
+      <p className="mt-2 text-sm"><b>اسم المعلم:</b> {teacher.full_name} &nbsp;·&nbsp; <b>إجمالي الساعات:</b> {ar(+total.toFixed(1))} ساعة</p>
+      {years.map(([y, e]) => (
+        <div key={y} className="mt-4">
+          <div className="text-sm font-bold">سنة {ar(y)}م — {ar(+e.hours.toFixed(1))} / {ar(ANNUAL_TARGET)} ساعة — {e.hours >= ANNUAL_TARGET ? "منجز" : `لم ينجز (متبقي ${ar(+(ANNUAL_TARGET - e.hours).toFixed(1))})`}</div>
+          <table><thead><tr><th style={{ width: "5%" }}>م</th><th style={{ width: "27%" }}>اسم البرنامج</th><th style={{ width: "18%" }}>الجهة المنفذة</th><th style={{ width: "10%" }}>النوع</th><th style={{ width: "9%" }}>الطريقة</th><th style={{ width: "17%" }}>التاريخ</th><th>المدة</th></tr></thead>
+            <tbody>{e.items.map((p, i) => <tr key={p.id}><td>{ar(i + 1)}</td><td style={{ textAlign: "right" }}>{p.name}</td><td>{p.provider || "—"}</td><td>{p.program_type}</td><td>{p.mode}</td><td>{p.date_from ? `${fmt(p.date_from)}${p.date_to ? ` – ${fmt(p.date_to)}` : ""}` : "—"}</td><td>{unitLabel(p)}{p.duration_unit === "days" ? ` (${ar(hoursOf(p))} س)` : ""}</td></tr>)}</tbody></table>
+        </div>
+      ))}
+      <div className="mt-12 flex justify-between text-sm"><div className="text-center">المعلم<br /><br />التوقيع: ................</div><div className="text-center">مدير المدرسة<br /><br />الاسم: ................ التوقيع: ................</div></div>
+    </div>
+  );
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
+      <aside className="rounded-2xl border border-border bg-card p-3">
+        <div className="relative mb-2"><Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث عن معلم" className={`${inp} pr-9`} /></div>
+        <select value={tid} onChange={(e) => setTid(e.target.value)} className={`${inp} mb-2 lg:hidden`}><option value="">اختر المعلم</option>{listed.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select>
+        <div className="hidden max-h-[60vh] space-y-1 overflow-y-auto lg:block">
+          {listed.map((t) => { const h = yearHours.get(t.id) ?? 0; return (
+            <button key={t.id} onClick={() => setTid(t.id)} className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-right text-sm transition ${tid === t.id ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>
+              <span className="flex-1 truncate">{t.full_name}</span><span className="text-[11px] opacity-80">{h >= ANNUAL_TARGET ? "🔵" : "🔴"} {ar(+h.toFixed(1))}</span>
+            </button>); })}
+        </div>
+        <p className="mt-2 text-[11px] text-muted-foreground">الرقم بجانب الاسم = ساعات سنة {ar(thisYear)}م</p>
+      </aside>
+
+      <section className="space-y-4">
+        {!teacher ? <div className="rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">اختر معلمًا لعرض سجل تطويره المهني</div> : (<>
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-4">
+            <div className="min-w-0 flex-1"><div className="font-display text-lg">{teacher.full_name}</div><div className="text-xs text-muted-foreground">{ar(progs.length)} برنامج · إجمالي {ar(+total.toFixed(1))} ساعة</div></div>
+            <button onClick={() => setDraft(empty())} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground"><Plus className="h-4 w-4" />إضافة برنامج</button>
+            <button onClick={doPrint} disabled={!progs.length} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-4 py-2 text-sm disabled:opacity-50"><Printer className="h-4 w-4" />طباعة السجل</button>
+          </div>
+          {loading ? <div className="grid place-items-center p-10"><Loader2 className="h-6 w-6 animate-spin" /></div> : years.length === 0 ? (
+            <div className="rounded-2xl border border-border bg-card p-6"><div className="mb-2 text-sm font-medium">سنة {ar(thisYear)}م</div><Status hours={0} /><p className="mt-3 text-xs text-muted-foreground">لا توجد برامج مسجلة بعد.</p></div>
+          ) : years.map(([y, e]) => (
+            <div key={y} className="overflow-hidden rounded-2xl border border-border bg-card">
+              <div className="flex flex-wrap items-center gap-3 border-b border-border bg-muted/40 p-4">
+                <div className="font-display text-lg">{ar(y)}م</div><Status hours={e.hours} />
+                <div className="h-2 w-full overflow-hidden rounded-full bg-muted sm:ms-auto sm:w-40"><div className={`h-full ${e.hours >= ANNUAL_TARGET ? "bg-primary" : "bg-destructive"}`} style={{ width: `${Math.min(100, (e.hours / ANNUAL_TARGET) * 100)}%` }} /></div>
+              </div>
+              <div className="divide-y divide-border">{e.items.map((p) => (
+                <div key={p.id} className="flex flex-wrap items-start gap-3 p-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-medium">{p.name}</div>
+                    <div className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
+                      {[p.program_type, p.mode, p.provider, p.date_from ? `${fmt(p.date_from)}${p.date_to ? ` – ${fmt(p.date_to)}` : ""}` : ""].filter(Boolean).map((x) => <span key={x} className="rounded-full bg-muted px-2 py-0.5">{x}</span>)}
+                    </div>
+                  </div>
+                  <div className="text-sm font-medium text-primary">{unitLabel(p)}{p.duration_unit === "days" && <span className="text-xs text-muted-foreground"> = {ar(hoursOf(p))} س</span>}</div>
+                  <button onClick={() => edit(p)} aria-label="تعديل" className="rounded p-1.5 hover:bg-muted"><Pencil className="h-4 w-4" /></button>
+                  <button onClick={() => del(p)} aria-label="حذف" className="rounded p-1.5 text-destructive hover:bg-muted"><Trash2 className="h-4 w-4" /></button>
+                </div>))}</div>
+            </div>
+          ))}
+        </>)}
+      </section>
+
+      {draft && (
+        <div className="fixed inset-0 z-50 grid place-items-end bg-black/40 sm:place-items-center" onClick={() => setDraft(null)}>
+          <div onClick={(e) => e.stopPropagation()} className="max-h-[92vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-t-2xl bg-card p-5 sm:rounded-2xl" dir="rtl">
+            <div className="flex items-center"><h2 className="font-display text-lg">{draft.id ? "تعديل برنامج" : "إضافة برنامج تدريبي"}</h2><button onClick={() => setDraft(null)} className="ms-auto rounded p-1 hover:bg-muted" aria-label="إغلاق"><X className="h-5 w-5" /></button></div>
+            <select value={tid} onChange={(e) => setTid(e.target.value)} className={inp}>{teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select>
+            <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="اسم البرنامج" className={inp} />
+            <input value={draft.provider} onChange={(e) => setDraft({ ...draft, provider: e.target.value })} placeholder="الجهة المنفذة" className={inp} />
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-xs text-muted-foreground">من (اختياري)<input type="date" value={draft.date_from} onChange={(e) => setDraft({ ...draft, date_from: e.target.value })} className={`${inp} mt-1`} /></label>
+              <label className="text-xs text-muted-foreground">إلى (اختياري)<input type="date" value={draft.date_to} onChange={(e) => setDraft({ ...draft, date_to: e.target.value })} className={`${inp} mt-1`} /></label>
+            </div>
+            {!draft.date_from && <label className="block text-xs text-muted-foreground">السنة الميلادية المحتسبة<input type="number" value={draft.year} onChange={(e) => setDraft({ ...draft, year: e.target.value })} className={`${inp} mt-1`} /></label>}
+            <div>
+              <div className="mb-1 text-xs text-muted-foreground">نوع البرنامج</div>
+              <div className="flex flex-wrap gap-2">{[...TYPES, "other"].map((t) => <button key={t} onClick={() => setDraft({ ...draft, typeSel: t })} className={`rounded-full border px-3 py-1.5 text-sm ${draft.typeSel === t ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{t === "other" ? "غير ذلك" : t}</button>)}</div>
+              {draft.typeSel === "other" && <input value={draft.typeOther} onChange={(e) => setDraft({ ...draft, typeOther: e.target.value })} placeholder="اكتب نوع البرنامج" className={`${inp} mt-2`} />}
+            </div>
+            <div>
+              <div className="mb-1 text-xs text-muted-foreground">طريقة البرنامج</div>
+              <div className="flex gap-2">{["حضوري", "عن بُعد"].map((m) => <button key={m} onClick={() => setDraft({ ...draft, mode: m })} className={`flex-1 rounded-lg border px-3 py-2 text-sm ${draft.mode === m ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{m}</button>)}</div>
+            </div>
+            <div className="grid grid-cols-[1fr_auto] gap-2">
+              <input type="number" min={0} step="0.5" value={draft.duration} onChange={(e) => setDraft({ ...draft, duration: e.target.value })} placeholder="مدة البرنامج" className={inp} />
+              <div className="flex rounded-lg border border-border p-0.5">{[["hours", "ساعات"], ["days", "أيام"]].map(([k, l]) => <button key={k} onClick={() => setDraft({ ...draft, duration_unit: k! })} className={`rounded-md px-3 text-sm ${draft.duration_unit === k ? "bg-primary text-primary-foreground" : ""}`}>{l}</button>)}</div>
+            </div>
+            {draft.duration_unit === "days" && <p className="text-[11px] text-muted-foreground">اليوم التدريبي يُحتسب {ar(HOURS_PER_DAY)} ساعات.</p>}
+            <button onClick={save} className="w-full rounded-lg bg-primary py-2.5 text-sm text-primary-foreground">حفظ</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
