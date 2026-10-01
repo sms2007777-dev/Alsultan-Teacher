@@ -51,7 +51,7 @@ const total = (r: Record<MKey, number>) => METRICS.reduce((s, m) => s + (r[m.key
 function AnalysisPage() {
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [cal, setCal] = useState<SchoolCalendar>(DEFAULT_CALENDAR);
-  const [mode, setMode] = useState<"week" | "month">("week");
+  const [mode, setMode] = useState<"week" | "month" | "compare">("week");
   const [week, setWeek] = useState(() => iso(sunday(new Date())));
   const [month, setMonth] = useState(() => iso(new Date()).slice(0, 7));
   const [scope, setScope] = useState("all");
@@ -75,6 +75,7 @@ function AnalysisPage() {
 
   const range = useMemo(() => {
     if (mode === "week") return { from: week, to: week };
+    if (mode === "compare") return { from: "2000-01-01", to: "2999-12-31" };
     const first = parseISO(`${month}-01`);
     const last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
     return { from: iso(sunday(first)), to: iso(last) };
@@ -123,9 +124,10 @@ function AnalysisPage() {
     return { week: w, ...acc };
   });
 
+  const delta = (d: number | null) => d == null ? "—" : <span style={{ color: d > 0 ? "#15803d" : d < 0 ? "#b91c1c" : undefined, fontWeight: 700 }}>{d > 0 ? "▲ " : d < 0 ? "▼ " : ""}{ar(Math.abs(d))}</span>;
   const wInfo = weekInfo(cal, week);
   const weekLabel = (w: string) => { const i = weekInfo(cal, w); return i?.number ? `الأسبوع ${weekOrdinal(i.number)}` : gDate(w); };
-  const periodLabel = mode === "week" ? `${wInfo?.number ? `الأسبوع ${weekOrdinal(wInfo.number)} · ` : ""}${gDate(week)} – ${gDate(addDays(week, 4))}` : `شهر ${monthName(month)}`;
+  const periodLabel = mode === "week" ? `${wInfo?.number ? `الأسبوع ${weekOrdinal(wInfo.number)} · ` : ""}${gDate(week)} – ${gDate(addDays(week, 4))}` : mode === "compare" ? `مقارنة بين جميع الأسابيع المرفوعة (${ar(weeksInRange.length)} أسبوعًا)` : `شهر ${monthName(month)}`;
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
@@ -211,8 +213,8 @@ function AnalysisPage() {
         {/* الفترة والنطاق */}
         <section className="no-print ds-card mb-5 flex flex-wrap items-center gap-3 p-4">
           <div className="flex rounded-lg border border-border p-1">
-            {(["week", "month"] as const).map((m) => (
-              <button key={m} onClick={() => setMode(m)} className={`rounded-md px-3 py-1.5 text-sm transition ${mode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-primary"}`}>{m === "week" ? "أسبوعي" : "شهري"}</button>
+            {(["week", "month", "compare"] as const).map((m) => (
+              <button key={m} onClick={() => setMode(m)} className={`rounded-md px-3 py-1.5 text-sm transition ${mode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-primary"}`}>{m === "week" ? "أسبوعي" : m === "month" ? "شهري" : "مقارنة الأسابيع"}</button>
             ))}
           </div>
           {mode === "week" ? (
@@ -221,6 +223,8 @@ function AnalysisPage() {
               <span className="min-w-44 text-center text-sm font-medium">{periodLabel}</span>
               <button className={btn} onClick={() => setWeek(addDays(week, 7))} aria-label="الأسبوع التالي"><ChevronLeft className="h-4 w-4" /></button>
             </div>
+          ) : mode === "compare" ? (
+            <span className="text-sm font-medium">{periodLabel}</span>
           ) : (
             <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="rounded-lg border border-border bg-background px-3 py-2 text-sm" />
           )}
@@ -341,12 +345,25 @@ function AnalysisPage() {
               <div className="overflow-x-auto">
                 {selected ? (
                   <table className="w-full min-w-[560px] text-sm">
-                    <thead><tr className="bg-muted/50"><th className="p-2">الأسبوع</th>{METRICS.map((m) => <th key={m.key} className="p-2">{m.label}</th>)}<th className="p-2">المجموع</th></tr></thead>
+                    <thead><tr className="bg-muted/50"><th className="p-2">الأسبوع</th>{METRICS.map((m) => <th key={m.key} className="p-2">{m.label}</th>)}<th className="p-2">المجموع</th><th className="p-2">التغير عن الأسبوع السابق</th></tr></thead>
                     <tbody>
-                      {perWeek(selected.key).map((w) => (
-                        <tr key={w.week} className="border-t border-border text-center"><td className="p-2">{weekLabel(w.week)}</td>{METRICS.map((m) => <td key={m.key} className="p-2">{ar(w[m.key])}</td>)}<td className="p-2 font-bold">{ar(total(w))}</td></tr>
+                      {perWeek(selected.key).map((w, i, arr) => (
+                        <tr key={w.week} className="border-t border-border text-center"><td className="p-2">{weekLabel(w.week)}</td>{METRICS.map((m) => <td key={m.key} className="p-2">{ar(w[m.key])}</td>)}<td className="p-2 font-bold">{ar(total(w))}</td><td className="p-2">{delta(i ? total(w) - total(arr[i - 1]!) : null)}</td></tr>
                       ))}
-                      <tr className="border-t-2 border-border bg-muted/40 text-center font-bold"><td className="p-2">الإجمالي</td>{METRICS.map((m) => <td key={m.key} className="p-2">{ar(selected[m.key])}</td>)}<td className="p-2">{ar(total(selected))}</td></tr>
+                      <tr className="border-t-2 border-border bg-muted/40 text-center font-bold"><td className="p-2">الإجمالي</td>{METRICS.map((m) => <td key={m.key} className="p-2">{ar(selected[m.key])}</td>)}<td className="p-2">{ar(total(selected))}</td><td className="p-2">المتوسط: {ar(Math.round(total(selected) / Math.max(1, weeksInRange.length)))}</td></tr>
+                    </tbody>
+                  </table>
+                ) : mode === "compare" ? (
+                  <table className="w-full text-sm" style={{ minWidth: 300 + weeksInRange.length * 70 }}>
+                    <thead><tr className="bg-muted/50"><th className="w-8 p-2">م</th><th className="p-2 text-start">المعلم</th>{weeksInRange.map((w) => <th key={w} className="p-2 text-xs">{weekLabel(w)}</th>)}<th className="p-2">المجموع</th><th className="p-2">المتوسط</th><th className="p-2">آخر تغير</th></tr></thead>
+                    <tbody>
+                      {shown.map((x, i) => {
+                        const pw = perWeek(x.key).map(total);
+                        const n = pw.length;
+                        return (
+                          <tr key={x.key} className="border-t border-border text-center"><td className="p-2">{ar(i + 1)}</td><td className="p-2 text-start">{x.name}</td>{pw.map((v, j) => <td key={j} className="p-2">{ar(v)}</td>)}<td className="p-2 font-bold">{ar(total(x))}</td><td className="p-2">{ar(Math.round(total(x) / Math.max(1, n)))}</td><td className="p-2">{delta(n > 1 ? pw[n - 1]! - pw[n - 2]! : null)}</td></tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 ) : (
