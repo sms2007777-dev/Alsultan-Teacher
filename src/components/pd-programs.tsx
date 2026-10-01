@@ -23,7 +23,7 @@ const inp = "w-full rounded-lg border border-border bg-background px-3 py-2 text
 const thisYear = new Date().getFullYear();
 /** السنة بأرقام عربية بلا فاصلة الآلاف — ar() تضيف «٬» فتظهر السنة مشوّهة. */
 const yr = (n: number) => arDigits(String(n));
-const empty = (): Draft => ({ name: "", providerSel: PROVIDERS[0], providerOther: "", date_from: "", date_to: "", typeSel: "دورة", typeOther: "", mode: "حضوري", duration: "", duration_unit: "hours", year: String(thisYear) });
+const empty = (): Draft => ({ name: "", providerSel: PROVIDERS[0] ?? "", providerOther: "", date_from: "", date_to: "", typeSel: "دورة", typeOther: "", mode: "حضوري", duration: "", duration_unit: "hours", year: String(thisYear) });
 
 const fmt = (v: string | null) => (v ? new Date(v + "T12:00:00").toLocaleDateString("ar-EG", { day: "numeric", month: "numeric", year: "numeric" }) : "—");
 const unitLabel = (p: Prog) => `${ar(Number(p.duration))} ${p.duration_unit === "days" ? "يوم" : "ساعة"}`;
