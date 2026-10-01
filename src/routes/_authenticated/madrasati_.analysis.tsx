@@ -361,7 +361,7 @@ function AnalysisPage() {
                   </table>
                 )}
               </div>
-              <div className="mt-8 hidden justify-between text-xs print-only" style={{ display: undefined }}>
+              <div className="mt-8 hidden justify-between text-xs print-only">
                 <span>وكيل الشؤون التعليمية: ....................</span>
                 <span>مدير المدرسة: ....................</span>
               </div>
