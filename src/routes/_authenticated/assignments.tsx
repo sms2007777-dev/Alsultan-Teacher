@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_authenticated/assignments")({
   component: AssignmentsPage,
 });
 
-const CATEGORIES = ["مدير المدرسة", "معلم", "وكيل", "موجه طلابي", "رائد النشاط", "أمين مصادر التعلم", "محضر المختبر", "مساعد إداري", "سكرتير", "مستخدم", "حارس المدرسة"] as const;
+const CATEGORIES = ["مدير المدرسة", "معلم", "معلم الموهوبين", "وكيل", "موجه طلابي", "رائد النشاط", "أمين مصادر التعلم", "محضر المختبر", "مساعد إداري", "سكرتير", "مستخدم", "حارس المدرسة"] as const;
 
 const COMMITTEES = [
   { code: "admin", name: "اللجنة الإدارية", icon: Gavel, brief: "تنظيم العمل المدرسي واتخاذ القرارات الإدارية", tasks: ["إقرار الخطة التشغيلية للمدرسة ومتابعة تنفيذها", "اعتماد التشكيلات والتكليفات المدرسية", "دراسة احتياجات المدرسة البشرية والمادية", "متابعة تطبيق الأنظمة والتعليمات", "تقويم أداء اللجان والفرق المدرسية"] },
@@ -172,7 +172,7 @@ function Modal({ title, onClose, children, wide }: { title: string; onClose: () 
 }
 
 /* ---------------- تكليف معلم (إدخال متتابع) ---------------- */
-function TeacherBatch({ names, startNo, onClose, onPrint }: { names: { name: string; hint: string }[]; startNo: number; onClose: () => void; onPrint: (a: Assignment) => void }) {
+function TeacherBatch({ category, names, startNo, onClose, onPrint }: { category: string; names: { name: string; hint: string }[]; startNo: number; onClose: () => void; onPrint: (a: Assignment) => void }) {
   const teachers = names.filter((n) => n.hint.includes("معلم"));
   const [info, setInfo] = useState({ task: "", decision_date: today(), start_date: today(), end_date: "" });
   const [person, setPerson] = useState("");
@@ -184,7 +184,7 @@ function TeacherBatch({ names, startNo, onClose, onPrint }: { names: { name: str
     if (!info.task.trim()) return setMsg("اكتب مهمة التكليف أولًا");
     if (!person) return setMsg("اختر المعلم");
     setBusy(true); setMsg("");
-    const base = { person_name: person, category: "معلم", task: info.task.trim(), start_date: info.start_date || null, end_date: info.end_date || null };
+    const base = { person_name: person, category, task: info.task.trim(), start_date: info.start_date || null, end_date: info.end_date || null };
     const payload = { ...base, decision_no: String(startNo + saved.length), decision_date: info.decision_date, body: decisionText(base) };
     const { data, error } = await supabase.from("assignments").insert(payload).select().single();
     setBusy(false);
@@ -192,9 +192,9 @@ function TeacherBatch({ names, startNo, onClose, onPrint }: { names: { name: str
     setSaved([data as Assignment, ...saved]); setPerson("");
   }
   return (
-    <Modal title="تكليف معلم" onClose={onClose} wide>
+    <Modal title={`تكليف ${category}`} onClose={onClose} wide>
       <div className="space-y-3 rounded-xl border border-gold/40 bg-gold/5 p-4">
-        <div className="text-xs font-medium text-muted-foreground">معلومات التكليف (ثابتة لجميع المعلمين)</div>
+        <div className="text-xs font-medium text-muted-foreground">معلومات التكليف (ثابتة لجميع المكلَّفين)</div>
         <input value={info.task} onChange={(e) => setInfo({ ...info, task: e.target.value })} placeholder="مهمة التكليف، مثل: مراقبة الاختبارات" className={inputCls} />
         <div className="grid gap-2 sm:grid-cols-3">
           <label className="text-xs">تاريخ القرار<input type="date" value={info.decision_date} onChange={(e) => setInfo({ ...info, decision_date: e.target.value })} className={inputCls} /></label>
@@ -248,7 +248,7 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
   const [otherCat, setOtherCat] = useState(false);
   const [manualPerson, setManualPerson] = useState(false);
   const sortedNames = useMemo(() => [...names].sort((a, b) => a.name.localeCompare(b.name, "ar-SA", { sensitivity: "base" })), [names]);
-  const [batch, setBatch] = useState(false);
+  const [batch, setBatch] = useState<string | null>(null);
 
   function openNew(category = "") {
     setMsg(""); setStep(1); setCustom(false); setManualPerson(false); setOtherCat(!!category && !allCats.includes(category));
@@ -304,10 +304,11 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative w-full sm:w-72"><Search className="absolute right-3 top-3.5 h-4 w-4 text-muted-foreground" /><input placeholder="ابحث بالاسم أو المهمة أو رقم القرار" value={q} onChange={(e) => setQ(e.target.value)} className={`${inputCls} pr-9`} /></div>
         {cat && <button onClick={() => setCat("")} className="text-xs text-primary">عرض كل الفئات ×</button>}
-        <button onClick={() => setBatch(true)} className="mr-auto inline-flex h-11 items-center gap-2 rounded-lg border border-gold bg-gold/15 px-5 text-sm font-medium transition hover:-translate-y-0.5"><BookOpen className="h-4 w-4" />تكليف معلم</button>
+        <button onClick={() => setBatch("معلم")} className="mr-auto inline-flex h-11 items-center gap-2 rounded-lg border border-gold bg-gold/15 px-5 text-sm font-medium transition hover:-translate-y-0.5"><BookOpen className="h-4 w-4" />تكليف معلم</button>
+        <button onClick={() => setBatch("معلم الموهوبين")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold bg-gold/15 px-5 text-sm font-medium transition hover:-translate-y-0.5"><Sparkles className="h-4 w-4" />تكليف معلم الموهوبين</button>
         <button onClick={() => openNew(cat)} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground shadow transition hover:-translate-y-0.5"><Plus className="h-4 w-4" />قرار تكليف جديد</button>
       </div>
-      {batch && <TeacherBatch names={sortedNames} startNo={rows.length + 1} onClose={() => { setBatch(false); load(); }} onPrint={printDoc} />}
+      {batch && <TeacherBatch key={batch} category={batch} names={sortedNames} startNo={rows.length + 1} onClose={() => { setBatch(null); load(); }} onPrint={printDoc} />}
 
       <button onClick={() => openNew(cat)} aria-label="إضافة قرار تكليف" className="fixed bottom-6 left-6 z-40 inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl ring-4 ring-primary/15 transition hover:scale-110 active:scale-95">
         <Plus className="h-6 w-6" />
