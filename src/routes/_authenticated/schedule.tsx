@@ -7,7 +7,7 @@ import { IconSchedule } from "@/components/sultan-icons";
 import moeLogo from "@/assets/moe-official-logo.png";
 import { extractSchedule, type ExtractedSlot } from "@/lib/schedule-import.functions";
 import { syncClassPeriods } from "@/lib/class-sync";
-import { classLabel, DAYS, PERIODS, ar, matchTeacher, pdfToImages, schoolDay, sectionIndex, shortGrade, toneFor } from "@/lib/schedule-utils";
+import { classLabel, DAYS, PERIODS, ar, compareClasses, matchTeacher, pdfToImages, schoolDay, toneFor } from "@/lib/schedule-utils";
 
 export const Route = createFileRoute("/_authenticated/schedule")({
   head: () => ({
@@ -134,7 +134,7 @@ function WorkloadTab({ teachers, slots }: { teachers: Teacher[]; slots: Slot[] }
       });
       const groups = [...subj.entries()].map(([subject, m]) => {
         const classes = [...m.entries()].map(([label, v]) => ({ label, n: v.n, g: v.grade, s: v.section }))
-          .sort((a, b) => coll.compare(shortGrade(a.g).replace(/^ال/, ""), shortGrade(b.g).replace(/^ال/, "")) || sectionIndex(a.s) - sectionIndex(b.s));
+          .sort((a, b) => compareClasses({ grade: a.g, section: a.s }, { grade: b.g, section: b.s }));
         return { subject, classes, total: classes.reduce((x, c) => x + c.n, 0) };
       }).sort((a, b) => b.total - a.total);
       const classSet = new Set(groups.flatMap((g) => g.classes.map((c) => c.label)));
