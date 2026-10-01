@@ -9,7 +9,7 @@ type Shift = { active_season: string; summer_from: string | null; winter_from: s
 
 const ar = (n: number) => n.toLocaleString("ar-SA");
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const mins = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + (m || 0); };
+const mins = (t: string) => { const [h, m] = t.split(":").map(Number); return (h || 0) * 60 + (m || 0); };
 const ORD = ["", "الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة", "السابعة", "الثامنة"];
 const seasonFor = (s: Shift, d: string) => {
   if (!s.summer_from || !s.winter_from) return s.active_season;
