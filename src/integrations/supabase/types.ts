@@ -741,18 +741,24 @@ export type Database = {
         Row: {
           absence_date: string
           created_at: string
+          excuse_note: string
+          excused: boolean
           id: string
           teacher_id: string
         }
         Insert: {
           absence_date: string
           created_at?: string
+          excuse_note?: string
+          excused?: boolean
           id?: string
           teacher_id: string
         }
         Update: {
           absence_date?: string
           created_at?: string
+          excuse_note?: string
+          excused?: boolean
           id?: string
           teacher_id?: string
         }
@@ -949,18 +955,24 @@ export type Database = {
         Row: {
           absence_date: string
           created_at: string
+          excuse_note: string
+          excused: boolean
           id: string
           teacher_id: string
         }
         Insert: {
           absence_date: string
           created_at?: string
+          excuse_note?: string
+          excused?: boolean
           id?: string
           teacher_id: string
         }
         Update: {
           absence_date?: string
           created_at?: string
+          excuse_note?: string
+          excused?: boolean
           id?: string
           teacher_id?: string
         }

@@ -274,6 +274,13 @@
       "when": 1790835064385,
       "tag": "0038_add_job_description_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1790835439338,
+      "tag": "0039_add_absence_excuse",
+      "breakpoints": true
     }
   ]
 }

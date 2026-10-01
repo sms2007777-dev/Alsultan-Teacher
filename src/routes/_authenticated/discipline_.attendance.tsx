@@ -79,14 +79,16 @@ function AttendanceGate() {
 function MyAttendance() {
   const [me, setMe] = useState<Teacher | null | undefined>(undefined);
   const [absences, setAbsences] = useState<string[]>([]);
+  const [absExcused, setAbsExcused] = useState<Set<string>>(new Set());
   const [lates, setLates] = useState<Late[]>([]);
 
   async function load(id: string) {
     const [a, l] = await Promise.all([
-      supabase.from("teacher_absences").select("absence_date").eq("teacher_id", id).gte("absence_date", yStart(CUR_YEAR)).lte("absence_date", yEnd(CUR_YEAR)).order("absence_date", { ascending: false }),
+      supabase.from("teacher_absences").select("absence_date, excused").eq("teacher_id", id).gte("absence_date", yStart(CUR_YEAR)).lte("absence_date", yEnd(CUR_YEAR)).order("absence_date", { ascending: false }),
       supabase.from("teacher_lateness").select("*").eq("teacher_id", id).gte("late_date", yStart(CUR_YEAR)).lte("late_date", yEnd(CUR_YEAR)).order("late_date", { ascending: false }),
     ]);
     setAbsences((a.data ?? []).map((r) => r.absence_date));
+    setAbsExcused(new Set((a.data ?? []).filter((r) => r.excused).map((r) => r.absence_date)));
     setLates((l.data ?? []) as Late[]);
   }
   useEffect(() => {
@@ -129,7 +131,7 @@ function MyAttendance() {
                 <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>{["التاريخ", "النوع", "الدقائق", "العذر"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 text-right font-medium">{h}</th>)}</tr></thead>
                 <tbody>
                   {absences.length + lates.length === 0 && <tr><td colSpan={4} className="p-6 text-center text-muted-foreground">لا توجد سجلات</td></tr>}
-                  {absences.map((d) => <tr key={"a" + d} className="border-t border-border"><td className="px-3 py-3 text-xs">{d}<Hj d={d} /></td><td className="px-3 py-3 text-destructive">غياب</td><td className="px-3 py-3">—</td><td className="px-3 py-3">—</td></tr>)}
+                  {absences.map((d) => <tr key={"a" + d} className="border-t border-border"><td className="px-3 py-3 text-xs">{d}<Hj d={d} /></td><td className="px-3 py-3 text-destructive">غياب</td><td className="px-3 py-3">—</td><td className="px-3 py-3 text-xs">{absExcused.has(d) ? "بعذر" : "بدون عذر"}</td></tr>)}
                   {lates.map((r) => <tr key={r.id} className="border-t border-border"><td className="px-3 py-3 text-xs">{r.late_date}<Hj d={r.late_date} /></td><td className="whitespace-nowrap px-3 py-3">{KINDS[r.kind].label}</td><td className="px-3 py-3">{ar(r.minutes)}</td><td className="px-3 py-3 text-xs">{r.excused ? "بعذر" : "بدون عذر"}</td></tr>)}
                 </tbody>
               </table>
@@ -181,17 +183,31 @@ function Absence({ teachers }: { teachers: Teacher[] }) {
   const [msg, setMsg] = useState("");
   const [ok, setOk] = useState("");
   const [saving, setSaving] = useState(false);
+  const [excusedIds, setExcusedIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     setMsg(""); setOk("");
     Promise.all([
-      supabase.from("teacher_absences").select("teacher_id").eq("absence_date", date),
-      supabase.from("staff_absences").select("teacher_id").eq("absence_date", date),
+      supabase.from("teacher_absences").select("teacher_id, excused").eq("absence_date", date),
+      supabase.from("staff_absences").select("teacher_id, excused").eq("absence_date", date),
     ]).then(([a, b]) => {
-        const ids = new Set([...(a.data ?? []), ...(b.data ?? [])].map((r) => r.teacher_id));
+        const rows = [...(a.data ?? []), ...(b.data ?? [])];
+        const ids = new Set(rows.map((r) => r.teacher_id));
         setSaved(ids); setAbsent(new Set(ids));
+        setExcusedIds(new Set(rows.filter((r) => r.excused).map((r) => r.teacher_id)));
       });
   }, [date]);
+
+  async function toggleExcuse(id: string) {
+    const isStaff = !!teachers.find((t) => t.id === id)?.staff;
+    const to = !excusedIds.has(id);
+    const note = to ? (prompt("سبب العذر (اختياري)", "") ?? null) : "";
+    if (note === null) return;
+    const { error } = await supabase.from(isStaff ? "staff_absences" : "teacher_absences").update({ excused: to, excuse_note: note }).eq("absence_date", date).eq("teacher_id", id);
+    if (error) return setMsg("تعذّر تحديث العذر");
+    setMsg("");
+    const next = new Set(excusedIds); if (to) next.add(id); else next.delete(id); setExcusedIds(next);
+  }
 
   function toggle(id: string) {
     setMsg(""); setOk("");
@@ -219,6 +235,7 @@ function Absence({ teachers }: { teachers: Teacher[] }) {
       }
     }
     setSaved(new Set(absent)); setSaving(false);
+    setExcusedIds((prev) => new Set([...prev].filter((id) => absent.has(id))));
     setOk(`تم حفظ الغياب بنجاح (${ar(absent.size)} غائب، ${ar(teachers.length - absent.size)} حاضر)`);
   }
 
@@ -245,7 +262,10 @@ function Absence({ teachers }: { teachers: Teacher[] }) {
               <input type="checkbox" checked={a} onChange={() => toggle(t.id)} className="h-5 w-5 accent-[var(--destructive)]" />
               <span className="w-6 text-xs text-gold">{ar(i + 1)}</span>
               <span className="flex-1 text-sm font-medium">{t.full_name}<span className="mr-2 text-xs font-normal text-muted-foreground">{t.specialization}</span>{t.staff && <span className="mr-1 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] text-gold">إداري</span>}</span>
-              <span className={`rounded-full px-3 py-1 text-xs ${a ? "bg-destructive text-destructive-foreground" : "bg-primary/10 text-primary"}`}>{a ? "غائب" : "حاضر"}</span>
+              {a && saved.has(t.id) && (
+                <button type="button" onClick={(e) => { e.preventDefault(); toggleExcuse(t.id); }} title="تعديل يدوي: تحويل بين بعذر وبدون عذر" className={`rounded-full border px-3 py-1 text-xs transition ${excusedIds.has(t.id) ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:border-primary hover:text-primary"}`}>{excusedIds.has(t.id) ? "بعذر ✓ (إلغاء)" : "بدون عذر ← تحويل إلى عذر"}</button>
+              )}
+              <span className={`rounded-full px-3 py-1 text-xs ${a ? (excusedIds.has(t.id) ? "bg-primary text-primary-foreground" : "bg-destructive text-destructive-foreground") : "bg-primary/10 text-primary"}`}>{a ? (excusedIds.has(t.id) ? "غائب بعذر" : "غائب") : "حاضر"}</span>
             </label>
           );
         })}
@@ -355,6 +375,15 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
     if (error) return setMsg("تعذّر الحفظ");
     setForm(null); setMsg(""); load();
   }
+  async function toggleExcuse(r: Late) {
+    const to = !r.excused;
+    const note = to ? (prompt("سبب العذر (اختياري)", r.note ?? "") ?? null) : r.note;
+    if (note === null) return;
+    const tbl = teachers.find((t) => t.id === r.teacher_id)?.staff ? "staff_lateness" : "teacher_lateness";
+    const { error } = await supabase.from(tbl).update({ excused: to, note }).eq("id", r.id);
+    if (error) return alert("تعذّر تحديث العذر");
+    load();
+  }
   async function remove(id: string) {
     if (!confirm("حذف هذا السجل؟")) return;
     const tbl = teachers.find((t) => t.id === rows.find((r) => r.id === id)?.teacher_id)?.staff ? "staff_lateness" : "teacher_lateness";
@@ -412,9 +441,9 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
         <h2 className="mb-1 font-display text-lg">السجلات</h2>
         <p className="mb-3 text-[11px] text-muted-foreground sm:hidden">اسحب الجدول جانبيًا لعرض باقي الأعمدة</p>
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
-          <table className="w-full min-w-[640px] text-sm">
+          <table className="w-full min-w-[720px] text-sm">
             <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>
-              {["التاريخ", "المعلم", "النوع", "الدقائق", "العذر", ""].map((h, i) => <th key={i} className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">{h}</th>)}
+              {["التاريخ", "المعلم", "النوع", "الدقائق", "العذر", "تعديل يدوي", ""].map((h, i) => <th key={i} className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">{h}</th>)}
             </tr></thead>
             <tbody>
               {rows.map((r) => (
@@ -424,6 +453,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
                   <td className="whitespace-nowrap px-3 py-3 sm:px-4">{KINDS[r.kind].label}{KINDS[r.kind].group === "هدر" && <span className="mr-1 text-[10px] text-gold">هدر</span>}</td>
                   <td className="px-3 py-3 sm:px-4">{ar(r.minutes)}{r.event_time && <div className="whitespace-nowrap text-[11px] text-muted-foreground">{r.kind === "morning" ? "حضر" : "خرج"} {fmtTime(r.event_time)}{r.shift_time && ` · الدوام ${fmtTime(r.shift_time)}`}</div>}</td>
                   <td className="px-3 py-3 sm:px-4">{r.excused ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">بعذر</span> : <span className="text-xs text-muted-foreground">بدون عذر</span>}{r.note && <div className="text-[11px] text-muted-foreground">{r.note}</div>}</td>
+                  <td className="px-3 py-3 sm:px-4"><button onClick={() => toggleExcuse(r)} title="تعديل يدوي" className="whitespace-nowrap rounded-md border border-border px-2 py-1 text-xs transition hover:border-primary hover:text-primary">{r.excused ? "إلغاء العذر" : "تحويل إلى عذر"}</button></td>
                   <td className="px-3 py-3 sm:px-4"><button onClick={() => remove(r.id)} aria-label="حذف" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button></td>
                 </tr>
               ))}
@@ -560,6 +590,7 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
   const [to, setTo] = useState("");
   const [q, setQ] = useState("");
   const [absences, setAbsences] = useState<string[]>([]);
+  const [absEx, setAbsEx] = useState<Set<string>>(new Set());
   const [lates, setLates] = useState<Late[]>([]);
   const [allAbs, setAllAbs] = useState<{ teacher_id: string; absence_date: string }[]>([]);
   const [allLate, setAllLate] = useState<Late[]>([]);
@@ -577,10 +608,10 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
         Promise.all([mk("teacher_absences"), mk("staff_absences")]).then(([a, b]) => { if (live) { setAllAbs([...(a.data ?? []), ...(b.data ?? [])].sort((x, y) => y.absence_date.localeCompare(x.absence_date))); setLoading(false); } });
       } else {
         setAllAbs([]); setAllLate([]);
-        let qs = supabase.from(teachers.find((t) => t.id === teacherId)?.staff ? "staff_absences" : "teacher_absences").select("absence_date").eq("teacher_id", teacherId).order("absence_date", { ascending: false });
+        let qs = supabase.from(teachers.find((t) => t.id === teacherId)?.staff ? "staff_absences" : "teacher_absences").select("absence_date, excused").eq("teacher_id", teacherId).order("absence_date", { ascending: false });
         qs = qs.gte("absence_date", from > ys ? from : ys);
         qs = qs.lte("absence_date", to && to < ye ? to : ye);
-        qs.then(({ data }) => { if (live) { setAbsences((data ?? []).map((r) => r.absence_date)); setLoading(false); } });
+        qs.then(({ data }) => { if (live) { setAbsences((data ?? []).map((r) => r.absence_date)); setAbsEx(new Set((data ?? []).filter((r) => r.excused).map((r) => r.absence_date))); setLoading(false); } });
       }
     } else {
       if (isAll) {
@@ -723,7 +754,9 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="font-display text-lg">غيابات {teacher?.full_name}</h2>
-            <span className="rounded-full bg-destructive/10 px-3 py-1.5 text-xs text-destructive">إجمالي أيام الغياب: {ar(absences.length)}</span>
+            <span className="rounded-full bg-destructive/10 px-3 py-1.5 text-xs text-destructive">بدون عذر: {ar(absences.length - absEx.size)}</span>
+            <span className="rounded-full bg-primary/10 px-3 py-1.5 text-xs text-primary">بعذر: {ar(absEx.size)}</span>
+            <span className="rounded-full bg-muted px-3 py-1.5 text-xs text-muted-foreground">إجمالي أيام الغياب: {ar(absences.length)}</span>
           </div>
           <div className="overflow-hidden rounded-xl border border-border bg-card">
             {loading && <p className="p-6 text-center text-sm text-muted-foreground">جارٍ التحميل…</p>}
@@ -733,7 +766,15 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
                 <span className="w-6 text-xs text-gold">{ar(i + 1)}</span>
                 <span className="w-20 text-sm font-medium">{weekday(d)}</span>
                 <span className="flex-1 text-sm">{d}<Hj d={d} /></span>
-                <span className="rounded-full bg-destructive px-3 py-1 text-xs text-destructive-foreground">غائب</span>
+                <button onClick={async () => {
+                  const to = !absEx.has(d);
+                  const note = to ? (prompt("سبب العذر (اختياري)", "") ?? null) : "";
+                  if (note === null) return;
+                  const { error } = await supabase.from(teacher?.staff ? "staff_absences" : "teacher_absences").update({ excused: to, excuse_note: note }).eq("teacher_id", teacherId).eq("absence_date", d);
+                  if (error) return alert("تعذّر تحديث العذر");
+                  const n = new Set(absEx); if (to) n.add(d); else n.delete(d); setAbsEx(n);
+                }} title="تعديل يدوي" className="whitespace-nowrap rounded-md border border-border px-2 py-1 text-xs transition hover:border-primary hover:text-primary">{absEx.has(d) ? "إلغاء العذر" : "تحويل إلى عذر"}</button>
+                <span className={`rounded-full px-3 py-1 text-xs ${absEx.has(d) ? "bg-primary text-primary-foreground" : "bg-destructive text-destructive-foreground"}`}>{absEx.has(d) ? "غائب بعذر" : "غائب"}</span>
               </div>
             ))}
           </div>
