@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Loader2, Pencil, Plus, Printer, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -88,9 +89,9 @@ export function PdPrograms() {
     );
   };
 
-  if (printing && teacher) return (
-    <div className="pdp-print fixed inset-0 z-[100] overflow-auto bg-white p-6 text-black" dir="rtl">
-      <style>{`@media print{@page{size:A4 portrait;margin:12mm}body>*:not(.pdp-host){} .no-print{display:none!important} .pdp-print{position:static!important}} .pdp-print table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed;margin-top:6px}.pdp-print th,.pdp-print td{border:1px solid #333;padding:5px;overflow-wrap:break-word;text-align:center}.pdp-print th{background:#e8eef8}`}</style>
+  if (printing && teacher) return createPortal(
+    <div className="pdp-host pdp-print fixed inset-0 z-[100] overflow-auto bg-white p-6 text-black" dir="rtl">
+      <style>{`@media print{@page{size:A4 portrait;margin:12mm}body>*:not(.pdp-host){display:none!important} .no-print{display:none!important} .pdp-print{position:static!important}} .pdp-print table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed;margin-top:6px}.pdp-print th,.pdp-print td{border:1px solid #333;padding:5px;overflow-wrap:break-word;text-align:center}.pdp-print th{background:#e8eef8}`}</style>
       <div className="no-print mb-4 flex gap-2"><button onClick={() => setPrinting(false)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={() => window.print()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button></div>
       <PrintHeader title="سجل التطوير المهني المستمر" />
       <p className="mt-2 text-sm"><b>اسم المعلم:</b> {teacher.full_name} &nbsp;·&nbsp; <b>إجمالي الساعات:</b> {ar(+total.toFixed(1))} ساعة</p>
@@ -102,7 +103,7 @@ export function PdPrograms() {
         </div>
       ))}
       <div className="mt-12 flex justify-between text-sm"><div className="text-center">المعلم<br /><br />التوقيع: ................</div><div className="text-center">مدير المدرسة<br /><br />الاسم: ................ التوقيع: ................</div></div>
-    </div>
+    </div>, document.body
   );
 
   return (
