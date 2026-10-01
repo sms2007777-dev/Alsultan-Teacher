@@ -4,6 +4,10 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* يمنع تكبير النص تلقائيًا على iPhone (font boosting) فيتداخل النص مع الأزرار */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+
 /*
  * Design system definition.
  *
