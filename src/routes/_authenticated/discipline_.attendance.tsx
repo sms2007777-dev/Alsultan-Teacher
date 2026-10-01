@@ -145,7 +145,7 @@ function MyAttendance() {
 }
 
 function AttendancePage() {
-  const [tab, setTab] = useState<"absence" | "late" | "reports" | "insights" | "fairness" | "staffSubs" | "subsReport" | "subsNotifs" | "archive">("absence");
+  const [tab, setTab] = useState<"absence" | "followup" | "late" | "reports" | "insights" | "fairness" | "staffSubs" | "subsReport" | "subsNotifs" | "archive">("absence");
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [people, setPeople] = useState<Teacher[]>([]);
   useEffect(() => {
@@ -166,11 +166,11 @@ function AttendancePage() {
       <main className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8">
         <h1 className="ds-rise font-display text-3xl sm:text-4xl">سجل الدوام</h1>
         <div className="mt-6 flex w-fit max-w-full overflow-x-auto rounded-xl border border-border bg-card p-1">
-          {([["absence", "الغياب"], ["late", "التأخر"], ["reports", "التقارير"], ["fairness", "ميزان العدالة"], ["staffSubs", "سند غير المعلمين"], ["subsReport", "تقرير السند"], ["subsNotifs", "إشعارات الانتظار"], ["insights", "التحليل الذكي"], ["archive", "الأرشيف"]] as const).map(([k, l]) => (
+          {([["absence", "الغياب"], ["followup", "متابعة الغياب"], ["late", "التأخر"], ["reports", "التقارير"], ["fairness", "ميزان العدالة"], ["staffSubs", "سند غير المعلمين"], ["subsReport", "تقرير السند"], ["subsNotifs", "إشعارات الانتظار"], ["insights", "التحليل الذكي"], ["archive", "الأرشيف"]] as const).map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition sm:px-6 ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>
           ))}
         </div>
-        <div className="mt-6">{tab === "absence" ? <Absence teachers={people} /> : tab === "late" ? <Lateness teachers={people} /> : tab === "reports" ? <Reports teachers={people} /> : tab === "fairness" ? <FairnessReport /> : tab === "staffSubs" ? <StaffSubsLog /> : tab === "subsReport" ? <SubsReport /> : tab === "subsNotifs" ? <SubsNotifs /> : tab === "archive" ? <Archive teachers={people} /> : <Insights goToLate={() => setTab("late")} />}</div>
+        <div className="mt-6">{tab === "absence" ? <Absence teachers={people} /> : tab === "followup" ? <AbsenceFollowup teachers={people} /> : tab === "late" ? <Lateness teachers={people} /> : tab === "reports" ? <Reports teachers={people} /> : tab === "fairness" ? <FairnessReport /> : tab === "staffSubs" ? <StaffSubsLog /> : tab === "subsReport" ? <SubsReport /> : tab === "subsNotifs" ? <SubsNotifs /> : tab === "archive" ? <Archive teachers={people} /> : <Insights goToLate={() => setTab("late")} />}</div>
       </main>
     </div>
   );
@@ -1347,5 +1347,58 @@ function SubsNotifs() {
         </article>
       ))}
     </section>
+  );
+}
+
+type FRow = { tbl: "teacher_absences" | "staff_absences"; id: string; teacher_id: string; absence_date: string; excused: boolean; accountability_done: boolean; leave_uploaded: boolean };
+function AbsenceFollowup({ teachers }: { teachers: Teacher[] }) {
+  const [rows, setRows] = useState<FRow[]>([]);
+  const [q, setQ] = useState("");
+  const [loading, setLoading] = useState(true);
+  const names = useMemo(() => Object.fromEntries(teachers.map((t) => [t.id, t.full_name])), [teachers]);
+  useEffect(() => {
+    const cols = "id, teacher_id, absence_date, excused, accountability_done, leave_uploaded";
+    Promise.all([
+      supabase.from("teacher_absences").select(cols).gte("absence_date", yStart(CUR_YEAR)).lte("absence_date", yEnd(CUR_YEAR)).limit(5000),
+      supabase.from("staff_absences").select(cols).gte("absence_date", yStart(CUR_YEAR)).lte("absence_date", yEnd(CUR_YEAR)).limit(5000),
+    ]).then(([a, b]) => {
+      const all: FRow[] = [...(a.data ?? []).map((r) => ({ ...r, tbl: "teacher_absences" as const })), ...(b.data ?? []).map((r) => ({ ...r, tbl: "staff_absences" as const }))];
+      all.sort((x, y) => y.absence_date.localeCompare(x.absence_date));
+      setRows(all); setLoading(false);
+    });
+  }, []);
+  const toggle = async (r: FRow, k: "accountability_done" | "leave_uploaded") => {
+    const v = !r[k];
+    setRows((rs) => rs.map((x) => (x.id === r.id ? { ...x, [k]: v } : x)));
+    const { error } = await supabase.from(r.tbl).update({ [k]: v }).eq("id", r.id);
+    if (error) { alert("تعذّر الحفظ"); setRows((rs) => rs.map((x) => (x.id === r.id ? { ...x, [k]: !v } : x))); }
+  };
+  const list = rows.filter((r) => !q || (names[r.teacher_id] ?? "").includes(q));
+  const dayName = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ar-SA", { weekday: "long" });
+  const hijri = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" });
+  const pend = rows.filter((r) => !r.accountability_done).length, pendL = rows.filter((r) => !r.leave_uploaded).length;
+  return (
+    <div className="grid gap-4">
+      <div className="grid grid-cols-3 gap-3 text-center">
+        <div className="rounded-2xl border border-border bg-card p-3"><div className="text-2xl font-bold text-primary">{rows.length}</div><div className="text-xs text-muted-foreground">إجمالي الغيابات</div></div>
+        <div className="rounded-2xl border border-border bg-card p-3"><div className="text-2xl font-bold text-destructive">{pend}</div><div className="text-xs text-muted-foreground">مساءلة غير منجزة</div></div>
+        <div className="rounded-2xl border border-border bg-card p-3"><div className="text-2xl font-bold text-gold">{pendL}</div><div className="text-xs text-muted-foreground">إجازة لم تُرفع</div></div>
+      </div>
+      <div className="relative"><Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث بالاسم" className="h-11 w-full rounded-xl border border-border bg-card pr-9 pl-3 text-sm" /></div>
+      {loading ? <p className="text-center text-sm text-muted-foreground">جارٍ التحميل…</p> : list.length === 0 ? <p className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">لا توجد غيابات مسجلة.</p> : (
+        <div className="grid gap-2">
+          {list.map((r, i) => (
+            <div key={r.id} className="grid gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[1fr_auto_auto] sm:items-center">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary">{(i + 1).toLocaleString("ar-SA")}</span><span className="truncate font-semibold">{names[r.teacher_id] ?? "—"}</span>{r.excused && <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[11px] text-gold">بعذر</span>}</div>
+                <div className="mt-1 text-xs text-muted-foreground">{dayName(r.absence_date)} — {hijri(r.absence_date)} — {r.absence_date}</div>
+              </div>
+              <button onClick={() => toggle(r, "accountability_done")} className={`rounded-xl px-4 py-2 text-sm font-medium transition ${r.accountability_done ? "bg-primary text-primary-foreground" : "border border-destructive/40 bg-destructive/5 text-destructive"}`}>{r.accountability_done ? "✓ تم عمل المساءلة" : "عمل المساءلة"}</button>
+              <button onClick={() => toggle(r, "leave_uploaded")} className={`rounded-xl px-4 py-2 text-sm font-medium transition ${r.leave_uploaded ? "bg-primary text-primary-foreground" : "border border-gold/50 bg-gold/10 text-gold"}`}>{r.leave_uploaded ? "✓ تم رفع الإجازة" : "لم يتم رفع الإجازة"}</button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
