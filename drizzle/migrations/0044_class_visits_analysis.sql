@@ -1,0 +1,1 @@
+ALTER TABLE public.class_visits ADD COLUMN analysis jsonb;
