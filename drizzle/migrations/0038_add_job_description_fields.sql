@@ -1,0 +1,2 @@
+ALTER TABLE public.job_descriptions ADD COLUMN IF NOT EXISTS direct_supervisor text NOT NULL DEFAULT '';
+ALTER TABLE public.job_descriptions ADD COLUMN IF NOT EXISTS subordinates text NOT NULL DEFAULT '';

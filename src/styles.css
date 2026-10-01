@@ -613,6 +613,10 @@ html[data-font-theme="cairo"] {
   .jd-doc .jd-print-table th, .jd-doc .jd-print-table td { border: 1px solid #444; padding: 1.3mm 2mm; font-size: .92em; line-height: 1.4; vertical-align: top; }
   .jd-doc .jd-print-table th { background: #159a9c !important; color: #fff !important; font-weight: 700; text-align: center; }
   .jd-doc .jd-summary-table { table-layout: fixed; break-inside: avoid; }
+ .jd-doc .jd-info-table { table-layout: fixed; break-inside: avoid; }
+ .jd-doc .jd-info-table th { width: 17%; }
+ .jd-doc .jd-info-table td { width: 33%; text-align: center; }
+ .jd-doc .jd-info-table td.jd-info-long { text-align: right; line-height: 1.6; white-space: pre-wrap; }
   .jd-doc .jd-summary-table thead th { width: 25%; }
   .jd-doc .jd-summary-table tbody td { min-height: 15mm; text-align: center; }
   .jd-print-sub { font-weight: 700; font-size: 1.1em; margin: 2mm 0 1.5mm; padding: 1.2mm 3mm; background: #1e3a6e !important; color: #fff !important; border-radius: 1.5mm; }

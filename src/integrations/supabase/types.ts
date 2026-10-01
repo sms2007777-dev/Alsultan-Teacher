@@ -374,12 +374,14 @@ export type Database = {
         Row: {
           code: string
           created_at: string
+          direct_supervisor: string
           holders: Json
           id: string
           is_custom: boolean
           job_goal: string
           organizational_link: string
           required_qualifications: string
+          subordinates: string
           tasks: Json
           title: string
           updated_at: string
@@ -387,12 +389,14 @@ export type Database = {
         Insert: {
           code: string
           created_at?: string
+          direct_supervisor?: string
           holders?: Json
           id?: string
           is_custom?: boolean
           job_goal?: string
           organizational_link?: string
           required_qualifications?: string
+          subordinates?: string
           tasks?: Json
           title: string
           updated_at?: string
@@ -400,12 +404,14 @@ export type Database = {
         Update: {
           code?: string
           created_at?: string
+          direct_supervisor?: string
           holders?: Json
           id?: string
           is_custom?: boolean
           job_goal?: string
           organizational_link?: string
           required_qualifications?: string
+          subordinates?: string
           tasks?: Json
           title?: string
           updated_at?: string

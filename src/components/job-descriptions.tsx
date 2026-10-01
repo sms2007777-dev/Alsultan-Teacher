@@ -24,6 +24,8 @@ type Row = {
   code: string;
   title: string;
   organizational_link: string;
+  direct_supervisor: string;
+  subordinates: string;
   job_goal: string;
   required_qualifications: string;
   tasks: string[];
@@ -52,6 +54,8 @@ export function JobDescriptions({ print, header }: { print: (n: ReactNode) => vo
       code: d.code,
       title: d.title,
       organizational_link: d.organizational_link ?? "",
+      direct_supervisor: (d as { direct_supervisor?: string }).direct_supervisor ?? "",
+      subordinates: (d as { subordinates?: string }).subordinates ?? "",
       job_goal: d.job_goal ?? "",
       required_qualifications: d.required_qualifications ?? "",
       tasks: (d.tasks as string[]) ?? [],
@@ -79,6 +83,8 @@ export function JobDescriptions({ print, header }: { print: (n: ReactNode) => vo
       code: g.code,
       title: g.title,
       organizational_link: "",
+      direct_supervisor: "",
+      subordinates: "",
       job_goal: "",
       required_qualifications: "",
       tasks: g.tasks,
@@ -95,6 +101,8 @@ export function JobDescriptions({ print, header }: { print: (n: ReactNode) => vo
     || JSON.stringify(draft.holders) !== JSON.stringify(current.holders)
     || draft.title !== current.title
     || draft.organizational_link !== current.organizational_link
+    || draft.direct_supervisor !== current.direct_supervisor
+    || draft.subordinates !== current.subordinates
     || draft.job_goal !== current.job_goal
     || draft.required_qualifications !== current.required_qualifications;
   const setTasks = (t: string[]) => setDraft({ ...draft, tasks: t });
@@ -106,6 +114,8 @@ export function JobDescriptions({ print, header }: { print: (n: ReactNode) => vo
       code: draft!.code,
       title: draft!.title.trim() || "وصف وظيفي",
       organizational_link: draft!.organizational_link.trim(),
+      direct_supervisor: draft!.direct_supervisor.trim(),
+      subordinates: draft!.subordinates.trim(),
       job_goal: draft!.job_goal.trim(),
       required_qualifications: draft!.required_qualifications.trim(),
       tasks: draft!.tasks,
@@ -120,7 +130,7 @@ export function JobDescriptions({ print, header }: { print: (n: ReactNode) => vo
   async function addRole() {
     const t = (newRole ?? "").trim(); if (!t) return;
     const code = "c_" + Date.now().toString(36);
-    const { error } = await supabase.from("job_descriptions").insert({ code, title: t, organizational_link: "", job_goal: "", required_qualifications: "", tasks: [], is_custom: true });
+    const { error } = await supabase.from("job_descriptions").insert({ code, title: t, organizational_link: "", direct_supervisor: "", subordinates: "", job_goal: "", required_qualifications: "", tasks: [], is_custom: true });
     if (error) return alert("تعذّر الإضافة");
     setNewRole(null); await load(); setSel(code);
   }
@@ -136,14 +146,33 @@ export function JobDescriptions({ print, header }: { print: (n: ReactNode) => vo
     const chars = tasks.reduce((n, t) => n + t.length, 0);
     const load = Math.max(tasks.length / 18, chars / 1400);
     const fs = Math.max(7, Math.min(9.5, 9.5 / Math.sqrt(Math.max(1, load))));
+    const d = draft!;
+    const shorts: [string, ReactNode][] = [];
+    if (d.title.trim()) shorts.push(["المسمى الوظيفي", d.title.trim()]);
+    shorts.push(["اسم الموظف", <b key="n">{name || "……………………………"}</b>]);
+    if (d.organizational_link.trim()) shorts.push(["الارتباط التنظيمي", d.organizational_link.trim()]);
+    if (d.direct_supervisor.trim()) shorts.push(["المسؤول المباشر", d.direct_supervisor.trim()]);
+    if (d.subordinates.trim()) shorts.push(["المسؤولون تجاهه", d.subordinates.trim()]);
+    const shortRows: [string, ReactNode][][] = [];
+    for (let i = 0; i < shorts.length; i += 2) shortRows.push(shorts.slice(i, i + 2));
+    const longRows: [string, string][] = [];
+    if (d.job_goal.trim()) longRows.push(["الهدف الوظيفي", d.job_goal.trim()]);
+    if (d.required_qualifications.trim()) longRows.push(["المؤهلات والخبرات المطلوبة", d.required_qualifications.trim()]);
     print(
       <div className="jd-doc" style={{ fontSize: `${fs}pt` }}>
         {header(`الوصف الوظيفي — ${draft!.title}`)}
-        <table className="jd-print-table jd-summary-table">
-          <thead><tr><th>المسمى الوظيفي</th><th>الارتباط التنظيمي</th><th>الهدف الوظيفي</th><th>المؤهلات والخبرات المطلوبة</th></tr></thead>
+        <table className="jd-print-table jd-info-table">
           <tbody>
-            <tr><td>{draft!.title || "—"}</td><td>{draft!.organizational_link || "—"}</td><td>{draft!.job_goal || "—"}</td><td>{draft!.required_qualifications || "—"}</td></tr>
-            <tr><th>اسم الموظف</th><td colSpan={3}><b>{name || "……………………………………"}</b></td></tr>
+            {shortRows.map((pair, i) => (
+              <tr key={i}>
+                <th>{pair[0]![0]}</th>
+                <td colSpan={pair[1] ? 1 : 3}>{pair[0]![1]}</td>
+                {pair[1] && <><th>{pair[1][0]}</th><td>{pair[1][1]}</td></>}
+              </tr>
+            ))}
+            {longRows.map(([label, v]) => (
+              <tr key={label}><th>{label}</th><td colSpan={3} className="jd-info-long">{v}</td></tr>
+            ))}
           </tbody>
         </table>
         <table className="jd-task-table">
@@ -191,11 +220,18 @@ export function JobDescriptions({ print, header }: { print: (n: ReactNode) => vo
         </div>
 
         <div className="grid gap-3 rounded-xl border border-border bg-background p-4 sm:grid-cols-2">
+          <p className="text-[11px] text-muted-foreground sm:col-span-2">الخانات المعبّأة فقط تظهر في الطباعة، والفارغة تُحذف تلقائيًا.</p>
           <label className="block text-xs font-medium text-muted-foreground">المسمى الوظيفي
             <input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} className={`${inputCls} mt-1.5`} placeholder="اكتب المسمى الوظيفي" />
           </label>
           <label className="block text-xs font-medium text-muted-foreground">الارتباط التنظيمي
             <input value={draft.organizational_link} onChange={(e) => setDraft({ ...draft, organizational_link: e.target.value })} className={`${inputCls} mt-1.5`} placeholder="مثال: يرتبط بمدير المدرسة" />
+          </label>
+          <label className="block text-xs font-medium text-muted-foreground">المسؤول المباشر
+            <input value={draft.direct_supervisor} onChange={(e) => setDraft({ ...draft, direct_supervisor: e.target.value })} className={`${inputCls} mt-1.5`} placeholder="مثال: وكيل شؤون المعلمين" />
+          </label>
+          <label className="block text-xs font-medium text-muted-foreground">المسؤولون تجاهه
+            <input value={draft.subordinates} onChange={(e) => setDraft({ ...draft, subordinates: e.target.value })} className={`${inputCls} mt-1.5`} placeholder="مثال: المعلمون، الإداريون" />
           </label>
           <label className="block text-xs font-medium text-muted-foreground sm:col-span-2">الهدف الوظيفي
             <textarea value={draft.job_goal} onChange={(e) => setDraft({ ...draft, job_goal: e.target.value })} rows={3} className="mt-1.5 w-full rounded-lg border border-border bg-card p-3 text-sm leading-7 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20" placeholder="اكتب الهدف الوظيفي" />
