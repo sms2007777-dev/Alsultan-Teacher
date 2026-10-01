@@ -34,12 +34,13 @@ export function Plc() {
   const name = (id: string | null) => teachers.find((t) => t.id === id)?.full_name ?? "—";
 
   const generate = async () => {
-    if (!teachers.length) return toast.error("لا يوجد معلمون");
+    if (!teachers.length) { toast.error("لا يوجد معلمون"); return; }
     if (rows.some((r) => r.status !== "done") && !confirm("سيتم استبدال الاجتماعات غير المنجزة بخطة جديدة. متابعة؟")) return;
     const sorted = [...teachers].sort((a, b) => a.full_name.localeCompare(b.full_name, "ar"));
     const groups: string[][] = [];
     for (let i = 0; i < sorted.length; i += GROUP) groups.push(sorted.slice(i, i + GROUP).map((t) => t.id));
-    if (groups.length > 1 && groups[groups.length - 1].length === 1) groups[groups.length - 2].push(...groups.pop()!);
+    const last = groups[groups.length - 1], prev = groups[groups.length - 2];
+    if (prev && last && last.length === 1) { prev.push(...last); groups.pop(); }
     const d = new Date(gen.from + "T00:00:00"); const dates: string[] = [];
     while (dates.length < groups.length) {
       if (gen.days.includes(d.getDay())) for (let k = 0; k < gen.perDay && dates.length < groups.length; k++) dates.push(iso(d));
@@ -48,9 +49,9 @@ export function Plc() {
     }
     await supabase.from("plc_meetings").delete().neq("status", "done");
     const { error } = await supabase.from("plc_meetings").insert(groups.map((g, i) => ({
-      title: `${gen.title} ${ar(i + 1)}`, meeting_date: dates[i] ?? null, day_name: dayOf(dates[i] ?? null), leader_id: g[0], member_ids: g,
+      title: `${gen.title} ${ar(i + 1)}`, meeting_date: dates[i] ?? null, day_name: dayOf(dates[i] ?? null), leader_id: g[0] ?? null, member_ids: g,
     })));
-    if (error) return toast.error("تعذّر التوليد");
+    if (error) { toast.error("تعذّر التوليد"); return; }
     toast.success(`تم توليد ${ar(groups.length)} مجتمعًا مهنيًا`); setGen({ ...gen, open: false }); load();
   };
 
