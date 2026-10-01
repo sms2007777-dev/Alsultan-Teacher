@@ -44,6 +44,10 @@ const gDate = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("ar-SA
 const hDate = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { year: "numeric", month: "long", day: "numeric" });
 const today = () => new Date().toISOString().slice(0, 10);
 const optsFor = (t: VisitTemplate, max: number) => t.scale.filter((o) => o.value <= max);
+const optionText = (label: string, value: number) => {
+  const normalized = label.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).trim();
+  return normalized === String(value) ? ar(value) : `${ar(value)} ${label}`;
+};
 function calc(t: VisitTemplate, scores: Record<string, number>) {
   let total = 0, max = 0;
   t.sections.forEach((s, si) => s.items.forEach((it, ii) => { max += it.max; total += scores[key(si, ii)] ?? 0; }));
@@ -299,13 +303,34 @@ function VisitsPage() {
                         return (
                           <li key={ii} className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center">
                             <div className="flex flex-1 gap-3"><span className="font-bold text-gold">{ar(ii + 1)}</span><p className="text-sm leading-7">{it.text}</p></div>
-                            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={it.text}>
+                            <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label={it.text}>
                               {optsFor(t, it.max).map((o) => (
                                 <button key={o.value} role="radio" aria-checked={cur === o.value} onClick={() => set({ scores: { ...draft.scores, [k]: o.value } })}
                                   className={`min-w-11 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition ${cur === o.value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:border-gold"}`}>
-                                  {o.label === String(o.value) ? ar(o.value) : <>{ar(o.value)} <span className="font-normal opacity-80">{o.label}</span></>}
+                                  {optionText(o.label, o.value)}
                                 </button>
                               ))}
+                              <label className="ms-1 inline-flex h-9 items-center gap-1.5 rounded-lg border border-gold/60 bg-gold/5 px-2 text-xs font-bold text-foreground">
+                                تعديل يدوي
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={it.max}
+                                  step="any"
+                                  inputMode="decimal"
+                                  aria-label={`تعديل درجة بند ${it.text} يدويًا`}
+                                  className="h-7 w-14 rounded-md border border-border bg-background px-1 text-center text-sm font-bold text-primary outline-none focus:border-gold"
+                                  value={cur ?? ""}
+                                  onChange={(e) => {
+                                    const raw = e.target.value;
+                                    const next = { ...draft.scores };
+                                    if (raw === "") delete next[k];
+                                    else next[k] = Math.min(it.max, Math.max(0, Number(raw) || 0));
+                                    set({ scores: next });
+                                  }}
+                                />
+                                <span className="text-muted-foreground">/ {ar(it.max)}</span>
+                              </label>
                             </div>
                           </li>
                         );
@@ -398,7 +423,7 @@ function AnalysisBlock({ a }: { a: VisitAnalysis }) {
 function TemplatePreview({ t }: { t: VisitTemplate }) {
   return (
     <div className="space-y-4 text-sm">
-      <div className="flex flex-wrap gap-2"><span className="font-bold">التقييم:</span>{t.scale.map((o) => <span key={o.value} className="rounded-full border border-border px-2.5 py-0.5 text-xs">{ar(o.value)} {o.label !== String(o.value) && o.label}</span>)}</div>
+      <div className="flex flex-wrap gap-2"><span className="font-bold">التقييم:</span>{t.scale.map((o) => <span key={o.value} className="rounded-full border border-border px-2.5 py-0.5 text-xs">{optionText(o.label, o.value)}</span>)}</div>
       {!!t.info_fields.length && <p className="text-xs text-muted-foreground">خانات البيانات: {t.info_fields.join("، ")}</p>}
       {t.sections.map((s, si) => (
         <div key={si} className="rounded-xl border border-border">
