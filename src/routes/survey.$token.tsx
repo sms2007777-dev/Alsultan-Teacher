@@ -25,7 +25,7 @@ type Survey = { id: string; title: string; intro: string; audience: string; ques
 
 const SPECIALIZATIONS: { name: string; subjects: string[] }[] = [
   { name: "اللغة العربية", subjects: ["لغتي", "الكفايات اللغوية", "القراءة", "الإملاء والخط"] },
-  { name: "الدراسات الإسلامية", subjects: ["القرآن الكريم", "التوحيد", "الفقه", "الحديث", "التفسير"] },
+  { name: "الدراسات الإسلامية", subjects: ["الدراسات الإسلامية"] },
   { name: "الرياضيات", subjects: ["الرياضيات"] },
   { name: "العلوم", subjects: ["العلوم"] },
   { name: "اللغة الإنجليزية", subjects: ["اللغة الإنجليزية"] },
@@ -78,42 +78,42 @@ function NamePicker({ names, value, onChange }: { names: string[]; value: string
 }
 
 function SpecPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const [sel, setSel] = useState<Record<string, string[]>>({});
-  const [active, setActive] = useState<string | null>(null);
-  function commit(next: Record<string, string[]>) {
-    setSel(next);
-    onChange(Object.entries(next).filter(([, v]) => v.length).map(([k, v]) => `${k} (${v.join("، ")})`).join(" ؛ "));
+  const init = (() => {
+    const m = value.match(/^التخصص:\s*(.+?)(?:\s*—\s*المواد:\s*(.+))?$/);
+    return { spec: m?.[1]?.trim() ?? "", subs: m?.[2] ? m[2].split("،").map((s) => s.trim()).filter(Boolean) : [] };
+  })();
+  const [spec, setSpec] = useState(init.spec);
+  const [subs, setSubs] = useState<string[]>(init.subs);
+  function commit(sp: string, ss: string[]) {
+    setSpec(sp); setSubs(ss);
+    onChange(sp ? (ss.length ? `التخصص: ${sp} — المواد: ${ss.join("، ")}` : `التخصص: ${sp}`) : "");
   }
-  function toggle(spec: string, sub: string) {
-    const cur = sel[spec] ?? [];
-    commit({ ...sel, [spec]: cur.includes(sub) ? cur.filter((x) => x !== sub) : [...cur, sub] });
+  function toggle(sub: string) {
+    const next = subs.includes(sub) ? subs.filter((x) => x !== sub) : [...subs, sub];
+    commit(spec, next);
   }
-  const chosen = Object.entries(sel).flatMap(([k, v]) => v.map((s) => ({ spec: k, sub: s })));
-  const current = SPECIALIZATIONS.find((x) => x.name === active);
+  const current = SPECIALIZATIONS.find((x) => x.name === spec);
   return (
     <div className="space-y-3" data-value={value}>
       <div>
-        <p className="mb-2 text-xs text-muted-foreground">١) اختر التخصص</p>
+        <p className="mb-2 text-xs text-muted-foreground">١) اختر التخصص — اختيار واحد فقط</p>
         <div className="flex flex-wrap gap-2">
-          {SPECIALIZATIONS.map((x) => {
-            const n = (sel[x.name] ?? []).length;
-            return (
-              <button type="button" key={x.name} onClick={() => setActive(active === x.name ? null : x.name)}
-                className={`rounded-full border px-3.5 py-2 text-xs font-medium transition ${active === x.name ? "border-primary bg-primary text-primary-foreground" : n ? "border-primary bg-primary/10 text-primary" : "border-border hover:border-primary"}`}>
-                {x.name}{n > 0 && <span className="mr-1.5 rounded-full bg-gold px-1.5 text-[10px] text-primary">{n}</span>}
-              </button>
-            );
-          })}
+          {SPECIALIZATIONS.map((x) => (
+            <button type="button" key={x.name} onClick={() => commit(spec === x.name ? "" : x.name, [])}
+              className={`rounded-full border px-3.5 py-2 text-xs font-medium transition ${spec === x.name ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary"}`}>
+              {spec === x.name ? "✓ " : ""}{x.name}
+            </button>
+          ))}
         </div>
       </div>
       {current && (
         <div className="rounded-xl border border-border bg-muted/40 p-3">
-          <p className="mb-2 text-xs text-muted-foreground">٢) اضغط على المواد التي تدرّسها في «{current.name}»</p>
+          <p className="mb-2 text-xs text-muted-foreground">٢) اختر المواد التي تدرّسها في «{current.name}» — يمكن اختيار أكثر من مادة</p>
           <div className="flex flex-wrap gap-2">
             {current.subjects.map((sub) => {
-              const on = (sel[current.name] ?? []).includes(sub);
+              const on = subs.includes(sub);
               return (
-                <button type="button" key={sub} onClick={() => toggle(current.name, sub)}
+                <button type="button" key={sub} onClick={() => toggle(sub)}
                   className={`rounded-full border px-3.5 py-2 text-xs font-medium transition ${on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:border-primary"}`}>
                   {on ? "✓ " : ""}{sub}
                 </button>
@@ -124,12 +124,12 @@ function SpecPicker({ value, onChange }: { value: string; onChange: (v: string) 
       )}
       <div>
         <p className="mb-2 text-xs text-muted-foreground">المواد التي اخترتها</p>
-        {chosen.length === 0 ? <p className="rounded-lg border border-dashed border-border p-3 text-center text-xs text-muted-foreground">لم تختر مادة بعد</p> : (
+        {subs.length === 0 ? <p className="rounded-lg border border-dashed border-border p-3 text-center text-xs text-muted-foreground">لم تختر مادة بعد</p> : (
           <div className="flex flex-wrap gap-2">
-            {chosen.map((c) => (
-              <span key={c.spec + c.sub} className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 py-1.5 pl-2 pr-3 text-xs font-bold text-primary">
-                {c.sub}<span className="font-normal text-muted-foreground">· {c.spec}</span>
-                <button type="button" aria-label="إزالة" onClick={() => toggle(c.spec, c.sub)}><X className="h-3.5 w-3.5" /></button>
+            {subs.map((sub) => (
+              <span key={sub} className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 py-1.5 pl-2 pr-3 text-xs font-bold text-primary">
+                {sub}
+                <button type="button" aria-label="إزالة" onClick={() => toggle(sub)}><X className="h-3.5 w-3.5" /></button>
               </span>
             ))}
           </div>

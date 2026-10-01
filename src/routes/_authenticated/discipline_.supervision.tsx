@@ -2,7 +2,7 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, ShieldCheck, Sparkles, Plus, Minus, X, Ban, Save, Trash2, Printer, Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import moeLogo from "@/assets/moe-official-logo.png";
+import { PrintHeader } from "@/components/print-header";
 
 export const Route = createFileRoute("/_authenticated/discipline_/supervision")({
   beforeLoad: ({ context }) => {
@@ -128,11 +128,7 @@ function SupervisionPage() {
       <style>{`.sup-doc{display:none}@media print{@page{size:A4 portrait;margin:10mm 12mm} body *{visibility:hidden} header{display:none!important} .sup-doc,.sup-doc *{visibility:visible} .sup-doc{display:block;position:absolute;inset:0;background:#fff;color:#000} .no-print{display:none!important}}`}</style>
       <datalist id="sup-locs">{["الساحة الرئيسية", "المقصف", "الممرات", "دورات المياه", "البوابة", "الملاعب", "المصلى", "الدور العلوي"].map((l) => <option key={l} value={l} />)}</datalist>
       <div className="sup-doc" dir="rtl" style={{ fontSize: "10.5pt" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "2px solid #000", paddingBottom: 6, marginBottom: 8 }}>
-          <div style={{ fontSize: "9pt", lineHeight: 1.6 }}>المملكة العربية السعودية<br />وزارة التعليم</div>
-          <img src={moeLogo} alt="" style={{ height: 52 }} />
-          <div style={{ fontSize: "9pt", lineHeight: 1.6, textAlign: "left" }}>العام الدراسي ١٤٤٨هـ<br />{new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura").format(new Date())}</div>
-        </div>
+          <PrintHeader />
         <h2 style={{ textAlign: "center", fontSize: "14pt", fontWeight: 700, margin: "4px 0 8px" }}>جدول الإشراف على الفسحة</h2>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead><tr>{["اليوم", "م", "اسم المشرف", "الصفة", "مكان الإشراف", "التوقيع"].map((h) => <th key={h} style={{ border: "1px solid #000", background: "#eee", padding: "4px 6px" }}>{h}</th>)}</tr></thead>
@@ -152,10 +148,7 @@ function SupervisionPage() {
             })}
           </tbody>
         </table>
-        <div style={{ display: "flex", justifyContent: "space-between", marginTop: 24, fontSize: "10pt" }}>
-          <div>وكيل الشؤون التعليمية: ....................</div>
-          <div>مدير المدرسة: ....................</div>
-        </div>
+        <div style={{ marginTop: 24, fontSize: "10pt", fontWeight: 700 }}>مدير المدرسة: ....................</div>
       </div>
       <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
