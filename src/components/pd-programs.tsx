@@ -4,7 +4,8 @@ import { Loader2, Pencil, Plus, Printer, Search, Trash2, X } from "lucide-react"
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
-import { ar } from "@/lib/schedule-utils";
+import { ar, arDigits } from "@/lib/schedule-utils";
+
 import { safePrint } from "@/lib/print";
 
 /** التطوير المهني المستمر: سجل برامج لكل معلم + مؤشر ٢٥ ساعة لكل سنة ميلادية. */
@@ -13,12 +14,17 @@ export const HOURS_PER_DAY = 5;
 const TYPES = ["دورة", "ورشة", "لقاء"];
 type Teacher = { id: string; full_name: string };
 type Prog = { id: string; teacher_id: string; name: string; provider: string; date_from: string | null; date_to: string | null; program_type: string; mode: string; duration: number; duration_unit: string; year: number };
-type Draft = { id?: string; name: string; provider: string; date_from: string; date_to: string; typeSel: string; typeOther: string; mode: string; duration: string; duration_unit: string; year: string };
+const PROVIDERS = ["المعهد الوطني للتطوير المهني", "وزارة التعليم", "المركز الوطني للمناهج", "الجامعات السعودية", "سدايا", "المؤسسة العامة للتدريب المهني"];
+type Draft = { id?: string; name: string; providerSel: string; providerOther: string; date_from: string; date_to: string; typeSel: string; typeOther: string; mode: string; duration: string; duration_unit: string; year: string };
+
 
 export const hoursOf = (p: Pick<Prog, "duration" | "duration_unit">) => Number(p.duration || 0) * (p.duration_unit === "days" ? HOURS_PER_DAY : 1);
 const inp = "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/30";
 const thisYear = new Date().getFullYear();
-const empty = (): Draft => ({ name: "", provider: "", date_from: "", date_to: "", typeSel: "دورة", typeOther: "", mode: "حضوري", duration: "", duration_unit: "hours", year: String(thisYear) });
+/** السنة بأرقام عربية بلا فاصلة الآلاف — ar() تضيف «٬» فتظهر السنة مشوّهة. */
+const yr = (n: number) => arDigits(String(n));
+const empty = (): Draft => ({ name: "", providerSel: PROVIDERS[0], providerOther: "", date_from: "", date_to: "", typeSel: "دورة", typeOther: "", mode: "حضوري", duration: "", duration_unit: "hours", year: String(thisYear) });
+
 const fmt = (v: string | null) => (v ? new Date(v + "T12:00:00").toLocaleDateString("ar-EG", { day: "numeric", month: "numeric", year: "numeric" }) : "—");
 const unitLabel = (p: Prog) => `${ar(Number(p.duration))} ${p.duration_unit === "days" ? "يوم" : "ساعة"}`;
 
@@ -57,18 +63,24 @@ export function PdPrograms() {
 
   function edit(p: Prog) {
     const known = TYPES.includes(p.program_type);
-    setDraft({ id: p.id, name: p.name, provider: p.provider, date_from: p.date_from ?? "", date_to: p.date_to ?? "", typeSel: known ? p.program_type : "other", typeOther: known ? "" : p.program_type, mode: p.mode, duration: String(p.duration), duration_unit: p.duration_unit, year: String(p.year) });
+    const knownProv = PROVIDERS.includes(p.provider);
+    setDraft({ id: p.id, name: p.name, providerSel: knownProv ? p.provider : "other", providerOther: knownProv ? "" : p.provider, date_from: p.date_from ?? "", date_to: p.date_to ?? "", typeSel: known ? p.program_type : "other", typeOther: known ? "" : p.program_type, mode: p.mode, duration: String(p.duration), duration_unit: p.duration_unit, year: String(p.year) });
   }
+
   async function save() {
     if (!draft || !tid) return;
     const type = draft.typeSel === "other" ? draft.typeOther.trim() : draft.typeSel;
+    const provider = draft.providerSel === "other" ? draft.providerOther.trim() : draft.providerSel;
     const dur = Number(draft.duration);
+
     if (!draft.name.trim()) return void toast.error("اكتب اسم البرنامج");
     if (!type) return void toast.error("اكتب نوع البرنامج");
+    if (!provider) return void toast.error("اختر الجهة المنفذة أو اكتبها");
     if (!(dur > 0)) return void toast.error("أدخل مدة البرنامج");
+
     if (draft.date_from && draft.date_to && draft.date_to < draft.date_from) return void toast.error("تاريخ النهاية قبل البداية");
     const year = draft.date_from ? Number(draft.date_from.slice(0, 4)) : Number(draft.year) || thisYear;
-    const row = { teacher_id: tid, name: draft.name.trim(), provider: draft.provider.trim(), date_from: draft.date_from || null, date_to: draft.date_to || null, program_type: type, mode: draft.mode, duration: dur, duration_unit: draft.duration_unit, year };
+    const row = { teacher_id: tid, name: draft.name.trim(), provider, date_from: draft.date_from || null, date_to: draft.date_to || null, program_type: type, mode: draft.mode, duration: dur, duration_unit: draft.duration_unit, year };
     const { error } = draft.id ? await supabase.from("pd_programs").update(row).eq("id", draft.id) : await supabase.from("pd_programs").insert(row);
     if (error) return void toast.error("تعذّر الحفظ");
     toast.success("تم الحفظ"); setDraft(null); load(); loadAll();
@@ -109,7 +121,7 @@ export function PdPrograms() {
       <p className="mt-2 text-sm"><b>اسم المعلم:</b> {teacher.full_name} &nbsp;·&nbsp; <b>إجمالي الساعات:</b> {ar(+total.toFixed(1))} ساعة</p>
       {years.map(([y, e]) => (
         <div key={y} className="pdp-year">
-          <div className="flex flex-wrap items-center gap-x-4 text-sm font-bold"><span>السنة الميلادية: {ar(y)}</span><span>الساعات: {ar(+e.hours.toFixed(1))} من {ar(ANNUAL_TARGET)}</span><span>الحالة: {e.hours >= ANNUAL_TARGET ? "منجز" : `لم ينجز (متبقي ${ar(+(ANNUAL_TARGET - e.hours).toFixed(1))} ساعات)`}</span></div>
+          <div className="flex flex-wrap items-center gap-x-4 text-sm font-bold"><span>السنة الميلادية: {yr(y)}</span><span>الساعات: {ar(+e.hours.toFixed(1))} من {ar(ANNUAL_TARGET)}</span><span>الحالة: {e.hours >= ANNUAL_TARGET ? "منجز" : `لم ينجز (متبقي ${ar(+(ANNUAL_TARGET - e.hours).toFixed(1))} ساعات)`}</span></div>
           <table><thead><tr><th style={{ width: "5%" }}>م</th><th style={{ width: "27%" }}>اسم البرنامج</th><th style={{ width: "18%" }}>الجهة المنفذة</th><th style={{ width: "10%" }}>النوع</th><th style={{ width: "9%" }}>الطريقة</th><th style={{ width: "17%" }}>التاريخ</th><th>المدة</th></tr></thead>
             <tbody>{e.items.map((p, i) => <tr key={p.id}><td>{ar(i + 1)}</td><td style={{ textAlign: "right" }}>{p.name}</td><td>{p.provider || "—"}</td><td>{p.program_type}</td><td>{p.mode}</td><td>{p.date_from ? `${fmt(p.date_from)}${p.date_to ? ` – ${fmt(p.date_to)}` : ""}` : "—"}</td><td>{unitLabel(p)}{p.duration_unit === "days" ? ` (${ar(hoursOf(p))} س)` : ""}</td></tr>)}</tbody></table>
         </div>
@@ -129,22 +141,26 @@ export function PdPrograms() {
               <span className="flex-1 truncate">{t.full_name}</span><span className="text-[11px] opacity-80">{h >= ANNUAL_TARGET ? "🔵" : "🔴"} {ar(+h.toFixed(1))}</span>
             </button>); })}
         </div>
-        <p className="mt-2 text-[11px] text-muted-foreground">الرقم بجانب الاسم = ساعات سنة {ar(thisYear)}م</p>
+        <p className="mt-2 text-[11px] text-muted-foreground">الرقم بجانب الاسم = ساعات سنة {yr(thisYear)} م</p>
       </aside>
 
       <section className="space-y-4">
         {!teacher ? <div className="rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">اختر معلمًا لعرض سجل تطويره المهني</div> : (<>
-          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-4">
-            <div className="min-w-0 flex-1"><div className="font-display text-lg">{teacher.full_name}</div><div className="text-xs text-muted-foreground">{ar(progs.length)} برنامج · إجمالي {ar(+total.toFixed(1))} ساعة</div></div>
-            <button onClick={() => setDraft(empty())} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground"><Plus className="h-4 w-4" />إضافة برنامج</button>
-            <button onClick={doPrint} disabled={!progs.length} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-4 py-2 text-sm disabled:opacity-50"><Printer className="h-4 w-4" />طباعة السجل</button>
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <div className="font-display text-base leading-snug sm:text-lg">{teacher.full_name}</div>
+            <div className="mt-0.5 text-xs text-muted-foreground">{ar(progs.length)} برنامج · إجمالي {ar(+total.toFixed(1))} ساعة</div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button onClick={() => setDraft(empty())} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground"><Plus className="h-4 w-4" />إضافة برنامج</button>
+              <button onClick={doPrint} disabled={!progs.length} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-4 py-2 text-sm disabled:opacity-50"><Printer className="h-4 w-4" />طباعة السجل</button>
+            </div>
           </div>
+
           {loading ? <div className="grid place-items-center p-10"><Loader2 className="h-6 w-6 animate-spin" /></div> : years.length === 0 ? (
-            <div className="rounded-2xl border border-border bg-card p-6"><div className="mb-2 text-sm font-medium">سنة {ar(thisYear)}م</div><Status hours={0} /><p className="mt-3 text-xs text-muted-foreground">لا توجد برامج مسجلة بعد.</p></div>
+            <div className="rounded-2xl border border-border bg-card p-6"><div className="mb-2 text-sm font-medium">سنة {yr(thisYear)} م</div><Status hours={0} /><p className="mt-3 text-xs text-muted-foreground">لا توجد برامج مسجلة بعد.</p></div>
           ) : years.map(([y, e]) => (
             <div key={y} className="overflow-hidden rounded-2xl border border-border bg-card">
               <div className="flex flex-wrap items-center gap-3 border-b border-border bg-muted/40 p-4">
-                <div className="font-display text-lg">{ar(y)}م</div><Status hours={e.hours} />
+                <div className="font-display text-lg">سنة {yr(y)} م</div><Status hours={e.hours} />
                 <div className="h-2 w-full overflow-hidden rounded-full bg-muted sm:ms-auto sm:w-40"><div className={`h-full ${e.hours >= ANNUAL_TARGET ? "bg-primary" : "bg-destructive"}`} style={{ width: `${Math.min(100, (e.hours / ANNUAL_TARGET) * 100)}%` }} /></div>
               </div>
               <div className="divide-y divide-border">{e.items.map((p) => (
@@ -170,7 +186,14 @@ export function PdPrograms() {
             <div className="flex items-center"><h2 className="font-display text-lg">{draft.id ? "تعديل برنامج" : "إضافة برنامج تدريبي"}</h2><button onClick={() => setDraft(null)} className="ms-auto rounded p-1 hover:bg-muted" aria-label="إغلاق"><X className="h-5 w-5" /></button></div>
             <select value={tid} onChange={(e) => setTid(e.target.value)} className={inp}>{teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select>
             <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="اسم البرنامج" className={inp} />
-            <input value={draft.provider} onChange={(e) => setDraft({ ...draft, provider: e.target.value })} placeholder="الجهة المنفذة" className={inp} />
+            <label className="block text-xs text-muted-foreground">الجهة المنفذة
+              <select value={draft.providerSel} onChange={(e) => setDraft({ ...draft, providerSel: e.target.value })} className={`${inp} mt-1`}>
+                {PROVIDERS.map((p) => <option key={p} value={p}>{p}</option>)}
+                <option value="other">غير ذلك (اكتب يدويًا)</option>
+              </select>
+            </label>
+            {draft.providerSel === "other" && <input value={draft.providerOther} onChange={(e) => setDraft({ ...draft, providerOther: e.target.value })} placeholder="اكتب اسم الجهة المنفذة" className={inp} />}
+
             <div className="grid grid-cols-2 gap-2">
               <label className="text-xs text-muted-foreground">من (اختياري)<input type="date" value={draft.date_from} onChange={(e) => setDraft({ ...draft, date_from: e.target.value })} className={`${inp} mt-1`} /></label>
               <label className="text-xs text-muted-foreground">إلى (اختياري)<input type="date" value={draft.date_to} onChange={(e) => setDraft({ ...draft, date_to: e.target.value })} className={`${inp} mt-1`} /></label>
