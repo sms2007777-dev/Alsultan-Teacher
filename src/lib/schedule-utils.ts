@@ -25,7 +25,17 @@ export const sectionIndex = (s: string) => {
   return Number.isNaN(num) ? 99 : num;
 };
 
-/** اسم فصل موحّد للعرض: «أول ١» بدل مزج «أول أ» و«أول 1». */
+const GRADE_ORD: Record<string, number> = { اول: 1, ثاني: 2, ثالث: 3, رابع: 4, خامس: 5, سادس: 6, سابع: 7, ثامن: 8, تاسع: 9 };
+
+/** ترتيب الصف حسب الترتيب الدراسي: أول ١ ثم أول ٢ … ثاني ١ … حتى سادس ٢. */
+export const gradeIndex = (g: string) => {
+  const t = shortGrade(g || "").replace(/^(ال)/, "").replace(/أ/g, "ا").trim();
+  return GRADE_ORD[t] ?? GRADE_ORD[t.split(" ")[0] ?? ""] ?? 99;
+};
+
+/** ترتيب فصلين: الصف أولًا ثم الشعبة. */
+export const compareClasses = (a: { grade: string; section: string }, b: { grade: string; section: string }) =>
+  gradeIndex(a.grade) - gradeIndex(b.grade) || sectionIndex(a.section) - sectionIndex(b.section);
 export const classLabel = (grade: string, section: string) => {
   const g = shortGrade(grade).replace(/^ال(?=\S)/, "");
   const s = normSection(section);
