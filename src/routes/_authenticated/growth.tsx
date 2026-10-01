@@ -198,8 +198,7 @@ function GrowthPage() {
                 <tbody>{plan.map((p, i) => <tr key={i}><td>{ar(i + 1)}</td>{COLS.map((c) => <td key={c.k}>{p[c.k] || "—"}</td>)}</tr>)}</tbody>
               </table>
             )}
-            <div className={`avoid mt-10 flex justify-between px-6 text-xs ${print.kind === "plan" ? "gp-plan-signatures" : ""}`}>
-              <span>وكيل الشؤون التعليمية: ....................</span>
+            <div className={`avoid mt-10 flex justify-end px-6 text-xs ${print.kind === "plan" ? "gp-plan-signatures" : ""}`}>
               <span>مدير المدرسة: ....................</span>
             </div>
           </section>
