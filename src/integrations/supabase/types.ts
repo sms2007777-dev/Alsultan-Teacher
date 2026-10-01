@@ -1205,6 +1205,62 @@ export type Database = {
           },
         ]
       }
+      teacher_work_records: {
+        Row: {
+          id: string
+          item: string
+          period_key: string
+          teacher_id: string
+          updated_at: string
+          updated_by: string | null
+          value: string
+        }
+        Insert: {
+          id?: string
+          item: string
+          period_key: string
+          teacher_id: string
+          updated_at?: string
+          updated_by?: string | null
+          value?: string
+        }
+        Update: {
+          id?: string
+          item?: string
+          period_key?: string
+          teacher_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          value?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teacher_work_records_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      teacher_work_settings: {
+        Row: {
+          disabled_items: Json
+          id: number
+          updated_at: string
+        }
+        Insert: {
+          disabled_items?: Json
+          id?: number
+          updated_at?: string
+        }
+        Update: {
+          disabled_items?: Json
+          id?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       teachers: {
         Row: {
           created_at: string
