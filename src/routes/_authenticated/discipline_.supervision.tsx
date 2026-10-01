@@ -125,7 +125,7 @@ function SupervisionPage() {
 
   return (
     <div className="min-h-screen bg-background pb-28" dir="rtl">
-      <style>{`.sup-doc{display:none}@media print{@page{size:A4 portrait;margin:10mm 12mm} body *{visibility:hidden} .sup-doc,.sup-doc *{visibility:visible} .sup-doc{display:block;position:absolute;inset:0;background:#fff;color:#000} .no-print{display:none!important}}`}</style>
+      <style>{`.sup-doc{display:none}@media print{@page{size:A4 portrait;margin:10mm 12mm} body *{visibility:hidden} header{display:none!important} .sup-doc,.sup-doc *{visibility:visible} .sup-doc{display:block;position:absolute;inset:0;background:#fff;color:#000} .no-print{display:none!important}}`}</style>
       <datalist id="sup-locs">{["الساحة الرئيسية", "المقصف", "الممرات", "دورات المياه", "البوابة", "الملاعب", "المصلى", "الدور العلوي"].map((l) => <option key={l} value={l} />)}</datalist>
       <div className="sup-doc" dir="rtl" style={{ fontSize: "10.5pt" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "2px solid #000", paddingBottom: 6, marginBottom: 8 }}>
