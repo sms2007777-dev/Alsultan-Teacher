@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_authenticated/recognition")({
   component: RecognitionPage,
 });
 
-const KINDS = ["شكر وتقدير", "شهادة تميز", "هدية تحفيزية", "تكريم في الطابور", "أخرى"];
+const KINDS: [string, ...string[]] = ["شكر وتقدير", "شهادة تميز", "هدية تحفيزية", "تكريم في الطابور", "أخرى"];
 type Rec = { id: string; teacher_id: string; rec_date: string; reason: string; kind: string; notes: string };
 type Tab = "due" | "log" | "rules";
 const DAY = (v: string) => new Date(v + "T12:00:00").toLocaleDateString("ar-SA", { weekday: "long" });

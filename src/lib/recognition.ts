@@ -56,7 +56,7 @@ export async function loadData(from: string, to: string) {
   };
 }
 
-export type Result = { id: string; name: string; pct: number; met: Indicator[]; reason: string; eligible: boolean; last?: { rec_date: string; kind: string }; recent: boolean };
+export type Result = { id: string; name: string; pct: number; met: Indicator[]; reason: string; eligible: boolean; last: { rec_date: string; kind: string } | undefined; recent: boolean };
 
 export function evaluate(d: Data): Result[] {
   const st = d.settings; const today = Date.now();
