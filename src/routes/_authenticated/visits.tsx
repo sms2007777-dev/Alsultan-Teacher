@@ -610,11 +610,11 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
               {extra.length > 0 && <tr><td style={cell} colSpan={3}>{extra.map(([k, x]) => <span key={k} style={{ marginInlineEnd: 16 }}><b>{k}:</b> {x}</span>)}</td></tr>}
             </tbody>
             </table>
-            <ScoreTable pageRows={pages[0]} />
+            <ScoreTable pageRows={pages[0] ?? []} />
           </section>
           <section className="vp-page">
             <PrintHeader title={`${t.title || "استمارة الزيارة الصفية"} — تابع`} />
-            <ScoreTable pageRows={pages[1]} />
+            <ScoreTable pageRows={pages[1] ?? []} />
             <table style={{ marginTop: 5 }}><tbody><tr><td style={{ ...cell, fontWeight: 800, background: "#e8eef8" }} colSpan={2}>الإجمالي</td><td style={{ ...cell, textAlign: "center", fontWeight: 800 }}>{c.max}</td><td style={{ ...cell, textAlign: "center", fontWeight: 800 }}>{c.total} ({c.pct}٪ — {grade(c.pct)})</td></tr></tbody></table>
           {v.analysis && (
             <table className="vp-analysis" style={{ marginTop: 5 }}>
