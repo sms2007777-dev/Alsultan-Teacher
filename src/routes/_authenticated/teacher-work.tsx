@@ -154,16 +154,21 @@ function TeacherWorkPage() {
   );
   const navBtn = "grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition hover:border-gold hover:text-gold";
 
-  const printStyle = <style>{`@media print{
+  const printStyle = <style>{`.tw-print{display:block!important;align-items:initial!important}
+      @media print{
         @page{size:A4 landscape;margin:8mm}
         body{color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
         .no-print{display:none!important}
         .print-only{display:block!important}
         .tw-print{border:none!important;box-shadow:none!important;padding:0!important;background:#fff!important}
         .tw-print table{width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:9px!important}
-        .tw-print th,.tw-print td{border:1px solid #999!important;padding:1.2mm 1mm!important;text-align:center!important;overflow-wrap:anywhere!important}
+        .tw-print th,.tw-print td{border:1px solid #999!important;padding:.9mm 1mm!important;text-align:center!important;overflow-wrap:anywhere!important}
         .tw-print td button{border:none!important;background:none!important;padding:0!important;min-width:0!important;color:#000!important}
         .tw-print tr{break-inside:avoid}
+        .tw-print thead{display:table-header-group}
+        .tw-print .overflow-x-auto{overflow:visible!important}
+        .tw-print .text-muted-foreground{color:#000!important}
+        .tw-print thead tr{background:#e8e8e8!important}
       }`}</style>;
 
   if (stmt) {
