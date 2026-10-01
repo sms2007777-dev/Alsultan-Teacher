@@ -1,0 +1,356 @@
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useState } from "react";
+import { ArrowRight, ClipboardList, Copy, FileText, Loader2, Lock, Plus, Printer, Save, Sparkles, Trash2, Unlock, Users, Wand2, X } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { IconGrowth } from "@/components/sultan-icons";
+import moeLogo from "@/assets/moe-official-logo.png";
+import { ar } from "@/lib/schedule-utils";
+import { STAFF_QUESTIONS, TEACHER_QUESTIONS } from "@/lib/growth-questions";
+import { analyzeGrowthResponse, analyzeGrowthSurvey, generateGrowthPlan, type OverallAnalysis, type PersonAnalysis, type PlanItem, type Question } from "@/lib/growth-ai.functions";
+
+export const Route = createFileRoute("/_authenticated/growth")({
+  beforeLoad: ({ context }) => {
+    if (!context.isAdmin) throw redirect({ to: "/dashboard" });
+  },
+  head: () => ({
+    meta: [
+      { title: "النمو المهني | منصة السلطان الذكية" },
+      { name: "description", content: "استبيان الاحتياجات التدريبية للمعلمين والإداريين وتحليلها ذكيًا وبناء خطة النمو المهني." },
+      { property: "og:title", content: "النمو المهني | منصة السلطان الذكية" },
+      { property: "og:description", content: "احتياجات تدريبية وتحليل ذكي وخطة نمو مهني للمدرسة." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: GrowthPage,
+});
+
+type Survey = { id: string; audience: string; title: string; intro: string; questions: Question[]; token: string; is_open: boolean; overall_analysis: OverallAnalysis | null };
+type Resp = { id: string; survey_id: string; respondent_name: string; answers: Record<string, string | string[]>; analysis: PersonAnalysis | null; created_at: string };
+type Plan = PlanItem & { id?: string };
+type Tab = "surveys" | "responses" | "plan";
+type PrintView = null | { kind: "person"; r: Resp } | { kind: "all"; s: Survey } | { kind: "plan" };
+
+const AUD: Record<string, string> = { teacher: "المعلمين", staff: "الإداريين" };
+const PRI: Record<string, string> = { "عالية": "border-destructive/50 bg-destructive/10 text-destructive", "متوسطة": "border-gold/50 bg-gold/15 text-gold", "منخفضة": "border-status/50 bg-status/15 text-status" };
+const COLS: { k: keyof PlanItem; label: string; w: number }[] = [
+  { k: "task", label: "المهمة / النشاط", w: 22 }, { k: "activity_type", label: "نوع النشاط", w: 11 }, { k: "exec_date", label: "تاريخ التنفيذ", w: 10 },
+  { k: "method", label: "أسلوب التنفيذ", w: 12 }, { k: "targets", label: "المستهدفون", w: 12 }, { k: "owner", label: "مسؤول التنفيذ", w: 12 }, { k: "indicator", label: "مؤشر تحقيق الهدف", w: 21 },
+];
+const ansText = (v: unknown) => (Array.isArray(v) ? v.join("، ") : String(v ?? "—")) || "—";
+
+function GrowthPage() {
+  const [tab, setTab] = useState<Tab>("surveys");
+  const [surveys, setSurveys] = useState<Survey[]>([]);
+  const [resps, setResps] = useState<Resp[]>([]);
+  const [plan, setPlan] = useState<Plan[]>([]);
+  const [sel, setSel] = useState<string>("");
+  const [busy, setBusy] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
+  const [print, setPrint] = useState<PrintView>(null);
+  const [year, setYear] = useState("1448هـ");
+  const anaOne = useServerFn(analyzeGrowthResponse);
+  const anaAll = useServerFn(analyzeGrowthSurvey);
+  const genPlan = useServerFn(generateGrowthPlan);
+
+  async function load() {
+    const [s, r, p] = await Promise.all([
+      supabase.from("pd_surveys").select("*").order("created_at"),
+      supabase.from("pd_responses").select("*").order("created_at", { ascending: false }),
+      supabase.from("pd_plan_items").select("*").order("sort"),
+    ]);
+    const ss = (s.data ?? []) as unknown as Survey[];
+    setSurveys(ss);
+    setResps((r.data ?? []) as unknown as Resp[]);
+    setPlan((p.data ?? []) as Plan[]);
+    setSel((cur) => cur || ss[0]?.id || "");
+  }
+  useEffect(() => { void load(); }, []);
+
+  async function createSurvey(aud: "teacher" | "staff") {
+    setBusy(`c-${aud}`);
+    await supabase.from("pd_surveys").insert({
+      audience: aud, title: `استبيان الاحتياجات التدريبية — ${AUD[aud]}`,
+      intro: "نسعد بمشاركتك في تحديد احتياجاتك التدريبية؛ لبناء خطة نمو مهني تلبي تطلعاتك وتخدم أهداف المدرسة.",
+      questions: (aud === "teacher" ? TEACHER_QUESTIONS : STAFF_QUESTIONS) as never,
+    });
+    setBusy(""); void load();
+  }
+  const patchSurvey = (id: string, p: Partial<Survey>) => setSurveys((xs) => xs.map((x) => (x.id === id ? { ...x, ...p } : x)));
+  async function saveSurvey(s: Survey) {
+    setBusy(`s-${s.id}`);
+    const { error } = await supabase.from("pd_surveys").update({ title: s.title, intro: s.intro, questions: s.questions as never, is_open: s.is_open }).eq("id", s.id);
+    setBusy(""); error ? toast.error("تعذّر الحفظ") : toast.success("حُفظ الاستبيان");
+  }
+  const link = (s: Survey) => `${window.location.origin}/survey/${s.token}`;
+  async function copy(s: Survey) { await navigator.clipboard.writeText(link(s)); toast.success("نُسخ الرابط — أرسله الآن"); }
+
+  async function runOne(r: Resp) {
+    setBusy(`r-${r.id}`);
+    try { const a = await anaOne({ data: { responseId: r.id } }); setResps((xs) => xs.map((x) => (x.id === r.id ? { ...x, analysis: a } : x))); }
+    catch (e) { toast.error((e as Error).message); }
+    setBusy("");
+  }
+  async function runAll(s: Survey) {
+    setBusy(`a-${s.id}`);
+    try { const a = await anaAll({ data: { surveyId: s.id } }); patchSurvey(s.id, { overall_analysis: a }); }
+    catch (e) { toast.error((e as Error).message); }
+    setBusy("");
+  }
+  async function makePlan() {
+    if (plan.length && !confirm("سيتم استبدال الخطة الحالية بخطة جديدة. متابعة؟")) return;
+    setBusy("plan");
+    try { const items = await genPlan({ data: { year } }); setPlan(items); toast.success("وُلّدت الخطة — راجعها ثم احفظ"); }
+    catch (e) { toast.error((e as Error).message); }
+    setBusy("");
+  }
+  async function savePlan() {
+    setBusy("save");
+    await supabase.from("pd_plan_items").delete().not("id", "is", null);
+    const { error } = await supabase.from("pd_plan_items").insert(plan.map(({ id: _id, ...p }, i) => ({ ...p, sort: i })));
+    setBusy(""); error ? toast.error("تعذّر حفظ الخطة") : (toast.success("حُفظت الخطة"), void load());
+  }
+
+  const navBtn = "grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition hover:border-gold hover:text-gold";
+  const btn = "inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition hover:-translate-y-0.5 disabled:opacity-50";
+  const primary = `${btn} bg-primary text-primary-foreground`;
+  const ghost = `${btn} border border-border bg-card text-primary hover:border-gold`;
+  const input = "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm";
+  const printCss = <style>{`@media print{@page{size:A4 ${print?.kind === "plan" ? "landscape" : "portrait"};margin:10mm}
+    body{color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    html,body,.min-h-screen{background:#fff!important}
+    .no-print{display:none!important} main{padding:0!important;max-width:none!important}
+    .gp{border:none!important;box-shadow:none!important;padding:0!important}
+    .gp table{width:100%;border-collapse:collapse;font-size:10px;table-layout:fixed}
+    .gp th,.gp td{border:1px solid #888!important;padding:1.2mm!important;overflow-wrap:anywhere}
+    .gp thead{display:table-header-group} .gp tr,.gp .avoid{break-inside:avoid}}`}</style>;
+
+  /* ---------- عرض الطباعة ---------- */
+  if (print) {
+    const s = print.kind === "person" ? surveys.find((x) => x.id === print.r.survey_id) : print.kind === "all" ? print.s : null;
+    const head = print.kind === "plan" ? `خطة النمو المهني للعام الدراسي ${year}` : print.kind === "person" ? `تقرير الاحتياجات التدريبية — ${print.r.respondent_name}` : `التقرير الشامل للاحتياجات التدريبية — ${AUD[print.s.audience]}`;
+    return (
+      <div className="min-h-screen bg-background" dir="rtl">
+        {printCss}
+        <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
+          <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-5">
+            <button onClick={() => setPrint(null)} className={navBtn} aria-label="إغلاق"><X className="h-5 w-5" /></button>
+            <span className="text-sm font-medium">معاينة قبل الطباعة</span>
+            <button onClick={() => window.print()} className={`${primary} ms-auto`}><Printer className="h-4 w-4" /> طباعة</button>
+          </div>
+        </header>
+        <main className="mx-auto max-w-5xl px-5 py-8">
+          <section className="gp ds-card bg-white p-6 text-black">
+            <div className="mb-4 text-center">
+              <img src={moeLogo} alt="وزارة التعليم" className="mx-auto h-14 w-auto" />
+              <h2 className="mt-2 text-lg font-bold">{head}</h2>
+            </div>
+            {print.kind === "person" && (() => {
+              const a = print.r.analysis;
+              return (
+                <div className="space-y-4 text-sm">
+                  {a && <p className="avoid rounded border border-gray-300 p-3 leading-7"><b>الملخص: </b>{a.summary}</p>}
+                  {a && (
+                    <table><thead><tr className="bg-gray-100"><th style={{ width: "5%" }}>م</th><th style={{ width: "30%" }}>الاحتياج التدريبي</th><th style={{ width: "12%" }}>الأولوية</th><th>المبرر</th></tr></thead>
+                      <tbody>{a.needs.map((n, i) => <tr key={i}><td className="text-center">{ar(i + 1)}</td><td>{n.title}</td><td className="text-center">{n.priority}</td><td>{n.reason}</td></tr>)}</tbody></table>
+                  )}
+                  {a && <div className="avoid"><b>البرامج المقترحة:</b><ul className="mt-1 list-disc ps-6 leading-7">{a.recommendations.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
+                  <table><thead><tr className="bg-gray-100"><th style={{ width: "45%" }}>السؤال</th><th>الإجابة</th></tr></thead>
+                    <tbody>{(s?.questions ?? []).map((q) => <tr key={q.id}><td>{q.text}</td><td>{ansText(print.r.answers[q.id])}</td></tr>)}</tbody></table>
+                </div>
+              );
+            })()}
+            {print.kind === "all" && (() => {
+              const a = print.s.overall_analysis;
+              if (!a) return null;
+              return (
+                <div className="space-y-4 text-sm">
+                  <p className="avoid rounded border border-gray-300 p-3 leading-7"><b>الملخص التنفيذي: </b>{a.summary} <span className="block">عدد المستجيبين: {ar(resps.filter((r) => r.survey_id === print.s.id).length)}</span></p>
+                  <table><thead><tr className="bg-gray-100"><th style={{ width: "6%" }}>م</th><th>الاحتياج التدريبي</th><th style={{ width: "16%" }}>عدد المحتاجين</th><th style={{ width: "14%" }}>الأولوية</th></tr></thead>
+                    <tbody>{a.top_needs.map((n, i) => <tr key={i}><td className="text-center">{ar(i + 1)}</td><td>{n.title}</td><td className="text-center">{ar(n.count)}</td><td className="text-center">{n.priority}</td></tr>)}</tbody></table>
+                  <table><thead><tr className="bg-gray-100"><th style={{ width: "30%" }}>المجموعة التدريبية</th><th>الأعضاء</th></tr></thead>
+                    <tbody>{a.groups.map((g, i) => <tr key={i}><td>{g.title}</td><td>{g.members.join("، ")}</td></tr>)}</tbody></table>
+                  <div className="avoid"><b>أهداف المدرسة التي يخدمها التطوير:</b><ul className="mt-1 list-disc ps-6 leading-7">{a.school_goals.map((x, i) => <li key={i}>{x}</li>)}</ul></div>
+                  <div className="avoid"><b>التوصيات:</b><ul className="mt-1 list-disc ps-6 leading-7">{a.recommendations.map((x, i) => <li key={i}>{x}</li>)}</ul></div>
+                </div>
+              );
+            })()}
+            {print.kind === "plan" && (
+              <table>
+                <thead><tr className="bg-gray-100"><th style={{ width: "4%" }}>م</th>{COLS.map((c) => <th key={c.k} style={{ width: `${c.w * 0.96}%` }}>{c.label}</th>)}</tr></thead>
+                <tbody>{plan.map((p, i) => <tr key={i}><td className="text-center">{ar(i + 1)}</td>{COLS.map((c) => <td key={c.k}>{p[c.k]}</td>)}</tr>)}</tbody>
+              </table>
+            )}
+            <div className="avoid mt-10 flex justify-between px-6 text-xs">
+              <span>وكيل الشؤون التعليمية: ....................</span>
+              <span>مدير المدرسة: ....................</span>
+            </div>
+          </section>
+        </main>
+      </div>
+    );
+  }
+
+  const tabBtn = (k: Tab, label: string, Icon: typeof Users) => (
+    <button onClick={() => setTab(k)} className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-all ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-primary"}`}><Icon className="h-4 w-4" /> {label}</button>
+  );
+  const cur = surveys.find((s) => s.id === sel);
+  const curResps = resps.filter((r) => r.survey_id === sel);
+
+  return (
+    <div className="min-h-screen bg-background" dir="rtl">
+      <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5 sm:px-8">
+          <Link to="/dashboard" className={navBtn} aria-label="العودة إلى الرئيسية"><ArrowRight className="h-5 w-5" /></Link>
+          <div className="text-sm text-muted-foreground">الرئيسية <span className="mx-1">/</span> <span className="font-medium text-foreground">النمو المهني</span></div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8">
+        <div className="ds-rise mb-6 flex items-center gap-4">
+          <div className="ds-glyph"><IconGrowth className="h-6 w-6" /></div>
+          <div><h1 className="font-display text-3xl sm:text-4xl">النمو المهني</h1><p className="mt-1 text-sm text-muted-foreground">الاحتياجات التدريبية وخطة التطوير المهني</p></div>
+        </div>
+        <nav className="ds-card mb-5 flex gap-1 p-1.5">
+          {tabBtn("surveys", "استبيان الاحتياجات", ClipboardList)}
+          {tabBtn("responses", `الاستجابات (${ar(resps.length)})`, Users)}
+          {tabBtn("plan", "خطة النمو المهني", FileText)}
+        </nav>
+
+        {tab === "surveys" && (
+          <div className="space-y-5">
+            {(["teacher", "staff"] as const).filter((a) => !surveys.some((s) => s.audience === a)).map((a) => (
+              <div key={a} className="ds-card flex flex-wrap items-center gap-3 p-5">
+                <Wand2 className="h-6 w-6 text-gold" />
+                <div><b>استبيان {AUD[a]}</b><p className="text-xs text-muted-foreground">يُولّد تلقائيًا بأسئلة جاهزة ويمكنك تعديلها</p></div>
+                <button onClick={() => createSurvey(a)} disabled={!!busy} className={`${primary} ms-auto`}>{busy === `c-${a}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} توليد الاستبيان</button>
+              </div>
+            ))}
+            {surveys.map((s) => (
+              <section key={s.id} className="ds-card p-5">
+                <div className="mb-4 flex flex-wrap items-center gap-2">
+                  <span className="rounded-full border border-gold/50 bg-gold/15 px-3 py-1 text-xs font-bold text-gold">{AUD[s.audience]}</span>
+                  <span className="text-xs text-muted-foreground">{ar(resps.filter((r) => r.survey_id === s.id).length)} استجابة</span>
+                  <button onClick={() => { patchSurvey(s.id, { is_open: !s.is_open }); void supabase.from("pd_surveys").update({ is_open: !s.is_open }).eq("id", s.id); }} className={`${ghost} ms-auto`}>{s.is_open ? <><Unlock className="h-4 w-4" /> مفتوح</> : <><Lock className="h-4 w-4" /> مغلق</>}</button>
+                  <button onClick={() => copy(s)} className={primary}><Copy className="h-4 w-4" /> نسخ الرابط</button>
+                </div>
+                <div className="mb-3 truncate rounded-lg border border-dashed border-border bg-muted/30 px-3 py-2 text-xs ltr:text-left" dir="ltr">{link(s)}</div>
+                <input value={s.title} onChange={(e) => patchSurvey(s.id, { title: e.target.value })} className={`${input} mb-2 font-bold`} />
+                <textarea value={s.intro} onChange={(e) => patchSurvey(s.id, { intro: e.target.value })} rows={2} className={`${input} mb-4`} />
+                <div className="space-y-2">
+                  {s.questions.map((q, i) => {
+                    const setQ = (p: Partial<Question>) => patchSurvey(s.id, { questions: s.questions.map((x, j) => (j === i ? { ...x, ...p } : x)) });
+                    return (
+                      <div key={q.id} className="grid gap-2 rounded-lg border border-border p-3 sm:grid-cols-[2rem_1fr_9rem_2.5rem] sm:items-start">
+                        <span className="text-sm font-bold text-primary">{ar(i + 1)}</span>
+                        <div className="space-y-2">
+                          <input value={q.text} onChange={(e) => setQ({ text: e.target.value })} className={input} />
+                          {q.type !== "text" && <input value={(q.options ?? []).join("، ")} onChange={(e) => setQ({ options: e.target.value.split(/[،,]/).map((x) => x.trim()).filter(Boolean) })} placeholder="الخيارات مفصولة بفاصلة" className={`${input} text-xs`} />}
+                        </div>
+                        <select value={q.type} onChange={(e) => { const t = e.target.value as Question["type"]; setQ({ type: t, options: t === "scale" ? ["لا أحتاج", "احتياج منخفض", "احتياج متوسط", "احتياج عالٍ"] : t === "text" ? [] : q.options ?? ["خيار ١", "خيار ٢"] }); }} className={input}>
+                          <option value="scale">مقياس الاحتياج</option><option value="choice">اختيار واحد</option><option value="multi">اختيار متعدد</option><option value="text">نص حر</option>
+                        </select>
+                        <button onClick={() => patchSurvey(s.id, { questions: s.questions.filter((_, j) => j !== i) })} className="grid h-9 w-9 place-items-center rounded-lg text-destructive hover:bg-destructive/10" aria-label="حذف السؤال"><Trash2 className="h-4 w-4" /></button>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button onClick={() => patchSurvey(s.id, { questions: [...s.questions, { id: `q${Date.now()}`, text: "سؤال جديد", type: "scale", options: ["لا أحتاج", "احتياج منخفض", "احتياج متوسط", "احتياج عالٍ"] }] })} className={ghost}><Plus className="h-4 w-4" /> إضافة سؤال</button>
+                  <button onClick={() => saveSurvey(s)} disabled={!!busy} className={`${primary} ms-auto`}>{busy === `s-${s.id}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} حفظ التعديلات</button>
+                </div>
+              </section>
+            ))}
+          </div>
+        )}
+
+        {tab === "responses" && (
+          <div className="space-y-5">
+            <div className="ds-card flex flex-wrap items-center gap-3 p-4">
+              <select value={sel} onChange={(e) => setSel(e.target.value)} className={`${input} w-auto`}>
+                {surveys.map((s) => <option key={s.id} value={s.id}>استبيان {AUD[s.audience]}</option>)}
+              </select>
+              <span className="text-sm text-muted-foreground">{ar(curResps.length)} استجابة</span>
+              {cur && <button onClick={() => runAll(cur)} disabled={!!busy || !curResps.length} className={`${primary} ms-auto`}>{busy === `a-${cur.id}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} تحليل ذكي للجميع</button>}
+              {cur?.overall_analysis && <button onClick={() => setPrint({ kind: "all", s: cur })} className={ghost}><Printer className="h-4 w-4" /> التقرير الشامل</button>}
+            </div>
+            {cur?.overall_analysis && (
+              <section className="ds-card border-gold/50 p-5">
+                <h3 className="mb-2 flex items-center gap-2 font-display text-lg"><Sparkles className="h-5 w-5 text-gold" /> التقرير الشامل — {AUD[cur.audience]}</h3>
+                <p className="mb-4 text-sm leading-7">{cur.overall_analysis.summary}</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {cur.overall_analysis.top_needs.map((n, i) => (
+                    <div key={i} className="flex items-center gap-3 rounded-lg border border-border p-3">
+                      <span className="grid h-8 w-8 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{ar(i + 1)}</span>
+                      <span className="flex-1 text-sm font-medium">{n.title}</span>
+                      <span className="text-xs text-muted-foreground">{ar(n.count)} مستجيب</span>
+                      <span className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${PRI[n.priority] ?? ""}`}>{n.priority}</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+            {!curResps.length && <div className="ds-card p-10 text-center text-sm text-muted-foreground">لا توجد استجابات بعد — انسخ رابط الاستبيان وأرسله.</div>}
+            {curResps.map((r) => (
+              <article key={r.id} className="ds-card p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button onClick={() => setOpen(open === r.id ? null : r.id)} className="text-start font-bold text-primary hover:text-gold">{r.respondent_name}</button>
+                  <span className="text-xs text-muted-foreground">{new Date(r.created_at).toLocaleDateString("ar-SA-u-ca-islamic-umalqura")}</span>
+                  {r.analysis && <span className="rounded-full border border-status/50 bg-status/15 px-2 py-0.5 text-[11px] text-status">مُحلّل</span>}
+                  <button onClick={() => runOne(r)} disabled={!!busy} className={`${ghost} ms-auto`}>{busy === `r-${r.id}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} {r.analysis ? "إعادة التحليل" : "تحليل"}</button>
+                  <button onClick={() => setPrint({ kind: "person", r })} className={ghost}><Printer className="h-4 w-4" /> تقرير</button>
+                </div>
+                {r.analysis && (
+                  <div className="mt-3 space-y-2">
+                    <p className="text-sm leading-7 text-muted-foreground">{r.analysis.summary}</p>
+                    <div className="flex flex-wrap gap-2">{r.analysis.needs.map((n, i) => <span key={i} title={n.reason} className={`rounded-full border px-3 py-1 text-xs font-medium ${PRI[n.priority] ?? ""}`}>{n.title}</span>)}</div>
+                  </div>
+                )}
+                {open === r.id && (
+                  <dl className="mt-3 grid gap-2 border-t border-border pt-3 text-sm sm:grid-cols-2">
+                    {(cur?.questions ?? []).map((q) => <div key={q.id}><dt className="text-xs text-muted-foreground">{q.text}</dt><dd className="font-medium">{ansText(r.answers[q.id])}</dd></div>)}
+                  </dl>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
+
+        {tab === "plan" && (
+          <div className="space-y-4">
+            <div className="ds-card flex flex-wrap items-center gap-3 p-4">
+              <label className="text-sm">العام الدراسي</label>
+              <input value={year} onChange={(e) => setYear(e.target.value)} className={`${input} w-28`} />
+              <button onClick={makePlan} disabled={!!busy} className={primary}>{busy === "plan" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} توليد الخطة تلقائيًا</button>
+              <button onClick={() => setPlan([...plan, { task: "", activity_type: "", exec_date: "", method: "", targets: "", owner: "", indicator: "" }])} className={ghost}><Plus className="h-4 w-4" /> بند يدوي</button>
+              <button onClick={savePlan} disabled={!!busy} className={`${primary} ms-auto`}>{busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} حفظ</button>
+              <button onClick={() => setPrint({ kind: "plan" })} disabled={!plan.length} className={ghost}><Printer className="h-4 w-4" /> طباعة</button>
+            </div>
+            {busy === "plan" && <p className="text-sm text-muted-foreground">يجري بناء الخطة من نتائج التحليل…</p>}
+            {!plan.length ? (
+              <div className="ds-card p-10 text-center text-sm text-muted-foreground">حلّل الاستجابات أولًا ثم اضغط «توليد الخطة تلقائيًا»، أو أضف بنودًا يدويًا.</div>
+            ) : (
+              <div className="ds-card overflow-x-auto p-2">
+                <table className="w-full min-w-[1100px] text-sm">
+                  <thead><tr className="bg-muted/50"><th className="w-8 p-2">م</th>{COLS.map((c) => <th key={c.k} className="p-2" style={{ width: `${c.w}%` }}>{c.label}</th>)}<th className="w-10" /></tr></thead>
+                  <tbody>
+                    {plan.map((p, i) => (
+                      <tr key={i} className="border-t border-border align-top">
+                        <td className="p-2 text-center font-bold text-primary">{ar(i + 1)}</td>
+                        {COLS.map((c) => (
+                          <td key={c.k} className="p-1"><textarea value={p[c.k]} onChange={(e) => setPlan(plan.map((x, j) => (j === i ? { ...x, [c.k]: e.target.value } : x)))} rows={c.k === "task" || c.k === "indicator" ? 3 : 2} className="w-full resize-y rounded border border-transparent bg-transparent p-1.5 text-xs hover:border-border focus:border-primary focus:bg-background" /></td>
+                        ))}
+                        <td className="p-1"><button onClick={() => setPlan(plan.filter((_, j) => j !== i))} className="grid h-8 w-8 place-items-center rounded text-destructive hover:bg-destructive/10" aria-label="حذف البند"><Trash2 className="h-4 w-4" /></button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

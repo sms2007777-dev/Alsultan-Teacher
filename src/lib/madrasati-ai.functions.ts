@@ -28,7 +28,7 @@ const rowSchema = z.object({
   note: z.string().default(""),
 });
 
-async function assertAdmin(supabase: any, userId: string) {
+export async function assertAdmin(supabase: any, userId: string) {
   const { data } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
   if (!data) throw new Error("غير مصرح");
 }
@@ -36,14 +36,14 @@ async function assertAdmin(supabase: any, userId: string) {
 const norm = (s: string) =>
   s.replace(/[إأآا]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[ًٌٍَُِّْـ]/g, "").replace(/\s+/g, " ").trim();
 
-function extractJson(text: string) {
+export function extractJson(text: string) {
   const s = text.indexOf("{");
   const e = text.lastIndexOf("}");
   if (s < 0 || e <= s) throw new Error("bad");
   return JSON.parse(text.slice(s, e + 1));
 }
 
-async function callModel(system: string, content: any[]) {
+export async function callModel(system: string, content: any[]) {
   const apiKey = process.env["LOVABLE_API_KEY"];
   if (!apiKey) throw new Error("خدمة الذكاء الاصطناعي غير مهيأة");
   const { createOpenAI } = await import("@ai-sdk/openai");

@@ -584,6 +584,119 @@ export type Database = {
           },
         ]
       }
+      pd_plan_items: {
+        Row: {
+          activity_type: string
+          created_at: string
+          exec_date: string
+          id: string
+          indicator: string
+          method: string
+          owner: string
+          sort: number
+          targets: string
+          task: string
+        }
+        Insert: {
+          activity_type?: string
+          created_at?: string
+          exec_date?: string
+          id?: string
+          indicator?: string
+          method?: string
+          owner?: string
+          sort?: number
+          targets?: string
+          task?: string
+        }
+        Update: {
+          activity_type?: string
+          created_at?: string
+          exec_date?: string
+          id?: string
+          indicator?: string
+          method?: string
+          owner?: string
+          sort?: number
+          targets?: string
+          task?: string
+        }
+        Relationships: []
+      }
+      pd_responses: {
+        Row: {
+          analysis: Json | null
+          answers: Json
+          created_at: string
+          id: string
+          respondent_name: string
+          respondent_role: string
+          survey_id: string
+        }
+        Insert: {
+          analysis?: Json | null
+          answers?: Json
+          created_at?: string
+          id?: string
+          respondent_name?: string
+          respondent_role?: string
+          survey_id: string
+        }
+        Update: {
+          analysis?: Json | null
+          answers?: Json
+          created_at?: string
+          id?: string
+          respondent_name?: string
+          respondent_role?: string
+          survey_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pd_responses_survey_id_fkey"
+            columns: ["survey_id"]
+            isOneToOne: false
+            referencedRelation: "pd_surveys"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pd_surveys: {
+        Row: {
+          audience: string
+          created_at: string
+          id: string
+          intro: string
+          is_open: boolean
+          overall_analysis: Json | null
+          questions: Json
+          title: string
+          token: string
+        }
+        Insert: {
+          audience?: string
+          created_at?: string
+          id?: string
+          intro?: string
+          is_open?: boolean
+          overall_analysis?: Json | null
+          questions?: Json
+          title?: string
+          token?: string
+        }
+        Update: {
+          audience?: string
+          created_at?: string
+          id?: string
+          intro?: string
+          is_open?: boolean
+          overall_analysis?: Json | null
+          questions?: Json
+          title?: string
+          token?: string
+        }
+        Relationships: []
+      }
       permission_requests: {
         Row: {
           admin_note: string
