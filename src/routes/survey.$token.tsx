@@ -191,9 +191,7 @@ function SurveyPage() {
             {s.questions.map((q, i) => (
               <div key={q.id} className={card}>
                 <p className="mb-3 text-sm font-bold">{i + 1}. {q.text}</p>
-                {q.type === "text" && q.id === "spec" && s.audience !== "staff" ? (
-                  <SpecPicker value={(ans[q.id] as string) ?? ""} onChange={(v) => setAns((a) => ({ ...a, [q.id]: v }))} />
-                ) : q.type === "text" ? (
+                {q.type === "text" ? (
                   <textarea value={(ans[q.id] as string) ?? ""} onChange={(e) => setAns({ ...ans, [q.id]: e.target.value })} rows={2} maxLength={1000} className="w-full rounded-lg border border-border bg-background px-3 py-2" />
                 ) : (
                   <div className="flex flex-wrap gap-2">
