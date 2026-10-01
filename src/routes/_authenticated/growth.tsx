@@ -196,14 +196,20 @@ function GrowthPage() {
     .gp-plan-signatures{margin-top:8mm!important}}
     @media print{
     .gp-report{width:auto!important;min-height:0!important}
+    .gp-report{font-size:9.5px!important;line-height:1.55!important}
     .gp-report .gp-summary{padding:2.5mm 3mm!important}
-    .gp-report .gp-section{margin-top:3mm!important}
+    .gp-report .gp-meta{margin-bottom:2.5mm!important}
+    .gp-report .gp-meta>div{padding:1.8mm 2mm!important}
+    .gp-report .gp-meta b{font-size:12px!important}
+    .gp-report .gp-section{margin-top:2.5mm!important}
     .gp-report .gp-section-title{padding:1.5mm 2.5mm!important}
-    .gp-report .gp-item{padding:2mm 2.5mm!important}
-    .gp-report table{font-size:10px!important}
-    .gp-report th,.gp-report td{padding:1.8mm!important}
+    .gp-report .gp-grid{gap:1.5mm!important}
+    .gp-report .gp-item{padding:1.5mm 2mm!important;line-height:1.55!important}
+    .gp-report table{font-size:9px!important;line-height:1.45!important}
+    .gp-report th,.gp-report td{padding:1.35mm!important}
     .gp-report thead{display:table-header-group}
     .gp-report tr,.gp-report .gp-item{break-inside:avoid!important}
+    .gp-report>.avoid{margin-top:5mm!important}
     }
   `}</style>;
 
