@@ -2,14 +2,14 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
-import { ArrowRight, FileDown, FileUp, Loader2, Pencil, Plus, Printer, Save, Search, Trash2, X } from "lucide-react";
+import { Sparkles, ArrowRight, FileDown, FileUp, Loader2, Pencil, Plus, Printer, Save, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { IconVisits } from "@/components/sultan-icons";
 import { PrintHeader } from "@/components/print-header";
 import { safePrint } from "@/lib/print";
 import { ar, classLabel, gradeIndex, pdfToImages } from "@/lib/schedule-utils";
-import { extractVisitTemplate, type VisitTemplate } from "@/lib/visits-ai.functions";
+import { analyzeVisit, extractVisitTemplate, type VisitAnalysis, type VisitTemplate } from "@/lib/visits-ai.functions";
 
 export const Route = createFileRoute("/_authenticated/visits")({
   beforeLoad: ({ context }) => {
@@ -33,9 +33,9 @@ type Teacher = { id: string; full_name: string };
 type Visit = {
   id: string; template_id: string | null; template_snapshot: VisitTemplate; teacher_id: string; grade: string; section: string; visit_date: string;
   subject: string; topic: string; students_total: number | null; students_present: number | null; students_absent: number | null;
-  info: Record<string, string>; scores: Record<string, number>; total: number; max_total: number; notes: string; created_at: string;
+  info: Record<string, string>; scores: Record<string, number>; total: number; max_total: number; notes: string; created_at: string; analysis?: VisitAnalysis | null;
 };
-type Draft = Omit<Visit, "id" | "created_at" | "total" | "max_total"> & { id?: string };
+type Draft = Omit<Visit, "id" | "created_at" | "total" | "max_total" | "analysis"> & { id?: string };
 type Tab = "new" | "records" | "form";
 
 const BASIC = /^(المادة|الموضوع|موضوع الدرس|عنوان الدرس|عدد الطلاب|اسم المعلم|المعلم|الصف|الفصل|التاريخ|اليوم)$/;
@@ -67,6 +67,14 @@ function VisitsPage() {
   const [tplDraft, setTplDraft] = useState<(VisitTemplate & { file_name: string }) | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const extract = useServerFn(extractVisitTemplate);
+  const analyze = useServerFn(analyzeVisit);
+  const [openA, setOpenA] = useState<string | null>(null);
+  async function runAnalysis(v: Visit) {
+    setBusy(`a-${v.id}`);
+    try { const a = await analyze({ data: { visitId: v.id } }); setVisits((xs) => xs.map((x) => (x.id === v.id ? { ...x, analysis: a } : x))); setOpenA(v.id); toast.success("اكتمل التحليل الذكي"); }
+    catch (e) { toast.error((e as Error).message); }
+    setBusy("");
+  }
 
   async function load() {
     const [t, te, c, sch, v] = await Promise.all([
@@ -116,7 +124,8 @@ function VisitsPage() {
     if (missing && !confirm(`لم تُقيَّم ${ar(missing)} من البنود. حفظ الزيارة على أي حال؟`)) return;
     setBusy("save");
     const { data: u } = await supabase.auth.getUser();
-    const row = { ...draft, total: c.total, max_total: c.max, template_snapshot: t as never, info: draft.info as never, scores: draft.scores as never };
+    const { analysis: _a, ...clean } = draft as Draft & { analysis?: unknown };
+    const row = { ...clean, total: c.total, max_total: c.max, template_snapshot: t as never, info: draft.info as never, scores: draft.scores as never };
     const { id, ...rest } = row;
     const res = id ? await supabase.from("class_visits").update(rest).eq("id", id).select("*").single()
       : await supabase.from("class_visits").insert({ ...rest, created_by: u.user?.id ?? null }).select("*").single();
@@ -344,8 +353,15 @@ function VisitsPage() {
                       <div className="mt-3 flex flex-wrap gap-2">
                         <button onClick={() => { setDraft({ ...v }); setTab("new"); }} className={`${ghost} px-3 py-1.5 text-xs`}><Pencil className="h-3.5 w-3.5" /> فتح وتعديل</button>
                         <button onClick={() => setPrintV(v)} className={`${ghost} px-3 py-1.5 text-xs`}><Printer className="h-3.5 w-3.5" /> طباعة / PDF</button>
+                        <button onClick={() => (v.analysis && busy !== `a-${v.id}` ? setOpenA(openA === v.id ? null : v.id) : runAnalysis(v))} disabled={busy === `a-${v.id}`} className={`${gold} px-3 py-1.5 text-xs`}>{busy === `a-${v.id}` ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> جارٍ التحليل…</> : <><Sparkles className="h-3.5 w-3.5" /> {v.analysis ? (openA === v.id ? "إخفاء التحليل" : "عرض التحليل") : "تحليل ذكي"}</>}</button>
                         <button onClick={() => del(v)} className={`${btn} px-3 py-1.5 text-xs text-destructive`}><Trash2 className="h-3.5 w-3.5" /> حذف</button>
                       </div>
+                      {openA === v.id && v.analysis && (
+                        <div className="mt-4 border-t border-border pt-4">
+                          <AnalysisBlock a={v.analysis} />
+                          <button onClick={() => runAnalysis(v)} disabled={!!busy} className="mt-3 text-xs font-bold text-primary underline">إعادة التحليل</button>
+                        </div>
+                      )}
                     </article>
                   );
                 })}
@@ -354,6 +370,27 @@ function VisitsPage() {
           </section>
         )}
       </main>
+    </div>
+  );
+}
+
+function AnalysisBlock({ a }: { a: VisitAnalysis }) {
+  const groups: [string, string[], string][] = [
+    ["مواطن القوة", a.strengths, "border-status/40 bg-status/10"],
+    ["جوانب التميز", a.distinctions, "border-gold/50 bg-gold/10"],
+    ["التوصيات", a.recommendations, "border-primary/30 bg-primary/5"],
+  ];
+  return (
+    <div className="space-y-3 text-sm">
+      {a.summary && <p className="leading-7 text-muted-foreground">{a.summary}</p>}
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+        {groups.map(([t, xs, c]) => (
+          <div key={t} className={`rounded-xl border p-3 ${c}`}>
+            <h4 className="mb-2 font-display text-sm">{t}</h4>
+            <ul className="list-disc space-y-1 pr-4 text-xs leading-6">{xs.length ? xs.map((x, i) => <li key={i}>{x}</li>) : <li>—</li>}</ul>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -422,6 +459,12 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
               <tr><td style={{ ...cell, fontWeight: 800, background: "#e8eef8" }} colSpan={2}>الإجمالي</td><td style={{ ...cell, textAlign: "center", fontWeight: 800 }}>{c.max}</td><td style={{ ...cell, textAlign: "center", fontWeight: 800 }}>{c.total} ({c.pct}٪ — {grade(c.pct)})</td></tr>
             </tbody>
           </table>
+          {v.analysis && (
+            <table style={{ marginTop: 8 }}>
+              <thead><tr><th style={cell}>مواطن القوة</th><th style={cell}>جوانب التميز</th><th style={cell}>التوصيات</th></tr></thead>
+              <tbody><tr>{[v.analysis.strengths, v.analysis.distinctions, v.analysis.recommendations].map((xs, i) => <td key={i} style={{ ...cell, verticalAlign: "top" }}><ul style={{ margin: 0, paddingInlineStart: 16 }}>{xs.map((x, j) => <li key={j}>{x}</li>)}</ul></td>)}</tr></tbody>
+            </table>
+          )}
           {v.notes && <div style={{ ...cell, marginTop: 8, whiteSpace: "pre-wrap" }}><b>ملاحظات وتوصيات:</b> {v.notes}</div>}
           <div style={{ display: "flex", justifyContent: "space-between", marginTop: 28, fontWeight: 700 }}>
             <span>توقيع المعلم: ....................</span><span>مدير المدرسة: ....................</span>
