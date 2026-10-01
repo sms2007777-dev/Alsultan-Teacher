@@ -1,0 +1,1 @@
+ALTER TABLE public.school_calendar ADD COLUMN IF NOT EXISTS week_overrides jsonb NOT NULL DEFAULT '{}'::jsonb;
