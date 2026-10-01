@@ -1,6 +1,6 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, CalendarDays, CalendarRange, Loader2, Pencil, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowRight, CalendarDays, CalendarOff, CalendarRange, ChevronDown, Loader2, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ar } from "@/lib/schedule-utils";
 import { buildWeeks, DEFAULT_CALENDAR, isoDate, parseDate, semesterOf, weekOrdinal, type Holiday, type SchoolCalendar } from "@/lib/school-weeks";
@@ -62,6 +62,7 @@ function SettingsPage() {
   const dayCount = (h: Holiday) => Math.round((parseDate(h.end ?? h.start).getTime() - parseDate(h.start).getTime()) / 86400000) + 1;
   const fmt = (x: string) => `${hijri(parseDate(x))} (${ar(parseDate(x).getDate())}/${ar(parseDate(x).getMonth() + 1)})`;
   const [editing, setEditing] = useState<Holiday | null>(null);
+  const [editOpen, setEditOpen] = useState<string | null>(null);
   const same = (a: Holiday, b: Holiday) => a.start === b.start && a.end === b.end && a.label === b.label;
   const addDayHoliday = () => {
     if (!dFrom) { setMsg("اختر تاريخ بداية الإجازة"); return; }
@@ -98,7 +99,7 @@ function SettingsPage() {
 
         {loading ? <div className="flex h-40 items-center justify-center"><Loader2 className="h-5 w-5 animate-spin" /></div> : (
           <>
-            <section className="ds-card mb-6 p-5">
+            <section className="mb-6 rounded-xl border border-border bg-card shadow-sm p-5">
               <h2 className="mb-4 flex items-center gap-2 font-display text-lg"><CalendarRange className="h-5 w-5 text-gold" /> التقويم المدرسي</h2>
               <div className="grid gap-4 sm:grid-cols-3">
                 <label className="text-sm">بداية الأسبوع الأول (الأحد)
@@ -124,7 +125,7 @@ function SettingsPage() {
               </div>
             </section>
 
-            <section className="ds-card mb-6 p-5">
+            <section className="mb-6 rounded-xl border border-border bg-card shadow-sm p-5">
               <h2 className="mb-1 flex items-center gap-2 font-display text-lg"><CalendarDays className="h-5 w-5 text-gold" /> إجازات بالأيام</h2>
               <p className="mb-4 text-xs text-muted-foreground">لليوم الوطني أو الإجازات المطوّلة أو أي أيام محددة؛ اختر من تاريخ إلى تاريخ (أو يومًا واحدًا). إن غطّت الإجازة أيام الأسبوع الخمسة كلها صار الأسبوع إجازة ولا يُحتسب في الترقيم.</p>
               <div className="mb-3 flex flex-wrap gap-2">
@@ -166,70 +167,84 @@ function SettingsPage() {
               <p className="mt-3 text-[11px] text-muted-foreground">لا تنس الضغط على «حفظ» في أعلى الصفحة بعد الإضافة أو الحذف.</p>
             </section>
 
-            <section className="ds-card overflow-hidden">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4">
+            <section className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5">
                 <div>
-                  <h2 className="font-display text-lg">الأسابيع الدراسية — تعديل يدوي</h2>
-                  <p className="text-[11px] text-muted-foreground">غيّر رقم أي أسبوع (تتابع الأرقام بعده تلقائيًا)، أو اضغط «يبدأ الفصل الثاني»، أو اكتب ملاحظة، أو حوّل الأسبوع إلى إجازة. ثم اضغط «حفظ» في الأعلى.</p>
+                  <h2 className="flex items-center gap-2 font-display text-lg"><CalendarDays className="h-5 w-5 text-gold" /> الأسابيع الدراسية — تعديل يدوي</h2>
+                  <p className="mt-1 text-xs text-muted-foreground">اضغط «تعديل يدوي» أمام أي أسبوع لتغيير رقمه أو تحويله إجازة أو كتابة ملاحظة، ثم اضغط «حفظ» في الأعلى.</p>
                 </div>
-                {overrideCount > 0 && <button onClick={() => setCal((c) => ({ ...c, week_overrides: {} }))} className="rounded-lg border border-border px-3 py-1.5 text-xs hover:border-destructive hover:text-destructive">إعادة ضبط الأرقام والملاحظات ({ar(overrideCount)})</button>}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full border border-border bg-muted/50 px-3 py-1 text-[11px] text-muted-foreground">{ar(weeks.filter((x) => x.number).length)} أسبوعًا دراسيًا · {ar(weeks.filter((x) => x.holiday).length)} إجازة</span>
+                  {overrideCount > 0 && <button onClick={() => setCal((c) => ({ ...c, week_overrides: {} }))} className="rounded-lg border border-border px-3 py-1.5 text-xs hover:border-destructive hover:text-destructive">إعادة ضبط التعديلات ({ar(overrideCount)})</button>}
+                </div>
               </div>
-              <div className="overflow-x-auto"><table className="w-full text-sm">
-                <thead className="bg-muted/60 text-[12px]">
-                  <tr><th className="p-2 text-start">الأسبوع</th><th className="p-2 text-start">الفصل</th><th className="p-2 text-start">من</th><th className="p-2 text-start">إلى</th><th className="p-2 text-start">إجازة</th><th className="p-2 text-start">ملاحظة / تعديل</th></tr>
-                </thead>
-                <tbody>
-                  {weeks.map((w) => {
-                    const s = parseDate(w.start); const e = new Date(s); e.setDate(e.getDate() + 4);
-                    const current = w.start === thisWeek;
-                    return (
-                      <tr key={w.start} className={`border-t border-border/60 ${current ? "bg-gold/10" : ""} ${w.holiday ? "text-muted-foreground" : ""}`}>
-                        <td className="p-2 font-bold">
-                          {w.number ? (
-                            <span className="inline-flex items-center gap-1.5">
-                              <input type="number" min={1} max={99} value={w.number} onChange={(ev) => { const v = Number(ev.target.value); setOverride(w.start, { number: v > 0 ? Math.min(99, v) : null }); }} aria-label="رقم الأسبوع" className={`w-14 rounded border bg-background px-1.5 py-0.5 text-center text-xs ${w.manual ? "border-gold" : "border-border"}`} />
-                              <span>{weekOrdinal(w.number)}</span>
-                              {w.manual && <button onClick={() => setOverride(w.start, { number: null })} className="text-[10px] font-normal text-muted-foreground underline">تلقائي</button>}
-                            </span>
-                          ) : "إجازة"}
-                          {current && <span className="ms-2 rounded-full bg-gold px-2 py-0.5 text-[10px] text-primary-foreground">الحالي</span>}
-                          {w.offDays && !w.fromDays && <span className="ms-2 rounded-full border border-gold/50 px-2 py-0.5 text-[10px] font-normal text-gold">{w.offDays.map((o) => o.label).filter((v, i, a) => a.indexOf(v) === i).join("، ")} · {ar(w.offDays.length)} {w.offDays.length === 1 ? "يوم" : "أيام"}</span>}
-                        </td>
-                        <td className="p-2 text-xs">
-                          {cal.second_semester_start ? (
-                            <span className={`rounded-full px-2 py-0.5 ${semesterOf(cal, w.start) === 2 ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>{semesterOf(cal, w.start) === 2 ? "الثاني" : "الأول"}</span>
-                          ) : "—"}
-                          {cal.second_semester_start === w.start && <span className="ms-1 rounded-full bg-gold px-2 py-0.5 text-[10px] text-primary-foreground">بداية الفصل الثاني</span>}
-                        </td>
-                        <td className="p-2">{hijri(s)} <span className="text-[11px] text-muted-foreground">({ar(s.getDate())}/{ar(s.getMonth() + 1)})</span></td>
-                        <td className="p-2">{hijri(e)}</td>
-                        <td className="p-2">
-                          {w.fromDays ? (
-                            <span className="text-xs">{w.holiday} (بالأيام)</span>
-                          ) : w.holiday !== undefined ? (
-                            <div className="flex items-center gap-1">
-                              <input value={w.holiday} onChange={(ev) => setHoliday(w.start, ev.target.value)} placeholder="اسم الإجازة" className="w-32 rounded border border-border bg-background px-2 py-1 text-xs" />
-                              <button onClick={() => setHoliday(w.start, null)} aria-label="إلغاء الإجازة" className="text-destructive"><Trash2 className="h-4 w-4" /></button>
-                            </div>
-                          ) : (
-                            <button onClick={() => setHoliday(w.start, "إجازة")} className="inline-flex items-center gap-1 rounded border border-dashed border-border px-2 py-1 text-xs hover:border-gold hover:text-gold"><Plus className="h-3 w-3" /> إجازة</button>
-                          )}
-                        </td>
-                        <td className="p-2">
-                          <div className="flex items-center gap-1">
-                            <input value={cal.week_overrides?.[w.start]?.note ?? ""} onChange={(ev) => setOverride(w.start, { note: ev.target.value })} placeholder="ملاحظة" className="w-28 rounded border border-border bg-background px-2 py-1 text-xs" />
-                            {cal.second_semester_start === w.start ? (
-                              <button onClick={() => setCal((c) => ({ ...c, second_semester_start: null }))} className="whitespace-nowrap rounded bg-gold px-2 py-1 text-[10px] text-primary-foreground">إلغاء بداية الثاني</button>
-                            ) : (
-                              <button onClick={() => setCal((c) => ({ ...c, second_semester_start: w.start }))} className="whitespace-nowrap rounded border border-dashed border-border px-2 py-1 text-[10px] hover:border-gold hover:text-gold">يبدأ الفصل الثاني</button>
+              <ul className="divide-y divide-border/60">
+                {weeks.map((w) => {
+                  const s = parseDate(w.start); const e = new Date(s); e.setDate(e.getDate() + 4);
+                  const current = w.start === thisWeek;
+                  const open = editOpen === w.start;
+                  const ov = cal.week_overrides?.[w.start];
+                  return (
+                    <li key={w.start} className={`transition-colors ${open ? "bg-muted/30" : current ? "bg-gold/[0.07]" : w.holiday ? "bg-muted/20" : ""}`}>
+                      <div className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
+                        <div className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border text-base font-bold ${current ? "border-gold bg-gold/15 text-gold" : w.holiday ? "border-border bg-muted/50 text-muted-foreground" : "border-border bg-muted/40"}`}>
+                          {w.number ? ar(w.number) : <CalendarOff className="h-5 w-5" />}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-display text-sm font-bold">{w.number ? `الأسبوع ${weekOrdinal(w.number)}` : w.holiday || "أسبوع إجازة"}</span>
+                            {current && <span className="rounded-full bg-gold px-2 py-0.5 text-[10px] font-bold text-primary-foreground">الأسبوع الحالي</span>}
+                            {w.manual && <span className="rounded-full border border-gold/50 px-2 py-0.5 text-[10px] text-gold">رقم يدوي</span>}
+                            {cal.second_semester_start && (
+                              <span className={`rounded-full px-2 py-0.5 text-[10px] ${semesterOf(cal, w.start) === 2 ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>الفصل {semesterOf(cal, w.start) === 2 ? "الثاني" : "الأول"}</span>
                             )}
+                            {cal.second_semester_start === w.start && <span className="rounded-full bg-gold px-2 py-0.5 text-[10px] font-bold text-primary-foreground">بداية الفصل الثاني</span>}
+                            {w.offDays && !w.fromDays && <span className="rounded-full border border-gold/50 bg-gold/10 px-2 py-0.5 text-[10px] text-gold">{w.offDays.map((o) => o.label).filter((v, i, a) => a.indexOf(v) === i).join("، ")} · {ar(w.offDays.length)} {w.offDays.length === 1 ? "يوم" : "أيام"}</span>}
+                            {ov?.note && <span className="max-w-[16rem] truncate rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">{ov.note}</span>}
                           </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table></div>
+                          <div className="mt-1 text-[11px] text-muted-foreground">{hijri(s)} إلى {hijri(e)} <span className="opacity-70">({ar(s.getDate())}/{ar(s.getMonth() + 1)} — {ar(e.getDate())}/{ar(e.getMonth() + 1)})</span></div>
+                        </div>
+                        <button onClick={() => setEditOpen(open ? null : w.start)} aria-expanded={open} className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors ${open ? "border-gold bg-gold/15 text-gold" : "border-border hover:border-gold hover:text-gold"}`}>
+                          <Pencil className="h-3.5 w-3.5" /> تعديل يدوي
+                          <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+                        </button>
+                      </div>
+                      {open && (
+                        <div className="grid gap-4 border-t border-dashed border-border/70 bg-background/60 px-4 py-4 sm:grid-cols-3 sm:px-5">
+                          <label className="text-xs font-bold">رقم الأسبوع
+                            {w.number ? (
+                              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                                <input type="number" min={1} max={99} value={w.number} onChange={(ev) => { const v = Number(ev.target.value); setOverride(w.start, { number: v > 0 ? Math.min(99, v) : null }); }} aria-label="رقم الأسبوع" className="w-20 rounded-lg border border-border bg-background px-2 py-1.5 text-center text-sm" />
+                                <span className="text-[11px] font-normal text-muted-foreground">الأسبوع {weekOrdinal(w.number)}</span>
+                                {w.manual && <button onClick={() => setOverride(w.start, { number: null })} className="rounded border border-dashed border-border px-2 py-1 text-[10px] hover:border-gold hover:text-gold">تلقائي</button>}
+                              </div>
+                            ) : (
+                              <p className="mt-1.5 text-[11px] font-normal text-muted-foreground">أسبوع إجازة — لا يُرقَّم. أزِل الإجازة من خانة «إجازة» ليرجع الترقيم.</p>
+                            )}
+                          </label>
+                          <label className="text-xs font-bold">إجازة
+                            {w.fromDays ? (
+                              <p className="mt-1.5 text-[11px] font-normal text-muted-foreground">{w.holiday} (بالأيام) — تُعدَّل من قسم «إجازات بالأيام» أعلى الصفحة.</p>
+                            ) : w.holiday !== undefined ? (
+                              <div className="mt-1.5 flex items-center gap-2">
+                                <input value={w.holiday} onChange={(ev) => setHoliday(w.start, ev.target.value)} placeholder="اسم الإجازة" className="w-full rounded-lg border border-border bg-background px-2 py-1.5 text-sm" />
+                                <button onClick={() => setHoliday(w.start, null)} aria-label="إلغاء الإجازة" className="shrink-0 text-destructive"><Trash2 className="h-4 w-4" /></button>
+                              </div>
+                            ) : (
+                              <div className="mt-1.5">
+                                <button onClick={() => setHoliday(w.start, "إجازة")} className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-border px-3 py-1.5 text-xs hover:border-gold hover:text-gold"><Plus className="h-3.5 w-3.5" /> تحويل إلى إجازة</button>
+                              </div>
+                            )}
+                          </label>
+                          <label className="text-xs font-bold">ملاحظة
+                            <input value={ov?.note ?? ""} onChange={(ev) => setOverride(w.start, { note: ev.target.value })} placeholder="مثال: اختبارات الفصل الأول" className="mt-1.5 w-full rounded-lg border border-border bg-background px-2 py-1.5 text-sm" />
+                          </label>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
             </section>
           </>
         )}
