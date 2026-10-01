@@ -1,6 +1,6 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, CalendarDays, CalendarRange, Loader2, Pencil, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowRight, CalendarDays, CalendarOff, CalendarRange, ChevronDown, Loader2, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ar } from "@/lib/schedule-utils";
 import { buildWeeks, DEFAULT_CALENDAR, isoDate, parseDate, semesterOf, weekOrdinal, type Holiday, type SchoolCalendar } from "@/lib/school-weeks";
@@ -62,6 +62,7 @@ function SettingsPage() {
   const dayCount = (h: Holiday) => Math.round((parseDate(h.end ?? h.start).getTime() - parseDate(h.start).getTime()) / 86400000) + 1;
   const fmt = (x: string) => `${hijri(parseDate(x))} (${ar(parseDate(x).getDate())}/${ar(parseDate(x).getMonth() + 1)})`;
   const [editing, setEditing] = useState<Holiday | null>(null);
+  const [editOpen, setEditOpen] = useState<string | null>(null);
   const same = (a: Holiday, b: Holiday) => a.start === b.start && a.end === b.end && a.label === b.label;
   const addDayHoliday = () => {
     if (!dFrom) { setMsg("اختر تاريخ بداية الإجازة"); return; }
