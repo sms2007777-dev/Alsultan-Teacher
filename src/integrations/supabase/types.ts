@@ -1358,26 +1358,32 @@ export type Database = {
       staff_absences: {
         Row: {
           absence_date: string
+          accountability_done: boolean
           created_at: string
           excuse_note: string
           excused: boolean
           id: string
+          leave_uploaded: boolean
           teacher_id: string
         }
         Insert: {
           absence_date: string
+          accountability_done?: boolean
           created_at?: string
           excuse_note?: string
           excused?: boolean
           id?: string
+          leave_uploaded?: boolean
           teacher_id: string
         }
         Update: {
           absence_date?: string
+          accountability_done?: boolean
           created_at?: string
           excuse_note?: string
           excused?: boolean
           id?: string
+          leave_uploaded?: boolean
           teacher_id?: string
         }
         Relationships: [
@@ -1572,26 +1578,32 @@ export type Database = {
       teacher_absences: {
         Row: {
           absence_date: string
+          accountability_done: boolean
           created_at: string
           excuse_note: string
           excused: boolean
           id: string
+          leave_uploaded: boolean
           teacher_id: string
         }
         Insert: {
           absence_date: string
+          accountability_done?: boolean
           created_at?: string
           excuse_note?: string
           excused?: boolean
           id?: string
+          leave_uploaded?: boolean
           teacher_id: string
         }
         Update: {
           absence_date?: string
+          accountability_done?: boolean
           created_at?: string
           excuse_note?: string
           excused?: boolean
           id?: string
+          leave_uploaded?: boolean
           teacher_id?: string
         }
         Relationships: [
