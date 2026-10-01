@@ -73,6 +73,8 @@ function VisitsPage() {
   const extract = useServerFn(extractVisitTemplate);
   const analyze = useServerFn(analyzeVisit);
   const [openA, setOpenA] = useState<string | null>(null);
+  const [editingA, setEditingA] = useState<string | null>(null);
+  const [analysisDrafts, setAnalysisDrafts] = useState<Record<string, VisitAnalysis>>({});
   const [editingItem, setEditingItem] = useState<string | null>(null);
   const [newItems, setNewItems] = useState<Record<number, { text: string; max: string }>>({});
   async function runAnalysis(v: Visit) {
@@ -80,6 +82,17 @@ function VisitsPage() {
     try { const a = await analyze({ data: { visitId: v.id } }); setVisits((xs) => xs.map((x) => (x.id === v.id ? { ...x, analysis: a } : x))); setOpenA(v.id); toast.success("اكتمل التحليل الذكي"); }
     catch (e) { toast.error((e as Error).message); }
     setBusy("");
+  }
+  async function saveAnalysis(v: Visit) {
+    const analysis = analysisDrafts[v.id];
+    if (!analysis) return;
+    setBusy(`ae-${v.id}`);
+    const { error } = await supabase.from("class_visits").update({ analysis: analysis as never }).eq("id", v.id);
+    setBusy("");
+    if (error) { toast.error("تعذّر حفظ تعديلات التحليل"); return; }
+    setVisits((xs) => xs.map((x) => x.id === v.id ? { ...x, analysis } : x));
+    setEditingA(null);
+    toast.success("حُفظت تعديلات التحليل");
   }
 
   async function load() {
@@ -449,8 +462,23 @@ function VisitsPage() {
                       </div>
                       {openA === v.id && v.analysis && (
                         <div className="mt-4 border-t border-border pt-4">
-                          <AnalysisBlock a={v.analysis} />
-                          <button onClick={() => runAnalysis(v)} disabled={!!busy} className="mt-3 text-xs font-bold text-primary underline">إعادة التحليل</button>
+                          {editingA === v.id ? (
+                            <AnalysisEditor
+                              value={analysisDrafts[v.id] ?? v.analysis}
+                              onChange={(analysis) => setAnalysisDrafts((all) => ({ ...all, [v.id]: analysis }))}
+                            />
+                          ) : <AnalysisBlock a={v.analysis} />}
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            {editingA === v.id ? <>
+                              <button onClick={() => saveAnalysis(v)} disabled={busy === `ae-${v.id}`} className={`${primary} px-3 py-1.5 text-xs`}>
+                                {busy === `ae-${v.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />} حفظ التعديلات
+                              </button>
+                              <button onClick={() => setEditingA(null)} className={`${ghost} px-3 py-1.5 text-xs`}><X className="h-3.5 w-3.5" /> إلغاء</button>
+                            </> : (
+                              <button onClick={() => { setAnalysisDrafts((all) => ({ ...all, [v.id]: v.analysis as VisitAnalysis })); setEditingA(v.id); }} className={`${ghost} px-3 py-1.5 text-xs`}><Pencil className="h-3.5 w-3.5" /> تعديل التحليل يدويًا</button>
+                            )}
+                            <button onClick={() => runAnalysis(v)} disabled={!!busy} className="px-2 text-xs font-bold text-primary underline">إعادة التحليل</button>
+                          </div>
                         </div>
                       )}
                     </article>
@@ -486,6 +514,24 @@ function AnalysisBlock({ a }: { a: VisitAnalysis }) {
   );
 }
 
+function AnalysisEditor({ value, onChange }: { value: VisitAnalysis; onChange: (value: VisitAnalysis) => void }) {
+  const field = "w-full rounded-lg border border-border bg-background p-2 text-xs leading-6 outline-none focus:border-gold";
+  const updateList = (name: "strengths" | "distinctions" | "recommendations", text: string) => onChange({
+    ...value,
+    [name]: text.split("\n").map((x) => x.trim()).filter(Boolean),
+  });
+  return (
+    <div className="space-y-3 rounded-xl border border-gold/50 bg-gold/5 p-3">
+      <div><label className="mb-1 block text-xs font-bold">الملخص</label><textarea rows={2} className={field} value={value.summary} onChange={(e) => onChange({ ...value, summary: e.target.value })} /></div>
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+        {([['strengths', 'مواطن القوة'], ['distinctions', 'جوانب التميز'], ['recommendations', 'التوصيات']] as const).map(([name, title]) => (
+          <div key={name}><label className="mb-1 block text-xs font-bold">{title}</label><textarea rows={7} className={field} value={value[name].join("\n")} onChange={(e) => updateList(name, e.target.value)} /><p className="mt-1 text-[10px] text-muted-foreground">اكتب كل نقطة في سطر مستقل.</p></div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function TemplatePreview({ t }: { t: VisitTemplate }) {
   return (
     <div className="space-y-4 text-sm">
@@ -504,18 +550,43 @@ function TemplatePreview({ t }: { t: VisitTemplate }) {
 function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose: () => void }) {
   const t = v.template_snapshot;
   const c = calc(t, v.scores);
-  const cell = { border: "1px solid #555", padding: "4px 6px" } as const;
+  const cell = { border: "1px solid #555", padding: "2px 4px" } as const;
   const extra = Object.entries(v.info ?? {}).filter(([, x]) => x);
+  const rows = t.sections.flatMap((section, si) => section.items.map((item, ii) => ({ section: section.title || `المجال ${si + 1}`, si, ii, item })));
+  const splitAt = Math.max(1, Math.ceil(rows.length * 0.48));
+  const pages = [rows.slice(0, splitAt), rows.slice(splitAt)];
+  const ScoreTable = ({ pageRows }: { pageRows: typeof rows }) => {
+    let lastSection = "";
+    return <table className="vp-scores">
+      <thead><tr><th style={{ ...cell, width: "7%" }}>م</th><th style={cell}>البند</th><th style={{ ...cell, width: "13%" }}>العظمى</th><th style={{ ...cell, width: "13%" }}>الدرجة</th></tr></thead>
+      <tbody>
+        {pageRows.flatMap((row) => {
+          const heading = row.section !== lastSection;
+          lastSection = row.section;
+          return [
+            heading && <tr key={`h-${row.si}-${row.ii}`}><td style={{ ...cell, background: "#f3f4f6", fontWeight: 700 }} colSpan={4}>{row.section}{row.ii > 0 ? " (تابع)" : ""}</td></tr>,
+            <tr key={`r-${row.si}-${row.ii}`}><td style={{ ...cell, textAlign: "center" }}>{row.ii + 1}</td><td style={cell}>{row.item.text}</td><td style={{ ...cell, textAlign: "center" }}>{row.item.max}</td><td style={{ ...cell, textAlign: "center", fontWeight: 700 }}>{v.scores[key(row.si, row.ii)] ?? "—"}</td></tr>,
+          ];
+        })}
+      </tbody>
+    </table>;
+  };
   return (
     <div className="min-h-screen bg-background" dir="rtl">
       <style>{`
-        .vp{width:190mm;max-width:100%;margin-inline:auto;background:#fff;color:#000;padding:10mm;font-size:10pt}
+        .vp{width:190mm;max-width:100%;margin-inline:auto;color:#000;font-size:8.5pt}
+        .vp-page{box-sizing:border-box;min-height:277mm;background:#fff;padding:8mm;position:relative}
+        .vp-page+.vp-page{margin-top:8mm}
         .vp table{width:100%;border-collapse:collapse;table-layout:fixed}
         .vp th{background:#e8eef8}
-        @media print{@page{size:A4 portrait;margin:10mm}
+        .vp-scores td,.vp-scores th{line-height:1.25}
+        .vp-analysis{font-size:7.5pt}
+        @media print{@page{size:A4 portrait;margin:0}
           html,body,.min-h-screen{background:#fff!important}
           body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-          .no-print{display:none!important}.vp{width:auto;padding:0;font-size:9pt}
+          .no-print{display:none!important}.vp{width:auto;font-size:8pt}
+          .vp-page{width:210mm;height:297mm;min-height:0;padding:8mm;overflow:hidden;break-after:page;page-break-after:always}
+          .vp-page:last-child{break-after:auto;page-break-after:auto}.vp-page+.vp-page{margin-top:0}
           .vp tr{break-inside:avoid}.vp thead{display:table-header-group}}
       `}</style>
       <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
@@ -529,37 +600,33 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
       <p className="no-print mx-auto max-w-3xl px-4 pt-3 text-center text-xs text-muted-foreground">للتصدير PDF اختر «حفظ بتنسيق PDF» في نافذة الطباعة.</p>
       <div className="p-3 sm:p-6">
         <div className="vp shadow-sm">
-          <PrintHeader title={t.title || "استمارة الزيارة الصفية"} />
-          <table style={{ marginBottom: 8 }}>
+          <section className="vp-page">
+            <PrintHeader title={t.title || "استمارة الزيارة الصفية"} />
+            <table style={{ marginBottom: 5 }}>
             <tbody>
               <tr><td style={cell}><b>المعلم:</b> {teacher}</td><td style={cell}><b>الصف والفصل:</b> {classLabel(v.grade, v.section)}</td><td style={cell}><b>التاريخ:</b> {hDate(v.visit_date)} — {gDate(v.visit_date)}</td></tr>
               <tr><td style={cell}><b>المادة:</b> {v.subject || "—"}</td><td style={cell} colSpan={2}><b>الموضوع:</b> {v.topic || "—"}</td></tr>
               <tr><td style={cell}><b>عدد الطلاب:</b> {v.students_total ?? "—"}</td><td style={cell}><b>الحاضرون:</b> {v.students_present ?? "—"}</td><td style={cell}><b>الغائبون:</b> {v.students_absent ?? "—"}</td></tr>
               {extra.length > 0 && <tr><td style={cell} colSpan={3}>{extra.map(([k, x]) => <span key={k} style={{ marginInlineEnd: 16 }}><b>{k}:</b> {x}</span>)}</td></tr>}
             </tbody>
-          </table>
-          <table>
-            <thead><tr><th style={{ ...cell, width: "7%" }}>م</th><th style={cell}>البند</th><th style={{ ...cell, width: "13%" }}>الدرجة العظمى</th><th style={{ ...cell, width: "13%" }}>الدرجة</th></tr></thead>
-            <tbody>
-              {t.sections.map((s, si) => [
-                <tr key={`h${si}`}><td style={{ ...cell, background: "#f3f4f6", fontWeight: 700 }} colSpan={4}>{s.title || `المجال ${si + 1}`}</td></tr>,
-                ...s.items.map((it, ii) => (
-                  <tr key={`${si}-${ii}`}><td style={{ ...cell, textAlign: "center" }}>{ii + 1}</td><td style={cell}>{it.text}</td><td style={{ ...cell, textAlign: "center" }}>{it.max}</td><td style={{ ...cell, textAlign: "center", fontWeight: 700 }}>{v.scores[key(si, ii)] ?? "—"}</td></tr>
-                )),
-              ])}
-              <tr><td style={{ ...cell, fontWeight: 800, background: "#e8eef8" }} colSpan={2}>الإجمالي</td><td style={{ ...cell, textAlign: "center", fontWeight: 800 }}>{c.max}</td><td style={{ ...cell, textAlign: "center", fontWeight: 800 }}>{c.total} ({c.pct}٪ — {grade(c.pct)})</td></tr>
-            </tbody>
-          </table>
+            </table>
+            <ScoreTable pageRows={pages[0]} />
+          </section>
+          <section className="vp-page">
+            <PrintHeader title={`${t.title || "استمارة الزيارة الصفية"} — تابع`} />
+            <ScoreTable pageRows={pages[1]} />
+            <table style={{ marginTop: 5 }}><tbody><tr><td style={{ ...cell, fontWeight: 800, background: "#e8eef8" }} colSpan={2}>الإجمالي</td><td style={{ ...cell, textAlign: "center", fontWeight: 800 }}>{c.max}</td><td style={{ ...cell, textAlign: "center", fontWeight: 800 }}>{c.total} ({c.pct}٪ — {grade(c.pct)})</td></tr></tbody></table>
           {v.analysis && (
-            <table style={{ marginTop: 8 }}>
+            <table className="vp-analysis" style={{ marginTop: 5 }}>
               <thead><tr><th style={cell}>مواطن القوة</th><th style={cell}>جوانب التميز</th><th style={cell}>التوصيات</th></tr></thead>
               <tbody><tr>{[v.analysis.strengths, v.analysis.distinctions, v.analysis.recommendations].map((xs, i) => <td key={i} style={{ ...cell, verticalAlign: "top" }}><ul style={{ margin: 0, paddingInlineStart: 16 }}>{xs.map((x, j) => <li key={j}>{x}</li>)}</ul></td>)}</tr></tbody>
             </table>
           )}
-          {v.notes && <div style={{ ...cell, marginTop: 8, whiteSpace: "pre-wrap" }}><b>ملاحظات وتوصيات:</b> {v.notes}</div>}
-          <div style={{ display: "flex", justifyContent: "space-between", marginTop: 28, fontWeight: 700 }}>
+          {v.notes && <div style={{ ...cell, marginTop: 5, whiteSpace: "pre-wrap" }}><b>ملاحظات وتوصيات:</b> {v.notes}</div>}
+          <div style={{ display: "flex", justifyContent: "space-between", marginTop: 18, fontWeight: 700 }}>
             <span>توقيع المعلم: ....................</span><span>مدير المدرسة: ....................</span>
           </div>
+          </section>
         </div>
       </div>
     </div>
