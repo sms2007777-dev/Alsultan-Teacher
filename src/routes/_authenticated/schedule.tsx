@@ -7,7 +7,7 @@ import { IconSchedule } from "@/components/sultan-icons";
 import moeLogo from "@/assets/moe-official-logo.png";
 import { extractSchedule, type ExtractedSlot } from "@/lib/schedule-import.functions";
 import { syncClassPeriods } from "@/lib/class-sync";
-import { classLabel, DAYS, PERIODS, ar, matchTeacher, pdfToImages, schoolDay, sectionIndex, shortGrade, toneFor } from "@/lib/schedule-utils";
+import { classLabel, DAYS, PERIODS, ar, compareClasses, matchTeacher, pdfToImages, schoolDay, sectionIndex, shortGrade, toneFor } from "@/lib/schedule-utils";
 
 export const Route = createFileRoute("/_authenticated/schedule")({
   head: () => ({
