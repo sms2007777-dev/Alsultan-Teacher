@@ -25,6 +25,7 @@ export function LivePeriods() {
   const [subs, setSubs] = useState<{ period: number; grade: string; section: string; absent_teacher_id: string; substitute_teacher_id: string | null; substitute_staff_id: string | null }[]>([]);
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
+  const [picked, setPicked] = useState<number | null>(null);
   const day = now.getDay();
   const dateKey = iso(now);
 
@@ -52,7 +53,13 @@ export function LivePeriods() {
     return () => { off = true; };
   }, [day, dateKey]);
 
-  const list = useMemo(() => periods.filter((p) => p.season === season).sort((a, b) => a.period_no - b.period_no), [periods, season]);
+  const list = useMemo(() => {
+    const raw = periods.filter((p) => p.season === season);
+    const src = raw.length ? raw : periods;
+    const sorted = [...src].sort((a, b) => a.period_no - b.period_no);
+    // تصحيح الأوقات الخاطئة: إن كانت البداية بعد النهاية تُعتمد نهاية الحصة السابقة
+    return sorted.map((p, i) => (mins(p.start_time) > mins(p.end_time) && i > 0 ? { ...p, start_time: sorted[i - 1]!.end_time } : p));
+  }, [periods, season]);
   const cur = now.getHours() * 60 + now.getMinutes();
   const state = useMemo(() => {
     if (day > 4) return { kind: "off" as const };
@@ -64,7 +71,10 @@ export function LivePeriods() {
     return { kind: "done" as const };
   }, [list, cur, day]);
 
-  const p = state.kind === "live" || state.kind === "next" ? state.p : null;
+  const autoP = state.kind === "live" || state.kind === "next" ? state.p : null;
+  const pickedP = picked != null ? list.find((x) => x.period_no === picked) ?? null : null;
+  const p = pickedP ?? autoP;
+  const viewing = !!pickedP && pickedP.period_no !== autoP?.period_no;
   const rows: Row[] = useMemo(() => {
     if (!p) return [];
     return sched.filter((r) => r.period === p.period_no).map((r) => {
@@ -104,21 +114,23 @@ export function LivePeriods() {
             </div>
             <div className="sky-chip text-center" dir="ltr">
               <div className="flex items-center justify-center gap-1 text-sm font-bold"><Clock className="h-3.5 w-3.5" />{p.start_time.slice(0, 5)} – {p.end_time.slice(0, 5)}</div>
-              <div className="mt-1 text-[10px]" dir="rtl">{state.kind === "live" ? `متبقٍ ${ar(remaining)} د` : "قادمة"}</div>
+              <div className="mt-1 text-[10px]" dir="rtl">{viewing ? "عرض يدوي" : state.kind === "live" ? `متبقٍ ${ar(remaining)} د` : "قادمة"}</div>
             </div>
           </div>
         )}
       </div>
 
-      {state.kind === "live" && <div className="sky-track"><div className="sky-fill" style={{ width: `${progress}%` }} /></div>}
+      {state.kind === "live" && !viewing && <div className="sky-track"><div className="sky-fill" style={{ width: `${progress}%` }} /></div>}
 
       {list.length > 0 && day <= 4 && (
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <span className="ml-1 shrink-0 text-[11px] text-sky-muted">اضغط رقم الحصة للعرض:</span>
           {list.map((x) => {
             const done = cur >= mins(x.end_time);
             const on = p?.period_no === x.period_no;
-            return <span key={x.period_no} className={`sky-step ${on ? "is-on" : done ? "is-done" : ""}`}>{ar(x.period_no)}</span>;
+            return <button type="button" key={x.period_no} onClick={() => setPicked(x.period_no === autoP?.period_no ? null : x.period_no)} className={`sky-step cursor-pointer ${on ? "is-on" : done ? "is-done" : ""}`} aria-label={`عرض الحصة ${x.period_no}`}>{ar(x.period_no)}</button>;
           })}
+          {viewing && <button type="button" onClick={() => setPicked(null)} className="mr-2 shrink-0 rounded-lg border border-sky-accent/40 px-2 py-1 text-[11px] font-bold text-sky-accent">العودة للمباشر</button>}
         </div>
       )}
 
