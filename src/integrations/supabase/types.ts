@@ -990,6 +990,59 @@ export type Database = {
         }
         Relationships: []
       }
+      plc_meetings: {
+        Row: {
+          academic_year: string
+          completed_at: string | null
+          created_at: string
+          day_name: string
+          id: string
+          leader_id: string | null
+          meeting_date: string | null
+          member_ids: string[]
+          notes: string
+          status: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          academic_year?: string
+          completed_at?: string | null
+          created_at?: string
+          day_name?: string
+          id?: string
+          leader_id?: string | null
+          meeting_date?: string | null
+          member_ids?: string[]
+          notes?: string
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          academic_year?: string
+          completed_at?: string | null
+          created_at?: string
+          day_name?: string
+          id?: string
+          leader_id?: string | null
+          meeting_date?: string | null
+          member_ids?: string[]
+          notes?: string
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plc_meetings_leader_id_fkey"
+            columns: ["leader_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
