@@ -9,7 +9,7 @@ import { ar } from "@/lib/schedule-utils";
 type Teacher = { id: string; full_name: string };
 type Meeting = { id: string; title: string; meeting_date: string | null; day_name: string; leader_id: string | null; member_ids: string[]; status: string; completed_at: string | null };
 const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
-const dayOf = (d: string | null) => (d ? DAYS[new Date(d + "T00:00:00").getDay()] : "");
+const dayOf = (d: string | null) => (d ? DAYS[new Date(d + "T00:00:00").getDay()] ?? "" : "");
 const hijri = (d: string | null) => (d ? new Date(d + "T00:00:00").toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }) : "");
 const iso = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const GROUP = 4;
