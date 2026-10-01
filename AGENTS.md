@@ -17,3 +17,4 @@
 - Store each job description's organizational link, objective, qualifications, tasks, and assigned names together so editing and printing always use one saved source.
 - Store permission requests in one record with a JSON list of secured periods; this keeps approval, review, and printing consistent.
 - Store classroom visit plans by academic year and semester, with child entry rows; this keeps each semester independently editable and printable.
+- Recognition indicators live in one registry (src/lib/recognition.ts INDICATORS); add new platform indicators there only so scoring, settings and alerts pick them up automatically.

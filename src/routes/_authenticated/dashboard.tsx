@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 import sultanLogo from "@/assets/sultan-platform-logo.png.asset.json";
 import { LivePeriods } from "@/components/live-periods";
 
@@ -119,6 +120,16 @@ function Index() {
   useEffect(() => {
     if (!isAdmin) return;
     supabase.from("admin_notifications").select("id, title, body, created_at, is_read").order("created_at", { ascending: false }).limit(30).then(({ data }) => setNotifs((data ?? []) as never));
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    import("@/lib/recognition").then(({ pendingAlerts }) => pendingAlerts()).then((list) => {
+      for (const r of list) {
+        toast("معلم يستحق التحفيز 🎖️", { description: `${r.name} — ${r.reason}${r.last ? ` · آخر تكريم: ${r.last.kind}` : ""}`, duration: 10000, action: { label: "عرض", onClick: () => navigate({ to: "/recognition" }) } });
+        supabase.from("admin_notifications").insert({ kind: "recognition", title: "معلم يستحق التحفيز 🎖️", body: `${r.name} — ${r.reason}`, details: {}, created_by_email: "" }).then(() => {});
+      }
+    }).catch(() => {});
   }, [isAdmin]);
 
   const unread = notifs.filter((n) => !n.is_read).length;
