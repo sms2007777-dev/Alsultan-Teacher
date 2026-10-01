@@ -209,7 +209,6 @@ function GrowthPage() {
 
   /* ---------- عرض الطباعة ---------- */
   if (print) {
-    const s = print.kind === "person" ? surveys.find((x) => x.id === print.r.survey_id) : print.kind === "all" ? print.s : null;
     const head = print.kind === "plan" ? `خطة النمو المهني للعام الدراسي ${year}` : print.kind === "person" ? `تقرير الاحتياجات التدريبية — ${print.r.respondent_name}` : `التقرير الشامل للاحتياجات التدريبية — ${AUD[print.s.audience]}`;
     return (
       <div className="min-h-screen bg-background" dir="rtl">
