@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight, Printer, Save, Sparkles, Repeat, ClipboardList, CalendarDays, Check, X, Wand2, Moon, Eraser, BarChart3, UserX, AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import moeLogo from "@/assets/moe-official-logo.png";
+import { PrintHeader } from "@/components/print-header";
 
 export const Route = createFileRoute("/_authenticated/discipline_/duty")({
   beforeLoad: ({ context }) => {
@@ -345,21 +345,14 @@ function Doc(props: { title: string; children: React.ReactNode; fit?: boolean })
 function DocInner({ title, children, fit }: { title: string; children: React.ReactNode; fit?: boolean }) {
   return (
     <div className={`duty-doc ${fit ? "fit" : ""}`} dir="rtl" style={{ fontSize: "10.5pt" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "2px solid #000", paddingBottom: 6, marginBottom: 10 }}>
-        <div style={{ fontSize: "9pt", lineHeight: 1.6 }}>المملكة العربية السعودية<br />وزارة التعليم</div>
-        <img src={moeLogo} alt="" style={{ height: 52 }} />
-        <div style={{ fontSize: "9pt", lineHeight: 1.6, textAlign: "left" }}>العام الدراسي ١٤٤٨هـ<br />{hFull.format(new Date())}</div>
-      </div>
+      <PrintHeader />
       <h2 style={{ textAlign: "center", fontSize: "14pt", fontWeight: 700, margin: "4px 0 10px" }}>{title}</h2>
       {children}
     </div>
   );
 }
 const Sigs = () => (
-  <div style={{ display: "flex", justifyContent: "space-between", marginTop: 26, fontSize: "10pt" }}>
-    <div>وكيل الشؤون التعليمية: ....................</div>
-    <div>مدير المدرسة: ....................</div>
-  </div>
+  <div style={{ marginTop: 26, fontSize: "10pt", fontWeight: 700 }}>مدير المدرسة: ....................</div>
 );
 
 function SwapDoc({ s }: { s: Swap }) {
@@ -468,7 +461,7 @@ function ReportTab({ roster, userId, myName, onPrint, printing }: { roster: Reco
           </table>
           <div style={{ border: "1px solid #000", padding: 8, minHeight: 60, marginTop: 10 }}><b>الملاحظات:</b> {notes}</div>
           <div style={{ border: "1px solid #000", padding: 8, minHeight: 60, marginTop: 8 }}><b>المقترحات:</b> {sugg}</div>
-          <div style={{ display: "flex", justifyContent: "space-between", marginTop: 24 }}><div>توقيع المناوب: ....................</div><div>وكيل الشؤون التعليمية: ....................</div></div>
+          <div style={{ display: "flex", justifyContent: "space-between", marginTop: 24 }}><div>توقيع المناوب: ....................</div><div>مدير المدرسة: ....................</div></div>
         </Doc>
       )}
       <div className="space-y-4 rounded-2xl border border-border bg-card p-5 lg:col-span-3">

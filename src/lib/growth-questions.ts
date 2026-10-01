@@ -5,7 +5,7 @@ const scale = (id: string, text: string): Question => ({ id, text, type: "scale"
 export const SCALE_HINT = "قدّر مدى حاجتك للتدريب في كل مجال";
 
 export const TEACHER_QUESTIONS: Question[] = [
-  { id: "spec", text: "التخصص / المواد التي تدرّسها", type: "text" },
+  { id: "spec", text: "التخصص والمواد التي تدرّسها", type: "text" },
   { id: "exp", text: "سنوات الخبرة في التدريس", type: "choice", options: ["أقل من ٥ سنوات", "٥ – ١٠ سنوات", "١١ – ٢٠ سنة", "أكثر من ٢٠ سنة"] },
   scale("q_strat", "استراتيجيات التدريس النشط والتعلم التعاوني"),
   scale("q_plan", "التخطيط للدرس وصياغة الأهداف ونواتج التعلم"),
