@@ -1370,7 +1370,7 @@ function AbsenceFollowup({ teachers }: { teachers: Teacher[] }) {
   const toggle = async (r: FRow, k: "accountability_done" | "leave_uploaded") => {
     const v = !r[k];
     setRows((rs) => rs.map((x) => (x.id === r.id ? { ...x, [k]: v } : x)));
-    const { error } = await supabase.from(r.tbl).update({ [k]: v }).eq("id", r.id);
+    const { error } = await supabase.from(r.tbl).update((k === "accountability_done" ? { accountability_done: v } : { leave_uploaded: v })).eq("id", r.id);
     if (error) { alert("تعذّر الحفظ"); setRows((rs) => rs.map((x) => (x.id === r.id ? { ...x, [k]: !v } : x))); }
   };
   const list = rows.filter((r) => !q || (names[r.teacher_id] ?? "").includes(q));
