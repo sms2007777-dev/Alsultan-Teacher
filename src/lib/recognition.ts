@@ -19,6 +19,7 @@ export const INDICATORS: Indicator[] = [
   { key: "growth", label: "التفاعل مع النمو المهني", badge: "نمو مهني", weight: 1, score: (_, n, d) => (d.pdNames.size ? (d.pdNames.has(n.trim()) ? 1 : 0) : null) },
   { key: "waiting", label: "الالتزام بحصص الانتظار", badge: "التزام بالانتظار", weight: 1, score: (t, _, d) => (d.subs.some((r) => r.substitute_teacher_id === t) ? 1 : null) },
   { key: "madrasati", label: "تنفيذ المهام ورفع الشواهد (مدرستي)", badge: "شواهد مكتملة", weight: 2, score: (t, _, d) => avg(d.madrasati.filter((r) => r.teacher_id === t && r.category !== "note").map((r) => (r.status === "done" ? 1 : r.status === "partial" ? 0.5 : r.status === "missed" ? 0 : -1)).filter((x) => x >= 0)) },
+  { key: "plc", label: "المشاركة في مجتمعات التعلم المهنية (المنجزة)", badge: "مجتمع مهني", weight: 1, score: (t, _, d) => (d.plc.some((r) => r.member_ids.includes(t) || r.leader_id === t) ? 1 : null) },
   { key: "work", label: "متابعة أعمال المعلم والتفاعل", badge: "أعمال متميزة", weight: 2, score: (t, _, d) => avg(d.work.filter((r) => r.teacher_id === t).map((r) => wv(r.value)).filter((x): x is number => x !== null)) },
 ];
 
@@ -34,7 +35,7 @@ export function range(p: Period, ref = new Date()): { from: string; to: string; 
 export async function loadData(from: string, to: string) {
   const wkFrom = iso(new Date(new Date(from).getTime() - 6 * 864e5));
   const visFrom = iso(new Date(new Date(to).getTime() - 120 * 864e5));
-  const [teachers, absences, lateness, assembly, visits, pd, subs, madrasati, work, recs, settings] = await Promise.all([
+  const [teachers, absences, lateness, assembly, visits, pd, subs, madrasati, work, recs, settings, plc] = await Promise.all([
     supabase.from("teachers").select("id, full_name").order("full_name"),
     supabase.from("teacher_absences").select("teacher_id, excused").gte("absence_date", from).lte("absence_date", to),
     supabase.from("teacher_lateness").select("teacher_id, excused, minutes").gte("late_date", from).lte("late_date", to),
@@ -46,12 +47,13 @@ export async function loadData(from: string, to: string) {
     supabase.from("teacher_work_records").select("teacher_id, value, period_key").limit(5000),
     supabase.from("recognitions").select("teacher_id, rec_date, kind").order("rec_date", { ascending: false }),
     supabase.from("recognition_settings").select("*").eq("id", 1).maybeSingle(),
+    supabase.from("plc_meetings").select("leader_id, member_ids, completed_at").eq("status", "done").gte("completed_at", visFrom).lte("completed_at", to + "T23:59:59"),
   ]);
   const s = settings.data;
   return {
     teachers: teachers.data ?? [], absences: absences.data ?? [], lateness: lateness.data ?? [], assembly: assembly.data ?? [],
     visits: visits.data ?? [], pdNames: new Set((pd.data ?? []).map((r) => r.respondent_name.trim())), subs: subs.data ?? [],
-    madrasati: madrasati.data ?? [], work: work.data ?? [], recs: recs.data ?? [],
+    madrasati: madrasati.data ?? [], work: work.data ?? [], recs: recs.data ?? [], plc: plc.data ?? [],
     settings: s ? { weights: (s.weights as Record<string, number>) ?? {}, disabled: (s.disabled as string[]) ?? [], threshold: s.threshold, cooldown_days: s.cooldown_days } : DEFAULT_SETTINGS,
   };
 }
