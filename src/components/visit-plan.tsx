@@ -81,7 +81,7 @@ export function VisitPlan({ teachers }: { teachers: Teacher[] }) {
   }
   function addTeacher(i: number, id: string) {
     if (!id) return;
-    if (days[i].teacherIds.length >= MAX_PER_DAY) { toast.info(`الحد الأقصى ${ar(MAX_PER_DAY)} معلمين في اليوم`); return; }
+    if ((days[i]?.teacherIds.length ?? 0) >= MAX_PER_DAY) { toast.info(`الحد الأقصى ${ar(MAX_PER_DAY)} معلمين في اليوم`); return; }
     edit(days.map((d, j) => (j === i ? { ...d, teacherIds: [...d.teacherIds, id] } : d)));
   }
   function removeTeacher(i: number, id: string) { edit(days.map((d, j) => (j === i ? { ...d, teacherIds: d.teacherIds.filter((x) => x !== id) } : d))); }
@@ -93,7 +93,7 @@ export function VisitPlan({ teachers }: { teachers: Teacher[] }) {
     edit([...days, { key: newKey(), date: nextDate, teacherIds: [] }]);
   }
   function removeDay(i: number) {
-    if (days[i].teacherIds.length && !window.confirm("حذف هذا اليوم ومعلميه من الخطة؟")) return;
+    if (days[i]?.teacherIds.length && !window.confirm("حذف هذا اليوم ومعلميه من الخطة؟")) return;
     const next = days.filter((_, j) => j !== i);
     edit(next.length ? next : [{ key: newKey(), date: null, teacherIds: [] }]);
   }
