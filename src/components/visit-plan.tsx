@@ -21,6 +21,7 @@ const MAX_PER_DAY = 4;
 const isoDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const dateFromIso = (v: string | null) => (v ? new Date(`${v}T12:00:00`) : undefined);
 const dayName = (v: string | null) => (v ? dateFromIso(v)!.toLocaleDateString("ar-SA", { weekday: "long" }) : "—");
+const hijriDate = (v: string | null) => (v ? dateFromIso(v)!.toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }) : "—");
 const semesterName = (s: number) => (s === 1 ? "الفصل الدراسي الأول" : "الفصل الدراسي الثاني");
 const roundName = (r: number) => (r === 1 ? "الزيارة الأولى" : "الزيارة الثانية");
 const newKey = () => Math.random().toString(36).slice(2);
@@ -155,6 +156,7 @@ export function VisitPlan({ teachers }: { teachers: Teacher[] }) {
                 <PopoverTrigger asChild><Button type="button" variant="outline" className="h-9 font-normal"><CalendarDays />{d.date ? format(dateFromIso(d.date)!, "dd/MM/yyyy") : "اختر التاريخ"}</Button></PopoverTrigger>
                 <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={dateFromIso(d.date)} onSelect={(v) => setDate(i, v)} initialFocus className="pointer-events-auto p-3" locale={arSA} /></PopoverContent>
               </Popover>
+              {d.date && <span className="rounded-md bg-gold/10 px-2 py-1 text-xs text-muted-foreground">هجري: {hijriDate(d.date)}</span>}
               <Button type="button" variant="ghost" size="icon" className="ms-auto text-destructive" aria-label="حذف اليوم" onClick={() => removeDay(i)}><Trash2 /></Button>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -192,10 +194,11 @@ function PlanPrint({ plan, days, name, onClose }: { plan: Plan; days: Day[]; nam
     <style>{`@media print{body>*:not(.vplan-root){display:none!important}.vplan-root{position:static!important;overflow:visible!important;background:#fff!important}}.vplan-print{width:190mm;min-height:277mm;margin:auto;background:#fff;color:#000;padding:10mm;box-sizing:border-box}.vplan-print table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11pt}.vplan-print th{background:#e8eef8}@media print{@page{size:A4 portrait;margin:0}html,body{background:#fff!important}.no-print{display:none!important}.vplan-print{width:210mm;min-height:0;padding:10mm;box-shadow:none}.vplan-print tr{break-inside:avoid}.vplan-print thead{display:table-header-group}}`}</style>
     <header className="no-print sticky top-0 z-20 border-b border-border bg-background/90"><div className="mx-auto flex h-16 max-w-5xl items-center gap-2 px-4"><Button type="button" variant="outline" size="icon" onClick={onClose} aria-label="إغلاق"><X /></Button><span className="text-sm font-bold">معاينة خطة الزيارات</span><Button type="button" variant="outline" className="ms-auto" onClick={() => safePrint(key)}><FileDown /> تصدير PDF</Button><Button type="button" onClick={() => safePrint(key)}><Printer /> طباعة</Button></div></header>
     <main className="p-3"><section className="vplan-print shadow-sm"><PrintHeader title="خطة الزيارات الصفية" sub={`${semesterName(plan.semester)} — ${roundName(plan.visit_round)} — العام الدراسي ${plan.academic_year}هـ`} />
-      <table><thead><tr><th style={{ ...cell, width: "8%" }}>م</th><th style={{ ...cell, width: "14%" }}>اليوم</th><th style={{ ...cell, width: "17%" }}>التاريخ</th><th style={cell}>اسم المعلم</th><th style={{ ...cell, width: "24%" }}>التوقيع</th></tr></thead>
+      <table><thead><tr><th style={{ ...cell, width: "8%" }}>م</th><th style={{ ...cell, width: "12%" }}>اليوم</th><th style={{ ...cell, width: "16%" }}>التاريخ الهجري</th><th style={{ ...cell, width: "14%" }}>التاريخ الميلادي</th><th style={cell}>اسم المعلم</th><th style={{ ...cell, width: "20%" }}>التوقيع</th></tr></thead>
         <tbody>{days.map((d) => d.teacherIds.map((id, j) => <tr key={`${d.key}-${id}`}>
           <td style={cell}>{ar(++n)}</td>
           {j === 0 && <td style={{ ...cell, fontWeight: 700 }} rowSpan={d.teacherIds.length}>{dayName(d.date)}</td>}
+          {j === 0 && <td style={cell} rowSpan={d.teacherIds.length}>{hijriDate(d.date)}</td>}
           {j === 0 && <td style={cell} rowSpan={d.teacherIds.length}>{d.date ? dateFromIso(d.date)!.toLocaleDateString("ar-SA-u-ca-gregory") : "—"}</td>}
           <td style={cell}>{name(id)}</td><td style={{ ...cell, height: 34 }}></td>
         </tr>))}</tbody></table>
