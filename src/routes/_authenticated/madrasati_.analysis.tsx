@@ -150,7 +150,7 @@ function AnalysisPage() {
     if (!draft) return;
     setBusy("جارٍ الحفظ والدمج…"); setErr("");
     const { data: u } = await supabase.auth.getUser();
-    const { data: rep, error } = await supabase.from("madrasati_reports").insert({ week_start: week, file_name: draft.file, summary: draft.summary, uploaded_by: u.user?.id }).select("id").single();
+    const { data: rep, error } = await supabase.from("madrasati_reports").insert({ week_start: week, file_name: draft.file, summary: draft.summary, uploaded_by: u.user?.id ?? null }).select("id").single();
     if (error || !rep) { setErr("تعذّر الحفظ"); setBusy(""); return; }
     const { error: e2 } = await supabase.from("madrasati_report_rows").insert(draft.rows.map((r) => ({
       report_id: rep.id, week_start: week, teacher_id: r.teacherId, teacher_name: r.name, prep: r.prep, homework: r.homework, enrichment: r.enrichment, exams: r.exams, other: r.other, note: r.note,

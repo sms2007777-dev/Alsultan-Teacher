@@ -129,8 +129,7 @@ export const extractMadrasatiReport = createServerFn({ method: "POST" })
         prev.prep += r.data.prep; prev.homework += r.data.homework; prev.enrichment += r.data.enrichment;
         prev.exams += r.data.exams; prev.other += r.data.other;
       } else {
-        merged.set(key, { teacherId: t?.id ?? null, name: t?.full_name ?? r.data.name.trim(), ...r.data, note: r.data.note.slice(0, 200) });
-        merged.get(key)!.name = t?.full_name ?? r.data.name.trim();
+        merged.set(key, { ...r.data, teacherId: t?.id ?? null, name: t?.full_name ?? r.data.name.trim(), note: r.data.note.slice(0, 200) });
       }
     }
     const rows = [...merged.values()];
