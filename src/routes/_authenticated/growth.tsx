@@ -248,7 +248,7 @@ function GrowthPage() {
                           <input value={q.text} onChange={(e) => setQ({ text: e.target.value })} className={input} />
                           {q.type !== "text" && <input value={(q.options ?? []).join("، ")} onChange={(e) => setQ({ options: e.target.value.split(/[،,]/).map((x) => x.trim()).filter(Boolean) })} placeholder="الخيارات مفصولة بفاصلة" className={`${input} text-xs`} />}
                         </div>
-                        <select value={q.type} onChange={(e) => { const t = e.target.value as Question["type"]; setQ({ type: t, options: t === "scale" ? ["لا أحتاج", "احتياج منخفض", "احتياج متوسط", "احتياج عالٍ"] : t === "text" ? undefined : q.options ?? ["خيار ١", "خيار ٢"] }); }} className={input}>
+                        <select value={q.type} onChange={(e) => { const t = e.target.value as Question["type"]; setQ({ type: t, options: t === "scale" ? ["لا أحتاج", "احتياج منخفض", "احتياج متوسط", "احتياج عالٍ"] : t === "text" ? [] : q.options ?? ["خيار ١", "خيار ٢"] }); }} className={input}>
                           <option value="scale">مقياس الاحتياج</option><option value="choice">اختيار واحد</option><option value="multi">اختيار متعدد</option><option value="text">نص حر</option>
                         </select>
                         <button onClick={() => patchSurvey(s.id, { questions: s.questions.filter((_, j) => j !== i) })} className="grid h-9 w-9 place-items-center rounded-lg text-destructive hover:bg-destructive/10" aria-label="حذف السؤال"><Trash2 className="h-4 w-4" /></button>
