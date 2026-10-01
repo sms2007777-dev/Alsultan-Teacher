@@ -462,6 +462,93 @@ export type Database = {
           },
         ]
       }
+      madrasati_report_rows: {
+        Row: {
+          created_at: string
+          enrichment: number
+          exams: number
+          homework: number
+          id: string
+          note: string
+          other: number
+          prep: number
+          report_id: string
+          teacher_id: string | null
+          teacher_name: string
+          week_start: string
+        }
+        Insert: {
+          created_at?: string
+          enrichment?: number
+          exams?: number
+          homework?: number
+          id?: string
+          note?: string
+          other?: number
+          prep?: number
+          report_id: string
+          teacher_id?: string | null
+          teacher_name?: string
+          week_start: string
+        }
+        Update: {
+          created_at?: string
+          enrichment?: number
+          exams?: number
+          homework?: number
+          id?: string
+          note?: string
+          other?: number
+          prep?: number
+          report_id?: string
+          teacher_id?: string | null
+          teacher_name?: string
+          week_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "madrasati_report_rows_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "madrasati_reports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "madrasati_report_rows_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      madrasati_reports: {
+        Row: {
+          created_at: string
+          file_name: string
+          id: string
+          summary: string
+          uploaded_by: string | null
+          week_start: string
+        }
+        Insert: {
+          created_at?: string
+          file_name?: string
+          id?: string
+          summary?: string
+          uploaded_by?: string | null
+          week_start: string
+        }
+        Update: {
+          created_at?: string
+          file_name?: string
+          id?: string
+          summary?: string
+          uploaded_by?: string | null
+          week_start?: string
+        }
+        Relationships: []
+      }
       morning_assembly: {
         Row: {
           absent: boolean

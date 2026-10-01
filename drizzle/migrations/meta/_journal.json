@@ -281,6 +281,13 @@
       "when": 1790835439338,
       "tag": "0039_add_absence_excuse",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1790850883381,
+      "tag": "0040_create_madrasati_reports",
+      "breakpoints": true
     }
   ]
 }
