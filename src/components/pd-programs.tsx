@@ -109,12 +109,12 @@ export function PdPrograms() {
       <p className="mt-2 text-sm"><b>اسم المعلم:</b> {teacher.full_name} &nbsp;·&nbsp; <b>إجمالي الساعات:</b> {ar(+total.toFixed(1))} ساعة</p>
       {years.map(([y, e]) => (
         <div key={y} className="pdp-year">
-          <div className="text-sm font-bold">سنة {ar(y)}م — {ar(+e.hours.toFixed(1))} / {ar(ANNUAL_TARGET)} ساعة — {e.hours >= ANNUAL_TARGET ? "منجز" : `لم ينجز (متبقي ${ar(+(ANNUAL_TARGET - e.hours).toFixed(1))})`}</div>
+          <div className="flex flex-wrap items-center gap-x-4 text-sm font-bold"><span>السنة الميلادية: {ar(y)}</span><span>الساعات: {ar(+e.hours.toFixed(1))} من {ar(ANNUAL_TARGET)}</span><span>الحالة: {e.hours >= ANNUAL_TARGET ? "منجز" : `لم ينجز (متبقي ${ar(+(ANNUAL_TARGET - e.hours).toFixed(1))} ساعات)`}</span></div>
           <table><thead><tr><th style={{ width: "5%" }}>م</th><th style={{ width: "27%" }}>اسم البرنامج</th><th style={{ width: "18%" }}>الجهة المنفذة</th><th style={{ width: "10%" }}>النوع</th><th style={{ width: "9%" }}>الطريقة</th><th style={{ width: "17%" }}>التاريخ</th><th>المدة</th></tr></thead>
             <tbody>{e.items.map((p, i) => <tr key={p.id}><td>{ar(i + 1)}</td><td style={{ textAlign: "right" }}>{p.name}</td><td>{p.provider || "—"}</td><td>{p.program_type}</td><td>{p.mode}</td><td>{p.date_from ? `${fmt(p.date_from)}${p.date_to ? ` – ${fmt(p.date_to)}` : ""}` : "—"}</td><td>{unitLabel(p)}{p.duration_unit === "days" ? ` (${ar(hoursOf(p))} س)` : ""}</td></tr>)}</tbody></table>
         </div>
       ))}
-      <div className="pdp-sign mt-12 flex justify-between text-sm"><div className="text-center">المعلم<br /><br />التوقيع: ................</div><div className="text-center">مدير المدرسة<br /><br />الاسم: ................ التوقيع: ................</div></div>
+      <div className="pdp-sign mt-12 flex justify-between text-sm"><div className="space-y-5 text-center"><div className="font-bold">المعلم</div><div>الاسم: {teacher.full_name}</div><div>التوقيع: ..............................</div></div><div className="space-y-5 text-center"><div className="font-bold">مدير المدرسة</div><div>الاسم: ..............................</div><div>التوقيع: ..............................</div></div></div>
     </div>, document.body
   );
 
