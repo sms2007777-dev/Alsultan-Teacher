@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import sultanLogo from "@/assets/sultan-platform-logo.png.asset.json";
+import { LivePeriods } from "@/components/live-periods";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -325,6 +326,7 @@ function Index() {
                   <ChevronLeft className="hero-arrow h-7 w-7 text-gold" />
                 </div>
               </Link>
+              <LivePeriods />
             </section>
           )}
 
