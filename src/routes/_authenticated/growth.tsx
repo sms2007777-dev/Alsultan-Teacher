@@ -243,7 +243,7 @@ function GrowthPage() {
           <div className="ds-glyph"><IconGrowth className="h-6 w-6" /></div>
           <div><h1 className="font-display text-3xl sm:text-4xl">النمو المهني</h1><p className="mt-1 text-sm text-muted-foreground">الاحتياجات التدريبية وخطة التطوير المهني</p></div>
         </div>
-        <nav className="ds-card mb-5 grid grid-cols-2 gap-1 p-1.5 sm:grid-cols-4">
+        <nav className="mb-5 grid rounded-2xl border border-border bg-card grid-cols-2 gap-1 p-1.5 sm:grid-cols-4">
           {tabBtn("surveys", "استبيان الاحتياجات", ClipboardList)}
           {tabBtn("responses", `الاستجابات (${ar(resps.length)})`, Users)}
           {tabBtn("plan", "خطة النمو المهني", FileText)}
