@@ -171,6 +171,61 @@ function Modal({ title, onClose, children, wide }: { title: string; onClose: () 
   );
 }
 
+/* ---------------- تكليف معلم (إدخال متتابع) ---------------- */
+function TeacherBatch({ names, startNo, onClose, onPrint }: { names: { name: string; hint: string }[]; startNo: number; onClose: () => void; onPrint: (a: Assignment) => void }) {
+  const teachers = names.filter((n) => n.hint.includes("معلم"));
+  const [info, setInfo] = useState({ task: "", decision_date: today(), start_date: today(), end_date: "" });
+  const [person, setPerson] = useState("");
+  const [saved, setSaved] = useState<Assignment[]>([]);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const done = new Set(saved.map((s) => s.person_name));
+  async function saveOne() {
+    if (!info.task.trim()) return setMsg("اكتب مهمة التكليف أولًا");
+    if (!person) return setMsg("اختر المعلم");
+    setBusy(true); setMsg("");
+    const base = { person_name: person, category: "معلم", task: info.task.trim(), start_date: info.start_date || null, end_date: info.end_date || null };
+    const payload = { ...base, decision_no: String(startNo + saved.length), decision_date: info.decision_date, body: decisionText(base) };
+    const { data, error } = await supabase.from("assignments").insert(payload).select().single();
+    setBusy(false);
+    if (error) return setMsg("تعذّر الحفظ");
+    setSaved([data as Assignment, ...saved]); setPerson("");
+  }
+  return (
+    <Modal title="تكليف معلم" onClose={onClose} wide>
+      <div className="space-y-3 rounded-xl border border-gold/40 bg-gold/5 p-4">
+        <div className="text-xs font-medium text-muted-foreground">معلومات التكليف (ثابتة لجميع المعلمين)</div>
+        <input value={info.task} onChange={(e) => setInfo({ ...info, task: e.target.value })} placeholder="مهمة التكليف، مثل: مراقبة الاختبارات" className={inputCls} />
+        <div className="grid gap-2 sm:grid-cols-3">
+          <label className="text-xs">تاريخ القرار<input type="date" value={info.decision_date} onChange={(e) => setInfo({ ...info, decision_date: e.target.value })} className={inputCls} /></label>
+          <label className="text-xs">من<input type="date" value={info.start_date} onChange={(e) => setInfo({ ...info, start_date: e.target.value })} className={inputCls} /></label>
+          <label className="text-xs">إلى (اختياري)<input type="date" value={info.end_date} onChange={(e) => setInfo({ ...info, end_date: e.target.value })} className={inputCls} /></label>
+        </div>
+      </div>
+      <div className="flex gap-2">
+        <select value={person} onChange={(e) => setPerson(e.target.value)} aria-label="اختر المعلم" className={inputCls}>
+          <option value="">— اختر المعلم ({ar(saved.length + 1)}) —</option>
+          {teachers.map((t) => <option key={t.name} value={t.name} disabled={done.has(t.name)}>{t.name}{done.has(t.name) ? " ✓" : ""}</option>)}
+        </select>
+        <button onClick={saveOne} disabled={busy} className="inline-flex h-11 shrink-0 items-center gap-1 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground disabled:opacity-60"><Check className="h-4 w-4" />حفظ</button>
+      </div>
+      {msg && <p className="text-sm text-destructive">{msg}</p>}
+      {saved.length > 0 && (
+        <div className="space-y-2">
+          <div className="text-xs text-muted-foreground">تم حفظ {ar(saved.length)} تكليف</div>
+          {saved.map((s) => (
+            <div key={s.id} className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm">
+              <span><CheckCircle2 className="ml-1 inline h-4 w-4 text-primary" />{s.person_name} <span className="text-[11px] text-muted-foreground">قرار {s.decision_no}</span></span>
+              <button onClick={() => onPrint(s)} className="text-primary" aria-label="طباعة"><Printer className="h-4 w-4" /></button>
+            </div>
+          ))}
+        </div>
+      )}
+      <button onClick={onClose} className="w-full rounded-lg border border-border py-2 text-sm">إنهاء</button>
+    </Modal>
+  );
+}
+
 /* ---------------- التكليفات ---------------- */
 function AssignTab({ profile, names, print }: { profile: Profile; names: { name: string; hint: string }[]; print: (n: ReactNode) => void }) {
   const [rows, setRows] = useState<Assignment[]>([]);
@@ -193,6 +248,7 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
   const [otherCat, setOtherCat] = useState(false);
   const [manualPerson, setManualPerson] = useState(false);
   const sortedNames = useMemo(() => [...names].sort((a, b) => a.name.localeCompare(b.name, "ar-SA", { sensitivity: "base" })), [names]);
+  const [batch, setBatch] = useState(false);
 
   function openNew(category = "") {
     setMsg(""); setStep(1); setCustom(false); setManualPerson(false); setOtherCat(!!category && !allCats.includes(category));
@@ -248,8 +304,10 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative w-full sm:w-72"><Search className="absolute right-3 top-3.5 h-4 w-4 text-muted-foreground" /><input placeholder="ابحث بالاسم أو المهمة أو رقم القرار" value={q} onChange={(e) => setQ(e.target.value)} className={`${inputCls} pr-9`} /></div>
         {cat && <button onClick={() => setCat("")} className="text-xs text-primary">عرض كل الفئات ×</button>}
-        <button onClick={() => openNew(cat)} className="mr-auto inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground shadow transition hover:-translate-y-0.5"><Plus className="h-4 w-4" />قرار تكليف جديد</button>
+        <button onClick={() => setBatch(true)} className="mr-auto inline-flex h-11 items-center gap-2 rounded-lg border border-gold bg-gold/15 px-5 text-sm font-medium transition hover:-translate-y-0.5"><BookOpen className="h-4 w-4" />تكليف معلم</button>
+        <button onClick={() => openNew(cat)} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground shadow transition hover:-translate-y-0.5"><Plus className="h-4 w-4" />قرار تكليف جديد</button>
       </div>
+      {batch && <TeacherBatch names={sortedNames} startNo={rows.length + 1} onClose={() => { setBatch(false); load(); }} onPrint={printDoc} />}
 
       <button onClick={() => openNew(cat)} aria-label="إضافة قرار تكليف" className="fixed bottom-6 left-6 z-40 inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl ring-4 ring-primary/15 transition hover:scale-110 active:scale-95">
         <Plus className="h-6 w-6" />
