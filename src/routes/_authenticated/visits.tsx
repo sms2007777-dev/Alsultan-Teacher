@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { IconVisits } from "@/components/sultan-icons";
 import { PrintHeader } from "@/components/print-header";
+import { VisitPlan } from "@/components/visit-plan";
 import { safePrint } from "@/lib/print";
 import { ar, classLabel, gradeIndex, pdfToImages } from "@/lib/schedule-utils";
 import { analyzeVisit, extractVisitTemplate, type VisitAnalysis, type VisitTemplate } from "@/lib/visits-ai.functions";
@@ -36,7 +37,7 @@ type Visit = {
   info: Record<string, string>; scores: Record<string, number>; total: number; max_total: number; notes: string; created_at: string; analysis?: VisitAnalysis | null;
 };
 type Draft = Omit<Visit, "id" | "created_at" | "total" | "max_total" | "analysis"> & { id?: string };
-type Tab = "new" | "records" | "form";
+type Tab = "new" | "records" | "plan" | "form";
 
 const BASIC = /^(المادة|الموضوع|موضوع الدرس|عنوان الدرس|عدد الطلاب|اسم المعلم|المعلم|الصف|الفصل|التاريخ|اليوم)$/;
 const key = (s: number, i: number) => `${s}-${i}`;
@@ -117,6 +118,7 @@ function VisitsPage() {
   useEffect(() => {
     if (autoDone) return;
     const ap = new URLSearchParams(window.location.search).get("autoprint");
+    if (ap?.startsWith("visit-plan:")) { setTab("plan"); setAutoDone(true); return; }
     if (!ap?.startsWith("visit:")) { setAutoDone(true); return; }
     const v = visits.find((x) => x.id === ap.slice(6));
     if (!v) return;
@@ -215,11 +217,13 @@ function VisitsPage() {
           <button onClick={() => { setDraft(null); setTimeout(startNew); }} className={gold}><Plus className="h-4 w-4" /> زيارة جديدة</button>
         </div>
 
-        <div className="mb-6 grid grid-cols-3 gap-1 rounded-xl border border-border bg-card p-1">
-          {([["new", "نموذج الزيارة"], ["records", `سجلات الزيارات (${ar(visits.length)})`], ["form", "الاستمارة"]] as [Tab, string][]).map(([k, l]) => (
+        <div className="mb-6 grid grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1 sm:grid-cols-4">
+          {([["new", "نموذج الزيارة"], ["records", `سجلات الزيارات (${ar(visits.length)})`], ["plan", "خطة الزيارات"], ["form", "الاستمارة"]] as [Tab, string][]).map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-2 py-2.5 text-xs font-bold transition sm:text-sm ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-primary"}`}>{l}</button>
           ))}
         </div>
+
+        {tab === "plan" && <VisitPlan teachers={teachers} />}
 
         {/* ---------- الاستمارة ---------- */}
         {tab === "form" && (

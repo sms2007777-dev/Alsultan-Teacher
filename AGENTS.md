@@ -16,3 +16,4 @@
 - Admin staff lateness/assembly live in `staff_lateness`/`staff_assembly` (column `teacher_id` = staff id) — teacher tables FK to teachers, so separate tables avoid breaking schema changes.
 - Store each job description's organizational link, objective, qualifications, tasks, and assigned names together so editing and printing always use one saved source.
 - Store permission requests in one record with a JSON list of secured periods; this keeps approval, review, and printing consistent.
+- Store classroom visit plans by academic year and semester, with child entry rows; this keeps each semester independently editable and printable.
