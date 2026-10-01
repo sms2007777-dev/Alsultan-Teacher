@@ -9,6 +9,7 @@ import { PrintHeader } from "@/components/print-header";
 import { safePrint } from "@/lib/print";
 import { PdPrograms } from "@/components/pd-programs";
 import { Plc } from "@/components/plc";
+import { Button } from "@/components/ui/button";
 import { ar } from "@/lib/schedule-utils";
 import { STAFF_QUESTIONS, TEACHER_QUESTIONS } from "@/lib/growth-questions";
 import { analyzeGrowthResponse, analyzeGrowthSurvey, generateGrowthPlan, type OverallAnalysis, type PersonAnalysis, type PlanItem, type Question } from "@/lib/growth-ai.functions";
@@ -118,6 +119,24 @@ function GrowthPage() {
     catch (e) { toast.error((e as Error).message); }
     setBusy("");
   }
+  async function deleteResponse(r: Resp) {
+    if (!confirm(`حذف استجابة ${r.respondent_name} نهائيًا؟`)) return;
+    setBusy(`d-${r.id}`);
+    const { error } = await supabase.from("pd_responses").delete().eq("id", r.id);
+    if (error) {
+      toast.error("تعذّر حذف الاستجابة");
+    } else {
+      setResps((xs) => xs.filter((x) => x.id !== r.id));
+      setOpen((id) => id === r.id ? null : id);
+      const survey = surveys.find((x) => x.id === r.survey_id);
+      if (survey?.overall_analysis) {
+        await supabase.from("pd_surveys").update({ overall_analysis: null }).eq("id", r.survey_id);
+        patchSurvey(r.survey_id, { overall_analysis: null });
+      }
+      toast.success("حُذفت الاستجابة");
+    }
+    setBusy("");
+  }
   async function makePlan() {
     if (plan.length && !confirm("سيتم استبدال الخطة الحالية بخطة جديدة. متابعة؟")) return;
     setBusy("plan");
@@ -138,6 +157,22 @@ function GrowthPage() {
   const ghost = `${btn} border border-border bg-card text-primary hover:border-gold`;
   const input = "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm";
   const printCss = <style>{`
+    .gp-report{width:194mm;min-height:277mm;margin-inline:auto}
+    .gp-report .gp-summary{border:1px solid #94a3b8;border-right:4px solid #1e3a70;border-radius:4px;padding:10px 12px;line-height:1.9;background:#f8fafc}
+    .gp-report .gp-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #94a3b8;margin-bottom:12px}
+    .gp-report .gp-meta>div{padding:8px 10px;text-align:center;border-left:1px solid #cbd5e1}
+    .gp-report .gp-meta>div:last-child{border-left:0}
+    .gp-report .gp-meta b{display:block;font-size:15px;color:#1e3a70}
+    .gp-report .gp-meta span{font-size:10px;color:#475569}
+    .gp-report .gp-section{margin-top:12px;break-inside:avoid}
+    .gp-report .gp-section-title{margin:0 0 6px;padding:6px 9px;border-right:4px solid #c59b2a;background:#e8eef8;font-size:13px;font-weight:800}
+    .gp-report .gp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .gp-report .gp-item{border:1px solid #cbd5e1;border-radius:4px;padding:8px 10px;line-height:1.75;break-inside:avoid}
+    .gp-report .gp-item b{color:#1e3a70}
+    .gp-report table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px;line-height:1.65}
+    .gp-report th,.gp-report td{border:1px solid #94a3b8;padding:7px 6px;vertical-align:top;white-space:normal;overflow-wrap:break-word}
+    .gp-report th{background:#e8eef8;font-weight:800;text-align:center;vertical-align:middle}
+    .gp-report tbody tr:nth-child(even){background:#f8fafc}
     .gp-plan{width:277mm;min-height:190mm;margin-inline:auto}
     .gp-plan table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px;line-height:1.65}
     .gp-plan th,.gp-plan td{border:1px solid #64748b;padding:7px 6px;vertical-align:top;white-space:normal;overflow-wrap:break-word;word-break:normal}
@@ -159,6 +194,17 @@ function GrowthPage() {
     .gp-plan tbody tr{height:auto!important;min-height:13mm}
     .gp-plan-header{margin-bottom:4mm!important}
     .gp-plan-signatures{margin-top:8mm!important}}
+    @media print{
+    .gp-report{width:auto!important;min-height:0!important}
+    .gp-report .gp-summary{padding:2.5mm 3mm!important}
+    .gp-report .gp-section{margin-top:3mm!important}
+    .gp-report .gp-section-title{padding:1.5mm 2.5mm!important}
+    .gp-report .gp-item{padding:2mm 2.5mm!important}
+    .gp-report table{font-size:10px!important}
+    .gp-report th,.gp-report td{padding:1.8mm!important}
+    .gp-report thead{display:table-header-group}
+    .gp-report tr,.gp-report .gp-item{break-inside:avoid!important}
+    }
   `}</style>;
 
   /* ---------- عرض الطباعة ---------- */
@@ -176,7 +222,7 @@ function GrowthPage() {
           </div>
         </header>
         <main className={`mx-auto px-5 py-8 ${print.kind === "plan" ? "max-w-none overflow-x-auto" : "max-w-5xl"}`}>
-          <section className={`gp rounded-2xl border border-border bg-card p-6 text-foreground shadow-sm ${print.kind === "plan" ? "gp-plan" : ""}`}>
+          <section className={`gp rounded-2xl border border-border bg-card p-6 text-foreground shadow-sm ${print.kind === "plan" ? "gp-plan" : "gp-report"}`}>
             <div className={`mb-4 ${print.kind === "plan" ? "gp-plan-header" : ""}`}>
               <PrintHeader title={head} />
             </div>
@@ -184,14 +230,20 @@ function GrowthPage() {
               const a = print.r.analysis;
               return (
                 <div className="space-y-4 text-sm">
-                  {a && <p className="avoid rounded border border-gray-300 p-3 leading-7"><b>الملخص: </b>{a.summary}</p>}
+                  <div className="gp-meta">
+                    <div><b>{print.r.respondent_name}</b><span>المستفيد</span></div>
+                    <div><b>{a ? ar(a.needs.length) : "—"}</b><span>الاحتياجات المحددة</span></div>
+                    <div><b>{new Date(print.r.created_at).toLocaleDateString("ar-SA-u-ca-islamic-umalqura")}</b><span>تاريخ الاستجابة</span></div>
+                  </div>
+                  {a ? <p className="gp-summary avoid"><b>الملخص التنفيذي: </b>{a.summary}</p> : <p className="gp-summary avoid">لم يُحلّل التقرير بعد.</p>}
                   {a && (
-                    <table><thead><tr className="bg-gray-100"><th style={{ width: "5%" }}>م</th><th style={{ width: "30%" }}>الاحتياج التدريبي</th><th style={{ width: "12%" }}>الأولوية</th><th>المبرر</th></tr></thead>
-                      <tbody>{a.needs.map((n, i) => <tr key={i}><td className="text-center">{ar(i + 1)}</td><td>{n.title}</td><td className="text-center">{n.priority}</td><td>{n.reason}</td></tr>)}</tbody></table>
+                    <div className="gp-section">
+                      <h2 className="gp-section-title">الاحتياجات التدريبية ذات الأولوية</h2>
+                      <table><thead><tr><th style={{ width: "7%" }}>م</th><th style={{ width: "31%" }}>الاحتياج التدريبي</th><th style={{ width: "15%" }}>الأولوية</th><th>مبرر الاحتياج</th></tr></thead>
+                        <tbody>{a.needs.map((n, i) => <tr key={i}><td className="text-center">{ar(i + 1)}</td><td>{n.title}</td><td className="text-center">{n.priority}</td><td>{n.reason}</td></tr>)}</tbody></table>
+                    </div>
                   )}
-                  {a && <div className="avoid"><b>البرامج المقترحة:</b><ul className="mt-1 list-disc ps-6 leading-7">{a.recommendations.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
-                  <table><thead><tr className="bg-gray-100"><th style={{ width: "45%" }}>السؤال</th><th>الإجابة</th></tr></thead>
-                    <tbody>{(s?.questions ?? []).map((q) => <tr key={q.id}><td>{q.text}</td><td>{ansText(print.r.answers[q.id])}</td></tr>)}</tbody></table>
+                  {a && <div className="gp-section"><h2 className="gp-section-title">البرامج والأنشطة المقترحة</h2><div className="gp-grid">{a.recommendations.map((x, i) => <div className="gp-item" key={i}><b>{ar(i + 1)}.</b> {x}</div>)}</div></div>}
                 </div>
               );
             })()}
@@ -200,13 +252,18 @@ function GrowthPage() {
               if (!a) return null;
               return (
                 <div className="space-y-4 text-sm">
-                  <p className="avoid rounded border border-gray-300 p-3 leading-7"><b>الملخص التنفيذي: </b>{a.summary} <span className="block">عدد المستجيبين: {ar(resps.filter((r) => r.survey_id === print.s.id).length)}</span></p>
-                  <table><thead><tr className="bg-gray-100"><th style={{ width: "6%" }}>م</th><th>الاحتياج التدريبي</th><th style={{ width: "16%" }}>عدد المحتاجين</th><th style={{ width: "14%" }}>الأولوية</th></tr></thead>
-                    <tbody>{a.top_needs.map((n, i) => <tr key={i}><td className="text-center">{ar(i + 1)}</td><td>{n.title}</td><td className="text-center">{ar(n.count)}</td><td className="text-center">{n.priority}</td></tr>)}</tbody></table>
-                  <table><thead><tr className="bg-gray-100"><th style={{ width: "30%" }}>المجموعة التدريبية</th><th>الأعضاء</th></tr></thead>
-                    <tbody>{a.groups.map((g, i) => <tr key={i}><td>{g.title}</td><td>{g.members.join("، ")}</td></tr>)}</tbody></table>
-                  <div className="avoid"><b>أهداف المدرسة التي يخدمها التطوير:</b><ul className="mt-1 list-disc ps-6 leading-7">{a.school_goals.map((x, i) => <li key={i}>{x}</li>)}</ul></div>
-                  <div className="avoid"><b>التوصيات:</b><ul className="mt-1 list-disc ps-6 leading-7">{a.recommendations.map((x, i) => <li key={i}>{x}</li>)}</ul></div>
+                  <div className="gp-meta">
+                    <div><b>{ar(resps.filter((r) => r.survey_id === print.s.id).length)}</b><span>عدد المستجيبين</span></div>
+                    <div><b>{ar(a.top_needs.length)}</b><span>الاحتياجات الرئيسة</span></div>
+                    <div><b>{ar(a.groups.length)}</b><span>المجموعات التدريبية</span></div>
+                  </div>
+                  <p className="gp-summary avoid"><b>الملخص التنفيذي: </b>{a.summary}</p>
+                  <div className="gp-section"><h2 className="gp-section-title">الاحتياجات التدريبية الرئيسة</h2><table><thead><tr><th style={{ width: "7%" }}>م</th><th>الاحتياج التدريبي</th><th style={{ width: "20%" }}>عدد المستفيدين</th><th style={{ width: "16%" }}>الأولوية</th></tr></thead>
+                    <tbody>{a.top_needs.map((n, i) => <tr key={i}><td className="text-center">{ar(i + 1)}</td><td>{n.title}</td><td className="text-center">{ar(n.count)}</td><td className="text-center">{n.priority}</td></tr>)}</tbody></table></div>
+                  <div className="gp-section"><h2 className="gp-section-title">المجموعات التدريبية المقترحة</h2><table><thead><tr><th style={{ width: "7%" }}>م</th><th style={{ width: "34%" }}>المجموعة التدريبية</th><th>المستفيدون</th></tr></thead>
+                    <tbody>{a.groups.map((g, i) => <tr key={i}><td className="text-center">{ar(i + 1)}</td><td>{g.title}</td><td>{g.members.join("، ")}</td></tr>)}</tbody></table></div>
+                  <div className="gp-section"><h2 className="gp-section-title">الأهداف المدرسية</h2><div className="gp-grid">{a.school_goals.map((x, i) => <div className="gp-item" key={i}><b>{ar(i + 1)}.</b> {x}</div>)}</div></div>
+                  <div className="gp-section"><h2 className="gp-section-title">التوصيات التنفيذية</h2><div className="gp-grid">{a.recommendations.map((x, i) => <div className="gp-item" key={i}><b>{ar(i + 1)}.</b> {x}</div>)}</div></div>
                 </div>
               );
             })()}
@@ -337,6 +394,9 @@ function GrowthPage() {
                   {r.analysis && <span className="rounded-full border border-status/50 bg-status/15 px-2 py-0.5 text-[11px] text-status">مُحلّل</span>}
                   <button onClick={() => runOne(r)} disabled={!!busy} className={`${ghost} ms-auto`}>{busy === `r-${r.id}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} {r.analysis ? "إعادة التحليل" : "تحليل"}</button>
                   <button onClick={() => setPrint({ kind: "person", r })} className={ghost}><Printer className="h-4 w-4" /> تقرير</button>
+                  <Button type="button" variant="outline" size="icon" onClick={() => void deleteResponse(r)} disabled={!!busy} className="text-destructive hover:bg-destructive/10 hover:text-destructive" aria-label={`حذف استجابة ${r.respondent_name}`} title="حذف الاستجابة">
+                    {busy === `d-${r.id}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                  </Button>
                 </div>
                 {r.analysis && (
                   <div className="mt-3 space-y-2">
