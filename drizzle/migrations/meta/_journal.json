@@ -323,6 +323,13 @@
       "when": 1790865701319,
       "tag": "0045_create_class_visit_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1790878009765,
+      "tag": "0046_visit_plan_rounds",
+      "breakpoints": true
     }
   ]
 }
