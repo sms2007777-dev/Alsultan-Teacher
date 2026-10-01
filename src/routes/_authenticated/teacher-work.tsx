@@ -207,7 +207,7 @@ function TeacherWorkPage() {
                   <tr className="bg-muted/50">
                     <th style={{ width: 30 }} className="p-2">م</th>
                     <th style={{ width: isPlan ? 150 : 220 }} className="p-2 text-start">المعلم</th>
-                    {stmt.weeks.map((k, i) => { const h = head(k, i); return <th key={k} className="p-1 text-[11px]">{isPlan && <span className="block text-[9px] font-normal">أ</span>}{h.top}{h.sub && <span className="block text-[9px] font-normal">{h.sub}</span>}</th>; })}
+                    {stmt.weeks.map((k, i) => { const h = head(k, i); return <th key={k} className="p-1 text-[11px]">{h.top}{h.sub && <span className="block text-[9px] font-normal">{h.sub}</span>}</th>; })}
                     {isPlan ? (
                       <>
                         <th style={{ width: 44 }} className="p-1 text-[11px]">أُرسلت</th>
