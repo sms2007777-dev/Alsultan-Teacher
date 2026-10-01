@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Loader2, Pencil, Plus, Printer, Search, Trash2, X } from "lucide-react";
+import { Brain, Loader2, Pencil, Plus, Printer, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { ar, arDigits } from "@/lib/schedule-utils";
 
 import { safePrint } from "@/lib/print";
+import { useServerFn } from "@tanstack/react-start";
+import { analyzePdPrograms, type PdAnalysis } from "@/lib/growth-ai.functions";
 
 /** التطوير المهني المستمر: سجل برامج لكل معلم + مؤشر ٢٥ ساعة لكل سنة ميلادية. */
 export const ANNUAL_TARGET = 25;
@@ -36,7 +38,17 @@ export function PdPrograms() {
   const [all, setAll] = useState<Pick<Prog, "teacher_id" | "duration" | "duration_unit" | "year">[]>([]);
   const [loading, setLoading] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [printing, setPrinting] = useState(false);
+  const [printing, setPrinting] = useState<false | "log" | "analysis">(false);
+  const [analysis, setAnalysis] = useState<PdAnalysis | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
+  const runAnalyze = useServerFn(analyzePdPrograms);
+  useEffect(() => { setAnalysis(null); if (tid) supabase.from("pd_program_analyses").select("analysis").eq("teacher_id", tid).maybeSingle().then(({ data }) => setAnalysis((data?.analysis as unknown as PdAnalysis) ?? null)); }, [tid]);
+  async function analyze() {
+    setAnalyzing(true);
+    try { setAnalysis(await runAnalyze({ data: { teacherId: tid } })); toast.success("تم التحليل"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "تعذّر التحليل"); }
+    setAnalyzing(false);
+  }
 
   useEffect(() => { supabase.from("teachers").select("id, full_name").order("full_name").then(({ data }) => setTeachers(data ?? [])); loadAll(); }, []);
   async function loadAll() {
@@ -89,15 +101,15 @@ export function PdPrograms() {
     if (!window.confirm(`حذف برنامج «${p.name}»؟`)) return;
     await supabase.from("pd_programs").delete().eq("id", p.id); load(); loadAll();
   }
-  function doPrint() { setPrinting(true); }
-  function runPrint() { safePrint(`pd:${tid}`); }
+  function doPrint() { setPrinting("log"); }
+  function runPrint() { safePrint(`${printing === "analysis" ? "pda" : "pd"}:${tid}`); }
   // فتح الطباعة تلقائيًا عند القدوم من المعاينة المضمّنة (?autoprint=pd:<teacherId>)
   useEffect(() => {
     const ap = new URLSearchParams(window.location.search).get("autoprint");
-    if (!ap || !ap.startsWith("pd:")) return;
-    const id = ap.slice(3);
+    if (!ap || !(ap.startsWith("pd:") || ap.startsWith("pda:"))) return;
+    const isA = ap.startsWith("pda:"); const id = ap.slice(isA ? 4 : 3);
     if (!id) return;
-    setTid(id); setPrinting(true);
+    setTid(id); setPrinting(isA ? "analysis" : "log");
     const t = setTimeout(() => window.print(), 1500);
     return () => clearTimeout(t);
   }, []);
@@ -117,7 +129,15 @@ export function PdPrograms() {
     <div className="pdp-host pdp-print fixed inset-0 z-[100] overflow-auto bg-white p-6 text-black" dir="rtl">
       <style>{`@media print{@page{size:A4 portrait;margin:12mm}html,body{background:#fff!important}body>*:not(.pdp-host){display:none!important} .no-print{display:none!important} .pdp-print{position:static!important;padding:0!important;overflow:visible!important;inset:auto!important}} .pdp-print{font-family:inherit} .pdp-print table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed;margin-top:6px} .pdp-print thead{display:table-header-group} .pdp-print tr{break-inside:avoid;page-break-inside:avoid} .pdp-print th,.pdp-print td{border:1px solid #333;padding:5px 4px;overflow-wrap:break-word;text-align:center;vertical-align:middle;line-height:1.6}.pdp-print th{background:#e8eef8;font-weight:700}.pdp-print tbody tr:nth-child(even) td{background:#f7f9fc}.pdp-year{break-inside:avoid;page-break-inside:avoid;margin-top:14px}.pdp-sign{break-inside:avoid;page-break-inside:avoid}.pdp-print svg{display:none}`}</style>
       <div className="no-print mb-4 flex gap-2"><button onClick={() => setPrinting(false)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={runPrint} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button></div>
-      <PrintHeader title="سجل التطوير المهني المستمر" />
+      <PrintHeader title={printing === "analysis" ? "تحليل نقاط القوة والاحتياج — التطوير المهني" : "سجل التطوير المهني المستمر"} />
+      {printing === "analysis" && analysis ? (<>
+        <p className="mt-2 text-sm"><b>اسم المعلم:</b> {teacher.full_name} &nbsp;·&nbsp; <b>عدد البرامج:</b> {ar(progs.length)} &nbsp;·&nbsp; <b>إجمالي الساعات:</b> {ar(+total.toFixed(1))} ساعة</p>
+        {analysis.summary && <p className="mt-2 rounded border border-[#333] p-2 text-sm leading-7">{analysis.summary}</p>}
+        <table><thead><tr><th style={{ width: "50%" }}>نقاط القوة</th><th>نقاط الاحتياج</th></tr></thead>
+          <tbody><tr><td style={{ textAlign: "right", verticalAlign: "top" }}><ol style={{ paddingInlineStart: 18, margin: 0 }}>{analysis.strengths.map((x, i) => <li key={i}>{x}</li>)}</ol></td>
+          <td style={{ textAlign: "right", verticalAlign: "top" }}><ol style={{ paddingInlineStart: 18, margin: 0 }}>{analysis.needs.map((n, i) => <li key={i}><b>{n.title}</b>{n.reason ? ` — ${n.reason}` : ""}</li>)}</ol></td></tr></tbody></table>
+        {analysis.recommendations.length > 0 && <table><thead><tr><th style={{ width: "6%" }}>م</th><th>البرامج المقترحة</th></tr></thead><tbody>{analysis.recommendations.map((x, i) => <tr key={i}><td>{ar(i + 1)}</td><td style={{ textAlign: "right" }}>{x}</td></tr>)}</tbody></table>}
+      </>) : (<>
       <p className="mt-2 text-sm"><b>اسم المعلم:</b> {teacher.full_name} &nbsp;·&nbsp; <b>إجمالي الساعات:</b> {ar(+total.toFixed(1))} ساعة</p>
       {years.map(([y, e]) => (
         <div key={y} className="pdp-year">
@@ -126,6 +146,7 @@ export function PdPrograms() {
             <tbody>{e.items.map((p, i) => <tr key={p.id}><td>{ar(i + 1)}</td><td style={{ textAlign: "right" }}>{p.name}</td><td>{p.provider || "—"}</td><td>{p.program_type}</td><td>{p.mode}</td><td>{p.date_from ? `${fmt(p.date_from)}${p.date_to ? ` – ${fmt(p.date_to)}` : ""}` : "—"}</td><td>{unitLabel(p)}{p.duration_unit === "days" ? ` (${ar(hoursOf(p))} س)` : ""}</td></tr>)}</tbody></table>
         </div>
       ))}
+      </>)}
       <div className="pdp-sign mt-12 flex justify-between text-sm"><div className="space-y-5 text-center"><div className="font-bold">المعلم</div><div>الاسم: {teacher.full_name}</div><div>التوقيع: ..............................</div></div><div className="space-y-5 text-center"><div className="font-bold">مدير المدرسة</div><div>الاسم: ..............................</div><div>التوقيع: ..............................</div></div></div>
     </div>, document.body
   );
@@ -151,10 +172,23 @@ export function PdPrograms() {
             <div className="mt-0.5 text-xs text-muted-foreground">{ar(progs.length)} برنامج · إجمالي {ar(+total.toFixed(1))} ساعة</div>
             <div className="mt-3 flex flex-wrap gap-2">
               <button onClick={() => setDraft(empty())} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground"><Plus className="h-4 w-4" />إضافة برنامج</button>
+              <button onClick={analyze} disabled={!progs.length || analyzing} className="inline-flex items-center gap-1.5 rounded-lg border border-gold bg-gold/10 px-4 py-2 text-sm disabled:opacity-50">{analyzing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Brain className="h-4 w-4" />}{analysis ? "إعادة التحليل" : "تحليل القوة والاحتياج"}</button>
+              {analysis && <button onClick={() => setPrinting("analysis")} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-4 py-2 text-sm"><Printer className="h-4 w-4" />طباعة التحليل</button>}
               <button onClick={doPrint} disabled={!progs.length} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-4 py-2 text-sm disabled:opacity-50"><Printer className="h-4 w-4" />طباعة السجل</button>
             </div>
           </div>
 
+          {analysis && (
+            <div className="grid gap-3 rounded-2xl border border-gold/40 bg-card p-4">
+              <div className="font-display text-base">تحليل نقاط القوة والاحتياج</div>
+              {analysis.summary && <p className="text-sm leading-7 text-muted-foreground">{analysis.summary}</p>}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl bg-primary/5 p-3"><div className="mb-1 text-sm font-bold text-primary">نقاط القوة</div><ul className="list-disc space-y-1 pr-5 text-sm">{analysis.strengths.map((x, i) => <li key={i}>{x}</li>)}</ul></div>
+                <div className="rounded-xl bg-destructive/5 p-3"><div className="mb-1 text-sm font-bold text-destructive">نقاط الاحتياج</div><ul className="list-disc space-y-1 pr-5 text-sm">{analysis.needs.map((n, i) => <li key={i}><b>{n.title}</b>{n.reason ? ` — ${n.reason}` : ""}</li>)}</ul></div>
+              </div>
+              {analysis.recommendations.length > 0 && <div><div className="mb-1 text-sm font-bold">البرامج المقترحة</div><ul className="list-disc space-y-1 pr-5 text-sm">{analysis.recommendations.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
+            </div>
+          )}
           {loading ? <div className="grid place-items-center p-10"><Loader2 className="h-6 w-6 animate-spin" /></div> : years.length === 0 ? (
             <div className="rounded-2xl border border-border bg-card p-6"><div className="mb-2 text-sm font-medium">سنة {yr(thisYear)} م</div><Status hours={0} /><p className="mt-3 text-xs text-muted-foreground">لا توجد برامج مسجلة بعد.</p></div>
           ) : years.map(([y, e]) => (

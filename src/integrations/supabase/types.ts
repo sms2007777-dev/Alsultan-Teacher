@@ -803,6 +803,32 @@ export type Database = {
         }
         Relationships: []
       }
+      pd_program_analyses: {
+        Row: {
+          analysis: Json
+          teacher_id: string
+          updated_at: string
+        }
+        Insert: {
+          analysis?: Json
+          teacher_id: string
+          updated_at?: string
+        }
+        Update: {
+          analysis?: Json
+          teacher_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pd_program_analyses_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: true
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pd_programs: {
         Row: {
           created_at: string

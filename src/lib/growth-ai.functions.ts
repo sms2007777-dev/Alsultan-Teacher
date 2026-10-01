@@ -58,3 +58,21 @@ export const generateGrowthPlan = createServerFn({ method: "POST" })
     const out = extractJson(await callModel(SYS, [{ type: "text", text: prompt }])) as { items: PlanItem[] };
     return (out.items ?? []).map((i) => ({ task: String(i.task ?? ""), activity_type: String(i.activity_type ?? ""), exec_date: String(i.exec_date ?? ""), method: String(i.method ?? ""), targets: String(i.targets ?? ""), owner: String(i.owner ?? ""), indicator: String(i.indicator ?? "") }));
   });
+
+export type PdAnalysis = { summary: string; strengths: string[]; needs: { title: string; reason: string }[]; recommendations: string[]; generated_at?: string };
+
+export const analyzePdPrograms = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ teacherId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { data: t } = await context.supabase.from("teachers").select("full_name, specialization").eq("id", data.teacherId).single();
+    const { data: ps } = await context.supabase.from("pd_programs").select("name, provider, program_type, mode, duration, duration_unit, year, date_from").eq("teacher_id", data.teacherId).limit(300);
+    if (!ps?.length) throw new Error("لا توجد برامج مسجلة لهذا المعلم");
+    const list = ps.map((p, i) => `${i + 1}. ${p.name} — ${p.program_type}، ${p.mode}، ${p.provider}، ${p.duration} ${p.duration_unit === "days" ? "يوم" : "ساعة"}، سنة ${p.year}`).join("\n");
+    const prompt = `حلّل سجل التطوير المهني المستمر للمعلم (التخصص: ${t?.specialization || "غير محدد"}). المطلوب سنويًا ٢٥ ساعة (اليوم = ٥ ساعات).\n\n${list}\n\nحدد نقاط القوة (المجالات التي تغطيها البرامج جيدًا وتنوعها والتزامه بالساعات) ونقاط الاحتياج (مجالات تعليمية مهمة غير مغطاة أو ضعيفة كالتقويم، التعلم النشط، التقنية، إدارة الصف، الفروق الفردية، تخصصه). أعد JSON: {"summary": "ملخص من سطرين", "strengths": ["نقطة قوة"], "needs": [{"title": "نقطة احتياج", "reason": "سبب مختصر"}], "recommendations": ["برنامج مقترح محدد"]} بحد أقصى ٥ لكل قائمة.`;
+    const out = extractJson(await callModel(SYS, [{ type: "text", text: prompt }])) as PdAnalysis;
+    const clean: PdAnalysis = { summary: String(out.summary ?? ""), strengths: (out.strengths ?? []).map(String), needs: (out.needs ?? []).map((n) => ({ title: String(n.title ?? ""), reason: String(n.reason ?? "") })), recommendations: (out.recommendations ?? []).map(String), generated_at: new Date().toISOString() };
+    await context.supabase.from("pd_program_analyses").upsert({ teacher_id: data.teacherId, analysis: clean as never });
+    return clean;
+  });
