@@ -133,12 +133,12 @@ function RecognitionPage() {
                 <div key={r.id} className={`group relative overflow-hidden rounded-2xl border bg-card p-5 transition hover:-translate-y-0.5 hover:shadow-lg ${r.eligible ? "border-accent/60" : "border-border"}`}>
                   {r.eligible && <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-l from-accent to-primary" />}
                   <div className="flex items-start gap-3">
-                    <div className="relative grid h-16 w-16 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(var(--accent) ${r.pct * 3.6}deg, var(--muted) 0)` }}>
+                    <div className="relative grid h-16 w-16 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(var(--color-primary, #1e3a8a) ${r.pct * 3.6}deg, var(--muted) 0)` }}>
                       <div className="grid h-12 w-12 place-items-center rounded-full bg-card font-display text-sm text-primary">{r.pct}٪</div>
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-semibold">{r.name}</div>
-                      {r.eligible && <div className="mt-0.5 text-xs text-accent">معلم يستحق التحفيز 🎖️</div>}
+                      {r.eligible && <div className="mt-0.5 text-xs font-medium text-primary">معلم يستحق التحفيز 🎖️</div>}
                       {r.recent && <span className="mt-1 inline-block rounded-full bg-muted px-2 py-0.5 text-[11px]">كُرّم مؤخرًا</span>}
                     </div>
                   </div>
