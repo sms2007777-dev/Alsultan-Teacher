@@ -128,6 +128,90 @@ export type Database = {
         }
         Relationships: []
       }
+      class_visits: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          grade: string
+          id: string
+          info: Json
+          max_total: number
+          notes: string
+          scores: Json
+          section: string
+          students_absent: number | null
+          students_present: number | null
+          students_total: number | null
+          subject: string
+          teacher_id: string
+          template_id: string | null
+          template_snapshot: Json
+          topic: string
+          total: number
+          updated_at: string
+          visit_date: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          grade?: string
+          id?: string
+          info?: Json
+          max_total?: number
+          notes?: string
+          scores?: Json
+          section?: string
+          students_absent?: number | null
+          students_present?: number | null
+          students_total?: number | null
+          subject?: string
+          teacher_id: string
+          template_id?: string | null
+          template_snapshot?: Json
+          topic?: string
+          total?: number
+          updated_at?: string
+          visit_date?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          grade?: string
+          id?: string
+          info?: Json
+          max_total?: number
+          notes?: string
+          scores?: Json
+          section?: string
+          students_absent?: number | null
+          students_present?: number | null
+          students_total?: number | null
+          subject?: string
+          teacher_id?: string
+          template_id?: string | null
+          template_snapshot?: Json
+          topic?: string
+          total?: number
+          updated_at?: string
+          visit_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_visits_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "class_visits_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "visit_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       classes: {
         Row: {
           academic_year: string
@@ -1428,6 +1512,39 @@ export type Database = {
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
           user_id?: string
+        }
+        Relationships: []
+      }
+      visit_templates: {
+        Row: {
+          created_at: string
+          file_name: string
+          id: string
+          info_fields: Json
+          is_active: boolean
+          scale: Json
+          sections: Json
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          file_name?: string
+          id?: string
+          info_fields?: Json
+          is_active?: boolean
+          scale?: Json
+          sections?: Json
+          title?: string
+        }
+        Update: {
+          created_at?: string
+          file_name?: string
+          id?: string
+          info_fields?: Json
+          is_active?: boolean
+          scale?: Json
+          sections?: Json
+          title?: string
         }
         Relationships: []
       }
