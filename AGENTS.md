@@ -18,3 +18,4 @@
 - Store permission requests in one record with a JSON list of secured periods; this keeps approval, review, and printing consistent.
 - Store classroom visit plans by academic year and semester, with child entry rows; this keeps each semester independently editable and printable.
 - Recognition indicators live in one registry (src/lib/recognition.ts INDICATORS); add new platform indicators there only so scoring, settings and alerts pick them up automatically.
+- Continuing PD programs are stored one row per program with a stored calendar year (from start date or chosen manually), so annual totals never mix years.

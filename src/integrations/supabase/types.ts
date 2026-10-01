@@ -803,6 +803,65 @@ export type Database = {
         }
         Relationships: []
       }
+      pd_programs: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          date_from: string | null
+          date_to: string | null
+          duration: number
+          duration_unit: string
+          id: string
+          mode: string
+          name: string
+          program_type: string
+          provider: string
+          teacher_id: string
+          updated_at: string
+          year: number
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          date_from?: string | null
+          date_to?: string | null
+          duration?: number
+          duration_unit?: string
+          id?: string
+          mode?: string
+          name: string
+          program_type?: string
+          provider?: string
+          teacher_id: string
+          updated_at?: string
+          year?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          date_from?: string | null
+          date_to?: string | null
+          duration?: number
+          duration_unit?: string
+          id?: string
+          mode?: string
+          name?: string
+          program_type?: string
+          provider?: string
+          teacher_id?: string
+          updated_at?: string
+          year?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pd_programs_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pd_responses: {
         Row: {
           analysis: Json | null

@@ -1,12 +1,13 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { ArrowRight, ClipboardList, Copy, FileText, Loader2, Lock, Plus, Printer, Save, Sparkles, Trash2, Unlock, Users, Wand2, X } from "lucide-react";
+import { GraduationCap, ArrowRight, ClipboardList, Copy, FileText, Loader2, Lock, Plus, Printer, Save, Sparkles, Trash2, Unlock, Users, Wand2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { IconGrowth } from "@/components/sultan-icons";
 import { PrintHeader } from "@/components/print-header";
 import { safePrint } from "@/lib/print";
+import { PdPrograms } from "@/components/pd-programs";
 import { ar } from "@/lib/schedule-utils";
 import { STAFF_QUESTIONS, TEACHER_QUESTIONS } from "@/lib/growth-questions";
 import { analyzeGrowthResponse, analyzeGrowthSurvey, generateGrowthPlan, type OverallAnalysis, type PersonAnalysis, type PlanItem, type Question } from "@/lib/growth-ai.functions";
@@ -31,7 +32,7 @@ export const Route = createFileRoute("/_authenticated/growth")({
 type Survey = { id: string; audience: string; title: string; intro: string; questions: Question[]; token: string; is_open: boolean; overall_analysis: OverallAnalysis | null };
 type Resp = { id: string; survey_id: string; respondent_name: string; answers: Record<string, string | string[]>; analysis: PersonAnalysis | null; created_at: string };
 type Plan = PlanItem & { id?: string };
-type Tab = "surveys" | "responses" | "plan";
+type Tab = "surveys" | "responses" | "plan" | "cpd";
 type PrintView = null | { kind: "person"; r: Resp } | { kind: "all"; s: Survey } | { kind: "plan" };
 
 const AUD: Record<string, string> = { teacher: "المعلمين", staff: "الإداريين" };
@@ -242,10 +243,11 @@ function GrowthPage() {
           <div className="ds-glyph"><IconGrowth className="h-6 w-6" /></div>
           <div><h1 className="font-display text-3xl sm:text-4xl">النمو المهني</h1><p className="mt-1 text-sm text-muted-foreground">الاحتياجات التدريبية وخطة التطوير المهني</p></div>
         </div>
-        <nav className="ds-card mb-5 flex gap-1 p-1.5">
+        <nav className="mb-5 grid rounded-2xl border border-border bg-card grid-cols-2 gap-1 p-1.5 sm:grid-cols-4">
           {tabBtn("surveys", "استبيان الاحتياجات", ClipboardList)}
           {tabBtn("responses", `الاستجابات (${ar(resps.length)})`, Users)}
           {tabBtn("plan", "خطة النمو المهني", FileText)}
+          {tabBtn("cpd", "التطوير المهني المستمر", GraduationCap)}
         </nav>
 
         {tab === "surveys" && (
@@ -348,6 +350,8 @@ function GrowthPage() {
             ))}
           </div>
         )}
+
+        {tab === "cpd" && <PdPrograms />}
 
         {tab === "plan" && (
           <div className="space-y-4">
