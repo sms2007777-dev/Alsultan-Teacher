@@ -142,7 +142,7 @@ function GrowthPage() {
           </div>
         </header>
         <main className="mx-auto max-w-5xl px-5 py-8">
-          <section className="gp ds-card bg-white p-6 text-black">
+          <section className="gp rounded-2xl border border-border bg-card shadow-sm bg-white p-6 text-black">
             <div className="mb-4 text-center">
               <img src={moeLogo} alt="وزارة التعليم" className="mx-auto h-14 w-auto" />
               <h2 className="mt-2 text-lg font-bold">{head}</h2>
@@ -228,30 +228,32 @@ function GrowthPage() {
               </div>
             ))}
             {surveys.map((s) => (
-              <section key={s.id} className="ds-card p-5">
+              <section key={s.id} className="rounded-2xl border border-border bg-card shadow-sm min-w-0 max-w-full overflow-hidden p-4 sm:p-5">
                 <div className="mb-4 flex flex-wrap items-center gap-2">
                   <span className="rounded-full border border-gold/50 bg-gold/15 px-3 py-1 text-xs font-bold text-gold">{AUD[s.audience]}</span>
                   <span className="text-xs text-muted-foreground">{ar(resps.filter((r) => r.survey_id === s.id).length)} استجابة</span>
                   <button onClick={() => { patchSurvey(s.id, { is_open: !s.is_open }); void supabase.from("pd_surveys").update({ is_open: !s.is_open }).eq("id", s.id); }} className={`${ghost} ms-auto`}>{s.is_open ? <><Unlock className="h-4 w-4" /> مفتوح</> : <><Lock className="h-4 w-4" /> مغلق</>}</button>
                   <button onClick={() => copy(s)} className={primary}><Copy className="h-4 w-4" /> نسخ الرابط</button>
                 </div>
-                <div className="mb-3 truncate rounded-lg border border-dashed border-border bg-muted/30 px-3 py-2 text-xs ltr:text-left" dir="ltr">{link(s)}</div>
+                <div className="mb-3 block w-full max-w-full overflow-hidden text-ellipsis whitespace-nowrap rounded-lg border border-dashed border-border bg-muted/30 px-3 py-2 text-xs ltr:text-left" dir="ltr">{link(s)}</div>
                 <input value={s.title} onChange={(e) => patchSurvey(s.id, { title: e.target.value })} className={`${input} mb-2 font-bold`} />
                 <textarea value={s.intro} onChange={(e) => patchSurvey(s.id, { intro: e.target.value })} rows={2} className={`${input} mb-4`} />
-                <div className="space-y-2">
+                <div className="min-w-0 space-y-2">
                   {s.questions.map((q, i) => {
                     const setQ = (p: Partial<Question>) => patchSurvey(s.id, { questions: s.questions.map((x, j) => (j === i ? { ...x, ...p } : x)) });
                     return (
-                      <div key={q.id} className="grid gap-2 rounded-lg border border-border p-3 sm:grid-cols-[2rem_1fr_9rem_2.5rem] sm:items-start">
+                      <div key={q.id} className="grid min-w-0 grid-cols-1 gap-2 rounded-lg border border-border p-3 sm:grid-cols-[2rem_minmax(0,1fr)_9rem_2.5rem] sm:items-start">
+                        <div className="flex items-center justify-between sm:contents">
                         <span className="text-sm font-bold text-primary">{ar(i + 1)}</span>
-                        <div className="space-y-2">
+                        <button onClick={() => patchSurvey(s.id, { questions: s.questions.filter((_, j) => j !== i) })} className="grid h-9 w-9 place-items-center rounded-lg text-destructive hover:bg-destructive/10 sm:order-last" aria-label="حذف السؤال"><Trash2 className="h-4 w-4" /></button>
+                        </div>
+                        <div className="min-w-0 space-y-2">
                           <input value={q.text} onChange={(e) => setQ({ text: e.target.value })} className={input} />
                           {q.type !== "text" && <input value={(q.options ?? []).join("، ")} onChange={(e) => setQ({ options: e.target.value.split(/[،,]/).map((x) => x.trim()).filter(Boolean) })} placeholder="الخيارات مفصولة بفاصلة" className={`${input} text-xs`} />}
                         </div>
                         <select value={q.type} onChange={(e) => { const t = e.target.value as Question["type"]; setQ({ type: t, options: t === "scale" ? ["لا أحتاج", "احتياج منخفض", "احتياج متوسط", "احتياج عالٍ"] : t === "text" ? [] : q.options ?? ["خيار ١", "خيار ٢"] }); }} className={input}>
                           <option value="scale">مقياس الاحتياج</option><option value="choice">اختيار واحد</option><option value="multi">اختيار متعدد</option><option value="text">نص حر</option>
                         </select>
-                        <button onClick={() => patchSurvey(s.id, { questions: s.questions.filter((_, j) => j !== i) })} className="grid h-9 w-9 place-items-center rounded-lg text-destructive hover:bg-destructive/10" aria-label="حذف السؤال"><Trash2 className="h-4 w-4" /></button>
                       </div>
                     );
                   })}
@@ -276,7 +278,7 @@ function GrowthPage() {
               {cur?.overall_analysis && <button onClick={() => setPrint({ kind: "all", s: cur })} className={ghost}><Printer className="h-4 w-4" /> التقرير الشامل</button>}
             </div>
             {cur?.overall_analysis && (
-              <section className="ds-card border-gold/50 p-5">
+              <section className="rounded-2xl border border-border bg-card shadow-sm border-gold/50 p-5">
                 <h3 className="mb-2 flex items-center gap-2 font-display text-lg"><Sparkles className="h-5 w-5 text-gold" /> التقرير الشامل — {AUD[cur.audience]}</h3>
                 <p className="mb-4 text-sm leading-7">{cur.overall_analysis.summary}</p>
                 <div className="grid gap-2 sm:grid-cols-2">
@@ -291,9 +293,9 @@ function GrowthPage() {
                 </div>
               </section>
             )}
-            {!curResps.length && <div className="ds-card p-10 text-center text-sm text-muted-foreground">لا توجد استجابات بعد — انسخ رابط الاستبيان وأرسله.</div>}
+            {!curResps.length && <div className="rounded-2xl border border-border bg-card shadow-sm p-10 text-center text-sm text-muted-foreground">لا توجد استجابات بعد — انسخ رابط الاستبيان وأرسله.</div>}
             {curResps.map((r) => (
-              <article key={r.id} className="ds-card p-4">
+              <article key={r.id} className="rounded-2xl border border-border bg-card shadow-sm p-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <button onClick={() => setOpen(open === r.id ? null : r.id)} className="text-start font-bold text-primary hover:text-gold">{r.respondent_name}</button>
                   <span className="text-xs text-muted-foreground">{new Date(r.created_at).toLocaleDateString("ar-SA-u-ca-islamic-umalqura")}</span>
@@ -329,9 +331,9 @@ function GrowthPage() {
             </div>
             {busy === "plan" && <p className="text-sm text-muted-foreground">يجري بناء الخطة من نتائج التحليل…</p>}
             {!plan.length ? (
-              <div className="ds-card p-10 text-center text-sm text-muted-foreground">حلّل الاستجابات أولًا ثم اضغط «توليد الخطة تلقائيًا»، أو أضف بنودًا يدويًا.</div>
+              <div className="rounded-2xl border border-border bg-card shadow-sm p-10 text-center text-sm text-muted-foreground">حلّل الاستجابات أولًا ثم اضغط «توليد الخطة تلقائيًا»، أو أضف بنودًا يدويًا.</div>
             ) : (
-              <div className="ds-card overflow-x-auto p-2">
+              <div className="rounded-2xl border border-border bg-card shadow-sm overflow-x-auto p-2">
                 <table className="w-full min-w-[1100px] text-sm">
                   <thead><tr className="bg-muted/50"><th className="w-8 p-2">م</th>{COLS.map((c) => <th key={c.k} className="p-2" style={{ width: `${c.w}%` }}>{c.label}</th>)}<th className="w-10" /></tr></thead>
                   <tbody>
