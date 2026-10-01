@@ -142,7 +142,7 @@ function GrowthPage() {
           </div>
         </header>
         <main className="mx-auto max-w-5xl px-5 py-8">
-          <section className="gp ds-card bg-white p-6 text-black">
+          <section className="gp rounded-2xl border border-border bg-card shadow-sm bg-white p-6 text-black">
             <div className="mb-4 text-center">
               <img src={moeLogo} alt="وزارة التعليم" className="mx-auto h-14 w-auto" />
               <h2 className="mt-2 text-lg font-bold">{head}</h2>
@@ -228,7 +228,7 @@ function GrowthPage() {
               </div>
             ))}
             {surveys.map((s) => (
-              <section key={s.id} className="ds-card min-w-0 max-w-full overflow-hidden p-4 sm:p-5">
+              <section key={s.id} className="rounded-2xl border border-border bg-card shadow-sm min-w-0 max-w-full overflow-hidden p-4 sm:p-5">
                 <div className="mb-4 flex flex-wrap items-center gap-2">
                   <span className="rounded-full border border-gold/50 bg-gold/15 px-3 py-1 text-xs font-bold text-gold">{AUD[s.audience]}</span>
                   <span className="text-xs text-muted-foreground">{ar(resps.filter((r) => r.survey_id === s.id).length)} استجابة</span>
@@ -278,7 +278,7 @@ function GrowthPage() {
               {cur?.overall_analysis && <button onClick={() => setPrint({ kind: "all", s: cur })} className={ghost}><Printer className="h-4 w-4" /> التقرير الشامل</button>}
             </div>
             {cur?.overall_analysis && (
-              <section className="ds-card border-gold/50 p-5">
+              <section className="rounded-2xl border border-border bg-card shadow-sm border-gold/50 p-5">
                 <h3 className="mb-2 flex items-center gap-2 font-display text-lg"><Sparkles className="h-5 w-5 text-gold" /> التقرير الشامل — {AUD[cur.audience]}</h3>
                 <p className="mb-4 text-sm leading-7">{cur.overall_analysis.summary}</p>
                 <div className="grid gap-2 sm:grid-cols-2">
@@ -293,9 +293,9 @@ function GrowthPage() {
                 </div>
               </section>
             )}
-            {!curResps.length && <div className="ds-card p-10 text-center text-sm text-muted-foreground">لا توجد استجابات بعد — انسخ رابط الاستبيان وأرسله.</div>}
+            {!curResps.length && <div className="rounded-2xl border border-border bg-card shadow-sm p-10 text-center text-sm text-muted-foreground">لا توجد استجابات بعد — انسخ رابط الاستبيان وأرسله.</div>}
             {curResps.map((r) => (
-              <article key={r.id} className="ds-card p-4">
+              <article key={r.id} className="rounded-2xl border border-border bg-card shadow-sm p-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <button onClick={() => setOpen(open === r.id ? null : r.id)} className="text-start font-bold text-primary hover:text-gold">{r.respondent_name}</button>
                   <span className="text-xs text-muted-foreground">{new Date(r.created_at).toLocaleDateString("ar-SA-u-ca-islamic-umalqura")}</span>
@@ -331,9 +331,9 @@ function GrowthPage() {
             </div>
             {busy === "plan" && <p className="text-sm text-muted-foreground">يجري بناء الخطة من نتائج التحليل…</p>}
             {!plan.length ? (
-              <div className="ds-card p-10 text-center text-sm text-muted-foreground">حلّل الاستجابات أولًا ثم اضغط «توليد الخطة تلقائيًا»، أو أضف بنودًا يدويًا.</div>
+              <div className="rounded-2xl border border-border bg-card shadow-sm p-10 text-center text-sm text-muted-foreground">حلّل الاستجابات أولًا ثم اضغط «توليد الخطة تلقائيًا»، أو أضف بنودًا يدويًا.</div>
             ) : (
-              <div className="ds-card overflow-x-auto p-2">
+              <div className="rounded-2xl border border-border bg-card shadow-sm overflow-x-auto p-2">
                 <table className="w-full min-w-[1100px] text-sm">
                   <thead><tr className="bg-muted/50"><th className="w-8 p-2">م</th>{COLS.map((c) => <th key={c.k} className="p-2" style={{ width: `${c.w}%` }}>{c.label}</th>)}<th className="w-10" /></tr></thead>
                   <tbody>
