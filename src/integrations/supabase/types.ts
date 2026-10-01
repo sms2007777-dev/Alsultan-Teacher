@@ -195,6 +195,7 @@ export type Database = {
           semester: number
           updated_at: string
           visit_count: number
+          visit_round: number
         }
         Insert: {
           academic_year?: string
@@ -205,6 +206,7 @@ export type Database = {
           semester: number
           updated_at?: string
           visit_count?: number
+          visit_round?: number
         }
         Update: {
           academic_year?: string
@@ -215,6 +217,7 @@ export type Database = {
           semester?: number
           updated_at?: string
           visit_count?: number
+          visit_round?: number
         }
         Relationships: []
       }
