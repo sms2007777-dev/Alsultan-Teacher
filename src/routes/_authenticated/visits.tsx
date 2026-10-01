@@ -73,6 +73,8 @@ function VisitsPage() {
   const extract = useServerFn(extractVisitTemplate);
   const analyze = useServerFn(analyzeVisit);
   const [openA, setOpenA] = useState<string | null>(null);
+  const [editingItem, setEditingItem] = useState<string | null>(null);
+  const [newItems, setNewItems] = useState<Record<number, { text: string; max: string }>>({});
   async function runAnalysis(v: Visit) {
     setBusy(`a-${v.id}`);
     try { const a = await analyze({ data: { visitId: v.id } }); setVisits((xs) => xs.map((x) => (x.id === v.id ? { ...x, analysis: a } : x))); setOpenA(v.id); toast.success("اكتمل التحليل الذكي"); }
@@ -248,6 +250,26 @@ function VisitsPage() {
             t.sections.forEach((sec, si) => sec.items.forEach((it, ii) => { if (optsFor(t, it.max).some((o) => o.value === v)) s[key(si, ii)] = v; }));
             set({ scores: s });
           };
+          const updateItemText = (si: number, ii: number, text: string) => {
+            const sections = t.sections.map((section, sectionIndex) => sectionIndex !== si ? section : {
+              ...section,
+              items: section.items.map((item, itemIndex) => itemIndex === ii ? { ...item, text } : item),
+            });
+            set({ template_snapshot: { ...t, sections } });
+          };
+          const addItem = (si: number) => {
+            const item = newItems[si];
+            const text = item?.text.trim() ?? "";
+            const max = Math.max(1, Number(item?.max) || t.scale[0]?.value || 5);
+            if (!text) { toast.error("اكتب نص البند الجديد"); return; }
+            const sections = t.sections.map((section, sectionIndex) => sectionIndex !== si ? section : {
+              ...section,
+              items: [...section.items, { text, max }],
+            });
+            set({ template_snapshot: { ...t, sections } });
+            setNewItems((items) => ({ ...items, [si]: { text: "", max: String(t.scale[0]?.value || 5) } }));
+            toast.success("أُضيف البند");
+          };
           const extra = t.info_fields.filter((f) => !BASIC.test(f.trim()));
           const n = (v: string) => (v === "" ? null : Math.max(0, Number(v) || 0));
           return (
@@ -300,9 +322,30 @@ function VisitsPage() {
                     <ol className="divide-y divide-border">
                       {s.items.map((it, ii) => {
                         const k = key(si, ii); const cur = draft.scores[k];
+                        const isEditing = editingItem === k;
                         return (
                           <li key={ii} className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center">
-                            <div className="flex flex-1 gap-3"><span className="font-bold text-gold">{ar(ii + 1)}</span><p className="text-sm leading-7">{it.text}</p></div>
+                            <div className="flex min-w-0 flex-1 gap-3">
+                              <span className="pt-1 font-bold text-gold">{ar(ii + 1)}</span>
+                              <div className="min-w-0 flex-1">
+                                {isEditing ? (
+                                  <textarea
+                                    rows={2}
+                                    autoFocus
+                                    className="w-full rounded-lg border border-gold bg-background p-2 text-sm leading-6 outline-none"
+                                    value={it.text}
+                                    onChange={(e) => updateItemText(si, ii, e.target.value)}
+                                  />
+                                ) : <p className="text-sm leading-7">{it.text}</p>}
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingItem(isEditing ? null : k)}
+                                  className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-primary hover:text-gold"
+                                >
+                                  <Pencil className="h-3 w-3" /> {isEditing ? "تم التعديل" : "تعديل البند"}
+                                </button>
+                              </div>
+                            </div>
                             <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label={it.text}>
                               {optsFor(t, it.max).map((o) => (
                                 <button key={o.value} role="radio" aria-checked={cur === o.value} onClick={() => set({ scores: { ...draft.scores, [k]: o.value } })}
@@ -336,6 +379,29 @@ function VisitsPage() {
                         );
                       })}
                     </ol>
+                    <div className="border-t border-border bg-muted/20 p-4">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_9rem_auto]">
+                        <input
+                          className={input}
+                          placeholder="اكتب نص البند الجديد"
+                          value={newItems[si]?.text ?? ""}
+                          onChange={(e) => setNewItems((items) => ({ ...items, [si]: { text: e.target.value, max: items[si]?.max ?? String(t.scale[0]?.value || 5) } }))}
+                        />
+                        <label className="flex h-11 items-center gap-2 rounded-lg border border-border bg-background px-3 text-xs font-bold">
+                          الدرجة العظمى
+                          <input
+                            type="number"
+                            min={1}
+                            step="any"
+                            className="min-w-0 flex-1 bg-transparent text-center text-sm outline-none"
+                            value={newItems[si]?.max ?? String(t.scale[0]?.value || 5)}
+                            onChange={(e) => setNewItems((items) => ({ ...items, [si]: { text: items[si]?.text ?? "", max: e.target.value } }))}
+                          />
+                        </label>
+                        <button type="button" onClick={() => addItem(si)} className={ghost}><Plus className="h-4 w-4" /> إضافة بند</button>
+                      </div>
+                      <p className="mt-2 text-[11px] text-muted-foreground">يُحفظ البند الجديد في هذه الزيارة فقط، ولا يغيّر الاستمارة الأصلية.</p>
+                    </div>
                   </section>
                 );
               })}
