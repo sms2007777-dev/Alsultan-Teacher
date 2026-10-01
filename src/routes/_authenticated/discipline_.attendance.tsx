@@ -737,7 +737,7 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
 
   return (
     <>
-      <style>{`.abs-rep-doc{display:none}@media print{@page{size:A4 portrait;margin:12mm}body *{visibility:hidden}.abs-rep-doc,.abs-rep-doc *{visibility:visible}.abs-rep-doc{display:block;position:absolute;inset:0;background:#fff;color:#000}.no-print{display:none!important}}`}</style>
+      <style>{`.abs-rep-doc{display:none}@media print{@page{size:A4 portrait;margin:12mm}body *{visibility:hidden}header{display:none!important}.abs-rep-doc,.abs-rep-doc *{visibility:visible}.abs-rep-doc{display:block;position:absolute;inset:0;background:#fff;color:#000}.no-print{display:none!important}}`}</style>
       <section className="ds-rise space-y-6">
       <div className="inline-flex rounded-xl border border-border bg-card p-1">
         {([["absence", "تقرير الغياب"], ["late", "تقرير التأخر"]] as const).map(([k, l]) => (
