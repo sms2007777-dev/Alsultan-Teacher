@@ -5,7 +5,7 @@ import { ArrowRight, ClipboardList, Copy, FileText, Loader2, Lock, Plus, Printer
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { IconGrowth } from "@/components/sultan-icons";
-import moeLogo from "@/assets/moe-official-logo.png";
+import { PrintHeader } from "@/components/print-header";
 import { ar } from "@/lib/schedule-utils";
 import { STAFF_QUESTIONS, TEACHER_QUESTIONS } from "@/lib/growth-questions";
 import { analyzeGrowthResponse, analyzeGrowthSurvey, generateGrowthPlan, type OverallAnalysis, type PersonAnalysis, type PlanItem, type Question } from "@/lib/growth-ai.functions";
@@ -158,10 +158,8 @@ function GrowthPage() {
         </header>
         <main className={`mx-auto px-5 py-8 ${print.kind === "plan" ? "max-w-none overflow-x-auto" : "max-w-5xl"}`}>
           <section className={`gp rounded-2xl border border-border bg-card p-6 text-foreground shadow-sm ${print.kind === "plan" ? "gp-plan" : ""}`}>
-            <div className={`mb-4 text-center ${print.kind === "plan" ? "gp-plan-header" : ""}`}>
-              <img src={moeLogo} alt="وزارة التعليم" className="mx-auto h-14 w-auto" />
-              <h2 className="mt-2 text-lg font-bold">{head}</h2>
-              {print.kind === "plan" && <p className="mt-1 text-xs text-muted-foreground">وكالة الشؤون التعليمية</p>}
+            <div className={`mb-4 ${print.kind === "plan" ? "gp-plan-header" : ""}`}>
+              <PrintHeader title={head} />
             </div>
             {print.kind === "person" && (() => {
               const a = print.r.analysis;
