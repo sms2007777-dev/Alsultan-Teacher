@@ -35,7 +35,7 @@ const GRADES = [
 const SECTIONS = Array.from({ length: 10 }, (_, i) => String(i + 1));
 
 type Assignment = { subject: string; grade: string; section: string };
-const DUAL_POSITIONS = ["إداري", "وكيل", "موجه طلابي", "رائد النشاط", "معلم الموهوبين", "أمين مصادر التعلم", "محضر المختبر"];
+const DUAL_POSITIONS = ["مدير المدرسة", "إداري", "وكيل", "موجه طلابي", "رائد النشاط", "معلم الموهوبين", "أمين مصادر التعلم", "محضر المختبر"];
 type Teacher = { id: string; full_name: string; national_id: string; specialization: string; phone: string; email: string | null; user_id: string | null; teacher_assignments: (Assignment & { id: string })[] };
 type Form = { id?: string; full_name: string; national_id: string; specialization: string; phone: string; email: string; assignments: Assignment[] };
 
