@@ -23,20 +23,6 @@ export const Route = createFileRoute("/survey/$token")({
 type Survey = { id: string; title: string; intro: string; audience: string; questions: Question[] };
 
 
-const SPECIALIZATIONS: { name: string; subjects: string[] }[] = [
-  { name: "اللغة العربية", subjects: ["لغتي", "الكفايات اللغوية", "القراءة", "الإملاء والخط"] },
-  { name: "الدراسات الإسلامية", subjects: ["الدراسات الإسلامية"] },
-  { name: "الرياضيات", subjects: ["الرياضيات"] },
-  { name: "العلوم", subjects: ["العلوم"] },
-  { name: "اللغة الإنجليزية", subjects: ["اللغة الإنجليزية"] },
-  { name: "الدراسات الاجتماعية", subjects: ["الدراسات الاجتماعية"] },
-  { name: "المهارات الرقمية", subjects: ["المهارات الرقمية"] },
-  { name: "التربية الفنية", subjects: ["التربية الفنية"] },
-  { name: "التربية البدنية", subjects: ["التربية البدنية والصحية"] },
-  { name: "المهارات الحياتية", subjects: ["المهارات الحياتية والأسرية"] },
-  { name: "صفوف أولية", subjects: ["جميع مواد الصفوف الأولية"] },
-];
-
 function NamePicker({ names, value, onChange }: { names: string[]; value: string; onChange: (v: string) => void }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -73,68 +59,6 @@ function NamePicker({ names, value, onChange }: { names: string[]; value: string
         </div>
       )}
       <button type="button" onClick={() => { setManual(true); onChange(""); }} className="mt-2 text-xs font-medium text-muted-foreground underline">اسمي غير موجود في القائمة</button>
-    </div>
-  );
-}
-
-function SpecPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const init = (() => {
-    const m = value.match(/^التخصص:\s*(.+?)(?:\s*—\s*المواد:\s*(.+))?$/);
-    return { spec: m?.[1]?.trim() ?? "", subs: m?.[2] ? m[2].split("،").map((s) => s.trim()).filter(Boolean) : [] };
-  })();
-  const [spec, setSpec] = useState(init.spec);
-  const [subs, setSubs] = useState<string[]>(init.subs);
-  function commit(sp: string, ss: string[]) {
-    setSpec(sp); setSubs(ss);
-    onChange(sp ? (ss.length ? `التخصص: ${sp} — المواد: ${ss.join("، ")}` : `التخصص: ${sp}`) : "");
-  }
-  function toggle(sub: string) {
-    const next = subs.includes(sub) ? subs.filter((x) => x !== sub) : [...subs, sub];
-    commit(spec, next);
-  }
-  const current = SPECIALIZATIONS.find((x) => x.name === spec);
-  return (
-    <div className="space-y-3" data-value={value}>
-      <div>
-        <p className="mb-2 text-xs text-muted-foreground">١) اختر التخصص — اختيار واحد فقط</p>
-        <div className="flex flex-wrap gap-2">
-          {SPECIALIZATIONS.map((x) => (
-            <button type="button" key={x.name} onClick={() => commit(spec === x.name ? "" : x.name, [])}
-              className={`rounded-full border px-3.5 py-2 text-xs font-medium transition ${spec === x.name ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary"}`}>
-              {spec === x.name ? "✓ " : ""}{x.name}
-            </button>
-          ))}
-        </div>
-      </div>
-      {current && (
-        <div className="rounded-xl border border-border bg-muted/40 p-3">
-          <p className="mb-2 text-xs text-muted-foreground">٢) اختر المواد التي تدرّسها في «{current.name}» — يمكن اختيار أكثر من مادة</p>
-          <div className="flex flex-wrap gap-2">
-            {current.subjects.map((sub) => {
-              const on = subs.includes(sub);
-              return (
-                <button type="button" key={sub} onClick={() => toggle(sub)}
-                  className={`rounded-full border px-3.5 py-2 text-xs font-medium transition ${on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:border-primary"}`}>
-                  {on ? "✓ " : ""}{sub}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-      <div>
-        <p className="mb-2 text-xs text-muted-foreground">المواد التي اخترتها</p>
-        {subs.length === 0 ? <p className="rounded-lg border border-dashed border-border p-3 text-center text-xs text-muted-foreground">لم تختر مادة بعد</p> : (
-          <div className="flex flex-wrap gap-2">
-            {subs.map((sub) => (
-              <span key={sub} className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 py-1.5 pl-2 pr-3 text-xs font-bold text-primary">
-                {sub}
-                <button type="button" aria-label="إزالة" onClick={() => toggle(sub)}><X className="h-3.5 w-3.5" /></button>
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
     </div>
   );
 }
@@ -191,9 +115,7 @@ function SurveyPage() {
             {s.questions.map((q, i) => (
               <div key={q.id} className={card}>
                 <p className="mb-3 text-sm font-bold">{i + 1}. {q.text}</p>
-                {q.type === "text" && q.id === "spec" && s.audience !== "staff" ? (
-                  <SpecPicker value={(ans[q.id] as string) ?? ""} onChange={(v) => setAns((a) => ({ ...a, [q.id]: v }))} />
-                ) : q.type === "text" ? (
+                {q.type === "text" ? (
                   <textarea value={(ans[q.id] as string) ?? ""} onChange={(e) => setAns({ ...ans, [q.id]: e.target.value })} rows={2} maxLength={1000} className="w-full rounded-lg border border-border bg-background px-3 py-2" />
                 ) : (
                   <div className="flex flex-wrap gap-2">
