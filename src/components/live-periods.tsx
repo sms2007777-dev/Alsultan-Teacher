@@ -81,7 +81,7 @@ export function LivePeriods() {
       const s = subs.find((x) => x.period === r.period && x.absent_teacher_id === r.teacher_id && (x.substitute_teacher_id || x.substitute_staff_id));
       const subName = s ? names.get((s.substitute_teacher_id || s.substitute_staff_id)!) : undefined;
       return { id: r.id, teacher: names.get(r.teacher_id) ?? "—", cls: classLabel(r.grade, r.section), subject: r.subject, sub: subName, _g: r.grade, _s: r.section } as Row & { _g: string; _s: string };
-    }).sort((a: any, b: any) => compareClasses(a, b));
+    }).sort((a: any, b: any) => compareClasses({ grade: a._g, section: a._s }, { grade: b._g, section: b._s }));
   }, [p, sched, subs, names]);
 
   const progress = p && state.kind === "live" ? Math.min(100, ((cur - mins(p.start_time)) / Math.max(1, mins(p.end_time) - mins(p.start_time))) * 100) : 0;
