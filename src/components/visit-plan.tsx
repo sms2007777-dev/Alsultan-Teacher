@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { format } from "date-fns";
 import { arSA } from "date-fns/locale";
-import { CalendarDays, Check, FileDown, Loader2, Plus, Printer, Save, Trash2, X } from "lucide-react";
+import { CalendarDays, Check, FileDown, Loader2, Plus, Printer, Save, Sparkles, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ const dayName = (v: string | null) => (v ? dateFromIso(v)!.toLocaleDateString("a
 const hijriDate = (v: string | null) => (v ? dateFromIso(v)!.toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }) : "—");
 const semesterName = (s: number) => (s === 1 ? "الفصل الدراسي الأول" : "الفصل الدراسي الثاني");
 const roundName = (r: number) => (r === 1 ? "الزيارة الأولى" : "الزيارة الثانية");
+const WEEKDAYS = [{ v: 0, l: "الأحد" }, { v: 1, l: "الاثنين" }, { v: 2, l: "الثلاثاء" }, { v: 3, l: "الأربعاء" }, { v: 4, l: "الخميس" }, { v: 5, l: "الجمعة" }, { v: 6, l: "السبت" }];
 const newKey = () => Math.random().toString(36).slice(2);
 
 export function VisitPlan({ teachers }: { teachers: Teacher[] }) {
@@ -36,6 +37,11 @@ export function VisitPlan({ teachers }: { teachers: Teacher[] }) {
   const [dirty, setDirty] = useState(false);
   const [printing, setPrinting] = useState(false);
   const autoPrinted = useRef(false);
+  const [genOpen, setGenOpen] = useState(false);
+  const [genPerDay, setGenPerDay] = useState(3);
+  const [genWeekdays, setGenWeekdays] = useState<number[]>([0, 1, 2, 3, 4]);
+  const [genFrom, setGenFrom] = useState<string | null>(null);
+  const [genTo, setGenTo] = useState<string | null>(null);
   const sorted = useMemo(() => [...teachers].sort((a, b) => a.full_name.localeCompare(b.full_name, "ar")), [teachers]);
 
   async function load(sem: number, rnd: number) {
@@ -94,6 +100,32 @@ export function VisitPlan({ teachers }: { teachers: Teacher[] }) {
     if (last?.date) { const d = dateFromIso(last.date)!; do { d.setDate(d.getDate() + 1); } while (d.getDay() === 5 || d.getDay() === 6); nextDate = isoDate(d); }
     edit([...days, { key: newKey(), date: nextDate, teacherIds: [] }]);
   }
+  function generate() {
+    if (!genFrom || !genTo) { toast.error("حدّد تاريخ البداية والنهاية"); return; }
+    if (genFrom > genTo) { toast.error("تاريخ البداية يجب أن يسبق تاريخ النهاية"); return; }
+    if (!genWeekdays.length) { toast.error("اختر يومًا واحدًا على الأقل"); return; }
+    if (!sorted.length) { toast.error("لا يوجد معلمون مسجلون"); return; }
+    if (days.some((d) => d.teacherIds.length) && !window.confirm("سيتم استبدال الخطة الحالية بخطة مولّدة جديدة. متابعة؟")) return;
+    const dates: string[] = [];
+    const cur = dateFromIso(genFrom)!; const end = dateFromIso(genTo)!;
+    while (cur <= end) { if (genWeekdays.includes(cur.getDay())) dates.push(isoDate(cur)); cur.setDate(cur.getDate() + 1); }
+    if (!dates.length) { toast.error("لا توجد أيام مطابقة ضمن الفترة المحددة"); return; }
+    const out: Day[] = []; let idx = 0;
+    for (const date of dates) {
+      if (idx >= sorted.length) break;
+      out.push({ key: newKey(), date, teacherIds: sorted.slice(idx, idx + genPerDay).map((t) => t.id) });
+      idx += genPerDay;
+    }
+    // معلم واحد متبقٍ: يُضم لليوم السابق إن أمكن
+    const lastDay = out[out.length - 1];
+    if (out.length > 1 && lastDay.teacherIds.length === 1 && out[out.length - 2].teacherIds.length < MAX_PER_DAY) {
+      out[out.length - 2].teacherIds.push(...lastDay.teacherIds); out.pop();
+    }
+    const left = sorted.length - out.reduce((a, d) => a + d.teacherIds.length, 0);
+    edit(out); setGenOpen(false);
+    if (left > 0) toast.warning(`لم تكفِ الأيام: بقي ${ar(left)} معلمًا دون توزيع. وسّع الفترة أو زد عدد المعلمين في اليوم.`);
+    else toast.success(`تم توليد الخطة: ${ar(out.length)} أيام. راجعها ثم احفظها.`);
+  }
   function removeDay(i: number) {
     if (days[i]?.teacherIds.length && !window.confirm("حذف هذا اليوم ومعلميه من الخطة؟")) return;
     const next = days.filter((_, j) => j !== i);
@@ -139,6 +171,41 @@ export function VisitPlan({ teachers }: { teachers: Teacher[] }) {
             {[1, 2].map((v) => <Button key={v} type="button" variant={round === v ? "default" : "ghost"} onClick={() => { if (!dirty || window.confirm("توجد تعديلات غير محفوظة. متابعة؟")) setRound(v); }}>{roundName(v)}</Button>)}
           </div>
         </div>
+      </div>
+
+      <div className="rounded-lg border border-gold/40 bg-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><p className="font-bold">توليد الخطة تلقائيًا</p><p className="text-xs text-muted-foreground">يوزّع جميع المعلمين على الأيام المختارة ضمن الفترة، ويمكنك تعديل النتيجة بعد ذلك.</p></div>
+          <Button type="button" variant={genOpen ? "outline" : "default"} onClick={() => setGenOpen((v) => !v)}><Sparkles /> {genOpen ? "إخفاء" : "توليد الخطة"}</Button>
+        </div>
+        {genOpen && (
+          <div className="mt-4 space-y-4">
+            <div>
+              <p className="mb-2 text-xs font-bold text-muted-foreground">عدد المعلمين في اليوم</p>
+              <div className="grid max-w-xs grid-cols-3 gap-1 rounded-lg bg-muted p-1">
+                {[2, 3, 4].map((v) => <Button key={v} type="button" variant={genPerDay === v ? "default" : "ghost"} onClick={() => setGenPerDay(v)}>{ar(v)}</Button>)}
+              </div>
+            </div>
+            <div>
+              <p className="mb-2 text-xs font-bold text-muted-foreground">أيام الزيارة</p>
+              <div className="flex flex-wrap gap-2">
+                {WEEKDAYS.map((w) => { const on = genWeekdays.includes(w.v); return <button key={w.v} type="button" onClick={() => setGenWeekdays(on ? genWeekdays.filter((x) => x !== w.v) : [...genWeekdays, w.v])} className={`rounded-full border px-3 py-1.5 text-sm transition ${on ? "border-gold bg-gold/20 font-bold" : "border-border text-muted-foreground"}`}>{w.l}</button>; })}
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {([["من تاريخ", genFrom, setGenFrom], ["إلى تاريخ", genTo, setGenTo]] as const).map(([label, val, set]) => (
+                <div key={label}>
+                  <p className="mb-2 text-xs font-bold text-muted-foreground">{label}</p>
+                  <Popover>
+                    <PopoverTrigger asChild><Button type="button" variant="outline" className="h-10 w-full justify-start font-normal"><CalendarDays />{val ? `${format(dateFromIso(val)!, "dd/MM/yyyy")} — ${hijriDate(val)}` : "اختر التاريخ"}</Button></PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={dateFromIso(val)} onSelect={(v) => set(v ? isoDate(v) : null)} initialFocus className="pointer-events-auto p-3" locale={arSA} /></PopoverContent>
+                  </Popover>
+                </div>
+              ))}
+            </div>
+            <Button type="button" onClick={generate}><Sparkles /> توليد الآن</Button>
+          </div>
+        )}
       </div>
 
       <div className="rounded-lg border border-border bg-card p-4">
