@@ -64,3 +64,53 @@ export const extractVisitTemplate = createServerFn({ method: "POST" })
       info_fields: (Array.isArray(p.info_fields) ? p.info_fields : []).map((x: any) => String(x).trim()).filter(Boolean),
     };
   });
+
+export type VisitAnalysis = { summary: string; strengths: string[]; distinctions: string[]; recommendations: string[]; generated_at: string };
+
+/** تحليل ذكي لزيارة محفوظة: يجمع بنود الاستمارة مع بيانات المعلم في المنصة. */
+export const analyzeVisit = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ visitId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }): Promise<VisitAnalysis> => {
+    await assertAdmin(context.supabase, context.userId);
+    const sb = context.supabase;
+    const { data: v } = await sb.from("class_visits").select("*").eq("id", data.visitId).maybeSingle();
+    if (!v) throw new Error("الزيارة غير موجودة");
+    const tid = v.teacher_id;
+    const [t, prev, abs, late, asg, mad, work] = await Promise.all([
+      sb.from("teachers").select("full_name, specialization").eq("id", tid).maybeSingle(),
+      sb.from("class_visits").select("visit_date, total, max_total, subject").eq("teacher_id", tid).neq("id", v.id).order("visit_date", { ascending: false }).limit(5),
+      sb.from("teacher_absences").select("excused").eq("teacher_id", tid),
+      sb.from("teacher_lateness").select("minutes, excused").eq("teacher_id", tid),
+      sb.from("teacher_assignments").select("subject, grade, section, periods").eq("teacher_id", tid),
+      sb.from("madrasati_report_rows").select("week_start, prep, homework, enrichment, exams, other").eq("teacher_id", tid).order("week_start", { ascending: false }).limit(8),
+      sb.from("teacher_work_records").select("period_key, item, value").eq("teacher_id", tid).limit(200),
+    ]);
+    const tpl = v.template_snapshot as unknown as VisitTemplate;
+    const scores = (v.scores ?? {}) as Record<string, number>;
+    const items = tpl.sections.flatMap((s, si) => s.items.map((it, ii) => `[${s.title}] ${it.text} => ${scores[`${si}-${ii}`] ?? "لم يُقيّم"}/${it.max}`));
+    const lateRows = late.data ?? [];
+    const platform = {
+      المعلم: t.data?.full_name, التخصص: t.data?.specialization,
+      الأنصبة: (asg.data ?? []).map((a) => `${a.subject} ${a.grade} ${a.section} (${a.periods})`),
+      الغياب: { المجموع: abs.data?.length ?? 0, بدون_عذر: (abs.data ?? []).filter((x) => !x.excused).length },
+      التأخر: { المرات: lateRows.length, الدقائق: lateRows.reduce((s, x) => s + (x.minutes || 0), 0) },
+      منصة_مدرستي_آخر_الأسابيع: mad.data ?? [],
+      متابعة_أعمال_المعلم: work.data ?? [],
+      الزيارات_السابقة: prev.data ?? [],
+    };
+    const system = [
+      "أنت مشرف تربوي خبير في المدارس السعودية. حلّل زيارة صفية لمعلم بالاعتماد على درجات بنود الاستمارة أولًا، ثم بيانات المعلم في المنصة كسياق داعم.",
+      "اكتب بالعربية الفصحى بأسلوب مهني موجز. لا تخترع معلومات غير موجودة. استشهد بالبنود عند الحاجة دون تغيير نصها.",
+      "strengths: 3-6 مواطن قوة (بنود عالية الدرجة). distinctions: 2-4 جوانب تميز لافتة (من الاستمارة أو المنصة: انتظام، أعمال مدرستي، تحسّن عن الزيارات السابقة). recommendations: 3-6 توصيات عملية قابلة للتنفيذ للبنود الأقل درجة أو المؤشرات الضعيفة.",
+      'أجب بـ JSON فقط: {"summary":"جملتان","strengths":[""],"distinctions":[""],"recommendations":[""]}',
+    ].join("\n");
+    const out = await callModel(system, [{ type: "text", text:
+      `الزيارة: المادة ${v.subject || "—"}، الموضوع ${v.topic || "—"}، ${v.grade} ${v.section}، التاريخ ${v.visit_date}، الطلاب ${v.students_total ?? "—"} (حاضر ${v.students_present ?? "—"}، غائب ${v.students_absent ?? "—"})، الإجمالي ${v.total}/${v.max_total}.\nملاحظات الزائر: ${v.notes || "—"}\n\nالبنود:\n${items.join("\n")}\n\nبيانات المنصة:\n${JSON.stringify(platform)}` }]);
+    let p: any;
+    try { p = extractJson(out); } catch { throw new Error("تعذّر فهم نتيجة التحليل، أعد المحاولة"); }
+    const arr = (x: any) => (Array.isArray(x) ? x.map((s) => String(s).trim()).filter(Boolean) : []);
+    const res: VisitAnalysis = { summary: String(p.summary ?? ""), strengths: arr(p.strengths), distinctions: arr(p.distinctions), recommendations: arr(p.recommendations), generated_at: new Date().toISOString() };
+    await sb.from("class_visits").update({ analysis: res as never }).eq("id", v.id);
+    return res;
+  });
