@@ -99,7 +99,7 @@ function SettingsPage() {
 
         {loading ? <div className="flex h-40 items-center justify-center"><Loader2 className="h-5 w-5 animate-spin" /></div> : (
           <>
-            <section className="ds-card mb-6 p-5">
+            <section className="mb-6 rounded-xl border border-border bg-card shadow-sm p-5">
               <h2 className="mb-4 flex items-center gap-2 font-display text-lg"><CalendarRange className="h-5 w-5 text-gold" /> التقويم المدرسي</h2>
               <div className="grid gap-4 sm:grid-cols-3">
                 <label className="text-sm">بداية الأسبوع الأول (الأحد)
@@ -125,7 +125,7 @@ function SettingsPage() {
               </div>
             </section>
 
-            <section className="ds-card mb-6 p-5">
+            <section className="mb-6 rounded-xl border border-border bg-card shadow-sm p-5">
               <h2 className="mb-1 flex items-center gap-2 font-display text-lg"><CalendarDays className="h-5 w-5 text-gold" /> إجازات بالأيام</h2>
               <p className="mb-4 text-xs text-muted-foreground">لليوم الوطني أو الإجازات المطوّلة أو أي أيام محددة؛ اختر من تاريخ إلى تاريخ (أو يومًا واحدًا). إن غطّت الإجازة أيام الأسبوع الخمسة كلها صار الأسبوع إجازة ولا يُحتسب في الترقيم.</p>
               <div className="mb-3 flex flex-wrap gap-2">
@@ -167,7 +167,7 @@ function SettingsPage() {
               <p className="mt-3 text-[11px] text-muted-foreground">لا تنس الضغط على «حفظ» في أعلى الصفحة بعد الإضافة أو الحذف.</p>
             </section>
 
-            <section className="ds-card overflow-hidden">
+            <section className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5">
                 <div>
                   <h2 className="flex items-center gap-2 font-display text-lg"><CalendarDays className="h-5 w-5 text-gold" /> الأسابيع الدراسية — تعديل يدوي</h2>
