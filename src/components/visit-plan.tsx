@@ -42,6 +42,7 @@ export function VisitPlan({ teachers }: { teachers: Teacher[] }) {
   const [saved, setSaved] = useState(false);
   const [printing, setPrinting] = useState(false);
   const ready = useRef(false);
+  const autoPrinted = useRef(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   async function load(selectedSemester: number) {
@@ -52,8 +53,11 @@ export function VisitPlan({ teachers }: { teachers: Teacher[] }) {
     if (!current) {
       const { data: user } = await supabase.auth.getUser();
       const created = await supabase.from("class_visit_plans").insert({ academic_year: YEAR, semester: selectedSemester, visit_count: 2, created_by: user.user?.id ?? null }).select("*").single();
-      if (created.error || !created.data) { toast.error("تعذّر إنشاء خطة الزيارات"); setLoading(false); return; }
-      current = created.data as Plan;
+      if (created.error || !created.data) {
+        const raced = await supabase.from("class_visit_plans").select("*").eq("academic_year", YEAR).eq("semester", selectedSemester).maybeSingle();
+        if (!raced.data) { toast.error("تعذّر إنشاء خطة الزيارات"); setLoading(false); return; }
+        current = raced.data as Plan;
+      } else current = created.data as Plan;
     }
     const rows = await supabase.from("class_visit_plan_entries").select("*").eq("plan_id", current.id).order("visit_no");
     const loaded = (rows.data ?? []) as Entry[];
@@ -62,6 +66,15 @@ export function VisitPlan({ teachers }: { teachers: Teacher[] }) {
     setTimeout(() => { ready.current = true; }, 0);
   }
   useEffect(() => { void load(semester); return () => { if (saveTimer.current) clearTimeout(saveTimer.current); }; }, [semester]);
+  useEffect(() => {
+    const auto = new URLSearchParams(window.location.search).get("autoprint");
+    if (!auto?.startsWith("visit-plan:")) return;
+    const target = Number(auto.split(":")[1]) || 1;
+    if (target !== semester) { setSemester(target); return; }
+    if (!loading && plan && !autoPrinted.current) {
+      autoPrinted.current = true; setPrinting(true); setTimeout(() => window.print(), 900);
+    }
+  }, [loading, plan, semester]);
 
   async function persist(nextPlan: Plan, nextEntries: Entry[]) {
     setSaving(true); setSaved(false);
@@ -178,7 +191,7 @@ function PlanPrint({ plan, entries, teachers, onClose }: { plan: Plan; entries: 
   const cell = { border: "1px solid #555", padding: "9px 7px", textAlign: "center" as const };
   return <div className="min-h-screen bg-background" dir="rtl">
     <style>{`.vplan-print{width:190mm;min-height:277mm;margin:auto;background:#fff;color:#000;padding:10mm;box-sizing:border-box}.vplan-print table{width:100%;border-collapse:collapse;table-layout:fixed}.vplan-print th{background:#e8eef8}.vplan-sign{font-family:'Reem Kufi',sans-serif;font-size:13pt}@media print{@page{size:A4 portrait;margin:0}html,body{background:#fff!important}.no-print{display:none!important}.vplan-print{width:210mm;height:297mm;min-height:0;padding:10mm;box-shadow:none}.vplan-print tr{break-inside:avoid}}`}</style>
-    <header className="no-print sticky top-0 z-20 border-b border-border bg-background/90"><div className="mx-auto flex h-16 max-w-5xl items-center gap-2 px-4"><Button type="button" variant="outline" size="icon" onClick={onClose} aria-label="إغلاق"><X /></Button><span className="text-sm font-bold">معاينة خطة الزيارات</span><Button type="button" variant="outline" className="ms-auto" onClick={() => safePrint()}><FileDown /> تصدير PDF</Button><Button type="button" onClick={() => safePrint()}><Printer /> طباعة</Button></div></header>
+    <header className="no-print sticky top-0 z-20 border-b border-border bg-background/90"><div className="mx-auto flex h-16 max-w-5xl items-center gap-2 px-4"><Button type="button" variant="outline" size="icon" onClick={onClose} aria-label="إغلاق"><X /></Button><span className="text-sm font-bold">معاينة خطة الزيارات</span><Button type="button" variant="outline" className="ms-auto" onClick={() => safePrint(`visit-plan:${plan.semester}`)}><FileDown /> تصدير PDF</Button><Button type="button" onClick={() => safePrint(`visit-plan:${plan.semester}`)}><Printer /> طباعة</Button></div></header>
     <p className="no-print py-3 text-center text-xs text-muted-foreground">للتصدير اختر «حفظ بتنسيق PDF» من نافذة الطباعة.</p>
     <main className="p-3"><section className="vplan-print shadow-sm"><PrintHeader title="خطة الزيارات الصفية" sub={`${semesterName(plan.semester)} — العام الدراسي ${plan.academic_year}هـ`} />
       <table><thead><tr><th style={{ ...cell, width: "9%" }}>م</th><th style={{ ...cell, width: "15%" }}>اليوم</th><th style={{ ...cell, width: "20%" }}>التاريخ</th><th style={cell}>المعلم</th><th style={{ ...cell, width: "25%" }}>التوقيع</th></tr></thead><tbody>{entries.map((entry, index) => <tr key={entry.id ?? index}><td style={cell}>{ar(index + 1)}</td><td style={cell}>{entry.day_name || "—"}</td><td style={cell}>{entry.visit_date ? new Date(`${entry.visit_date}T12:00:00`).toLocaleDateString("ar-SA-u-ca-gregory") : "—"}</td><td style={cell}>{teacherName(entry.teacher_id)}</td><td className="vplan-sign" style={cell}>{entry.signature || ""}</td></tr>)}</tbody></table>

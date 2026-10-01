@@ -118,6 +118,7 @@ function VisitsPage() {
   useEffect(() => {
     if (autoDone) return;
     const ap = new URLSearchParams(window.location.search).get("autoprint");
+    if (ap?.startsWith("visit-plan:")) { setTab("plan"); setAutoDone(true); return; }
     if (!ap?.startsWith("visit:")) { setAutoDone(true); return; }
     const v = visits.find((x) => x.id === ap.slice(6));
     if (!v) return;
