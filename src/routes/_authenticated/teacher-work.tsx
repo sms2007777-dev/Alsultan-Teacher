@@ -191,6 +191,7 @@ function TeacherWorkPage() {
         </header>
         <main className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8">
           <section className="tw-print ds-card overflow-x-auto bg-white p-5 text-black">
+           <div className="w-full">
             <div className="text-center">
               <img src={moeLogo} alt="وزارة التعليم" className="mx-auto h-12 w-auto" />
               <h2 className="mt-1 text-lg font-bold">{isPlan ? "بيان متابعة إرسال الخطة الأسبوعية" : "بيان تسليم توزيع المنهج"}</h2>
@@ -252,6 +253,7 @@ function TeacherWorkPage() {
               <span>وكيل الشؤون التعليمية: ....................</span>
               <span>مدير المدرسة: ....................</span>
             </div>
+           </div>
           </section>
         </main>
       </div>
