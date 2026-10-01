@@ -161,7 +161,14 @@ function TeacherWorkPage() {
         .no-print{display:none!important}
         .print-only{display:block!important}
         .tw-print{border:none!important;box-shadow:none!important;padding:0!important;background:#fff!important}
-        .tw-print table{width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:9px!important}
+        html,body{background:#fff!important}
+        .min-h-screen{min-height:0!important;background:#fff!important}
+        main{padding:0!important;max-width:none!important;margin:0!important}
+        .tw-print{border-radius:0!important;overflow:visible!important}
+        .tw-print::before,.tw-print::after{display:none!important}
+        .tw-print table{width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:11px!important}
+        .tw-print td button,.tw-print td span{font-size:11px!important;font-weight:600!important}
+        .tw-sign{break-inside:avoid;margin-top:8mm!important}
         .tw-print th,.tw-print td{border:1px solid #999!important;padding:.9mm 1mm!important;text-align:center!important;overflow-wrap:anywhere!important}
         .tw-print td button{border:none!important;background:none!important;padding:0!important;min-width:0!important;color:#000!important}
         .tw-print tr{break-inside:avoid}
@@ -254,7 +261,7 @@ function TeacherWorkPage() {
             <p className="mt-3 text-[11px]">
               {isPlan ? "المفتاح: ✓ أُرسلت · ت متأخرة · ✗ لم تُرسل · — لم يُرصد. الأرقام أعلى الجدول هي أرقام الأسابيع الدراسية وتحتها تاريخ بداية الأسبوع." : "المفتاح: ✓ سُلِّم · ✗ لم يُسلَّم · — لم يُرصد."}
             </p>
-            <div className="mt-8 flex justify-between px-4 text-xs">
+            <div className="tw-sign mt-8 flex justify-between px-4 text-xs">
               <span>وكيل الشؤون التعليمية: ....................</span>
               <span>مدير المدرسة: ....................</span>
             </div>
@@ -419,7 +426,7 @@ function TeacherWorkPage() {
             </div>
           )}
           <div className="hidden print-only">
-            <div className="mt-6 flex justify-between px-4 text-xs" style={{ display: "flex" }}>
+            <div className="tw-sign mt-6 flex justify-between px-4 text-xs" style={{ display: "flex" }}>
               <span>وكيل الشؤون التعليمية: ....................</span>
               <span>مدير المدرسة: ....................</span>
             </div>
