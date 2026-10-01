@@ -1,0 +1,90 @@
+import { supabase } from "@/integrations/supabase/client";
+
+/** محرك التحفيز: كل مؤشر يُعرّف هنا مرة واحدة، وأي مؤشر جديد يضاف إلى INDICATORS. */
+export type Period = "day" | "week" | "month";
+export type Settings = { weights: Record<string, number>; disabled: string[]; threshold: number; cooldown_days: number };
+export const DEFAULT_SETTINGS: Settings = { weights: {}, disabled: [], threshold: 80, cooldown_days: 14 };
+
+type Data = Awaited<ReturnType<typeof loadData>>;
+export type Indicator = { key: string; label: string; badge: string; weight: number; score: (tid: string, name: string, d: Data) => number | null };
+
+const avg = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+const wv = (v: string) => { const n = Number(v); if (!Number.isNaN(n) && v !== "") return Math.min(1, n / 3); return v === "sent" || v === "done" ? 1 : v === "late" || v === "partial" ? 0.5 : v === "not" || v === "missed" ? 0 : null; };
+
+export const INDICATORS: Indicator[] = [
+  { key: "attendance", label: "الانضباط وعدم الغياب", badge: "انضباط تام", weight: 3, score: (t, _, d) => (d.absences.filter((r) => r.teacher_id === t && !r.excused).length ? 0 : 1) },
+  { key: "lateness", label: "عدم التأخر", badge: "بلا تأخر", weight: 2, score: (t, _, d) => { const m = d.lateness.filter((r) => r.teacher_id === t && !r.excused).reduce((s, r) => s + (r.minutes || 0), 0); return m === 0 ? 1 : m <= 15 ? 0.5 : 0; } },
+  { key: "assembly", label: "حضور الطابور وفاعليته", badge: "طابور فاعل", weight: 1, score: (t, _, d) => (d.assembly.some((r) => r.teacher_id === t && (r.absent || r.inactive)) ? 0 : 1) },
+  { key: "visits", label: "نتائج الزيارات الصفية", badge: "زيارة متميزة", weight: 3, score: (t, _, d) => { const v = d.visits.filter((r) => r.teacher_id === t && Number(r.max_total) > 0); return avg(v.map((r) => Number(r.total) / Number(r.max_total))); } },
+  { key: "growth", label: "التفاعل مع النمو المهني", badge: "نمو مهني", weight: 1, score: (_, n, d) => (d.pdNames.size ? (d.pdNames.has(n.trim()) ? 1 : 0) : null) },
+  { key: "waiting", label: "الالتزام بحصص الانتظار", badge: "التزام بالانتظار", weight: 1, score: (t, _, d) => (d.subs.some((r) => r.substitute_teacher_id === t) ? 1 : null) },
+  { key: "madrasati", label: "تنفيذ المهام ورفع الشواهد (مدرستي)", badge: "شواهد مكتملة", weight: 2, score: (t, _, d) => avg(d.madrasati.filter((r) => r.teacher_id === t && r.category !== "note").map((r) => (r.status === "done" ? 1 : r.status === "partial" ? 0.5 : r.status === "missed" ? 0 : -1)).filter((x) => x >= 0)) },
+  { key: "work", label: "متابعة أعمال المعلم والتفاعل", badge: "أعمال متميزة", weight: 2, score: (t, _, d) => avg(d.work.filter((r) => r.teacher_id === t).map((r) => wv(r.value)).filter((x): x is number => x !== null)) },
+];
+
+export const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export function range(p: Period, ref = new Date()): { from: string; to: string; key: string } {
+  const d = new Date(ref);
+  if (p === "day") return { from: iso(d), to: iso(d), key: `d:${iso(d)}` };
+  if (p === "week") { const s = new Date(d); s.setDate(d.getDate() - d.getDay()); const e = new Date(s); e.setDate(s.getDate() + 6); return { from: iso(s), to: iso(e), key: `w:${iso(s)}` }; }
+  const s = new Date(d.getFullYear(), d.getMonth(), 1); const e = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+  return { from: iso(s), to: iso(e), key: `m:${iso(s)}` };
+}
+
+export async function loadData(from: string, to: string) {
+  const wkFrom = iso(new Date(new Date(from).getTime() - 6 * 864e5));
+  const visFrom = iso(new Date(new Date(to).getTime() - 120 * 864e5));
+  const [teachers, absences, lateness, assembly, visits, pd, subs, madrasati, work, recs, settings] = await Promise.all([
+    supabase.from("teachers").select("id, full_name").order("full_name"),
+    supabase.from("teacher_absences").select("teacher_id, excused").gte("absence_date", from).lte("absence_date", to),
+    supabase.from("teacher_lateness").select("teacher_id, excused, minutes").gte("late_date", from).lte("late_date", to),
+    supabase.from("morning_assembly").select("teacher_id, absent, inactive").gte("assembly_date", from).lte("assembly_date", to),
+    supabase.from("class_visits").select("teacher_id, total, max_total, visit_date").gte("visit_date", visFrom).lte("visit_date", to),
+    supabase.from("pd_responses").select("respondent_name").limit(2000),
+    supabase.from("substitutions").select("substitute_teacher_id").gte("sub_date", from).lte("sub_date", to),
+    supabase.from("madrasati_records").select("teacher_id, category, status").gte("week_start", wkFrom).lte("week_start", to),
+    supabase.from("teacher_work_records").select("teacher_id, value, period_key").limit(5000),
+    supabase.from("recognitions").select("teacher_id, rec_date, kind").order("rec_date", { ascending: false }),
+    supabase.from("recognition_settings").select("*").eq("id", 1).maybeSingle(),
+  ]);
+  const s = settings.data;
+  return {
+    teachers: teachers.data ?? [], absences: absences.data ?? [], lateness: lateness.data ?? [], assembly: assembly.data ?? [],
+    visits: visits.data ?? [], pdNames: new Set((pd.data ?? []).map((r) => r.respondent_name.trim())), subs: subs.data ?? [],
+    madrasati: madrasati.data ?? [], work: work.data ?? [], recs: recs.data ?? [],
+    settings: s ? { weights: (s.weights as Record<string, number>) ?? {}, disabled: (s.disabled as string[]) ?? [], threshold: s.threshold, cooldown_days: s.cooldown_days } : DEFAULT_SETTINGS,
+  };
+}
+
+export type Result = { id: string; name: string; pct: number; met: Indicator[]; reason: string; eligible: boolean; last?: { rec_date: string; kind: string }; recent: boolean };
+
+export function evaluate(d: Data): Result[] {
+  const st = d.settings; const today = Date.now();
+  const active = INDICATORS.filter((i) => !st.disabled.includes(i.key));
+  return d.teachers.map((t) => {
+    let sum = 0, wsum = 0, n = 0; const met: Indicator[] = [];
+    for (const ind of active) {
+      const sc = ind.score(t.id, t.full_name, d); if (sc === null) continue;
+      const w = st.weights[ind.key] ?? ind.weight; if (w <= 0) continue;
+      sum += sc * w; wsum += w; n++; if (sc >= 0.85) met.push(ind);
+    }
+    const pct = wsum ? Math.round((sum / wsum) * 100) : 0;
+    const last = d.recs.find((r) => r.teacher_id === t.id);
+    const recent = !!last && (today - new Date(last.rec_date).getTime()) / 864e5 < st.cooldown_days;
+    const reason = met.length ? `حقق ${met.length} مؤشرات تميز: ${met.map((m) => m.badge).join("، ")} — بنسبة ${pct}٪` : "";
+    return { id: t.id, name: t.full_name, pct, met, reason, eligible: n >= 3 && pct >= st.threshold && met.length >= 3, last, recent };
+  }).sort((a, b) => b.pct - a.pct);
+}
+
+/** تنبيه استباقي: يعيد المستحقين هذا الأسبوع ممن لم يُكرّموا مؤخرًا ولم يُنبَّه عنهم، ويسجّلهم لمنع التكرار. */
+export async function pendingAlerts(): Promise<Result[]> {
+  const r = range("week");
+  const d = await loadData(r.from, r.to);
+  const list = evaluate(d).filter((x) => x.eligible && !x.recent);
+  if (!list.length) return [];
+  const { data: seen } = await supabase.from("recognition_alerts").select("teacher_id").eq("period_key", r.key);
+  const seenSet = new Set((seen ?? []).map((s) => s.teacher_id));
+  const fresh = list.filter((x) => !seenSet.has(x.id));
+  if (fresh.length) await supabase.from("recognition_alerts").insert(fresh.map((x) => ({ teacher_id: x.id, period_key: r.key })));
+  return fresh;
+}
