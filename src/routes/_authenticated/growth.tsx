@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { IconGrowth } from "@/components/sultan-icons";
 import { PrintHeader } from "@/components/print-header";
+import { safePrint } from "@/lib/print";
 import { ar } from "@/lib/schedule-utils";
 import { STAFF_QUESTIONS, TEACHER_QUESTIONS } from "@/lib/growth-questions";
 import { analyzeGrowthResponse, analyzeGrowthSurvey, generateGrowthPlan, type OverallAnalysis, type PersonAnalysis, type PlanItem, type Question } from "@/lib/growth-ai.functions";
@@ -68,6 +69,21 @@ function GrowthPage() {
     setSel((cur) => cur || ss[0]?.id || "");
   }
   useEffect(() => { void load(); }, []);
+  // فتح الطباعة تلقائيًا عند القدوم من المعاينة المضمّنة (?autoprint=...)
+  const [autoDone, setAutoDone] = useState(false);
+  useEffect(() => {
+    if (autoDone) return;
+    const ap = new URLSearchParams(window.location.search).get("autoprint");
+    if (!ap) { setAutoDone(true); return; }
+    const [kind, id] = ap.split(":");
+    let view: PrintView = null;
+    if (kind === "plan" && plan.length) view = { kind: "plan" };
+    else if (kind === "person") { const r = resps.find((x) => x.id === id); if (r) view = { kind: "person", r }; }
+    else if (kind === "all") { const s = surveys.find((x) => x.id === id); if (s) view = { kind: "all", s }; }
+    if (!view) return;
+    setAutoDone(true); setTab("plan"); setPrint(view);
+    setTimeout(() => window.print(), 900);
+  }, [plan, resps, surveys, autoDone]);
 
   async function createSurvey(aud: "teacher" | "staff") {
     setBusy(`c-${aud}`);
@@ -153,7 +169,7 @@ function GrowthPage() {
           <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-5">
             <button onClick={() => setPrint(null)} className={navBtn} aria-label="إغلاق"><X className="h-5 w-5" /></button>
             <span className="text-sm font-medium">معاينة قبل الطباعة</span>
-            <button onClick={() => window.print()} className={`${primary} ms-auto`}><Printer className="h-4 w-4" /> طباعة</button>
+            <button onClick={() => safePrint(print.kind === "plan" ? "plan" : print.kind === "person" ? `person:${print.r.id}` : `all:${print.s.id}`)} className={`${primary} ms-auto`}><Printer className="h-4 w-4" /> طباعة</button>
           </div>
         </header>
         <main className={`mx-auto px-5 py-8 ${print.kind === "plan" ? "max-w-none overflow-x-auto" : "max-w-5xl"}`}>
