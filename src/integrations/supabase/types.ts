@@ -991,6 +991,106 @@ export type Database = {
         }
         Relationships: []
       }
+      recognition_alerts: {
+        Row: {
+          created_at: string
+          id: string
+          period_key: string
+          teacher_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          period_key: string
+          teacher_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          period_key?: string
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recognition_alerts_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recognition_settings: {
+        Row: {
+          cooldown_days: number
+          disabled: Json
+          id: number
+          threshold: number
+          updated_at: string
+          weights: Json
+        }
+        Insert: {
+          cooldown_days?: number
+          disabled?: Json
+          id?: number
+          threshold?: number
+          updated_at?: string
+          weights?: Json
+        }
+        Update: {
+          cooldown_days?: number
+          disabled?: Json
+          id?: number
+          threshold?: number
+          updated_at?: string
+          weights?: Json
+        }
+        Relationships: []
+      }
+      recognitions: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          indicators: Json
+          kind: string
+          notes: string
+          reason: string
+          rec_date: string
+          teacher_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          indicators?: Json
+          kind?: string
+          notes?: string
+          reason?: string
+          rec_date?: string
+          teacher_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          indicators?: Json
+          kind?: string
+          notes?: string
+          reason?: string
+          rec_date?: string
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recognitions_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       school_calendar: {
         Row: {
           first_week_start: string
