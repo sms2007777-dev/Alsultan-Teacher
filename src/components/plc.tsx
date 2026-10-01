@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { CheckCircle2, Crown, Plus, Printer, RotateCcw, Trash2, Users, Wand2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -187,8 +187,8 @@ export function Plc() {
 
       {printing && createPortal(
         <div className="plc-root fixed inset-0 z-[100] overflow-auto bg-background p-4">
-          <style>{`.plc-sheet{background:#fff;color:#000;max-width:210mm;margin:auto;padding:10mm}.plc-sheet table{width:100%;border-collapse:collapse;font-size:11px}.plc-sheet th,.plc-sheet td{border:1px solid #333;padding:5px;text-align:center;vertical-align:middle}.plc-sheet th{background:#e8eef8}.plc-sheet tr{break-inside:avoid}.plc-sheet thead{display:table-header-group}.plc-g td{background:#eef2fa;text-align:right;padding:4px 6px}.plc-lead td{vertical-align:top}.plc-sig{margin-top:3px;font-size:10px}.plc-sp td{border:none!important;height:6mm}.plc-sheet tbody tr:not(.plc-sp):not(.plc-g) td{height:9mm}
-@media print{@page{size:A4 portrait;margin:10mm}body>*:not(.plc-root){display:none!important}.plc-root{position:static!important;padding:0!important;overflow:visible!important}.plc-noprint{display:none!important}.plc-sheet{padding:0;max-width:none}}`}</style>
+          <style>{`.plc-sheet{background:#fff;color:#000;max-width:210mm;margin:auto;padding:10mm;box-sizing:border-box}.plc-groups{display:grid;gap:6mm}.plc-group{break-inside:avoid;page-break-inside:avoid}.plc-group table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10.5pt}.plc-group th,.plc-group td{border:1.2px solid #29303b;padding:2.5mm 3mm;text-align:center;vertical-align:middle}.plc-group th{background:#e8eef8;font-weight:700}.plc-title td{background:#eef2fa;text-align:right;padding:2.5mm 3mm}.plc-title-name{font-size:11.5pt;font-weight:700}.plc-title-meta{margin-top:1mm;font-size:9pt;font-weight:400}.plc-member td{height:12mm}.plc-member-name{text-align:right!important;font-size:10.5pt;white-space:nowrap}.plc-leader-name{font-weight:700}.plc-leader-sign{display:block;margin-top:2mm;font-size:9pt;font-weight:400}.plc-sign-line{display:block;width:85%;margin:auto;border-bottom:1px dotted #222;height:4mm}.plc-footer{margin-top:10mm;text-align:left;font-size:10.5pt;break-inside:avoid}
+@media print{@page{size:A4 portrait;margin:10mm}body>*:not(.plc-root){display:none!important}.plc-root{position:static!important;padding:0!important;overflow:visible!important}.plc-noprint{display:none!important}.plc-sheet{padding:0;max-width:none}.plc-groups{gap:5mm}.plc-group table{font-size:9.5pt}.plc-group th,.plc-group td{padding:2mm 2.5mm}.plc-member td{height:10mm}}`}</style>
 
           <div className="plc-noprint mx-auto mb-3 flex max-w-[210mm] gap-2">
             <button onClick={() => window.print()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button>
@@ -196,25 +196,27 @@ export function Plc() {
           </div>
           <div className="plc-sheet" dir="rtl">
             <PrintHeader title="خطة مجتمعات التعلم المهنية" />
-            <table><thead><tr><th style={{ width: "6%" }}>م</th><th style={{ width: "54%" }}>اسم المعلم</th><th>التوقيع</th></tr></thead>
-              <tbody>{rows.map((r) => {
+            <div className="plc-groups">{rows.map((r) => {
                 const members = r.member_ids.filter((id) => id !== r.leader_id);
-                let n = 0;
+                const ordered = r.leader_id ? [r.leader_id, ...members] : members;
                 return (
-                  <Fragment key={r.id}>
-                    <tr className="plc-g"><td colSpan={3}><div style={{ fontWeight: 700 }}>{r.title}</div><div style={{ fontSize: 10, fontWeight: 400 }}>{r.day_name}{r.meeting_date ? ` — ${hijri(r.meeting_date)} هـ (${r.meeting_date} م)` : ""}{r.status === "done" ? " — تم الإنجاز ✔" : ""}</div></td></tr>
-                    <tr className="plc-lead"><td>{ar(++n)}</td><td style={{ textAlign: "right" }}><div style={{ fontWeight: 700 }}>القائد: {name(r.leader_id)}</div><div className="plc-sig">التوقيع: ............................</div></td><td></td></tr>
-                    {members.map((id, k) => (
-                      <Fragment key={`${id}-${k}`}>
-                        <tr><td>{ar(++n)}</td><td style={{ textAlign: "right" }}>{name(id)}</td><td>............................</td></tr>
-                        <tr className="plc-sp"><td colSpan={3}></td></tr>
-                      </Fragment>
-                    ))}
-                  </Fragment>
+                  <section className="plc-group" key={r.id}>
+                    <table>
+                      <colgroup><col style={{ width: "8%" }} /><col style={{ width: "57%" }} /><col style={{ width: "35%" }} /></colgroup>
+                      <thead>
+                        <tr className="plc-title"><td colSpan={3}><div className="plc-title-name">{r.title}</div><div className="plc-title-meta">{r.day_name}{r.meeting_date ? ` — ${hijri(r.meeting_date)} هـ — ${r.meeting_date} م` : ""}{r.status === "done" ? " — تم الإنجاز ✔" : ""}</div></td></tr>
+                        <tr><th>م</th><th>اسم المعلم</th><th>التوقيع</th></tr>
+                      </thead>
+                      <tbody>{ordered.map((id, index) => {
+                        const isLeader = id === r.leader_id;
+                        return <tr className="plc-member" key={`${id}-${index}`}><td>{ar(index + 1)}</td><td className={`plc-member-name ${isLeader ? "plc-leader-name" : ""}`}>{isLeader ? `القائد: ${name(id)}` : name(id)}{isLeader && <span className="plc-leader-sign">توقيع القائد: ................................</span>}</td><td>{!isLeader && <span className="plc-sign-line" />}</td></tr>;
+                      })}</tbody>
+                    </table>
+                  </section>
                 );
-              })}</tbody></table>
+              })}</div>
 
-            <div style={{ marginTop: "14mm", textAlign: "left", fontSize: 12 }}>مدير المدرسة: ............................ &nbsp; التوقيع: ................</div>
+            <div className="plc-footer">مدير المدرسة: ............................ &nbsp; التوقيع: ............................</div>
           </div>
         </div>, document.body)}
     </div>
