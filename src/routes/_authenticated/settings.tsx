@@ -32,8 +32,8 @@ function SettingsPage() {
   const [msg, setMsg] = useState("");
 
   useEffect(() => {
-    void supabase.from("school_calendar").select("first_week_start,total_weeks,holidays,second_semester_start").eq("id", 1).maybeSingle().then(({ data }) => {
-      if (data) setCal({ first_week_start: data.first_week_start, total_weeks: data.total_weeks, holidays: (data.holidays as Holiday[]) ?? [], second_semester_start: data.second_semester_start });
+    void supabase.from("school_calendar").select("first_week_start,total_weeks,holidays,second_semester_start,week_overrides").eq("id", 1).maybeSingle().then(({ data }) => {
+      if (data) setCal({ first_week_start: data.first_week_start, total_weeks: data.total_weeks, holidays: (data.holidays as Holiday[]) ?? [], second_semester_start: data.second_semester_start, week_overrides: (data.week_overrides as SchoolCalendar["week_overrides"]) ?? {} });
       setLoading(false);
     });
   }, []);
@@ -43,6 +43,17 @@ function SettingsPage() {
 
   const setHoliday = (start: string, label: string | null) =>
     setCal((c) => ({ ...c, holidays: label === null ? c.holidays.filter((h) => h.start !== start) : [...c.holidays.filter((h) => h.start !== start), { start, label }] }));
+
+  const setOverride = (start: string, patch: { number?: number | null; note?: string }) =>
+    setCal((c) => {
+      const cur = { ...(c.week_overrides?.[start] ?? {}) };
+      if ("number" in patch) { if (patch.number) cur.number = patch.number; else delete cur.number; }
+      if ("note" in patch) { if (patch.note) cur.note = patch.note; else delete cur.note; }
+      const all = { ...(c.week_overrides ?? {}) };
+      if (cur.number || cur.note) all[start] = cur; else delete all[start];
+      return { ...c, week_overrides: all };
+    });
+  const overrideCount = Object.keys(cal.week_overrides ?? {}).length;
 
   const [dFrom, setDFrom] = useState("");
   const [dTo, setDTo] = useState("");
@@ -156,9 +167,16 @@ function SettingsPage() {
             </section>
 
             <section className="ds-card overflow-hidden">
-              <table className="w-full text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4">
+                <div>
+                  <h2 className="font-display text-lg">الأسابيع الدراسية — تعديل يدوي</h2>
+                  <p className="text-[11px] text-muted-foreground">غيّر رقم أي أسبوع (تتابع الأرقام بعده تلقائيًا)، أو اضغط «يبدأ الفصل الثاني»، أو اكتب ملاحظة، أو حوّل الأسبوع إلى إجازة. ثم اضغط «حفظ» في الأعلى.</p>
+                </div>
+                {overrideCount > 0 && <button onClick={() => setCal((c) => ({ ...c, week_overrides: {} }))} className="rounded-lg border border-border px-3 py-1.5 text-xs hover:border-destructive hover:text-destructive">إعادة ضبط الأرقام والملاحظات ({ar(overrideCount)})</button>}
+              </div>
+              <div className="overflow-x-auto"><table className="w-full text-sm">
                 <thead className="bg-muted/60 text-[12px]">
-                  <tr><th className="p-2 text-start">الأسبوع</th><th className="p-2 text-start">الفصل</th><th className="p-2 text-start">من</th><th className="p-2 text-start">إلى</th><th className="p-2 text-start">إجازة</th></tr>
+                  <tr><th className="p-2 text-start">الأسبوع</th><th className="p-2 text-start">الفصل</th><th className="p-2 text-start">من</th><th className="p-2 text-start">إلى</th><th className="p-2 text-start">إجازة</th><th className="p-2 text-start">ملاحظة / تعديل</th></tr>
                 </thead>
                 <tbody>
                   {weeks.map((w) => {
@@ -167,7 +185,13 @@ function SettingsPage() {
                     return (
                       <tr key={w.start} className={`border-t border-border/60 ${current ? "bg-gold/10" : ""} ${w.holiday ? "text-muted-foreground" : ""}`}>
                         <td className="p-2 font-bold">
-                          {w.number ? `الأسبوع ${weekOrdinal(w.number)}` : "إجازة"}
+                          {w.number ? (
+                            <span className="inline-flex items-center gap-1.5">
+                              <input type="number" min={1} max={99} value={w.number} onChange={(ev) => { const v = Number(ev.target.value); setOverride(w.start, { number: v > 0 ? Math.min(99, v) : null }); }} aria-label="رقم الأسبوع" className={`w-14 rounded border bg-background px-1.5 py-0.5 text-center text-xs ${w.manual ? "border-gold" : "border-border"}`} />
+                              <span>{weekOrdinal(w.number)}</span>
+                              {w.manual && <button onClick={() => setOverride(w.start, { number: null })} className="text-[10px] font-normal text-muted-foreground underline">تلقائي</button>}
+                            </span>
+                          ) : "إجازة"}
                           {current && <span className="ms-2 rounded-full bg-gold px-2 py-0.5 text-[10px] text-primary-foreground">الحالي</span>}
                           {w.offDays && !w.fromDays && <span className="ms-2 rounded-full border border-gold/50 px-2 py-0.5 text-[10px] font-normal text-gold">{w.offDays.map((o) => o.label).filter((v, i, a) => a.indexOf(v) === i).join("، ")} · {ar(w.offDays.length)} {w.offDays.length === 1 ? "يوم" : "أيام"}</span>}
                         </td>
@@ -191,11 +215,21 @@ function SettingsPage() {
                             <button onClick={() => setHoliday(w.start, "إجازة")} className="inline-flex items-center gap-1 rounded border border-dashed border-border px-2 py-1 text-xs hover:border-gold hover:text-gold"><Plus className="h-3 w-3" /> إجازة</button>
                           )}
                         </td>
+                        <td className="p-2">
+                          <div className="flex items-center gap-1">
+                            <input value={cal.week_overrides?.[w.start]?.note ?? ""} onChange={(ev) => setOverride(w.start, { note: ev.target.value })} placeholder="ملاحظة" className="w-28 rounded border border-border bg-background px-2 py-1 text-xs" />
+                            {cal.second_semester_start === w.start ? (
+                              <button onClick={() => setCal((c) => ({ ...c, second_semester_start: null }))} className="whitespace-nowrap rounded bg-gold px-2 py-1 text-[10px] text-primary-foreground">إلغاء بداية الثاني</button>
+                            ) : (
+                              <button onClick={() => setCal((c) => ({ ...c, second_semester_start: w.start }))} className="whitespace-nowrap rounded border border-dashed border-border px-2 py-1 text-[10px] hover:border-gold hover:text-gold">يبدأ الفصل الثاني</button>
+                            )}
+                          </div>
+                        </td>
                       </tr>
                     );
                   })}
                 </tbody>
-              </table>
+              </table></div>
             </section>
           </>
         )}
