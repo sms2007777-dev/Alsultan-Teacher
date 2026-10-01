@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { CheckCircle2, Crown, Plus, Printer, RotateCcw, Trash2, Users, Wand2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -187,18 +187,33 @@ export function Plc() {
 
       {printing && createPortal(
         <div className="plc-root fixed inset-0 z-[100] overflow-auto bg-background p-4">
-          <style>{`.plc-sheet{background:#fff;color:#000;max-width:210mm;margin:auto;padding:10mm}.plc-sheet table{width:100%;border-collapse:collapse;font-size:11px}.plc-sheet th,.plc-sheet td{border:1px solid #333;padding:5px;text-align:center;vertical-align:middle}.plc-sheet th{background:#e8eef8}.plc-sheet tr{break-inside:avoid}.plc-sheet thead{display:table-header-group}
+          <style>{`.plc-sheet{background:#fff;color:#000;max-width:210mm;margin:auto;padding:10mm}.plc-sheet table{width:100%;border-collapse:collapse;font-size:11px}.plc-sheet th,.plc-sheet td{border:1px solid #333;padding:5px;text-align:center;vertical-align:middle}.plc-sheet th{background:#e8eef8}.plc-sheet tr{break-inside:avoid}.plc-sheet thead{display:table-header-group}.plc-g td{background:#eef2fa;text-align:right;padding:4px 6px}.plc-lead td{vertical-align:top}.plc-sig{margin-top:3px;font-size:10px}.plc-sp td{border:none!important;height:6mm}.plc-sheet tbody tr:not(.plc-sp):not(.plc-g) td{height:9mm}
 @media print{@page{size:A4 portrait;margin:10mm}body>*:not(.plc-root){display:none!important}.plc-root{position:static!important;padding:0!important;overflow:visible!important}.plc-noprint{display:none!important}.plc-sheet{padding:0;max-width:none}}`}</style>
+
           <div className="plc-noprint mx-auto mb-3 flex max-w-[210mm] gap-2">
             <button onClick={() => window.print()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button>
             <button onClick={() => setPrinting(false)} className="rounded-lg border border-border px-4 py-2 text-sm">إغلاق</button>
           </div>
           <div className="plc-sheet" dir="rtl">
             <PrintHeader title="خطة مجتمعات التعلم المهنية" />
-            <table><thead><tr><th style={{ width: "5%" }}>م</th><th style={{ width: "18%" }}>عنوان المجتمع</th><th style={{ width: "10%" }}>اليوم</th><th style={{ width: "15%" }}>التاريخ</th><th style={{ width: "15%" }}>القائد</th><th>الأعضاء</th><th style={{ width: "9%" }}>الحالة</th></tr></thead>
-              <tbody>{rows.map((r, i) => (
-                <tr key={r.id}><td>{ar(i + 1)}</td><td>{r.title}</td><td>{r.day_name}</td><td>{hijri(r.meeting_date)}</td><td>{name(r.leader_id)}</td><td style={{ textAlign: "right" }}>{r.member_ids.map(name).join("، ")}</td><td>{r.status === "done" ? "منجز" : "مخطط"}</td></tr>
-              ))}</tbody></table>
+            <table><thead><tr><th style={{ width: "6%" }}>م</th><th style={{ width: "54%" }}>اسم المعلم</th><th>التوقيع</th></tr></thead>
+              <tbody>{rows.map((r) => {
+                const members = r.member_ids.filter((id) => id !== r.leader_id);
+                let n = 0;
+                return (
+                  <Fragment key={r.id}>
+                    <tr className="plc-g"><td colSpan={3}><div style={{ fontWeight: 700 }}>{r.title}</div><div style={{ fontSize: 10, fontWeight: 400 }}>{r.day_name}{r.meeting_date ? ` — ${hijri(r.meeting_date)} هـ (${r.meeting_date} م)` : ""}{r.status === "done" ? " — تم الإنجاز ✔" : ""}</div></td></tr>
+                    <tr className="plc-lead"><td>{ar(++n)}</td><td style={{ textAlign: "right" }}><div style={{ fontWeight: 700 }}>القائد: {name(r.leader_id)}</div><div className="plc-sig">التوقيع: ............................</div></td><td></td></tr>
+                    {members.map((id, k) => (
+                      <Fragment key={`${id}-${k}`}>
+                        <tr><td>{ar(++n)}</td><td style={{ textAlign: "right" }}>{name(id)}</td><td>............................</td></tr>
+                        <tr className="plc-sp"><td colSpan={3}></td></tr>
+                      </Fragment>
+                    ))}
+                  </Fragment>
+                );
+              })}</tbody></table>
+
             <div style={{ marginTop: "14mm", textAlign: "left", fontSize: 12 }}>مدير المدرسة: ............................ &nbsp; التوقيع: ................</div>
           </div>
         </div>, document.body)}
