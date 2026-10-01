@@ -77,6 +77,7 @@ function GrowthPage() {
     const ap = new URLSearchParams(window.location.search).get("autoprint");
     if (!ap) { setAutoDone(true); return; }
     const [kind, id] = ap.split(":");
+    if (kind === "pd") { setAutoDone(true); setTab("cpd"); return; }
     let view: PrintView = null;
     if (kind === "plan" && plan.length) view = { kind: "plan" };
     else if (kind === "person") { const r = resps.find((x) => x.id === id); if (r) view = { kind: "person", r }; }

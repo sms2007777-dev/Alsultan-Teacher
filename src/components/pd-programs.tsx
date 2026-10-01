@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { ar } from "@/lib/schedule-utils";
+import { safePrint } from "@/lib/print";
 
 /** التطوير المهني المستمر: سجل برامج لكل معلم + مؤشر ٢٥ ساعة لكل سنة ميلادية. */
 export const ANNUAL_TARGET = 25;
@@ -76,7 +77,18 @@ export function PdPrograms() {
     if (!window.confirm(`حذف برنامج «${p.name}»؟`)) return;
     await supabase.from("pd_programs").delete().eq("id", p.id); load(); loadAll();
   }
-  function doPrint() { setPrinting(true); setTimeout(() => window.print(), 400); }
+  function doPrint() { setPrinting(true); }
+  function runPrint() { safePrint(`pd:${tid}`); }
+  // فتح الطباعة تلقائيًا عند القدوم من المعاينة المضمّنة (?autoprint=pd:<teacherId>)
+  useEffect(() => {
+    const ap = new URLSearchParams(window.location.search).get("autoprint");
+    if (!ap || !ap.startsWith("pd:")) return;
+    const id = ap.slice(3);
+    if (!id) return;
+    setTid(id); setPrinting(true);
+    const t = setTimeout(() => window.print(), 1500);
+    return () => clearTimeout(t);
+  }, []);
   useEffect(() => { const f = () => setPrinting(false); window.addEventListener("afterprint", f); return () => window.removeEventListener("afterprint", f); }, []);
 
   const Status = ({ hours }: { hours: number }) => {
@@ -91,18 +103,18 @@ export function PdPrograms() {
 
   if (printing && teacher) return createPortal(
     <div className="pdp-host pdp-print fixed inset-0 z-[100] overflow-auto bg-white p-6 text-black" dir="rtl">
-      <style>{`@media print{@page{size:A4 portrait;margin:12mm}body>*:not(.pdp-host){display:none!important} .no-print{display:none!important} .pdp-print{position:static!important}} .pdp-print table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed;margin-top:6px}.pdp-print th,.pdp-print td{border:1px solid #333;padding:5px;overflow-wrap:break-word;text-align:center}.pdp-print th{background:#e8eef8}`}</style>
-      <div className="no-print mb-4 flex gap-2"><button onClick={() => setPrinting(false)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={() => window.print()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button></div>
+      <style>{`@media print{@page{size:A4 portrait;margin:12mm}html,body{background:#fff!important}body>*:not(.pdp-host){display:none!important} .no-print{display:none!important} .pdp-print{position:static!important;padding:0!important;overflow:visible!important;inset:auto!important}} .pdp-print{font-family:inherit} .pdp-print table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed;margin-top:6px} .pdp-print thead{display:table-header-group} .pdp-print tr{break-inside:avoid;page-break-inside:avoid} .pdp-print th,.pdp-print td{border:1px solid #333;padding:5px 4px;overflow-wrap:break-word;text-align:center;vertical-align:middle;line-height:1.6}.pdp-print th{background:#e8eef8;font-weight:700}.pdp-print tbody tr:nth-child(even) td{background:#f7f9fc}.pdp-year{break-inside:avoid;page-break-inside:avoid;margin-top:14px}.pdp-sign{break-inside:avoid;page-break-inside:avoid}.pdp-print svg{display:none}</style>
+      <div className="no-print mb-4 flex gap-2"><button onClick={() => setPrinting(false)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={runPrint} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button></div>
       <PrintHeader title="سجل التطوير المهني المستمر" />
       <p className="mt-2 text-sm"><b>اسم المعلم:</b> {teacher.full_name} &nbsp;·&nbsp; <b>إجمالي الساعات:</b> {ar(+total.toFixed(1))} ساعة</p>
       {years.map(([y, e]) => (
-        <div key={y} className="mt-4">
+        <div key={y} className="pdp-year">
           <div className="text-sm font-bold">سنة {ar(y)}م — {ar(+e.hours.toFixed(1))} / {ar(ANNUAL_TARGET)} ساعة — {e.hours >= ANNUAL_TARGET ? "منجز" : `لم ينجز (متبقي ${ar(+(ANNUAL_TARGET - e.hours).toFixed(1))})`}</div>
           <table><thead><tr><th style={{ width: "5%" }}>م</th><th style={{ width: "27%" }}>اسم البرنامج</th><th style={{ width: "18%" }}>الجهة المنفذة</th><th style={{ width: "10%" }}>النوع</th><th style={{ width: "9%" }}>الطريقة</th><th style={{ width: "17%" }}>التاريخ</th><th>المدة</th></tr></thead>
             <tbody>{e.items.map((p, i) => <tr key={p.id}><td>{ar(i + 1)}</td><td style={{ textAlign: "right" }}>{p.name}</td><td>{p.provider || "—"}</td><td>{p.program_type}</td><td>{p.mode}</td><td>{p.date_from ? `${fmt(p.date_from)}${p.date_to ? ` – ${fmt(p.date_to)}` : ""}` : "—"}</td><td>{unitLabel(p)}{p.duration_unit === "days" ? ` (${ar(hoursOf(p))} س)` : ""}</td></tr>)}</tbody></table>
         </div>
       ))}
-      <div className="mt-12 flex justify-between text-sm"><div className="text-center">المعلم<br /><br />التوقيع: ................</div><div className="text-center">مدير المدرسة<br /><br />الاسم: ................ التوقيع: ................</div></div>
+      <div className="pdp-sign mt-12 flex justify-between text-sm"><div className="text-center">المعلم<br /><br />التوقيع: ................</div><div className="text-center">مدير المدرسة<br /><br />الاسم: ................ التوقيع: ................</div></div>
     </div>, document.body
   );
 
