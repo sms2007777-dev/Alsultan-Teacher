@@ -1,6 +1,6 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, BookOpen, CalendarCheck, CheckCheck, ChevronLeft, ChevronRight, ClipboardList, Eye, EyeOff, Loader2, Printer, Search, Star } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarCheck, CheckCheck, ChevronLeft, ChevronRight, ClipboardList, Eye, EyeOff, FileText, Loader2, Printer, Search, Star, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconTeacher } from "@/components/sultan-icons";
 import moeLogo from "@/assets/moe-official-logo.png";
@@ -70,6 +70,28 @@ function TeacherWorkPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [q, setQ] = useState("");
+  const [stmt, setStmt] = useState<null | { kind: "plan" | "curriculum"; weeks: string[]; recs: Record<string, string> }>(null);
+  const [stmtLoading, setStmtLoading] = useState(false);
+
+  async function openStatement(kind: "plan" | "curriculum") {
+    setStmtLoading(true);
+    const recs: Record<string, string> = {};
+    const keys = new Set<string>();
+    for (let from = 0; ; from += 1000) {
+      const { data } = await supabase.from("teacher_work_records").select("teacher_id, period_key, value").eq("item", kind).range(from, from + 999);
+      for (const r of data ?? []) {
+        if (!r.value) continue;
+        recs[`${r.teacher_id}|${r.period_key}`] = r.value;
+        keys.add(r.period_key);
+      }
+      if (!data || data.length < 1000) break;
+    }
+    const weeks = kind === "plan"
+      ? [...keys].filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort()
+      : [`sem1-${cal.first_week_start}`, `sem2-${cal.first_week_start}`];
+    setStmt({ kind, weeks, recs });
+    setStmtLoading(false);
+  }
 
   useEffect(() => {
     void supabase.from("teachers").select("id, full_name, specialization").order("full_name").then(({ data }) => setTeachers(data ?? []));
@@ -132,9 +154,7 @@ function TeacherWorkPage() {
   );
   const navBtn = "grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition hover:border-gold hover:text-gold";
 
-  return (
-    <div className="min-h-screen bg-background" dir="rtl">
-      <style>{`@media print{
+  const printStyle = <style>{`@media print{
         @page{size:A4 landscape;margin:8mm}
         body{color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
         .no-print{display:none!important}
@@ -144,7 +164,103 @@ function TeacherWorkPage() {
         .tw-print th,.tw-print td{border:1px solid #999!important;padding:1.2mm 1mm!important;text-align:center!important;overflow-wrap:anywhere!important}
         .tw-print td button{border:none!important;background:none!important;padding:0!important;min-width:0!important;color:#000!important}
         .tw-print tr{break-inside:avoid}
-      }`}</style>
+      }`}</style>;
+
+  if (stmt) {
+    const isPlan = stmt.kind === "plan";
+    const st = (tid: string, k: string) => stmt.recs[`${tid}|${k}`] ?? "";
+    const SYM: Record<string, { t: string; c: string }> = isPlan
+      ? { sent: { t: "✓", c: "#15803d" }, late: { t: "ت", c: "#b45309" }, not: { t: "✗", c: "#b91c1c" } }
+      : { done: { t: "✓", c: "#15803d" }, not: { t: "✗", c: "#b91c1c" } };
+    const goodKey = isPlan ? "sent" : "done";
+    const head = (k: string, i: number) => {
+      if (!isPlan) return { top: k.startsWith("sem2") ? "الفصل الثاني" : "الفصل الأول", sub: "" };
+      const n = weekInfo(cal, k)?.number;
+      const d = parseISO(k);
+      return { top: ar(n ?? i + 1), sub: `${ar(d.getDate())}/${ar(d.getMonth() + 1)}` };
+    };
+    return (
+      <div className="min-h-screen bg-background" dir="rtl">
+        {printStyle}
+        <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
+          <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5 sm:px-8">
+            <button onClick={() => setStmt(null)} className={navBtn} aria-label="إغلاق البيان"><X className="h-5 w-5" /></button>
+            <div className="text-sm font-medium">معاينة البيان قبل الطباعة</div>
+            <button onClick={() => window.print()} className="ms-auto inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition hover:-translate-y-0.5"><Printer className="h-4 w-4" /> طباعة البيان</button>
+          </div>
+        </header>
+        <main className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8">
+          <section className="tw-print ds-card overflow-x-auto bg-white p-5 text-black">
+            <div className="text-center">
+              <img src={moeLogo} alt="وزارة التعليم" className="mx-auto h-12 w-auto" />
+              <h2 className="mt-1 text-lg font-bold">{isPlan ? "بيان متابعة إرسال الخطة الأسبوعية" : "بيان تسليم توزيع المنهج"}</h2>
+              <p className="mb-3 text-xs">
+                {isPlan ? `الأسابيع المعتمدة: ${ar(stmt.weeks.length)} أسبوعًا` : "الفصلان الدراسيان الأول والثاني"}
+                {" · "}تاريخ الطباعة: {gDate(iso(new Date()))} م — {hDate(iso(new Date()))} هـ
+              </p>
+            </div>
+            {isPlan && stmt.weeks.length === 0 ? (
+              <p className="p-8 text-center text-sm text-muted-foreground">لا توجد أسابيع معتمدة بعد. أشّر على الخطة لأسبوع واحد على الأقل ثم أعد المحاولة.</p>
+            ) : (
+              <table className="w-full text-sm" style={{ minWidth: isPlan ? Math.max(640, 220 + stmt.weeks.length * 34) : 480, tableLayout: "fixed" }}>
+                <thead>
+                  <tr className="bg-muted/50">
+                    <th style={{ width: 30 }} className="p-2">م</th>
+                    <th style={{ width: isPlan ? 150 : 220 }} className="p-2 text-start">المعلم</th>
+                    {stmt.weeks.map((k, i) => { const h = head(k, i); return <th key={k} className="p-1 text-[11px]">{isPlan && <span className="block text-[9px] font-normal">أ</span>}{h.top}{h.sub && <span className="block text-[9px] font-normal">{h.sub}</span>}</th>; })}
+                    {isPlan ? (
+                      <>
+                        <th style={{ width: 44 }} className="p-1 text-[11px]">أُرسلت</th>
+                        <th style={{ width: 44 }} className="p-1 text-[11px]">متأخرة</th>
+                        <th style={{ width: 44 }} className="p-1 text-[11px]">لم تُرسل</th>
+                        <th style={{ width: 48 }} className="p-1 text-[11px]">النسبة</th>
+                      </>
+                    ) : <th style={{ width: 90 }} className="p-1 text-[11px]">الحالة</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {teachers.map((t, idx) => {
+                    const cnt = (val: string) => stmt.weeks.filter((k) => st(t.id, k) === val).length;
+                    const pct = stmt.weeks.length ? Math.round((cnt(goodKey) / stmt.weeks.length) * 100) : 0;
+                    return (
+                      <tr key={t.id} className="border-t border-border">
+                        <td className="p-1.5 text-center">{ar(idx + 1)}</td>
+                        <td className="p-1.5 text-start font-medium">{t.full_name}</td>
+                        {stmt.weeks.map((k) => { const x = SYM[st(t.id, k)]; return <td key={k} className="p-1 text-center font-bold" style={{ color: x?.c }}>{x?.t ?? "—"}</td>; })}
+                        {isPlan ? (
+                          <>
+                            <td className="p-1 text-center">{ar(cnt("sent"))}</td>
+                            <td className="p-1 text-center">{ar(cnt("late"))}</td>
+                            <td className="p-1 text-center">{ar(cnt("not"))}</td>
+                            <td className="p-1 text-center font-bold">{ar(pct)}٪</td>
+                          </>
+                        ) : (
+                          <td className="p-1 text-center font-bold" style={{ color: cnt("done") === stmt.weeks.length ? "#15803d" : cnt("not") ? "#b91c1c" : undefined }}>
+                            {cnt("done") === stmt.weeks.length ? "سلّم الفصلين" : cnt("done") ? "سلّم فصلًا واحدًا" : cnt("not") ? "لم يُسلّم" : "لم يُرصد"}
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+            <p className="mt-3 text-[11px]">
+              {isPlan ? "المفتاح: ✓ أُرسلت · ت متأخرة · ✗ لم تُرسل · — لم يُرصد. الأرقام أعلى الجدول هي أرقام الأسابيع الدراسية وتحتها تاريخ بداية الأسبوع." : "المفتاح: ✓ سُلِّم · ✗ لم يُسلَّم · — لم يُرصد."}
+            </p>
+            <div className="mt-8 flex justify-between px-4 text-xs">
+              <span>وكيل الشؤون التعليمية: ....................</span>
+              <span>مدير المدرسة: ....................</span>
+            </div>
+          </section>
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background" dir="rtl">
+      {printStyle}
 
       <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5 sm:px-8">
@@ -197,6 +313,7 @@ function TeacherWorkPage() {
             <>
               <button onClick={() => save(teachers.map((t) => ({ teacher_id: t.id, item: "plan", value: "sent" })))} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:-translate-y-0.5 transition"><CheckCheck className="h-4 w-4" /> تأشير الكل: أُرسلت</button>
               <span className="text-xs text-muted-foreground">ثم اضغط على من لم يُرسل لتغيير حالته</span>
+              <button onClick={() => openStatement("plan")} disabled={stmtLoading} className="inline-flex items-center gap-2 rounded-lg border border-gold/60 bg-gold/10 px-4 py-2.5 text-sm font-medium text-gold transition hover:-translate-y-0.5 disabled:opacity-60">{stmtLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />} طباعة بيان الخطة (كل الأسابيع المعتمدة)</button>
               <span className="ms-auto flex gap-2 text-xs">
                 {Object.entries(PLAN).map(([k, p]) => <span key={k} className={`rounded-full border px-3 py-1 ${p.cls}`}>{p.label}: {ar(stat("plan", k))}</span>)}
               </span>
@@ -206,6 +323,7 @@ function TeacherWorkPage() {
             <>
               <button onClick={() => save(teachers.map((t) => ({ teacher_id: t.id, item: "curriculum", value: "done" })))} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:-translate-y-0.5 transition"><CheckCheck className="h-4 w-4" /> تأشير الكل: سُلِّم</button>
               <span className="text-xs text-muted-foreground">ثم اضغط على من لم يُسلّم</span>
+              <button onClick={() => openStatement("curriculum")} disabled={stmtLoading} className="inline-flex items-center gap-2 rounded-lg border border-gold/60 bg-gold/10 px-4 py-2.5 text-sm font-medium text-gold transition hover:-translate-y-0.5 disabled:opacity-60">{stmtLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />} طباعة بيان تسليم توزيع المنهج</button>
               <span className="ms-auto flex gap-2 text-xs">
                 {Object.entries(CURR).map(([k, p]) => <span key={k} className={`rounded-full border px-3 py-1 ${p.cls}`}>{p.label}: {ar(stat("curriculum", k))}</span>)}
               </span>
