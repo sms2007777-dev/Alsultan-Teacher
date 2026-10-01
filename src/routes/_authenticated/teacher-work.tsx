@@ -1,6 +1,6 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, BookOpen, CalendarCheck, CheckCheck, ChevronLeft, ChevronRight, ClipboardList, Eye, EyeOff, FileText, Loader2, Printer, Search, Star, X } from "lucide-react";
+import { ArrowRight, BarChart3, BookOpen, CalendarCheck, CheckCheck, ChevronLeft, ChevronRight, ClipboardList, Eye, EyeOff, FileText, Loader2, Printer, Search, Star, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconTeacher } from "@/components/sultan-icons";
 import moeLogo from "@/assets/moe-official-logo.png";
@@ -72,6 +72,7 @@ function TeacherWorkPage() {
   const [q, setQ] = useState("");
   const [stmt, setStmt] = useState<null | { kind: "plan" | "curriculum"; weeks: string[]; recs: Record<string, string> }>(null);
   const [stmtLoading, setStmtLoading] = useState(false);
+  const [ana, setAna] = useState(false);
 
   async function openStatement(kind: "plan" | "curriculum") {
     setStmtLoading(true);
@@ -177,6 +178,89 @@ function TeacherWorkPage() {
         .tw-print .text-muted-foreground{color:#000!important}
         .tw-print thead tr{background:#e8e8e8!important}
       }`}</style>;
+
+  if (ana) {
+    const rows = teachers.map((t) => {
+      const got = activeRubric.map((i) => v(t.id, i.key)).filter((x) => RUBRIC.some((r) => r.v === x));
+      const c = (k: string) => got.filter((x) => x === k).length;
+      const n = got.length;
+      const pct = (x: number) => (n ? Math.round((x / n) * 100) : 0);
+      return { t, n, ex: c("excellent"), vg: c("vgood"), gd: c("good"), no: c("none"), exP: pct(c("excellent")), gdP: pct(c("vgood") + c("good")), score: rubricScore(t.id) };
+    });
+    const tot = rows.reduce((a, r) => ({ n: a.n + r.n, ex: a.ex + r.ex, vg: a.vg + r.vg, gd: a.gd + r.gd, no: a.no + r.no }), { n: 0, ex: 0, vg: 0, gd: 0, no: 0 });
+    const tp = (x: number) => (tot.n ? Math.round((x / tot.n) * 100) : 0);
+    return (
+      <div className="min-h-screen bg-background" dir="rtl">
+        {printStyle}
+        <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
+          <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5 sm:px-8">
+            <button onClick={() => setAna(false)} className={navBtn} aria-label="إغلاق التحليل"><X className="h-5 w-5" /></button>
+            <button onClick={() => setWeek(addDays(week, -7))} className={navBtn} aria-label="الأسبوع السابق"><ChevronRight className="h-5 w-5" /></button>
+            <div className="text-sm font-medium">{weekTitle}</div>
+            <button onClick={() => setWeek(addDays(week, 7))} className={navBtn} aria-label="الأسبوع التالي"><ChevronLeft className="h-5 w-5" /></button>
+            <button onClick={() => window.print()} className="ms-auto inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition hover:-translate-y-0.5"><Printer className="h-4 w-4" /> طباعة التقرير</button>
+          </div>
+        </header>
+        <main className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8">
+          <div className="no-print mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[["عدد التقييمات", ar(tot.n)], ["نسبة الممتاز", `${ar(tp(tot.ex))}٪`], ["نسبة الجيد (جيد جدًا + جيد)", `${ar(tp(tot.vg + tot.gd))}٪`], ["لا يوجد متابعة", `${ar(tp(tot.no))}٪`]].map(([l, x]) => (
+              <div key={l} className="ds-card p-4 text-center"><div className="text-xs text-muted-foreground">{l}</div><div className="mt-1 font-display text-2xl text-primary">{x}</div></div>
+            ))}
+          </div>
+          <section className="tw-print ds-card overflow-x-auto bg-white p-5 text-black">
+            <div className="text-center">
+              <img src={moeLogo} alt="وزارة التعليم" className="mx-auto h-12 w-auto" />
+              <h2 className="mt-1 text-lg font-bold">تقرير تحليل ممارسات التعليم الأسبوعي</h2>
+              <p className="mb-3 text-xs">{weekTitle} · {gDate(week)} – {gDate(addDays(week, 4))} · البنود: {activeRubric.map((i) => i.label).join("، ")}</p>
+            </div>
+            {loading ? <div className="grid place-items-center p-8"><Loader2 className="h-6 w-6 animate-spin" /></div> : (
+              <table className="w-full text-sm" style={{ minWidth: 760, tableLayout: "fixed" }}>
+                <thead>
+                  <tr className="bg-muted/50">
+                    <th style={{ width: 30 }} className="p-2">م</th>
+                    <th style={{ width: 170 }} className="p-2 text-start">المعلم</th>
+                    {["عدد التقييمات", "ممتاز", "جيد جدًا", "جيد", "لا يوجد", "نسبة الممتاز", "نسبة الجيد", "الأداء العام"].map((h) => <th key={h} className="p-1 text-[11px]">{h}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r, idx) => (
+                    <tr key={r.t.id} className="border-t border-border">
+                      <td className="p-1.5 text-center">{ar(idx + 1)}</td>
+                      <td className="p-1.5 text-start font-medium">{r.t.full_name}</td>
+                      <td className="p-1 text-center">{ar(r.n)}</td>
+                      <td className="p-1 text-center">{ar(r.ex)}</td>
+                      <td className="p-1 text-center">{ar(r.vg)}</td>
+                      <td className="p-1 text-center">{ar(r.gd)}</td>
+                      <td className="p-1 text-center">{ar(r.no)}</td>
+                      <td className="p-1 text-center font-bold" style={{ color: "#15803d" }}>{r.n ? `${ar(r.exP)}٪` : "—"}</td>
+                      <td className="p-1 text-center font-bold" style={{ color: "#1d4ed8" }}>{r.n ? `${ar(r.gdP)}٪` : "—"}</td>
+                      <td className="p-1 text-center font-bold">{r.score == null ? "—" : `${ar(r.score)}٪${r.score >= 85 ? " ★" : ""}`}</td>
+                    </tr>
+                  ))}
+                  <tr className="border-t-2 border-border bg-muted/40 font-bold">
+                    <td className="p-1.5" colSpan={2}>الإجمالي</td>
+                    <td className="p-1 text-center">{ar(tot.n)}</td>
+                    <td className="p-1 text-center">{ar(tot.ex)}</td>
+                    <td className="p-1 text-center">{ar(tot.vg)}</td>
+                    <td className="p-1 text-center">{ar(tot.gd)}</td>
+                    <td className="p-1 text-center">{ar(tot.no)}</td>
+                    <td className="p-1 text-center">{ar(tp(tot.ex))}٪</td>
+                    <td className="p-1 text-center">{ar(tp(tot.vg + tot.gd))}٪</td>
+                    <td className="p-1 text-center">—</td>
+                  </tr>
+                </tbody>
+              </table>
+            )}
+            <p className="mt-3 text-[11px]">نسبة الممتاز = تقديرات «ممتاز» ÷ عدد التقييمات · نسبة الجيد = «جيد جدًا» + «جيد» ÷ عدد التقييمات · ★ أداء عام ٨٥٪ فأكثر.</p>
+            <div className="tw-sign mt-8 flex justify-between px-4 text-xs">
+              <span>وكيل الشؤون التعليمية: ....................</span>
+              <span>مدير المدرسة: ....................</span>
+            </div>
+          </section>
+        </main>
+      </div>
+    );
+  }
 
   if (stmt) {
     const isPlan = stmt.kind === "plan";
@@ -355,6 +439,7 @@ function TeacherWorkPage() {
                     </button>
                   );
                 })}
+                <button onClick={() => setAna(true)} className="ms-auto inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition hover:-translate-y-0.5"><BarChart3 className="h-4 w-4" /> تحليل ممارسات التعليم (تقرير أسبوعي)</button>
               </div>
             </div>
           )}
