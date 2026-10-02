@@ -28,6 +28,7 @@ import { Route as AuthenticatedTeacherWorkRouteImport } from './routes/_authenti
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
 import { Route as AuthenticatedVisitsRouteImport } from './routes/_authenticated/visits'
 import { Route as SurveyTokenRouteImport } from './routes/survey.$token'
+import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AuthenticatedDisciplineAccountabilityRouteImport } from './routes/_authenticated/discipline_.accountability'
 import { Route as AuthenticatedDisciplineAssemblyRouteImport } from './routes/_authenticated/discipline_.assembly'
 import { Route as AuthenticatedDisciplineAttendanceRouteImport } from './routes/_authenticated/discipline_.attendance'
@@ -141,6 +142,11 @@ const SurveyTokenRoute = SurveyTokenRouteImport.update({
   path: '/survey/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
+  id: '/.lovable/oauth/consent',
+  path: '/.lovable/oauth/consent',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedDisciplineAccountabilityRoute =
   AuthenticatedDisciplineAccountabilityRouteImport.update({
     id: '/discipline_/accountability',
@@ -238,6 +244,7 @@ export interface FileRoutesByFullPath {
   '/users': typeof AuthenticatedUsersRoute
   '/visits': typeof AuthenticatedVisitsRoute
   '/survey/$token': typeof SurveyTokenRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/discipline/accountability': typeof AuthenticatedDisciplineAccountabilityRoute
   '/discipline/assembly': typeof AuthenticatedDisciplineAssemblyRoute
   '/discipline/attendance': typeof AuthenticatedDisciplineAttendanceRoute
@@ -271,6 +278,7 @@ export interface FileRoutesByTo {
   '/users': typeof AuthenticatedUsersRoute
   '/visits': typeof AuthenticatedVisitsRoute
   '/survey/$token': typeof SurveyTokenRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/discipline/accountability': typeof AuthenticatedDisciplineAccountabilityRoute
   '/discipline/assembly': typeof AuthenticatedDisciplineAssemblyRoute
   '/discipline/attendance': typeof AuthenticatedDisciplineAttendanceRoute
@@ -306,6 +314,7 @@ export interface FileRoutesById {
   '/_authenticated/users': typeof AuthenticatedUsersRoute
   '/_authenticated/visits': typeof AuthenticatedVisitsRoute
   '/survey/$token': typeof SurveyTokenRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/discipline_/accountability': typeof AuthenticatedDisciplineAccountabilityRoute
   '/_authenticated/discipline_/assembly': typeof AuthenticatedDisciplineAssemblyRoute
   '/_authenticated/discipline_/attendance': typeof AuthenticatedDisciplineAttendanceRoute
@@ -341,6 +350,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/visits'
     | '/survey/$token'
+    | '/.lovable/oauth/consent'
     | '/discipline/accountability'
     | '/discipline/assembly'
     | '/discipline/attendance'
@@ -374,6 +384,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/visits'
     | '/survey/$token'
+    | '/.lovable/oauth/consent'
     | '/discipline/accountability'
     | '/discipline/assembly'
     | '/discipline/attendance'
@@ -408,6 +419,7 @@ export interface FileRouteTypes {
     | '/_authenticated/users'
     | '/_authenticated/visits'
     | '/survey/$token'
+    | '/.lovable/oauth/consent'
     | '/_authenticated/discipline_/accountability'
     | '/_authenticated/discipline_/assembly'
     | '/_authenticated/discipline_/attendance'
@@ -430,6 +442,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SurveyTokenRoute: typeof SurveyTokenRoute
+  DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -565,6 +578,13 @@ declare module '@tanstack/react-router' {
       path: '/survey/$token'
       fullPath: '/survey/$token'
       preLoaderRoute: typeof SurveyTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.lovable/oauth/consent': {
+      id: '/.lovable/oauth/consent'
+      path: '/.lovable/oauth/consent'
+      fullPath: '/.lovable/oauth/consent'
+      preLoaderRoute: typeof DotlovableOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/discipline_/accountability': {
@@ -733,6 +753,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SurveyTokenRoute: SurveyTokenRoute,
+  DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
