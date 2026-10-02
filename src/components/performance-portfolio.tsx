@@ -155,30 +155,49 @@ export function PerformancePortfolio({ uid, name, role, cat, hidden }: { uid: st
     return pdf;
   };
   const printPortfolio = async () => {
-    // افتح النافذة فورًا ضمن ضغطة المستخدم حتى لا يحجبها المتصفح، ثم ضع فيها ملف الطباعة الجاهز
-    const printWindow = window.open("", "_blank");
-    printWindow?.document.write('<body dir="rtl" style="font-family:Tahoma,sans-serif;display:grid;place-items:center;height:90vh;color:#173c78">جارٍ تجهيز ملف الإنجاز للطباعة…</body>');
+    let embedded = false;
+    try { embedded = window.self !== window.top; } catch { embedded = true; }
+    // داخل نافذة المعاينة المضمّنة يحجب المتصفح الطباعة؛ نفتح الصفحة نفسها في تبويب مستقل فتطبع هناك تلقائيًا
+    if (embedded) {
+      const url = new URL(window.location.href);
+      url.searchParams.set("autoprint", "portfolio");
+      url.searchParams.set("portfolioCat", cat);
+      url.searchParams.set("portfolioUid", uid);
+      url.searchParams.set("portfolioName", name);
+      url.searchParams.set("portfolioRole", role);
+      if (window.open(url.toString(), "_blank")) { toast.success("فُتحت نسخة الطباعة في تبويب مستقل"); return; }
+    }
     setBusy("pdf"); const tid = toast.loading("جارٍ تجهيز الطباعة…");
     try {
       if (!preview) { setPreview(true); await waitFrames(); }
       await waitFrames();
       const pdf = await renderPdf();
+      const mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+      if (mobile) {
+        // على الجوال يُعرض الملف مباشرة، ومنه: مشاركة ← طباعة
+        toast.success("اضغط زر المشاركة ثم «طباعة»", { id: tid });
+        window.location.href = String(pdf.output("bloburl"));
+        return;
+      }
       pdf.autoPrint();
       const url = String(pdf.output("bloburl"));
-      if (printWindow && !printWindow.closed) {
-        printWindow.location.href = url;
-      } else {
-        const frame = document.createElement("iframe");
-        frame.style.cssText = "position:fixed;width:0;height:0;border:0;left:-9999px";
-        frame.src = url; document.body.appendChild(frame);
-        frame.onload = () => { try { frame.contentWindow?.focus(); frame.contentWindow?.print(); } catch { window.location.href = url; } };
-      }
+      const frame = document.createElement("iframe");
+      frame.style.cssText = "position:fixed;width:0;height:0;border:0;left:-9999px";
+      frame.src = url; document.body.appendChild(frame);
+      frame.onload = () => { try { frame.contentWindow?.focus(); frame.contentWindow?.print(); } catch { window.location.href = url; } };
       toast.success("ملف الطباعة جاهز — كل صفحة على ورقة A4 واحدة", { id: tid });
-    } catch {
-      printWindow?.close();
+    } catch (error) {
+      console.error("portfolio print failed", error);
       toast.error("تعذّر تجهيز الطباعة", { id: tid });
     } finally { setBusy(null); }
   };
+  const autoPrinted = useRef(false);
+  useEffect(() => {
+    if (busy || autoPrinted.current || new URLSearchParams(window.location.search).get("autoprint") !== "portfolio") return;
+    autoPrinted.current = true;
+    const url = new URL(window.location.href); url.searchParams.delete("autoprint"); window.history.replaceState(null, "", url.toString());
+    window.setTimeout(() => void printPortfolio(), 600);
+  }, [busy]);
   const exportPdf = async () => {
     if (!rootRef.current) return; setBusy("pdf"); const tid = toast.loading("جارٍ إعداد ملف PDF…");
     try {
