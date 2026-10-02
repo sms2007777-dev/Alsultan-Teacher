@@ -49,7 +49,7 @@ function AccountabilityPage() {
     ]);
     const ps: Person[] = [
       ...(t.data ?? []).map((x) => ({ id: x.id, name: x.full_name, nid: x.national_id, position: "معلم", specialty: x.specialization ?? "", staff: false })),
-      ...(s.data ?? []).map((x) => ({ id: x.id, name: x.full_name, nid: x.national_id, position: x.position || "إداري", specialty: "", staff: true })),
+      ...(s.data ?? []).map((x) => ({ id: x.id, name: x.full_name, nid: x.national_id, position: "إداري", specialty: x.position ?? "", staff: true })),
     ].sort((a, b) => a.name.localeCompare(b.name, "ar"));
     setPeople(ps);
     setTpls(Object.fromEntries((tp.data ?? []).map((x) => [x.kind, { ...x, kind: x.kind as Kind, fields: (x.fields as Field[]) ?? [] }])));
@@ -156,7 +156,12 @@ function AccountabilityPage() {
                 </select>
               </label>
               <label className="text-sm font-medium">السجل المدني<input className={inp + " mt-1"} value={form.national_id} onChange={(e) => setForm({ ...form, national_id: e.target.value })} inputMode="numeric" maxLength={15} /></label>
-              <label className="text-sm font-medium">العمل الحالي<input className={inp + " mt-1"} value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} maxLength={80} /></label>
+              <label className="text-sm font-medium">العمل الحالي<select className={inp + " mt-1"} value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })}>
+                <option value="">اختر…</option>
+                <option value="معلم">معلم</option>
+                <option value="إداري">إداري</option>
+                {form.position && !["معلم", "إداري"].includes(form.position) && <option value={form.position}>{form.position}</option>}
+              </select></label>
               <label className="text-sm font-medium">التخصص<input className={inp + " mt-1"} value={form.values["specialty"] ?? ""} onChange={(e) => setForm({ ...form, values: { ...form.values, specialty: e.target.value } })} maxLength={80} /></label>
             </div>
 
