@@ -2148,6 +2148,8 @@ export type Database = {
         }
         Returns: boolean
       }
+      my_committee_codes: { Args: never; Returns: string[] }
+      my_person_names: { Args: never; Returns: string[] }
       permission_directory: { Args: never; Returns: Json }
     }
     Enums: {

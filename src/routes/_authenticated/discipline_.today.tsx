@@ -7,7 +7,7 @@ import { classLabel } from "@/lib/schedule-utils";
 
 export const Route = createFileRoute("/_authenticated/discipline_/today")({
   beforeLoad: ({ context }) => {
-    if (!context.isAdmin && !context.isTeacher) throw redirect({ to: "/dashboard" });
+    if (!context.isAdmin && !context.isTeacher && !context.isStaff) throw redirect({ to: "/dashboard" });
   },
   head: () => ({
     meta: [
@@ -48,6 +48,7 @@ const waLink = (phone: string, text: string) => {
 };
 
 function TodayPage() {
+  const { isAdmin } = Route.useRouteContext();
   const [date, setDate] = useState(() => new Date());
   const [duty, setDuty] = useState<string | null>(null);
   const [sups, setSups] = useState<Sup[]>([]);
@@ -62,7 +63,7 @@ function TodayPage() {
     setLoading(true);
     (async () => {
       const dateKey = iso(date);
-      const [d, s, subs, teachers, staff, teacherAssembly, staffAssembly] = await Promise.all([
+      const [d, s, subs, teachers, staff, teacherAssembly, staffAssembly, me] = await Promise.all([
         supabase.from("duty_roster").select("person_name").eq("duty_date", dateKey).maybeSingle(),
         dayIdx >= 0 ? supabase.from("recess_supervision").select("person_name,location").eq("day", dayIdx).order("created_at") : Promise.resolve({ data: [] as Sup[] }),
         supabase.from("substitutions").select("id,period,subject,grade,section,absent_teacher_id,substitute_teacher_id,substitute_staff_id").eq("sub_date", dateKey).order("period"),
@@ -70,10 +71,14 @@ function TodayPage() {
         supabase.from("staff").select("id,full_name,phone").eq("is_active", true),
         supabase.from("morning_assembly").select("teacher_id").eq("assembly_date", dateKey).eq("absent", true),
         supabase.from("staff_assembly").select("teacher_id").eq("assembly_date", dateKey).eq("absent", true),
+        isAdmin ? Promise.resolve({ data: null }) : supabase.rpc("my_person_names"),
       ]);
       if (off) return;
-      setDuty((d.data as any)?.person_name ?? null);
-      setSups(((s as any).data ?? []) as Sup[]);
+      const mine = new Set(((me.data as string[] | null) ?? []).map((n) => n.trim()));
+      const own = (n: string | null | undefined) => isAdmin || (!!n && mine.has(n.trim()));
+      const dutyName = (d.data as any)?.person_name ?? null;
+      setDuty(own(dutyName) ? dutyName : null);
+      setSups((((s as any).data ?? []) as Sup[]).filter((x) => own(x.person_name)));
       const teacherMap = new Map((teachers.data ?? []).map((person) => [person.id, person as Person]));
       const staffMap = new Map((staff.data ?? []).map((person) => [person.id, person as Person]));
       setWaiting(((subs.data ?? []) as Substitution[]).filter((row) => row.substitute_teacher_id || row.substitute_staff_id).map((row) => {
@@ -87,7 +92,7 @@ function TodayPage() {
       setLoading(false);
     })();
     return () => { off = true; };
-  }, [date, dayIdx]);
+  }, [date, dayIdx, isAdmin]);
 
   const message = useMemo(() => {
     const lines = [
@@ -132,7 +137,7 @@ function TodayPage() {
       <style>{`.today-print{display:none}@media print{@page{size:A4 portrait;margin:12mm}html,body{height:auto!important;background:#fff!important}.today-screen{display:none!important}.today-print{display:block!important;color:#000;background:#fff;font-size:10pt}.today-print-header{text-align:center;border-bottom:1.5px solid #222;padding-bottom:3mm;margin-bottom:5mm}.today-print-header img{width:30mm;height:19mm;object-fit:contain}.today-print table{width:100%;table-layout:fixed;border-collapse:collapse}.today-print th,.today-print td{border:1px solid #444;padding:2.3mm 2mm;text-align:right;vertical-align:middle;overflow-wrap:anywhere}.today-print th{background:#e8eef5!important;text-align:center}.today-print th:nth-child(1){width:10%}.today-print th:nth-child(2){width:22%}.today-print th:nth-child(3){width:18%}.today-print th:nth-child(4){width:16%}.today-print th:nth-child(5){width:20%}.today-print th:nth-child(6){width:14%}.today-print tr{break-inside:avoid}.today-print-sign{height:12mm}}`}</style>
       <main className="today-screen mx-auto max-w-3xl px-4 py-8">
         <div className="mb-6 flex items-center gap-3">
-          <Link to="/discipline" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold hover:text-gold" aria-label="رجوع"><ArrowRight className="h-5 w-5" /></Link>
+          <Link to={isAdmin ? "/discipline" : "/dashboard"} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold hover:text-gold" aria-label="رجوع"><ArrowRight className="h-5 w-5" /></Link>
           <h1 className="font-display text-2xl">أعمالي اليوم</h1>
         </div>
 
@@ -147,11 +152,11 @@ function TodayPage() {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <section className="ds-card flex-col items-start gap-3 p-5">
-            <div className="flex items-center gap-2 text-primary"><Moon className="h-5 w-5" /><h2 className="font-display">مناوب اليوم</h2></div>
-            <p className="text-lg font-semibold">{loading ? "…" : duty ?? "لا يوجد مناوب"}</p>
+            <div className="flex items-center gap-2 text-primary"><Moon className="h-5 w-5" /><h2 className="font-display">{isAdmin ? "مناوب اليوم" : "مناوبتي اليوم"}</h2></div>
+            <p className="text-lg font-semibold">{loading ? "…" : duty ?? (isAdmin ? "لا يوجد مناوب" : "ليس لديك مناوبة اليوم")}</p>
           </section>
           <section className="ds-card flex-col items-start gap-3 p-5">
-            <div className="flex items-center gap-2 text-primary"><ShieldCheck className="h-5 w-5" /><h2 className="font-display">مشرفو الفسحة</h2></div>
+            <div className="flex items-center gap-2 text-primary"><ShieldCheck className="h-5 w-5" /><h2 className="font-display">{isAdmin ? "مشرفو الفسحة" : "إشرافي على الفسحة"}</h2></div>
             {loading ? <p>…</p> : sups.length ? (
               <ul className="w-full space-y-2">
                 {sups.map((s, i) => (
@@ -161,28 +166,28 @@ function TodayPage() {
                   </li>
                 ))}
               </ul>
-            ) : <p className="text-sm text-muted-foreground">{dayIdx < 0 ? "عطلة نهاية الأسبوع" : "لا يوجد مشرفون"}</p>}
+            ) : <p className="text-sm text-muted-foreground">{dayIdx < 0 ? "عطلة نهاية الأسبوع" : isAdmin ? "لا يوجد مشرفون" : "ليس لديك إشراف اليوم"}</p>}
           </section>
         </div>
 
         <section className="ds-card mt-5 flex-col items-stretch gap-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-primary"><CalendarClock className="h-5 w-5" /><h2 className="font-display">انتظار اليوم</h2><span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold">{ar(waiting.length)}</span></div>
-            <button onClick={() => window.print()} disabled={!waiting.length} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold text-primary hover:border-gold disabled:opacity-40"><Printer className="h-4 w-4" />طباعة للتوقيع</button>
+            <div className="flex items-center gap-2 text-primary"><CalendarClock className="h-5 w-5" /><h2 className="font-display">{isAdmin ? "انتظار اليوم" : "حصص انتظاري"}</h2><span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold">{ar(waiting.length)}</span></div>
+            {isAdmin && <button onClick={() => window.print()} disabled={!waiting.length} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold text-primary hover:border-gold disabled:opacity-40"><Printer className="h-4 w-4" />طباعة للتوقيع</button>}
           </div>
           {loading ? <p>…</p> : waiting.length ? (
             <div className="space-y-2">
               {waiting.map((row) => (
                 <div key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-3 py-3 text-sm">
                   <div className="min-w-0"><p className="font-bold">{row.substituteName}</p><p className="mt-1 text-xs text-muted-foreground">الحصة {ar(row.period)} · {classLabel(row.grade, row.section)} · {row.subject}</p></div>
-                  {row.phone ? <a href={waLink(row.phone, individualMessage(row))} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground"><MessageCircle className="h-4 w-4" />إرسال</a> : <span className="text-xs text-destructive">لا يوجد رقم جوال</span>}
+                  {!isAdmin ? null : row.phone ? <a href={waLink(row.phone, individualMessage(row))} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground"><MessageCircle className="h-4 w-4" />إرسال</a> : <span className="text-xs text-destructive">لا يوجد رقم جوال</span>}
                 </div>
               ))}
             </div>
           ) : <p className="text-sm text-muted-foreground">لا توجد حصص انتظار محفوظة لهذا اليوم.</p>}
         </section>
 
-        <section className="ds-card mt-5 flex-col items-stretch gap-4 p-5">
+        {isAdmin && <><section className="ds-card mt-5 flex-col items-stretch gap-4 p-5">
           <div className="flex items-center gap-2 text-primary"><UserX className="h-5 w-5" /><h2 className="font-display">لم يحضروا الطابور الصباحي</h2><span className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-bold text-destructive">{ar(assemblyAbsences.length)}</span></div>
           {loading ? <p>…</p> : assemblyAbsences.length ? (
             <div className="space-y-2">
@@ -202,7 +207,7 @@ function TodayPage() {
           <button onClick={send} disabled={loading} className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50">
             <Send className="h-4 w-4" />توليد وإرسال عبر واتساب
           </button>
-        </section>
+        </section></>}
       </main>
       <section className="today-print" aria-hidden="true">
         <div className="today-print-header"><img src={moeLogo} alt="وزارة التعليم" /><h1>جدول انتظار اليوم</h1><p>{WD[wd]} · {hFmt.format(date)} · {iso(date)}</p></div>
