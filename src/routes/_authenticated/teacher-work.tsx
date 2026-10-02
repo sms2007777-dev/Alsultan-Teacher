@@ -1,6 +1,7 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, BarChart3, BookOpen, CalendarCheck, CheckCheck, ChevronLeft, ChevronRight, ClipboardList, Eye, EyeOff, FileText, Loader2, Printer, Search, Star, X } from "lucide-react";
+import { MyTeacherWork } from "@/components/self-views";
 import { supabase } from "@/integrations/supabase/client";
 import { IconTeacher } from "@/components/sultan-icons";
 import moeLogo from "@/assets/moe-official-logo.png";
@@ -9,7 +10,7 @@ import { DEFAULT_CALENDAR, semesterOf, weekInfo, weekOrdinal, type Holiday, type
 
 export const Route = createFileRoute("/_authenticated/teacher-work")({
   beforeLoad: ({ context }) => {
-    if (!context.isAdmin) throw redirect({ to: "/dashboard" });
+    if (!context.isAdmin && !context.isTeacher) throw redirect({ to: "/dashboard" });
   },
   head: () => ({
     meta: [
@@ -21,7 +22,7 @@ export const Route = createFileRoute("/_authenticated/teacher-work")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: TeacherWorkPage,
+  component: () => (Route.useRouteContext().isAdmin ? <TeacherWorkPage /> : <MyTeacherWork />),
 });
 
 type Teacher = { id: string; full_name: string; specialization: string };

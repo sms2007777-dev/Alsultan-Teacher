@@ -2150,7 +2150,15 @@ export type Database = {
       }
       my_committee_codes: { Args: never; Returns: string[] }
       my_person_names: { Args: never; Returns: string[] }
+      my_teacher_id: { Args: never; Returns: string }
       permission_directory: { Args: never; Returns: Json }
+      substitution_fairness: {
+        Args: { _from: string; _to: string }
+        Returns: {
+          cnt: number
+          name: string
+        }[]
+      }
     }
     Enums: {
       app_role: "admin" | "user" | "teacher" | "staff"

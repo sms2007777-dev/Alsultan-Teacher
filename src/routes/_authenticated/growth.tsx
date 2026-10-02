@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { GraduationCap, Network, ArrowRight, ClipboardList, Copy, FileText, Loader2, Lock, Plus, Printer, Save, Sparkles, Trash2, Unlock, Users, Wand2, X } from "lucide-react";
 import { toast } from "sonner";
+import { MyGrowth } from "@/components/self-views";
 import { supabase } from "@/integrations/supabase/client";
 import { IconGrowth } from "@/components/sultan-icons";
 import { PrintHeader } from "@/components/print-header";
@@ -16,7 +17,7 @@ import { analyzeGrowthResponse, analyzeGrowthSurvey, generateGrowthPlan, type Ov
 
 export const Route = createFileRoute("/_authenticated/growth")({
   beforeLoad: ({ context }) => {
-    if (!context.isAdmin) throw redirect({ to: "/dashboard" });
+    if (!context.isAdmin && !context.isTeacher) throw redirect({ to: "/dashboard" });
   },
   head: () => ({
     meta: [
@@ -28,7 +29,7 @@ export const Route = createFileRoute("/_authenticated/growth")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: GrowthPage,
+  component: () => (Route.useRouteContext().isAdmin ? <GrowthPage /> : <MyGrowth />),
 });
 
 type Survey = { id: string; audience: string; title: string; intro: string; questions: Question[]; token: string; is_open: boolean; overall_analysis: OverallAnalysis | null };

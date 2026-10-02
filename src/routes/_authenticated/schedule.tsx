@@ -1017,7 +1017,15 @@ function TeacherSelfView({ teachers, slots }: { teachers: Teacher[]; slots: Slot
   useEffect(() => {
     supabase.from("substitutions").select("sub_date, period, absent_teacher_id, substitute_teacher_id, subject, grade, section").gte("sub_date", today()).order("sub_date").then(({ data }) => setMySubs((data ?? []) as never));
   }, []);
+  const [fair, setFair] = useState<{ name: string; cnt: number }[]>([]);
+  useEffect(() => {
+    const d = new Date(); const from = new Date(d.getFullYear(), d.getMonth() - 3, d.getDate());
+    const f = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+    void supabase.rpc("substitution_fairness", { _from: f(from), _to: f(d) }).then(({ data }) => setFair(((data ?? []) as { name: string; cnt: number }[]).map((r) => ({ name: r.name, cnt: Number(r.cnt) }))));
+  }, []);
   if (!me) return <p className="text-muted-foreground">لم يُربط حسابك بسجل معلم بعد.</p>;
+  const todaySubs = mySubs.filter((s) => s.sub_date === today());
+  const maxFair = Math.max(1, ...fair.map((r) => r.cnt));
   return (
     <div className="schedule-print-page space-y-6 print:space-y-0">
       <PrintHead title={`جدول المعلم: ${me.full_name}`} />
@@ -1025,10 +1033,17 @@ function TeacherSelfView({ teachers, slots }: { teachers: Teacher[]; slots: Slot
       <WeekGrid slots={slots.filter((s) => s.teacher_id === me.id)} />
       <PrintSign teacher={me.full_name} />
       <div className="no-print rounded-2xl border border-border bg-card p-4">
+        <h3 className="mb-2 font-display text-lg">انتظاري اليوم</h3>
+        {!todaySubs.length ? <p className="mb-4 text-sm text-muted-foreground">ليس لديك حصص انتظار اليوم.</p> : <ul className="mb-4 space-y-1 text-sm">{todaySubs.map((s, i) => <li key={i} className="flex justify-between rounded-lg border border-primary/30 bg-primary/5 px-3 py-2"><b>الحصة {ar(s.period)}</b><span>{s.subject} — {classLabel(s.grade, s.section)}</span></li>)}</ul>}
         <h3 className="mb-2 font-display text-lg">حصص الانتظار القادمة</h3>
         {!mySubs.length ? <p className="text-sm text-muted-foreground">لا توجد حصص انتظار مسندة إليك.</p> : (
           <ul className="space-y-1 text-sm">{mySubs.map((s, i) => <li key={i} className="flex justify-between border-b border-border py-1.5"><span>{hijri(s.sub_date)} · الحصة {ar(s.period)}</span><span>{s.subject} — {classLabel(s.grade, s.section)}</span></li>)}</ul>
         )}
+      </div>
+      <div className="no-print rounded-2xl border border-border bg-card p-4">
+        <h3 className="font-display text-lg">العدالة في توزيع الانتظار</h3>
+        <p className="mb-3 text-xs text-muted-foreground">عدد حصص الانتظار لكل معلم خلال آخر ثلاثة أشهر</p>
+        {!fair.length ? <p className="text-sm text-muted-foreground">لا توجد حصص انتظار مسجلة بعد.</p> : <ul className="space-y-1.5">{fair.map((r) => <li key={r.name} className={`grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-2 text-xs ${r.name === me.full_name ? "font-bold text-primary" : ""}`}><span className="truncate">{r.name}{r.name === me.full_name ? " (أنت)" : ""}</span><span className="h-2 overflow-hidden rounded-full bg-muted"><span className="block h-full bg-primary" style={{ width: `${(r.cnt / maxFair) * 100}%` }} /></span><span>{ar(r.cnt)}</span></li>)}</ul>}
       </div>
     </div>
   );
