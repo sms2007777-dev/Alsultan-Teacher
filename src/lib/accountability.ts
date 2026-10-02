@@ -98,21 +98,21 @@ export async function autoDetect(blob: Blob, kind: Kind): Promise<Field[]> {
   const worker = (await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url")).default;
   pdfjs.GlobalWorkerOptions.workerSrc = worker;
   const doc = await pdfjs.getDocument({ data: await blob.arrayBuffer() }).promise;
-  const items: { page: number; str: string; x: number; y: number; h: number }[] = [];
+  const items: { page: number; str: string; rev: string; x: number; y: number; h: number }[] = [];
   for (let i = 1; i <= Math.min(doc.numPages, 10); i++) {
     const page = await doc.getPage(i), vp = page.getViewport({ scale: 1 });
     const tc = await page.getTextContent();
     for (const it of tc.items as { str?: string; transform?: number[]; height?: number }[]) {
       if (!it.str?.trim() || !it.transform) continue;
       const [vx, vy] = vp.convertToViewportPoint(it.transform[4]!, it.transform[5]!);
-      items.push({ page: i - 1, str: norm(it.str), x: vx / vp.width, y: vy / vp.height, h: (it.height || 10) / vp.height });
+      items.push({ page: i - 1, str: norm(it.str), rev: norm([...it.str].reverse().join("")), x: vx / vp.width, y: vy / vp.height, h: (it.height || 10) / vp.height });
     }
   }
   const used = new Set<number>(); const out: Field[] = [];
   for (const [key, label] of BUILTIN[kind]) {
     for (const kw of KEYWORDS[key] ?? []) {
       const k = norm(kw);
-      const idx = items.findIndex((it, i) => !used.has(i) && it.str.includes(k));
+      const idx = items.findIndex((it, i) => !used.has(i) && (it.str.includes(k) || it.rev.includes(k)));
       if (idx < 0) continue;
       const it = items[idx]!; used.add(idx);
       // pdf.js يعطي بداية النص من اليسار؛ نقدّر نهاية العنوان العربي بطول النص ثم نكتب يساره
