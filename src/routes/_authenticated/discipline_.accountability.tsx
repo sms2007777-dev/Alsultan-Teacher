@@ -268,7 +268,7 @@ function Designer({ tpl, getPages, onSaved }: { tpl: Tpl; getPages: () => Promis
       </div>
       {!pages.length && <p className="py-6 text-center text-sm text-muted-foreground">جاري عرض النموذج…</p>}
       {pages.map((p, i) => (
-        <div key={i} className="relative mx-auto max-w-2xl cursor-crosshair overflow-hidden rounded-md border border-border" onClick={(e) => place(i, e)}>
+        <div key={i} className="relative mx-auto max-w-2xl cursor-crosshair overflow-hidden rounded-md border border-border" style={{ containerType: "inline-size" }} onClick={(e) => place(i, e)}>
           <img src={p.src} alt={`صفحة ${i + 1}`} className="block w-full select-none" draggable={false} />
           {fields.filter((f) => f.page === i).map((f) => (
             <span key={f.key} className={`pointer-events-none absolute -translate-y-full whitespace-nowrap rounded px-1 font-bold ${f.key === sel ? "bg-primary text-primary-foreground" : "bg-primary/15 text-primary"}`} style={{ right: `${(1 - f.x) * 100}%`, top: `${f.y * 100}%`, fontSize: `max(9px, ${(f.size / 595) * 100}cqw)` }}>{f.label}</span>
