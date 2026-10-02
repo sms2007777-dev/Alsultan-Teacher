@@ -1,10 +1,11 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { ArrowRight, CalendarClock, ClipboardCheck, Flag, ShieldCheck, Moon, LogOut, Gavel } from "lucide-react";
+import { MyDiscipline } from "@/components/self-views";
 import { IconDiscipline } from "@/components/sultan-icons";
 
 export const Route = createFileRoute("/_authenticated/discipline")({
   beforeLoad: ({ context }) => {
-    if (!context.isAdmin && !context.isTeacher) throw redirect({ to: "/dashboard" });
+    if (!context.isAdmin && !context.isTeacher && !context.isStaff) throw redirect({ to: "/dashboard" });
   },
   head: () => ({
     meta: [
@@ -16,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/discipline")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: DisciplinePage,
+  component: () => (Route.useRouteContext().isAdmin ? <DisciplinePage /> : <MyDiscipline />),
 });
 
 function DisciplinePage() {
