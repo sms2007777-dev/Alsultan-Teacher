@@ -820,6 +820,33 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
           </div>
         </div>
       )}
+      {absEdit && createPortal(
+        <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4" onClick={() => setAbsEdit(null)}>
+          <div className="w-full max-w-md space-y-4 rounded-2xl border border-border bg-card p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between"><h3 className="font-display text-xl">تعديل سجل غياب</h3><button onClick={() => setAbsEdit(null)} aria-label="إغلاق"><X className="h-5 w-5" /></button></div>
+            <p className="text-sm font-medium">{teacher?.full_name}</p>
+            <label className="block text-xs text-muted-foreground">تاريخ الغياب<input type="date" value={absEdit.date} onChange={(e) => setAbsEdit({ ...absEdit, date: e.target.value })} className={`${inputCls} mt-1`} />{absEdit.date && <Hj d={absEdit.date} />}</label>
+            <div className="flex gap-2">
+              {[false, true].map((v) => (
+                <button key={String(v)} onClick={() => setAbsEdit({ ...absEdit, excused: v })} className={`flex-1 rounded-lg border px-3 py-2 text-sm transition ${absEdit.excused === v ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary"}`}>{v ? "بعذر" : "بدون عذر"}</button>
+              ))}
+            </div>
+            {absEdit.excused && <input placeholder="سبب العذر (اختياري)" value={absEdit.note} onChange={(e) => setAbsEdit({ ...absEdit, note: e.target.value })} className={inputCls} />}
+            {absMsg && <p className="text-sm text-destructive">{absMsg}</p>}
+            <button onClick={async () => {
+              if (!absEdit.date) return setAbsMsg("اختر التاريخ");
+              if (absEdit.date !== absEdit.old && absences.includes(absEdit.date)) return setAbsMsg("يوجد غياب مسجل في هذا التاريخ");
+              const note = absEdit.excused ? absEdit.note : "";
+              const { error } = await supabase.from(teacher?.staff ? "staff_absences" : "teacher_absences").update({ absence_date: absEdit.date, excused: absEdit.excused, excuse_note: note }).eq("teacher_id", teacherId).eq("absence_date", absEdit.old);
+              if (error) return setAbsMsg("تعذّر الحفظ");
+              setAbsences((x) => x.map((d) => (d === absEdit.old ? absEdit.date : d)).sort((p, q) => q.localeCompare(p)));
+              const n = new Set(absEx); n.delete(absEdit.old); if (absEdit.excused) n.add(absEdit.date); setAbsEx(n);
+              const m = new Map(absNotes); m.delete(absEdit.old); if (absEdit.excused && note) m.set(absEdit.date, note); setAbsNotes(m);
+              setAbsEdit(null);
+            }} className="h-11 w-full rounded-lg bg-primary text-sm font-medium text-primary-foreground">حفظ التعديلات</button>
+          </div>
+        </div>, document.body
+      )}
       {teacherId && teacherId !== "all" && report === "absence" && (
         <section className="abs-rep-doc" dir="rtl" style={{ fontSize: "10.5pt" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "2px solid #000", paddingBottom: 6, marginBottom: 8 }}>
