@@ -2152,7 +2152,20 @@ export type Database = {
       my_person_names: { Args: never; Returns: string[] }
       my_staff_id: { Args: never; Returns: string }
       my_teacher_id: { Args: never; Returns: string }
+      my_visit_plan_ids: { Args: never; Returns: string[] }
       permission_directory: { Args: never; Returns: Json }
+      recognition_log: {
+        Args: never
+        Returns: {
+          id: string
+          is_mine: boolean
+          kind: string
+          notes: string
+          reason: string
+          rec_date: string
+          teacher_name: string
+        }[]
+      }
       substitution_fairness: {
         Args: { _from: string; _to: string }
         Returns: {
