@@ -27,6 +27,7 @@ import { Route as AuthenticatedTeacherWorkRouteImport } from './routes/_authenti
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
 import { Route as AuthenticatedVisitsRouteImport } from './routes/_authenticated/visits'
 import { Route as SurveyTokenRouteImport } from './routes/survey.$token'
+import { Route as AuthenticatedDisciplineAccountabilityRouteImport } from './routes/_authenticated/discipline_.accountability'
 import { Route as AuthenticatedDisciplineAssemblyRouteImport } from './routes/_authenticated/discipline_.assembly'
 import { Route as AuthenticatedDisciplineAttendanceRouteImport } from './routes/_authenticated/discipline_.attendance'
 import { Route as AuthenticatedDisciplineCalendarRouteImport } from './routes/_authenticated/discipline_.calendar'
@@ -134,6 +135,12 @@ const SurveyTokenRoute = SurveyTokenRouteImport.update({
   path: '/survey/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedDisciplineAccountabilityRoute =
+  AuthenticatedDisciplineAccountabilityRouteImport.update({
+    id: '/discipline_/accountability',
+    path: '/discipline/accountability',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedDisciplineAssemblyRoute =
   AuthenticatedDisciplineAssemblyRouteImport.update({
     id: '/discipline_/assembly',
@@ -224,6 +231,7 @@ export interface FileRoutesByFullPath {
   '/users': typeof AuthenticatedUsersRoute
   '/visits': typeof AuthenticatedVisitsRoute
   '/survey/$token': typeof SurveyTokenRoute
+  '/discipline/accountability': typeof AuthenticatedDisciplineAccountabilityRoute
   '/discipline/assembly': typeof AuthenticatedDisciplineAssemblyRoute
   '/discipline/attendance': typeof AuthenticatedDisciplineAttendanceRoute
   '/discipline/calendar': typeof AuthenticatedDisciplineCalendarRoute
@@ -255,6 +263,7 @@ export interface FileRoutesByTo {
   '/users': typeof AuthenticatedUsersRoute
   '/visits': typeof AuthenticatedVisitsRoute
   '/survey/$token': typeof SurveyTokenRoute
+  '/discipline/accountability': typeof AuthenticatedDisciplineAccountabilityRoute
   '/discipline/assembly': typeof AuthenticatedDisciplineAssemblyRoute
   '/discipline/attendance': typeof AuthenticatedDisciplineAttendanceRoute
   '/discipline/calendar': typeof AuthenticatedDisciplineCalendarRoute
@@ -288,6 +297,7 @@ export interface FileRoutesById {
   '/_authenticated/users': typeof AuthenticatedUsersRoute
   '/_authenticated/visits': typeof AuthenticatedVisitsRoute
   '/survey/$token': typeof SurveyTokenRoute
+  '/_authenticated/discipline_/accountability': typeof AuthenticatedDisciplineAccountabilityRoute
   '/_authenticated/discipline_/assembly': typeof AuthenticatedDisciplineAssemblyRoute
   '/_authenticated/discipline_/attendance': typeof AuthenticatedDisciplineAttendanceRoute
   '/_authenticated/discipline_/calendar': typeof AuthenticatedDisciplineCalendarRoute
@@ -321,6 +331,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/visits'
     | '/survey/$token'
+    | '/discipline/accountability'
     | '/discipline/assembly'
     | '/discipline/attendance'
     | '/discipline/calendar'
@@ -352,6 +363,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/visits'
     | '/survey/$token'
+    | '/discipline/accountability'
     | '/discipline/assembly'
     | '/discipline/attendance'
     | '/discipline/calendar'
@@ -384,6 +396,7 @@ export interface FileRouteTypes {
     | '/_authenticated/users'
     | '/_authenticated/visits'
     | '/survey/$token'
+    | '/_authenticated/discipline_/accountability'
     | '/_authenticated/discipline_/assembly'
     | '/_authenticated/discipline_/attendance'
     | '/_authenticated/discipline_/calendar'
@@ -534,6 +547,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SurveyTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/discipline_/accountability': {
+      id: '/_authenticated/discipline_/accountability'
+      path: '/discipline/accountability'
+      fullPath: '/discipline/accountability'
+      preLoaderRoute: typeof AuthenticatedDisciplineAccountabilityRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/discipline_/assembly': {
       id: '/_authenticated/discipline_/assembly'
       path: '/discipline/assembly'
@@ -635,6 +655,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTeacherWorkRoute: typeof AuthenticatedTeacherWorkRoute
   AuthenticatedUsersRoute: typeof AuthenticatedUsersRoute
   AuthenticatedVisitsRoute: typeof AuthenticatedVisitsRoute
+  AuthenticatedDisciplineAccountabilityRoute: typeof AuthenticatedDisciplineAccountabilityRoute
   AuthenticatedDisciplineAssemblyRoute: typeof AuthenticatedDisciplineAssemblyRoute
   AuthenticatedDisciplineAttendanceRoute: typeof AuthenticatedDisciplineAttendanceRoute
   AuthenticatedDisciplineCalendarRoute: typeof AuthenticatedDisciplineCalendarRoute
@@ -663,6 +684,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedTeacherWorkRoute: AuthenticatedTeacherWorkRoute,
   AuthenticatedUsersRoute: AuthenticatedUsersRoute,
   AuthenticatedVisitsRoute: AuthenticatedVisitsRoute,
+  AuthenticatedDisciplineAccountabilityRoute:
+    AuthenticatedDisciplineAccountabilityRoute,
   AuthenticatedDisciplineAssemblyRoute: AuthenticatedDisciplineAssemblyRoute,
   AuthenticatedDisciplineAttendanceRoute:
     AuthenticatedDisciplineAttendanceRoute,
