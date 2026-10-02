@@ -54,7 +54,7 @@ function UsersPage() {
             const body = (<>
                 <div className="section-nav-glyph"><Icon className="h-8 w-8" /></div>
                 <div>
-                  <h2 className="font-display text-xl font-bold">{it.title}</h2>
+                  <h2 className="font-display text-xl font-extrabold">{it.title}</h2>
                   <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{it.description}</p>
                 </div>
             </>);

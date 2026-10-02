@@ -395,30 +395,29 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   position: relative;
   display: flex;
   min-width: 0;
-  min-height: 11.5rem;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1.5rem;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.9rem;
   overflow: hidden;
   border: 1px solid var(--section-border);
   border-radius: var(--radius);
-  padding: 1.5rem;
+  padding: 0.95rem 1.05rem;
   color: var(--foreground);
   background:
     linear-gradient(145deg, color-mix(in oklab, var(--section-surface) 92%, transparent), color-mix(in oklab, var(--section-surface-strong) 62%, var(--card)));
   box-shadow: var(--section-shadow);
   outline: none;
   isolation: isolate;
+  & > div:last-of-type { min-width: 0; flex: 1 1 auto; }
   transition: transform 0.35s cubic-bezier(.2,.8,.2,1), box-shadow 0.35s ease, border-color 0.35s ease;
   &::before {
     content: "";
     position: absolute;
     z-index: -1;
-    inset-inline-end: -3rem;
-    top: -4.5rem;
-    width: 10rem;
-    height: 10rem;
+    inset-inline-end: -2rem;
+    top: -2.5rem;
+    width: 6rem;
+    height: 6rem;
     border-radius: 999px;
     background: color-mix(in oklab, var(--section-accent) 22%, transparent);
     transition: transform 0.5s cubic-bezier(.2,.8,.2,1), background 0.35s ease;
@@ -427,8 +426,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     content: "";
     position: absolute;
     inset-inline-start: 0;
-    top: 1.5rem;
-    bottom: 1.5rem;
+    top: 1.1rem;
+    bottom: 1.1rem;
     width: 3px;
     border-radius: 999px;
     background: var(--section-royal);
@@ -451,8 +450,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @utility section-nav-glyph {
   position: relative;
   display: grid;
-  width: 4rem;
-  height: 4rem;
+  width: 3.25rem;
+  height: 3.25rem;
   flex-shrink: 0;
   place-items: center;
   border: 1px solid color-mix(in oklab, var(--section-royal) 17%, transparent);
@@ -476,7 +475,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 
 @media (max-width: 639px) {
-  .section-nav-card { min-height: 11rem; padding: 1.4rem; }
+  .section-nav-card { padding: 0.9rem 0.95rem; }
 }
 
 @utility ds-glyph {

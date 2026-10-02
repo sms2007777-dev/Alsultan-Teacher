@@ -1,7 +1,7 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, CheckCheck, FileUp, History, Loader2, Pencil, Plus, Printer, StickyNote, Trash2, X } from "lucide-react";
+import { ArrowRight, CheckCheck, ChevronDown, FileUp, History, Loader2, Pencil, Plus, Printer, Search, StickyNote, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { IconAdmins } from "@/components/sultan-icons";
@@ -39,7 +39,7 @@ type RoleRow = { code: string; person_name: string; file_name: string; tasks: Fo
 type Mark = { id?: string; role_code: string; task_id: string; mark_date: string; status: Status; note: string };
 
 const today = () => new Date().toLocaleDateString("en-CA");
-const ad = (s: string | number) => String(s).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d]);
+const ad = (s: string | number) => String(s).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d] ?? d);
 const fmtDate = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("ar-SA-u-ca-gregory", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 function stats(tasks: FollowTask[], marks: Mark[]) {
@@ -70,9 +70,10 @@ function AdminFollowupPage() {
   useEffect(() => { void loadMarks(date); }, [date]);
 
   const marksOf = (code: string) => marks.filter((m) => m.role_code === code);
+  const roleRow = (c: string) => roles[c] ?? { code: c, person_name: "", file_name: "", tasks: [] as FollowTask[] };
   const configured = ROLES.filter((r) => roles[r]?.tasks.length);
   const overall = useMemo(() => {
-    const all = configured.map((c) => stats(roles[c].tasks, marksOf(c)));
+    const all = configured.map((c) => stats(roleRow(c).tasks, marksOf(c)));
     const sum = (k: keyof ReturnType<typeof stats>) => all.reduce((a, s) => a + s[k], 0);
     const total = sum("total");
     return { total, done: sum("done"), progress: sum("progress"), not: sum("not"), unmarked: sum("unmarked"), pct: total ? Math.round((sum("done") * 100 + sum("progress") * 50) / total) : 0 };
@@ -91,18 +92,18 @@ function AdminFollowupPage() {
         {printing === "all" && (
           <table className="mt-4 w-full border-collapse text-sm">
             <thead><tr className="bg-muted">{["الدور", "المسؤول", "المهام", "منجز", "جاري", "غير منجز", "لم يُرصد", "النسبة"].map((h) => <th key={h} className="border border-border p-1.5">{h}</th>)}</tr></thead>
-            <tbody>{list.map((c) => { const s = stats(roles[c].tasks, marksOf(c)); return (
-              <tr key={c}><td className="border border-border p-1.5">{c}</td><td className="border border-border p-1.5">{roles[c].person_name || "—"}</td>
+            <tbody>{list.map((c) => { const s = stats(roleRow(c).tasks, marksOf(c)); return (
+              <tr key={c}><td className="border border-border p-1.5">{c}</td><td className="border border-border p-1.5">{roleRow(c).person_name || "—"}</td>
                 {[s.total, s.done, s.progress, s.not, s.unmarked].map((v, i) => <td key={i} className="border border-border p-1.5 text-center">{ad(v)}</td>)}
                 <td className="border border-border p-1.5 text-center font-bold">{ad(s.pct)}٪</td></tr>); })}</tbody>
           </table>
         )}
-        {list.map((c) => { const ms = new Map(marksOf(c).map((m) => [m.task_id, m])); const s = stats(roles[c].tasks, marksOf(c)); return (
+        {list.map((c) => { const ms = new Map(marksOf(c).map((m) => [m.task_id, m])); const s = stats(roleRow(c).tasks, marksOf(c)); return (
           <section key={c} className="mt-6 break-inside-avoid-page">
-            <h2 className="mb-2 text-base font-bold">{c}{roles[c].person_name ? ` — ${roles[c].person_name}` : ""} <span className="text-sm font-normal">(نسبة الإنجاز {ad(s.pct)}٪)</span></h2>
+            <h2 className="mb-2 text-base font-bold">{c}{roleRow(c).person_name ? ` — ${roleRow(c).person_name}` : ""} <span className="text-sm font-normal">(نسبة الإنجاز {ad(s.pct)}٪)</span></h2>
             <table className="w-full border-collapse text-[13px]">
               <thead><tr className="bg-muted"><th className="w-8 border border-border p-1">م</th><th className="border border-border p-1">المهمة</th><th className="w-24 border border-border p-1">الحالة</th><th className="w-40 border border-border p-1">ملاحظة</th></tr></thead>
-              <tbody>{roles[c].tasks.map((t, i) => { const m = ms.get(t.id); return (
+              <tbody>{roleRow(c).tasks.map((t, i) => { const m = ms.get(t.id); return (
                 <tr key={t.id}><td className="border border-border p-1 text-center">{ad(i + 1)}</td><td className="border border-border p-1">{t.text}</td>
                   <td className="border border-border p-1 text-center">{m ? ST[m.status].label : "—"}</td><td className="border border-border p-1">{m?.note}</td></tr>); })}</tbody>
             </table>
@@ -160,7 +161,7 @@ function AdminFollowupPage() {
 }
 
 function RolePanel({ code, row, date, marks, onClose, onPrint, onRoleSaved, onMarks }: {
-  code: string; row?: RoleRow; date: string; marks: Mark[]; onClose: () => void; onPrint: () => void; onRoleSaved: () => Promise<void>; onMarks: (m: Mark[]) => void;
+  code: string; row: RoleRow | undefined; date: string; marks: Mark[]; onClose: () => void; onPrint: () => void; onRoleSaved: () => Promise<void>; onMarks: (m: Mark[]) => void;
 }) {
   const extract = useServerFn(extractRoleTasks);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -169,11 +170,24 @@ function RolePanel({ code, row, date, marks, onClose, onPrint, onRoleSaved, onMa
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [noteFor, setNoteFor] = useState<string | null>(null);
   const [history, setHistory] = useState<{ d: string; pct: number }[] | null>(null);
+  const [people, setPeople] = useState<{ name: string; hint: string }[]>([]);
+  useEffect(() => {
+    Promise.all([supabase.from("teachers").select("full_name"), supabase.from("staff").select("full_name,position").eq("is_active", true)]).then(([t, s]) => {
+      const rows = [
+        ...(t.data ?? []).map((x) => ({ name: x.full_name, hint: "معلم" })),
+        ...(s.data ?? []).map((x) => ({ name: x.full_name, hint: x.position || "إداري" })),
+      ];
+      const seen = new Set<string>();
+      const uniq = rows.filter((r) => r.name?.trim() && !seen.has(r.name) && seen.add(r.name));
+      uniq.sort((a, b) => a.name.localeCompare(b.name, "ar"));
+      setPeople(uniq);
+    });
+  }, []);
   const byTask = new Map(marks.map((m) => [m.task_id, m]));
   const s = stats(row?.tasks ?? [], marks);
 
   const upload = async (f: File) => {
-    if (!/\.pdf$/i.test(f.name)) return toast.error("اختر ملف PDF");
+    if (!/\.pdf$/i.test(f.name)) { toast.error("اختر ملف PDF"); return; }
     setBusy(true);
     try {
       const tasks = await extract({ data: { role: code, images: await pdfToImages(f, 12) } });
@@ -185,7 +199,7 @@ function RolePanel({ code, row, date, marks, onClose, onPrint, onRoleSaved, onMa
     if (!edit) return;
     const tasks = edit.tasks.map((t) => ({ ...t, text: t.text.trim() })).filter((t) => t.text);
     const { error } = await supabase.from("admin_followup_roles").upsert({ code, person_name: edit.person.trim(), file_name: edit.file, tasks: tasks as never, updated_at: new Date().toISOString() });
-    if (error) return toast.error("تعذّر الحفظ");
+    if (error) { toast.error("تعذّر الحفظ"); return; }
     toast.success("حُفظت الاستمارة"); setEdit(null); await onRoleSaved();
   };
   const setStatus = async (ids: string[], status: Status) => {
@@ -222,7 +236,9 @@ function RolePanel({ code, row, date, marks, onClose, onPrint, onRoleSaved, onMa
         <div className="flex-1 overflow-y-auto p-4">
           {edit ? (
             <div className="space-y-3">
-              <label className="block text-sm">اسم المسؤول<input value={edit.person} onChange={(e) => setEdit({ ...edit, person: e.target.value })} className="mt-1 w-full rounded-lg border border-input bg-card px-3 py-2" /></label>
+              <div className="block text-sm font-medium">اسم المسؤول
+                <div className="mt-1"><NamePicker names={people} value={edit.person} onChange={(v) => setEdit({ ...edit, person: v })} /></div>
+              </div>
               <button disabled={busy} onClick={() => fileRef.current?.click()} className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary/40 bg-primary/5 p-5 text-sm text-primary disabled:opacity-60">
                 {busy ? <><Loader2 className="h-5 w-5 animate-spin" />جارٍ قراءة الملف واستخراج المهام…</> : <><FileUp className="h-5 w-5" />{edit.file ? `استبدال الملف (${edit.file})` : "رفع ملف المهام PDF"}</>}
               </button>
@@ -283,6 +299,48 @@ function RolePanel({ code, row, date, marks, onClose, onPrint, onRoleSaved, onMa
           </div>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+function NamePicker({ names, value, onChange }: { names: { name: string; hint: string }[]; value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [manual, setManual] = useState(false);
+  const list = names.filter((n) => n.name.includes(q.trim()));
+  if (manual || names.length === 0) {
+    return (
+      <div>
+        <input value={value} onChange={(e) => onChange(e.target.value)} maxLength={120} placeholder="اكتب اسم المسؤول" className="w-full rounded-lg border border-input bg-card px-3 py-2" />
+        {names.length > 0 && <button type="button" onClick={() => { setManual(false); onChange(""); }} className="mt-2 text-xs font-medium text-primary underline">اختيار الاسم من القائمة</button>}
+      </div>
+    );
+  }
+  return (
+    <div>
+      <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 py-2 text-right">
+        <span className={value ? "font-bold" : "text-muted-foreground"}>{value || "اضغط لاختيار اسم المسؤول من القائمة"}</span>
+        <ChevronDown className={`h-4 w-4 shrink-0 transition ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div className="mt-2 overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+          <div className="flex items-center gap-2 border-b border-border px-3 py-2">
+            <Search className="h-4 w-4 text-muted-foreground" />
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث عن الاسم" className="w-full bg-transparent text-sm outline-none" />
+          </div>
+          <ul className="max-h-60 overflow-y-auto">
+            {list.map((n) => (
+              <li key={n.name}>
+                <button type="button" onClick={() => { onChange(n.name); setOpen(false); setQ(""); }} className={`flex w-full items-center justify-between gap-2 px-3 py-2.5 text-right text-sm transition hover:bg-accent ${n.name === value ? "bg-primary/10 font-bold text-primary" : ""}`}>
+                  <span>{n.name}</span><span className="text-xs text-muted-foreground">{n.hint}</span>
+                </button>
+              </li>
+            ))}
+            {list.length === 0 && <li className="px-3 py-3 text-center text-xs text-muted-foreground">لا توجد نتائج</li>}
+          </ul>
+        </div>
+      )}
+      <button type="button" onClick={() => { setManual(true); onChange(""); }} className="mt-2 text-xs font-medium text-muted-foreground underline">الاسم غير موجود في القائمة</button>
     </div>
   );
 }
