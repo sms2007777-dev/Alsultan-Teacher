@@ -36,8 +36,8 @@ const CV_FIELDS = [
   ["national_id", "السجل المدني"], ["qualification", "نوع المؤهل"], ["specialization", "التخصص"], ["subjects", "مادة التدريس"],
   ["hire_date", "تاريخ التعيين"], ["service", "مدة الخدمة"], ["rank", "الرتبة المهنية"], ["vision", "الرؤية المهنية"], ["experience", "الخبرات العملية"],
 ] as const;
-type CV = { display_name: string; national_id: string; qualification: string; specialization: string; subjects: string[]; hire_date: string; show_service: boolean; rank: string; vision: string; experience: string };
-const EMPTY_CV: CV = { display_name: "", national_id: "", qualification: "", specialization: "", subjects: [], hire_date: "", show_service: true, rank: "", vision: "", experience: "" };
+type CV = { display_name: string; school_name: string; national_id: string; qualification: string; specialization: string; subjects: string[]; hire_date: string; show_service: boolean; rank: string; vision: string; experience: string };
+const EMPTY_CV: CV = { display_name: "", school_name: "", national_id: "", qualification: "", specialization: "", subjects: [], hire_date: "", show_service: true, rank: "", vision: "", experience: "" };
 const SUBJECTS = ["القرآن الكريم", "الدراسات الإسلامية", "اللغة العربية", "الرياضيات", "العلوم", "اللغة الإنجليزية", "الدراسات الاجتماعية", "المهارات الرقمية", "التربية الفنية", "التربية البدنية", "المهارات الحياتية", "التفكير الناقد"];
 type Person = { uid: string; name: string; role: string; cat: Cat; spec: string; count: number };
 type Ev = { id: string; item_no: string; path: string; name: string; mime: string };
@@ -260,7 +260,7 @@ function CvPanel({ uid, name, nameOptions, onNameChange, baseSpec, role, hidden,
     <div className="grid gap-4">
       <div className="flex gap-2 print:hidden">{!readOnly && <button onClick={() => setPreview(false)} className="rounded-xl border border-border px-4 py-2 text-sm">رجوع للتعديل</button>}<button onClick={() => safePrint()} className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm text-primary-foreground"><Printer className="h-4 w-4" />طباعة</button></div>
       <div className="perf-cv rounded-2xl border border-border bg-card p-8">
-         <div className="border-b-2 border-gold pb-4"><h2 className="font-display text-3xl text-primary">{cv.display_name || "—"}</h2><p className="mt-1 text-muted-foreground">{role}{cv.rank && show("rank") ? ` — ${cv.rank}` : ""}</p></div>
+         <div className="border-b-2 border-gold pb-4"><h2 className="font-display text-3xl text-primary">{cv.display_name || "—"}</h2><p className="mt-1 text-muted-foreground">{role}{cv.rank && show("rank") ? ` — ${cv.rank}` : ""}</p>{cv.school_name && <p className="mt-1 text-sm text-muted-foreground">{cv.school_name}</p>}</div>
         {cv.vision && show("vision") && <div className="mt-5"><h3 className="font-bold text-primary">الرؤية المهنية</h3><p className="mt-1 leading-8">{cv.vision}</p></div>}
         <div className="mt-5 grid gap-x-8 gap-y-2 sm:grid-cols-2 text-sm">
           {show("national_id") && cv.national_id && <div><b>السجل المدني:</b> {cv.national_id}</div>}
@@ -289,6 +289,7 @@ function CvPanel({ uid, name, nameOptions, onNameChange, baseSpec, role, hidden,
           <label className="grid gap-1.5"><span className="font-medium">الاسم من بيانات المنصة</span><select value={nameOptions.includes(cv.display_name) ? cv.display_name : ""} onChange={(e) => { if (!e.target.value) return; const display_name = e.target.value; set({ display_name }); onNameChange?.(display_name); }} className={inp}><option value="">اختر الاسم</option>{nameOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
           <label className="grid gap-1.5"><span className="text-xs text-muted-foreground">أو اكتب الاسم يدويًا</span><input value={cv.display_name ?? ""} onChange={(e) => { const display_name = e.target.value; set({ display_name }); onNameChange?.(display_name); }} placeholder="اكتب الاسم" className={inp} /></label>
         </div>
+        <label className="grid gap-1.5 text-sm"><span className="font-medium">اسم المدرسة</span><input value={cv.school_name} onChange={(e) => set({ school_name: e.target.value })} placeholder="اكتب اسم المدرسة" className={inp} /></label>
         <Field show={show} k="national_id" label="السجل المدني"><input inputMode="numeric" value={cv.national_id} onChange={(e) => set({ national_id: e.target.value.replace(/\D/g, "").slice(0, 10) })} className={inp} /></Field>
         <Field show={show} k="qualification" label="نوع المؤهل"><select value={cv.qualification} onChange={(e) => set({ qualification: e.target.value })} className={inp}><option value="">اختر</option>{["دبلوم", "بكالوريوس", "ماجستير", "دكتوراه"].map((q) => <option key={q}>{q}</option>)}</select></Field>
         <Field show={show} k="specialization" label="التخصص"><input value={cv.specialization} onChange={(e) => set({ specialization: e.target.value })} className={inp} /></Field>
