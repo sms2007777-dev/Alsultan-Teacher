@@ -1,7 +1,7 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, CheckCheck, FileUp, History, Loader2, Pencil, Plus, Printer, StickyNote, Trash2, X } from "lucide-react";
+import { ArrowRight, CheckCheck, ChevronDown, FileUp, History, Loader2, Pencil, Plus, Printer, Search, StickyNote, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { IconAdmins } from "@/components/sultan-icons";
@@ -169,6 +169,19 @@ function RolePanel({ code, row, date, marks, onClose, onPrint, onRoleSaved, onMa
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [noteFor, setNoteFor] = useState<string | null>(null);
   const [history, setHistory] = useState<{ d: string; pct: number }[] | null>(null);
+  const [people, setPeople] = useState<{ name: string; hint: string }[]>([]);
+  useEffect(() => {
+    Promise.all([supabase.from("teachers").select("full_name"), supabase.from("staff").select("full_name,position").eq("is_active", true)]).then(([t, s]) => {
+      const rows = [
+        ...(t.data ?? []).map((x) => ({ name: x.full_name, hint: "معلم" })),
+        ...(s.data ?? []).map((x) => ({ name: x.full_name, hint: x.position || "إداري" })),
+      ];
+      const seen = new Set<string>();
+      const uniq = rows.filter((r) => r.name?.trim() && !seen.has(r.name) && seen.add(r.name));
+      uniq.sort((a, b) => a.name.localeCompare(b.name, "ar"));
+      setPeople(uniq);
+    });
+  }, []);
   const byTask = new Map(marks.map((m) => [m.task_id, m]));
   const s = stats(row?.tasks ?? [], marks);
 
@@ -222,7 +235,9 @@ function RolePanel({ code, row, date, marks, onClose, onPrint, onRoleSaved, onMa
         <div className="flex-1 overflow-y-auto p-4">
           {edit ? (
             <div className="space-y-3">
-              <label className="block text-sm">اسم المسؤول<input value={edit.person} onChange={(e) => setEdit({ ...edit, person: e.target.value })} className="mt-1 w-full rounded-lg border border-input bg-card px-3 py-2" /></label>
+              <label className="block text-sm">اسم المسؤول
+                <div className="mt-1"><NamePicker names={people} value={edit.person} onChange={(v) => setEdit({ ...edit, person: v })} /></div>
+              </label>
               <button disabled={busy} onClick={() => fileRef.current?.click()} className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary/40 bg-primary/5 p-5 text-sm text-primary disabled:opacity-60">
                 {busy ? <><Loader2 className="h-5 w-5 animate-spin" />جارٍ قراءة الملف واستخراج المهام…</> : <><FileUp className="h-5 w-5" />{edit.file ? `استبدال الملف (${edit.file})` : "رفع ملف المهام PDF"}</>}
               </button>
@@ -283,6 +298,48 @@ function RolePanel({ code, row, date, marks, onClose, onPrint, onRoleSaved, onMa
           </div>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+function NamePicker({ names, value, onChange }: { names: { name: string; hint: string }[]; value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [manual, setManual] = useState(false);
+  const list = names.filter((n) => n.name.includes(q.trim()));
+  if (manual || names.length === 0) {
+    return (
+      <div>
+        <input value={value} onChange={(e) => onChange(e.target.value)} maxLength={120} placeholder="اكتب اسم المسؤول" className="w-full rounded-lg border border-input bg-card px-3 py-2" />
+        {names.length > 0 && <button type="button" onClick={() => { setManual(false); onChange(""); }} className="mt-2 text-xs font-medium text-primary underline">اختيار الاسم من القائمة</button>}
+      </div>
+    );
+  }
+  return (
+    <div>
+      <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 py-2 text-right">
+        <span className={value ? "font-bold" : "text-muted-foreground"}>{value || "اضغط لاختيار اسم المسؤول من القائمة"}</span>
+        <ChevronDown className={`h-4 w-4 shrink-0 transition ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div className="mt-2 overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+          <div className="flex items-center gap-2 border-b border-border px-3 py-2">
+            <Search className="h-4 w-4 text-muted-foreground" />
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث عن الاسم" className="w-full bg-transparent text-sm outline-none" />
+          </div>
+          <ul className="max-h-60 overflow-y-auto">
+            {list.map((n) => (
+              <li key={n.name}>
+                <button type="button" onClick={() => { onChange(n.name); setOpen(false); setQ(""); }} className={`flex w-full items-center justify-between gap-2 px-3 py-2.5 text-right text-sm transition hover:bg-accent ${n.name === value ? "bg-primary/10 font-bold text-primary" : ""}`}>
+                  <span>{n.name}</span><span className="text-xs text-muted-foreground">{n.hint}</span>
+                </button>
+              </li>
+            ))}
+            {list.length === 0 && <li className="px-3 py-3 text-center text-xs text-muted-foreground">لا توجد نتائج</li>}
+          </ul>
+        </div>
+      )}
+      <button type="button" onClick={() => { setManual(true); onChange(""); }} className="mt-2 text-xs font-medium text-muted-foreground underline">الاسم غير موجود في القائمة</button>
     </div>
   );
 }
