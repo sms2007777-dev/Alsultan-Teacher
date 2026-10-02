@@ -68,7 +68,7 @@ function AccountabilityPage() {
 
   const upload = async (file: File) => {
     if (kind === "log") return;
-    if (file.type !== "application/pdf") return toast.error("ارفع ملف PDF فقط");
+    if (file.type !== "application/pdf") { toast.error("ارفع ملف PDF فقط"); return; }
     setBusy(true);
     try {
       const path = `${kind}/${crypto.randomUUID()}.pdf`;
@@ -85,11 +85,11 @@ function AccountabilityPage() {
   const setDays = (n: number) => setForm({ ...form, days: n, date_to: addDays(form.record_date, n - 1) });
 
   const save = async () => {
-    if (!form.person_name.trim()) return toast.error("اختر الموظف");
-    if (form.kind === "lateness" && !form.late_type) return toast.error("اختر نوع التأخر");
+    if (!form.person_name.trim()) { toast.error("اختر الموظف"); return; }
+    if (form.kind === "lateness" && !form.late_type) { toast.error("اختر نوع التأخر"); return; }
     const row = { kind: form.kind, person_id: form.person_id, person_name: form.person_name.trim(), is_staff: form.is_staff, national_id: form.national_id, position: form.position, record_date: form.record_date, date_to: form.kind === "absence" ? form.date_to : null, days: form.kind === "absence" ? form.days : null, late_type: form.late_type, late_duration: form.late_duration, values: form.values };
     const { error } = form.id ? await supabase.from("accountability_records").update(row).eq("id", form.id) : await supabase.from("accountability_records").insert(row);
-    if (error) return toast.error("تعذّر الحفظ: " + error.message);
+    if (error) { toast.error("تعذّر الحفظ: " + error.message); return; }
     toast.success(form.id ? "تم حفظ التعديلات" : "تم حفظ السجل"); setForm(blank(form.kind)); void load();
   };
   const remove = async (id: string) => { if (!confirm("حذف السجل نهائيًا؟")) return; await supabase.from("accountability_records").delete().eq("id", id); void load(); };
@@ -236,7 +236,7 @@ function Designer({ tpl, getPages, onSaved }: { tpl: Tpl; getPages: () => Promis
   useEffect(() => { getPages().then(setPages).catch(() => toast.error("تعذّر عرض النموذج")); }, [tpl.path]);
   const options = [...BUILTIN[tpl.kind].map(([key, label]) => ({ key, label, custom: false })), ...fields.filter((f) => f.custom).map((f) => ({ key: f.key, label: f.label, custom: true }))];
   const place = (page: number, e: React.MouseEvent<HTMLDivElement>) => {
-    if (!sel) return toast.message("اختر الحقل أولًا ثم اضغط موضعه على النموذج");
+    if (!sel) { toast.message("اختر الحقل أولًا ثم اضغط موضعه على النموذج"); return; }
     const b = e.currentTarget.getBoundingClientRect();
     const x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
     const opt = options.find((o) => o.key === sel)!;
@@ -247,7 +247,7 @@ function Designer({ tpl, getPages, onSaved }: { tpl: Tpl; getPages: () => Promis
   const cur = fields.find((f) => f.key === sel);
   const save = async () => {
     const { error } = await supabase.from("accountability_templates").update({ fields, updated_at: new Date().toISOString() }).eq("kind", tpl.kind);
-    if (error) return toast.error("تعذّر الحفظ"); toast.success("تم حفظ مواضع الحقول"); await onSaved();
+    if (error) { toast.error("تعذّر الحفظ"); return; } toast.success("تم حفظ مواضع الحقول"); await onSaved();
   };
   return (
     <div className="mt-4 space-y-3 border-t border-border pt-4" ref={ref}>
