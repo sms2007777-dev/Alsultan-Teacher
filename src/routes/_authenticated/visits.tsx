@@ -8,13 +8,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { IconVisits } from "@/components/sultan-icons";
 import { PrintHeader } from "@/components/print-header";
 import { VisitPlan } from "@/components/visit-plan";
+import { MyVisits } from "@/components/self-views";
 import { safePrint } from "@/lib/print";
 import { ar, classLabel, gradeIndex, pdfToImages } from "@/lib/schedule-utils";
 import { analyzeVisit, extractVisitTemplate, type VisitAnalysis, type VisitTemplate } from "@/lib/visits-ai.functions";
 
 export const Route = createFileRoute("/_authenticated/visits")({
   beforeLoad: ({ context }) => {
-    if (!context.isAdmin) throw redirect({ to: "/dashboard" });
+    if (!context.isAdmin && !context.isTeacher) throw redirect({ to: "/dashboard" });
   },
   head: () => ({
     meta: [
@@ -26,7 +27,7 @@ export const Route = createFileRoute("/_authenticated/visits")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: VisitsPage,
+  component: () => (Route.useRouteContext().isAdmin ? <VisitsPage /> : <MyVisits />),
 });
 
 type Tpl = VisitTemplate & { id: string; file_name: string; is_active: boolean };
