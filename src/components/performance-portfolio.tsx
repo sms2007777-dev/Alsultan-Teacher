@@ -43,8 +43,13 @@ async function blobToDataUrl(blob: Blob) {
   return await new Promise<string>((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result)); r.onerror = reject; r.readAsDataURL(blob); });
 }
 async function pdfToPages(blob: Blob) {
-  const pdfjs = await import("pdfjs-dist");
-  const worker = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
+  // بعض المتصفحات (خاصة Safari على الجوال) لا تدعم دوال Map الحديثة التي تحتاجها مكتبة PDF
+  for (const proto of [Map.prototype, WeakMap.prototype] as unknown as Record<string, unknown>[]) {
+    if (!proto.getOrInsertComputed) Object.defineProperty(proto, "getOrInsertComputed", { configurable: true, writable: true, value(this: Map<unknown, unknown>, key: unknown, make: (k: unknown) => unknown) { if (!this.has(key)) this.set(key, make(key)); return this.get(key); } });
+    if (!proto.getOrInsert) Object.defineProperty(proto, "getOrInsert", { configurable: true, writable: true, value(this: Map<unknown, unknown>, key: unknown, value: unknown) { if (!this.has(key)) this.set(key, value); return this.get(key); } });
+  }
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const worker = (await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url")).default;
   pdfjs.GlobalWorkerOptions.workerSrc = worker;
   const doc = await pdfjs.getDocument({ data: await blob.arrayBuffer() }).promise;
   const pages: string[] = [];
