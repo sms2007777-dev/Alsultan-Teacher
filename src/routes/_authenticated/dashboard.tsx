@@ -337,6 +337,18 @@ function Index() {
                   <ChevronLeft className="hero-arrow h-7 w-7 text-gold" />
                 </div>
               </Link>
+              <a
+                href="https://sultan-smart.shop/dashboard"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="section-nav-card mt-4"
+              >
+                <span className="section-nav-glyph"><ChevronLeft className="h-6 w-6" /></span>
+                <div>
+                  <h3 className="font-display text-xl font-extrabold">الدخول إلى المنصة الأخرى</h3>
+                  <p className="mt-0.5 text-xs text-muted-foreground">sultan-smart.shop · بنفس البريد وكلمة المرور</p>
+                </div>
+              </a>
               <LivePeriods mine={!isAdmin} />
             </section>
           )}
