@@ -395,15 +395,15 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   position: relative;
   display: flex;
   min-width: 0;
-  min-height: 11.5rem;
+  min-height: 7.75rem;
   flex-direction: column;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1.5rem;
+  gap: 1rem;
   overflow: hidden;
   border: 1px solid var(--section-border);
   border-radius: var(--radius);
-  padding: 1.5rem;
+  padding: 1.1rem;
   color: var(--foreground);
   background:
     linear-gradient(145deg, color-mix(in oklab, var(--section-surface) 92%, transparent), color-mix(in oklab, var(--section-surface-strong) 62%, var(--card)));
@@ -415,10 +415,10 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     content: "";
     position: absolute;
     z-index: -1;
-    inset-inline-end: -3rem;
-    top: -4.5rem;
-    width: 10rem;
-    height: 10rem;
+    inset-inline-end: -2.5rem;
+    top: -3.5rem;
+    width: 8rem;
+    height: 8rem;
     border-radius: 999px;
     background: color-mix(in oklab, var(--section-accent) 22%, transparent);
     transition: transform 0.5s cubic-bezier(.2,.8,.2,1), background 0.35s ease;
@@ -427,8 +427,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     content: "";
     position: absolute;
     inset-inline-start: 0;
-    top: 1.5rem;
-    bottom: 1.5rem;
+    top: 1.1rem;
+    bottom: 1.1rem;
     width: 3px;
     border-radius: 999px;
     background: var(--section-royal);
@@ -451,8 +451,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @utility section-nav-glyph {
   position: relative;
   display: grid;
-  width: 4rem;
-  height: 4rem;
+  width: 3.25rem;
+  height: 3.25rem;
   flex-shrink: 0;
   place-items: center;
   border: 1px solid color-mix(in oklab, var(--section-royal) 17%, transparent);
@@ -476,7 +476,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 
 @media (max-width: 639px) {
-  .section-nav-card { min-height: 11rem; padding: 1.4rem; }
+  .section-nav-card { min-height: 6.75rem; padding: 1.1rem; }
 }
 
 @utility ds-glyph {
