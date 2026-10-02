@@ -407,6 +407,13 @@
       "when": 1790967239316,
       "tag": "0057_fix_committee_member_policy",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1790967680907,
+      "tag": "0058_teacher_self_reads",
+      "breakpoints": true
     }
   ]
 }
