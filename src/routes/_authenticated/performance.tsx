@@ -36,8 +36,8 @@ const CV_FIELDS = [
   ["national_id", "السجل المدني"], ["qualification", "نوع المؤهل"], ["specialization", "التخصص"], ["subjects", "مادة التدريس"],
   ["hire_date", "تاريخ التعيين"], ["service", "مدة الخدمة"], ["rank", "الرتبة المهنية"], ["vision", "الرؤية المهنية"], ["experience", "الخبرات العملية"],
 ] as const;
-type CV = { display_name?: string; national_id: string; qualification: string; specialization: string; subjects: string[]; hire_date: string; show_service: boolean; rank: string; vision: string; experience: string };
-const EMPTY_CV: CV = { display_name: undefined, national_id: "", qualification: "", specialization: "", subjects: [], hire_date: "", show_service: true, rank: "", vision: "", experience: "" };
+type CV = { display_name: string; national_id: string; qualification: string; specialization: string; subjects: string[]; hire_date: string; show_service: boolean; rank: string; vision: string; experience: string };
+const EMPTY_CV: CV = { display_name: "", national_id: "", qualification: "", specialization: "", subjects: [], hire_date: "", show_service: true, rank: "", vision: "", experience: "" };
 const SUBJECTS = ["القرآن الكريم", "الدراسات الإسلامية", "اللغة العربية", "الرياضيات", "العلوم", "اللغة الإنجليزية", "الدراسات الاجتماعية", "المهارات الرقمية", "التربية الفنية", "التربية البدنية", "المهارات الحياتية", "التفكير الناقد"];
 type Person = { uid: string; name: string; role: string; cat: Cat; spec: string; count: number };
 type Ev = { id: string; item_no: string; path: string; name: string; mime: string };
@@ -213,7 +213,7 @@ function Field({ show, k, label, children }: { show: (k: string) => boolean; k: 
   return show(k) ? <label className="grid gap-1.5 text-sm"><span className="font-medium">{label}</span>{children}</label> : null;
 }
 
-function CvPanel({ uid, name, nameOptions, onNameChange, baseSpec, role, hidden, setHidden, isAdmin, readOnly }: { readOnly?: boolean; uid: string; name: string; nameOptions: string[]; onNameChange?: (name: string) => void; baseSpec: string; role: string; hidden: string[]; setHidden: (h: string[]) => void; isAdmin: boolean }) {
+function CvPanel({ uid, name, nameOptions, onNameChange, baseSpec, role, hidden, setHidden, isAdmin, readOnly }: { readOnly?: boolean; uid: string; name: string; nameOptions: string[]; onNameChange: ((name: string) => void) | undefined; baseSpec: string; role: string; hidden: string[]; setHidden: (h: string[]) => void; isAdmin: boolean }) {
   const [cv, setCv] = useState<CV>(EMPTY_CV);
   const [loaded, setLoaded] = useState(false);
   const [preview, setPreview] = useState(!!readOnly);
