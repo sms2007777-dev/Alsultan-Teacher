@@ -5,7 +5,7 @@ import { ArrowRight, Eye, FileUp, MapPin, Pencil, Plus, Printer, Save, Search, T
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { addDays, ar, BUILTIN, compose, hijri, KINDS, LATE_TYPES, pdfToPages, todayIso, toPdf, type Field, type Kind, type Rec } from "@/lib/accountability";
+import { addDays, ar, autoDetect, BUILTIN, compose, hijri, KINDS, LATE_TYPES, pdfToPages, todayIso, toPdf, type Field, type Kind, type Rec } from "@/lib/accountability";
 
 export const Route = createFileRoute("/_authenticated/discipline_/accountability")({
   beforeLoad: ({ context }) => { if (!context.isAdmin) throw redirect({ to: "/discipline" }); },
@@ -74,10 +74,12 @@ function AccountabilityPage() {
       const path = `${kind}/${crypto.randomUUID()}.pdf`;
       const { error } = await supabase.storage.from("accountability").upload(path, file, { contentType: "application/pdf" });
       if (error) throw error;
-      const fields = tpls[kind]?.fields ?? [];
+      const detected = await autoDetect(file, kind).catch(() => [] as Field[]);
+      const fields = [...detected, ...(tpls[kind]?.fields ?? []).filter((f) => f.custom)];
       const { error: e2 } = await supabase.from("accountability_templates").upsert({ kind, file_name: file.name, path, fields, updated_at: new Date().toISOString() });
       if (e2) throw e2;
-      await load(); toast.success("تم رفع النموذج — حدّد مواضع الحقول عليه"); setDesign(true);
+      await load(); if (detected.length) toast.success(`تم رفع النموذج وتحديد ${ar(detected.length)} حقول تلقائيًا — عبّئ البيانات وستظهر في الورقة`);
+      else { toast.message("لم أجد عناوين مكتوبة في الملف (قد يكون صورة) — اضغط على مكان كل حقل في الورقة"); setDesign(true); }
     } catch (e) { toast.error(e instanceof Error ? e.message : "تعذّر الرفع"); } finally { setBusy(false); }
   };
 
@@ -111,6 +113,12 @@ function AccountabilityPage() {
 
   const filtered = useMemo(() => recs.filter((r) => (!q || r.person_name.includes(q.trim())) && (!fKind || r.kind === fKind) && (!fFrom || r.record_date >= fFrom) && (!fTo || r.record_date <= fTo)), [recs, q, fKind, fFrom, fTo]);
   const customs = (tpl?.fields ?? []).filter((f) => f.custom);
+  const [live, setLive] = useState<string[]>([]);
+  useEffect(() => {
+    if (!tpl?.path || design) { setLive([]); return; }
+    const t = setTimeout(() => { pagesFor(tpl).then((pages) => compose(pages, tpl.fields, form)).then(setLive).catch(() => setLive([])); }, 350);
+    return () => clearTimeout(t);
+  }, [form, tpl, design]);
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground" dir="rtl">
@@ -133,7 +141,7 @@ function AccountabilityPage() {
             <div className="flex flex-wrap items-center gap-3">
               <div className="min-w-0 flex-1"><div className="font-bold">نموذج PDF</div><div className="truncate text-xs text-muted-foreground">{tpl?.path ? `${tpl.file_name} · ${ar(tpl.fields.length)} حقل محدد` : "لم يُرفع نموذج بعد"}</div></div>
               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:border-primary"><FileUp className="h-4 w-4" />{tpl?.path ? "استبدال النموذج" : "رفع نموذج PDF"}<input type="file" accept="application/pdf" className="hidden" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ""; }} /></label>
-              {tpl?.path && <Button variant={design ? "default" : "outline"} size="sm" onClick={() => setDesign(!design)}><MapPin />{design ? "إغلاق تحديد الحقول" : "تحديد مواضع الحقول"}</Button>}
+              {tpl?.path && <Button variant={design ? "default" : "outline"} size="sm" onClick={() => setDesign(!design)}><MapPin />{design ? "تم" : "تعديل أماكن الخانات"}</Button>}
             </div>
             {design && tpl && <Designer tpl={tpl} getPages={() => pagesFor(tpl)} onSaved={load} />}
           </section>
@@ -181,10 +189,16 @@ function AccountabilityPage() {
                 <textarea rows={2} className={inp + " mt-1"} value={form.values[f.key] ?? ""} maxLength={2000} onChange={(e) => setForm({ ...form, values: { ...form.values, [f.key]: e.target.value } })} />
               </label>
             ))}
-            {!tpl?.path && <p className="text-xs text-muted-foreground">ارفع نموذج PDF ثم حدّد مواضع الحقول عليه لتظهر المعاينة والطباعة بنفس تصميم الملف.</p>}
+            {!tpl?.path && <p className="text-xs text-muted-foreground">ارفع نموذج PDF، وسيتعرف النظام على خانات الاسم والسجل المدني والتاريخ تلقائيًا.</p>}
+            {live.length > 0 && (
+              <div className="rounded-xl border border-border bg-muted/40 p-2">
+                <div className="mb-1.5 flex items-center justify-between text-xs"><span className="font-bold text-primary">الورقة كما ستُطبع</span><button className="text-muted-foreground underline" onClick={() => setDesign(true)}>تعديل مكان خانة</button></div>
+                {live.map((src, i) => <img key={i} src={src} alt={`الورقة ${i + 1}`} className="mx-auto mb-2 w-full max-w-xl rounded bg-card shadow" />)}
+              </div>
+            )}
             <div className="flex flex-wrap gap-2 border-t border-border pt-3">
               <Button onClick={save}><Save />{form.id ? "حفظ التعديلات" : "حفظ"}</Button>
-              <Button variant="outline" disabled={busy} onClick={() => doPreview(form)}><Eye />معاينة</Button>
+              <Button variant="outline" disabled={busy} onClick={() => doPreview(form)}><Eye />معاينة مكبّرة</Button>
               <Button variant="outline" disabled={busy} onClick={() => doPrint(form)}><Printer />طباعة</Button>
               {form.id && <Button variant="ghost" onClick={() => setForm(blank(form.kind))}><X />إلغاء التعديل</Button>}
             </div>
