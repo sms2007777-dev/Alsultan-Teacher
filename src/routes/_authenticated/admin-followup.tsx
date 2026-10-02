@@ -236,9 +236,9 @@ function RolePanel({ code, row, date, marks, onClose, onPrint, onRoleSaved, onMa
         <div className="flex-1 overflow-y-auto p-4">
           {edit ? (
             <div className="space-y-3">
-              <label className="block text-sm">اسم المسؤول
+              <div className="block text-sm font-medium">اسم المسؤول
                 <div className="mt-1"><NamePicker names={people} value={edit.person} onChange={(v) => setEdit({ ...edit, person: v })} /></div>
-              </label>
+              </div>
               <button disabled={busy} onClick={() => fileRef.current?.click()} className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary/40 bg-primary/5 p-5 text-sm text-primary disabled:opacity-60">
                 {busy ? <><Loader2 className="h-5 w-5 animate-spin" />جارٍ قراءة الملف واستخراج المهام…</> : <><FileUp className="h-5 w-5" />{edit.file ? `استبدال الملف (${edit.file})` : "رفع ملف المهام PDF"}</>}
               </button>
