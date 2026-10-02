@@ -18,7 +18,7 @@ export const LATE_TYPES = [
   ...[1, 2, 3, 4, 5, 6, 7].map((n) => `عدم حضور الحصة ${"٠١٢٣٤٥٦٧٨٩"[n]}`),
 ];
 
-const COMMON = [["name", "اسم الموظف"], ["national_id", "السجل المدني"], ["position", "العمل الحالي"], ["today_h", "تاريخ اليوم (هجري)"]] as const;
+const COMMON = [["name", "اسم الموظف"], ["national_id", "السجل المدني"], ["position", "العمل الحالي"], ["specialty", "التخصص"], ["today_h", "تاريخ اليوم (هجري)"]] as const;
 export const BUILTIN: Record<Kind, readonly (readonly [string, string])[]> = {
   absence: [...COMMON, ["from_h", "الغياب من (هجري)"], ["to_h", "الغياب إلى (هجري)"], ["days", "مدة الغياب"], ["day_name", "يوم الغياب"]],
   lateness: [...COMMON, ["date_h", "تاريخ التأخر (هجري)"], ["day_name", "اليوم"], ["late_type", "نوع التأخر"], ["late_duration", "مدة التأخر"]],
@@ -45,6 +45,7 @@ export function fieldValue(key: string, r: Rec): string {
     case "name": return r.person_name;
     case "national_id": return ar(r.national_id);
     case "position": return r.position;
+    case "specialty": return r.values["specialty"] ?? "";
     case "today_h": return hijri(todayIso());
     case "from_h": case "date_h": return hijri(r.record_date);
     case "to_h": return hijri(r.date_to ?? r.record_date);
@@ -81,6 +82,7 @@ const KEYWORDS: Record<string, string[]> = {
   name: ["اسم الموظف", "اسم المعلم", "اسم الموظفة", "الاسم"],
   national_id: ["السجل المدني", "رقم السجل", "رقم الهوية", "السجل"],
   position: ["العمل الحالي", "المسمى الوظيفي", "الوظيفة", "العمل"],
+  specialty: ["التخصص", "المادة"],
   from_h: ["من تاريخ", "اعتبارًا من", "اعتبارا من"],
   to_h: ["إلى تاريخ", "الى تاريخ", "حتى تاريخ"],
   days: ["مدة الغياب", "عدد أيام", "عدد الأيام"],
