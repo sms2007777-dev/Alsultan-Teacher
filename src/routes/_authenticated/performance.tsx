@@ -292,6 +292,8 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly }: { readOnly?
   const [busy, setBusy] = useState<string | null>(null);
   const extract = useServerFn(extractPerfItems);
   const pick = useRef<{ no: string; replace?: Ev | undefined } | null>(null);
+  const [viewer, setViewer] = useState<{ url: string; name: string; isPdf: boolean } | null>(null);
+  const closeViewer = () => { if (viewer) URL.revokeObjectURL(viewer.url); setViewer(null); };
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = async () => {
