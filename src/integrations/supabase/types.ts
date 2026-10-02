@@ -962,6 +962,105 @@ export type Database = {
         }
         Relationships: []
       }
+      perf_cv: {
+        Row: {
+          data: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          data?: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          data?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      perf_evidence: {
+        Row: {
+          category: string
+          created_at: string
+          id: string
+          item_no: string
+          mime: string
+          name: string
+          path: string
+          size: number
+          user_id: string
+        }
+        Insert: {
+          category: string
+          created_at?: string
+          id?: string
+          item_no: string
+          mime?: string
+          name?: string
+          path: string
+          size?: number
+          user_id: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          id?: string
+          item_no?: string
+          mime?: string
+          name?: string
+          path?: string
+          size?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      perf_log: {
+        Row: {
+          action: string
+          created_at: string
+          detail: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          detail?: string
+          id?: string
+          user_id?: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          detail?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      perf_templates: {
+        Row: {
+          category: string
+          file_name: string
+          items: Json
+          updated_at: string
+        }
+        Insert: {
+          category: string
+          file_name?: string
+          items?: Json
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          file_name?: string
+          items?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
       permission_requests: {
         Row: {
           admin_note: string
