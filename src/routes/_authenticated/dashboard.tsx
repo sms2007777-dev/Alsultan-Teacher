@@ -196,7 +196,7 @@ function Index() {
               <span className="h-px w-3 bg-gold" />{g}
             </div>
             <ul className="space-y-0.5">
-              {sections.filter((s) => s.group === g).map((s) => {
+              {sections.filter((s) => s.group === g && (isAdmin || s.title !== "إدارة المستخدمين")).map((s) => {
                 const Icon = s.icon;
                 return (
                   <li key={s.title}>
@@ -205,7 +205,7 @@ function Index() {
                       const c = (<><Icon className="h-[18px] w-[18px] shrink-0 transition-colors group-hover:text-gold" />{s.title}</>);
                       let lt: string | null = s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : s.title === "منصة مدرستي" ? "/madrasati" : s.title === "أعمال المعلم" ? "/teacher-work" : s.title === "النمو المهني" ? "/growth" : s.title === "الزيارات الصفية" ? "/visits" : s.title === "التحفيز والتكريم" ? "/recognition" : s.title === "شواهد الأداء الوظيفي" ? "/performance" : s.title === "متابعة الإداريين" ? "/admin-followup" : null;
                       if (lt === "/discipline" && !isAdmin && !isTeacher && isStaff) lt = "/discipline/permissions";
-                      return lt && (isAdmin || (isTeacher && (lt === "/discipline" || lt === "/schedule")) || (isStaff && lt === "/discipline/permissions") || lt === "/performance") ? <Link to={lt as "/discipline"} className={cls}>{c}</Link> : <span className={cls}>{c}</span>;
+                      return lt && (isAdmin || (isTeacher && (lt === "/discipline" || lt === "/schedule")) || (isStaff && lt === "/discipline/permissions") || lt === "/performance" || lt === "/assignments") ? <Link to={lt as "/discipline"} className={cls}>{c}</Link> : <span className={cls}>{c}</span>;
                     })()}
                   </li>
                 );
@@ -313,7 +313,7 @@ function Index() {
             </div>
           </section>
 
-          {(isAdmin || isTeacher) && (
+          {(isAdmin || isTeacher || isStaff) && (
             <section className="mt-6">
               <Link
                 to="/discipline/today"
@@ -337,7 +337,7 @@ function Index() {
                   <ChevronLeft className="hero-arrow h-7 w-7 text-gold" />
                 </div>
               </Link>
-              <LivePeriods />
+              <LivePeriods mine={!isAdmin} />
             </section>
           )}
 
@@ -349,7 +349,7 @@ function Index() {
                 <span className="text-xs text-muted-foreground">{arabicDigits(gi + 1)} / ٠٣</span>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 min-[1440px]:grid-cols-4">
-                {sections.filter((s) => s.group === g).map((s, i) => {
+                {sections.filter((s) => s.group === g && (isAdmin || s.title !== "إدارة المستخدمين")).map((s, i) => {
                   const Icon = s.icon;
                   const idx = sections.indexOf(s);
                   return (
@@ -367,7 +367,7 @@ function Index() {
                     </>);
                         let lt2: string | null = s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : s.title === "منصة مدرستي" ? "/madrasati" : s.title === "أعمال المعلم" ? "/teacher-work" : s.title === "النمو المهني" ? "/growth" : s.title === "الزيارات الصفية" ? "/visits" : s.title === "التحفيز والتكريم" ? "/recognition" : s.title === "شواهد الأداء الوظيفي" ? "/performance" : s.title === "متابعة الإداريين" ? "/admin-followup" : null;
                         if (lt2 === "/discipline" && !isAdmin && !isTeacher && isStaff) lt2 = "/discipline/permissions";
-                      return lt2 && (isAdmin || (isTeacher && (lt2 === "/discipline" || lt2 === "/schedule")) || (isStaff && lt2 === "/discipline/permissions") || lt2 === "/performance")
+                      return lt2 && (isAdmin || (isTeacher && (lt2 === "/discipline" || lt2 === "/schedule")) || (isStaff && lt2 === "/discipline/permissions") || lt2 === "/performance" || lt2 === "/assignments")
                           ? <Link key={s.title} to={lt2} className={cls} style={st}>{content}</Link>
                           : <article key={s.title} tabIndex={0} className={cls} style={st}>{content}</article>;
                       })()

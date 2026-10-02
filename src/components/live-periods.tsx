@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Radio, Clock, Repeat2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { classLabel, compareClasses } from "@/lib/schedule-utils";
@@ -17,7 +18,7 @@ const seasonFor = (s: Shift, d: string) => {
   return d >= s.winter_from && d < s.summer_from ? "winter" : "summer";
 };
 
-export function LivePeriods() {
+export function LivePeriods({ mine = false }: { mine?: boolean }) {
   const [now, setNow] = useState(() => new Date());
   const [periods, setPeriods] = useState<Period[]>([]);
   const [season, setSeason] = useState("winter");
@@ -77,16 +78,34 @@ export function LivePeriods() {
   const viewing = !!pickedP && pickedP.period_no !== autoP?.period_no;
   const rows: Row[] = useMemo(() => {
     if (!p) return [];
+    if (mine) {
+      const own = sched.filter((r) => r.period === p.period_no).map((r) => ({ id: r.id, teacher: "حصتك", cls: classLabel(r.grade, r.section), subject: r.subject }));
+      const waits = subs.filter((x) => x.period === p.period_no).map((x, i) => ({ id: `w${i}`, teacher: "حصة انتظار", cls: classLabel(x.grade, x.section), subject: "انتظار", sub: "أنت" }));
+      return [...own, ...waits];
+    }
     return sched.filter((r) => r.period === p.period_no).map((r) => {
       const s = subs.find((x) => x.period === r.period && x.absent_teacher_id === r.teacher_id && (x.substitute_teacher_id || x.substitute_staff_id));
       const subName = s ? names.get((s.substitute_teacher_id || s.substitute_staff_id)!) : undefined;
       return { id: r.id, teacher: names.get(r.teacher_id) ?? "—", cls: classLabel(r.grade, r.section), subject: r.subject, sub: subName, _g: r.grade, _s: r.section } as Row & { _g: string; _s: string };
     }).sort((a: any, b: any) => compareClasses({ grade: a._g, section: a._s }, { grade: b._g, section: b._s }));
-  }, [p, sched, subs, names]);
+  }, [p, sched, subs, names, mine]);
 
   const progress = p && state.kind === "live" ? Math.min(100, ((cur - mins(p.start_time)) / Math.max(1, mins(p.end_time) - mins(p.start_time))) * 100) : 0;
   const remaining = p ? (state.kind === "live" ? mins(p.end_time) - cur : mins(p.start_time) - cur) : 0;
   const subCount = rows.filter((r) => r.sub).length;
+  const alerted = useRef("");
+  useEffect(() => {
+    if (!mine || !autoP || !rows.length || picked != null) return;
+    const left = state.kind === "next" ? mins(autoP.start_time) - cur : state.kind === "live" ? 0 : 99;
+    const key = `${dateKey}-${autoP.period_no}`;
+    if (left <= 5 && alerted.current !== key) {
+      alerted.current = key;
+      const txt = `${state.kind === "live" ? "حصتك الآن" : `حصتك تبدأ بعد ${ar(left)} دقيقة`}: الحصة ${ORD[autoP.period_no] ?? ar(autoP.period_no)} — ${rows.map((r) => `${r.subject} ${r.cls}`).join("، ")}`;
+      toast.info("تنبيه الحصة 🔔", { description: txt, duration: 15000 });
+      try { if ("Notification" in window && Notification.permission === "granted") new Notification("تنبيه الحصة", { body: txt }); } catch { /* ignore */ }
+    }
+  }, [mine, autoP, rows, state.kind, cur, dateKey, picked]);
+  useEffect(() => { if (mine && "Notification" in window && Notification.permission === "default") void Notification.requestPermission().catch(() => undefined); }, [mine]);
 
   return (
     <section className="ds-card-hero ds-card-hero-sky ds-rise mt-4 flex-col items-stretch gap-5" style={{ animationDelay: "100ms" }} aria-live="polite">
@@ -97,7 +116,7 @@ export function LivePeriods() {
             <span className="sky-dot" aria-hidden="true" />
             <span className="text-[11px] font-bold tracking-widest text-sky-accent">{state.kind === "live" ? "بث مباشر" : state.kind === "next" ? "استعداد" : "متابعة"}</span>
           </div>
-          <h2 className="mt-1.5 font-display text-2xl sm:text-3xl">متابعة الحصص</h2>
+          <h2 className="mt-1.5 font-display text-2xl sm:text-3xl">{mine ? "حصصي اليوم" : "متابعة الحصص"}</h2>
           <p className="mt-1 text-sm text-sky-muted">
             {state.kind === "live" && <>الحصة {ORD[p!.period_no] ?? ar(p!.period_no)} الآن · {ar(rows.length)} فصلًا{subCount ? ` · ${ar(subCount)} انتظار` : ""}</>}
             {state.kind === "next" && <>تبدأ الحصة {ORD[p!.period_no] ?? ar(p!.period_no)} بعد {ar(remaining)} دقيقة</>}
