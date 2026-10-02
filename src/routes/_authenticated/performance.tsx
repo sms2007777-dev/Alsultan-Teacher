@@ -38,6 +38,7 @@ const CV_FIELDS = [
 type CV = { national_id: string; qualification: string; specialization: string; subjects: string[]; hire_date: string; show_service: boolean; rank: string; vision: string; experience: string };
 const EMPTY_CV: CV = { national_id: "", qualification: "", specialization: "", subjects: [], hire_date: "", show_service: true, rank: "", vision: "", experience: "" };
 const SUBJECTS = ["القرآن الكريم", "الدراسات الإسلامية", "اللغة العربية", "الرياضيات", "العلوم", "اللغة الإنجليزية", "الدراسات الاجتماعية", "المهارات الرقمية", "التربية الفنية", "التربية البدنية", "المهارات الحياتية", "التفكير الناقد"];
+type Person = { uid: string; name: string; role: string; cat: Cat; spec: string; count: number };
 type Ev = { id: string; item_no: string; path: string; name: string; mime: string };
 
 function detectCat(position: string): Cat | null {
@@ -72,6 +73,26 @@ function PerformancePage() {
   const [open, setOpen] = useState<Cat | null>(null);
   const [tab, setTab] = useState<"cv" | "ev">("cv");
   const [hidden, setHidden] = useState<string[]>([]);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [viewing, setViewing] = useState<Person | null>(null);
+  const [q, setQ] = useState("");
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    void (async () => {
+      const [t, s, e] = await Promise.all([
+        supabase.from("teachers").select("full_name, specialization, user_id").not("user_id", "is", null),
+        supabase.from("staff").select("full_name, position, user_id").not("user_id", "is", null),
+        supabase.from("perf_evidence").select("user_id, item_no, category"),
+      ]);
+      const cnt = new Map<string, Set<string>>();
+      for (const r of e.data ?? []) { const k = r.user_id; if (!cnt.has(k)) cnt.set(k, new Set()); cnt.get(k)!.add(`${r.category}/${r.item_no}`); }
+      const map = new Map<string, Person>();
+      for (const r of t.data ?? []) if (r.user_id && r.user_id !== user.id) map.set(r.user_id, { uid: r.user_id, name: r.full_name, role: "معلم", cat: "teacher", spec: r.specialization ?? "", count: cnt.get(r.user_id)?.size ?? 0 });
+      for (const r of s.data ?? []) if (r.user_id && r.user_id !== user.id) { const c = detectCat(r.position ?? ""); map.set(r.user_id, { uid: r.user_id, name: r.full_name, role: r.position || "إداري", cat: c ?? "teacher", spec: "", count: cnt.get(r.user_id)?.size ?? 0 }); }
+      setPeople([...map.values()].sort((a, b) => a.name.localeCompare(b.name, "ar")));
+    })();
+  }, [isAdmin, user.id]);
 
   useEffect(() => {
     void (async () => {
@@ -93,7 +114,7 @@ function PerformancePage() {
     <div className="min-h-screen bg-background font-sans text-foreground">
       <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md print:hidden">
         <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-5 sm:px-8">
-          <button onClick={() => (open ? setOpen(null) : history.back())} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold hover:text-gold" aria-label="رجوع"><ArrowRight className="h-5 w-5" /></button>
+          <button onClick={() => (open ? (setOpen(null), setViewing(null)) : history.back())} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold hover:text-gold" aria-label="رجوع"><ArrowRight className="h-5 w-5" /></button>
           <div className="truncate text-sm text-muted-foreground"><Link to="/dashboard">الرئيسية</Link> <span className="mx-1">/</span> <span className="font-medium text-foreground">الأداء الوظيفي</span></div>
         </div>
       </header>
@@ -114,19 +135,42 @@ function PerformancePage() {
                 );
               })}
             </div>
+            {isAdmin && (
+              <section className="mt-10">
+                <h2 className="font-display text-xl">ملفات المنسوبين <span className="text-xs font-normal text-muted-foreground">(عرض فقط — للمشرف)</span></h2>
+                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث بالاسم" className="mt-3 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm sm:max-w-xs" />
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {people.filter((p) => !q.trim() || p.name.includes(q.trim())).map((p) => (
+                    <button key={p.uid} onClick={() => { setViewing(p); setOpen(p.cat); setTab("ev"); }} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 text-right transition hover:-translate-y-0.5 hover:border-gold">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><Eye className="h-5 w-5" /></span>
+                      <span className="min-w-0 flex-1"><span className="block truncate font-medium">{p.name}</span><span className="block truncate text-xs text-muted-foreground">{p.role}</span></span>
+                      <span className={`rounded-full px-2 py-0.5 text-[11px] ${p.count ? "bg-gold/15 text-gold" : "bg-muted text-muted-foreground"}`}>{p.count ? `${p.count.toLocaleString("ar-SA")} بند` : "لا شواهد"}</span>
+                    </button>
+                  ))}
+                </div>
+                {people.length === 0 && <p className="mt-4 text-sm text-muted-foreground">لا توجد حسابات مفعّلة للمنسوبين بعد.</p>}
+              </section>
+            )}
             {myCat === null && !isAdmin && <p className="mt-6 text-sm text-muted-foreground">لم تُحدَّد فئتك بعد من بياناتك في المنصة. تواصل مع مدير المنصة.</p>}
           </>
         ) : (
           <>
-            <h1 className="font-display text-2xl sm:text-3xl">{CATS.find((c) => c.key === open)!.label}</h1>
+            <h1 className="font-display text-2xl sm:text-3xl">{viewing ? viewing.name : CATS.find((c) => c.key === open)!.label}</h1>
+            {viewing && (
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[11px] text-gold">عرض فقط</span>
+                <span>{viewing.role}</span>
+                <select value={open} onChange={(e) => setOpen(e.target.value as Cat)} className="h-9 rounded-lg border border-border bg-background px-2 text-xs">{CATS.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</select>
+              </div>
+            )}
             <div className="mt-5 flex w-fit rounded-xl border border-border bg-card p-1 print:hidden">
               {([["cv", "السيرة الذاتية"], ["ev", "الشواهد المهنية"]] as const).map(([k, l]) => (
                 <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-5 py-2 text-sm font-medium ${tab === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{l}</button>
               ))}
             </div>
             <div className="mt-6">
-              {tab === "cv" ? <CvPanel uid={user.id} name={name} baseSpec={baseSpec} role={CATS.find((c) => c.key === open)!.label.replace("شواهد أداء ", "")} hidden={hidden} setHidden={setHidden} isAdmin={isAdmin} />
-                : <EvidencePanel cat={open} uid={user.id} isAdmin={isAdmin} />}
+              {tab === "cv" ? <CvPanel key={viewing?.uid ?? "me"} readOnly={!!viewing} uid={viewing?.uid ?? user.id} name={viewing?.name ?? name} baseSpec={viewing?.spec ?? baseSpec} role={CATS.find((c) => c.key === open)!.label.replace("شواهد أداء ", "")} hidden={hidden} setHidden={setHidden} isAdmin={isAdmin} />
+                : <EvidencePanel key={viewing?.uid ?? "me"} readOnly={!!viewing} cat={open} uid={viewing?.uid ?? user.id} isAdmin={isAdmin} />}
             </div>
           </>
         )}
@@ -135,10 +179,10 @@ function PerformancePage() {
   );
 }
 
-function CvPanel({ uid, name, baseSpec, role, hidden, setHidden, isAdmin }: { uid: string; name: string; baseSpec: string; role: string; hidden: string[]; setHidden: (h: string[]) => void; isAdmin: boolean }) {
+function CvPanel({ uid, name, baseSpec, role, hidden, setHidden, isAdmin, readOnly }: { readOnly?: boolean; uid: string; name: string; baseSpec: string; role: string; hidden: string[]; setHidden: (h: string[]) => void; isAdmin: boolean }) {
   const [cv, setCv] = useState<CV>(EMPTY_CV);
   const [loaded, setLoaded] = useState(false);
-  const [preview, setPreview] = useState(false);
+  const [preview, setPreview] = useState(!!readOnly);
   const [busy, setBusy] = useState(false);
   const gen = useServerFn(generateVision);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -174,7 +218,7 @@ function CvPanel({ uid, name, baseSpec, role, hidden, setHidden, isAdmin }: { ui
 
   if (preview) return (
     <div className="grid gap-4">
-      <div className="flex gap-2 print:hidden"><button onClick={() => setPreview(false)} className="rounded-xl border border-border px-4 py-2 text-sm">رجوع للتعديل</button><button onClick={() => safePrint()} className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm text-primary-foreground"><Printer className="h-4 w-4" />طباعة</button></div>
+      <div className="flex gap-2 print:hidden">{!readOnly && <button onClick={() => setPreview(false)} className="rounded-xl border border-border px-4 py-2 text-sm">رجوع للتعديل</button>}<button onClick={() => safePrint()} className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm text-primary-foreground"><Printer className="h-4 w-4" />طباعة</button></div>
       <div className="perf-cv rounded-2xl border border-border bg-card p-8">
         <div className="border-b-2 border-gold pb-4"><h2 className="font-display text-3xl text-primary">{name || "—"}</h2><p className="mt-1 text-muted-foreground">{role}{cv.rank && show("rank") ? ` — ${cv.rank}` : ""}</p></div>
         {cv.vision && show("vision") && <div className="mt-5"><h3 className="font-bold text-primary">الرؤية المهنية</h3><p className="mt-1 leading-8">{cv.vision}</p></div>}
@@ -230,7 +274,8 @@ function CvPanel({ uid, name, baseSpec, role, hidden, setHidden, isAdmin }: { ui
   );
 }
 
-function EvidencePanel({ cat, uid, isAdmin }: { cat: Cat; uid: string; isAdmin: boolean }) {
+function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly }: { readOnly?: boolean; cat: Cat; uid: string; isAdmin: boolean }) {
+  const isAdmin = isAdminProp && !readOnly;
   const [items, setItems] = useState<PerfItem[] | null>(null);
   const [evs, setEvs] = useState<Ev[]>([]);
   const [edit, setEdit] = useState<PerfItem[] | null>(null);
@@ -353,7 +398,7 @@ function EvidencePanel({ cat, uid, isAdmin }: { cat: Cat; uid: string; isAdmin: 
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={`rounded-full px-2.5 py-0.5 text-[11px] ${ok ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>{ok ? "مكتمل" : "غير مكتمل"}</span>
                   <span className="text-xs text-muted-foreground">{list.length.toLocaleString("ar-SA")} / {MAX.toLocaleString("ar-SA")} شواهد</span>
-                  <button disabled={list.length >= MAX || busy === it.no} onClick={() => choose(it.no)} className="mr-auto flex items-center gap-1 rounded-lg bg-gold/15 px-3 py-1.5 text-xs text-gold disabled:opacity-40">{busy === it.no ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}رفع شاهد</button>
+                  {!readOnly && <button disabled={list.length >= MAX || busy === it.no} onClick={() => choose(it.no)} className="mr-auto flex items-center gap-1 rounded-lg bg-gold/15 px-3 py-1.5 text-xs text-gold disabled:opacity-40">{busy === it.no ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}رفع شاهد</button>}
                 </div>
                 {list.length > 0 && (
                   <div className="grid gap-1.5">
@@ -361,8 +406,8 @@ function EvidencePanel({ cat, uid, isAdmin }: { cat: Cat; uid: string; isAdmin: 
                       <div key={ev.id} className="flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-1.5 text-xs">
                         <FileText className="h-3.5 w-3.5 shrink-0 text-primary" /><span className="min-w-0 flex-1 truncate">{ev.name}</span>
                         <button onClick={() => view(ev)} aria-label="معاينة" className="p-1 text-primary"><Eye className="h-4 w-4" /></button>
-                        <button onClick={() => choose(it.no, ev)} aria-label="استبدال" className="p-1 text-gold"><RefreshCw className="h-4 w-4" /></button>
-                        <button onClick={() => remove(ev)} aria-label="حذف" className="p-1 text-destructive"><X className="h-4 w-4" /></button>
+                        {!readOnly && <button onClick={() => choose(it.no, ev)} aria-label="استبدال" className="p-1 text-gold"><RefreshCw className="h-4 w-4" /></button>}
+                        {!readOnly && <button onClick={() => remove(ev)} aria-label="حذف" className="p-1 text-destructive"><X className="h-4 w-4" /></button>}
                       </div>
                     ))}
                   </div>
