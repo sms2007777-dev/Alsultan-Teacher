@@ -454,11 +454,6 @@ function PrintSign({ teacher }: { teacher?: string }) {
         </div>
         <div className="text-muted-foreground">التاريخ: &nbsp;&nbsp;/&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;14هـ</div>
       </div>
-      <div className="no-print rounded-2xl border border-border bg-card p-4">
-        <h3 className="font-display text-lg">العدالة في توزيع الانتظار</h3>
-        <p className="mb-3 text-xs text-muted-foreground">عدد حصص الانتظار لكل معلم خلال آخر ثلاثة أشهر</p>
-        {!fair.length ? <p className="text-sm text-muted-foreground">لا توجد حصص انتظار مسجلة بعد.</p> : <ul className="space-y-1.5">{fair.map((r) => <li key={r.name} className={`grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-2 text-xs ${r.name === me.full_name ? "font-bold text-primary" : ""}`}><span className="truncate">{r.name}{r.name === me.full_name ? " (أنت)" : ""}</span><span className="h-2 overflow-hidden rounded-full bg-muted"><span className="block h-full bg-primary" style={{ width: `${(r.cnt / maxFair) * 100}%` }} /></span><span>{ar(r.cnt)}</span></li>)}</ul>}
-      </div>
     </div>
   );
 }
@@ -594,11 +589,6 @@ function SlotEditor({ slot, classes, exists, onClose, onSave, onDelete, onMove }
           <button onClick={() => onSave(s)} className="h-10 rounded-lg bg-primary px-6 text-sm font-bold text-primary-foreground">حفظ</button>
         </div>
       </div>
-      <div className="no-print rounded-2xl border border-border bg-card p-4">
-        <h3 className="font-display text-lg">العدالة في توزيع الانتظار</h3>
-        <p className="mb-3 text-xs text-muted-foreground">عدد حصص الانتظار لكل معلم خلال آخر ثلاثة أشهر</p>
-        {!fair.length ? <p className="text-sm text-muted-foreground">لا توجد حصص انتظار مسجلة بعد.</p> : <ul className="space-y-1.5">{fair.map((r) => <li key={r.name} className={`grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-2 text-xs ${r.name === me.full_name ? "font-bold text-primary" : ""}`}><span className="truncate">{r.name}{r.name === me.full_name ? " (أنت)" : ""}</span><span className="h-2 overflow-hidden rounded-full bg-muted"><span className="block h-full bg-primary" style={{ width: `${(r.cnt / maxFair) * 100}%` }} /></span><span>{ar(r.cnt)}</span></li>)}</ul>}
-      </div>
     </div>
   );
 }
@@ -690,11 +680,6 @@ function ImportDialog({ teachers, current, onClose, onDone }: { teachers: Teache
           </>
         )}
         {err && <p className="mt-3 text-sm text-destructive">{err}</p>}
-      </div>
-      <div className="no-print rounded-2xl border border-border bg-card p-4">
-        <h3 className="font-display text-lg">العدالة في توزيع الانتظار</h3>
-        <p className="mb-3 text-xs text-muted-foreground">عدد حصص الانتظار لكل معلم خلال آخر ثلاثة أشهر</p>
-        {!fair.length ? <p className="text-sm text-muted-foreground">لا توجد حصص انتظار مسجلة بعد.</p> : <ul className="space-y-1.5">{fair.map((r) => <li key={r.name} className={`grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-2 text-xs ${r.name === me.full_name ? "font-bold text-primary" : ""}`}><span className="truncate">{r.name}{r.name === me.full_name ? " (أنت)" : ""}</span><span className="h-2 overflow-hidden rounded-full bg-muted"><span className="block h-full bg-primary" style={{ width: `${(r.cnt / maxFair) * 100}%` }} /></span><span>{ar(r.cnt)}</span></li>)}</ul>}
       </div>
     </div>
   );
