@@ -142,6 +142,10 @@ function RecognitionPage() {
                       {r.recent && <span className="mt-1 inline-block rounded-full bg-muted px-2 py-0.5 text-[11px]">كُرّم مؤخرًا</span>}
                     </div>
                   </div>
+                  <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
+                    <div className="rounded-lg border border-border bg-muted/40 px-2 py-1.5"><div className="text-muted-foreground">نقاط المجتمعات المنجزة</div><div className="font-display text-base font-bold text-primary">{r.plc.toLocaleString("ar-SA")}</div></div>
+                    <div className="rounded-lg border border-border bg-muted/40 px-2 py-1.5"><div className="text-muted-foreground">اكتمال شواهد الأداء</div><div className="font-display text-base font-bold text-primary">{r.evidence === null ? "—" : `${r.evidence.toLocaleString("ar-SA")}٪`}</div><div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${r.evidence ?? 0}%` }} /></div></div>
+                  </div>
                   <div className="mt-3 flex flex-wrap gap-1.5">{r.met.map((m) => <span key={m.key} className="rounded-full border border-primary/20 bg-primary/5 px-2 py-0.5 text-[11px] text-primary">{m.badge}</span>)}</div>
                   {r.reason && <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{r.reason}</p>}
                   <div className="mt-3 flex items-center justify-between border-t border-border pt-3 text-xs">

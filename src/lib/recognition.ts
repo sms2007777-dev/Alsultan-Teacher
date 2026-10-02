@@ -19,9 +19,22 @@ export const INDICATORS: Indicator[] = [
   { key: "growth", label: "التفاعل مع النمو المهني", badge: "نمو مهني", weight: 1, score: (_, n, d) => (d.pdNames.size ? (d.pdNames.has(n.trim()) ? 1 : 0) : null) },
   { key: "waiting", label: "الالتزام بحصص الانتظار", badge: "التزام بالانتظار", weight: 1, score: (t, _, d) => (d.subs.some((r) => r.substitute_teacher_id === t) ? 1 : null) },
   { key: "madrasati", label: "تنفيذ المهام ورفع الشواهد (مدرستي)", badge: "شواهد مكتملة", weight: 2, score: (t, _, d) => avg(d.madrasati.filter((r) => r.teacher_id === t && r.category !== "note").map((r) => (r.status === "done" ? 1 : r.status === "partial" ? 0.5 : r.status === "missed" ? 0 : -1)).filter((x) => x >= 0)) },
-  { key: "plc", label: "المشاركة في مجتمعات التعلم المهنية (المنجزة)", badge: "مجتمع مهني", weight: 1, score: (t, _, d) => (d.plc.some((r) => r.member_ids.includes(t) || r.leader_id === t) ? 1 : null) },
+  { key: "plc", label: "نقاط مجتمعات التعلم المهنية المنجزة", badge: "مجتمع مهني", weight: 2, score: (t, _, d) => { const p = plcPoints(t, d); return p ? Math.min(1, p / PLC_TARGET) : null; } },
+  { key: "evidence", label: "شواهد الأداء الوظيفي ونسبة المدخلات في كل بند", badge: "شواهد أداء مكتملة", weight: 2, score: (t, _, d) => evidencePct(t, d) },
   { key: "work", label: "متابعة أعمال المعلم والتفاعل", badge: "أعمال متميزة", weight: 2, score: (t, _, d) => avg(d.work.filter((r) => r.teacher_id === t).map((r) => wv(r.value)).filter((x): x is number => x !== null)) },
 ];
+
+/** نقاط المجتمعات: قيادة اجتماع منجز = 2، عضوية = 1. الهدف للحصول على الدرجة الكاملة PLC_TARGET نقاط. */
+export const PLC_TARGET = 4;
+export function plcPoints(t: string, d: Data) { return d.plc.reduce((s, r) => s + (r.leader_id === t ? 2 : (r.member_ids ?? []).includes(t) ? 1 : 0), 0); }
+/** نسبة الشواهد: لكل بند في نموذج المعلم يكتمل بـ 3 شواهد، والنسبة = متوسط اكتمال البنود. */
+export function evidenceItems(t: string, d: Data) {
+  const uid = d.teachers.find((x) => x.id === t)?.user_id;
+  if (!uid || !d.evItems.length) return null;
+  const mine = d.evidence.filter((e) => e.user_id === uid && e.category === "teacher");
+  return d.evItems.map((no) => ({ no, count: mine.filter((e) => e.item_no === no).length }));
+}
+export function evidencePct(t: string, d: Data) { const it = evidenceItems(t, d); if (!it) return null; return it.reduce((s, x) => s + Math.min(1, x.count / 3), 0) / it.length; }
 
 export const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export function range(p: Period, ref = new Date()): { from: string; to: string; key: string } {
@@ -35,8 +48,8 @@ export function range(p: Period, ref = new Date()): { from: string; to: string; 
 export async function loadData(from: string, to: string) {
   const wkFrom = iso(new Date(new Date(from).getTime() - 6 * 864e5));
   const visFrom = iso(new Date(new Date(to).getTime() - 120 * 864e5));
-  const [teachers, absences, lateness, assembly, visits, pd, subs, madrasati, work, recs, settings, plc] = await Promise.all([
-    supabase.from("teachers").select("id, full_name").order("full_name"),
+  const [teachers, absences, lateness, assembly, visits, pd, subs, madrasati, work, recs, settings, plc, evidence, tpl] = await Promise.all([
+    supabase.from("teachers").select("id, full_name, user_id").order("full_name"),
     supabase.from("teacher_absences").select("teacher_id, excused").gte("absence_date", from).lte("absence_date", to),
     supabase.from("teacher_lateness").select("teacher_id, excused, minutes").gte("late_date", from).lte("late_date", to),
     supabase.from("morning_assembly").select("teacher_id, absent, inactive").gte("assembly_date", from).lte("assembly_date", to),
@@ -48,17 +61,21 @@ export async function loadData(from: string, to: string) {
     supabase.from("recognitions").select("teacher_id, rec_date, kind").order("rec_date", { ascending: false }),
     supabase.from("recognition_settings").select("*").eq("id", 1).maybeSingle(),
     supabase.from("plc_meetings").select("leader_id, member_ids, completed_at").eq("status", "done").gte("completed_at", visFrom).lte("completed_at", to + "T23:59:59"),
+    supabase.from("perf_evidence").select("user_id, category, item_no").eq("category", "teacher").limit(10000),
+    supabase.from("perf_templates").select("items").eq("category", "teacher").maybeSingle(),
   ]);
+  const rawItems = Array.isArray(tpl.data?.items) ? (tpl.data.items as unknown[]) : [];
+  const evItems = rawItems.map((it, i) => { const o = it as Record<string, unknown> | null; return String(o && typeof o === "object" ? (o["no"] ?? o["id"] ?? i + 1) : i + 1); });
   const s = settings.data;
   return {
     teachers: teachers.data ?? [], absences: absences.data ?? [], lateness: lateness.data ?? [], assembly: assembly.data ?? [],
     visits: visits.data ?? [], pdNames: new Set((pd.data ?? []).map((r) => r.respondent_name.trim())), subs: subs.data ?? [],
-    madrasati: madrasati.data ?? [], work: work.data ?? [], recs: recs.data ?? [], plc: plc.data ?? [],
+    madrasati: madrasati.data ?? [], work: work.data ?? [], recs: recs.data ?? [], plc: plc.data ?? [], evidence: evidence.data ?? [], evItems,
     settings: s ? { weights: (s.weights as Record<string, number>) ?? {}, disabled: (s.disabled as string[]) ?? [], threshold: s.threshold, cooldown_days: s.cooldown_days } : DEFAULT_SETTINGS,
   };
 }
 
-export type Result = { id: string; name: string; pct: number; met: Indicator[]; reason: string; eligible: boolean; last: { rec_date: string; kind: string } | undefined; recent: boolean };
+export type Result = { id: string; name: string; pct: number; plc: number; evidence: number | null; met: Indicator[]; reason: string; eligible: boolean; last: { rec_date: string; kind: string } | undefined; recent: boolean };
 
 export function evaluate(d: Data): Result[] {
   const st = d.settings; const today = Date.now();
@@ -74,7 +91,8 @@ export function evaluate(d: Data): Result[] {
     const last = d.recs.find((r) => r.teacher_id === t.id);
     const recent = !!last && (today - new Date(last.rec_date).getTime()) / 864e5 < st.cooldown_days;
     const reason = met.length ? `حقق ${met.length} مؤشرات تميز: ${met.map((m) => m.badge).join("، ")} — بنسبة ${pct}٪` : "";
-    return { id: t.id, name: t.full_name, pct, met, reason, eligible: n >= 3 && pct >= st.threshold && met.length >= 3, last, recent };
+    const ev = evidencePct(t.id, d);
+    return { id: t.id, name: t.full_name, pct, plc: plcPoints(t.id, d), evidence: ev === null ? null : Math.round(ev * 100), met, reason, eligible: n >= 3 && pct >= st.threshold && met.length >= 3, last, recent };
   }).sort((a, b) => b.pct - a.pct);
 }
 
