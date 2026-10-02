@@ -1,0 +1,3 @@
+CREATE POLICY "perf_cv admin read" ON public.perf_cv FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'admin'::app_role));
+CREATE POLICY "perf_evidence admin read" ON public.perf_evidence FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'admin'::app_role));
+CREATE POLICY "perf files admin read" ON storage.objects FOR SELECT TO authenticated USING (bucket_id = 'perf-evidence' AND public.has_role(auth.uid(), 'admin'::app_role));
