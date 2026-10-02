@@ -15,7 +15,7 @@ const COVERS: { key: Cover; label: string; note: string }[] = [
   { key: "classic", label: "الرسمي", note: "إطار هندسي هادئ" },
   { key: "minimal", label: "الحديث", note: "مساحات بيضاء أنيقة" },
 ];
-const EMPTY_CV: CV = { national_id: "", qualification: "", specialization: "", subjects: [], hire_date: "", show_service: true, rank: "", vision: "", experience: "", portfolio_cover: "royal" };
+const EMPTY_CV: CV = { display_name: "", national_id: "", qualification: "", specialization: "", subjects: [], hire_date: "", show_service: true, rank: "", vision: "", experience: "", portfolio_cover: "royal" };
 
 function serviceText(value: string) {
   if (!value) return "";
