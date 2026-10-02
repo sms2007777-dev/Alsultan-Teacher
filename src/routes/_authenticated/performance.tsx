@@ -50,10 +50,17 @@ function detectCat(position: string): Cat | null {
 }
 function serviceText(d: string) {
   if (!d) return "";
-  const a = new Date(d), n = new Date();
-  let y = n.getFullYear() - a.getFullYear(), m = n.getMonth() - a.getMonth();
+  const a = new Date(`${d}T00:00:00`), n = new Date();
+  if (Number.isNaN(a.getTime()) || a.getFullYear() < 1950 || a > n) return "";
+  let y = n.getFullYear() - a.getFullYear(), m = n.getMonth() - a.getMonth(), dd = n.getDate() - a.getDate();
+  if (dd < 0) { m--; dd += new Date(n.getFullYear(), n.getMonth(), 0).getDate(); }
   if (m < 0) { y--; m += 12; }
-  return `${y.toLocaleString("ar-SA", { useGrouping: false })} سنة${m ? ` و${m.toLocaleString("ar-SA")} شهر` : ""}`;
+  const num = (v: number) => v.toLocaleString("ar-SA", { useGrouping: false });
+  const parts: string[] = [];
+  if (y) parts.push(y === 1 ? "سنة" : y === 2 ? "سنتان" : `${num(y)} ${y <= 10 ? "سنوات" : "سنة"}`);
+  if (m) parts.push(m === 1 ? "شهر" : m === 2 ? "شهران" : `${num(m)} ${m <= 10 ? "أشهر" : "شهرًا"}`);
+  if (dd && !y) parts.push(dd === 1 ? "يوم" : dd === 2 ? "يومان" : `${num(dd)} ${dd <= 10 ? "أيام" : "يومًا"}`);
+  return parts.length ? parts.join(" و") : "أقل من يوم";
 }
 async function compress(f: File): Promise<Blob> {
   if (!f.type.startsWith("image/") || f.size < 400_000) return f;
@@ -179,6 +186,10 @@ function PerformancePage() {
   );
 }
 
+function Field({ show, k, label, children }: { show: (k: string) => boolean; k: string; label: string; children: React.ReactNode }) {
+  return show(k) ? <label className="grid gap-1.5 text-sm"><span className="font-medium">{label}</span>{children}</label> : null;
+}
+
 function CvPanel({ uid, name, baseSpec, role, hidden, setHidden, isAdmin, readOnly }: { readOnly?: boolean; uid: string; name: string; baseSpec: string; role: string; hidden: string[]; setHidden: (h: string[]) => void; isAdmin: boolean }) {
   const [cv, setCv] = useState<CV>(EMPTY_CV);
   const [loaded, setLoaded] = useState(false);
@@ -214,8 +225,7 @@ function CvPanel({ uid, name, baseSpec, role, hidden, setHidden, isAdmin, readOn
   };
   if (!loaded) return <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />;
   const inp = "h-11 w-full rounded-xl border border-border bg-background px-3 text-sm";
-  const F = ({ k, label, children }: { k: string; label: string; children: React.ReactNode }) => show(k) ? <label className="grid gap-1.5 text-sm"><span className="font-medium">{label}</span>{children}</label> : null;
-
+  
   if (preview) return (
     <div className="grid gap-4">
       <div className="flex gap-2 print:hidden">{!readOnly && <button onClick={() => setPreview(false)} className="rounded-xl border border-border px-4 py-2 text-sm">رجوع للتعديل</button>}<button onClick={() => safePrint()} className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm text-primary-foreground"><Printer className="h-4 w-4" />طباعة</button></div>
@@ -246,11 +256,11 @@ function CvPanel({ uid, name, baseSpec, role, hidden, setHidden, isAdmin, readOn
       )}
       <div className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2">
         <label className="grid gap-1.5 text-sm"><span className="font-medium">الاسم</span><input value={name} readOnly className={`${inp} bg-muted`} /></label>
-        <F k="national_id" label="السجل المدني"><input inputMode="numeric" value={cv.national_id} onChange={(e) => set({ national_id: e.target.value.replace(/\D/g, "").slice(0, 10) })} className={inp} /></F>
-        <F k="qualification" label="نوع المؤهل"><select value={cv.qualification} onChange={(e) => set({ qualification: e.target.value })} className={inp}><option value="">اختر</option>{["دبلوم", "بكالوريوس", "ماجستير", "دكتوراه"].map((q) => <option key={q}>{q}</option>)}</select></F>
-        <F k="specialization" label="التخصص"><input value={cv.specialization} onChange={(e) => set({ specialization: e.target.value })} className={inp} /></F>
-        <F k="hire_date" label="تاريخ التعيين"><input type="date" value={cv.hire_date} onChange={(e) => set({ hire_date: e.target.value })} className={inp} /></F>
-        <F k="rank" label="الرتبة المهنية"><select value={cv.rank} onChange={(e) => set({ rank: e.target.value })} className={inp}><option value="">اختر</option>{["ممارس", "متقدم", "خبير"].map((q) => <option key={q}>{q}</option>)}</select></F>
+        <Field show={show} k="national_id" label="السجل المدني"><input inputMode="numeric" value={cv.national_id} onChange={(e) => set({ national_id: e.target.value.replace(/\D/g, "").slice(0, 10) })} className={inp} /></Field>
+        <Field show={show} k="qualification" label="نوع المؤهل"><select value={cv.qualification} onChange={(e) => set({ qualification: e.target.value })} className={inp}><option value="">اختر</option>{["دبلوم", "بكالوريوس", "ماجستير", "دكتوراه"].map((q) => <option key={q}>{q}</option>)}</select></Field>
+        <Field show={show} k="specialization" label="التخصص"><input value={cv.specialization} onChange={(e) => set({ specialization: e.target.value })} className={inp} /></Field>
+        <Field show={show} k="hire_date" label="تاريخ التعيين"><input type="date" value={cv.hire_date} onChange={(e) => set({ hire_date: e.target.value })} className={inp} /></Field>
+        <Field show={show} k="rank" label="الرتبة المهنية"><select value={cv.rank} onChange={(e) => set({ rank: e.target.value })} className={inp}><option value="">اختر</option>{["ممارس", "متقدم", "خبير"].map((q) => <option key={q}>{q}</option>)}</select></Field>
         {show("service") && (
           <div className="grid gap-1.5 text-sm sm:col-span-2"><span className="font-medium">مدة الخدمة</span>
             <div className="flex items-center gap-3"><span className="rounded-xl bg-muted px-3 py-2">{serviceText(cv.hire_date) || "تُحسب من تاريخ التعيين"}</span><label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={cv.show_service} onChange={(e) => set({ show_service: e.target.checked })} />إظهارها في السيرة</label></div>
