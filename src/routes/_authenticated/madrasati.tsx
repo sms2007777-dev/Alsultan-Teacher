@@ -4,6 +4,7 @@ import {
   ArrowRight, BookCheck, CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardCheck,
   Loader2, Minus, NotebookPen, Printer, Search, Sparkles, StickyNote, X,
 } from "lucide-react";
+import { MyMadrasati } from "@/components/self-views";
 import { supabase } from "@/integrations/supabase/client";
 import { IconMadrasati } from "@/components/sultan-icons";
 import moeLogo from "@/assets/moe-official-logo.png";
@@ -12,7 +13,7 @@ import { DEFAULT_CALENDAR, semesterOf, weekInfo, weekOrdinal, type Holiday, type
 
 export const Route = createFileRoute("/_authenticated/madrasati")({
   beforeLoad: ({ context }) => {
-    if (!context.isAdmin) throw redirect({ to: "/dashboard" });
+    if (!context.isAdmin && !context.isTeacher) throw redirect({ to: "/dashboard" });
   },
   head: () => ({
     meta: [
@@ -24,7 +25,7 @@ export const Route = createFileRoute("/_authenticated/madrasati")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: MadrasatiPage,
+  component: () => (Route.useRouteContext().isAdmin ? <MadrasatiPage /> : <MyMadrasati />),
 });
 
 type Teacher = { id: string; full_name: string; specialization: string };
