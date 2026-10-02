@@ -49,13 +49,13 @@ function UsersPage() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {items.map((it, i) => {
             const Icon = it.icon;
-            const cls = "ds-card ds-rise group flex-col items-start gap-6 p-7";
+            const cls = `section-nav-card ds-rise group ${i === 0 ? "section-nav-featured sm:col-span-2" : ""}`;
             const st = { animationDelay: `${120 + i * 70}ms` };
             const body = (<>
-                <div className="ds-glyph h-16 w-16"><Icon className="h-9 w-9" /></div>
+                <div className="section-nav-glyph"><Icon className="h-8 w-8" /></div>
                 <div>
-                  <h2 className="font-display text-xl">{it.title}</h2>
-                  <p className="mt-1 text-xs text-muted-foreground">{it.description}</p>
+                  <h2 className="font-display text-xl font-bold">{it.title}</h2>
+                  <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{it.description}</p>
                 </div>
             </>);
             const to = it.title === "المعلمون" ? "/users/teachers" : it.title === "الهيئة الإدارية" ? "/users/staff" : "/users/classes";

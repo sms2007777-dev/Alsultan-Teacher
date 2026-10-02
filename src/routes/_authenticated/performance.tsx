@@ -162,9 +162,9 @@ function PerformancePage() {
                 const allowed = isAdmin || c.key === myCat;
                 return (
                   <button key={c.key} disabled={!allowed} onClick={() => { setOpen(c.key); setTab("cv"); }}
-                    className={`grid gap-3 rounded-2xl border p-6 text-right transition ${c.key === myCat ? "border-gold bg-gold/5 shadow-md" : "border-border bg-card"} ${allowed ? "hover:-translate-y-0.5 hover:border-gold" : "opacity-50"}`}>
-                    <div className="flex items-center justify-between"><FileText className="h-7 w-7 text-primary" />{!allowed ? <Lock className="h-4 w-4 text-muted-foreground" /> : c.key === myCat ? <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[11px] text-gold">ملفك</span> : null}</div>
-                    <div className="font-display text-lg">{c.label}</div>
+                    className={`section-nav-card ds-rise text-right ${c.key === myCat ? "section-nav-featured" : ""} ${allowed ? "" : "cursor-not-allowed opacity-50"}`}>
+                    <div className="flex w-full items-start justify-between"><span className="section-nav-glyph"><FileText className="h-7 w-7" /></span>{!allowed ? <Lock className="h-4 w-4 text-muted-foreground" /> : c.key === myCat ? <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[11px] text-gold">ملفك</span> : null}</div>
+                    <div className="font-display text-lg font-bold">{c.label}</div>
                   </button>
                 );
               })}

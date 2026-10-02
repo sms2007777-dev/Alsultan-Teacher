@@ -354,14 +354,14 @@ function Index() {
                   const idx = sections.indexOf(s);
                   return (
                     (() => {
-                        const cls = "ds-card ds-rise group";
+                        const cls = "section-nav-card ds-rise group min-h-0 p-5";
                         const st = { animationDelay: `${120 + (gi * 4 + i) * 45}ms` };
                         const content = (<>
-                      <div className="ds-glyph"><Icon className="h-6 w-6" /></div>
+                      <div className="section-nav-glyph h-12 w-12"><Icon className="h-6 w-6" /></div>
                       <div className="min-w-0 flex-1">
                         <div className="text-[10px] font-medium text-gold">{arabicDigits(idx + 1)}</div>
-                        <h3 className="mt-0.5 truncate text-[15px] font-semibold">{s.title}</h3>
-                        <p className="mt-0.5 truncate text-xs text-muted-foreground">{s.description}</p>
+                        <h3 className="mt-0.5 text-[15px] font-bold leading-6">{s.title}</h3>
+                        <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{s.description}</p>
                       </div>
                       <ArrowUpLeft className="h-4 w-4 shrink-0 text-muted-foreground opacity-40 transition-all duration-300 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary group-hover:opacity-100" />
                     </>);
