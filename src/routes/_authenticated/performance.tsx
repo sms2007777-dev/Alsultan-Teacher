@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { pdfToImages } from "@/lib/schedule-utils";
 import { safePrint } from "@/lib/print";
 import { extractPerfItems, generateVision, type PerfItem } from "@/lib/performance-ai.functions";
+import { PerformancePortfolio } from "@/components/performance-portfolio";
 
 export const Route = createFileRoute("/_authenticated/performance")({
   head: () => ({
@@ -78,11 +79,24 @@ function PerformancePage() {
   const [myCat, setMyCat] = useState<Cat | null>(null);
   const [baseSpec, setBaseSpec] = useState("");
   const [open, setOpen] = useState<Cat | null>(null);
-  const [tab, setTab] = useState<"cv" | "ev">("cv");
+  const [tab, setTab] = useState<"cv" | "ev" | "portfolio">("cv");
   const [hidden, setHidden] = useState<string[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const [viewing, setViewing] = useState<Person | null>(null);
   const [q, setQ] = useState("");
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("autoprint") !== "portfolio") return;
+    const requestedCat = params.get("portfolioCat");
+    if (!CATS.some((category) => category.key === requestedCat)) return;
+    const cat = requestedCat as Cat;
+    const requestedUid = params.get("portfolioUid");
+    setOpen(cat); setTab("portfolio");
+    if (isAdmin && requestedUid && requestedUid !== user.id) {
+      setViewing({ uid: requestedUid, name: params.get("portfolioName") || "—", role: params.get("portfolioRole") || "منسوب", cat, spec: "", count: 0 });
+    }
+  }, [isAdmin, user.id]);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -170,14 +184,15 @@ function PerformancePage() {
                 <select value={open} onChange={(e) => setOpen(e.target.value as Cat)} className="h-9 rounded-lg border border-border bg-background px-2 text-xs">{CATS.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</select>
               </div>
             )}
-            <div className="mt-5 flex w-fit rounded-xl border border-border bg-card p-1 print:hidden">
-              {([["cv", "السيرة الذاتية"], ["ev", "الشواهد المهنية"]] as const).map(([k, l]) => (
+            <div className="mt-5 flex w-full flex-wrap rounded-xl border border-border bg-card p-1 print:hidden sm:w-fit">
+              {([["cv", "السيرة الذاتية"], ["ev", "الشواهد المهنية"], ["portfolio", "ملف الإنجاز الذكي"]] as const).map(([k, l]) => (
                 <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-5 py-2 text-sm font-medium ${tab === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{l}</button>
               ))}
             </div>
             <div className="mt-6">
               {tab === "cv" ? <CvPanel key={viewing?.uid ?? "me"} readOnly={!!viewing} uid={viewing?.uid ?? user.id} name={viewing?.name ?? name} baseSpec={viewing?.spec ?? baseSpec} role={CATS.find((c) => c.key === open)!.label.replace("شواهد أداء ", "")} hidden={hidden} setHidden={setHidden} isAdmin={isAdmin} />
-                : <EvidencePanel key={viewing?.uid ?? "me"} readOnly={!!viewing} cat={open} uid={viewing?.uid ?? user.id} isAdmin={isAdmin} />}
+                : tab === "ev" ? <EvidencePanel key={viewing?.uid ?? "me"} readOnly={!!viewing} cat={open} uid={viewing?.uid ?? user.id} isAdmin={isAdmin} />
+                  : <PerformancePortfolio key={`${viewing?.uid ?? "me"}-${open}`} uid={viewing?.uid ?? user.id} name={viewing?.name ?? name} role={CATS.find((c) => c.key === open)!.label.replace("شواهد أداء ", "")} cat={open} hidden={hidden} />}
             </div>
           </>
         )}
