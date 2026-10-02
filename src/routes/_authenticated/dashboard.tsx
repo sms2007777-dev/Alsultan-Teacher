@@ -338,7 +338,7 @@ function Index() {
                 </div>
               </Link>
               <a
-                href="https://sultan-smart.shop/dashboard"
+                href="https://sultan-smart.shop/login?sso=sultan"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="section-nav-card mt-4"
