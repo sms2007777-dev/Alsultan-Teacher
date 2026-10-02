@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_authenticated/discipline_/accountability
   component: AccountabilityPage,
 });
 
-type Person = { id: string; name: string; nid: string; position: string; staff: boolean };
+type Person = { id: string; name: string; nid: string; position: string; specialty: string; staff: boolean };
 type Tpl = { kind: Kind; file_name: string; path: string; fields: Field[] };
 type Page = { src: string; w: number; h: number };
 const inp = "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-primary";
@@ -48,8 +48,8 @@ function AccountabilityPage() {
       supabase.from("accountability_records").select("*").order("record_date", { ascending: false }).limit(1000),
     ]);
     const ps: Person[] = [
-      ...(t.data ?? []).map((x) => ({ id: x.id, name: x.full_name, nid: x.national_id, position: "معلم" + (x.specialization ? ` ${x.specialization}` : ""), staff: false })),
-      ...(s.data ?? []).map((x) => ({ id: x.id, name: x.full_name, nid: x.national_id, position: x.position || "إداري", staff: true })),
+      ...(t.data ?? []).map((x) => ({ id: x.id, name: x.full_name, nid: x.national_id, position: "معلم", specialty: x.specialization ?? "", staff: false })),
+      ...(s.data ?? []).map((x) => ({ id: x.id, name: x.full_name, nid: x.national_id, position: x.position || "إداري", specialty: "", staff: true })),
     ].sort((a, b) => a.name.localeCompare(b.name, "ar"));
     setPeople(ps);
     setTpls(Object.fromEntries((tp.data ?? []).map((x) => [x.kind, { ...x, kind: x.kind as Kind, fields: (x.fields as Field[]) ?? [] }])));
@@ -83,7 +83,7 @@ function AccountabilityPage() {
     } catch (e) { toast.error(e instanceof Error ? e.message : "تعذّر الرفع"); } finally { setBusy(false); }
   };
 
-  const pick = (id: string) => { const p = people.find((x) => x.id === id); if (p) setForm({ ...form, person_id: p.id, person_name: p.name, national_id: p.nid, position: p.position, is_staff: p.staff }); };
+  const pick = (id: string) => { const p = people.find((x) => x.id === id); if (p) setForm({ ...form, person_id: p.id, person_name: p.name, national_id: p.nid, position: p.position, is_staff: p.staff, values: { ...form.values, specialty: p.specialty } }); };
   const setDays = (n: number) => setForm({ ...form, days: n, date_to: addDays(form.record_date, n - 1) });
 
   const save = async () => {
@@ -152,10 +152,12 @@ function AccountabilityPage() {
               <label className="text-sm font-medium">الموظف
                 <select className={inp + " mt-1"} value={form.person_id ?? ""} onChange={(e) => pick(e.target.value)}>
                   <option value="">اختر الموظف…</option>
-                  {people.map((p) => <option key={p.id} value={p.id}>{p.name} — {p.position}</option>)}
+                  {people.map((p) => <option key={p.id} value={p.id}>{p.name} — {p.position}{p.specialty ? ` · ${p.specialty}` : ""}</option>)}
                 </select>
               </label>
               <label className="text-sm font-medium">السجل المدني<input className={inp + " mt-1"} value={form.national_id} onChange={(e) => setForm({ ...form, national_id: e.target.value })} inputMode="numeric" maxLength={15} /></label>
+              <label className="text-sm font-medium">العمل الحالي<input className={inp + " mt-1"} value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} maxLength={80} /></label>
+              <label className="text-sm font-medium">التخصص<input className={inp + " mt-1"} value={form.values["specialty"] ?? ""} onChange={(e) => setForm({ ...form, values: { ...form.values, specialty: e.target.value } })} maxLength={80} /></label>
             </div>
 
             {form.kind === "absence" && (<>
