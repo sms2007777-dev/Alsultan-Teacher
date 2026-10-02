@@ -1,7 +1,7 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, Clock, Plus, Printer, Search, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowRight, Clock, Pencil, Plus, Printer, Search, Sparkles, Trash2, X } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { analyzeLateness, type LatenessInsights } from "@/lib/lateness-insights.functions";
 import { classLabel } from "@/lib/schedule-utils";
@@ -335,6 +335,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
   const [to, setTo] = useState(today());
   const [form, setForm] = useState<Omit<Late, "id"> | null>(null);
   const [msg, setMsg] = useState("");
+  const [editId, setEditId] = useState<string | null>(null);
   const [shift, setShift] = useState<Shift>(DEFAULT_SHIFT);
   const [editShift, setEditShift] = useState<Shift | null>(null);
   const [tH, setTH] = useState(7); const [tM, setTM] = useState(0);
@@ -352,8 +353,16 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
   const eventTime = `${pad(tH)}:${pad(tM)}`;
   const autoMin = !form ? 0 : form.kind === "morning" ? Math.max(0, toMin(eventTime) - toMin(start)) : form.kind === "early_leave" ? Math.max(0, toMin(end) - toMin(eventTime)) : dH * 60 + dM;
   function openForm() {
-    setMsg(""); const [h = 7, m = 0] = start.split(":").map(Number); setTH(h); setTM(m); setDH(0); setDM(0); setPeriodNo(0);
+    setMsg(""); setEditId(null); const [h = 7, m = 0] = start.split(":").map(Number); setTH(h); setTM(m); setDH(0); setDM(0); setPeriodNo(0);
     setForm({ teacher_id: "", late_date: today(), kind: "morning", minutes: 0, excused: false, note: "" });
+  }
+  function openEdit(r: Late) {
+    setMsg(""); setEditId(r.id);
+    const timed = r.kind === "morning" || r.kind === "early_leave";
+    if (timed && r.event_time) { const [h = 7, m = 0] = r.event_time.split(":").map(Number); setTH(h); setTM(m); }
+    else { const ref = r.kind === "early_leave" ? end : start; const [h = 7, m = 0] = ref.split(":").map(Number); setTH(h); setTM(m); }
+    setDH(Math.floor(r.minutes / 60)); setDM(r.minutes % 60); setPeriodNo(r.period_no ?? 0);
+    setForm({ teacher_id: r.teacher_id, late_date: r.late_date, kind: r.kind, minutes: r.minutes, excused: r.excused, note: r.note ?? "" });
   }
   function pickKind(k: Kind) {
     if (!form) return; setForm({ ...form, kind: k });
@@ -377,9 +386,12 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
     if (!form.teacher_id) return setMsg("اختر الشخص");
     if (!(autoMin > 0)) return setMsg(form.kind === "morning" ? "وقت الحضور ليس بعد بداية الدوام" : form.kind === "early_leave" ? "وقت الخروج ليس قبل نهاية الدوام" : "حدد مدة التأخر");
     const tbl = teachers.find((t) => t.id === form.teacher_id)?.staff ? "staff_lateness" : "teacher_lateness";
-    const { error } = await supabase.from(tbl).insert({ ...form, minutes: autoMin, event_time: isTimed ? eventTime : null, season: isTimed ? curSeason : null, shift_time: isTimed ? (form.kind === "morning" ? start : end) : null, period_no: !isTimed && periodNo ? periodNo : null });
+    const payload = { ...form, note: form.excused ? form.note : "", minutes: autoMin, event_time: isTimed ? eventTime : null, season: isTimed ? curSeason : null, shift_time: isTimed ? (form.kind === "morning" ? start : end) : null, period_no: !isTimed && periodNo ? periodNo : null };
+    const { error } = editId
+      ? await supabase.from(tbl).update(payload).eq("id", editId)
+      : await supabase.from(tbl).insert(payload);
     if (error) return setMsg("تعذّر الحفظ");
-    setForm(null); setMsg(""); load();
+    setForm(null); setEditId(null); setMsg(""); load();
   }
   async function toggleExcuse(r: Late) {
     const to = !r.excused;
@@ -460,7 +472,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
                   <td className="px-3 py-3 sm:px-4">{ar(r.minutes)}{r.event_time && <div className="whitespace-nowrap text-[11px] text-muted-foreground">{r.kind === "morning" ? "حضر" : "خرج"} {fmtTime(r.event_time)}{r.shift_time && ` · الدوام ${fmtTime(r.shift_time)}`}</div>}</td>
                   <td className="px-3 py-3 sm:px-4">{r.excused ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">بعذر</span> : <span className="text-xs text-muted-foreground">بدون عذر</span>}{r.note && <div className="text-[11px] text-muted-foreground">{r.note}</div>}</td>
                   <td className="px-3 py-3 sm:px-4"><button onClick={() => toggleExcuse(r)} title="تعديل يدوي" className="whitespace-nowrap rounded-md border border-border px-2 py-1 text-xs transition hover:border-primary hover:text-primary">{r.excused ? "إلغاء العذر" : "تحويل إلى عذر"}</button></td>
-                  <td className="px-3 py-3 sm:px-4"><button onClick={() => remove(r.id)} aria-label="حذف" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button></td>
+                  <td className="px-3 py-3 sm:px-4"><div className="flex items-center gap-3"><button onClick={() => openEdit(r)} aria-label="تعديل السجل" title="تعديل السجل" className="text-muted-foreground hover:text-primary"><Pencil className="h-4 w-4" /></button><button onClick={() => remove(r.id)} aria-label="حذف" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button></div></td>
                 </tr>
               ))}
             </tbody>
@@ -469,11 +481,11 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
       </div>
 
       {form && createPortal(
-        <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4" onClick={() => setForm(null)}>
+        <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4" onClick={() => { setForm(null); setEditId(null); }}>
           <div className="w-full max-w-md space-y-4 rounded-2xl border border-border bg-card p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between"><h3 className="font-display text-xl">تسجيل تأخر</h3><button onClick={() => setForm(null)} aria-label="إغلاق"><X className="h-5 w-5" /></button></div>
+            <div className="flex items-center justify-between"><h3 className="font-display text-xl">{editId ? "تعديل سجل تأخر" : "تسجيل تأخر"}</h3><button onClick={() => { setForm(null); setEditId(null); }} aria-label="إغلاق"><X className="h-5 w-5" /></button></div>
             <label className="block text-xs text-muted-foreground">المعلم / الهيئة الإدارية
-              <select value={form.teacher_id} onChange={(e) => setForm({ ...form, teacher_id: e.target.value })} className={`${inputCls} mt-1`}>
+              <select value={form.teacher_id} disabled={!!editId} onChange={(e) => setForm({ ...form, teacher_id: e.target.value })} className={`${inputCls} mt-1 disabled:opacity-60`}>
                 <option value="">اختر الاسم</option>
                 <optgroup label="المعلمون">{teachers.filter((t) => !t.staff).map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</optgroup>
                 <optgroup label="الهيئة الإدارية">{teachers.filter((t) => t.staff).map((t) => <option key={t.id} value={t.id}>{t.full_name} — {t.specialization}</option>)}</optgroup>
@@ -520,7 +532,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
             </div>
             {form.excused && <input placeholder="سبب العذر (اختياري)" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} className={inputCls} />}
             {msg && <p className="text-sm text-destructive">{msg}</p>}
-            <button onClick={save} className="h-11 w-full rounded-lg bg-primary text-sm font-medium text-primary-foreground">حفظ</button>
+            <button onClick={save} className="h-11 w-full rounded-lg bg-primary text-sm font-medium text-primary-foreground">{editId ? "حفظ التعديلات" : "حفظ"}</button>
           </div>
         </div>, document.body
       )}
@@ -602,6 +614,8 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
   const [allLate, setAllLate] = useState<Late[]>([]);
   const [loading, setLoading] = useState(false);
   const [absNotes, setAbsNotes] = useState<Map<string, string>>(new Map());
+  const [absEdit, setAbsEdit] = useState<{ old: string; date: string; excused: boolean; note: string } | null>(null);
+  const [absMsg, setAbsMsg] = useState("");
   const [profile, setProfile] = useState<{ school_name: string; edu_dept: string } | null>(null);
 
   useEffect(() => {
@@ -782,6 +796,15 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
                 <span className="w-6 text-xs text-gold">{ar(i + 1)}</span>
                 <span className="w-20 text-sm font-medium">{weekday(d)}</span>
                 <span className="flex-1 text-sm">{d}<Hj d={d} />{absEx.has(d) && absNotes.get(d) && <span className="mt-1 block text-[11px] text-primary">سبب العذر: {absNotes.get(d)}</span>}</span>
+                <button onClick={() => { setAbsMsg(""); setAbsEdit({ old: d, date: d, excused: absEx.has(d), note: absNotes.get(d) ?? "" }); }} aria-label="تعديل السجل" title="تعديل السجل" className="no-print text-muted-foreground hover:text-primary"><Pencil className="h-4 w-4" /></button>
+                <button onClick={async () => {
+                  if (!confirm("حذف سجل الغياب هذا؟")) return;
+                  const { error } = await supabase.from(teacher?.staff ? "staff_absences" : "teacher_absences").delete().eq("teacher_id", teacherId).eq("absence_date", d);
+                  if (error) return alert("تعذّر الحذف");
+                  setAbsences((a) => a.filter((x) => x !== d));
+                  const n = new Set(absEx); n.delete(d); setAbsEx(n);
+                  const m = new Map(absNotes); m.delete(d); setAbsNotes(m);
+                }} aria-label="حذف" title="حذف" className="no-print text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
                 <button onClick={async () => {
                   const to = !absEx.has(d);
                   const note = to ? (prompt("سبب العذر (اختياري)", "") ?? null) : "";
