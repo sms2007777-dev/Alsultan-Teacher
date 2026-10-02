@@ -79,12 +79,17 @@ export function PerformancePortfolio({ uid, name, role, cat, hidden }: { uid: st
       setItems((t.data?.items as PerfItem[]) ?? []);
       const loaded: Asset[] = [];
       for (const evidence of (e.data ?? []) as Evidence[]) {
-        const file = await supabase.storage.from("perf-evidence").download(evidence.path);
-        if (file.error || !file.data) continue;
-        loaded.push({ ...evidence, pages: (evidence.mime || file.data.type).includes("pdf") ? await pdfToPages(file.data) : [await blobToDataUrl(file.data)] });
+        try {
+          const file = await supabase.storage.from("perf-evidence").download(evidence.path);
+          if (file.error || !file.data) continue;
+          loaded.push({ ...evidence, pages: (evidence.mime || file.data.type).includes("pdf") ? await pdfToPages(file.data) : [await blobToDataUrl(file.data)] });
+        } catch (error) {
+          console.error("portfolio evidence failed", evidence.name, error);
+          toast.error(`تعذّر عرض الشاهد: ${evidence.name}`);
+        }
       }
       setAssets(loaded); if (quiet) toast.success("تم تحديث ملف الإنجاز");
-    } catch { toast.error("تعذّر تجهيز ملف الإنجاز"); } finally { setBusy(null); }
+    } catch (error) { console.error("portfolio load failed", error); toast.error("تعذّر تجهيز ملف الإنجاز"); } finally { setBusy(null); }
   };
   useEffect(() => { void load(); }, [uid, cat]);
   const previewRef = useRef<HTMLDivElement>(null);
