@@ -9,7 +9,7 @@ import moeLogo from "@/assets/moe-official-logo.png";
 
 export const Route = createFileRoute("/_authenticated/assignments")({
   beforeLoad: ({ context }) => {
-    if (!context.isAdmin) throw redirect({ to: "/dashboard" });
+    if (!context.isAdmin && !context.isTeacher && !context.isStaff) throw redirect({ to: "/dashboard" });
   },
   head: () => ({
     meta: [
@@ -21,8 +21,10 @@ export const Route = createFileRoute("/_authenticated/assignments")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: AssignmentsPage,
+  component: AssignmentsGate,
 });
+
+function AssignmentsGate() { const { isAdmin } = Route.useRouteContext(); return isAdmin ? <AssignmentsPage /> : <MyAssignments />; }
 
 const CATEGORIES = ["مدير المدرسة", "معلم", "معلم الموهوبين", "وكيل", "موجه طلابي", "رائد النشاط", "أمين مصادر التعلم", "محضر المختبر", "مساعد إداري", "سكرتير", "مستخدم", "حارس المدرسة"] as const;
 
@@ -748,6 +750,79 @@ function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, 
           )}
         </div>
       </aside>
+    </div>
+  );
+}
+
+function MyAssignments() {
+  const [rows, setRows] = useState<Assignment[]>([]);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [custom, setCustom] = useState<CustomCommittee[]>([]);
+  const [mine, setMine] = useState<string[]>([]);
+  const [profile, setProfile] = useState<Profile>({ school_name: "", edu_dept: "", principal_name: "" });
+  const [loading, setLoading] = useState(true);
+  const { print, portal } = usePrint();
+  useEffect(() => {
+    Promise.all([
+      supabase.from("assignments").select("*").order("decision_date", { ascending: false }),
+      supabase.from("committee_members").select("*"),
+      supabase.from("custom_committees").select("*"),
+      supabase.rpc("my_person_names"),
+      supabase.from("school_profile").select("*").eq("id", 1).maybeSingle(),
+    ]).then(([a, m, c, me, p]) => {
+      setRows((a.data ?? []) as Assignment[]); setMembers((m.data ?? []) as Member[]); setCustom((c.data ?? []) as CustomCommittee[]);
+      setMine(((me.data as string[] | null) ?? []).map((n) => n.trim()));
+      if (p.data) setProfile({ school_name: p.data.school_name, edu_dept: p.data.edu_dept, principal_name: p.data.principal_name });
+      setLoading(false);
+    });
+  }, []);
+  const meta = (code: string) => COMMITTEES.find((c) => c.code === code)?.name ?? custom.find((c) => c.code === code)?.name ?? code;
+  const myCodes = [...new Set(members.filter((m) => mine.includes(m.person_name.trim())).map((m) => m.committee_code))];
+  function printDoc(a: Assignment) {
+    print(
+      <div>
+        <DocHeader p={profile} no={a.decision_no} date={a.decision_date} title="قرار تكليف" />
+        <p><b>الموضوع:</b> تكليف {a.category} / {a.person_name} بمهمة {a.task}</p>
+        <div style={{ whiteSpace: "pre-wrap", marginTop: 12, textAlign: "justify" }}>{a.body}</div>
+        <p style={{ textAlign: "center", marginTop: 20 }}>والله الموفق،،،</p>
+        <div style={{ display: "flex", gap: 24, marginTop: 40 }}>
+          <Signature label="المكلَّف (بالعلم والتنفيذ)" name={a.person_name} />
+          <div style={{ flex: 1, textAlign: "center", lineHeight: 2.4 }}><b>مدير المدرسة</b><br />{profile.principal_name || "……………………"}<br />التوقيع: ……………………</div>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="min-h-screen bg-background font-sans text-foreground" dir="rtl">
+      <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-4xl items-center gap-3 px-5">
+          <Link to="/dashboard" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold hover:text-gold" aria-label="العودة إلى الرئيسية"><ArrowRight className="h-5 w-5" /></Link>
+          <h1 className="font-display text-xl">تكليفاتي ولجاني</h1>
+        </div>
+      </header>
+      <main className="mx-auto max-w-4xl space-y-8 px-5 pb-16 pt-6">
+        <section>
+          <h2 className="mb-3 flex items-center gap-2 font-display text-lg"><FileSignature className="h-5 w-5 text-gold" />قرارات تكليفي</h2>
+          {loading ? <p className="text-sm text-muted-foreground">جارٍ التحميل…</p> : rows.length ? <div className="space-y-3">{rows.map((a) => (
+            <div key={a.id} className="rounded-xl border border-border bg-card p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div><div className="font-bold">{a.task}</div><div className="mt-1 text-xs text-muted-foreground">{a.category} · قرار رقم {a.decision_no || "—"} · {hijri(a.decision_date)}</div></div>
+                <button onClick={() => printDoc(a)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-bold text-primary hover:border-gold"><Printer className="h-4 w-4" />عرض وطباعة</button>
+              </div>
+              <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-muted-foreground">{a.body}</p>
+            </div>))}</div> : <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">لا توجد قرارات تكليف باسمك.</p>}
+        </section>
+        <section>
+          <h2 className="mb-3 flex items-center gap-2 font-display text-lg"><Users className="h-5 w-5 text-gold" />اللجان التي أنت عضو فيها</h2>
+          {loading ? null : myCodes.length ? <div className="grid gap-3 sm:grid-cols-2">{myCodes.map((code) => (
+            <div key={code} className="rounded-xl border border-border bg-card p-4">
+              <div className="font-bold">{meta(code)}</div>
+              <div className="mt-1 text-xs text-gold">صفتك: {members.filter((m) => m.committee_code === code && mine.includes(m.person_name.trim())).map((m) => ROLE[m.member_role] ?? m.member_role).join("، ")}</div>
+              <ul className="mt-3 space-y-1 text-sm">{members.filter((m) => m.committee_code === code).map((m) => <li key={m.id} className="flex justify-between gap-2"><span>{m.person_name}</span><span className="text-xs text-muted-foreground">{ROLE[m.member_role] ?? m.member_role}</span></li>)}</ul>
+            </div>))}</div> : <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">لست عضوًا في أي لجنة حاليًا.</p>}
+        </section>
+      </main>
+      {portal}
     </div>
   );
 }
