@@ -380,7 +380,7 @@ function Index() {
 
         <footer className="border-t border-border px-5 py-5 text-xs text-muted-foreground sm:px-8 lg:px-10">
           <div className="flex flex-col gap-2 sm:flex-row sm:justify-between">
-            <span>منصة السلطان الذكية © ٢٠٢٦</span>
+            <span>جميع الحقوق محفوظة © سلطان الخيبري</span>
             <span className="flex items-center gap-3">
               منظومة القيادة التعليمية
               {isAdmin && (
