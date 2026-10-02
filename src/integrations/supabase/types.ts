@@ -14,6 +14,87 @@ export type Database = {
   }
   public: {
     Tables: {
+      accountability_records: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          date_to: string | null
+          days: number | null
+          id: string
+          is_staff: boolean
+          kind: string
+          late_duration: string
+          late_type: string
+          national_id: string
+          person_id: string | null
+          person_name: string
+          position: string
+          record_date: string
+          updated_at: string
+          values: Json
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          date_to?: string | null
+          days?: number | null
+          id?: string
+          is_staff?: boolean
+          kind: string
+          late_duration?: string
+          late_type?: string
+          national_id?: string
+          person_id?: string | null
+          person_name?: string
+          position?: string
+          record_date?: string
+          updated_at?: string
+          values?: Json
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          date_to?: string | null
+          days?: number | null
+          id?: string
+          is_staff?: boolean
+          kind?: string
+          late_duration?: string
+          late_type?: string
+          national_id?: string
+          person_id?: string | null
+          person_name?: string
+          position?: string
+          record_date?: string
+          updated_at?: string
+          values?: Json
+        }
+        Relationships: []
+      }
+      accountability_templates: {
+        Row: {
+          fields: Json
+          file_name: string
+          kind: string
+          path: string
+          updated_at: string
+        }
+        Insert: {
+          fields?: Json
+          file_name?: string
+          kind: string
+          path?: string
+          updated_at?: string
+        }
+        Update: {
+          fields?: Json
+          file_name?: string
+          kind?: string
+          path?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       admin_followup_marks: {
         Row: {
           id: string
