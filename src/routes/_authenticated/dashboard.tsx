@@ -202,7 +202,7 @@ function Index() {
                   <li key={s.title}>
                     {(() => {
                       const cls = "group flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-[13px] text-rail-muted transition-colors duration-300 hover:bg-rail-active hover:text-rail-foreground";
-                      const c = (<><Icon className="h-[18px] w-[18px] shrink-0 transition-colors group-hover:text-gold" />{s.title}</>);
+                      const c = (<><Icon preserveAspectRatio="none" className="h-6 w-[26px] shrink-0 transition-colors group-hover:text-gold" />{s.title}</>);
                       let lt: string | null = s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : s.title === "منصة مدرستي" ? "/madrasati" : s.title === "أعمال المعلم" ? "/teacher-work" : s.title === "النمو المهني" ? "/growth" : s.title === "الزيارات الصفية" ? "/visits" : s.title === "التحفيز والتكريم" ? "/recognition" : s.title === "شواهد الأداء الوظيفي" ? "/performance" : s.title === "متابعة الإداريين" ? "/admin-followup" : null;
                       
                       return lt && (isAdmin || (isTeacher && (lt === "/discipline" || lt === "/schedule" || lt === "/madrasati" || lt === "/teacher-work" || lt === "/growth" || lt === "/visits" || lt === "/recognition")) || (isStaff && (lt === "/discipline" || lt === "/recognition")) || lt === "/performance" || lt === "/assignments") ? <Link to={lt as "/discipline"} className={cls}>{c}</Link> : <span className={cls}>{c}</span>;
