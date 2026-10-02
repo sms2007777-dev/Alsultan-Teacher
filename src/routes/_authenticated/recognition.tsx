@@ -46,6 +46,7 @@ function RecognitionPage() {
   const [showAll, setShowAll] = useState(false);
   const [q, setQ] = useState(""); const [fT, setFT] = useState(""); const [fK, setFK] = useState(""); const [fFrom, setFFrom] = useState(""); const [fTo, setFTo] = useState("");
   const [printing, setPrinting] = useState(false);
+  const [boardPrint, setBoardPrint] = useState(false);
 
   async function refresh() {
     setLoading(true);
@@ -88,8 +89,18 @@ function RecognitionPage() {
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "سجل التكريم"); XLSX.writeFile(wb, "سجل-التحفيز-والتكريم.xlsx");
   }
   function doPrint() { if (window.self !== window.top) return safePrint("recognition"); setPrinting(true); setTimeout(() => window.print(), 300); }
-  useEffect(() => { const f = () => setPrinting(false); window.addEventListener("afterprint", f); return () => window.removeEventListener("afterprint", f); }, []);
+  useEffect(() => { const f = () => { setPrinting(false); setBoardPrint(false); }; window.addEventListener("afterprint", f); return () => window.removeEventListener("afterprint", f); }, []);
 
+  if (boardPrint) return (
+    <div dir="rtl" className="rc-print bg-white p-6 text-black">
+      <style>{`@media print{@page{size:A4 landscape;margin:10mm}.no-print{display:none!important}} .rc-print table{width:100%;border-collapse:collapse;font-size:11px}.rc-print th,.rc-print td{border:1px solid #333;padding:5px;text-align:center}.rc-print th{background:#e8eef8}`}</style>
+      <div className="no-print mb-4 flex gap-2"><button onClick={() => setBoardPrint(false)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={() => window.print()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button></div>
+      <PrintHeader title="تقرير الأداء والتقدير العام للمعلمين" sub={`الفترة: ${period === "day" ? "يومي" : period === "week" ? "أسبوعي" : "شهري"}`} />
+      <table className="mt-3"><thead><tr><th>م</th><th>اسم المعلم</th><th>التقدير العام</th><th>أيام الغياب (مساءلات)</th><th>ساعات التأخر / الهدر</th><th>نقاط المجتمعات</th><th>اكتمال الشواهد</th><th>مؤشرات التميز</th></tr></thead>
+        <tbody>{results.map((r, i) => <tr key={r.id}><td>{i + 1}</td><td style={{ textAlign: "right" }}>{r.name}</td><td>{r.pct}٪</td><td>{r.accDays.toLocaleString("ar-SA")}</td><td>{fmtMin(r.accMinutes)}</td><td>{r.plc.toLocaleString("ar-SA")}</td><td>{r.evidence === null ? "—" : `${r.evidence}٪`}</td><td>{r.met.map((m) => m.badge).join("، ")}</td></tr>)}</tbody></table>
+      <div className="mt-10 flex justify-end text-sm"><div className="text-center">مدير المدرسة<br /><br />الاسم: ........................ التوقيع: ................</div></div>
+    </div>
+  );
   if (printing) return (
     <div dir="rtl" className="rc-print bg-white p-6 text-black">
       <style>{`@media print{@page{size:A4 landscape;margin:10mm}.no-print{display:none!important}} .rc-print table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}.rc-print th,.rc-print td{border:1px solid #333;padding:5px;vertical-align:top;overflow-wrap:break-word}.rc-print th{background:#e8eef8}`}</style>
@@ -120,6 +131,7 @@ function RecognitionPage() {
         {tab === "due" && (<>
           <div className="mb-4 flex flex-wrap items-center gap-2">
             {([["day", "يومي"], ["week", "أسبوعي"], ["month", "شهري"]] as const).map(([k, l]) => <button key={k} onClick={() => setPeriod(k)} className={`rounded-full border px-4 py-1.5 text-sm transition ${period === k ? "border-accent bg-accent text-accent-foreground" : "border-border hover:bg-muted"}`}>{l}</button>)}
+            <button onClick={() => { setBoardPrint(true); setTimeout(() => window.print(), 400); }} className="rounded-full border border-border px-4 py-1.5 text-sm hover:bg-muted">طباعة تقرير الأداء</button>
             <label className="ms-auto flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> عرض جميع المعلمين</label>
           </div>
           <div className="mb-5 grid grid-cols-3 gap-3">
@@ -145,6 +157,7 @@ function RecognitionPage() {
                   <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
                     <div className="rounded-lg border border-border bg-muted/40 px-2 py-1.5"><div className="text-muted-foreground">نقاط المجتمعات المنجزة</div><div className="font-display text-base font-bold text-primary">{r.plc.toLocaleString("ar-SA")}</div></div>
                     <div className="rounded-lg border border-border bg-muted/40 px-2 py-1.5"><div className="text-muted-foreground">اكتمال شواهد الأداء</div><div className="font-display text-base font-bold text-primary">{r.evidence === null ? "—" : `${r.evidence.toLocaleString("ar-SA")}٪`}</div><div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${r.evidence ?? 0}%` }} /></div></div>
+                    <div className="col-span-2 rounded-lg border border-border bg-muted/40 px-2 py-1.5"><div className="text-muted-foreground">المساءلات في الفترة</div><div className={`font-display text-sm font-bold ${r.accDays || r.accMinutes ? "text-destructive" : "text-primary"}`}>{r.accDays || r.accMinutes ? `غياب ${r.accDays.toLocaleString("ar-SA")} يوم · تأخر ${fmtMin(r.accMinutes)}` : "لا توجد مساءلات"}</div></div>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-1.5">{r.met.map((m) => <span key={m.key} className="rounded-full border border-primary/20 bg-primary/5 px-2 py-0.5 text-[11px] text-primary">{m.badge}</span>)}</div>
                   {r.reason && <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{r.reason}</p>}
@@ -222,3 +235,5 @@ function RecognitionPage() {
     </div>
   );
 }
+
+function fmtMin(m: number) { if (!m) return "٠"; const h = Math.floor(m / 60), r = m % 60; return [h ? `${h.toLocaleString("ar-SA")} ساعة` : "", r ? `${r.toLocaleString("ar-SA")} دقيقة` : ""].filter(Boolean).join(" و"); }
