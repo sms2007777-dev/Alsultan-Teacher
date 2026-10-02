@@ -351,9 +351,12 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly }: { readOnly?
     if (!silent) setEvs((x) => x.filter((y) => y.id !== ev.id));
   }
   async function view(ev: Ev) {
-    const w = window.open("", "_blank");
-    const { data } = await supabase.storage.from("perf-evidence").createSignedUrl(ev.path, 300);
-    if (data?.signedUrl) { if (w) w.location.href = data.signedUrl; else window.location.href = data.signedUrl; } else w?.close();
+    const t = toast.loading("جارٍ فتح الشاهد…");
+    const { data, error } = await supabase.storage.from("perf-evidence").download(ev.path);
+    toast.dismiss(t);
+    if (error || !data) { toast.error("تعذّر فتح الشاهد"); return; }
+    const blob = new Blob([data], { type: ev.mime || data.type });
+    setViewer({ url: URL.createObjectURL(blob), name: ev.name, isPdf: (ev.mime || data.type).includes("pdf") });
   }
   const choose = (no: string, replace?: Ev) => { pick.current = { no, replace }; if (fileRef.current) { fileRef.current.multiple = !replace; fileRef.current.click(); } };
 
