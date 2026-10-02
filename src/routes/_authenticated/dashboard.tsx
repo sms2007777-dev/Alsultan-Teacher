@@ -196,7 +196,7 @@ function Index() {
               <span className="h-px w-3 bg-gold" />{g}
             </div>
             <ul className="space-y-0.5">
-              {sections.filter((s) => s.group === g && (isAdmin || s.title !== "إدارة المستخدمين")).map((s) => {
+              {sections.filter((s) => s.group === g && (isAdmin || !["إدارة المستخدمين", "متابعة الإداريين", "الاختبارات والكنترول"].includes(s.title))).map((s) => {
                 const Icon = s.icon;
                 return (
                   <li key={s.title}>
@@ -349,7 +349,7 @@ function Index() {
                 <span className="text-xs text-muted-foreground">{arabicDigits(gi + 1)} / ٠٣</span>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 min-[1440px]:grid-cols-4">
-                {sections.filter((s) => s.group === g && (isAdmin || s.title !== "إدارة المستخدمين")).map((s, i) => {
+                {sections.filter((s) => s.group === g && (isAdmin || !["إدارة المستخدمين", "متابعة الإداريين", "الاختبارات والكنترول"].includes(s.title))).map((s, i) => {
                   const Icon = s.icon;
                   const idx = sections.indexOf(s);
                   return (
