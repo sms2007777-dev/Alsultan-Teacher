@@ -4,13 +4,14 @@ import { ArrowRight, Award, Download, Loader2, Medal, Pencil, Printer, Search, S
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { MyRecognition } from "@/components/self-views";
 import { PrintHeader } from "@/components/print-header";
 import { safePrint } from "@/lib/print";
 import { DEFAULT_SETTINGS, evaluate, INDICATORS, iso, loadData, range, type Period, type Result, type Settings } from "@/lib/recognition";
 
 export const Route = createFileRoute("/_authenticated/recognition")({
   beforeLoad: ({ context }) => {
-    if (!context.isAdmin) throw redirect({ to: "/dashboard" });
+    if (!context.isAdmin && !context.isTeacher && !context.isStaff) throw redirect({ to: "/dashboard" });
   },
   head: () => ({
     meta: [
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/_authenticated/recognition")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: RecognitionPage,
+  component: () => (Route.useRouteContext().isAdmin ? <RecognitionPage /> : <MyRecognition />),
 });
 
 const KINDS: [string, ...string[]] = ["شكر وتقدير", "شهادة تميز", "هدية تحفيزية", "تكريم في الطابور", "أخرى"];

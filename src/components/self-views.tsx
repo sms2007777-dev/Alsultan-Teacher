@@ -167,3 +167,80 @@ export function MyDiscipline() {
     </SelfShell>
   );
 }
+
+type SnapItem = { text: string; max: number };
+type SnapSection = { title?: string; items: SnapItem[] };
+type MyVisit = { id: string; visit_date: string; grade: string; section: string; subject: string; topic: string; total: number; max_total: number; notes: string; scores: Record<string, number>; template_snapshot: { title?: string; sections?: SnapSection[] } };
+type MyEntry = { id: string; plan_id: string; visit_no: number; day_name: string; visit_date: string | null };
+type MyPlan = { id: string; academic_year: string; semester: number; visit_round: number };
+
+export function MyVisits() {
+  const me = useMe();
+  const [plans, setPlans] = useState<MyPlan[]>([]);
+  const [entries, setEntries] = useState<MyEntry[]>([]);
+  const [visits, setVisits] = useState<MyVisit[] | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  useEffect(() => {
+    if (!me) return;
+    void (async () => {
+      const [p, e, v] = await Promise.all([
+        supabase.from("class_visit_plans").select("id, academic_year, semester, visit_round"),
+        supabase.from("class_visit_plan_entries").select("id, plan_id, visit_no, day_name, visit_date").eq("teacher_id", me.id).order("visit_date"),
+        supabase.from("class_visits").select("id, visit_date, grade, section, subject, topic, total, max_total, notes, scores, template_snapshot").eq("teacher_id", me.id).order("visit_date", { ascending: false }),
+      ]);
+      setPlans((p.data ?? []) as MyPlan[]); setEntries((e.data ?? []) as MyEntry[]); setVisits((v.data ?? []) as unknown as MyVisit[]);
+    })();
+  }, [me]);
+  const today = new Date().toISOString().slice(0, 10);
+  return (
+    <SelfShell title="زياراتي الصفية">
+      {me === undefined || (me && !visits) ? <p className="text-sm text-muted-foreground">جارٍ التحميل…</p> : !me || !visits ? <Empty>لم يُربط حسابك بسجل معلم بعد.</Empty> : <>
+        <Card title="خطة زياراتي">
+          {!entries.length ? <p className="text-sm text-muted-foreground">لا توجد خطة زيارات معتمدة باسمك بعد.</p> : <ul>{entries.map((en) => {
+            const pl = plans.find((x) => x.id === en.plan_id);
+            return <li key={en.id} className="flex flex-wrap justify-between gap-2 border-b border-border py-2 text-sm">
+              <span><b>{en.visit_no === 1 ? "الزيارة الأولى" : "الزيارة الثانية"}</b>{pl && <span className="block text-xs text-muted-foreground">الفصل الدراسي {ar(pl.semester)} · العام {pl.academic_year}{pl.visit_round > 1 ? ` · الجولة ${ar(pl.visit_round)}` : ""}</span>}</span>
+              <span className={en.visit_date && en.visit_date >= today ? "text-primary" : "text-muted-foreground"}>{en.day_name}{en.visit_date ? ` · ${hij(en.visit_date)}` : ""}</span>
+            </li>;
+          })}</ul>}
+        </Card>
+        <Card title="استمارات زياراتي">
+          {!visits.length ? <p className="text-sm text-muted-foreground">لم تُسجَّل زيارة صفية لك بعد.</p> : <ul className="space-y-2">{visits.map((v) => {
+            const secs = v.template_snapshot?.sections ?? [];
+            const pct = v.max_total ? Math.round((Number(v.total) / Number(v.max_total)) * 100) : 0;
+            return <li key={v.id} className="rounded-xl border border-border p-3 text-sm">
+              <button onClick={() => setOpen(open === v.id ? null : v.id)} className="flex w-full flex-wrap items-center justify-between gap-2 text-start">
+                <span><b>{hij(v.visit_date)}</b><span className="block text-xs text-muted-foreground">{v.subject || "—"}{v.topic ? ` · ${v.topic}` : ""}{v.grade ? ` · ${v.grade} ${v.section}` : ""}</span></span>
+                <span className="font-bold text-primary">{ar(Number(v.total))} / {ar(Number(v.max_total))} ({ar(pct)}٪)</span>
+              </button>
+              {open === v.id && <div className="mt-3 space-y-3 border-t border-border pt-3">
+                {secs.map((s, si) => <div key={si}>
+                  <div className="mb-1 text-xs font-bold text-muted-foreground">{s.title || `المجال ${ar(si + 1)}`}</div>
+                  {s.items.map((it, ii) => <div key={ii} className="flex justify-between gap-3 border-b border-border/60 py-1.5 text-xs"><span>{it.text}</span><b className="shrink-0">{v.scores?.[`${si}-${ii}`] ?? "—"} / {it.max}</b></div>)}
+                </div>)}
+                {v.notes && <p className="rounded-lg bg-muted/40 p-2 text-xs"><b>ملاحظات الزائر:</b> {v.notes}</p>}
+              </div>}
+            </li>;
+          })}</ul>}
+        </Card>
+      </>}
+    </SelfShell>
+  );
+}
+
+type RecLog = { id: string; rec_date: string; reason: string; kind: string; notes: string; teacher_name: string; is_mine: boolean };
+export function MyRecognition() {
+  const [rows, setRows] = useState<RecLog[] | null>(null);
+  useEffect(() => { void supabase.rpc("recognition_log").then(({ data }) => setRows((data ?? []) as RecLog[])); }, []);
+  return (
+    <SelfShell title="سجل التحفيز والتكريم">
+      {!rows ? <p className="text-sm text-muted-foreground">جارٍ التحميل…</p> : !rows.length ? <Empty>لا توجد سجلات تكريم مرصودة بعد.</Empty> : <ul className="space-y-2">{rows.map((r) => (
+        <li key={r.id} className={`rounded-xl border bg-card p-3 text-sm ${r.is_mine ? "border-gold" : "border-border"}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2"><b>{r.teacher_name}{r.is_mine && <span className="ms-2 rounded-full bg-gold/15 px-2 py-0.5 text-[11px] text-gold">أنت</span>}</b><span className="rounded-full border border-border px-2 py-0.5 text-xs">{r.kind}</span></div>
+          <p className="mt-1">{r.reason}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{hij(r.rec_date)}{r.notes ? ` · ${r.notes}` : ""}</p>
+        </li>
+      ))}</ul>}
+    </SelfShell>
+  );
+}

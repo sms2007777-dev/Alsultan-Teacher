@@ -205,7 +205,7 @@ function Index() {
                       const c = (<><Icon className="h-[18px] w-[18px] shrink-0 transition-colors group-hover:text-gold" />{s.title}</>);
                       let lt: string | null = s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : s.title === "منصة مدرستي" ? "/madrasati" : s.title === "أعمال المعلم" ? "/teacher-work" : s.title === "النمو المهني" ? "/growth" : s.title === "الزيارات الصفية" ? "/visits" : s.title === "التحفيز والتكريم" ? "/recognition" : s.title === "شواهد الأداء الوظيفي" ? "/performance" : s.title === "متابعة الإداريين" ? "/admin-followup" : null;
                       
-                      return lt && (isAdmin || (isTeacher && (lt === "/discipline" || lt === "/schedule" || lt === "/madrasati" || lt === "/teacher-work" || lt === "/growth")) || (isStaff && lt === "/discipline") || lt === "/performance" || lt === "/assignments") ? <Link to={lt as "/discipline"} className={cls}>{c}</Link> : <span className={cls}>{c}</span>;
+                      return lt && (isAdmin || (isTeacher && (lt === "/discipline" || lt === "/schedule" || lt === "/madrasati" || lt === "/teacher-work" || lt === "/growth" || lt === "/visits" || lt === "/recognition")) || (isStaff && (lt === "/discipline" || lt === "/recognition")) || lt === "/performance" || lt === "/assignments") ? <Link to={lt as "/discipline"} className={cls}>{c}</Link> : <span className={cls}>{c}</span>;
                     })()}
                   </li>
                 );
@@ -367,7 +367,7 @@ function Index() {
                     </>);
                         let lt2: string | null = s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : s.title === "منصة مدرستي" ? "/madrasati" : s.title === "أعمال المعلم" ? "/teacher-work" : s.title === "النمو المهني" ? "/growth" : s.title === "الزيارات الصفية" ? "/visits" : s.title === "التحفيز والتكريم" ? "/recognition" : s.title === "شواهد الأداء الوظيفي" ? "/performance" : s.title === "متابعة الإداريين" ? "/admin-followup" : null;
                         
-                      return lt2 && (isAdmin || (isTeacher && (lt2 === "/discipline" || lt2 === "/schedule" || lt2 === "/madrasati" || lt2 === "/teacher-work" || lt2 === "/growth")) || (isStaff && lt2 === "/discipline") || lt2 === "/performance" || lt2 === "/assignments")
+                      return lt2 && (isAdmin || (isTeacher && (lt2 === "/discipline" || lt2 === "/schedule" || lt2 === "/madrasati" || lt2 === "/teacher-work" || lt2 === "/growth" || lt2 === "/visits" || lt2 === "/recognition")) || (isStaff && (lt2 === "/discipline" || lt2 === "/recognition")) || lt2 === "/performance" || lt2 === "/assignments")
                           ? <Link key={s.title} to={lt2} className={cls} style={st}>{content}</Link>
                           : <article key={s.title} tabIndex={0} className={cls} style={st}>{content}</article>;
                       })()

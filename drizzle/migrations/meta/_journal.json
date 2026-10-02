@@ -421,6 +421,13 @@
       "when": 1790967956402,
       "tag": "0059_discipline_self_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1790968659666,
+      "tag": "0060_self_visits_recognition_reads",
+      "breakpoints": true
     }
   ]
 }
