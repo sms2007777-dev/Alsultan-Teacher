@@ -91,8 +91,8 @@ export function PerformancePortfolio({ uid, name, role, cat, hidden }: { uid: st
       const [{ toJpeg }, { jsPDF }] = await Promise.all([import("html-to-image"), import("jspdf")]);
       const pages = Array.from(rootRef.current.querySelectorAll<HTMLElement>(".portfolio-page"));
       const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
-      for (let index = 0; index < pages.length; index++) {
-        const image = await toJpeg(pages[index], { quality: 0.92, pixelRatio: 1.5, backgroundColor: "#ffffff" });
+      for (const [index, page] of pages.entries()) {
+        const image = await toJpeg(page, { quality: 0.92, pixelRatio: 1.5, backgroundColor: "#ffffff" });
         if (index) pdf.addPage("a4", "portrait"); pdf.addImage(image, "JPEG", 0, 0, 210, 297, undefined, "FAST");
       }
       pdf.save(`ملف-الإنجاز-${name || "الموظف"}.pdf`); toast.success("تم تصدير ملف الإنجاز", { id: tid });
