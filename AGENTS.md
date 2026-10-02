@@ -22,3 +22,4 @@
 - Build the performance portfolio as a read-through projection of existing CV, template, and evidence records to prevent duplicated or stale achievement data.
 - Keep portfolio cover choices as a single typed registry with optional CDN backgrounds, so saved selections and previews stay synchronized.
 - Store the performance-only display name inside the CV data and keep it independent from directory identity, so manual choices never alter names elsewhere.
+- Render portfolio evidence immediately after the index with one A4 page per image or PDF page, so printing stays ordered and unclipped.
