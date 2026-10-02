@@ -8,6 +8,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { ensureAdminAccount } from "@/lib/admin-bootstrap.functions";
 import sultanLogo from "@/assets/sultan-platform-logo.png.asset.json";
 
+// يسمح فقط بالعودة إلى صفحة تأكيد الدخول داخل المنصة نفسها.
+function safeRedirect(): string | null {
+  if (typeof window === "undefined") return null;
+  const r = new URLSearchParams(window.location.search).get("redirect");
+  if (!r || !r.startsWith("/.lovable/oauth/consent") || r.startsWith("//")) return null;
+  return r;
+}
+
 export function LoginScreen({ staff = false }: { staff?: boolean }) {
   const navigate = useNavigate();
   const prepareAdminAccount = useServerFn(ensureAdminAccount);
@@ -15,7 +23,7 @@ export function LoginScreen({ staff = false }: { staff?: boolean }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => { supabase.auth.getUser().then(({ data }) => { if (data.user) void navigate({ to: "/dashboard", replace: true }); }); }, [navigate]);
+  useEffect(() => { supabase.auth.getUser().then(({ data }) => { if (!data.user) return; const next = safeRedirect(); if (next) window.location.href = next; else void navigate({ to: "/dashboard", replace: true }); }); }, [navigate]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setLoading(true); setError("");
@@ -33,6 +41,8 @@ export function LoginScreen({ staff = false }: { staff?: boolean }) {
       const { data: isTeacher } = isAdmin ? { data: false } : await supabase.rpc("has_role", { _user_id: userData.user.id, _role: "teacher" });
     const { data: isStaff } = isAdmin || isTeacher ? { data: false } : await supabase.rpc("has_role", { _user_id: userData.user.id, _role: "staff" });
       if (!isAdmin && !isTeacher && !isStaff) { await supabase.auth.signOut(); setError("هذا الحساب غير مخول للدخول."); return; }
+      const next = safeRedirect();
+      if (next) { window.location.href = next; return; }
       await navigate({ to: "/dashboard", replace: true });
     } catch { setError("تعذر الاتصال بخدمة الدخول الآن. حاول مجددًا."); }
     finally { setLoading(false); }
