@@ -45,8 +45,8 @@ async function blobToDataUrl(blob: Blob) {
 async function pdfToPages(blob: Blob) {
   // بعض المتصفحات (خاصة Safari على الجوال) لا تدعم دوال Map الحديثة التي تحتاجها مكتبة PDF
   for (const proto of [Map.prototype, WeakMap.prototype] as unknown as Record<string, unknown>[]) {
-    if (!proto.getOrInsertComputed) Object.defineProperty(proto, "getOrInsertComputed", { configurable: true, writable: true, value(this: Map<unknown, unknown>, key: unknown, make: (k: unknown) => unknown) { if (!this.has(key)) this.set(key, make(key)); return this.get(key); } });
-    if (!proto.getOrInsert) Object.defineProperty(proto, "getOrInsert", { configurable: true, writable: true, value(this: Map<unknown, unknown>, key: unknown, value: unknown) { if (!this.has(key)) this.set(key, value); return this.get(key); } });
+    if (!proto["getOrInsertComputed"]) Object.defineProperty(proto, "getOrInsertComputed", { configurable: true, writable: true, value(this: Map<unknown, unknown>, key: unknown, make: (k: unknown) => unknown) { if (!this.has(key)) this.set(key, make(key)); return this.get(key); } });
+    if (!proto["getOrInsert"]) Object.defineProperty(proto, "getOrInsert", { configurable: true, writable: true, value(this: Map<unknown, unknown>, key: unknown, value: unknown) { if (!this.has(key)) this.set(key, value); return this.get(key); } });
   }
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const worker = (await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url")).default;
