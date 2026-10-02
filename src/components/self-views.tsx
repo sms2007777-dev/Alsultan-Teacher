@@ -143,7 +143,7 @@ export function MyDiscipline() {
     ]);
     setD({ abs: abs.data ?? [], late: late.data ?? [], acc: acc.data ?? [], asm: asm.data ?? [], sup: sup.data ?? [], duty: duty.data ?? [], perm: perm.data ?? [] });
   })(); }, []);
-  const Row = ({ a, b, tone }: { a: ReactNode; b: ReactNode; tone?: "bad" | "ok" }) => <li className="flex flex-wrap justify-between gap-2 border-b border-border py-2 text-sm"><span>{a}</span><span className={tone === "bad" ? "text-destructive" : tone === "ok" ? "text-primary" : "text-muted-foreground"}>{b}</span></li>;
+  const Row = ({ a, b, tone }: { a: ReactNode; b: ReactNode; tone?: "bad" | "ok" | undefined }) => <li className="flex flex-wrap justify-between gap-2 border-b border-border py-2 text-sm"><span>{a}</span><span className={tone === "bad" ? "text-destructive" : tone === "ok" ? "text-primary" : "text-muted-foreground"}>{b}</span></li>;
   const today = new Date().toISOString().slice(0, 10);
   return (
     <SelfShell title="انضباطي">
