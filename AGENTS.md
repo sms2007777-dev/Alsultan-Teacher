@@ -27,3 +27,4 @@
 - Use a dedicated semantic section-navigation card style across the app, keeping data, report, and form cards on their existing content styles.
 - Admin follow-up stores each role's extracted task list as JSON on one row and daily marks per (role, task, date), so history and percentages derive from the same records.
 - Accountability forms print by drawing field values on canvas over the uploaded PDF's rendered pages (positions stored as page-relative fractions), so the original design is never altered.
+- Teacher self-views for visits and recognition live in src/components/self-views.tsx; teachers read only their own approved visit plans/visits via RLS helper my_visit_plan_ids(), and the recognition log via the recognition_log() security-definer function, so no broad table access is opened.
