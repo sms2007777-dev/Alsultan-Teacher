@@ -36,8 +36,8 @@ const CV_FIELDS = [
   ["national_id", "السجل المدني"], ["qualification", "نوع المؤهل"], ["specialization", "التخصص"], ["subjects", "مادة التدريس"],
   ["hire_date", "تاريخ التعيين"], ["service", "مدة الخدمة"], ["rank", "الرتبة المهنية"], ["vision", "الرؤية المهنية"], ["experience", "الخبرات العملية"],
 ] as const;
-type CV = { national_id: string; qualification: string; specialization: string; subjects: string[]; hire_date: string; show_service: boolean; rank: string; vision: string; experience: string };
-const EMPTY_CV: CV = { national_id: "", qualification: "", specialization: "", subjects: [], hire_date: "", show_service: true, rank: "", vision: "", experience: "" };
+type CV = { display_name: string; national_id: string; qualification: string; specialization: string; subjects: string[]; hire_date: string; show_service: boolean; rank: string; vision: string; experience: string };
+const EMPTY_CV: CV = { display_name: "", national_id: "", qualification: "", specialization: "", subjects: [], hire_date: "", show_service: true, rank: "", vision: "", experience: "" };
 const SUBJECTS = ["القرآن الكريم", "الدراسات الإسلامية", "اللغة العربية", "الرياضيات", "العلوم", "اللغة الإنجليزية", "الدراسات الاجتماعية", "المهارات الرقمية", "التربية الفنية", "التربية البدنية", "المهارات الحياتية", "التفكير الناقد"];
 type Person = { uid: string; name: string; role: string; cat: Cat; spec: string; count: number };
 type Ev = { id: string; item_no: string; path: string; name: string; mime: string };
@@ -76,6 +76,8 @@ const log = (action: string, detail: string) => { void supabase.from("perf_log")
 function PerformancePage() {
   const { isAdmin, user } = Route.useRouteContext();
   const [name, setName] = useState("");
+  const [performanceName, setPerformanceName] = useState("");
+  const [nameOptions, setNameOptions] = useState<string[]>([]);
   const [myCat, setMyCat] = useState<Cat | null>(null);
   const [baseSpec, setBaseSpec] = useState("");
   const [open, setOpen] = useState<Cat | null>(null);
@@ -102,13 +104,14 @@ function PerformancePage() {
     if (!isAdmin) return;
     void (async () => {
       const [t, s, e] = await Promise.all([
-        supabase.from("teachers").select("full_name, specialization, user_id").not("user_id", "is", null),
-        supabase.from("staff").select("full_name, position, user_id").not("user_id", "is", null),
+        supabase.from("teachers").select("full_name, specialization, user_id"),
+        supabase.from("staff").select("full_name, position, user_id"),
         supabase.from("perf_evidence").select("user_id, item_no, category"),
       ]);
       const cnt = new Map<string, Set<string>>();
       for (const r of e.data ?? []) { const k = r.user_id; if (!cnt.has(k)) cnt.set(k, new Set()); cnt.get(k)!.add(`${r.category}/${r.item_no}`); }
       const map = new Map<string, Person>();
+      setNameOptions([...new Set([...(t.data ?? []).map((r) => r.full_name), ...(s.data ?? []).map((r) => r.full_name)].filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar")));
       for (const r of t.data ?? []) if (r.user_id && r.user_id !== user.id) map.set(r.user_id, { uid: r.user_id, name: r.full_name, role: "معلم", cat: "teacher", spec: r.specialization ?? "", count: cnt.get(r.user_id)?.size ?? 0 });
       for (const r of s.data ?? []) if (r.user_id && r.user_id !== user.id) { const c = detectCat(r.position ?? ""); map.set(r.user_id, { uid: r.user_id, name: r.full_name, role: r.position || "إداري", cat: c ?? "teacher", spec: "", count: cnt.get(r.user_id)?.size ?? 0 }); }
       setPeople([...map.values()].sort((a, b) => a.name.localeCompare(b.name, "ar")));
@@ -117,14 +120,19 @@ function PerformancePage() {
 
   useEffect(() => {
     void (async () => {
-      const [t, s, p, h] = await Promise.all([
+      const [t, s, p, h, saved] = await Promise.all([
         supabase.from("teachers").select("full_name, specialization").eq("user_id", user.id).maybeSingle(),
         supabase.from("staff").select("full_name, position").eq("user_id", user.id).maybeSingle(),
         supabase.from("profiles").select("display_name, job_title").eq("user_id", user.id).maybeSingle(),
         supabase.from("perf_templates").select("items").eq("category", "__cv").maybeSingle(),
+        supabase.from("perf_cv").select("data").eq("user_id", user.id).maybeSingle(),
       ]);
       setHidden(((h.data?.items as string[]) ?? []));
-      setName(t.data?.full_name || s.data?.full_name || p.data?.display_name || "");
+      const baseName = t.data?.full_name || s.data?.full_name || p.data?.display_name || "";
+      const savedCv = (saved.data?.data as Partial<CV> | undefined);
+      setName(baseName);
+      setPerformanceName(savedCv && Object.prototype.hasOwnProperty.call(savedCv, "display_name") ? savedCv.display_name ?? "" : baseName);
+      if (!isAdmin && baseName) setNameOptions([baseName]);
       setBaseSpec(t.data?.specialization ?? "");
       const c = detectCat(s.data?.position ?? "") ?? (t.data ? "teacher" : detectCat(p.data?.job_title ?? "") ?? (isAdmin ? "deputy" : null));
       setMyCat(c);
@@ -190,9 +198,9 @@ function PerformancePage() {
               ))}
             </div>
             <div className="mt-6">
-              {tab === "cv" ? <CvPanel key={viewing?.uid ?? "me"} readOnly={!!viewing} uid={viewing?.uid ?? user.id} name={viewing?.name ?? name} baseSpec={viewing?.spec ?? baseSpec} role={CATS.find((c) => c.key === open)!.label.replace("شواهد أداء ", "")} hidden={hidden} setHidden={setHidden} isAdmin={isAdmin} />
+              {tab === "cv" ? <CvPanel key={viewing?.uid ?? "me"} readOnly={!!viewing} uid={viewing?.uid ?? user.id} name={viewing?.name ?? name} nameOptions={nameOptions} onNameChange={viewing ? undefined : setPerformanceName} baseSpec={viewing?.spec ?? baseSpec} role={CATS.find((c) => c.key === open)!.label.replace("شواهد أداء ", "")} hidden={hidden} setHidden={setHidden} isAdmin={isAdmin} />
                 : tab === "ev" ? <EvidencePanel key={viewing?.uid ?? "me"} readOnly={!!viewing} cat={open} uid={viewing?.uid ?? user.id} isAdmin={isAdmin} />
-                  : <PerformancePortfolio key={`${viewing?.uid ?? "me"}-${open}`} uid={viewing?.uid ?? user.id} name={viewing?.name ?? name} role={CATS.find((c) => c.key === open)!.label.replace("شواهد أداء ", "")} cat={open} hidden={hidden} />}
+                  : <PerformancePortfolio key={`${viewing?.uid ?? "me"}-${open}`} uid={viewing?.uid ?? user.id} name={viewing?.name ?? performanceName} role={CATS.find((c) => c.key === open)!.label.replace("شواهد أداء ", "")} cat={open} hidden={hidden} />}
             </div>
           </>
         )}
@@ -205,7 +213,7 @@ function Field({ show, k, label, children }: { show: (k: string) => boolean; k: 
   return show(k) ? <label className="grid gap-1.5 text-sm"><span className="font-medium">{label}</span>{children}</label> : null;
 }
 
-function CvPanel({ uid, name, baseSpec, role, hidden, setHidden, isAdmin, readOnly }: { readOnly?: boolean; uid: string; name: string; baseSpec: string; role: string; hidden: string[]; setHidden: (h: string[]) => void; isAdmin: boolean }) {
+function CvPanel({ uid, name, nameOptions, onNameChange, baseSpec, role, hidden, setHidden, isAdmin, readOnly }: { readOnly?: boolean; uid: string; name: string; nameOptions: string[]; onNameChange: ((name: string) => void) | undefined; baseSpec: string; role: string; hidden: string[]; setHidden: (h: string[]) => void; isAdmin: boolean }) {
   const [cv, setCv] = useState<CV>(EMPTY_CV);
   const [loaded, setLoaded] = useState(false);
   const [preview, setPreview] = useState(!!readOnly);
@@ -214,7 +222,9 @@ function CvPanel({ uid, name, baseSpec, role, hidden, setHidden, isAdmin, readOn
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
     supabase.from("perf_cv").select("data").eq("user_id", uid).maybeSingle().then(({ data }) => {
-      setCv({ ...EMPTY_CV, specialization: baseSpec, ...((data?.data as Partial<CV>) ?? {}) }); setLoaded(true);
+      const saved = (data?.data as Partial<CV> | undefined);
+      const next = { ...EMPTY_CV, specialization: baseSpec, ...saved, display_name: saved && Object.prototype.hasOwnProperty.call(saved, "display_name") ? saved.display_name ?? "" : name };
+      setCv(next); onNameChange?.(next.display_name ?? ""); setLoaded(true);
     });
   }, [uid, baseSpec]);
   const set = (p: Partial<CV>) => {
@@ -245,7 +255,7 @@ function CvPanel({ uid, name, baseSpec, role, hidden, setHidden, isAdmin, readOn
     <div className="grid gap-4">
       <div className="flex gap-2 print:hidden">{!readOnly && <button onClick={() => setPreview(false)} className="rounded-xl border border-border px-4 py-2 text-sm">رجوع للتعديل</button>}<button onClick={() => safePrint()} className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm text-primary-foreground"><Printer className="h-4 w-4" />طباعة</button></div>
       <div className="perf-cv rounded-2xl border border-border bg-card p-8">
-        <div className="border-b-2 border-gold pb-4"><h2 className="font-display text-3xl text-primary">{name || "—"}</h2><p className="mt-1 text-muted-foreground">{role}{cv.rank && show("rank") ? ` — ${cv.rank}` : ""}</p></div>
+         <div className="border-b-2 border-gold pb-4"><h2 className="font-display text-3xl text-primary">{cv.display_name || "—"}</h2><p className="mt-1 text-muted-foreground">{role}{cv.rank && show("rank") ? ` — ${cv.rank}` : ""}</p></div>
         {cv.vision && show("vision") && <div className="mt-5"><h3 className="font-bold text-primary">الرؤية المهنية</h3><p className="mt-1 leading-8">{cv.vision}</p></div>}
         <div className="mt-5 grid gap-x-8 gap-y-2 sm:grid-cols-2 text-sm">
           {show("national_id") && cv.national_id && <div><b>السجل المدني:</b> {cv.national_id}</div>}
@@ -270,7 +280,7 @@ function CvPanel({ uid, name, baseSpec, role, hidden, setHidden, isAdmin, readOn
         </div>
       )}
       <div className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2">
-        <label className="grid gap-1.5 text-sm"><span className="font-medium">الاسم</span><input value={name} readOnly className={`${inp} bg-muted`} /></label>
+        <label className="grid gap-1.5 text-sm"><span className="font-medium">الاسم</span><input list="performance-name-options" value={cv.display_name ?? ""} onChange={(e) => { const display_name = e.target.value; set({ display_name }); onNameChange?.(display_name); }} placeholder="اختر من القائمة أو اكتب الاسم يدويًا" className={inp} /><datalist id="performance-name-options">{nameOptions.map((option) => <option key={option} value={option} />)}</datalist><span className="text-xs text-muted-foreground">اختر اسمًا من القائمة أو اكتبه يدويًا.</span></label>
         <Field show={show} k="national_id" label="السجل المدني"><input inputMode="numeric" value={cv.national_id} onChange={(e) => set({ national_id: e.target.value.replace(/\D/g, "").slice(0, 10) })} className={inp} /></Field>
         <Field show={show} k="qualification" label="نوع المؤهل"><select value={cv.qualification} onChange={(e) => set({ qualification: e.target.value })} className={inp}><option value="">اختر</option>{["دبلوم", "بكالوريوس", "ماجستير", "دكتوراه"].map((q) => <option key={q}>{q}</option>)}</select></Field>
         <Field show={show} k="specialization" label="التخصص"><input value={cv.specialization} onChange={(e) => set({ specialization: e.target.value })} className={inp} /></Field>

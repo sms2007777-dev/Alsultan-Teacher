@@ -20,3 +20,4 @@
 - Recognition indicators live in one registry (src/lib/recognition.ts INDICATORS); add new platform indicators there only so scoring, settings and alerts pick them up automatically.
 - Continuing PD programs are stored one row per program with a stored calendar year (from start date or chosen manually), so annual totals never mix years.
 - Build the performance portfolio as a read-through projection of existing CV, template, and evidence records to prevent duplicated or stale achievement data.
+- Store the performance-only display name inside the CV data and keep it independent from directory identity, so manual choices never alter names elsewhere.
