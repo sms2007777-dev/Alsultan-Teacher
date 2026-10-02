@@ -306,8 +306,10 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly }: { readOnly?
   useEffect(() => { void load(); }, [cat, uid]);
 
   const byItem = useMemo(() => { const m = new Map<string, Ev[]>(); for (const e of evs) m.set(e.item_no, [...(m.get(e.item_no) ?? []), e]); return m; }, [evs]);
-  const done = (items ?? []).filter((i) => (byItem.get(i.no)?.length ?? 0) > 0).length;
-  const pct = items?.length ? Math.round((done / items.length) * 100) : 0;
+  const REQ = 3;
+  const done = (items ?? []).filter((i) => (byItem.get(i.no)?.length ?? 0) >= REQ).length;
+  const credit = (items ?? []).reduce((s, i) => s + Math.min(byItem.get(i.no)?.length ?? 0, REQ) / REQ, 0);
+  const pct = items?.length ? Math.round((credit / items.length) * 100) : 0;
 
   async function onPdf(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
@@ -387,6 +389,18 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly }: { readOnly?
 
   return (
     <div className="grid gap-4">
+      {viewer && (
+        <div className="fixed inset-0 z-[120] flex flex-col bg-background">
+          <div className="flex items-center gap-2 border-b border-border p-3">
+            <b className="flex-1 truncate text-sm">{viewer.name}</b>
+            <a href={viewer.url} download={viewer.name} className="rounded-lg border border-border px-3 py-1.5 text-xs">تنزيل</a>
+            <button onClick={closeViewer} aria-label="إغلاق" className="rounded-lg bg-primary px-3 py-1.5 text-xs text-primary-foreground"><X className="h-4 w-4" /></button>
+          </div>
+          <div className="flex-1 overflow-auto bg-muted">
+            {viewer.isPdf ? <iframe src={viewer.url} title={viewer.name} className="h-full w-full" /> : <img src={viewer.url} alt={viewer.name} className="mx-auto max-w-full" />}
+          </div>
+        </div>
+      )}
       <input ref={fileRef} type="file" accept="application/pdf,image/*" className="hidden" onChange={onUpload} />
       {isAdmin && (
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-dashed border-border p-4">
@@ -403,7 +417,7 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly }: { readOnly?
           </div>
           {items.map((it) => {
             const list = byItem.get(it.no) ?? [];
-            const ok = list.length > 0;
+            const ok = list.length >= 3;
             return (
               <div key={it.no} className={`grid gap-3 rounded-2xl border bg-card p-4 ${ok ? "border-primary/40" : "border-border"}`}>
                 <div className="flex items-start gap-3">
@@ -411,7 +425,7 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly }: { readOnly?
                   <div className="min-w-0 flex-1"><div className="font-medium leading-7">{it.text}</div>{it.hint && <div className="mt-1 text-xs text-muted-foreground">💡 {it.hint}</div>}</div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className={`rounded-full px-2.5 py-0.5 text-[11px] ${ok ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>{ok ? "مكتمل" : "غير مكتمل"}</span>
+                  <span className={`rounded-full px-2.5 py-0.5 text-[11px] ${ok ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>{ok ? "مكتمل" : `غير مكتمل (${Math.min(list.length, 3).toLocaleString("ar-SA")}/٣)`}</span>
                   <span className="text-xs text-muted-foreground">{list.length.toLocaleString("ar-SA")} / {MAX.toLocaleString("ar-SA")} شواهد</span>
                   {!readOnly && <button disabled={list.length >= MAX || busy === it.no} onClick={() => choose(it.no)} className="mr-auto flex items-center gap-1 rounded-lg bg-gold/15 px-3 py-1.5 text-xs text-gold disabled:opacity-40">{busy === it.no ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}رفع شاهد</button>}
                 </div>
