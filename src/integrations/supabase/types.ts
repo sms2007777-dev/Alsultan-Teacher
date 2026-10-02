@@ -2150,6 +2150,7 @@ export type Database = {
       }
       my_committee_codes: { Args: never; Returns: string[] }
       my_person_names: { Args: never; Returns: string[] }
+      my_staff_id: { Args: never; Returns: string }
       my_teacher_id: { Args: never; Returns: string }
       permission_directory: { Args: never; Returns: Json }
       substitution_fairness: {

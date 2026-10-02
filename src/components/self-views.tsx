@@ -119,3 +119,51 @@ export function MyGrowth() {
     </SelfShell>
   );
 }
+
+const KIND_L: Record<string, string> = { morning: "تأخر صباحي", early_leave: "خروج مبكر", period: "تأخر عن الحصة", class: "تأخر عن الحصة" };
+const PST: Record<string, string> = { pending: "قيد المراجعة", approved: "مقبول", rejected: "مرفوض" };
+const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
+type PersonRef = { id: string; full_name: string; staff: boolean };
+export function MyDiscipline() {
+  const [me, setMe] = useState<PersonRef | null | undefined>(undefined);
+  const [d, setD] = useState<{ abs: any[]; late: any[]; acc: any[]; asm: any[]; sup: any[]; duty: any[]; perm: any[] } | null>(null);
+  useEffect(() => { void (async () => {
+    const { data: u } = await supabase.auth.getUser(); const uid = u.user?.id ?? "";
+    const [t, s] = await Promise.all([supabase.from("teachers").select("id, full_name").eq("user_id", uid).maybeSingle(), supabase.from("staff").select("id, full_name").eq("user_id", uid).maybeSingle()]);
+    const p = t.data ? { ...t.data, staff: false } : s.data ? { ...s.data, staff: true } : null; setMe(p); if (!p) return;
+    const absT = p.staff ? "staff_absences" : "teacher_absences", lateT = p.staff ? "staff_lateness" : "teacher_lateness", asmT = p.staff ? "staff_assembly" : "morning_assembly";
+    const [abs, late, acc, asm, sup, duty, perm] = await Promise.all([
+      supabase.from(absT as "teacher_absences").select("absence_date, excused, excuse_note, accountability_done, leave_uploaded").eq("teacher_id", p.id).order("absence_date", { ascending: false }),
+      supabase.from(lateT as "teacher_lateness").select("late_date, kind, minutes, excused, note, period_no").eq("teacher_id", p.id).order("late_date", { ascending: false }),
+      supabase.from("accountability_records").select("id, kind, record_date, days, late_type, late_duration").eq("person_id", p.id).order("record_date", { ascending: false }),
+      supabase.from(asmT as "morning_assembly").select("assembly_date, absent, inactive").eq("teacher_id", p.id).order("assembly_date", { ascending: false }),
+      supabase.from("recess_supervision").select("day, location, person_name").eq("person_id", p.id).order("day"),
+      supabase.from("duty_roster").select("duty_date, status").eq("person_id", p.id).order("duty_date"),
+      supabase.from("permission_requests").select("id, request_date, permission_type, start_time, end_time, status, admin_note").order("request_date", { ascending: false }),
+    ]);
+    setD({ abs: abs.data ?? [], late: late.data ?? [], acc: acc.data ?? [], asm: asm.data ?? [], sup: sup.data ?? [], duty: duty.data ?? [], perm: perm.data ?? [] });
+  })(); }, []);
+  const Row = ({ a, b, tone }: { a: ReactNode; b: ReactNode; tone?: "bad" | "ok" }) => <li className="flex flex-wrap justify-between gap-2 border-b border-border py-2 text-sm"><span>{a}</span><span className={tone === "bad" ? "text-destructive" : tone === "ok" ? "text-primary" : "text-muted-foreground"}>{b}</span></li>;
+  const today = new Date().toISOString().slice(0, 10);
+  return (
+    <SelfShell title="انضباطي">
+      {me === undefined || (me && !d) ? <p className="text-sm text-muted-foreground">جارٍ التحميل…</p> : !me || !d ? <Empty>لم يُربط حسابك بسجل في المنصة بعد.</Empty> : <>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {[["أيام الغياب", d.abs.length], ["مرات التأخر", d.late.length], ["المساءلات", d.acc.length], ["غياب الطابور", d.asm.filter((r) => r.absent).length]].map(([l, v]) => <div key={l as string} className="rounded-xl border border-border bg-card p-3 text-center"><div className="text-xs text-muted-foreground">{l}</div><div className="mt-1 font-display text-2xl text-primary">{ar(v as number)}</div></div>)}
+        </div>
+        <Card title="غيابي">{!d.abs.length ? <p className="text-sm text-muted-foreground">لا يوجد غياب مسجل.</p> : <ul>{d.abs.map((r) => <Row key={r.absence_date} a={<><b>{hij(r.absence_date)}</b><span className="block text-xs text-muted-foreground">{r.excused ? `بعذر${r.excuse_note ? `: ${r.excuse_note}` : ""}` : "بدون عذر"}</span></>} b={<span className="flex flex-col items-end gap-0.5 text-xs"><span className={r.leave_uploaded ? "text-primary" : "text-destructive"}>{r.leave_uploaded ? "✓ تم رفع الإجازة" : "✗ لم تُرفع الإجازة"}</span><span className={r.accountability_done ? "text-primary" : "text-muted-foreground"}>{r.accountability_done ? "✓ تمت المساءلة" : "لم تُسجل مساءلة"}</span></span>} />)}</ul>}</Card>
+        <Card title="سجل التأخر">{!d.late.length ? <p className="text-sm text-muted-foreground">لا يوجد تأخر مسجل.</p> : <ul>{d.late.map((r, i) => <Row key={i} a={<><b>{KIND_L[r.kind] ?? r.kind}{r.period_no ? ` — الحصة ${ar(r.period_no)}` : ""}</b><span className="block text-xs text-muted-foreground">{hij(r.late_date)}{r.note ? ` · ${r.note}` : ""}</span></>} b={`${ar(r.minutes || 0)} دقيقة${r.excused ? " · بعذر" : ""}`} tone={r.excused ? "ok" : "bad"} />)}</ul>}</Card>
+        <Card title="التنبيهات والمساءلات">{!d.acc.length ? <p className="text-sm text-muted-foreground">لا توجد مساءلات أو تنبيهات.</p> : <ul>{d.acc.map((r) => <Row key={r.id} a={<><b>{r.kind === "absence" ? "مساءلة غياب" : r.kind === "lateness" ? "مساءلة تأخر" : r.kind === "statement" ? "إفادة" : "محضر"}</b><span className="block text-xs text-muted-foreground">{hij(r.record_date)}{r.late_type ? ` · ${r.late_type}` : ""}</span></>} b={r.kind === "absence" ? `${ar(r.days ?? 1)} يوم` : r.late_duration || ""} tone="bad" />)}</ul>}</Card>
+        <Card title="سجل حضور الطابور">{!d.asm.length ? <p className="text-sm text-muted-foreground">لا توجد ملاحظات على حضورك للطابور.</p> : <ul>{d.asm.map((r) => <Row key={r.assembly_date} a={hij(r.assembly_date)} b={r.absent ? "لم يحضر" : r.inactive ? "حضور غير فاعل" : "حاضر"} tone={r.absent || r.inactive ? "bad" : "ok"} />)}</ul>}</Card>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Card title="إشرافي على الفسحة">{!d.sup.length ? <p className="text-sm text-muted-foreground">ليس لديك إشراف.</p> : <ul>{d.sup.map((r, i) => <Row key={i} a={<b>{DAYS[r.day] ?? r.day}</b>} b={r.location || "—"} />)}</ul>}</Card>
+          <Card title="مناوباتي">{!d.duty.filter((r) => r.duty_date >= today).length ? <p className="text-sm text-muted-foreground">لا توجد مناوبات قادمة.</p> : <ul>{d.duty.filter((r) => r.duty_date >= today).map((r) => <Row key={r.duty_date} a={hij(r.duty_date)} b={r.duty_date === today ? "اليوم" : ""} tone="ok" />)}</ul>}</Card>
+        </div>
+        <Card title="استئذاناتي">
+          <Link to="/discipline/permissions" className="mb-3 inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground">تقديم استئذان جديد</Link>
+          {!d.perm.length ? <p className="text-sm text-muted-foreground">لم تقدّم أي استئذان.</p> : <ul>{d.perm.map((r) => <Row key={r.id} a={<><b>{r.permission_type}</b><span className="block text-xs text-muted-foreground">{hij(r.request_date)} · {r.start_time}–{r.end_time}{r.admin_note ? ` · ${r.admin_note}` : ""}</span></>} b={PST[r.status] ?? r.status} tone={r.status === "approved" ? "ok" : r.status === "rejected" ? "bad" : undefined} />)}</ul>}
+        </Card>
+      </>}
+    </SelfShell>
+  );
+}
