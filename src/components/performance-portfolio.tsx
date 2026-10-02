@@ -43,8 +43,13 @@ async function blobToDataUrl(blob: Blob) {
   return await new Promise<string>((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result)); r.onerror = reject; r.readAsDataURL(blob); });
 }
 async function pdfToPages(blob: Blob) {
-  const pdfjs = await import("pdfjs-dist");
-  const worker = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
+  // بعض المتصفحات (خاصة Safari على الجوال) لا تدعم دوال Map الحديثة التي تحتاجها مكتبة PDF
+  for (const proto of [Map.prototype, WeakMap.prototype] as unknown as Record<string, unknown>[]) {
+    if (!proto["getOrInsertComputed"]) Object.defineProperty(proto, "getOrInsertComputed", { configurable: true, writable: true, value(this: Map<unknown, unknown>, key: unknown, make: (k: unknown) => unknown) { if (!this.has(key)) this.set(key, make(key)); return this.get(key); } });
+    if (!proto["getOrInsert"]) Object.defineProperty(proto, "getOrInsert", { configurable: true, writable: true, value(this: Map<unknown, unknown>, key: unknown, value: unknown) { if (!this.has(key)) this.set(key, value); return this.get(key); } });
+  }
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const worker = (await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url")).default;
   pdfjs.GlobalWorkerOptions.workerSrc = worker;
   const doc = await pdfjs.getDocument({ data: await blob.arrayBuffer() }).promise;
   const pages: string[] = [];
@@ -58,8 +63,8 @@ async function pdfToPages(blob: Blob) {
   return pages;
 }
 
-function PortfolioPage({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <section className={`portfolio-page ${className}`}><div className="portfolio-page-body">{children}</div><footer><span className="portfolio-owner">جميع الحقوق محفوظة © سلطان الخيبري</span><span className="portfolio-page-number" /></footer></section>;
+function PortfolioPage({ children, className = "", no }: { children: React.ReactNode; className?: string; no: number }) {
+  return <section className={`portfolio-page ${className}`}><div className="portfolio-page-body">{children}</div><footer><span className="portfolio-owner">جميع الحقوق محفوظة © سلطان الخيبري</span><span className="portfolio-page-number">{no.toLocaleString("ar-SA")}</span></footer></section>;
 }
 
 export function PerformancePortfolio({ uid, name, role, cat, hidden }: { uid: string; name: string; role: string; cat: string; hidden: string[] }) {
@@ -79,40 +84,39 @@ export function PerformancePortfolio({ uid, name, role, cat, hidden }: { uid: st
       setItems((t.data?.items as PerfItem[]) ?? []);
       const loaded: Asset[] = [];
       for (const evidence of (e.data ?? []) as Evidence[]) {
-        const file = await supabase.storage.from("perf-evidence").download(evidence.path);
-        if (file.error || !file.data) continue;
-        loaded.push({ ...evidence, pages: (evidence.mime || file.data.type).includes("pdf") ? await pdfToPages(file.data) : [await blobToDataUrl(file.data)] });
+        try {
+          const file = await supabase.storage.from("perf-evidence").download(evidence.path);
+          if (file.error || !file.data) continue;
+          loaded.push({ ...evidence, pages: (evidence.mime || file.data.type).includes("pdf") ? await pdfToPages(file.data) : [await blobToDataUrl(file.data)] });
+        } catch (error) {
+          console.error("portfolio evidence failed", evidence.name, error);
+          toast.error(`تعذّر عرض الشاهد: ${evidence.name}`);
+        }
       }
       setAssets(loaded); if (quiet) toast.success("تم تحديث ملف الإنجاز");
-    } catch { toast.error("تعذّر تجهيز ملف الإنجاز"); } finally { setBusy(null); }
+    } catch (error) { console.error("portfolio load failed", error); toast.error("تعذّر تجهيز ملف الإنجاز"); } finally { setBusy(null); }
   };
   useEffect(() => { void load(); }, [uid, cat]);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1), [bookHeight, setBookHeight] = useState(0);
   useEffect(() => {
-    if (busy || new URLSearchParams(window.location.search).get("autoprint") !== "portfolio") return;
-    let cancelled = false;
-    const prepareAndPrint = async () => {
-      await document.fonts?.ready;
-      const images = Array.from(rootRef.current?.querySelectorAll("img") ?? []);
-      await Promise.all(images.map(async (image) => {
-        if (!image.complete) await new Promise<void>((resolve) => {
-          image.addEventListener("load", () => resolve(), { once: true });
-          image.addEventListener("error", () => resolve(), { once: true });
-        });
-        try { await image.decode(); } catch { /* already loaded or unsupported */ }
-      }));
-      if (cancelled) return;
-      window.focus();
-      window.setTimeout(() => window.print(), 350);
+    const box = previewRef.current, book = rootRef.current;
+    if (!box || !book) return;
+    const measure = () => {
+      const style = getComputedStyle(box);
+      const available = box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      setScale(Math.min(1, available / book.offsetWidth));
+      setBookHeight(book.offsetHeight);
     };
-    void prepareAndPrint();
-    return () => { cancelled = true; };
-  }, [busy]);
+    measure();
+    const observer = new ResizeObserver(measure); observer.observe(box); observer.observe(book);
+    return () => observer.disconnect();
+  }, [busy, preview]);
   const byItem = useMemo(() => { const map = new Map<string, Asset[]>(); for (const a of assets) map.set(a.item_no, [...(map.get(a.item_no) ?? []), a]); return map; }, [assets]);
   const ownerName = cv.display_name || name || "—";
   const coverImage = IMAGE_COVERS[cover];
   const show = (key: string) => !hidden.includes(key);
-  const visibleItems = items.filter((item) => (byItem.get(item.no)?.length ?? 0) > 0);
-  const indexedItems = visibleItems.length ? visibleItems : items;
+  const indexedItems = items;
   const indexPages = Array.from({ length: Math.ceil(indexedItems.length / 11) }, (_, index) => indexedItems.slice(index * 11, index * 11 + 11));
   const evidencePages = items.flatMap((item) => {
     const tiles: EvidenceTile[] = (byItem.get(item.no) ?? []).flatMap((evidence, evidenceIndex) => evidence.pages.map((src, pageIndex) => ({
@@ -130,49 +134,55 @@ export function PerformancePortfolio({ uid, name, role, cat, hidden }: { uid: st
       tiles: tiles.slice(pageIndex * 4, pageIndex * 4 + 4),
     }));
   });
-  const mergeFirstEvidenceWithIndex = indexPages.length === 1 && indexedItems.length <= 3 && evidencePages.length > 0;
-  const firstEvidencePage = mergeFirstEvidenceWithIndex ? evidencePages[0] : undefined;
-  const remainingEvidencePages = mergeFirstEvidenceWithIndex ? evidencePages.slice(1) : evidencePages;
   const selectCover = async (next: Cover) => {
     setCover(next); setShowCovers(false); const data = { ...cv, portfolio_cover: next }; setCv(data);
     const result = await supabase.from("perf_cv").upsert({ user_id: uid, data, updated_at: new Date().toISOString() });
     result.error ? toast.error("تعذّر حفظ الغلاف") : toast.success("تم اعتماد الغلاف");
   };
-  const printPortfolio = async () => {
-    if (!preview) {
-      setPreview(true);
-      await new Promise<void>((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
-    }
-    let embedded = false;
-    try { embedded = window.self !== window.top; } catch { embedded = true; }
-    if (embedded) {
-      const url = new URL(window.location.href);
-      url.searchParams.set("autoprint", "portfolio");
-      url.searchParams.set("portfolioCat", cat);
-      url.searchParams.set("portfolioUid", uid);
-      url.searchParams.set("portfolioName", name);
-      url.searchParams.set("portfolioRole", role);
-      const printWindow = window.open(url.toString(), "_blank");
-      if (printWindow) {
-        toast.success("تم فتح نسخة الطباعة في نافذة مستقلة");
-        return;
-      }
-      toast.error("تعذّر فتح نافذة الطباعة؛ اسمح بالنوافذ المنبثقة ثم حاول مجددًا");
-    }
+  const waitFrames = () => new Promise<void>((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
+  const renderPdf = async () => {
+    const [{ toJpeg }, { jsPDF }] = await Promise.all([import("html-to-image"), import("jspdf")]);
     await document.fonts?.ready;
-    window.focus();
-    window.print();
+    const pages = Array.from(rootRef.current?.querySelectorAll<HTMLElement>(".portfolio-page") ?? []);
+    const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
+    const capture = (page: HTMLElement) => toJpeg(page, { quality: 0.92, pixelRatio: 1.6, backgroundColor: "#ffffff", width: page.offsetWidth, height: page.offsetHeight });
+    if (pages[0]) { try { await capture(pages[0]); } catch { /* warm-up for Safari image embedding */ } }
+    for (const [index, page] of pages.entries()) {
+      const image = await capture(page);
+      if (index) pdf.addPage("a4", "portrait");
+      pdf.addImage(image, "JPEG", 0, 0, 210, 297, undefined, "FAST");
+    }
+    return pdf;
+  };
+  const printPortfolio = async () => {
+    // افتح النافذة فورًا ضمن ضغطة المستخدم حتى لا يحجبها المتصفح، ثم ضع فيها ملف الطباعة الجاهز
+    const printWindow = window.open("", "_blank");
+    printWindow?.document.write('<body dir="rtl" style="font-family:Tahoma,sans-serif;display:grid;place-items:center;height:90vh;color:#173c78">جارٍ تجهيز ملف الإنجاز للطباعة…</body>');
+    setBusy("pdf"); const tid = toast.loading("جارٍ تجهيز الطباعة…");
+    try {
+      if (!preview) { setPreview(true); await waitFrames(); }
+      await waitFrames();
+      const pdf = await renderPdf();
+      pdf.autoPrint();
+      const url = String(pdf.output("bloburl"));
+      if (printWindow && !printWindow.closed) {
+        printWindow.location.href = url;
+      } else {
+        const frame = document.createElement("iframe");
+        frame.style.cssText = "position:fixed;width:0;height:0;border:0;left:-9999px";
+        frame.src = url; document.body.appendChild(frame);
+        frame.onload = () => { try { frame.contentWindow?.focus(); frame.contentWindow?.print(); } catch { window.location.href = url; } };
+      }
+      toast.success("ملف الطباعة جاهز — كل صفحة على ورقة A4 واحدة", { id: tid });
+    } catch {
+      printWindow?.close();
+      toast.error("تعذّر تجهيز الطباعة", { id: tid });
+    } finally { setBusy(null); }
   };
   const exportPdf = async () => {
     if (!rootRef.current) return; setBusy("pdf"); const tid = toast.loading("جارٍ إعداد ملف PDF…");
     try {
-      const [{ toJpeg }, { jsPDF }] = await Promise.all([import("html-to-image"), import("jspdf")]);
-      const pages = Array.from(rootRef.current.querySelectorAll<HTMLElement>(".portfolio-page"));
-      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
-      for (const [index, page] of pages.entries()) {
-        const image = await toJpeg(page, { quality: 0.92, pixelRatio: 1.5, backgroundColor: "#ffffff" });
-        if (index) pdf.addPage("a4", "portrait"); pdf.addImage(image, "JPEG", 0, 0, 210, 297, undefined, "FAST");
-      }
+      const pdf = await renderPdf();
       pdf.save(`ملف-الإنجاز-${name || "الموظف"}.pdf`); toast.success("تم تصدير ملف الإنجاز", { id: tid });
     } catch { toast.error("تعذّر تصدير PDF", { id: tid }); } finally { setBusy(null); }
   };
@@ -186,12 +196,12 @@ export function PerformancePortfolio({ uid, name, role, cat, hidden }: { uid: st
       <span className="mr-auto text-xs text-muted-foreground">مرتبط بالسيرة والشواهد المحفوظة مباشرة</span>
     </div>
     {showCovers && <div className="grid gap-3 sm:grid-cols-3 print:hidden">{COVERS.map((c) => <button key={c.key} onClick={() => void selectCover(c.key)} className={`cover-choice cover-${c.key} relative min-h-44 overflow-hidden border p-4 text-right ${cover === c.key ? "is-selected" : ""}`}>{IMAGE_COVERS[c.key] && <img src={IMAGE_COVERS[c.key]} alt="" className="absolute inset-0 h-full w-full object-cover" />}<span className={`relative z-10 block rounded-md p-2 ${IMAGE_COVERS[c.key] ? "cover-choice-label" : ""}`}><b className="block font-display text-lg">{c.label}</b><span className="mt-1 block text-xs opacity-75">{c.note}</span>{cover === c.key && <Check className="mt-3 h-5 w-5" />}</span></button>)}</div>}
-    {busy === "load" ? <div className="grid min-h-56 place-items-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div> : preview ? <div className="portfolio-preview overflow-x-auto rounded-2xl border border-border bg-muted p-3 sm:p-6"><div ref={rootRef} className="portfolio-book" dir="rtl">
-      <PortfolioPage className={`portfolio-cover cover-${cover}`}>{coverImage && <img className="portfolio-cover-background" src={coverImage} alt="" />}<div className="cover-frame"><img src={moeLogo} alt="شعار وزارة التعليم" /><h2>ملف الإنجاز المهني</h2><div className="cover-rule" /><p className="cover-role">{role}</p><h3>{ownerName}</h3>{cv.specialization && <p>{cv.specialization}</p>}<div className="cover-year">العام الدراسي ١٤٤٨هـ</div></div></PortfolioPage>
-      <PortfolioPage><Header title="السيرة الذاتية" /><div className="portfolio-name"><h2>{ownerName}</h2><p>{role}{cv.rank && show("rank") ? ` — ${cv.rank}` : ""}</p></div>{cv.vision && show("vision") && <Section title="الرؤية المهنية">{cv.vision}</Section>}<div className="cv-grid">{show("national_id") && cv.national_id && <Cv label="السجل المدني" value={cv.national_id} />}{show("qualification") && cv.qualification && <Cv label="المؤهل" value={cv.qualification} />}{show("specialization") && cv.specialization && <Cv label="التخصص" value={cv.specialization} />}{show("subjects") && cv.subjects.length > 0 && <Cv label="مواد التدريس" value={cv.subjects.join("، ")} />}{show("hire_date") && cv.hire_date && <Cv label="تاريخ التعيين" value={cv.hire_date} />}{show("service") && cv.show_service && cv.hire_date && <Cv label="مدة الخدمة" value={serviceText(cv.hire_date)} />}</div>{show("experience") && cv.experience && <Section title="الخبرات العملية">{cv.experience}</Section>}</PortfolioPage>
-      {indexPages.map((pageItems, pageIndex) => <PortfolioPage key={`index-${pageIndex}`} className={firstEvidencePage ? "portfolio-index-evidence-page" : ""}><Header title={pageIndex ? "فهرس المحتويات — تابع" : "فهرس المحتويات"} /><div className="portfolio-index">{pageItems.map((item) => <div key={item.no}><span>{item.no}</span><b>{item.text}</b><em>{(byItem.get(item.no)?.length ?? 0).toLocaleString("ar-SA")} شواهد</em></div>)}</div>{firstEvidencePage && <><div className="evidence-item"><span>البند {firstEvidencePage.item.no}</span><h2>{firstEvidencePage.item.text}</h2></div><EvidenceGrid itemText={firstEvidencePage.item.text} tiles={firstEvidencePage.tiles} /></>}</PortfolioPage>)}
-      {remainingEvidencePages.map(({ key, item, pageIndex, tiles }) => <PortfolioPage key={key} className="portfolio-evidence-page"><div className="evidence-item"><span>البند {item.no}</span><h2>{item.text}{pageIndex > 0 && <small> — تابع</small>}</h2></div><EvidenceGrid itemText={item.text} tiles={tiles} /></PortfolioPage>)}
-    </div></div> : <div className="rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">اضغط «معاينة» لعرض ملف الإنجاز.</div>}
+    {busy === "load" ? <div className="grid min-h-56 place-items-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div> : preview ? <div ref={previewRef} className="portfolio-preview overflow-hidden rounded-2xl border border-border bg-muted p-2 sm:p-6"><div className="portfolio-scale" style={{ width: bookHeight ? `${793.7 * scale}px` : undefined, height: bookHeight ? `${bookHeight * scale}px` : undefined }}><div ref={rootRef} className="portfolio-book" dir="rtl" style={{ transform: scale < 1 ? `scale(${scale})` : undefined }}>
+      <PortfolioPage no={1} className={`portfolio-cover cover-${cover}`}>{coverImage && <img className="portfolio-cover-background" src={coverImage} alt="" />}<div className="cover-frame"><img src={moeLogo} alt="شعار وزارة التعليم" /><h2>ملف الإنجاز المهني</h2><div className="cover-rule" /><p className="cover-role">{role}</p><h3>{ownerName}</h3>{cv.specialization && <p>{cv.specialization}</p>}<div className="cover-year">العام الدراسي ١٤٤٨هـ</div></div></PortfolioPage>
+      <PortfolioPage no={2}><Header title="السيرة الذاتية" /><div className="portfolio-name"><h2>{ownerName}</h2><p>{role}{cv.rank && show("rank") ? ` — ${cv.rank}` : ""}</p></div>{cv.vision && show("vision") && <Section title="الرؤية المهنية">{cv.vision}</Section>}<div className="cv-grid">{show("national_id") && cv.national_id && <Cv label="السجل المدني" value={cv.national_id} />}{show("qualification") && cv.qualification && <Cv label="المؤهل" value={cv.qualification} />}{show("specialization") && cv.specialization && <Cv label="التخصص" value={cv.specialization} />}{show("subjects") && cv.subjects.length > 0 && <Cv label="مواد التدريس" value={cv.subjects.join("، ")} />}{show("hire_date") && cv.hire_date && <Cv label="تاريخ التعيين" value={cv.hire_date} />}{show("service") && cv.show_service && cv.hire_date && <Cv label="مدة الخدمة" value={serviceText(cv.hire_date)} />}</div>{show("experience") && cv.experience && <Section title="الخبرات العملية">{cv.experience}</Section>}</PortfolioPage>
+      {indexPages.map((pageItems, pageIndex) => <PortfolioPage key={`index-${pageIndex}`} no={3 + pageIndex}><Header title={pageIndex ? "فهرس المحتويات — تابع" : "فهرس المحتويات"} /><div className="portfolio-index">{pageItems.map((item) => <div key={item.no}><span>{item.no}</span><b>{item.text}</b><em className={(byItem.get(item.no)?.length ?? 0) ? "" : "is-empty"}>{(byItem.get(item.no)?.length ?? 0).toLocaleString("ar-SA")} شواهد</em></div>)}</div></PortfolioPage>)}
+      {evidencePages.map(({ key, item, pageIndex, tiles }, evidenceIndex) => <PortfolioPage key={key} no={3 + indexPages.length + evidenceIndex} className="portfolio-evidence-page"><div className="evidence-item"><span>البند {item.no}</span><h2>{item.text}{pageIndex > 0 && <small> — تابع</small>}</h2></div><EvidenceGrid itemText={item.text} tiles={tiles} /></PortfolioPage>)}
+    </div></div></div> : <div className="rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">اضغط «معاينة» لعرض ملف الإنجاز.</div>}
     <PortfolioStyles />
   </div>;
 }
@@ -200,5 +210,5 @@ function Cv({ label, value }: { label: string; value: string }) { return <div><b
 function Section({ title, children }: { title: string; children: React.ReactNode }) { return <div className="portfolio-section"><h3>{title}</h3><p className="whitespace-pre-line">{children}</p></div>; }
 function EvidenceGrid({ itemText, tiles }: { itemText: string; tiles: EvidenceTile[] }) { return <div className="evidence-grid">{tiles.map((tile) => <article key={tile.key} className="evidence-tile"><div className="evidence-head"><b>الشاهد {tile.evidenceNo.toLocaleString("ar-SA")} — {tile.name}</b>{tile.pageCount > 1 && <em>صفحة {tile.pageNo.toLocaleString("ar-SA")} من {tile.pageCount.toLocaleString("ar-SA")}</em>}</div><div className="evidence-media"><img src={tile.src} alt={`${itemText} — ${tile.name}`} /></div></article>)}</div>; }
 function PortfolioStyles() { return <style>{`
-.portfolio-book{width:210mm;margin:auto;color:#14213d;background:#fff;font-family:"Noto Sans Arabic",Tahoma,sans-serif;counter-reset:portfolio-page}.portfolio-page{counter-increment:portfolio-page;position:relative;width:210mm;height:297mm;box-sizing:border-box;background:#fff;overflow:hidden;break-after:page}.portfolio-page-body{height:100%;box-sizing:border-box;padding:15mm 16mm 17mm}.portfolio-page footer{position:absolute;z-index:3;inset-inline:16mm;bottom:7mm;display:flex;justify-content:space-between;border-top:1px solid #d7dce6;padding-top:2mm;font-size:7pt;color:#596579}.portfolio-owner{font-weight:500}.portfolio-page-number:after{content:counter(portfolio-page)}.portfolio-cover .portfolio-page-body{position:relative;padding:12mm}.portfolio-cover-background{position:absolute;z-index:1;inset:0;width:100%;height:100%;object-fit:fill}.cover-frame{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:2px solid #c6a047;padding:18mm}.cover-frame img{width:36mm;height:25mm;object-fit:contain;margin-bottom:24mm}.cover-frame h2{font-size:28pt;font-weight:800;margin:0}.cover-frame h3{font-size:19pt;margin:2mm 0}.cover-frame p{font-size:12pt;margin:1mm}.cover-frame .cover-role{font-size:14pt;font-weight:700;margin:7mm 0 1mm}.cover-rule{width:45mm;height:1.5mm;background:#c6a047;margin:8mm auto}.cover-year{margin-top:28mm;font-weight:700}.cover-royal{background:#173c78;color:#fff}.cover-royal footer{color:#fff;border-color:#ffffff55}.cover-classic{background:#f7f3e8;color:#173c78}.cover-classic .cover-frame{outline:4px double #c6a047;outline-offset:-7mm}.cover-minimal{background:#fff;color:#173c78}.cover-minimal .cover-frame{border:0;border-inline-start:8mm solid #c6a047;align-items:flex-start;text-align:right}.cover-minimal .cover-frame img{align-self:center}.cover-geometric,.cover-waves,.cover-navy-gold{color:#173c78}.cover-geometric .cover-frame,.cover-waves .cover-frame,.cover-navy-gold .cover-frame{border:0}.cover-geometric footer,.cover-waves footer,.cover-navy-gold footer{border-color:#aeb8c7;color:#34445c}.cover-choice{border-radius:8px}.cover-choice-label{background:rgba(255,255,255,.9);color:#173c78}.cover-choice.is-selected{outline:3px solid var(--gold);outline-offset:2px}.portfolio-head{display:flex;align-items:center;gap:5mm;border-bottom:2px solid #c6a047;padding-bottom:4mm;margin-bottom:10mm}.portfolio-head img{width:24mm;height:16mm;object-fit:contain}.portfolio-head b{display:block;font-size:18pt;color:#173c78}.portfolio-head span{font-size:9pt;color:#687387}.portfolio-name{padding:8mm;background:#eef3fa;border-inline-start:2mm solid #173c78}.portfolio-name h2{font-size:22pt;margin:0}.portfolio-name p{margin:2mm 0 0}.portfolio-section{margin-top:8mm}.portfolio-section h3{color:#173c78;border-bottom:1px solid #c6a047;padding-bottom:2mm}.portfolio-section p{font-size:10.5pt;line-height:2}.cv-grid{display:grid;grid-template-columns:1fr 1fr;gap:4mm;margin-top:8mm}.cv-grid>div{display:grid;gap:1mm;border:1px solid #d7dce6;padding:4mm}.cv-grid b{font-size:8pt;color:#687387}.cv-grid span{font-size:11pt}.portfolio-index{display:grid}.portfolio-index>div{display:grid;grid-template-columns:12mm 1fr 28mm;align-items:center;gap:3mm;border-bottom:1px solid #d7dce6;padding:4mm 2mm}.portfolio-index>div>span{display:grid;place-items:center;width:9mm;height:9mm;border-radius:50%;background:#173c78;color:#fff}.portfolio-index b{font-size:9.5pt}.portfolio-index em{font-size:8pt;color:#687387;font-style:normal;text-align:center}.portfolio-evidence-page .portfolio-page-body{display:grid;grid-template-rows:auto minmax(0,1fr);gap:5mm}.portfolio-index-evidence-page .portfolio-page-body{display:grid;grid-template-rows:auto auto auto minmax(0,1fr);gap:4mm}.portfolio-index-evidence-page .portfolio-head{margin-bottom:0}.portfolio-index-evidence-page .evidence-grid{min-height:0}.evidence-item{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4mm;border-inline-start:2mm solid #c6a047;background:#eef3fa;padding:4mm 5mm}.evidence-item span{border-radius:3mm;background:#173c78;color:#fff;padding:2mm 4mm;font-size:9pt;font-weight:700;white-space:nowrap}.evidence-item h2{margin:0;font-size:14pt;font-weight:800;line-height:1.55;color:#173c78}.evidence-item h2 small{font-size:9pt;font-weight:700;color:#687387}.evidence-grid{min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:5mm}.evidence-tile{min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);border:1px solid #d7dce6;background:#fafafa;overflow:hidden}.evidence-head{min-height:11mm;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2mm;border-bottom:1px solid #c6a047;padding:2mm 3mm;background:#fff}.evidence-head b{min-width:0;font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.evidence-head em{font-size:7pt;color:#687387;font-style:normal;white-space:nowrap}.evidence-media{min-height:0;display:grid;place-items:center;padding:3mm;overflow:hidden}.evidence-media img{display:block;width:100%;height:100%;object-fit:contain}@media(max-width:850px){.portfolio-preview{margin-inline:-20px}.portfolio-book{transform-origin:top right;zoom:.44}}@media print{@page{size:A4 portrait;margin:0}html,body{margin:0!important;padding:0!important;background:#fff!important}body *{visibility:hidden!important}.portfolio-book,.portfolio-book *{visibility:visible!important}.portfolio-book{position:absolute;inset:0;width:210mm!important;margin:0!important;zoom:1!important}.portfolio-preview{border:0!important;padding:0!important;overflow:visible!important;background:#fff!important}.portfolio-page{display:block!important;break-after:page!important;page-break-after:always!important;break-inside:avoid!important;page-break-inside:avoid!important}.portfolio-page:last-child{break-after:auto!important;page-break-after:auto!important}.portfolio-tools{display:none!important}}
+.portfolio-book{width:210mm;margin:auto;color:#14213d;background:#fff;font-family:"Noto Sans Arabic",Tahoma,sans-serif;counter-reset:portfolio-page}.portfolio-page{counter-increment:portfolio-page;position:relative;width:210mm;height:297mm;box-sizing:border-box;background:#fff;overflow:hidden;break-after:page}.portfolio-page-body{height:100%;box-sizing:border-box;padding:15mm 16mm 17mm}.portfolio-page footer{position:absolute;z-index:3;inset-inline:16mm;bottom:7mm;display:flex;justify-content:space-between;border-top:1px solid #d7dce6;padding-top:2mm;font-size:7pt;color:#596579}.portfolio-owner{font-weight:500}.portfolio-cover .portfolio-page-body{position:relative;padding:12mm}.portfolio-cover-background{position:absolute;z-index:1;inset:0;width:100%;height:100%;object-fit:fill}.cover-frame{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:2px solid #c6a047;padding:18mm}.cover-frame img{width:36mm;height:25mm;object-fit:contain;margin-bottom:24mm}.cover-frame h2{font-size:28pt;font-weight:800;margin:0}.cover-frame h3{font-size:19pt;margin:2mm 0}.cover-frame p{font-size:12pt;margin:1mm}.cover-frame .cover-role{font-size:14pt;font-weight:700;margin:7mm 0 1mm}.cover-rule{width:45mm;height:1.5mm;background:#c6a047;margin:8mm auto}.cover-year{margin-top:28mm;font-weight:700}.cover-royal{background:#173c78;color:#fff}.cover-royal footer{color:#fff;border-color:#ffffff55}.cover-classic{background:#f7f3e8;color:#173c78}.cover-classic .cover-frame{outline:4px double #c6a047;outline-offset:-7mm}.cover-minimal{background:#fff;color:#173c78}.cover-minimal .cover-frame{border:0;border-inline-start:8mm solid #c6a047;align-items:flex-start;text-align:right}.cover-minimal .cover-frame img{align-self:center}.cover-geometric,.cover-waves,.cover-navy-gold{color:#173c78}.cover-geometric .cover-frame,.cover-waves .cover-frame,.cover-navy-gold .cover-frame{border:0}.cover-geometric footer,.cover-waves footer,.cover-navy-gold footer{border-color:#aeb8c7;color:#34445c}.cover-choice{border-radius:8px}.cover-choice-label{background:rgba(255,255,255,.9);color:#173c78}.cover-choice.is-selected{outline:3px solid var(--gold);outline-offset:2px}.portfolio-head{display:flex;align-items:center;gap:5mm;border-bottom:2px solid #c6a047;padding-bottom:4mm;margin-bottom:10mm}.portfolio-head img{width:24mm;height:16mm;object-fit:contain}.portfolio-head b{display:block;font-size:18pt;color:#173c78}.portfolio-head span{font-size:9pt;color:#687387}.portfolio-name{padding:8mm;background:#eef3fa;border-inline-start:2mm solid #173c78}.portfolio-name h2{font-size:22pt;margin:0}.portfolio-name p{margin:2mm 0 0}.portfolio-section{margin-top:8mm}.portfolio-section h3{color:#173c78;border-bottom:1px solid #c6a047;padding-bottom:2mm}.portfolio-section p{font-size:10.5pt;line-height:2}.cv-grid{display:grid;grid-template-columns:1fr 1fr;gap:4mm;margin-top:8mm}.cv-grid>div{display:grid;gap:1mm;border:1px solid #d7dce6;padding:4mm}.cv-grid b{font-size:8pt;color:#687387}.cv-grid span{font-size:11pt}.portfolio-index{display:grid}.portfolio-index>div{display:grid;grid-template-columns:12mm 1fr 28mm;align-items:center;gap:3mm;border-bottom:1px solid #d7dce6;padding:4mm 2mm}.portfolio-index>div>span{display:grid;place-items:center;width:9mm;height:9mm;border-radius:50%;background:#173c78;color:#fff}.portfolio-index b{font-size:9.5pt}.portfolio-index em{font-size:8pt;color:#687387;font-style:normal;text-align:center}.portfolio-evidence-page .portfolio-page-body{display:grid;grid-template-rows:auto minmax(0,1fr);gap:5mm}.portfolio-index-evidence-page .portfolio-page-body{display:grid;grid-template-rows:auto auto auto minmax(0,1fr);gap:4mm}.portfolio-index-evidence-page .portfolio-head{margin-bottom:0}.portfolio-index-evidence-page .evidence-grid{min-height:0}.evidence-item{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4mm;border-inline-start:2mm solid #c6a047;background:#eef3fa;padding:4mm 5mm}.evidence-item span{border-radius:3mm;background:#173c78;color:#fff;padding:2mm 4mm;font-size:9pt;font-weight:700;white-space:nowrap}.evidence-item h2{margin:0;font-size:14pt;font-weight:800;line-height:1.55;color:#173c78}.evidence-item h2 small{font-size:9pt;font-weight:700;color:#687387}.evidence-grid{min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:5mm}.evidence-tile{min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);border:1px solid #d7dce6;background:#fafafa;overflow:hidden}.evidence-head{min-height:11mm;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2mm;border-bottom:1px solid #c6a047;padding:2mm 3mm;background:#fff}.evidence-head b{min-width:0;font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.evidence-head em{font-size:7pt;color:#687387;font-style:normal;white-space:nowrap}.evidence-media{min-height:0;display:grid;place-items:center;padding:3mm;overflow:hidden}.evidence-media img{display:block;width:100%;height:100%;object-fit:contain}.portfolio-scale{position:relative;margin-inline:auto;max-width:100%}.portfolio-book{transform-origin:top right}.portfolio-scale .portfolio-book{position:absolute;top:0;right:0}.portfolio-index em.is-empty{color:#b0b7c3}@media print{@page{size:A4 portrait;margin:0}html,body{margin:0!important;padding:0!important;background:#fff!important}body *{visibility:hidden!important}.portfolio-book,.portfolio-book *{visibility:visible!important}.portfolio-book{position:absolute!important;inset:0!important;width:210mm!important;margin:0!important;transform:none!important}.portfolio-scale{width:auto!important;height:auto!important}.portfolio-page{height:296mm!important}.portfolio-preview{border:0!important;padding:0!important;overflow:visible!important;background:#fff!important}.portfolio-page{display:block!important;break-after:page!important;page-break-after:always!important;break-inside:avoid!important;page-break-inside:avoid!important}.portfolio-page:last-child{break-after:auto!important;page-break-after:auto!important}.portfolio-tools{display:none!important}}
 `}</style>; }
