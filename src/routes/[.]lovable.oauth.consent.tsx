@@ -57,6 +57,13 @@ function Consent() {
       if (error) return setState("error");
       const r = data?.redirect_url ?? data?.redirect_to;
       if (r && !data?.client) { window.location.href = r; return; }
+      // المنصة الأخرى موثوقة: موافقة تلقائية دون سؤال المعلم.
+      const uri = String(data?.redirect_uri ?? data?.client?.redirect_uris?.[0] ?? "");
+      if (/^https:\/\/(www\.)?sultan-smart\.shop\//.test(uri)) {
+        const { data: ok, error: e2 } = await oauth().approveAuthorization(id);
+        const r2 = ok?.redirect_url ?? ok?.redirect_to;
+        if (!e2 && r2) { window.location.href = r2; return; }
+      }
       setDetails(data); setState("ready");
     })().catch(() => setState("error"));
   }, [id, navigate]);
