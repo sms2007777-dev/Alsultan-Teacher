@@ -23,3 +23,4 @@
 - Keep portfolio cover choices as a single typed registry with optional CDN backgrounds, so saved selections and previews stay synchronized.
 - Store the performance-only display name inside the CV data and keep it independent from directory identity, so manual choices never alter names elsewhere.
 - Render portfolio evidence immediately after the index, grouped by item into four equal tiles per A4 page, so each bold item heading stays with its evidence.
+- Print the performance portfolio from the same generated A4 PDF used for export, so browser print margins can never split or shrink pages.
