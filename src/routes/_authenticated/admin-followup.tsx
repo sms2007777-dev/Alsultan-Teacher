@@ -39,7 +39,7 @@ type RoleRow = { code: string; person_name: string; file_name: string; tasks: Fo
 type Mark = { id?: string; role_code: string; task_id: string; mark_date: string; status: Status; note: string };
 
 const today = () => new Date().toLocaleDateString("en-CA");
-const ad = (s: string | number) => String(s).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d]);
+const ad = (s: string | number) => String(s).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d] ?? d);
 const fmtDate = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("ar-SA-u-ca-gregory", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 function stats(tasks: FollowTask[], marks: Mark[]) {
@@ -70,9 +70,10 @@ function AdminFollowupPage() {
   useEffect(() => { void loadMarks(date); }, [date]);
 
   const marksOf = (code: string) => marks.filter((m) => m.role_code === code);
+  const roleRow = (c: string) => roles[c] ?? { code: c, person_name: "", file_name: "", tasks: [] as FollowTask[] };
   const configured = ROLES.filter((r) => roles[r]?.tasks.length);
   const overall = useMemo(() => {
-    const all = configured.map((c) => stats(roles[c].tasks, marksOf(c)));
+    const all = configured.map((c) => stats(roleRow(c).tasks, marksOf(c)));
     const sum = (k: keyof ReturnType<typeof stats>) => all.reduce((a, s) => a + s[k], 0);
     const total = sum("total");
     return { total, done: sum("done"), progress: sum("progress"), not: sum("not"), unmarked: sum("unmarked"), pct: total ? Math.round((sum("done") * 100 + sum("progress") * 50) / total) : 0 };
@@ -91,18 +92,18 @@ function AdminFollowupPage() {
         {printing === "all" && (
           <table className="mt-4 w-full border-collapse text-sm">
             <thead><tr className="bg-muted">{["الدور", "المسؤول", "المهام", "منجز", "جاري", "غير منجز", "لم يُرصد", "النسبة"].map((h) => <th key={h} className="border border-border p-1.5">{h}</th>)}</tr></thead>
-            <tbody>{list.map((c) => { const s = stats(roles[c].tasks, marksOf(c)); return (
-              <tr key={c}><td className="border border-border p-1.5">{c}</td><td className="border border-border p-1.5">{roles[c].person_name || "—"}</td>
+            <tbody>{list.map((c) => { const s = stats(roleRow(c).tasks, marksOf(c)); return (
+              <tr key={c}><td className="border border-border p-1.5">{c}</td><td className="border border-border p-1.5">{roleRow(c).person_name || "—"}</td>
                 {[s.total, s.done, s.progress, s.not, s.unmarked].map((v, i) => <td key={i} className="border border-border p-1.5 text-center">{ad(v)}</td>)}
                 <td className="border border-border p-1.5 text-center font-bold">{ad(s.pct)}٪</td></tr>); })}</tbody>
           </table>
         )}
-        {list.map((c) => { const ms = new Map(marksOf(c).map((m) => [m.task_id, m])); const s = stats(roles[c].tasks, marksOf(c)); return (
+        {list.map((c) => { const ms = new Map(marksOf(c).map((m) => [m.task_id, m])); const s = stats(roleRow(c).tasks, marksOf(c)); return (
           <section key={c} className="mt-6 break-inside-avoid-page">
-            <h2 className="mb-2 text-base font-bold">{c}{roles[c].person_name ? ` — ${roles[c].person_name}` : ""} <span className="text-sm font-normal">(نسبة الإنجاز {ad(s.pct)}٪)</span></h2>
+            <h2 className="mb-2 text-base font-bold">{c}{roleRow(c).person_name ? ` — ${roleRow(c).person_name}` : ""} <span className="text-sm font-normal">(نسبة الإنجاز {ad(s.pct)}٪)</span></h2>
             <table className="w-full border-collapse text-[13px]">
               <thead><tr className="bg-muted"><th className="w-8 border border-border p-1">م</th><th className="border border-border p-1">المهمة</th><th className="w-24 border border-border p-1">الحالة</th><th className="w-40 border border-border p-1">ملاحظة</th></tr></thead>
-              <tbody>{roles[c].tasks.map((t, i) => { const m = ms.get(t.id); return (
+              <tbody>{roleRow(c).tasks.map((t, i) => { const m = ms.get(t.id); return (
                 <tr key={t.id}><td className="border border-border p-1 text-center">{ad(i + 1)}</td><td className="border border-border p-1">{t.text}</td>
                   <td className="border border-border p-1 text-center">{m ? ST[m.status].label : "—"}</td><td className="border border-border p-1">{m?.note}</td></tr>); })}</tbody>
             </table>
@@ -160,7 +161,7 @@ function AdminFollowupPage() {
 }
 
 function RolePanel({ code, row, date, marks, onClose, onPrint, onRoleSaved, onMarks }: {
-  code: string; row?: RoleRow; date: string; marks: Mark[]; onClose: () => void; onPrint: () => void; onRoleSaved: () => Promise<void>; onMarks: (m: Mark[]) => void;
+  code: string; row: RoleRow | undefined; date: string; marks: Mark[]; onClose: () => void; onPrint: () => void; onRoleSaved: () => Promise<void>; onMarks: (m: Mark[]) => void;
 }) {
   const extract = useServerFn(extractRoleTasks);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -186,7 +187,7 @@ function RolePanel({ code, row, date, marks, onClose, onPrint, onRoleSaved, onMa
   const s = stats(row?.tasks ?? [], marks);
 
   const upload = async (f: File) => {
-    if (!/\.pdf$/i.test(f.name)) return toast.error("اختر ملف PDF");
+    if (!/\.pdf$/i.test(f.name)) { toast.error("اختر ملف PDF"); return; }
     setBusy(true);
     try {
       const tasks = await extract({ data: { role: code, images: await pdfToImages(f, 12) } });
@@ -198,7 +199,7 @@ function RolePanel({ code, row, date, marks, onClose, onPrint, onRoleSaved, onMa
     if (!edit) return;
     const tasks = edit.tasks.map((t) => ({ ...t, text: t.text.trim() })).filter((t) => t.text);
     const { error } = await supabase.from("admin_followup_roles").upsert({ code, person_name: edit.person.trim(), file_name: edit.file, tasks: tasks as never, updated_at: new Date().toISOString() });
-    if (error) return toast.error("تعذّر الحفظ");
+    if (error) { toast.error("تعذّر الحفظ"); return; }
     toast.success("حُفظت الاستمارة"); setEdit(null); await onRoleSaved();
   };
   const setStatus = async (ids: string[], status: Status) => {
