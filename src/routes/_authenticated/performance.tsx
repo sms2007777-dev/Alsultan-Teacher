@@ -141,7 +141,7 @@ function CvPanel({ uid, name, baseSpec, role, hidden, setHidden, isAdmin }: { ui
   const [preview, setPreview] = useState(false);
   const [busy, setBusy] = useState(false);
   const gen = useServerFn(generateVision);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
     supabase.from("perf_cv").select("data").eq("user_id", uid).maybeSingle().then(({ data }) => {
       setCv({ ...EMPTY_CV, specialization: baseSpec, ...((data?.data as Partial<CV>) ?? {}) }); setLoaded(true);
@@ -236,7 +236,7 @@ function EvidencePanel({ cat, uid, isAdmin }: { cat: Cat; uid: string; isAdmin: 
   const [edit, setEdit] = useState<PerfItem[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const extract = useServerFn(extractPerfItems);
-  const pick = useRef<{ no: string; replace?: Ev } | null>(null);
+  const pick = useRef<{ no: string; replace?: Ev | undefined } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = async () => {
@@ -262,7 +262,7 @@ function EvidencePanel({ cat, uid, isAdmin }: { cat: Cat; uid: string; isAdmin: 
     if (!edit) return;
     const clean = edit.filter((i) => i.text.trim());
     const { error } = await supabase.from("perf_templates").upsert({ category: cat, items: clean, updated_at: new Date().toISOString() });
-    if (error) return toast.error("تعذّر الحفظ");
+    if (error) { toast.error("تعذّر الحفظ"); return; }
     log("template", cat); setItems(clean); setEdit(null); toast.success("حُفظت البنود");
   }
   async function onUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -270,7 +270,7 @@ function EvidencePanel({ cat, uid, isAdmin }: { cat: Cat; uid: string; isAdmin: 
     const p = pick.current; if (!p || !files.length) return;
     const have = (byItem.get(p.no)?.length ?? 0) - (p.replace ? 1 : 0);
     const room = MAX - have;
-    if (room <= 0) return toast.error(`الحد الأقصى ${MAX} شواهد للبند`);
+    if (room <= 0) { toast.error(`الحد الأقصى ${MAX} شواهد للبند`); return; }
     setBusy(p.no);
     try {
       if (p.replace) await remove(p.replace, true);

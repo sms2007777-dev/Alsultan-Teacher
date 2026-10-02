@@ -367,7 +367,7 @@ function Index() {
                     </>);
                         let lt2: string | null = s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : s.title === "منصة مدرستي" ? "/madrasati" : s.title === "أعمال المعلم" ? "/teacher-work" : s.title === "النمو المهني" ? "/growth" : s.title === "الزيارات الصفية" ? "/visits" : s.title === "التحفيز والتكريم" ? "/recognition" : s.title === "شواهد الأداء الوظيفي" ? "/performance" : null;
                         if (lt2 === "/discipline" && !isAdmin && !isTeacher && isStaff) lt2 = "/discipline/permissions";
-                      return lt2 && (isAdmin || (isTeacher && (lt2 === "/discipline" || lt2 === "/schedule")) || (isStaff && lt2 === "/discipline/permissions"))
+                      return lt2 && (isAdmin || (isTeacher && (lt2 === "/discipline" || lt2 === "/schedule")) || (isStaff && lt2 === "/discipline/permissions") || lt2 === "/performance")
                           ? <Link key={s.title} to={lt2} className={cls} style={st}>{content}</Link>
                           : <article key={s.title} tabIndex={0} className={cls} style={st}>{content}</article>;
                       })()
