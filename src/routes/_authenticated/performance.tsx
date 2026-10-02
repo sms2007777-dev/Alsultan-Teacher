@@ -86,6 +86,19 @@ function PerformancePage() {
   const [q, setQ] = useState("");
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("autoprint") !== "portfolio") return;
+    const requestedCat = params.get("portfolioCat");
+    if (!CATS.some((category) => category.key === requestedCat)) return;
+    const cat = requestedCat as Cat;
+    const requestedUid = params.get("portfolioUid");
+    setOpen(cat); setTab("portfolio");
+    if (isAdmin && requestedUid && requestedUid !== user.id) {
+      setViewing({ uid: requestedUid, name: params.get("portfolioName") || "—", role: params.get("portfolioRole") || "منسوب", cat, spec: "", count: 0 });
+    }
+  }, [isAdmin, user.id]);
+
+  useEffect(() => {
     if (!isAdmin) return;
     void (async () => {
       const [t, s, e] = await Promise.all([
@@ -171,7 +184,7 @@ function PerformancePage() {
                 <select value={open} onChange={(e) => setOpen(e.target.value as Cat)} className="h-9 rounded-lg border border-border bg-background px-2 text-xs">{CATS.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</select>
               </div>
             )}
-            <div className="mt-5 flex w-fit rounded-xl border border-border bg-card p-1 print:hidden">
+            <div className="mt-5 flex w-full flex-wrap rounded-xl border border-border bg-card p-1 print:hidden sm:w-fit">
               {([["cv", "السيرة الذاتية"], ["ev", "الشواهد المهنية"], ["portfolio", "ملف الإنجاز الذكي"]] as const).map(([k, l]) => (
                 <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-5 py-2 text-sm font-medium ${tab === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{l}</button>
               ))}

@@ -3,7 +3,6 @@ import { Check, Eye, FileDown, FileText, Loader2, Palette, Printer, RefreshCw } 
 import { toast } from "sonner";
 import moeLogo from "@/assets/moe-official-logo.png";
 import { supabase } from "@/integrations/supabase/client";
-import { safePrint } from "@/lib/print";
 import type { PerfItem } from "@/lib/performance-ai.functions";
 
 type Cover = "royal" | "classic" | "minimal";
@@ -85,6 +84,20 @@ export function PerformancePortfolio({ uid, name, role, cat, hidden }: { uid: st
     const result = await supabase.from("perf_cv").upsert({ user_id: uid, data, updated_at: new Date().toISOString() });
     result.error ? toast.error("تعذّر حفظ الغلاف") : toast.success("تم اعتماد الغلاف");
   };
+  const printPortfolio = () => {
+    let embedded = false;
+    try { embedded = window.self !== window.top; } catch { embedded = true; }
+    if (embedded) {
+      const url = new URL(window.location.href);
+      url.searchParams.set("autoprint", "portfolio");
+      url.searchParams.set("portfolioCat", cat);
+      url.searchParams.set("portfolioUid", uid);
+      url.searchParams.set("portfolioName", name);
+      url.searchParams.set("portfolioRole", role);
+      if (window.open(url.toString(), "_blank")) return;
+    }
+    window.print();
+  };
   const exportPdf = async () => {
     if (!rootRef.current) return; setBusy("pdf"); const tid = toast.loading("جارٍ إعداد ملف PDF…");
     try {
@@ -104,7 +117,7 @@ export function PerformancePortfolio({ uid, name, role, cat, hidden }: { uid: st
       <button onClick={() => setShowCovers((v) => !v)} className="flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm"><Palette className="h-4 w-4 text-gold" />اختيار الغلاف</button>
       <button onClick={() => void load(true)} disabled={!!busy} className="flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${busy === "load" ? "animate-spin" : ""}`} />تحديث</button>
       <button onClick={exportPdf} disabled={!!busy} className="flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm disabled:opacity-50">{busy === "pdf" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}تصدير PDF</button>
-      <button onClick={() => safePrint("portfolio")} disabled={!!busy} className="flex items-center gap-2 rounded-lg bg-gold px-4 py-2 text-sm font-bold text-foreground"><Printer className="h-4 w-4" />طباعة</button>
+      <button onClick={printPortfolio} disabled={!!busy} className="flex items-center gap-2 rounded-lg bg-gold px-4 py-2 text-sm font-bold text-foreground"><Printer className="h-4 w-4" />طباعة</button>
       <span className="mr-auto text-xs text-muted-foreground">مرتبط بالسيرة والشواهد المحفوظة مباشرة</span>
     </div>
     {showCovers && <div className="grid gap-3 sm:grid-cols-3 print:hidden">{COVERS.map((c) => <button key={c.key} onClick={() => void selectCover(c.key)} className={`cover-choice cover-${c.key} min-h-36 border p-4 text-right ${cover === c.key ? "is-selected" : ""}`}><b className="block font-display text-lg">{c.label}</b><span className="mt-2 block text-xs opacity-75">{c.note}</span>{cover === c.key && <Check className="mt-7 h-5 w-5" />}</button>)}</div>}
