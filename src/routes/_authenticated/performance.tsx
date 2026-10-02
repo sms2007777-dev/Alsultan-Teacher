@@ -103,15 +103,20 @@ function PerformancePage() {
   useEffect(() => {
     if (!isAdmin) return;
     void (async () => {
-      const [t, s, e] = await Promise.all([
+      const [t, s, p, e] = await Promise.all([
         supabase.from("teachers").select("full_name, specialization, user_id"),
         supabase.from("staff").select("full_name, position, user_id"),
+        supabase.from("profiles").select("display_name"),
         supabase.from("perf_evidence").select("user_id, item_no, category"),
       ]);
       const cnt = new Map<string, Set<string>>();
       for (const r of e.data ?? []) { const k = r.user_id; if (!cnt.has(k)) cnt.set(k, new Set()); cnt.get(k)!.add(`${r.category}/${r.item_no}`); }
       const map = new Map<string, Person>();
-      setNameOptions([...new Set([...(t.data ?? []).map((r) => r.full_name), ...(s.data ?? []).map((r) => r.full_name)].filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar")));
+      setNameOptions([...new Set([
+        ...(t.data ?? []).map((r) => r.full_name),
+        ...(s.data ?? []).map((r) => r.full_name),
+        ...(p.data ?? []).map((r) => r.display_name),
+      ].filter((value): value is string => Boolean(value?.trim())))].sort((a, b) => a.localeCompare(b, "ar")));
       for (const r of t.data ?? []) if (r.user_id && r.user_id !== user.id) map.set(r.user_id, { uid: r.user_id, name: r.full_name, role: "معلم", cat: "teacher", spec: r.specialization ?? "", count: cnt.get(r.user_id)?.size ?? 0 });
       for (const r of s.data ?? []) if (r.user_id && r.user_id !== user.id) { const c = detectCat(r.position ?? ""); map.set(r.user_id, { uid: r.user_id, name: r.full_name, role: r.position || "إداري", cat: c ?? "teacher", spec: "", count: cnt.get(r.user_id)?.size ?? 0 }); }
       setPeople([...map.values()].sort((a, b) => a.name.localeCompare(b.name, "ar")));
@@ -280,7 +285,10 @@ function CvPanel({ uid, name, nameOptions, onNameChange, baseSpec, role, hidden,
         </div>
       )}
       <div className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2">
-        <label className="grid gap-1.5 text-sm"><span className="font-medium">الاسم</span><input list="performance-name-options" value={cv.display_name ?? ""} onChange={(e) => { const display_name = e.target.value; set({ display_name }); onNameChange?.(display_name); }} placeholder="اختر من القائمة أو اكتب الاسم يدويًا" className={inp} /><datalist id="performance-name-options">{nameOptions.map((option) => <option key={option} value={option} />)}</datalist><span className="text-xs text-muted-foreground">اختر اسمًا من القائمة أو اكتبه يدويًا.</span></label>
+        <div className="grid gap-2 text-sm">
+          <label className="grid gap-1.5"><span className="font-medium">الاسم من بيانات المنصة</span><select value={nameOptions.includes(cv.display_name) ? cv.display_name : ""} onChange={(e) => { if (!e.target.value) return; const display_name = e.target.value; set({ display_name }); onNameChange?.(display_name); }} className={inp}><option value="">اختر الاسم</option>{nameOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
+          <label className="grid gap-1.5"><span className="text-xs text-muted-foreground">أو اكتب الاسم يدويًا</span><input value={cv.display_name ?? ""} onChange={(e) => { const display_name = e.target.value; set({ display_name }); onNameChange?.(display_name); }} placeholder="اكتب الاسم" className={inp} /></label>
+        </div>
         <Field show={show} k="national_id" label="السجل المدني"><input inputMode="numeric" value={cv.national_id} onChange={(e) => set({ national_id: e.target.value.replace(/\D/g, "").slice(0, 10) })} className={inp} /></Field>
         <Field show={show} k="qualification" label="نوع المؤهل"><select value={cv.qualification} onChange={(e) => set({ qualification: e.target.value })} className={inp}><option value="">اختر</option>{["دبلوم", "بكالوريوس", "ماجستير", "دكتوراه"].map((q) => <option key={q}>{q}</option>)}</select></Field>
         <Field show={show} k="specialization" label="التخصص"><input value={cv.specialization} onChange={(e) => set({ specialization: e.target.value })} className={inp} /></Field>
