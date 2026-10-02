@@ -14,6 +14,68 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_followup_marks: {
+        Row: {
+          id: string
+          mark_date: string
+          note: string
+          role_code: string
+          status: string
+          task_id: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          mark_date?: string
+          note?: string
+          role_code: string
+          status?: string
+          task_id: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          mark_date?: string
+          note?: string
+          role_code?: string
+          status?: string
+          task_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_followup_marks_role_code_fkey"
+            columns: ["role_code"]
+            isOneToOne: false
+            referencedRelation: "admin_followup_roles"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      admin_followup_roles: {
+        Row: {
+          code: string
+          file_name: string
+          person_name: string
+          tasks: Json
+          updated_at: string
+        }
+        Insert: {
+          code: string
+          file_name?: string
+          person_name?: string
+          tasks?: Json
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          file_name?: string
+          person_name?: string
+          tasks?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
       admin_notifications: {
         Row: {
           body: string

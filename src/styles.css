@@ -45,6 +45,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
@@ -115,6 +116,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   --accent: oklch(0.968 0.007 247.896);
   --accent-foreground: oklch(0.208 0.042 265.755);
   --destructive: oklch(0.577 0.245 27.325);
+  --success: oklch(0.6 0.16 152);
   --destructive-foreground: oklch(0.984 0.003 247.858);
   --border: oklch(0.91 0.014 255);
   --input: oklch(0.91 0.014 255);
@@ -166,6 +168,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   --accent: oklch(0.279 0.041 260.031);
   --accent-foreground: oklch(0.984 0.003 247.858);
   --destructive: oklch(0.704 0.191 22.216);
+  --success: oklch(0.72 0.17 152);
   --destructive-foreground: oklch(0.984 0.003 247.858);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
