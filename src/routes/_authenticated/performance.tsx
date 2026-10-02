@@ -163,8 +163,9 @@ function PerformancePage() {
                 return (
                   <button key={c.key} disabled={!allowed} onClick={() => { setOpen(c.key); setTab("cv"); }}
                     className={`section-nav-card ds-rise text-right ${c.key === myCat ? "section-nav-featured" : ""} ${allowed ? "" : "cursor-not-allowed opacity-50"}`}>
-                    <div className="flex w-full items-start justify-between"><span className="section-nav-glyph"><FileText className="h-7 w-7" /></span>{!allowed ? <Lock className="h-4 w-4 text-muted-foreground" /> : c.key === myCat ? <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[11px] text-gold">ملفك</span> : null}</div>
-                    <div className="font-display text-lg font-bold">{c.label}</div>
+                    <span className="section-nav-glyph"><FileText className="h-7 w-7" /></span>
+                    <div className="font-display text-lg font-extrabold">{c.label}</div>
+                    {!allowed ? <Lock className="h-4 w-4 shrink-0 text-muted-foreground" /> : c.key === myCat ? <span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-[11px] text-gold">ملفك</span> : null}
                   </button>
                 );
               })}

@@ -360,7 +360,7 @@ function Index() {
                       <div className="section-nav-glyph h-10 w-10"><Icon className="h-5 w-5" /></div>
                       <div className="min-w-0 flex-1">
                         <div className="text-[10px] font-medium text-gold">{arabicDigits(idx + 1)}</div>
-                        <h3 className="mt-0.5 text-lg font-extrabold leading-7">{s.title}</h3>
+                        <h3 className="mt-0.5 text-xl font-extrabold leading-7">{s.title}</h3>
                         <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{s.description}</p>
                       </div>
                       <ArrowUpLeft className="h-4 w-4 shrink-0 text-muted-foreground opacity-40 transition-all duration-300 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary group-hover:opacity-100" />
