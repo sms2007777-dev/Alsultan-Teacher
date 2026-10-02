@@ -52,7 +52,7 @@ export function fieldValue(key: string, r: Rec): string {
     case "days": return r.days ? `${ar(r.days)} ${r.days === 1 ? "يوم" : r.days === 2 ? "يومان" : r.days <= 10 ? "أيام" : "يومًا"}` : "";
     case "day_name": return dayName(r.record_date);
     case "late_type": return r.late_type;
-    case "late_duration": return r.late_duration;
+    case "late_duration": return r.late_duration.trim() ? `علماً بأن ساعات التأخر / الهدر المرصودة ${r.late_duration.trim()}` : "";
     default: return r.values[key] ?? "";
   }
 }
