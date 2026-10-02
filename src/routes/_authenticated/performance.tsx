@@ -1,0 +1,377 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRight, Check, Eye, FileText, Loader2, Lock, Pencil, Plus, Printer, RefreshCw, Sparkles, Trash2, Upload, X } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { pdfToImages } from "@/lib/schedule-utils";
+import { safePrint } from "@/lib/print";
+import { extractPerfItems, generateVision, type PerfItem } from "@/lib/performance-ai.functions";
+
+export const Route = createFileRoute("/_authenticated/performance")({
+  head: () => ({
+    meta: [
+      { title: "الأداء الوظيفي | منصة السلطان الذكية" },
+      { name: "description", content: "السيرة الذاتية وشواهد الأداء الوظيفي لكل منسوب مع رفع آمن ومؤشر اكتمال." },
+      { property: "og:title", content: "الأداء الوظيفي | منصة السلطان الذكية" },
+      { property: "og:description", content: "السيرة الذاتية وشواهد الأداء الوظيفي." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: PerformancePage,
+});
+
+const CATS = [
+  { key: "principal", label: "شواهد أداء مدير المدرسة" },
+  { key: "deputy", label: "شواهد أداء وكيل المدرسة" },
+  { key: "counselor", label: "شواهد أداء الموجه الطلابي" },
+  { key: "activity", label: "شواهد أداء رائد النشاط" },
+  { key: "teacher", label: "شواهد أداء المعلم" },
+] as const;
+type Cat = (typeof CATS)[number]["key"];
+const MAX = 7;
+const CV_FIELDS = [
+  ["national_id", "السجل المدني"], ["qualification", "نوع المؤهل"], ["specialization", "التخصص"], ["subjects", "مادة التدريس"],
+  ["hire_date", "تاريخ التعيين"], ["service", "مدة الخدمة"], ["rank", "الرتبة المهنية"], ["vision", "الرؤية المهنية"], ["experience", "الخبرات العملية"],
+] as const;
+type CV = { national_id: string; qualification: string; specialization: string; subjects: string[]; hire_date: string; show_service: boolean; rank: string; vision: string; experience: string };
+const EMPTY_CV: CV = { national_id: "", qualification: "", specialization: "", subjects: [], hire_date: "", show_service: true, rank: "", vision: "", experience: "" };
+const SUBJECTS = ["القرآن الكريم", "الدراسات الإسلامية", "اللغة العربية", "الرياضيات", "العلوم", "اللغة الإنجليزية", "الدراسات الاجتماعية", "المهارات الرقمية", "التربية الفنية", "التربية البدنية", "المهارات الحياتية", "التفكير الناقد"];
+type Ev = { id: string; item_no: string; path: string; name: string; mime: string };
+
+function detectCat(position: string): Cat | null {
+  if (/مدير/.test(position)) return "principal";
+  if (/وكيل/.test(position)) return "deputy";
+  if (/موجه|مرشد/.test(position)) return "counselor";
+  if (/رائد/.test(position)) return "activity";
+  return null;
+}
+function serviceText(d: string) {
+  if (!d) return "";
+  const a = new Date(d), n = new Date();
+  let y = n.getFullYear() - a.getFullYear(), m = n.getMonth() - a.getMonth();
+  if (m < 0) { y--; m += 12; }
+  return `${y.toLocaleString("ar-SA", { useGrouping: false })} سنة${m ? ` و${m.toLocaleString("ar-SA")} شهر` : ""}`;
+}
+async function compress(f: File): Promise<Blob> {
+  if (!f.type.startsWith("image/") || f.size < 400_000) return f;
+  const img = await createImageBitmap(f);
+  const s = Math.min(1, 1800 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas"); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+  c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+  return await new Promise<Blob>((r) => c.toBlob((b) => r(b ?? f), "image/jpeg", 0.82));
+}
+const log = (action: string, detail: string) => { void supabase.from("perf_log").insert({ action, detail }); };
+
+function PerformancePage() {
+  const { isAdmin, user } = Route.useRouteContext();
+  const [name, setName] = useState("");
+  const [myCat, setMyCat] = useState<Cat | null>(null);
+  const [baseSpec, setBaseSpec] = useState("");
+  const [open, setOpen] = useState<Cat | null>(null);
+  const [tab, setTab] = useState<"cv" | "ev">("cv");
+  const [hidden, setHidden] = useState<string[]>([]);
+
+  useEffect(() => {
+    void (async () => {
+      const [t, s, p, h] = await Promise.all([
+        supabase.from("teachers").select("full_name, specialization").eq("user_id", user.id).maybeSingle(),
+        supabase.from("staff").select("full_name, position").eq("user_id", user.id).maybeSingle(),
+        supabase.from("profiles").select("display_name, job_title").eq("user_id", user.id).maybeSingle(),
+        supabase.from("perf_templates").select("items").eq("category", "__cv").maybeSingle(),
+      ]);
+      setHidden(((h.data?.items as string[]) ?? []));
+      setName(t.data?.full_name || s.data?.full_name || p.data?.display_name || "");
+      setBaseSpec(t.data?.specialization ?? "");
+      const c = detectCat(s.data?.position ?? "") ?? (t.data ? "teacher" : detectCat(p.data?.job_title ?? "") ?? (isAdmin ? "deputy" : null));
+      setMyCat(c);
+    })();
+  }, [user.id, isAdmin]);
+
+  return (
+    <div className="min-h-screen bg-background font-sans text-foreground">
+      <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md print:hidden">
+        <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-5 sm:px-8">
+          <button onClick={() => (open ? setOpen(null) : history.back())} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold hover:text-gold" aria-label="رجوع"><ArrowRight className="h-5 w-5" /></button>
+          <div className="truncate text-sm text-muted-foreground"><Link to="/dashboard">الرئيسية</Link> <span className="mx-1">/</span> <span className="font-medium text-foreground">الأداء الوظيفي</span></div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-5xl px-5 pb-16 pt-8 sm:px-8">
+        {!open ? (
+          <>
+            <h1 className="ds-rise font-display text-3xl sm:text-4xl">الأداء الوظيفي</h1>
+            <p className="mt-2 text-sm text-muted-foreground">السيرة الذاتية ← اختيار الشاهد ← البنود ← رفع الشواهد ← مراجعة</p>
+            <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {CATS.map((c) => {
+                const allowed = isAdmin || c.key === myCat;
+                return (
+                  <button key={c.key} disabled={!allowed} onClick={() => { setOpen(c.key); setTab("cv"); }}
+                    className={`grid gap-3 rounded-2xl border p-6 text-right transition ${c.key === myCat ? "border-gold bg-gold/5 shadow-md" : "border-border bg-card"} ${allowed ? "hover:-translate-y-0.5 hover:border-gold" : "opacity-50"}`}>
+                    <div className="flex items-center justify-between"><FileText className="h-7 w-7 text-primary" />{!allowed ? <Lock className="h-4 w-4 text-muted-foreground" /> : c.key === myCat ? <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[11px] text-gold">ملفك</span> : null}</div>
+                    <div className="font-display text-lg">{c.label}</div>
+                  </button>
+                );
+              })}
+            </div>
+            {myCat === null && !isAdmin && <p className="mt-6 text-sm text-muted-foreground">لم تُحدَّد فئتك بعد من بياناتك في المنصة. تواصل مع مدير المنصة.</p>}
+          </>
+        ) : (
+          <>
+            <h1 className="font-display text-2xl sm:text-3xl">{CATS.find((c) => c.key === open)!.label}</h1>
+            <div className="mt-5 flex w-fit rounded-xl border border-border bg-card p-1 print:hidden">
+              {([["cv", "السيرة الذاتية"], ["ev", "الشواهد المهنية"]] as const).map(([k, l]) => (
+                <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-5 py-2 text-sm font-medium ${tab === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{l}</button>
+              ))}
+            </div>
+            <div className="mt-6">
+              {tab === "cv" ? <CvPanel uid={user.id} name={name} baseSpec={baseSpec} role={CATS.find((c) => c.key === open)!.label.replace("شواهد أداء ", "")} hidden={hidden} setHidden={setHidden} isAdmin={isAdmin} />
+                : <EvidencePanel cat={open} uid={user.id} isAdmin={isAdmin} />}
+            </div>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function CvPanel({ uid, name, baseSpec, role, hidden, setHidden, isAdmin }: { uid: string; name: string; baseSpec: string; role: string; hidden: string[]; setHidden: (h: string[]) => void; isAdmin: boolean }) {
+  const [cv, setCv] = useState<CV>(EMPTY_CV);
+  const [loaded, setLoaded] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const gen = useServerFn(generateVision);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => {
+    supabase.from("perf_cv").select("data").eq("user_id", uid).maybeSingle().then(({ data }) => {
+      setCv({ ...EMPTY_CV, specialization: baseSpec, ...((data?.data as Partial<CV>) ?? {}) }); setLoaded(true);
+    });
+  }, [uid, baseSpec]);
+  const set = (p: Partial<CV>) => {
+    const next = { ...cv, ...p }; setCv(next);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(async () => {
+      const { error } = await supabase.from("perf_cv").upsert({ user_id: uid, data: next, updated_at: new Date().toISOString() });
+      if (error) toast.error("تعذّر الحفظ");
+    }, 700);
+  };
+  const show = (k: string) => !hidden.includes(k);
+  const toggleHidden = async (k: string) => {
+    const h = hidden.includes(k) ? hidden.filter((x) => x !== k) : [...hidden, k];
+    setHidden(h);
+    await supabase.from("perf_templates").upsert({ category: "__cv", items: h });
+  };
+  const doVision = async () => {
+    setBusy(true);
+    try {
+      const r = await gen({ data: { role, qualification: cv.qualification, specialization: cv.specialization, rank: cv.rank, years: serviceText(cv.hire_date), experience: cv.experience.slice(0, 2900) } });
+      set({ vision: r.vision }); toast.success("وُلّدت الرؤية — عدّلها كما تريد");
+    } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+  };
+  if (!loaded) return <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />;
+  const inp = "h-11 w-full rounded-xl border border-border bg-background px-3 text-sm";
+  const F = ({ k, label, children }: { k: string; label: string; children: React.ReactNode }) => show(k) ? <label className="grid gap-1.5 text-sm"><span className="font-medium">{label}</span>{children}</label> : null;
+
+  if (preview) return (
+    <div className="grid gap-4">
+      <div className="flex gap-2 print:hidden"><button onClick={() => setPreview(false)} className="rounded-xl border border-border px-4 py-2 text-sm">رجوع للتعديل</button><button onClick={() => safePrint()} className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm text-primary-foreground"><Printer className="h-4 w-4" />طباعة</button></div>
+      <div className="perf-cv rounded-2xl border border-border bg-card p-8">
+        <div className="border-b-2 border-gold pb-4"><h2 className="font-display text-3xl text-primary">{name || "—"}</h2><p className="mt-1 text-muted-foreground">{role}{cv.rank && show("rank") ? ` — ${cv.rank}` : ""}</p></div>
+        {cv.vision && show("vision") && <div className="mt-5"><h3 className="font-bold text-primary">الرؤية المهنية</h3><p className="mt-1 leading-8">{cv.vision}</p></div>}
+        <div className="mt-5 grid gap-x-8 gap-y-2 sm:grid-cols-2 text-sm">
+          {show("national_id") && cv.national_id && <div><b>السجل المدني:</b> {cv.national_id}</div>}
+          {show("qualification") && cv.qualification && <div><b>المؤهل:</b> {cv.qualification}</div>}
+          {show("specialization") && cv.specialization && <div><b>التخصص:</b> {cv.specialization}</div>}
+          {show("subjects") && cv.subjects.length > 0 && <div><b>مادة التدريس:</b> {cv.subjects.join("، ")}</div>}
+          {show("hire_date") && cv.hire_date && <div><b>تاريخ التعيين:</b> {cv.hire_date}</div>}
+          {show("service") && cv.show_service && cv.hire_date && <div><b>مدة الخدمة:</b> {serviceText(cv.hire_date)}</div>}
+        </div>
+        {show("experience") && cv.experience && <div className="mt-5"><h3 className="font-bold text-primary">الخبرات العملية</h3><p className="mt-1 whitespace-pre-line leading-8">{cv.experience}</p></div>}
+      </div>
+      <style>{`@media print{body *{visibility:hidden}.perf-cv,.perf-cv *{visibility:visible}.perf-cv{position:absolute;inset:0;border:0}@page{size:A4 portrait;margin:14mm}}`}</style>
+    </div>
+  );
+
+  return (
+    <div className="grid gap-5">
+      {isAdmin && (
+        <div className="rounded-2xl border border-dashed border-border p-4">
+          <div className="mb-2 text-xs font-bold text-muted-foreground">إعدادات المشرف — الحقول الظاهرة للجميع</div>
+          <div className="flex flex-wrap gap-2">{CV_FIELDS.map(([k, l]) => <button key={k} onClick={() => toggleHidden(k)} className={`rounded-full px-3 py-1 text-xs ${hidden.includes(k) ? "border border-border text-muted-foreground line-through" : "bg-primary/10 text-primary"}`}>{l}</button>)}</div>
+        </div>
+      )}
+      <div className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2">
+        <label className="grid gap-1.5 text-sm"><span className="font-medium">الاسم</span><input value={name} readOnly className={`${inp} bg-muted`} /></label>
+        <F k="national_id" label="السجل المدني"><input inputMode="numeric" value={cv.national_id} onChange={(e) => set({ national_id: e.target.value.replace(/\D/g, "").slice(0, 10) })} className={inp} /></F>
+        <F k="qualification" label="نوع المؤهل"><select value={cv.qualification} onChange={(e) => set({ qualification: e.target.value })} className={inp}><option value="">اختر</option>{["دبلوم", "بكالوريوس", "ماجستير", "دكتوراه"].map((q) => <option key={q}>{q}</option>)}</select></F>
+        <F k="specialization" label="التخصص"><input value={cv.specialization} onChange={(e) => set({ specialization: e.target.value })} className={inp} /></F>
+        <F k="hire_date" label="تاريخ التعيين"><input type="date" value={cv.hire_date} onChange={(e) => set({ hire_date: e.target.value })} className={inp} /></F>
+        <F k="rank" label="الرتبة المهنية"><select value={cv.rank} onChange={(e) => set({ rank: e.target.value })} className={inp}><option value="">اختر</option>{["ممارس", "متقدم", "خبير"].map((q) => <option key={q}>{q}</option>)}</select></F>
+        {show("service") && (
+          <div className="grid gap-1.5 text-sm sm:col-span-2"><span className="font-medium">مدة الخدمة</span>
+            <div className="flex items-center gap-3"><span className="rounded-xl bg-muted px-3 py-2">{serviceText(cv.hire_date) || "تُحسب من تاريخ التعيين"}</span><label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={cv.show_service} onChange={(e) => set({ show_service: e.target.checked })} />إظهارها في السيرة</label></div>
+          </div>
+        )}
+        {show("subjects") && (
+          <div className="grid gap-1.5 text-sm sm:col-span-2"><span className="font-medium">مادة التدريس (اختياري)</span>
+            <div className="flex flex-wrap gap-2">{SUBJECTS.map((s) => { const on = cv.subjects.includes(s); return <button key={s} type="button" onClick={() => set({ subjects: on ? cv.subjects.filter((x) => x !== s) : [...cv.subjects, s] })} className={`rounded-full px-3 py-1 text-xs ${on ? "bg-primary text-primary-foreground" : "border border-border"}`}>{s}</button>; })}</div>
+          </div>
+        )}
+        {show("experience") && <label className="grid gap-1.5 text-sm sm:col-span-2"><span className="font-medium">الخبرات العملية</span><textarea rows={4} value={cv.experience} onChange={(e) => set({ experience: e.target.value })} className="rounded-xl border border-border bg-background p-3 text-sm" /></label>}
+        {show("vision") && (
+          <div className="grid gap-1.5 text-sm sm:col-span-2">
+            <div className="flex items-center justify-between"><span className="font-medium">الرؤية المهنية</span><button onClick={doVision} disabled={busy} className="flex items-center gap-1 rounded-lg bg-gold/15 px-3 py-1 text-xs text-gold">{busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}توليد تلقائي</button></div>
+            <textarea rows={3} value={cv.vision} onChange={(e) => set({ vision: e.target.value })} className="rounded-xl border border-border bg-background p-3 text-sm" />
+          </div>
+        )}
+      </div>
+      <div className="flex items-center gap-3"><button onClick={() => setPreview(true)} className="flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm text-primary-foreground"><Eye className="h-4 w-4" />معاينة السيرة</button><span className="text-xs text-muted-foreground">الحفظ تلقائي</span></div>
+    </div>
+  );
+}
+
+function EvidencePanel({ cat, uid, isAdmin }: { cat: Cat; uid: string; isAdmin: boolean }) {
+  const [items, setItems] = useState<PerfItem[] | null>(null);
+  const [evs, setEvs] = useState<Ev[]>([]);
+  const [edit, setEdit] = useState<PerfItem[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const extract = useServerFn(extractPerfItems);
+  const pick = useRef<{ no: string; replace?: Ev | undefined } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const load = async () => {
+    const [t, e] = await Promise.all([
+      supabase.from("perf_templates").select("items").eq("category", cat).maybeSingle(),
+      supabase.from("perf_evidence").select("id, item_no, path, name, mime").eq("user_id", uid).eq("category", cat).order("created_at"),
+    ]);
+    setItems((t.data?.items as PerfItem[]) ?? []); setEvs(e.data ?? []);
+  };
+  useEffect(() => { void load(); }, [cat, uid]);
+
+  const byItem = useMemo(() => { const m = new Map<string, Ev[]>(); for (const e of evs) m.set(e.item_no, [...(m.get(e.item_no) ?? []), e]); return m; }, [evs]);
+  const done = (items ?? []).filter((i) => (byItem.get(i.no)?.length ?? 0) > 0).length;
+  const pct = items?.length ? Math.round((done / items.length) * 100) : 0;
+
+  async function onPdf(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
+    setBusy("pdf");
+    try { setEdit(await extract({ data: { images: await pdfToImages(f, 12) } })); toast.success("استُخرجت البنود — راجعها ثم احفظ"); }
+    catch (err) { toast.error((err as Error).message); } finally { setBusy(null); }
+  }
+  async function saveTpl() {
+    if (!edit) return;
+    const clean = edit.filter((i) => i.text.trim());
+    const { error } = await supabase.from("perf_templates").upsert({ category: cat, items: clean, updated_at: new Date().toISOString() });
+    if (error) { toast.error("تعذّر الحفظ"); return; }
+    log("template", cat); setItems(clean); setEdit(null); toast.success("حُفظت البنود");
+  }
+  async function onUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []); e.target.value = "";
+    const p = pick.current; if (!p || !files.length) return;
+    const have = (byItem.get(p.no)?.length ?? 0) - (p.replace ? 1 : 0);
+    const room = MAX - have;
+    if (room <= 0) { toast.error(`الحد الأقصى ${MAX} شواهد للبند`); return; }
+    setBusy(p.no);
+    try {
+      if (p.replace) await remove(p.replace, true);
+      for (const f of files.slice(0, room)) {
+        if (!/^image\/|application\/pdf/.test(f.type)) { toast.error(`${f.name}: يُقبل PDF أو صورة فقط`); continue; }
+        const blob = await compress(f);
+        const ext = f.type === "application/pdf" ? "pdf" : blob.type === "image/jpeg" ? "jpg" : (f.name.split(".").pop() || "img");
+        const path = `${uid}/${cat}/${crypto.randomUUID()}.${ext}`;
+        const up = await supabase.storage.from("perf-evidence").upload(path, blob, { contentType: blob.type || f.type });
+        if (up.error) { toast.error("تعذّر رفع " + f.name); continue; }
+        await supabase.from("perf_evidence").insert({ user_id: uid, category: cat, item_no: p.no, path, name: f.name, mime: blob.type || f.type, size: blob.size });
+        log("upload", `${cat}/${p.no}/${f.name}`);
+      }
+      if (files.length > room) toast.message(`رُفع ${room} فقط (الحد ${MAX})`);
+      await load();
+    } finally { setBusy(null); pick.current = null; }
+  }
+  async function remove(ev: Ev, silent = false) {
+    if (!silent && !confirm(`حذف الشاهد «${ev.name}»؟`)) return;
+    await supabase.storage.from("perf-evidence").remove([ev.path]);
+    await supabase.from("perf_evidence").delete().eq("id", ev.id);
+    log(silent ? "replace" : "delete", `${cat}/${ev.item_no}/${ev.name}`);
+    if (!silent) setEvs((x) => x.filter((y) => y.id !== ev.id));
+  }
+  async function view(ev: Ev) {
+    const w = window.open("", "_blank");
+    const { data } = await supabase.storage.from("perf-evidence").createSignedUrl(ev.path, 300);
+    if (data?.signedUrl) { if (w) w.location.href = data.signedUrl; else window.location.href = data.signedUrl; } else w?.close();
+  }
+  const choose = (no: string, replace?: Ev) => { pick.current = { no, replace }; if (fileRef.current) { fileRef.current.multiple = !replace; fileRef.current.click(); } };
+
+  if (items === null) return <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />;
+  const inp = "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm";
+
+  if (edit) return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap items-center gap-2"><b className="ml-auto">مراجعة البنود ({edit.length.toLocaleString("ar-SA")})</b>
+        <button onClick={() => setEdit([...edit, { no: String(edit.length + 1), text: "", hint: "" }])} className="flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm"><Plus className="h-4 w-4" />بند</button>
+        <button onClick={() => setEdit(null)} className="rounded-lg border border-border px-3 py-2 text-sm">إلغاء</button>
+        <button onClick={saveTpl} className="flex items-center gap-1 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground"><Check className="h-4 w-4" />حفظ البنود</button>
+      </div>
+      {edit.map((it, i) => (
+        <div key={i} className="grid gap-2 rounded-2xl border border-border bg-card p-3 sm:grid-cols-[70px_1fr_auto]">
+          <input value={it.no} onChange={(e) => setEdit(edit.map((x, j) => (j === i ? { ...x, no: e.target.value } : x)))} className={inp} aria-label="الرقم" />
+          <div className="grid gap-2">
+            <textarea rows={2} value={it.text} onChange={(e) => setEdit(edit.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} className={inp} placeholder="نص البند" />
+            <input value={it.hint} onChange={(e) => setEdit(edit.map((x, j) => (j === i ? { ...x, hint: e.target.value } : x)))} className={`${inp} text-xs`} placeholder="شرح مختصر" />
+          </div>
+          <button onClick={() => setEdit(edit.filter((_, j) => j !== i))} className="self-start rounded-lg p-2 text-destructive" aria-label="حذف"><Trash2 className="h-4 w-4" /></button>
+        </div>
+      ))}
+    </div>
+  );
+
+  return (
+    <div className="grid gap-4">
+      <input ref={fileRef} type="file" accept="application/pdf,image/*" className="hidden" onChange={onUpload} />
+      {isAdmin && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-dashed border-border p-4">
+          <span className="ml-auto text-xs font-bold text-muted-foreground">إدارة النموذج (للمشرف)</span>
+          <label className="flex cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">{busy === "pdf" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}رفع ملف PDF المرجعي<input type="file" accept="application/pdf" className="hidden" onChange={onPdf} disabled={!!busy} /></label>
+          {items.length > 0 && <button onClick={() => setEdit(items)} className="flex items-center gap-1 rounded-lg border border-border px-4 py-2 text-sm"><Pencil className="h-4 w-4" />تعديل البنود والشرح</button>}
+        </div>
+      )}
+      {items.length === 0 ? <p className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">لم تُضف بنود هذا الشاهد بعد{isAdmin ? " — ارفع ملف PDF المرجعي." : "."}</p> : (
+        <>
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <div className="flex justify-between text-sm"><span>اكتمال الملف</span><b className="text-primary">{pct.toLocaleString("ar-SA")}٪ — {done.toLocaleString("ar-SA")} من {items.length.toLocaleString("ar-SA")}</b></div>
+            <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-gold transition-all" style={{ width: `${pct}%` }} /></div>
+          </div>
+          {items.map((it) => {
+            const list = byItem.get(it.no) ?? [];
+            const ok = list.length > 0;
+            return (
+              <div key={it.no} className={`grid gap-3 rounded-2xl border bg-card p-4 ${ok ? "border-primary/40" : "border-border"}`}>
+                <div className="flex items-start gap-3">
+                  <span className={`grid h-8 min-w-8 shrink-0 place-items-center rounded-full px-2 text-xs font-bold ${ok ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{it.no}</span>
+                  <div className="min-w-0 flex-1"><div className="font-medium leading-7">{it.text}</div>{it.hint && <div className="mt-1 text-xs text-muted-foreground">💡 {it.hint}</div>}</div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`rounded-full px-2.5 py-0.5 text-[11px] ${ok ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>{ok ? "مكتمل" : "غير مكتمل"}</span>
+                  <span className="text-xs text-muted-foreground">{list.length.toLocaleString("ar-SA")} / {MAX.toLocaleString("ar-SA")} شواهد</span>
+                  <button disabled={list.length >= MAX || busy === it.no} onClick={() => choose(it.no)} className="mr-auto flex items-center gap-1 rounded-lg bg-gold/15 px-3 py-1.5 text-xs text-gold disabled:opacity-40">{busy === it.no ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}رفع شاهد</button>
+                </div>
+                {list.length > 0 && (
+                  <div className="grid gap-1.5">
+                    {list.map((ev) => (
+                      <div key={ev.id} className="flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-1.5 text-xs">
+                        <FileText className="h-3.5 w-3.5 shrink-0 text-primary" /><span className="min-w-0 flex-1 truncate">{ev.name}</span>
+                        <button onClick={() => view(ev)} aria-label="معاينة" className="p-1 text-primary"><Eye className="h-4 w-4" /></button>
+                        <button onClick={() => choose(it.no, ev)} aria-label="استبدال" className="p-1 text-gold"><RefreshCw className="h-4 w-4" /></button>
+                        <button onClick={() => remove(ev)} aria-label="حذف" className="p-1 text-destructive"><X className="h-4 w-4" /></button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </>
+      )}
+    </div>
+  );
+}
