@@ -184,7 +184,12 @@ function AccountabilityPage() {
               <div><div className="mb-1.5 text-sm font-medium">نوع التأخر</div>
                 <div className="flex flex-wrap gap-1.5">{LATE_TYPES.map((t) => <button key={t} type="button" onClick={() => setForm({ ...form, late_type: t })} className={`rounded-lg border px-3 py-1.5 text-sm ${form.late_type === t ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary"}`}>{t}</button>)}</div>
               </div>
-              <label className="block text-sm font-medium">مدة / ساعات التأخر<input className={inp + " mt-1 sm:w-64"} value={form.late_duration} onChange={(e) => setForm({ ...form, late_duration: e.target.value })} placeholder="مثال: ٢٥ دقيقة" maxLength={60} /></label>
+              <div><div className="mb-1.5 text-sm font-medium">مدة / ساعات التأخر
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {["٥ دقائق", "١٠ دقائق", "١٥ دقيقة", "٢٠ دقيقة", "٣٠ دقيقة", "٤٥ دقيقة", "ساعة", "ساعة ونصف", "ساعتان", "ساعتان ونصف", "٣ ساعات"].map((d) => <button key={d} type="button" onClick={() => setForm({ ...form, late_duration: d })} className={`rounded-lg border px-3 py-1.5 text-sm font-bold ${form.late_duration === d ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary"}`}>{d}</button>)}
+                </div>
+                <input className={inp + " mt-1.5 sm:w-64"} value={form.late_duration} onChange={(e) => setForm({ ...form, late_duration: e.target.value })} placeholder="أو اكتب المدة يدويًا، مثل: ٢٥ دقيقة" maxLength={60} />
+              </div></div>
             </>)}
 
             {(form.kind === "statement" || form.kind === "minutes") && (
