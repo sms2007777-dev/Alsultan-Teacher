@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { ar } from "@/lib/schedule-utils";
 
-type Teacher = { id: string; full_name: string };
+type Teacher = { id: string; full_name: string; staff?: boolean };
 type Meeting = { id: string; title: string; meeting_date: string | null; day_name: string; leader_id: string | null; member_ids: string[]; status: string; completed_at: string | null };
 const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
 const dayOf = (d: string | null) => (d ? DAYS[new Date(d + "T00:00:00").getDay()] ?? "" : "");
@@ -16,6 +16,7 @@ const GROUP = 4;
 
 export function Plc() {
   const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const [staff, setStaff] = useState<Teacher[]>([]);
   const [rows, setRows] = useState<Meeting[]>([]);
   const [view, setView] = useState<"plan" | "stats">("plan");
   const [gen, setGen] = useState({ open: false, title: "مجتمع التعلم المهني", from: iso(new Date()), perDay: 1, days: [0, 1, 2, 3, 4] });
@@ -24,14 +25,18 @@ export function Plc() {
   const [openT, setOpenT] = useState<string | null>(null);
 
   const load = async () => {
-    const [t, m] = await Promise.all([
+    const [t, m, st] = await Promise.all([
       supabase.from("teachers").select("id, full_name").order("full_name"),
       supabase.from("plc_meetings").select("*").order("meeting_date", { ascending: true, nullsFirst: false }),
+      supabase.from("staff").select("id, full_name").eq("is_active", true).order("full_name"),
     ]);
+    setStaff((st.data ?? []).map((x) => ({ ...x, staff: true })));
     setTeachers(t.data ?? []); setRows((m.data as Meeting[]) ?? []);
   };
   useEffect(() => { load(); }, []);
-  const name = (id: string | null) => teachers.find((t) => t.id === id)?.full_name ?? "—";
+  const people = useMemo(() => [...teachers, ...staff], [teachers, staff]);
+  const name = (id: string | null) => people.find((t) => t.id === id)?.full_name ?? "—";
+  const label = (t: Teacher) => (t.staff ? `${t.full_name} — هيئة إدارية` : t.full_name);
 
   const generate = async () => {
     if (!teachers.length) { toast.error("لا يوجد معلمون"); return; }
@@ -67,11 +72,11 @@ export function Plc() {
   };
   const remove = async (id: string) => { if (!confirm("حذف الاجتماع؟")) return; await supabase.from("plc_meetings").delete().eq("id", id); load(); };
 
-  const stats = useMemo(() => teachers.map((t) => {
+  const stats = useMemo(() => people.map((t) => {
     const all = rows.filter((r) => r.member_ids.includes(t.id) || r.leader_id === t.id);
     const done = all.filter((r) => r.status === "done");
     return { t, total: all.length, done, led: done.filter((r) => r.leader_id === t.id).length };
-  }).sort((a, b) => b.done.length - a.done.length || a.t.full_name.localeCompare(b.t.full_name, "ar")), [teachers, rows]);
+  }).sort((a, b) => b.done.length - a.done.length || a.t.full_name.localeCompare(b.t.full_name, "ar")), [people, rows]);
   const doneCount = rows.filter((r) => r.status === "done").length;
 
   return (
@@ -125,7 +130,7 @@ export function Plc() {
                 {editing ? (
                   <div className="grid gap-2 sm:grid-cols-2">
                     <label className="grid gap-1 text-xs">التاريخ<input type="date" value={m.meeting_date ?? ""} onChange={(e) => patch(m.id, { meeting_date: e.target.value || null })} className="rounded-lg border border-input bg-background px-2 py-1.5 text-sm" /></label>
-                    <label className="grid gap-1 text-xs">قائد المجتمع<select value={m.leader_id ?? ""} onChange={(e) => patch(m.id, { leader_id: e.target.value || null })} className="rounded-lg border border-input bg-background px-2 py-1.5 text-sm"><option value="">—</option>{teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select></label>
+                    <label className="grid gap-1 text-xs">قائد المجتمع<select value={m.leader_id ?? ""} onChange={(e) => patch(m.id, { leader_id: e.target.value || null })} className="rounded-lg border border-input bg-background px-2 py-1.5 text-sm"><option value="">—</option>{people.map((t) => <option key={t.id} value={t.id}>{label(t)}</option>)}</select></label>
                   </div>
                 ) : (
                   <div className="text-sm text-muted-foreground">{m.meeting_date ? <>{m.day_name} — {hijri(m.meeting_date)} <span className="text-xs">({m.meeting_date})</span></> : "بدون تاريخ"}</div>
@@ -142,7 +147,7 @@ export function Plc() {
                 {editing && (
                   <select value="" onChange={(e) => e.target.value && patch(m.id, { member_ids: [...m.member_ids, e.target.value] })} className="rounded-lg border border-input bg-background px-2 py-1.5 text-sm">
                     <option value="">+ إضافة عضو (يُسمح بالتكرار في مجتمعات أخرى)</option>
-                    {teachers.filter((t) => !m.member_ids.includes(t.id)).map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}
+                    {people.filter((t) => !m.member_ids.includes(t.id)).map((t) => <option key={t.id} value={t.id}>{label(t)}</option>)}
                   </select>
                 )}
                 {done && m.completed_at && <div className="text-xs text-primary">أُنجز في {hijri(m.completed_at.slice(0, 10))}</div>}
