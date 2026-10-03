@@ -95,8 +95,8 @@ export function MyGrowth() {
     void Promise.all([
       supabase.from("pd_plan_items").select("*").order("sort"),
       supabase.from("plc_meetings").select("id, title, meeting_date, day_name, status, leader_id, member_ids, notes").order("meeting_date"),
-      supabase.from("pd_programs").select("id, name, provider, program_type, mode, duration, duration_unit, year, date_from").eq("teacher_id", me.id).order("date_from", { ascending: false }),
-    ]).then(([a, b, c]) => { setPlan((a.data ?? []) as Plan[]); setPlc((b.data ?? []) as Meet[]); setProgs((c.data ?? []) as Prog[]); });
+      supabase.from("pd_programs").select("id, name, provider, program_type, mode, duration, duration_unit, year, date_from, created_at").eq("teacher_id", me.id),
+    ]).then(([a, b, c]) => { setPlan((a.data ?? []) as Plan[]); setPlc((b.data ?? []) as Meet[]); setProgs(((c.data ?? []) as Prog[]).slice().sort(newestFirst)); });
   }, [me]);
   const hours = (p: Prog) => (p.duration_unit === "days" ? p.duration * 5 : p.duration);
   const year = new Date().getFullYear();

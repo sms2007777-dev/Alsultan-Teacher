@@ -63,8 +63,8 @@ export function PdPrograms() {
   async function load(id = tid) {
     if (!id) return setProgs([]);
     setLoading(true);
-    const { data } = await supabase.from("pd_programs").select("*").eq("teacher_id", id).order("date_from", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false });
-    setProgs((data ?? []) as Prog[]); setLoading(false);
+    const { data } = await supabase.from("pd_programs").select("*").eq("teacher_id", id);
+    setProgs((data ?? []).slice().sort(newestFirst) as Prog[]); setLoading(false);
   }
   useEffect(() => { load(); }, [tid]);
 
