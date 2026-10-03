@@ -74,7 +74,6 @@ function SurveyPage() {
   const [err, setErr] = useState("");
   const [names, setNames] = useState<string[]>([]);
   const [preferred, setPreferred] = useState<string[]>([]);
-  const [touched, setTouched] = useState(false);
 
   useEffect(() => {
     void supabase.from("pd_surveys").select("id, title, intro, audience, questions").eq("token", token).maybeSingle().then(({ data }) => setS(data ? { ...data, questions: (data.questions as Question[]) ?? [] } : null));
@@ -132,7 +131,7 @@ function SurveyPage() {
           <form onSubmit={submit} className="space-y-4">
             <div className={card}>
               <label className="mb-2 block text-sm font-bold">الاسم الكامل</label>
-              <NamePicker names={names} preferred={preferred} value={name} onChange={(v) => { setTouched(true); setName(v); }} />
+              <NamePicker names={names} preferred={preferred} value={name} onChange={setName} />
             </div>
             {s.questions.map((q, i) => (
               <div key={q.id} className={card}>
