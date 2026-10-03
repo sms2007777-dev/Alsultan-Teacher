@@ -49,15 +49,16 @@ function RecognitionPage() {
   const [printing, setPrinting] = useState(false);
   const [boardPrint, setBoardPrint] = useState(false);
 
+  const [cFrom, setCFrom] = useState(""); const [cTo, setCTo] = useState("");
   async function refresh() {
     setLoading(true);
-    const r = range(period);
+    const r = cFrom && cTo && cFrom <= cTo ? { from: cFrom, to: cTo } : range(period);
     const d = await loadData(r.from, r.to);
     setResults(evaluate(d)); setSettings(d.settings); setTeachers(d.teachers);
     const { data } = await supabase.from("recognitions").select("id, teacher_id, rec_date, reason, kind, notes").order("rec_date", { ascending: false });
     setRecs(data ?? []); setLoading(false);
   }
-  useEffect(() => { refresh(); }, [period]);
+  useEffect(() => { refresh(); }, [period, cFrom, cTo]);
   useEffect(() => { if (new URLSearchParams(location.search).get("autoprint") === "recognition") { setTab("log"); setTimeout(() => { setPrinting(true); setTimeout(() => printPage(), 600); }, 1200); } }, []);
 
   const name = (id: string) => teachers.find((t) => t.id === id)?.full_name ?? "—";
@@ -131,7 +132,9 @@ function RecognitionPage() {
 
         {tab === "due" && (<>
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            {([["day", "يومي"], ["week", "أسبوعي"], ["month", "شهري"]] as const).map(([k, l]) => <button key={k} onClick={() => setPeriod(k)} className={`rounded-full border px-4 py-1.5 text-sm transition ${period === k ? "border-accent bg-accent text-accent-foreground" : "border-border hover:bg-muted"}`}>{l}</button>)}
+            {([["day", "يومي"], ["week", "أسبوعي"], ["month", "شهري"]] as const).map(([k, l]) => <button key={k} onClick={() => { setPeriod(k); setCFrom(""); setCTo(""); }} className={`rounded-full border px-4 py-1.5 text-sm transition ${period === k && !(cFrom && cTo) ? "border-accent bg-accent text-accent-foreground" : "border-border hover:bg-muted"}`}>{l}</button>)}
+            <label className="flex items-center gap-1 text-sm">من <input type="date" value={cFrom} onChange={(e) => setCFrom(e.target.value)} className="rounded-lg border border-border bg-background px-2 py-1" /></label>
+            <label className="flex items-center gap-1 text-sm">إلى <input type="date" value={cTo} onChange={(e) => setCTo(e.target.value)} className="rounded-lg border border-border bg-background px-2 py-1" /></label>
             <button onClick={() => { setBoardPrint(true); setTimeout(() => printPage(), 400); }} className="rounded-full border border-border px-4 py-1.5 text-sm hover:bg-muted">طباعة تقرير الأداء</button>
             <label className="ms-auto flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> عرض جميع المعلمين</label>
           </div>
