@@ -96,7 +96,7 @@ function SurveyPage() {
           auto = (mine ?? []).map(norm).find((n) => r.names.includes(n)) ?? "";
         }
       } catch { /* غير مسجّل */ }
-      if (!auto && r.preferred.length === 1) auto = r.preferred[0];
+      if (!auto && r.preferred.length === 1) auto = r.preferred[0] ?? "";
       if (auto && alive) setName((cur) => cur || auto);
     })();
     return () => { alive = false; };
