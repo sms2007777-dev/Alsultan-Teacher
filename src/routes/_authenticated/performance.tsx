@@ -274,7 +274,7 @@ function CvPanel({ uid, name, nameOptions, onNameChange, baseSpec, role, hidden,
           {show("service") && cv.show_service && cv.hire_date && <div><b>مدة الخدمة:</b> {serviceText(cv.hire_date)}</div>}
         </div>
         {show("experience") && cv.experience && <div className="mt-5"><h3 className="font-bold text-primary">الخبرات العملية</h3><p className="mt-1 whitespace-pre-line leading-8">{cv.experience}</p></div>}
-        {show("courses") && (cv.courses ?? []).some((c) => c.name.trim()) && <div className="mt-5"><h3 className="font-bold text-primary">الدورات التدريبية</h3><table className="mt-2 w-full border-collapse text-sm"><thead><tr className="bg-muted/60 text-right"><th className="border border-border p-2">#</th><th className="border border-border p-2">اسم الدورة</th><th className="border border-border p-2">الجهة المنفذة</th><th className="border border-border p-2">التاريخ</th><th className="border border-border p-2">الساعات</th></tr></thead><tbody>{(cv.courses ?? []).filter((c) => c.name.trim()).map((c, i) => <tr key={i}><td className="border border-border p-2">{(i + 1).toLocaleString("ar-SA")}</td><td className="border border-border p-2">{c.name}</td><td className="border border-border p-2">{c.provider}</td><td className="border border-border p-2">{c.date}</td><td className="border border-border p-2">{c.hours}</td></tr>)}</tbody></table></div>}
+        {show("courses") && (cv.courses ?? []).some((c) => c.name.trim()) && <div className="mt-5"><h3 className="font-bold text-primary">الدورات التدريبية</h3><table className="mt-2 w-full border-collapse text-sm"><thead><tr className="bg-muted/60 text-right"><th className="border border-border p-2">#</th><th className="border border-border p-2">اسم الدورة</th></tr></thead><tbody>{(cv.courses ?? []).filter((c) => c.name.trim()).map((c, i) => <tr key={i}><td className="border border-border p-2">{(i + 1).toLocaleString("ar-SA")}</td><td className="border border-border p-2">{c.name}</td></tr>)}</tbody></table></div>}
       </div>
       <style>{`@media print{body *{visibility:hidden}.perf-cv,.perf-cv *{visibility:visible}.perf-cv{position:absolute;inset:0;border:0}@page{size:A4 portrait;margin:14mm}}`}</style>
     </div>
@@ -317,11 +317,8 @@ function CvPanel({ uid, name, nameOptions, onNameChange, baseSpec, role, hidden,
             {(cv.courses ?? []).map((c, i) => {
               const upd = (patch: Partial<Course>) => set({ courses: (cv.courses ?? []).map((x, j) => (j === i ? { ...x, ...patch } : x)) });
               return (
-                <div key={i} className="grid gap-2 rounded-xl border border-border bg-background p-3 sm:grid-cols-[2fr_2fr_1fr_80px_auto]">
+                <div key={i} className="grid gap-2 rounded-xl border border-border bg-background p-3 grid-cols-[1fr_auto]">
                   <input value={c.name} onChange={(e) => upd({ name: e.target.value })} placeholder="اسم الدورة" className={inp} />
-                  <input value={c.provider} onChange={(e) => upd({ provider: e.target.value })} placeholder="الجهة المنفذة" className={inp} />
-                  <input type="date" value={c.date} onChange={(e) => upd({ date: e.target.value })} className={inp} aria-label="التاريخ" />
-                  <input inputMode="numeric" value={c.hours} onChange={(e) => upd({ hours: e.target.value.replace(/[^\d.]/g, "") })} placeholder="الساعات" className={inp} />
                   <button onClick={() => set({ courses: (cv.courses ?? []).filter((_, j) => j !== i) })} aria-label="حذف الدورة" className="rounded-lg p-2 text-destructive"><Trash2 className="h-4 w-4" /></button>
                 </div>
               );
