@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { MyRecognition } from "@/components/self-views";
 import { PrintHeader } from "@/components/print-header";
-import { safePrint } from "@/lib/print";
+import { safePrint, printPage } from "@/lib/print";
 import { DEFAULT_SETTINGS, evaluate, INDICATORS, iso, loadData, range, type Period, type Result, type Settings } from "@/lib/recognition";
 
 export const Route = createFileRoute("/_authenticated/recognition")({
@@ -58,7 +58,7 @@ function RecognitionPage() {
     setRecs(data ?? []); setLoading(false);
   }
   useEffect(() => { refresh(); }, [period]);
-  useEffect(() => { if (new URLSearchParams(location.search).get("autoprint") === "recognition") { setTab("log"); setTimeout(() => { setPrinting(true); setTimeout(() => window.print(), 600); }, 1200); } }, []);
+  useEffect(() => { if (new URLSearchParams(location.search).get("autoprint") === "recognition") { setTab("log"); setTimeout(() => { setPrinting(true); setTimeout(() => printPage(), 600); }, 1200); } }, []);
 
   const name = (id: string) => teachers.find((t) => t.id === id)?.full_name ?? "—";
   const due = results.filter((r) => r.eligible);
@@ -89,13 +89,13 @@ function RecognitionPage() {
     ws["!views"] = [{ RTL: true }] as never;
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "سجل التكريم"); XLSX.writeFile(wb, "سجل-التحفيز-والتكريم.xlsx");
   }
-  function doPrint() { if (window.self !== window.top) return safePrint("recognition"); setPrinting(true); setTimeout(() => window.print(), 300); }
+  function doPrint() { if (window.self !== window.top) return safePrint("recognition"); setPrinting(true); setTimeout(() => printPage(), 300); }
   useEffect(() => { const f = () => { setPrinting(false); setBoardPrint(false); }; window.addEventListener("afterprint", f); return () => window.removeEventListener("afterprint", f); }, []);
 
   if (boardPrint) return (
     <div dir="rtl" className="rc-print bg-white p-6 text-black">
       <style>{`@media print{@page{size:A4 landscape;margin:10mm}.no-print{display:none!important}} .rc-print table{width:100%;border-collapse:collapse;font-size:11px}.rc-print th,.rc-print td{border:1px solid #333;padding:5px;text-align:center}.rc-print th{background:#e8eef8}`}</style>
-      <div className="no-print mb-4 flex gap-2"><button onClick={() => setBoardPrint(false)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={() => window.print()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button></div>
+      <div className="no-print mb-4 flex gap-2"><button onClick={() => setBoardPrint(false)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={() => printPage()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button></div>
       <PrintHeader title="تقرير الأداء والتقدير العام للمعلمين" sub={`الفترة: ${period === "day" ? "يومي" : period === "week" ? "أسبوعي" : "شهري"}`} />
       <table className="mt-3"><thead><tr><th>م</th><th>اسم المعلم</th><th>التقدير العام</th><th>أيام الغياب (مساءلات)</th><th>ساعات التأخر / الهدر</th><th>نقاط المجتمعات</th><th>اكتمال الشواهد</th><th>مؤشرات التميز</th></tr></thead>
         <tbody>{results.map((r, i) => <tr key={r.id}><td>{i + 1}</td><td style={{ textAlign: "right" }}>{r.name}</td><td>{r.pct}٪</td><td>{r.accDays.toLocaleString("ar-SA")}</td><td>{fmtMin(r.accMinutes)}</td><td>{r.plc.toLocaleString("ar-SA")}</td><td>{r.evidence === null ? "—" : `${r.evidence}٪`}</td><td>{r.met.map((m) => m.badge).join("، ")}</td></tr>)}</tbody></table>
@@ -105,7 +105,7 @@ function RecognitionPage() {
   if (printing) return (
     <div dir="rtl" className="rc-print bg-white p-6 text-black">
       <style>{`@media print{@page{size:A4 landscape;margin:10mm}.no-print{display:none!important}} .rc-print table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}.rc-print th,.rc-print td{border:1px solid #333;padding:5px;vertical-align:top;overflow-wrap:break-word}.rc-print th{background:#e8eef8}`}</style>
-      <div className="no-print mb-4 flex gap-2"><button onClick={() => setPrinting(false)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={() => window.print()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button></div>
+      <div className="no-print mb-4 flex gap-2"><button onClick={() => setPrinting(false)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={() => printPage()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button></div>
       <PrintHeader title="سجل التحفيز والتكريم" />
       <table className="mt-3"><thead><tr><th style={{ width: "4%" }}>م</th><th style={{ width: "17%" }}>اسم المعلم</th><th style={{ width: "8%" }}>اليوم</th><th style={{ width: "15%" }}>التاريخ</th><th style={{ width: "28%" }}>سبب التميز</th><th style={{ width: "12%" }}>نوع التحفيز</th><th>الملاحظات</th></tr></thead>
         <tbody>{filtered.map((r, i) => <tr key={r.id}><td className="text-center">{i + 1}</td><td>{name(r.teacher_id)}</td><td>{DAY(r.rec_date)}</td><td>{HIJ(r.rec_date)}<br />{GRE(r.rec_date)}م</td><td>{r.reason}</td><td>{r.kind}</td><td>{r.notes}</td></tr>)}</tbody></table>
@@ -132,7 +132,7 @@ function RecognitionPage() {
         {tab === "due" && (<>
           <div className="mb-4 flex flex-wrap items-center gap-2">
             {([["day", "يومي"], ["week", "أسبوعي"], ["month", "شهري"]] as const).map(([k, l]) => <button key={k} onClick={() => setPeriod(k)} className={`rounded-full border px-4 py-1.5 text-sm transition ${period === k ? "border-accent bg-accent text-accent-foreground" : "border-border hover:bg-muted"}`}>{l}</button>)}
-            <button onClick={() => { setBoardPrint(true); setTimeout(() => window.print(), 400); }} className="rounded-full border border-border px-4 py-1.5 text-sm hover:bg-muted">طباعة تقرير الأداء</button>
+            <button onClick={() => { setBoardPrint(true); setTimeout(() => printPage(), 400); }} className="rounded-full border border-border px-4 py-1.5 text-sm hover:bg-muted">طباعة تقرير الأداء</button>
             <label className="ms-auto flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> عرض جميع المعلمين</label>
           </div>
           <div className="mb-5 grid grid-cols-3 gap-3">

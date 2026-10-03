@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { ar, arDigits } from "@/lib/schedule-utils";
 
-import { safePrint } from "@/lib/print";
+import { safePrint, printPage } from "@/lib/print";
 import { useServerFn } from "@tanstack/react-start";
 import { analyzePdPrograms, type PdAnalysis } from "@/lib/growth-ai.functions";
 
@@ -110,7 +110,7 @@ export function PdPrograms() {
     const isA = ap.startsWith("pda:"); const id = ap.slice(isA ? 4 : 3);
     if (!id) return;
     setTid(id); setPrinting(isA ? "analysis" : "log");
-    const t = setTimeout(() => window.print(), 1500);
+    const t = setTimeout(() => printPage(), 1500);
     return () => clearTimeout(t);
   }, []);
   useEffect(() => { const f = () => setPrinting(false); window.addEventListener("afterprint", f); return () => window.removeEventListener("afterprint", f); }, []);

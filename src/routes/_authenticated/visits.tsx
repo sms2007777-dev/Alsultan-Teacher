@@ -9,7 +9,7 @@ import { IconVisits } from "@/components/sultan-icons";
 import { PrintHeader } from "@/components/print-header";
 import { VisitPlan } from "@/components/visit-plan";
 import { MyVisits } from "@/components/self-views";
-import { safePrint } from "@/lib/print";
+import { safePrint, printPage } from "@/lib/print";
 import { ar, classLabel, gradeIndex, pdfToImages } from "@/lib/schedule-utils";
 import { analyzeVisit, extractVisitTemplate, type VisitAnalysis, type VisitTemplate } from "@/lib/visits-ai.functions";
 
@@ -123,7 +123,7 @@ function VisitsPage() {
     if (!ap?.startsWith("visit:")) { setAutoDone(true); return; }
     const v = visits.find((x) => x.id === ap.slice(6));
     if (!v) return;
-    setAutoDone(true); setPrintV(v); setTimeout(() => window.print(), 900);
+    setAutoDone(true); setPrintV(v); setTimeout(() => printPage(), 900);
   }, [visits, autoDone]);
 
   const tName = (id: string) => teachers.find((t) => t.id === id)?.full_name ?? "—";

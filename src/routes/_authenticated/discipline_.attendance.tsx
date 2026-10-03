@@ -1,3 +1,4 @@
+import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -786,7 +787,7 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
             <span className="rounded-full bg-destructive/10 px-3 py-1.5 text-xs text-destructive">بدون عذر: {ar(absences.length - absEx.size)}</span>
             <span className="rounded-full bg-primary/10 px-3 py-1.5 text-xs text-primary">بعذر: {ar(absEx.size)}</span>
             <span className="rounded-full bg-muted px-3 py-1.5 text-xs text-muted-foreground">إجمالي أيام الغياب: {ar(absences.length)}</span>
-            <button onClick={() => window.print()} className="no-print ms-auto inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium transition hover:border-gold hover:text-gold"><Printer className="h-4 w-4" /> طباعة التقرير</button>
+            <button onClick={() => printPage()} className="no-print ms-auto inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium transition hover:border-gold hover:text-gold"><Printer className="h-4 w-4" /> طباعة التقرير</button>
           </div>
           <div className="overflow-hidden rounded-xl border border-border bg-card">
             {loading && <p className="p-6 text-center text-sm text-muted-foreground">جارٍ التحميل…</p>}

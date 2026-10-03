@@ -1,3 +1,4 @@
+import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { createPortal } from "react-dom";
 import { useEffect, useMemo, useState } from "react";
@@ -193,7 +194,7 @@ function DutyPage() {
     setMsg(status === "inactive" ? `سُجّل ${r.person_name} غير فعّال — أُضيف تلقائيًا إلى سجل التأخر` : status === "absent" ? `سُجّل ${r.person_name} غائبًا — أُضيف تلقائيًا إلى سجل الغياب` : "أُعيدت الحالة: ناوب");
   }
 
-  const doPrint = (d: "roster" | "swap" | "report" | "monthly") => { setPrintDoc(d); setTimeout(() => window.print(), 150); };
+  const doPrint = (d: "roster" | "swap" | "report" | "monthly") => { setPrintDoc(d); setTimeout(() => printPage(), 150); };
 
   return (
     <div className="min-h-screen bg-background pb-28" dir="rtl">

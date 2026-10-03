@@ -1,3 +1,4 @@
+import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -215,7 +216,7 @@ function MadrasatiPage() {
             <p className="mt-2 text-sm text-muted-foreground">رصد سريع لأعمال المعلمين الأسبوعية</p>
           </div>
           <Link to="/madrasati/analysis" className="no-print ms-auto inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-all duration-300 hover:-translate-y-0.5"><Sparkles className="h-4 w-4 text-gold" /> التحليل الذكي</Link>
-          <button onClick={() => window.print()} className="no-print grid h-11 w-11 place-items-center rounded-lg border border-border bg-card text-primary transition-all duration-300 hover:-translate-y-0.5 hover:border-gold hover:text-gold" aria-label="طباعة التقرير الأسبوعي" title="طباعة التقرير"><Printer className="h-5 w-5" /></button>
+          <button onClick={() => printPage()} className="no-print grid h-11 w-11 place-items-center rounded-lg border border-border bg-card text-primary transition-all duration-300 hover:-translate-y-0.5 hover:border-gold hover:text-gold" aria-label="طباعة التقرير الأسبوعي" title="طباعة التقرير"><Printer className="h-5 w-5" /></button>
         </div>
 
         {/* شريط الأسبوع وإيقاع الأيام */}

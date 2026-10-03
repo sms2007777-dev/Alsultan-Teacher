@@ -1,3 +1,4 @@
+import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -86,7 +87,7 @@ function AdminFollowupPage() {
       <div className="print-portrait mx-auto max-w-[210mm] bg-background p-6 text-foreground">
         <div className="no-print mb-4 flex gap-2">
           <button onClick={() => setPrinting(null)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button>
-          <button onClick={() => window.print()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة / حفظ PDF</button>
+          <button onClick={() => printPage()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة / حفظ PDF</button>
         </div>
         <PrintHeader title="تقرير متابعة الإداريين" sub={fmtDate(date)} />
         {printing === "all" && (

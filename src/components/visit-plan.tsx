@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PrintHeader } from "@/components/print-header";
-import { safePrint } from "@/lib/print";
+import { safePrint, printPage } from "@/lib/print";
 import { ar } from "@/lib/schedule-utils";
 
 type Teacher = { id: string; full_name: string };
@@ -74,7 +74,7 @@ export function VisitPlan({ teachers }: { teachers: Teacher[] }) {
     const ts = Number(s) || 1, tr = Number(r) || 1;
     if (ts !== semester) { setSemester(ts); return; }
     if (tr !== round) { setRound(tr); return; }
-    if (!loading && plan && !autoPrinted.current) { autoPrinted.current = true; setPrinting(true); setTimeout(() => window.print(), 900); }
+    if (!loading && plan && !autoPrinted.current) { autoPrinted.current = true; setPrinting(true); setTimeout(() => printPage(), 900); }
   }, [loading, plan, semester, round]);
 
   const assigned = new Set(days.flatMap((d) => d.teacherIds));

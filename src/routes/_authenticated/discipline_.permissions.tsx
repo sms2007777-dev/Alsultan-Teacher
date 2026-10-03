@@ -1,3 +1,4 @@
+import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Check, Clock3, FileCheck2, LogOut, Plus, Printer, Save, ShieldCheck, Trash2, UserRoundCheck, X } from "lucide-react";
@@ -87,7 +88,7 @@ function PermissionsPage() {
     const { error } = await supabase.from("permission_requests").delete().eq("id", id);
     setMsg(error ? "تعذّر الحذف." : "تم حذف الطلب."); if (!error) await load();
   }
-  function print(r: Permission) { setPrinting(r); setTimeout(() => window.print(), 120); }
+  function print(r: Permission) { setPrinting(r); setTimeout(() => printPage(), 120); }
 
   return <div dir="rtl" className="min-h-screen bg-background pb-24 text-foreground">
     <style>{`.permission-print{display:none}@media print{@page{size:A4 portrait;margin:14mm}body>*:not(.permission-print){display:none!important}.permission-print{display:block!important;color:#000;background:#fff;font-size:11pt}.permission-print table{width:100%;border-collapse:collapse}.permission-print th,.permission-print td{border:1px solid #444;padding:7px}.permission-print th{background:#e8eef5!important}.permission-print .signatures{display:grid;grid-template-columns:1fr 1fr;gap:18mm;margin-top:20mm;text-align:center}}`}</style>
