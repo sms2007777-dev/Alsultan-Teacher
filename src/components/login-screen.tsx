@@ -16,6 +16,12 @@ function safeRedirect(): string | null {
   return r;
 }
 
+function hintEmail(): string | null {
+  if (typeof window === "undefined") return null;
+  const e = new URLSearchParams(window.location.search).get("email");
+  return e && /^\S+@\S+\.\S+$/.test(e) ? e.slice(0, 255) : null;
+}
+
 export function LoginScreen({ staff = false }: { staff?: boolean }) {
   const navigate = useNavigate();
   const prepareAdminAccount = useServerFn(ensureAdminAccount);
@@ -65,7 +71,7 @@ export function LoginScreen({ staff = false }: { staff?: boolean }) {
               <form onSubmit={submit} className="space-y-5">
                 <div>
                   <label className="mb-2 block text-xs font-bold text-primary">البريد الإلكتروني</label>
-                  <div className="relative"><Mail className="absolute right-4 top-4 h-5 w-5 text-auth-muted" /><Input name="email" type="email" defaultValue={staff ? "" : "s.m.s.2007777@gmail.com"} placeholder="example@email.com" required maxLength={255} dir="ltr" className="auth-input h-13 pr-12 text-left" autoComplete="email" /></div>
+                  <div className="relative"><Mail className="absolute right-4 top-4 h-5 w-5 text-auth-muted" /><Input name="email" type="email" defaultValue={hintEmail() ?? (staff ? "" : "s.m.s.2007777@gmail.com")} placeholder="example@email.com" required maxLength={255} dir="ltr" className="auth-input h-13 pr-12 text-left" autoComplete="email" /></div>
                 </div>
                 <div>
                   <div className="mb-2 flex items-center justify-between"><label className="text-xs font-bold text-primary">كلمة المرور</label><Link to="/forgot-password" className="text-xs text-auth-muted transition-colors hover:text-primary">نسيت كلمة المرور؟</Link></div>
