@@ -18,6 +18,11 @@ type Teacher = { id: string; full_name: string };
 type Prog = { id: string; teacher_id: string; name: string; provider: string; date_from: string | null; date_to: string | null; program_type: string; mode: string; duration: number; duration_unit: string; year: number };
 const PROVIDERS = ["المعهد الوطني للتطوير المهني", "وزارة التعليم", "المركز الوطني للمناهج", "الجامعات السعودية", "سدايا", "المؤسسة العامة للتدريب المهني"];
 type Draft = { id?: string; name: string; providerSel: string; providerOther: string; date_from: string; date_to: string; typeSel: string; typeOther: string; mode: string; duration: string; duration_unit: string; year: string };
+/** ترتيب ثابت من الأحدث إلى الأقدم: التاريخ، ثم سنة الحفظ، ثم وقت الإدخال — حتى لو أُدخلت البرامج بترتيب عشوائي أو بلا تاريخ. */
+export const newestFirst = (a: { date_from: string | null; year: number; created_at?: string | null }, b: { date_from: string | null; year: number; created_at?: string | null }) => {
+  const k = (p: { date_from: string | null; year: number }) => p.date_from ?? (p.year ? `${p.year}-12-31` : "0000-12-31");
+  return k(b).localeCompare(k(a)) || String(b.created_at ?? "").localeCompare(String(a.created_at ?? ""));
+};
 
 
 export const hoursOf = (p: Pick<Prog, "duration" | "duration_unit">) => Number(p.duration || 0) * (p.duration_unit === "days" ? HOURS_PER_DAY : 1);
@@ -58,8 +63,8 @@ export function PdPrograms() {
   async function load(id = tid) {
     if (!id) return setProgs([]);
     setLoading(true);
-    const { data } = await supabase.from("pd_programs").select("*").eq("teacher_id", id).order("date_from", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false });
-    setProgs((data ?? []) as Prog[]); setLoading(false);
+    const { data } = await supabase.from("pd_programs").select("*").eq("teacher_id", id);
+    setProgs((data ?? []).slice().sort(newestFirst) as Prog[]); setLoading(false);
   }
   useEffect(() => { load(); }, [tid]);
 
