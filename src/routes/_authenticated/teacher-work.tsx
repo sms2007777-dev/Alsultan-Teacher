@@ -266,6 +266,12 @@ function TeacherWorkPage() {
 
   if (stmt) {
     const isPlan = stmt.kind === "plan";
+    const monthOf = (k: string) => new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { month: "long", year: "numeric" }).format(parseISO(k));
+    const months = isPlan ? [...new Set(stmt.weeks.map(monthOf))] : [];
+    const monthWeeks = (m: string) => stmt.weeks.filter((k) => monthOf(k) === m);
+    const groups: { title: string; weeks: string[] }[] = !isPlan || stmtMonth === ""
+      ? [{ title: "", weeks: stmt.weeks }]
+      : stmtMonth === "*" ? months.map((m) => ({ title: m, weeks: monthWeeks(m) })) : [{ title: stmtMonth, weeks: monthWeeks(stmtMonth) }];
     const st = (tid: string, k: string) => stmt.recs[`${tid}|${k}`] ?? "";
     const SYM: Record<string, { t: string; c: string }> = isPlan
       ? { sent: { t: "✓", c: "#15803d" }, late: { t: "ت", c: "#b45309" }, not: { t: "✗", c: "#b91c1c" } }
