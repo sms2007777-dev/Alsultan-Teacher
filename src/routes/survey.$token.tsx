@@ -4,6 +4,7 @@ import { CheckCircle2, ChevronDown, Loader2, Search, Send, X } from "lucide-reac
 import { supabase } from "@/integrations/supabase/client";
 import moeLogo from "@/assets/moe-official-logo.png";
 import type { Question } from "@/lib/growth-ai.functions";
+import { AUD_ROLE } from "@/lib/survey-audiences";
 import { getSurveyDirectory } from "@/lib/survey-directory.functions";
 
 export const Route = createFileRoute("/survey/$token")({
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/survey/$token")({
 type Survey = { id: string; title: string; intro: string; audience: string; questions: Question[] };
 
 
-function NamePicker({ names, value, onChange }: { names: string[]; value: string; onChange: (v: string) => void }) {
+function NamePicker({ names, preferred, value, onChange }: { names: string[]; preferred: string[]; value: string; onChange: (v: string) => void }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [manual, setManual] = useState(false);
@@ -51,7 +52,7 @@ function NamePicker({ names, value, onChange }: { names: string[]; value: string
           <ul className="max-h-60 overflow-y-auto">
             {list.map((n) => (
               <li key={n}>
-                <button type="button" onClick={() => { onChange(n); setOpen(false); setQ(""); }} className={`w-full px-3 py-2.5 text-right text-sm transition hover:bg-accent ${n === value ? "bg-primary/10 font-bold text-primary" : ""}`}>{n}</button>
+                <button type="button" onClick={() => { onChange(n); setOpen(false); setQ(""); }} className={`flex w-full items-center justify-between gap-2 px-3 py-2.5 text-right text-sm transition hover:bg-accent ${n === value ? "bg-primary/10 font-bold text-primary" : ""}`}><span>{n}</span>{preferred.includes(n) && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">من بيانات المنصة</span>}</button>
               </li>
             ))}
             {list.length === 0 && <li className="px-3 py-3 text-center text-xs text-muted-foreground">لا توجد نتائج</li>}
@@ -72,13 +73,33 @@ function SurveyPage() {
   const [done, setDone] = useState(false);
   const [err, setErr] = useState("");
   const [names, setNames] = useState<string[]>([]);
+  const [preferred, setPreferred] = useState<string[]>([]);
 
   useEffect(() => {
     void supabase.from("pd_surveys").select("id, title, intro, audience, questions").eq("token", token).maybeSingle().then(({ data }) => setS(data ? { ...data, questions: (data.questions as Question[]) ?? [] } : null));
   }, [token]);
 
   useEffect(() => {
-    getSurveyDirectory({ data: { token } }).then((r) => setNames(r.names)).catch(() => setNames([]));
+    let alive = true;
+    (async () => {
+      let r: { names: string[]; preferred: string[] } = { names: [], preferred: [] };
+      try { r = await getSurveyDirectory({ data: { token } }); } catch { /* قائمة فارغة */ }
+      if (!alive) return;
+      setNames(r.names); setPreferred(r.preferred);
+      // تعبئة الاسم تلقائيًا: المستخدم المسجّل دخوله أولًا، ثم المسمى الوحيد المطابق في بيانات المنصة
+      let auto = "";
+      try {
+        const { data: u } = await supabase.auth.getUser();
+        if (u.user) {
+          const { data: mine } = await supabase.rpc("my_person_names");
+          const norm = (x: string) => x.replace(/\s+/g, " ").trim();
+          auto = (mine ?? []).map(norm).find((n) => r.names.includes(n)) ?? "";
+        }
+      } catch { /* غير مسجّل */ }
+      if (!auto && r.preferred.length === 1) auto = r.preferred[0] ?? "";
+      if (auto && alive) setName((cur) => cur || auto);
+    })();
+    return () => { alive = false; };
   }, [token]);
 
   async function submit(e: React.FormEvent) {
@@ -88,7 +109,7 @@ function SurveyPage() {
     if (name.trim().length < 2) return setErr("اكتب اسمك الكامل");
     if (missing) return setErr(`أجب عن: ${missing.text}`);
     setBusy(true); setErr("");
-    const { error } = await supabase.from("pd_responses").insert({ survey_id: s.id, respondent_name: name.trim(), respondent_role: s.audience === "staff" ? "إداري" : "معلم", answers: ans });
+    const { error } = await supabase.from("pd_responses").insert({ survey_id: s.id, respondent_name: name.trim(), respondent_role: AUD_ROLE[s.audience] ?? "معلم", answers: ans });
     setBusy(false);
     if (error) setErr("تعذّر الإرسال، أعد المحاولة"); else setDone(true);
   }
@@ -110,7 +131,7 @@ function SurveyPage() {
           <form onSubmit={submit} className="space-y-4">
             <div className={card}>
               <label className="mb-2 block text-sm font-bold">الاسم الكامل</label>
-              <NamePicker names={names} value={name} onChange={setName} />
+              <NamePicker names={names} preferred={preferred} value={name} onChange={setName} />
             </div>
             {s.questions.map((q, i) => (
               <div key={q.id} className={card}>
