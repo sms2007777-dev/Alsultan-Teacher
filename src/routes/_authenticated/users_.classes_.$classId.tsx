@@ -26,7 +26,7 @@ export const Route = createFileRoute("/_authenticated/users_/classes_/$classId")
 
 type Cls = { id: string; academic_year: string; grade: string; section: string; name: string };
 type Asg = { fromSchedule?: boolean; id: string; subject: string; periods: number; teacher_id: string; teachers: { full_name: string } | null };
-const ar = (n: number) => n.toLocaleString("ar-SA");
+const ar = (n: number) => n.toLocaleString("ar-SA", { useGrouping: false });
 
 function ClassAssignmentsPage() {
   const { classId } = Route.useParams();

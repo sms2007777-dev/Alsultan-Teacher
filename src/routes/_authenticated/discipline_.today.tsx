@@ -40,7 +40,7 @@ type AssemblyAbsent = { id: string; name: string; phone: string; kind: "معلم
 const WD = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
 const hFmt = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" });
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const ar = (n: number) => n.toLocaleString("ar-SA");
+const ar = (n: number) => n.toLocaleString("ar-SA", { useGrouping: false });
 const waLink = (phone: string, text: string) => {
   let value = phone.replace(/\D/g, "");
   if (value.startsWith("05")) value = `966${value.slice(1)}`;

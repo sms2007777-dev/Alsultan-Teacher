@@ -27,7 +27,7 @@ type SecuredPeriod = { period: number; grade: string; section: string; subject: 
 type Permission = { id: string; person_id: string; person_name: string; is_staff: boolean; request_date: string; permission_type: "without_classes" | "with_secured_classes"; start_time: string; end_time: string; reason: string; secured_periods: SecuredPeriod[]; status: "pending" | "approved" | "rejected"; admin_note: string; created_at: string };
 const coll = new Intl.Collator("ar-SA");
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-const ar = (n: number) => n.toLocaleString("ar-SA");
+const ar = (n: number) => n.toLocaleString("ar-SA", { useGrouping: false });
 const hijri = (d: string) => new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(`${d}T12:00:00`));
 const blankPeriod = (n = 1): SecuredPeriod => ({ period: n, grade: "", section: "", subject: "", substitute: "" });
 

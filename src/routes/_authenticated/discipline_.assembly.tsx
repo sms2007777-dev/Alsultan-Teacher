@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_authenticated/discipline_/assembly")({
 
 type Teacher = { id: string; full_name: string; staff?: boolean; role?: string };
 type Rec = { teacher_id: string; assembly_date: string; absent: boolean; inactive: boolean };
-const ar = (n: number) => n.toLocaleString("ar-SA");
+const ar = (n: number) => n.toLocaleString("ar-SA", { useGrouping: false });
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const hijri = (d: string) => { try { return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(d + "T12:00:00")); } catch { return ""; } };
 const coll = new Intl.Collator("ar-SA");

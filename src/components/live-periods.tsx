@@ -8,7 +8,7 @@ type Period = { period_no: number; label: string; start_time: string; end_time: 
 type Row = { id: string; teacher: string; cls: string; subject: string; sub?: string };
 type Shift = { active_season: string; summer_from: string | null; winter_from: string | null };
 
-const ar = (n: number) => n.toLocaleString("ar-SA");
+const ar = (n: number) => n.toLocaleString("ar-SA", { useGrouping: false });
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const mins = (t: string) => { const [h, m] = t.split(":").map(Number); return (h || 0) * 60 + (m || 0); };
 const ORD = ["", "الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة", "السابعة", "الثامنة"];

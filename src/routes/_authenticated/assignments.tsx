@@ -50,7 +50,7 @@ type Attendee = { name: string; role: string; present: boolean };
 type Meeting = { id: string; committee_code: string; meeting_date: string; title: string; agenda: string; decisions: string; attendees: Attendee[] };
 type Profile = { school_name: string; edu_dept: string; principal_name: string };
 
-const ar = (n: number) => n.toLocaleString("ar-SA");
+const ar = (n: number) => n.toLocaleString("ar-SA", { useGrouping: false });
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const hijri = (d: string) => { try { return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d + "T12:00:00")); } catch { return ""; } };
 const greg = (d: string) => { try { return new Intl.DateTimeFormat("ar-SA-u-ca-gregory", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d + "T12:00:00")); } catch { return d; } };

@@ -36,7 +36,7 @@ const KINDS = {
 } as const;
 type Kind = keyof typeof KINDS;
 
-const ar = (n: number) => n.toLocaleString("ar-SA");
+const ar = (n: number) => n.toLocaleString("ar-SA", { useGrouping: false });
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const fmtMin = (m: number) => {
   const h = Math.floor(m / 60), r = m % 60;
@@ -1441,7 +1441,7 @@ function AbsenceFollowup({ teachers }: { teachers: Teacher[] }) {
           {list.map((r, i) => (
             <div key={r.id} className="grid gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[1fr_auto_auto] sm:items-center">
               <div className="min-w-0">
-                <div className="flex items-center gap-2"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary">{(i + 1).toLocaleString("ar-SA")}</span><span className="truncate font-semibold">{names[r.teacher_id] ?? "—"}</span>{r.excused && <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[11px] text-gold">بعذر</span>}</div>
+                <div className="flex items-center gap-2"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary">{(i + 1).toLocaleString("ar-SA", { useGrouping: false })}</span><span className="truncate font-semibold">{names[r.teacher_id] ?? "—"}</span>{r.excused && <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[11px] text-gold">بعذر</span>}</div>
                 <div className="mt-1 text-xs text-muted-foreground">{dayName(r.absence_date)} — {hijri(r.absence_date)} — {r.absence_date}</div>
               </div>
               <button onClick={() => toggle(r, "accountability_done")} className={`rounded-xl px-4 py-2 text-sm font-medium transition ${r.accountability_done ? "bg-primary text-primary-foreground" : "border border-destructive/40 bg-destructive/5 text-destructive"}`}>{r.accountability_done ? "✓ تم عمل المساءلة" : "عمل المساءلة"}</button>

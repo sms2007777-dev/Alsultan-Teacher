@@ -32,7 +32,7 @@ const KIND_LABEL: Record<string, string> = {
   morning: "تأخر صباحي", early_leave: "خروج قبل نهاية الدوام", late_entry: "تأخر عن دخول الحصة",
   early_exit: "خروج قبل نهاية الحصة", missed_standby: "عدم حضور حصة الانتظار",
 };
-const ar = (n: number) => n.toLocaleString("ar-SA");
+const ar = (n: number) => n.toLocaleString("ar-SA", { useGrouping: false });
 const pad = (n: number) => String(n).padStart(2, "0");
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const fmtTime = (t: string) => { const [h = 0, m = 0] = t.split(":").map(Number); return `${ar(h % 12 || 12)}:${pad(m).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩".charAt(+d))} ${h < 12 ? "ص" : "م"}`; };

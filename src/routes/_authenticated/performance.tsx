@@ -181,7 +181,7 @@ function PerformancePage() {
                     <button key={p.uid} onClick={() => { setViewing(p); setOpen(p.cat); setTab("ev"); }} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 text-right transition hover:-translate-y-0.5 hover:border-gold">
                       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><Eye className="h-5 w-5" /></span>
                       <span className="min-w-0 flex-1"><span className="block truncate font-medium">{p.name}</span><span className="block truncate text-xs text-muted-foreground">{p.role}</span></span>
-                      <span className={`rounded-full px-2 py-0.5 text-[11px] ${p.count ? "bg-gold/15 text-gold" : "bg-muted text-muted-foreground"}`}>{p.count ? `${p.count.toLocaleString("ar-SA")} بند` : "لا شواهد"}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-[11px] ${p.count ? "bg-gold/15 text-gold" : "bg-muted text-muted-foreground"}`}>{p.count ? `${p.count.toLocaleString("ar-SA", { useGrouping: false })} بند` : "لا شواهد"}</span>
                     </button>
                   ))}
                 </div>
@@ -274,7 +274,7 @@ function CvPanel({ uid, name, nameOptions, onNameChange, baseSpec, role, hidden,
           {show("service") && cv.show_service && cv.hire_date && <div><b>مدة الخدمة:</b> {serviceText(cv.hire_date)}</div>}
         </div>
         {show("experience") && cv.experience && <div className="mt-5"><h3 className="font-bold text-primary">الخبرات العملية</h3><p className="mt-1 whitespace-pre-line leading-8">{cv.experience}</p></div>}
-        {show("courses") && (cv.courses ?? []).some((c) => c.name.trim()) && <div className="mt-5"><h3 className="font-bold text-primary">الدورات التدريبية</h3><table className="mt-2 w-full border-collapse text-sm"><thead><tr className="bg-muted/60 text-right"><th className="border border-border p-2">#</th><th className="border border-border p-2">اسم الدورة</th></tr></thead><tbody>{(cv.courses ?? []).filter((c) => c.name.trim()).map((c, i) => <tr key={i}><td className="border border-border p-2">{(i + 1).toLocaleString("ar-SA")}</td><td className="border border-border p-2">{c.name}</td></tr>)}</tbody></table></div>}
+        {show("courses") && (cv.courses ?? []).some((c) => c.name.trim()) && <div className="mt-5"><h3 className="font-bold text-primary">الدورات التدريبية</h3><table className="mt-2 w-full border-collapse text-sm"><thead><tr className="bg-muted/60 text-right"><th className="border border-border p-2">#</th><th className="border border-border p-2">اسم الدورة</th></tr></thead><tbody>{(cv.courses ?? []).filter((c) => c.name.trim()).map((c, i) => <tr key={i}><td className="border border-border p-2">{(i + 1).toLocaleString("ar-SA", { useGrouping: false })}</td><td className="border border-border p-2">{c.name}</td></tr>)}</tbody></table></div>}
       </div>
       <style>{`@media print{body *{visibility:hidden}.perf-cv,.perf-cv *{visibility:visible}.perf-cv{position:absolute;inset:0;border:0}@page{size:A4 portrait;margin:14mm}}`}</style>
     </div>
@@ -434,7 +434,7 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly }: { readOnly?
 
   if (edit) return (
     <div className="grid gap-3">
-      <div className="flex flex-wrap items-center gap-2"><b className="ml-auto">مراجعة البنود ({edit.length.toLocaleString("ar-SA")})</b>
+      <div className="flex flex-wrap items-center gap-2"><b className="ml-auto">مراجعة البنود ({edit.length.toLocaleString("ar-SA", { useGrouping: false })})</b>
         <button onClick={() => setEdit([...edit, { no: String(edit.length + 1), text: "", hint: "" }])} className="flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm"><Plus className="h-4 w-4" />بند</button>
         <button onClick={() => setEdit(null)} className="rounded-lg border border-border px-3 py-2 text-sm">إلغاء</button>
         <button onClick={saveTpl} className="flex items-center gap-1 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground"><Check className="h-4 w-4" />حفظ البنود</button>
@@ -492,7 +492,7 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly }: { readOnly?
       {items.length === 0 ? <p className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">لم تُضف بنود هذا الشاهد بعد{isAdmin ? " — ارفع ملف PDF المرجعي." : "."}</p> : (
         <>
           <div className="rounded-2xl border border-border bg-card p-4">
-            <div className="flex justify-between text-sm"><span>اكتمال الملف</span><b className="text-primary">{pct.toLocaleString("ar-SA")}٪ — {done.toLocaleString("ar-SA")} من {items.length.toLocaleString("ar-SA")}</b></div>
+            <div className="flex justify-between text-sm"><span>اكتمال الملف</span><b className="text-primary">{pct.toLocaleString("ar-SA", { useGrouping: false })}٪ — {done.toLocaleString("ar-SA", { useGrouping: false })} من {items.length.toLocaleString("ar-SA", { useGrouping: false })}</b></div>
             <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-gold transition-all" style={{ width: `${pct}%` }} /></div>
           </div>
           {items.map((it) => {
@@ -505,8 +505,8 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly }: { readOnly?
                   <div className="min-w-0 flex-1"><div className="font-medium leading-7">{it.text}</div>{it.hint && <div className="mt-1 text-xs text-muted-foreground">💡 {it.hint}</div>}</div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className={`rounded-full px-2.5 py-0.5 text-[11px] ${ok ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>{ok ? "مكتمل" : `غير مكتمل (${Math.min(list.length, 3).toLocaleString("ar-SA")}/٣)`}</span>
-                  <span className="text-xs text-muted-foreground">{list.length.toLocaleString("ar-SA")} / {MAX.toLocaleString("ar-SA")} شواهد</span>
+                  <span className={`rounded-full px-2.5 py-0.5 text-[11px] ${ok ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>{ok ? "مكتمل" : `غير مكتمل (${Math.min(list.length, 3).toLocaleString("ar-SA", { useGrouping: false })}/٣)`}</span>
+                  <span className="text-xs text-muted-foreground">{list.length.toLocaleString("ar-SA", { useGrouping: false })} / {MAX.toLocaleString("ar-SA", { useGrouping: false })} شواهد</span>
                   {!readOnly && <button disabled={list.length >= MAX || busy === it.no} onClick={() => choose(it.no)} className="mr-auto flex items-center gap-1 rounded-lg bg-gold/15 px-3 py-1.5 text-xs text-gold disabled:opacity-40">{busy === it.no ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}رفع شاهد</button>}
                 </div>
                 {list.length > 0 && (

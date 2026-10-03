@@ -177,8 +177,8 @@ export function JobDescriptions({ print, header }: { print: (n: ReactNode) => vo
         </table>
         <table className="jd-task-table">
           <colgroup><col className="jd-task-number-col" /><col /></colgroup>
-          <thead><tr><th colSpan={2}>المهام والمسؤوليات الوظيفية ({tasks.length.toLocaleString("ar-SA")} مهمة)</th></tr></thead>
-          <tbody>{tasks.map((t, i) => <tr key={i}><td className="jd-task-no">{(i + 1).toLocaleString("ar-SA")}</td><td>{t}</td></tr>)}</tbody>
+          <thead><tr><th colSpan={2}>المهام والمسؤوليات الوظيفية ({tasks.length.toLocaleString("ar-SA", { useGrouping: false })} مهمة)</th></tr></thead>
+          <tbody>{tasks.map((t, i) => <tr key={i}><td className="jd-task-no">{(i + 1).toLocaleString("ar-SA", { useGrouping: false })}</td><td>{t}</td></tr>)}</tbody>
         </table>
         <div className="jd-sign">
           <div><b>الموظف</b><span>اطلعت على ما ورد أعلاه وألتزم بتنفيذه</span><span>الاسم: {name || "……………………"}</span><span>التوقيع: ……………………</span><span>التاريخ: ……/……/……١٤٤هـ</span></div>
@@ -198,7 +198,7 @@ export function JobDescriptions({ print, header }: { print: (n: ReactNode) => vo
           {list.map((r) => (
             <button key={r.code} onClick={() => setSel(r.code)} className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-right text-sm transition ${sel === r.code ? "bg-primary text-primary-foreground shadow" : "hover:bg-muted"}`}>
               <span>{r.title}</span>
-              <span className={`rounded-full px-2 text-[11px] ${sel === r.code ? "bg-primary-foreground/20" : "bg-gold/15 text-gold"}`}>{r.tasks.length.toLocaleString("ar-SA")}</span>
+              <span className={`rounded-full px-2 text-[11px] ${sel === r.code ? "bg-primary-foreground/20" : "bg-gold/15 text-gold"}`}>{r.tasks.length.toLocaleString("ar-SA", { useGrouping: false })}</span>
             </button>
           ))}
         </div>
@@ -242,7 +242,7 @@ export function JobDescriptions({ print, header }: { print: (n: ReactNode) => vo
         </div>
 
         <div className="space-y-3 rounded-xl border border-gold/40 bg-gold/5 p-3">
-          <div className="flex items-center gap-2 text-sm font-medium"><Users className="h-4 w-4 text-gold" />{draft.code === "teacher" ? "المعلمون المشمولون بهذا الوصف" : "الموظفون المشمولون بهذا الوصف"}<span className="rounded-full bg-gold/20 px-2 text-[11px] text-gold">{draft.holders.length.toLocaleString("ar-SA")}</span></div>
+          <div className="flex items-center gap-2 text-sm font-medium"><Users className="h-4 w-4 text-gold" />{draft.code === "teacher" ? "المعلمون المشمولون بهذا الوصف" : "الموظفون المشمولون بهذا الوصف"}<span className="rounded-full bg-gold/20 px-2 text-[11px] text-gold">{draft.holders.length.toLocaleString("ar-SA", { useGrouping: false })}</span></div>
           <div className="flex gap-2">
             <select value={pick} onChange={(e) => addHolder(e.target.value)} className={inputCls}>
               <option value="">{draft.code === "teacher" ? "اختر اسم المعلم لإضافته…" : "اختر الاسم لإضافته…"}</option>
@@ -273,7 +273,7 @@ export function JobDescriptions({ print, header }: { print: (n: ReactNode) => vo
           <div className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3">
             <textarea autoFocus value={paste} onChange={(e) => setPaste(e.target.value)} rows={6} placeholder="الصق المهام هنا — كل مهمة في سطر، وتُزال الترقيمات تلقائيًا" className="w-full rounded-lg border border-border bg-background p-3 text-sm leading-7 outline-none focus:border-primary" />
             <div className="flex flex-wrap gap-2">
-              <button onClick={() => { setTasks([...draft.tasks, ...splitLines(paste)]); setPaste(null); }} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">إضافة إلى المهام ({splitLines(paste).length.toLocaleString("ar-SA")})</button>
+              <button onClick={() => { setTasks([...draft.tasks, ...splitLines(paste)]); setPaste(null); }} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">إضافة إلى المهام ({splitLines(paste).length.toLocaleString("ar-SA", { useGrouping: false })})</button>
               <button onClick={() => { setTasks(splitLines(paste)); setPaste(null); }} className="rounded-lg border border-border px-4 py-2 text-sm">استبدال الكل</button>
               <button onClick={() => setPaste(null)} className="rounded-lg px-3 py-2 text-sm text-muted-foreground">إلغاء</button>
             </div>
@@ -283,7 +283,7 @@ export function JobDescriptions({ print, header }: { print: (n: ReactNode) => vo
         <ol className="space-y-2">
           {draft.tasks.map((t, i) => (
             <li key={i} className="group flex items-start gap-3 rounded-xl border border-border bg-background p-2.5 transition hover:border-gold/60">
-              <span className="mt-1.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary">{(i + 1).toLocaleString("ar-SA")}</span>
+              <span className="mt-1.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary">{(i + 1).toLocaleString("ar-SA", { useGrouping: false })}</span>
               <textarea value={t} rows={1} onChange={(e) => { const n = [...draft.tasks]; n[i] = e.target.value; setTasks(n); }} className="min-h-9 flex-1 resize-none bg-transparent py-1.5 text-sm leading-7 outline-none [field-sizing:content]" />
               <button onClick={() => setTasks(draft.tasks.filter((_, j) => j !== i))} className="mt-1 grid h-8 w-8 place-items-center rounded-lg text-muted-foreground opacity-60 transition hover:text-destructive group-hover:opacity-100" aria-label="حذف المهمة"><X className="h-4 w-4" /></button>
             </li>
