@@ -548,11 +548,12 @@ function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, 
   async function addTask(title: string) {
     const lines = parseTasks(title);
     if (!lines.length) return;
-    const { error } = await supabase.from("committee_tasks").insert(lines.map((t) => ({ committee_code: c.code, title: t })));
+    const base = Date.now();
+    const { error } = await supabase.from("committee_tasks").insert(lines.map((t, i) => ({ committee_code: c.code, title: t, created_at: new Date(base + i * 10).toISOString() })));
     if (error) return alert("تعذر إضافة المهام: " + error.message);
     setTaskTitle(""); reload();
   }
-  async function addSuggested() { const have = new Set(tasks.map((t) => t.title)); const rows = c.tasks.filter((t) => !have.has(t)).map((title) => ({ committee_code: c.code, title })); if (rows.length) await supabase.from("committee_tasks").insert(rows); reload(); }
+  async function addSuggested() { const have = new Set(tasks.map((t) => t.title)); const base = Date.now(); const rows = c.tasks.filter((t) => !have.has(t)).map((title, i) => ({ committee_code: c.code, title, created_at: new Date(base + i * 10).toISOString() })); if (rows.length) await supabase.from("committee_tasks").insert(rows); reload(); }
   async function saveMeeting() {
     if (!meet) return;
     const { error } = await supabase.from("committee_meetings").insert({ committee_code: c.code, ...meet });
@@ -567,7 +568,7 @@ function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, 
         <p>إن مدير المدرسة، بناءً على الدليل التنظيمي لمدارس التعليم العام، ولما تقتضيه مصلحة العمل، يقرر تشكيل {c.name} على النحو التالي:</p>
         <table style={{ marginTop: 12 }}><thead><tr><th style={{ width: 40 }}>م</th><th>الاسم</th><th>الصفة</th><th style={{ width: 140 }}>التوقيع</th></tr></thead>
           <tbody>{sorted.map((m, i) => <tr key={m.id}><td>{ar(i + 1)}</td><td>{m.person_name}</td><td>{ROLE[m.member_role]}</td><td /></tr>)}</tbody></table>
-        {tasks.length > 0 && <><p style={{ marginTop: 16 }}><b>مهام اللجنة:</b></p><ol style={{ paddingRight: 24 }}>{tasks.map((t) => <li key={t.id}>{t.title}</li>)}</ol></>}
+        {tasks.length > 0 && <><p style={{ marginTop: 16 }}><b>مهام اللجنة:</b></p><div style={{ paddingRight: 8 }}>{tasks.map((t, i) => <p key={t.id} style={{ margin: "3px 0", display: "flex", gap: 6 }}><b style={{ minWidth: 22 }}>{ar(i + 1)}-</b><span>{t.title}</span></p>)}</div></>}
         <p>ويُبلَّغ هذا القرار لمن يلزم لتنفيذه والعمل بموجبه، والله الموفق،،،</p>
         <div style={{ textAlign: "left", marginTop: 32, lineHeight: 2.4 }}><b>مدير المدرسة</b><br />{profile.principal_name || "……………………"}<br />التوقيع: ……………………</div>
       </div>
