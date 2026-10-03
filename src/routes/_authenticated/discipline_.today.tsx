@@ -1,3 +1,4 @@
+import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Moon, ShieldCheck, Send, MapPin, ChevronRight, ChevronLeft, CalendarClock, Printer, MessageCircle, UserX } from "lucide-react";
@@ -173,7 +174,7 @@ function TodayPage() {
         <section className="ds-card mt-5 flex-col items-stretch gap-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-primary"><CalendarClock className="h-5 w-5" /><h2 className="font-display">{isAdmin ? "انتظار اليوم" : "حصص انتظاري"}</h2><span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold">{ar(waiting.length)}</span></div>
-            {isAdmin && <button onClick={() => window.print()} disabled={!waiting.length} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold text-primary hover:border-gold disabled:opacity-40"><Printer className="h-4 w-4" />طباعة للتوقيع</button>}
+            {isAdmin && <button onClick={() => printPage()} disabled={!waiting.length} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold text-primary hover:border-gold disabled:opacity-40"><Printer className="h-4 w-4" />طباعة للتوقيع</button>}
           </div>
           {loading ? <p>…</p> : waiting.length ? (
             <div className="space-y-2">

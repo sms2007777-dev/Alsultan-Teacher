@@ -7,7 +7,7 @@ import { MyGrowth } from "@/components/self-views";
 import { supabase } from "@/integrations/supabase/client";
 import { IconGrowth } from "@/components/sultan-icons";
 import { PrintHeader } from "@/components/print-header";
-import { safePrint } from "@/lib/print";
+import { safePrint, printPage } from "@/lib/print";
 import { PdPrograms } from "@/components/pd-programs";
 import { Plc } from "@/components/plc";
 import { Button } from "@/components/ui/button";
@@ -87,7 +87,7 @@ function GrowthPage() {
     else if (kind === "all") { const s = surveys.find((x) => x.id === id); if (s) view = { kind: "all", s }; }
     if (!view) return;
     setAutoDone(true); setTab("plan"); setPrint(view);
-    setTimeout(() => window.print(), 900);
+    setTimeout(() => printPage(), 900);
   }, [plan, resps, surveys, autoDone]);
 
   async function createSurvey(aud: Audience) {

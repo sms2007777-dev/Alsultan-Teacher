@@ -1,3 +1,4 @@
+import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -207,7 +208,7 @@ function AnalysisPage() {
             <h1 className="font-display text-3xl">التحليل الذكي للتقارير</h1>
             <p className="mt-1 text-sm text-muted-foreground">ارفع تقرير منصة مدرستي (PDF أو Excel) أسبوعيًا، ويُفرَّغ ويُدمج في السجل تلقائيًا</p>
           </div>
-          <button onClick={() => window.print()} className={`${btn} ms-auto`} disabled={!shown.length}><Printer className="h-4 w-4" /> طباعة</button>
+          <button onClick={() => printPage()} className={`${btn} ms-auto`} disabled={!shown.length}><Printer className="h-4 w-4" /> طباعة</button>
         </div>
 
         {/* الفترة والنطاق */}

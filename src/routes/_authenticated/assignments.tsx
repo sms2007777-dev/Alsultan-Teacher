@@ -1,3 +1,4 @@
+import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -66,7 +67,7 @@ function usePrint() {
     document.body.classList.add("printing");
     const done = () => { document.body.classList.remove("printing"); setDoc(null); };
     window.addEventListener("afterprint", done, { once: true });
-    const t = setTimeout(() => window.print(), 80);
+    const t = setTimeout(() => printPage(), 80);
     return () => { clearTimeout(t); window.removeEventListener("afterprint", done); };
   }, [doc]);
   const portal = doc ? createPortal(<div className="print-doc" dir="rtl">{doc}</div>, document.body) : null;

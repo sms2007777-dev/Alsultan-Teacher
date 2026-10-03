@@ -1,3 +1,4 @@
+import { printPage } from "@/lib/print";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -214,7 +215,7 @@ function WorkloadTab({ teachers, slots }: { teachers: Teacher[]; slots: Slot[] }
             <button key={k} onClick={() => setSort(k)} className={`h-8 rounded-md px-3 text-xs font-bold transition ${sort === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-primary"}`}>{l}</button>
           ))}
         </div>
-        <button onClick={() => window.print()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary hover:border-gold"><Printer className="h-4 w-4" />طباعة</button>
+        <button onClick={() => printPage()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary hover:border-gold"><Printer className="h-4 w-4" />طباعة</button>
       </div>
 
       <div className="schedule-print-page wl-page">
@@ -532,7 +533,7 @@ function TeacherTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: S
           </div>
           <div className="flex flex-wrap gap-2">
             <button onClick={() => setImportOpen(true)} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground transition hover:-translate-y-0.5"><FileUp className="h-4 w-4" />رفع جدول PDF</button>
-            <button onClick={() => window.print()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary hover:border-gold"><Printer className="h-4 w-4" />طباعة</button>
+            <button onClick={() => printPage()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary hover:border-gold"><Printer className="h-4 w-4" />طباعة</button>
             {!!mine.length && <button onClick={clearAll} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm text-destructive"><Trash2 className="h-4 w-4" /></button>}
           </div>
         </div>
@@ -908,7 +909,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
           <button onClick={() => setStaffPanel(!staffPanel)} className="inline-flex h-10 items-center gap-2 rounded-lg border border-gold/60 bg-gold/10 px-4 text-sm font-bold text-primary transition hover:-translate-y-0.5"><UserCog className="h-4 w-4" />سند يدوي — غير المعلمين{staffSel.length ? ` (${ar(staffSel.length)})` : ""}</button>
           <button onClick={generate} disabled={!needs.length} className="inline-flex h-10 items-center gap-2 rounded-lg bg-gold px-4 text-sm font-bold text-primary-foreground transition hover:-translate-y-0.5 disabled:opacity-50"><Wand2 className="h-4 w-4" />توليد تلقائي بعدالة</button>
           <button onClick={save} disabled={!dirty} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50"><Save className="h-4 w-4" />حفظ</button>
-          <button onClick={() => window.print()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary hover:border-gold"><Printer className="h-4 w-4" />طباعة للتوقيع</button>
+          <button onClick={() => printPage()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary hover:border-gold"><Printer className="h-4 w-4" />طباعة للتوقيع</button>
           <button onClick={sharePdf} disabled={sharing || !needs.length} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[hsl(var(--success,142_70%_35%))] px-4 text-sm font-bold text-primary-foreground disabled:opacity-50" style={{ background: "#25D366" }}>{sharing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}إرسال PDF عبر واتساب</button>
           <button onClick={() => setNotifyPanel(!notifyPanel)} disabled={!myList.length} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary hover:border-gold disabled:opacity-50"><MessageCircle className="h-4 w-4" />إبلاغ كل منتظر</button>
           {dirty && <span className="self-center text-xs text-gold">تغييرات غير محفوظة</span>}
@@ -1029,7 +1030,7 @@ function TeacherSelfView({ teachers, slots }: { teachers: Teacher[]; slots: Slot
   return (
     <div className="schedule-print-page space-y-6 print:space-y-0">
       <PrintHead title={`جدول المعلم: ${me.full_name}`} />
-      <div className="no-print flex items-center justify-between"><h2 className="font-display text-2xl">جدولي الأسبوعي</h2><button onClick={() => window.print()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary"><Printer className="h-4 w-4" />طباعة</button></div>
+      <div className="no-print flex items-center justify-between"><h2 className="font-display text-2xl">جدولي الأسبوعي</h2><button onClick={() => printPage()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary"><Printer className="h-4 w-4" />طباعة</button></div>
       <WeekGrid slots={slots.filter((s) => s.teacher_id === me.id)} />
       <PrintSign teacher={me.full_name} />
       <div className="no-print rounded-2xl border border-border bg-card p-4">

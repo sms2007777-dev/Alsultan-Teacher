@@ -1,3 +1,4 @@
+import { printPage } from "@/lib/print";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { CheckCircle2, Crown, Plus, Printer, RotateCcw, Trash2, Users, Wand2, X } from "lucide-react";
@@ -196,7 +197,7 @@ export function Plc() {
 @media print{@page{size:A4 portrait;margin:10mm}body>*:not(.plc-root){display:none!important}.plc-root{position:static!important;padding:0!important;overflow:visible!important}.plc-noprint{display:none!important}.plc-sheet{padding:0;max-width:none}.plc-groups{gap:5mm}.plc-group table{font-size:9.5pt}.plc-group th,.plc-group td{padding:2mm 2.5mm}.plc-member td{height:10mm}}`}</style>
 
           <div className="plc-noprint mx-auto mb-3 flex max-w-[210mm] gap-2">
-            <button onClick={() => window.print()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button>
+            <button onClick={() => printPage()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button>
             <button onClick={() => setPrinting(false)} className="rounded-lg border border-border px-4 py-2 text-sm">إغلاق</button>
           </div>
           <div className="plc-sheet" dir="rtl">

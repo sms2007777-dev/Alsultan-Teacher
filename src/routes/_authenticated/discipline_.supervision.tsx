@@ -1,3 +1,4 @@
+import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, ShieldCheck, Sparkles, Plus, Minus, X, Ban, Save, Trash2, Printer, Search } from "lucide-react";
@@ -158,7 +159,7 @@ function SupervisionPage() {
             <h1 className="font-display text-lg">الإشراف على الفسحة</h1>
             <p className="text-xs text-muted-foreground">جدول أسبوعي · {ar(total)} من {ar(need)} مقعد إشراف</p>
           </div>
-          <button onClick={() => window.print()} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card hover:border-gold" aria-label="طباعة"><Printer className="h-4 w-4" /></button>
+          <button onClick={() => printPage()} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card hover:border-gold" aria-label="طباعة"><Printer className="h-4 w-4" /></button>
         </div>
       </header>
 
