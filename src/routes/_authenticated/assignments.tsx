@@ -542,10 +542,14 @@ function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, 
     if (error) return alert("تعذّرت إضافة العضو: " + error.message);
     setName(""); setRole("member"); setManualName(false); reload();
   }
+  function parseTasks(text: string) {
+    return text.split(/\r?\n/).map((l) => l.replace(/^\s*(?:[\d\u0660-\u0669\u06F0-\u06F9]+\s*[.)\-–:،]|[-•*▪●○■□✓✔]|\(\s*[\d\u0660-\u0669]+\s*\))\s*/, "").trim()).filter(Boolean);
+  }
   async function addTask(title: string) {
-    if (!title.trim()) return;
-    const { error } = await supabase.from("committee_tasks").insert({ committee_code: c.code, title: title.trim() });
-    if (error) return alert("تعذر إضافة المهمة: " + error.message);
+    const lines = parseTasks(title);
+    if (!lines.length) return;
+    const { error } = await supabase.from("committee_tasks").insert(lines.map((t) => ({ committee_code: c.code, title: t })));
+    if (error) return alert("تعذر إضافة المهام: " + error.message);
     setTaskTitle(""); reload();
   }
   async function addSuggested() { const have = new Set(tasks.map((t) => t.title)); const rows = c.tasks.filter((t) => !have.has(t)).map((title) => ({ committee_code: c.code, title })); if (rows.length) await supabase.from("committee_tasks").insert(rows); reload(); }
@@ -661,11 +665,14 @@ function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, 
           {tab === "tasks" && (
             <>
               <div className="space-y-2 rounded-xl border-2 border-dashed border-gold/60 bg-gold/5 p-3">
-                <p className="text-xs font-medium text-foreground">إضافة مهمة جديدة (غير موجودة في القائمة المقترحة)</p>
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <input value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); addTask(taskTitle); } }} placeholder="اكتب نص المهمة ثم اضغط إضافة" className={`${inputCls} flex-1`} />
-                  <button onClick={() => addTask(taskTitle)} disabled={!taskTitle.trim()} className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm text-primary-foreground transition disabled:opacity-50"><Plus className="h-4 w-4" />إضافة مهمة جديدة</button>
-                </div>
+                <p className="text-xs font-medium text-foreground">إضافة مهام اللجنة — الصق القائمة كاملة وتتحول إلى بنود مرقمة (كل سطر مهمة)</p>
+                <textarea rows={6} value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} placeholder={"الصق المهام هنا، كل مهمة في سطر مستقل\n1- المهمة الأولى\n2- المهمة الثانية"} className={`${areaCls} w-full`} />
+                {parseTasks(taskTitle).length > 0 && (
+                  <ol className="max-h-40 list-decimal space-y-1 overflow-auto rounded-lg border border-border bg-card p-3 pe-6 ps-8 text-xs">
+                    {parseTasks(taskTitle).map((t, i) => <li key={i}>{t}</li>)}
+                  </ol>
+                )}
+                <button onClick={() => addTask(taskTitle)} disabled={!parseTasks(taskTitle).length} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm text-primary-foreground transition disabled:opacity-50 sm:w-auto"><Plus className="h-4 w-4" />{parseTasks(taskTitle).length > 1 ? `إضافة ${ar(parseTasks(taskTitle).length)} مهام مرقمة` : "إضافة مهمة"}</button>
               </div>
               {c.tasks.some((t) => !tasks.find((x) => x.title === t)) && (
                 <div className="space-y-2">
@@ -678,8 +685,9 @@ function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, 
                 </div>
               )}
               <ul className="space-y-2">
-                {tasks.map((t) => (
+                {tasks.map((t, i) => (
                   <li key={t.id} className="flex items-center gap-3 rounded-xl border border-border p-3">
+                    <span className="w-6 shrink-0 text-center text-xs font-bold text-gold">{ar(i + 1)}</span>
                     <button onClick={async () => { await supabase.from("committee_tasks").update({ done: !t.done }).eq("id", t.id); reload(); }} className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border transition ${t.done ? "border-primary bg-primary text-primary-foreground" : "border-border"}`} aria-label="إنجاز">{t.done && <Check className="h-4 w-4" />}</button>
                     {editTask?.id === t.id ? (
                       <input autoFocus value={editTask.title} onChange={(e) => setEditTask({ id: t.id, title: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") saveTaskEdit(); if (e.key === "Escape") setEditTask(null); }} className={`${inputCls} h-8 flex-1 text-sm`} />
