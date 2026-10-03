@@ -64,12 +64,13 @@ function serviceText(d: string) {
   return parts.length ? parts.join(" و") : "أقل من يوم";
 }
 async function compress(f: File): Promise<Blob> {
-  if (!f.type.startsWith("image/") || f.size < 400_000) return f;
-  const img = await createImageBitmap(f);
-  const s = Math.min(1, 1800 / Math.max(img.width, img.height));
+  if (!f.type.startsWith("image/") || f.size < 250_000) return f;
+  let img: ImageBitmap;
+  try { img = await createImageBitmap(f); } catch { return f; }
+  const s = Math.min(1, 1600 / Math.max(img.width, img.height));
   const c = document.createElement("canvas"); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
   c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
-  return await new Promise<Blob>((r) => c.toBlob((b) => r(b ?? f), "image/jpeg", 0.82));
+  return await new Promise<Blob>((r) => c.toBlob((b) => r(b ?? f), "image/jpeg", 0.75));
 }
 const log = (action: string, detail: string) => { void supabase.from("perf_log").insert({ action, detail }); };
 
@@ -371,10 +372,11 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly }: { readOnly?
       for (const f of files.slice(0, room)) {
         if (!/^image\/|application\/pdf/.test(f.type)) { toast.error(`${f.name}: يُقبل PDF أو صورة فقط`); continue; }
         const blob = await compress(f);
+        if (blob.size > 25 * 1024 * 1024) { toast.error(`${f.name}: الحجم أكبر من ٢٥ ميجابايت، صغّر الملف ثم أعد رفعه`); continue; }
         const ext = f.type === "application/pdf" ? "pdf" : blob.type === "image/jpeg" ? "jpg" : (f.name.split(".").pop() || "img");
         const path = `${uid}/${cat}/${crypto.randomUUID()}.${ext}`;
         const up = await supabase.storage.from("perf-evidence").upload(path, blob, { contentType: blob.type || f.type });
-        if (up.error) { toast.error("تعذّر رفع " + f.name); continue; }
+        if (up.error) { toast.error(`تعذّر رفع ${f.name}${/size|large|exceed/i.test(up.error.message) ? ": الملف كبير جدًا" : ""}`); continue; }
         await supabase.from("perf_evidence").insert({ user_id: uid, category: cat, item_no: p.no, path, name: f.name, mime: blob.type || f.type, size: blob.size });
         log("upload", `${cat}/${p.no}/${f.name}`);
       }
