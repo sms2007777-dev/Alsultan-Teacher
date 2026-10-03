@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Eye } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { newestFirst } from "@/components/pd-programs";
 
 /** عروض شخصية للقراءة فقط: يرى المستخدم بياناته وحده، وRLS يقصر القراءة على سجلاته. */
 const hij = (d: string | null) => { if (!d) return "—"; try { return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d.slice(0, 10) + "T12:00:00")); } catch { return d; } };
