@@ -237,7 +237,20 @@ export function PdPrograms() {
               <label className="text-xs text-muted-foreground">من (اختياري)<input type="date" value={draft.date_from} onChange={(e) => setDraft({ ...draft, date_from: e.target.value })} className={`${inp} mt-1`} /></label>
               <label className="text-xs text-muted-foreground">إلى (اختياري)<input type="date" value={draft.date_to} onChange={(e) => setDraft({ ...draft, date_to: e.target.value })} className={`${inp} mt-1`} /></label>
             </div>
-            {!draft.date_from && <label className="block text-xs text-muted-foreground">السنة الميلادية المحتسبة<input type="number" value={draft.year} onChange={(e) => setDraft({ ...draft, year: e.target.value })} className={`${inp} mt-1`} /></label>}
+            {!draft.date_from && (() => {
+              const cur = Number(draft.year) || thisYear;
+              const opts = Array.from({ length: 16 }, (_, i) => thisYear + 1 - i);
+              if (!opts.includes(cur)) opts.push(cur);
+              opts.sort((a, b) => b - a);
+              return (
+                <label className="block text-xs text-muted-foreground">السنة الميلادية المحتسبة (اختر العام الحالي أو أي عام سابق)
+                  <select value={draft.year} onChange={(e) => setDraft({ ...draft, year: e.target.value })} className={`${inp} mt-1`}>
+                    {opts.map((y) => <option key={y} value={y}>{yr(y)} م{y === thisYear ? " — العام الحالي" : ""}</option>)}
+                  </select>
+                </label>
+              );
+            })()}
+            {draft.date_from && <p className="text-[11px] text-muted-foreground">تُحتسب السنة تلقائيًا من تاريخ البداية ({yr(Number(draft.date_from.slice(0, 4)))} م)، ويمكنك اختيار أي تاريخ سابق.</p>}
             <div>
               <div className="mb-1 text-xs text-muted-foreground">نوع البرنامج</div>
               <div className="flex flex-wrap gap-2">{[...TYPES, "other"].map((t) => <button key={t} onClick={() => setDraft({ ...draft, typeSel: t })} className={`rounded-full border px-3 py-1.5 text-sm ${draft.typeSel === t ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{t === "other" ? "غير ذلك" : t}</button>)}</div>
