@@ -1,0 +1,1 @@
+ALTER TABLE public.plc_meetings DROP CONSTRAINT IF EXISTS plc_meetings_leader_id_fkey;
