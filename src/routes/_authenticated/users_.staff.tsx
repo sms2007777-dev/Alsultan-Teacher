@@ -26,7 +26,7 @@ export const Route = createFileRoute("/_authenticated/users_/staff")({
 
 const POSITIONS = ["مدير المدرسة", "إداري", "وكيل", "موجه طلابي", "رائد النشاط", "معلم الموهوبين", "أمين مصادر التعلم", "محضر المختبر", "حارس المدرسة"];
 const PERMISSIONS = ["عرض لوحة القيادة", "إدارة المستخدمين", "الجداول والحصص", "الحضور والغياب", "الاختبارات والتقويم", "شؤون الطلاب", "الأنشطة", "التقارير", "الجودة والتميّز"];
-const ar = (n: number) => n.toLocaleString("ar-SA");
+const ar = (n: number) => n.toLocaleString("ar-SA", { useGrouping: false });
 const arabicNameSort = new Intl.Collator("ar-SA", { sensitivity: "base", ignorePunctuation: true });
 const inputCls = "h-11 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
 

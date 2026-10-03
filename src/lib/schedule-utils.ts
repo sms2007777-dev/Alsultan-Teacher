@@ -1,6 +1,6 @@
 export const DAYS = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس"] as const;
 export const PERIODS = [1, 2, 3, 4, 5, 6, 7] as const;
-export const ar = (n: number) => n.toLocaleString("ar-SA");
+export const ar = (n: number) => n.toLocaleString("ar-SA", { useGrouping: false });
 
 /** يعرض الصف بدون كلمة «ابتدائي» لأنها واضحة وتأخذ مساحة. */
 export const shortGrade = (g: string) => g.replace(/الابتدائي|ابتدائي/g, "").replace(/\s+/g, " ").trim();

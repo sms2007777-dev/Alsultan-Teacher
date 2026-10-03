@@ -99,7 +99,7 @@ function RecognitionPage() {
       <div className="no-print mb-4 flex gap-2"><button onClick={() => setBoardPrint(false)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={() => printPage()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button></div>
       <PrintHeader title="تقرير الأداء والتقدير العام للمعلمين" sub={`الفترة: ${period === "day" ? "يومي" : period === "week" ? "أسبوعي" : "شهري"}`} />
       <table className="mt-3"><thead><tr><th>م</th><th>اسم المعلم</th><th>التقدير العام</th><th>أيام الغياب (مساءلات)</th><th>ساعات التأخر / الهدر</th><th>نقاط المجتمعات</th><th>اكتمال الشواهد</th><th>مؤشرات التميز</th></tr></thead>
-        <tbody>{results.map((r, i) => <tr key={r.id}><td>{i + 1}</td><td style={{ textAlign: "right" }}>{r.name}</td><td>{r.pct}٪</td><td>{r.accDays.toLocaleString("ar-SA")}</td><td>{fmtMin(r.accMinutes)}</td><td>{r.plc.toLocaleString("ar-SA")}</td><td>{r.evidence === null ? "—" : `${r.evidence}٪`}</td><td>{r.met.map((m) => m.badge).join("، ")}</td></tr>)}</tbody></table>
+        <tbody>{results.map((r, i) => <tr key={r.id}><td>{i + 1}</td><td style={{ textAlign: "right" }}>{r.name}</td><td>{r.pct}٪</td><td>{r.accDays.toLocaleString("ar-SA", { useGrouping: false })}</td><td>{fmtMin(r.accMinutes)}</td><td>{r.plc.toLocaleString("ar-SA", { useGrouping: false })}</td><td>{r.evidence === null ? "—" : `${r.evidence}٪`}</td><td>{r.met.map((m) => m.badge).join("، ")}</td></tr>)}</tbody></table>
       <div className="mt-10 flex justify-end text-sm"><div className="text-center">مدير المدرسة<br /><br />الاسم: ........................ التوقيع: ................</div></div>
     </div>
   );
@@ -159,9 +159,9 @@ function RecognitionPage() {
                     </div>
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
-                    <div className="rounded-lg border border-border bg-muted/40 px-2 py-1.5"><div className="text-muted-foreground">نقاط المجتمعات المنجزة</div><div className="font-display text-base font-bold text-primary">{r.plc.toLocaleString("ar-SA")}</div></div>
-                    <div className="rounded-lg border border-border bg-muted/40 px-2 py-1.5"><div className="text-muted-foreground">اكتمال شواهد الأداء</div><div className="font-display text-base font-bold text-primary">{r.evidence === null ? "—" : `${r.evidence.toLocaleString("ar-SA")}٪`}</div><div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${r.evidence ?? 0}%` }} /></div></div>
-                    <div className="col-span-2 rounded-lg border border-border bg-muted/40 px-2 py-1.5"><div className="text-muted-foreground">المساءلات في الفترة</div><div className={`font-display text-sm font-bold ${r.accDays || r.accMinutes ? "text-destructive" : "text-primary"}`}>{r.accDays || r.accMinutes ? `غياب ${r.accDays.toLocaleString("ar-SA")} يوم · تأخر ${fmtMin(r.accMinutes)}` : "لا توجد مساءلات"}</div></div>
+                    <div className="rounded-lg border border-border bg-muted/40 px-2 py-1.5"><div className="text-muted-foreground">نقاط المجتمعات المنجزة</div><div className="font-display text-base font-bold text-primary">{r.plc.toLocaleString("ar-SA", { useGrouping: false })}</div></div>
+                    <div className="rounded-lg border border-border bg-muted/40 px-2 py-1.5"><div className="text-muted-foreground">اكتمال شواهد الأداء</div><div className="font-display text-base font-bold text-primary">{r.evidence === null ? "—" : `${r.evidence.toLocaleString("ar-SA", { useGrouping: false })}٪`}</div><div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${r.evidence ?? 0}%` }} /></div></div>
+                    <div className="col-span-2 rounded-lg border border-border bg-muted/40 px-2 py-1.5"><div className="text-muted-foreground">المساءلات في الفترة</div><div className={`font-display text-sm font-bold ${r.accDays || r.accMinutes ? "text-destructive" : "text-primary"}`}>{r.accDays || r.accMinutes ? `غياب ${r.accDays.toLocaleString("ar-SA", { useGrouping: false })} يوم · تأخر ${fmtMin(r.accMinutes)}` : "لا توجد مساءلات"}</div></div>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-1.5">{r.met.map((m) => <span key={m.key} className="rounded-full border border-primary/20 bg-primary/5 px-2 py-0.5 text-[11px] text-primary">{m.badge}</span>)}</div>
                   {r.reason && <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{r.reason}</p>}
@@ -240,4 +240,4 @@ function RecognitionPage() {
   );
 }
 
-function fmtMin(m: number) { if (!m) return "٠"; const h = Math.floor(m / 60), r = m % 60; return [h ? `${h.toLocaleString("ar-SA")} ساعة` : "", r ? `${r.toLocaleString("ar-SA")} دقيقة` : ""].filter(Boolean).join(" و"); }
+function fmtMin(m: number) { if (!m) return "٠"; const h = Math.floor(m / 60), r = m % 60; return [h ? `${h.toLocaleString("ar-SA", { useGrouping: false })} ساعة` : "", r ? `${r.toLocaleString("ar-SA", { useGrouping: false })} دقيقة` : ""].filter(Boolean).join(" و"); }

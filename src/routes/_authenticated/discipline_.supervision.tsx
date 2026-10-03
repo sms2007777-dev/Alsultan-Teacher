@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_authenticated/discipline_/supervision")(
 type Person = { id: string; full_name: string; staff: boolean; role: string };
 type Slot = { person_id: string; person_name: string; is_staff: boolean; location: string };
 const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
-const ar = (n: number) => n.toLocaleString("ar-SA");
+const ar = (n: number) => n.toLocaleString("ar-SA", { useGrouping: false });
 const coll = new Intl.Collator("ar-SA");
 
 function SupervisionPage() {

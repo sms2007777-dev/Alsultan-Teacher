@@ -40,7 +40,7 @@ type Teacher = { id: string; full_name: string; national_id: string; specializat
 type Form = { id?: string; full_name: string; national_id: string; specialization: string; phone: string; email: string; assignments: Assignment[] };
 
 const emptyForm: Form = { full_name: "", national_id: "", specialization: "", phone: "", email: "", assignments: [] };
-const ar = (n: number) => n.toLocaleString("ar-SA");
+const ar = (n: number) => n.toLocaleString("ar-SA", { useGrouping: false });
 const arabicNameSort = new Intl.Collator("ar-SA", { sensitivity: "base", ignorePunctuation: true });
 const inputCls = "h-11 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
 

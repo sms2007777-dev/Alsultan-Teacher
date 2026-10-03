@@ -268,7 +268,7 @@ function Index() {
                         <div key={n.id} className={`rounded-lg border p-2.5 text-xs ${n.is_read ? "border-border bg-background" : "border-gold/50 bg-gold/5"}`}>
                           <div className="flex items-center gap-1.5 font-bold text-foreground">{!n.is_read && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />}{n.title}</div>
                           <p className="mt-1 leading-5 text-muted-foreground">{n.body}</p>
-                          <div className="mt-1 text-[10px] text-muted-foreground">{new Date(n.created_at).toLocaleString("ar-SA")}</div>
+                          <div className="mt-1 text-[10px] text-muted-foreground">{new Date(n.created_at).toLocaleString("ar-SA", { useGrouping: false })}</div>
                         </div>
                       ))}
                     </div>

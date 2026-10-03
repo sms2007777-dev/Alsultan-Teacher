@@ -36,7 +36,7 @@ const loadYears = () => {
     return Array.isArray(v) ? v.filter((x: unknown): x is string => typeof x === "string" && !!x) : [];
   } catch { return []; }
 };
-const ar = (n: number) => n.toLocaleString("ar-SA");
+const ar = (n: number) => n.toLocaleString("ar-SA", { useGrouping: false });
 const inputCls = "h-11 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
 
 type Row = { id: string; academic_year: string; grade: string; section: string; name: string; capacity: number; homeroom_teacher_id: string | null };
