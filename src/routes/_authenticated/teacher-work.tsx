@@ -74,6 +74,7 @@ function TeacherWorkPage() {
   const [q, setQ] = useState("");
   const [stmt, setStmt] = useState<null | { kind: "plan" | "curriculum"; weeks: string[]; recs: Record<string, string> }>(null);
   const [stmtLoading, setStmtLoading] = useState(false);
+  const [stmtMonth, setStmtMonth] = useState("");
   const [ana, setAna] = useState(false);
 
   async function openStatement(kind: "plan" | "curriculum") {
@@ -290,29 +291,37 @@ function TeacherWorkPage() {
           <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5 sm:px-8">
             <button onClick={() => setStmt(null)} className={navBtn} aria-label="إغلاق البيان"><X className="h-5 w-5" /></button>
             <div className="text-sm font-medium">معاينة البيان قبل الطباعة</div>
+            {isPlan && months.length > 0 && (
+              <select value={stmtMonth} onChange={(e) => setStmtMonth(e.target.value)} className="rounded-lg border border-border bg-card px-2 py-2 text-sm" aria-label="اختيار الشهر">
+                <option value="">كل الأسابيع</option>
+                <option value="*">شهريًا (كل شهر في صفحة)</option>
+                {months.map((m) => <option key={m} value={m}>{m}</option>)}
+              </select>
+            )}
             <button onClick={() => printPage()} className="ms-auto inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition hover:-translate-y-0.5"><Printer className="h-4 w-4" /> طباعة البيان</button>
           </div>
         </header>
         <main className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8">
-          <section className="tw-print ds-card overflow-x-auto bg-white p-5 text-black">
+          {groups.map((g, gi) => (
+          <section key={gi} style={gi ? { breakBefore: "page" } : undefined} className="mb-6 tw-print ds-card overflow-x-auto bg-white p-5 text-black">
            <div className="w-full">
             <div className="text-center">
               <img src={moeLogo} alt="وزارة التعليم" className="mx-auto h-12 w-auto" />
               <h2 className="mt-1 text-lg font-bold">{isPlan ? "بيان متابعة إرسال الخطة الأسبوعية" : "بيان تسليم توزيع المنهج"}</h2>
               <p className="mb-3 text-xs">
-                {isPlan ? `الأسابيع المعتمدة: ${ar(stmt.weeks.length)} أسبوعًا` : "الفصلان الدراسيان الأول والثاني"}
+                {isPlan ? `${g.title ? `شهر ${g.title} · ` : ""}الأسابيع المعتمدة: ${ar(g.weeks.length)} أسبوعًا` : "الفصلان الدراسيان الأول والثاني"}
                 {" · "}تاريخ الطباعة: {gDate(iso(new Date()))} م — {hDate(iso(new Date()))} هـ
               </p>
             </div>
-            {isPlan && stmt.weeks.length === 0 ? (
+            {isPlan && g.weeks.length === 0 ? (
               <p className="p-8 text-center text-sm text-muted-foreground">لا توجد أسابيع معتمدة بعد. أشّر على الخطة لأسبوع واحد على الأقل ثم أعد المحاولة.</p>
             ) : (
-              <table className="w-full text-sm" style={{ minWidth: isPlan ? Math.max(640, 220 + stmt.weeks.length * 34) : 480, tableLayout: "fixed" }}>
+              <table className="w-full text-sm" style={{ minWidth: isPlan ? Math.max(640, 220 + g.weeks.length * 34) : 480, tableLayout: "fixed" }}>
                 <thead>
                   <tr className="bg-muted/50">
                     <th style={{ width: 30 }} className="p-2">م</th>
                     <th style={{ width: isPlan ? 150 : 220 }} className="p-2 text-start">المعلم</th>
-                    {stmt.weeks.map((k, i) => { const h = head(k, i); return <th key={k} className="p-1 text-[11px]">{h.top}{h.sub && <span className="block text-[9px] font-normal">{h.sub}</span>}</th>; })}
+                    {g.weeks.map((k, i) => { const h = head(k, i); return <th key={k} className="p-1 text-[11px]">{h.top}{h.sub && <span className="block text-[9px] font-normal">{h.sub}</span>}</th>; })}
                     {isPlan ? (
                       <>
                         <th style={{ width: 44 }} className="p-1 text-[11px]">أُرسلت</th>
@@ -325,13 +334,13 @@ function TeacherWorkPage() {
                 </thead>
                 <tbody>
                   {teachers.map((t, idx) => {
-                    const cnt = (val: string) => stmt.weeks.filter((k) => st(t.id, k) === val).length;
-                    const pct = stmt.weeks.length ? Math.round((cnt(goodKey) / stmt.weeks.length) * 100) : 0;
+                    const cnt = (val: string) => g.weeks.filter((k) => st(t.id, k) === val).length;
+                    const pct = g.weeks.length ? Math.round((cnt(goodKey) / g.weeks.length) * 100) : 0;
                     return (
                       <tr key={t.id} className="border-t border-border">
                         <td className="p-1.5 text-center">{ar(idx + 1)}</td>
                         <td className="p-1.5 text-start font-medium">{t.full_name}</td>
-                        {stmt.weeks.map((k) => { const x = SYM[st(t.id, k)]; return <td key={k} className="p-1 text-center font-bold" style={{ color: x?.c }}>{x?.t ?? "—"}</td>; })}
+                        {g.weeks.map((k) => { const x = SYM[st(t.id, k)]; return <td key={k} className="p-1 text-center font-bold" style={{ color: x?.c }}>{x?.t ?? "—"}</td>; })}
                         {isPlan ? (
                           <>
                             <td className="p-1 text-center">{ar(cnt("sent"))}</td>
@@ -340,8 +349,8 @@ function TeacherWorkPage() {
                             <td className="p-1 text-center font-bold">{ar(pct)}٪</td>
                           </>
                         ) : (
-                          <td className="p-1 text-center font-bold" style={{ color: cnt("done") === stmt.weeks.length ? "#15803d" : cnt("not") ? "#b91c1c" : undefined }}>
-                            {cnt("done") === stmt.weeks.length ? "سلّم الفصلين" : cnt("done") ? "سلّم فصلًا واحدًا" : cnt("not") ? "لم يُسلّم" : "لم يُرصد"}
+                          <td className="p-1 text-center font-bold" style={{ color: cnt("done") === g.weeks.length ? "#15803d" : cnt("not") ? "#b91c1c" : undefined }}>
+                            {cnt("done") === g.weeks.length ? "سلّم الفصلين" : cnt("done") ? "سلّم فصلًا واحدًا" : cnt("not") ? "لم يُسلّم" : "لم يُرصد"}
                           </td>
                         )}
                       </tr>
@@ -359,6 +368,7 @@ function TeacherWorkPage() {
             </div>
            </div>
           </section>
+          ))}
         </main>
       </div>
     );
