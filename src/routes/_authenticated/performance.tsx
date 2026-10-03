@@ -34,10 +34,11 @@ type Cat = (typeof CATS)[number]["key"];
 const MAX = 7;
 const CV_FIELDS = [
   ["national_id", "السجل المدني"], ["qualification", "نوع المؤهل"], ["specialization", "التخصص"], ["subjects", "مادة التدريس"],
-  ["hire_date", "تاريخ التعيين"], ["service", "مدة الخدمة"], ["rank", "الرتبة المهنية"], ["vision", "الرؤية المهنية"], ["experience", "الخبرات العملية"],
+  ["hire_date", "تاريخ التعيين"], ["service", "مدة الخدمة"], ["rank", "الرتبة المهنية"], ["vision", "الرؤية المهنية"], ["experience", "الخبرات العملية"], ["courses", "الدورات التدريبية"],
 ] as const;
-type CV = { display_name: string; school_name: string; national_id: string; qualification: string; specialization: string; subjects: string[]; hire_date: string; show_service: boolean; rank: string; vision: string; experience: string };
-const EMPTY_CV: CV = { display_name: "", school_name: "", national_id: "", qualification: "", specialization: "", subjects: [], hire_date: "", show_service: true, rank: "", vision: "", experience: "" };
+type Course = { name: string; provider: string; date: string; hours: string };
+type CV = { display_name: string; school_name: string; national_id: string; qualification: string; specialization: string; subjects: string[]; hire_date: string; show_service: boolean; rank: string; vision: string; experience: string; courses: Course[] };
+const EMPTY_CV: CV = { display_name: "", school_name: "", national_id: "", qualification: "", specialization: "", subjects: [], hire_date: "", show_service: true, rank: "", vision: "", experience: "", courses: [] };
 const SUBJECTS = ["القرآن الكريم", "الدراسات الإسلامية", "اللغة العربية", "الرياضيات", "العلوم", "اللغة الإنجليزية", "الدراسات الاجتماعية", "المهارات الرقمية", "التربية الفنية", "التربية البدنية", "المهارات الحياتية", "التفكير الناقد"];
 type Person = { uid: string; name: string; role: string; cat: Cat; spec: string; count: number };
 type Ev = { id: string; item_no: string; path: string; name: string; mime: string };
@@ -273,6 +274,7 @@ function CvPanel({ uid, name, nameOptions, onNameChange, baseSpec, role, hidden,
           {show("service") && cv.show_service && cv.hire_date && <div><b>مدة الخدمة:</b> {serviceText(cv.hire_date)}</div>}
         </div>
         {show("experience") && cv.experience && <div className="mt-5"><h3 className="font-bold text-primary">الخبرات العملية</h3><p className="mt-1 whitespace-pre-line leading-8">{cv.experience}</p></div>}
+        {show("courses") && (cv.courses ?? []).some((c) => c.name.trim()) && <div className="mt-5"><h3 className="font-bold text-primary">الدورات التدريبية</h3><table className="mt-2 w-full border-collapse text-sm"><thead><tr className="bg-muted/60 text-right"><th className="border border-border p-2">#</th><th className="border border-border p-2">اسم الدورة</th><th className="border border-border p-2">الجهة المنفذة</th><th className="border border-border p-2">التاريخ</th><th className="border border-border p-2">الساعات</th></tr></thead><tbody>{(cv.courses ?? []).filter((c) => c.name.trim()).map((c, i) => <tr key={i}><td className="border border-border p-2">{(i + 1).toLocaleString("ar-SA")}</td><td className="border border-border p-2">{c.name}</td><td className="border border-border p-2">{c.provider}</td><td className="border border-border p-2">{c.date}</td><td className="border border-border p-2">{c.hours}</td></tr>)}</tbody></table></div>}
       </div>
       <style>{`@media print{body *{visibility:hidden}.perf-cv,.perf-cv *{visibility:visible}.perf-cv{position:absolute;inset:0;border:0}@page{size:A4 portrait;margin:14mm}}`}</style>
     </div>
@@ -308,6 +310,24 @@ function CvPanel({ uid, name, nameOptions, onNameChange, baseSpec, role, hidden,
           </div>
         )}
         {show("experience") && <label className="grid gap-1.5 text-sm sm:col-span-2"><span className="font-medium">الخبرات العملية</span><textarea rows={4} value={cv.experience} onChange={(e) => set({ experience: e.target.value })} className="rounded-xl border border-border bg-background p-3 text-sm" /></label>}
+        {show("courses") && !readOnly && (
+          <div className="grid gap-2 text-sm sm:col-span-2">
+            <div className="flex items-center justify-between"><span className="font-medium">الدورات التدريبية</span><button onClick={() => set({ courses: [...(cv.courses ?? []), { name: "", provider: "", date: "", hours: "" }] })} className="flex items-center gap-1 rounded-lg bg-gold/15 px-3 py-1 text-xs text-gold"><Plus className="h-3 w-3" />إضافة دورة</button></div>
+            {(cv.courses ?? []).length === 0 && <p className="rounded-xl border border-dashed border-border p-3 text-center text-xs text-muted-foreground">لم تُضف دورات بعد</p>}
+            {(cv.courses ?? []).map((c, i) => {
+              const upd = (patch: Partial<Course>) => set({ courses: (cv.courses ?? []).map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+              return (
+                <div key={i} className="grid gap-2 rounded-xl border border-border bg-background p-3 sm:grid-cols-[2fr_2fr_1fr_80px_auto]">
+                  <input value={c.name} onChange={(e) => upd({ name: e.target.value })} placeholder="اسم الدورة" className={inp} />
+                  <input value={c.provider} onChange={(e) => upd({ provider: e.target.value })} placeholder="الجهة المنفذة" className={inp} />
+                  <input type="date" value={c.date} onChange={(e) => upd({ date: e.target.value })} className={inp} aria-label="التاريخ" />
+                  <input inputMode="numeric" value={c.hours} onChange={(e) => upd({ hours: e.target.value.replace(/[^\d.]/g, "") })} placeholder="الساعات" className={inp} />
+                  <button onClick={() => set({ courses: (cv.courses ?? []).filter((_, j) => j !== i) })} aria-label="حذف الدورة" className="rounded-lg p-2 text-destructive"><Trash2 className="h-4 w-4" /></button>
+                </div>
+              );
+            })}
+          </div>
+        )}
         {show("vision") && (
           <div className="grid gap-1.5 text-sm sm:col-span-2">
             <div className="flex items-center justify-between"><span className="font-medium">الرؤية المهنية</span><button onClick={doVision} disabled={busy} className="flex items-center gap-1 rounded-lg bg-gold/15 px-3 py-1 text-xs text-gold">{busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}توليد تلقائي</button></div>
