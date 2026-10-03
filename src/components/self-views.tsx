@@ -87,7 +87,7 @@ export function MyTeacherWork() {
 
 type Plan = { id: string; task: string; activity_type: string; exec_date: string; method: string; targets: string; owner: string; indicator: string };
 type Meet = { id: string; title: string; meeting_date: string | null; day_name: string; status: string; leader_id: string | null; member_ids: string[]; notes: string };
-type Prog = { id: string; name: string; provider: string; program_type: string; mode: string; duration: number; duration_unit: string; year: number; date_from: string | null };
+type Prog = { id: string; name: string; provider: string; program_type: string; mode: string; duration: number; duration_unit: string; year: number; date_from: string | null; created_at?: string | null };
 export function MyGrowth() {
   const me = useMe();
   const [plan, setPlan] = useState<Plan[]>([]); const [plc, setPlc] = useState<Meet[]>([]); const [progs, setProgs] = useState<Prog[]>([]);
