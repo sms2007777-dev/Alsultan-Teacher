@@ -12,7 +12,8 @@ import { PdPrograms } from "@/components/pd-programs";
 import { Plc } from "@/components/plc";
 import { Button } from "@/components/ui/button";
 import { ar } from "@/lib/schedule-utils";
-import { STAFF_QUESTIONS, TEACHER_QUESTIONS } from "@/lib/growth-questions";
+import { QUESTIONS_BY_AUDIENCE } from "@/lib/growth-questions";
+import { AUD, ALL_AUDIENCES, type Audience } from "@/lib/survey-audiences";
 import { analyzeGrowthResponse, analyzeGrowthSurvey, generateGrowthPlan, type OverallAnalysis, type PersonAnalysis, type PlanItem, type Question } from "@/lib/growth-ai.functions";
 
 export const Route = createFileRoute("/_authenticated/growth")({
@@ -38,7 +39,6 @@ type Plan = PlanItem & { id?: string };
 type Tab = "surveys" | "responses" | "plan" | "cpd" | "plc";
 type PrintView = null | { kind: "person"; r: Resp } | { kind: "all"; s: Survey } | { kind: "plan" };
 
-const AUD: Record<string, string> = { teacher: "المعلمين", staff: "الإداريين" };
 const PRI: Record<string, string> = { "عالية": "border-destructive/50 bg-destructive/10 text-destructive", "متوسطة": "border-gold/50 bg-gold/15 text-gold", "منخفضة": "border-status/50 bg-status/15 text-status" };
 const COLS: { k: keyof PlanItem; label: string; w: number }[] = [
   { k: "task", label: "المهمة / النشاط", w: 22 }, { k: "activity_type", label: "نوع النشاط", w: 11 }, { k: "exec_date", label: "تاريخ التنفيذ", w: 10 },
@@ -90,12 +90,12 @@ function GrowthPage() {
     setTimeout(() => window.print(), 900);
   }, [plan, resps, surveys, autoDone]);
 
-  async function createSurvey(aud: "teacher" | "staff") {
+  async function createSurvey(aud: Audience) {
     setBusy(`c-${aud}`);
     await supabase.from("pd_surveys").insert({
       audience: aud, title: `استبيان الاحتياجات التدريبية — ${AUD[aud]}`,
       intro: "نسعد بمشاركتك في تحديد احتياجاتك التدريبية؛ لبناء خطة نمو مهني تلبي تطلعاتك وتخدم أهداف المدرسة.",
-      questions: (aud === "teacher" ? TEACHER_QUESTIONS : STAFF_QUESTIONS) as never,
+      questions: QUESTIONS_BY_AUDIENCE[aud] as never,
     });
     setBusy(""); void load();
   }
@@ -318,7 +318,7 @@ function GrowthPage() {
 
         {tab === "surveys" && (
           <div className="space-y-5">
-            {(["teacher", "staff"] as const).filter((a) => !surveys.some((s) => s.audience === a)).map((a) => (
+            {ALL_AUDIENCES.filter((a) => !surveys.some((s) => s.audience === a)).map((a) => (
               <div key={a} className="ds-card flex flex-wrap items-center gap-3 p-5">
                 <Wand2 className="h-6 w-6 text-gold" />
                 <div><b>استبيان {AUD[a]}</b><p className="text-xs text-muted-foreground">يُولّد تلقائيًا بأسئلة جاهزة ويمكنك تعديلها</p></div>
