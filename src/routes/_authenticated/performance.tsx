@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Check, Eye, FileText, Loader2, Lock, Pencil, Plus, Printer, RefreshCw, Sparkles, Trash2, Upload, X } from "lucide-react";
+import { ArrowRight, Check, Eye, FileText, Loader2, Lock, Pencil, Plus, Printer, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -329,6 +329,17 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly }: { readOnly?
   const extract = useServerFn(extractPerfItems);
   const pick = useRef<{ no: string; replace?: Ev | undefined } | null>(null);
   const [viewer, setViewer] = useState<{ url: string; name: string; isPdf: boolean } | null>(null);
+  const [editing, setEditing] = useState<{ ev: Ev; name: string } | null>(null);
+  async function saveName() {
+    if (!editing) return;
+    const name = editing.name.trim();
+    if (!name) { toast.error("اكتب اسم الشاهد"); return; }
+    const { error } = await supabase.from("perf_evidence").update({ name }).eq("id", editing.ev.id);
+    if (error) { toast.error("تعذّر حفظ التعديل"); return; }
+    log("edit", `${cat}/${editing.ev.item_no}/${name}`);
+    setEvs((x) => x.map((y) => (y.id === editing.ev.id ? { ...y, name } : y)));
+    setEditing(null); toast.success("تم تعديل الشاهد");
+  }
   const closeViewer = () => { if (viewer) URL.revokeObjectURL(viewer.url); setViewer(null); };
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -439,6 +450,21 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly }: { readOnly?
         </div>
       )}
       <input ref={fileRef} type="file" accept="application/pdf,image/*" className="hidden" onChange={onUpload} />
+      {editing && (
+        <div className="fixed inset-0 z-[120] grid place-items-center bg-foreground/40 p-4" onClick={() => setEditing(null)}>
+          <div className="grid w-full max-w-md gap-3 rounded-2xl border border-border bg-card p-4" onClick={(e) => e.stopPropagation()}>
+            <b className="text-sm">تعديل الشاهد</b>
+            <label className="grid gap-1 text-xs text-muted-foreground">اسم الشاهد
+              <input value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground" />
+            </label>
+            <button onClick={() => { const { ev } = editing; setEditing(null); choose(ev.item_no, ev); }} className="flex items-center justify-center gap-2 rounded-lg border border-border px-3 py-2 text-sm"><Upload className="h-4 w-4" />استبدال الملف بملف آخر</button>
+            <div className="flex gap-2">
+              <button onClick={() => setEditing(null)} className="flex-1 rounded-lg border border-border px-3 py-2 text-sm">إلغاء</button>
+              <button onClick={() => void saveName()} className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground"><Check className="h-4 w-4" />حفظ</button>
+            </div>
+          </div>
+        </div>
+      )}
       {isAdmin && (
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-dashed border-border p-4">
           <span className="ml-auto text-xs font-bold text-muted-foreground">إدارة النموذج (للمشرف)</span>
@@ -472,7 +498,7 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly }: { readOnly?
                       <div key={ev.id} className="flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-1.5 text-xs">
                         <FileText className="h-3.5 w-3.5 shrink-0 text-primary" /><span className="min-w-0 flex-1 truncate">{ev.name}</span>
                         <button onClick={() => view(ev)} aria-label="معاينة" className="p-1 text-primary"><Eye className="h-4 w-4" /></button>
-                        {!readOnly && <button onClick={() => choose(it.no, ev)} aria-label="استبدال" className="p-1 text-gold"><RefreshCw className="h-4 w-4" /></button>}
+                        {!readOnly && <button onClick={() => setEditing({ ev, name: ev.name })} aria-label="تعديل الشاهد" className="p-1 text-gold"><Pencil className="h-4 w-4" /></button>}
                         {!readOnly && <button onClick={() => remove(ev)} aria-label="حذف" className="p-1 text-destructive"><X className="h-4 w-4" /></button>}
                       </div>
                     ))}
