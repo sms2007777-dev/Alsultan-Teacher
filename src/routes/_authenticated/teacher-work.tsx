@@ -383,6 +383,7 @@ function TeacherWorkPage() {
           <Link to="/dashboard" className={navBtn} aria-label="العودة إلى الرئيسية"><ArrowRight className="h-5 w-5" /></Link>
           <div className="text-sm text-muted-foreground">الرئيسية <span className="mx-1">/</span> <span className="font-medium text-foreground">أعمال المعلم</span></div>
           {saving && <span className="ms-auto flex items-center gap-1.5 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> جارٍ الحفظ…</span>}
+          <Link to="/teacher-work/results" className={`${saving ? "" : "ms-auto"} inline-flex h-10 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground`}><BarChart3 className="h-4 w-4" /> تحليل النتائج</Link>
         </div>
       </header>
 

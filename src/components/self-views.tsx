@@ -76,6 +76,7 @@ export function MyTeacherWork() {
   const label = (k: string) => k.startsWith("sem") ? `الفصل الدراسي ${k.slice(3, 4) === "2" ? "الثاني" : "الأول"}` : /^\d{4}-\d{2}-\d{2}$/.test(k) ? `أسبوع ${hij(k)}` : k;
   return (
     <SelfShell title="متابعة أعمالي">
+      <Link to="/teacher-work/results" className="mb-4 inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground">تحليل النتائج — حلّل نتائج طلابك وابنِ خططهم</Link>
       {me === undefined ? <p className="text-sm text-muted-foreground">جارٍ التحميل…</p> : !me ? <Empty>لم يُربط حسابك بسجل معلم بعد.</Empty> : !groups.length ? <Empty>لا توجد متابعة مرصودة لك بعد.</Empty> : groups.map(([k, rows]) => (
         <Card key={k} title={label(k)}>
           <ul className="grid gap-2 sm:grid-cols-2">{rows.map((r) => <li key={r.item} className="flex justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm"><span>{ITEM[r.item] ?? r.item}</span><b className="text-primary">{WLABEL[r.value] ?? r.value}</b></li>)}</ul>
