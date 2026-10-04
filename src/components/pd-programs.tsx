@@ -35,6 +35,26 @@ const empty = (): Draft => ({ name: "", providerSel: PROVIDERS[0] ?? "", provide
 const fmt = (v: string | null) => (v ? new Date(v + "T12:00:00").toLocaleDateString("ar-EG", { day: "numeric", month: "numeric", year: "numeric" }) : "—");
 const unitLabel = (p: Prog) => `${ar(Number(p.duration))} ${p.duration_unit === "days" ? "يوم" : "ساعة"}`;
 
+/** تحويل التواريخ ميلادي ↔ هجري (أم القرى) للإدخال بنمطين في نفس النموذج. */
+const HIJRI_MONTHS = ["محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة"];
+const hijriFmt = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC" });
+const hijriNum = (t: string) => Number(hijriFmt.formatToParts(new Date(t + "T12:00:00Z")).find((p) => p.type === t)?.value?.replace(/[^0-9]/g, "") || 0);
+const hijriParts = (iso: string) => ({ hy: hijriNum("year"), hm: hijriNum("month"), hd: hijriNum("day") });
+const hijriLong = (iso: string) => new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(new Date(iso + "T12:00:00"));
+/** هجري ← ميلادي: تقدير بالأيام ثم تصحيح تكراري بمقارنة التحويل الأمامي حتى التطابق. */
+function gregorianFromHijri(hy: number, hm: number, hd: number): string {
+  const days = (hy - 1) * 354.367 + (hm - 1) * 29.53 + (hd - 1);
+  let ms = Date.UTC(622, 6, 16) + Math.round(days) * 86400000;
+  for (let i = 0; i < 10; i++) {
+    const iso = new Date(ms).toISOString().slice(0, 10);
+    const g = hijriParts(iso);
+    const diff = Math.round((g.hy - hy) * 354.367 + (g.hm - hm) * 29.53 + (g.hd - hd));
+    if (diff === 0) return iso;
+    ms -= diff * 86400000;
+  }
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
 export function PdPrograms() {
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [tid, setTid] = useState("");
