@@ -35,6 +35,7 @@ const CATS: { code: string; name: string; multi?: boolean; hint?: string }[] = [
   { code: "improvement", name: "خطط التحسين", multi: true, hint: "خطة التحسين وخطة تحسين نواتج التعلم (نافس)" },
   { code: "academic", name: "خطة وكيل الشؤون التعليمية" },
   { code: "students", name: "خطة وكيل شؤون الطلاب" },
+  { code: "school", name: "خطة وكيل الشؤون المدرسية" },
   { code: "counselor", name: "خطة الموجه الطلابي" },
   { code: "activity", name: "خطة رائد النشاط" },
   { code: "health", name: "خطة الموجه الصحي" },
