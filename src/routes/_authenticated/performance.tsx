@@ -80,7 +80,8 @@ function PerformancePage() {
   const [name, setName] = useState("");
   const [performanceName, setPerformanceName] = useState("");
   const [nameOptions, setNameOptions] = useState<string[]>([]);
-  const [myCat, setMyCat] = useState<Cat | null>(null);
+  const [myCats, setMyCats] = useState<Cat[]>([]);
+  const myCat: Cat | null = myCats[0] ?? null;
   const [baseSpec, setBaseSpec] = useState("");
   const [open, setOpen] = useState<Cat | null>(null);
   const [tab, setTab] = useState<"cv" | "ev" | "portfolio">("cv");
@@ -120,7 +121,7 @@ function PerformancePage() {
         ...(p.data ?? []).map((r) => r.display_name),
       ].filter((value): value is string => Boolean(value?.trim())))].sort((a, b) => a.localeCompare(b, "ar")));
       for (const r of t.data ?? []) if (r.user_id && r.user_id !== user.id) map.set(r.user_id, { uid: r.user_id, name: r.full_name, role: "معلم", cat: "teacher", spec: r.specialization ?? "", count: cnt.get(r.user_id)?.size ?? 0 });
-      for (const r of s.data ?? []) if (r.user_id && r.user_id !== user.id) { const c = detectCat(r.position ?? ""); map.set(r.user_id, { uid: r.user_id, name: r.full_name, role: r.position || "إداري", cat: c ?? "teacher", spec: "", count: cnt.get(r.user_id)?.size ?? 0 }); }
+      for (const r of s.data ?? []) if (r.user_id && r.user_id !== user.id) { const c = detectCat(r.position ?? ""); const prev = map.get(r.user_id); const role = r.position || "إداري"; map.set(r.user_id, { uid: r.user_id, name: r.full_name, role: prev ? `${role} · ${prev.role}` : role, cat: c ?? "teacher", spec: prev?.spec ?? "", count: cnt.get(r.user_id)?.size ?? 0 }); }
       setPeople([...map.values()].sort((a, b) => a.name.localeCompare(b.name, "ar")));
     })();
   }, [isAdmin, user.id]);
@@ -141,8 +142,12 @@ function PerformancePage() {
       setPerformanceName(savedCv && Object.prototype.hasOwnProperty.call(savedCv, "display_name") ? savedCv.display_name ?? "" : baseName);
       if (!isAdmin && baseName) setNameOptions([baseName]);
       setBaseSpec(t.data?.specialization ?? "");
-      const c = detectCat(s.data?.position ?? "") ?? (t.data ? "teacher" : detectCat(p.data?.job_title ?? "") ?? (isAdmin ? "deputy" : null));
-      setMyCat(c);
+      const cats: Cat[] = [];
+      const sc = s.data ? detectCat(s.data.position ?? "") : null;
+      if (sc) cats.push(sc);
+      if (t.data && !cats.includes("teacher")) cats.push("teacher");
+      if (!cats.length) { const c = detectCat(p.data?.job_title ?? "") ?? (isAdmin ? "deputy" : null); if (c) cats.push(c); }
+      setMyCats(cats);
     })();
   }, [user.id, isAdmin]);
 
@@ -161,13 +166,14 @@ function PerformancePage() {
             <p className="mt-2 text-sm text-muted-foreground">السيرة الذاتية ← اختيار الشاهد ← البنود ← رفع الشواهد ← مراجعة</p>
             <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {CATS.map((c) => {
-                const allowed = isAdmin || c.key === myCat;
+                const mine = myCats.includes(c.key);
+                const allowed = isAdmin || mine;
                 return (
                   <button key={c.key} disabled={!allowed} onClick={() => { setOpen(c.key); setTab("cv"); }}
-                    className={`section-nav-card ds-rise text-right ${c.key === myCat ? "section-nav-featured" : ""} ${allowed ? "" : "cursor-not-allowed opacity-50"}`}>
+                    className={`section-nav-card ds-rise text-right ${mine ? "section-nav-featured" : ""} ${allowed ? "" : "cursor-not-allowed opacity-50"}`}>
                     <span className="section-nav-glyph"><FileText className="h-7 w-7" /></span>
                     <div className="font-display text-lg font-extrabold">{c.label}</div>
-                    {!allowed ? <Lock className="h-4 w-4 shrink-0 text-muted-foreground" /> : c.key === myCat ? <span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-[11px] text-gold">ملفك</span> : null}
+                    {!allowed ? <Lock className="h-4 w-4 shrink-0 text-muted-foreground" />   : mine ? <span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-[11px] text-gold">ملفك</span> : null}
                   </button>
                 );
               })}

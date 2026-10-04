@@ -1,3 +1,4 @@
+import { mergeDual } from "@/lib/people";
 import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -54,7 +55,7 @@ async function loadPeople(): Promise<Teacher[]> {
     supabase.from("staff").select("id, full_name, position").eq("is_active", true).order("full_name"),
   ]);
   const staff: Teacher[] = (s.data ?? []).map((r) => ({ id: r.id, full_name: r.full_name, specialization: r.position, staff: true }));
-  return [...(t.data ?? []), ...staff].sort(byName);
+  return mergeDual<Teacher>([...(t.data ?? []), ...staff], "full_name", "specialization", "").sort(byName);
 }
 async function fetchLates(f: (q: any) => any): Promise<Late[]> {
   const [a, b] = await Promise.all([f(supabase.from("teacher_lateness")), f(supabase.from("staff_lateness"))]);
