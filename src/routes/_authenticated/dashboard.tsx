@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowUpLeft, Bell, Check, ChevronLeft, Eye, EyeOff, LogOut, Menu, Send, Settings, Type, UserCog, X, ZoomIn, ZoomOut } from "lucide-react";
 import {
   IconAdmins, IconAward, IconCommittees, IconCrown, IconDiscipline, IconEvidence, IconExams,
-  IconGrowth, IconMadrasati, IconSchedule, IconTeacher, IconUsers, IconVisits,
+  IconGrowth, IconMadrasati, IconPlans, IconSchedule, IconTeacher, IconUsers, IconVisits,
 } from "@/components/sultan-icons";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -45,6 +45,7 @@ const sections = [
   { title: "شواهد الأداء الوظيفي", description: "توثيق الأثر والإنجاز", icon: IconEvidence, group: "الجودة" },
   { title: "متابعة الإداريين", description: "الفاعلية والأداء الإداري", icon: IconAdmins, group: "الجودة" },
   { title: "الاختبارات والكنترول", description: "إدارة الاختبارات والنتائج", icon: IconExams, group: "الجودة" },
+  { title: "الخطط والمتابعة", description: "خطط المدرسة ومتابعة إنجازها", icon: IconPlans, group: "الجودة" },
 ] as const;
 const groups = ["الإدارة", "التعليم", "الجودة"] as const;
 const fontThemes = [
@@ -196,14 +197,14 @@ function Index() {
               <span className="h-px w-3 bg-gold" />{g}
             </div>
             <ul className="space-y-0.5">
-              {sections.filter((s) => s.group === g && (isAdmin || !["إدارة المستخدمين", "متابعة الإداريين", "الاختبارات والكنترول"].includes(s.title))).map((s) => {
+              {sections.filter((s) => s.group === g && (isAdmin || !["إدارة المستخدمين", "متابعة الإداريين", "الاختبارات والكنترول", "الخطط والمتابعة"].includes(s.title))).map((s) => {
                 const Icon = s.icon;
                 return (
                   <li key={s.title}>
                     {(() => {
                       const cls = "group flex cursor-pointer items-center gap-3.5 rounded-lg px-2.5 py-2.5 text-[15px] font-bold text-rail-muted transition-colors duration-300 hover:bg-rail-active hover:text-rail-foreground";
                       const c = (<><Icon className="h-8 w-8 shrink-0 transition-colors group-hover:text-gold" strokeWidth={2.2} />{s.title}</>);
-                      let lt: string | null = s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : s.title === "منصة مدرستي" ? "/madrasati" : s.title === "أعمال المعلم" ? "/teacher-work" : s.title === "النمو المهني" ? "/growth" : s.title === "الزيارات الصفية" ? "/visits" : s.title === "التحفيز والتكريم" ? "/recognition" : s.title === "شواهد الأداء الوظيفي" ? "/performance" : s.title === "متابعة الإداريين" ? "/admin-followup" : null;
+                      let lt: string | null = s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : s.title === "منصة مدرستي" ? "/madrasati" : s.title === "أعمال المعلم" ? "/teacher-work" : s.title === "النمو المهني" ? "/growth" : s.title === "الزيارات الصفية" ? "/visits" : s.title === "التحفيز والتكريم" ? "/recognition" : s.title === "شواهد الأداء الوظيفي" ? "/performance" : s.title === "متابعة الإداريين" ? "/admin-followup" : s.title === "الخطط والمتابعة" ? "/plans" : null;
                       
                       return lt && (isAdmin || (isTeacher && (lt === "/discipline" || lt === "/schedule" || lt === "/madrasati" || lt === "/teacher-work" || lt === "/growth" || lt === "/visits" || lt === "/recognition")) || (isStaff && (lt === "/discipline" || lt === "/recognition")) || lt === "/performance" || lt === "/assignments") ? <Link to={lt as "/discipline"} className={cls}>{c}</Link> : <span className={cls}>{c}</span>;
                     })()}
@@ -361,7 +362,7 @@ function Index() {
                 <span className="text-xs text-muted-foreground">{arabicDigits(gi + 1)} / ٠٣</span>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 min-[1440px]:grid-cols-4">
-                {sections.filter((s) => s.group === g && (isAdmin || !["إدارة المستخدمين", "متابعة الإداريين", "الاختبارات والكنترول"].includes(s.title))).map((s, i) => {
+                {sections.filter((s) => s.group === g && (isAdmin || !["إدارة المستخدمين", "متابعة الإداريين", "الاختبارات والكنترول", "الخطط والمتابعة"].includes(s.title))).map((s, i) => {
                   const Icon = s.icon;
                   const idx = sections.indexOf(s);
                   return (
@@ -377,7 +378,7 @@ function Index() {
                       </div>
                       <ArrowUpLeft className="h-4 w-4 shrink-0 text-muted-foreground opacity-40 transition-all duration-300 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary group-hover:opacity-100" />
                     </>);
-                        let lt2: string | null = s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : s.title === "منصة مدرستي" ? "/madrasati" : s.title === "أعمال المعلم" ? "/teacher-work" : s.title === "النمو المهني" ? "/growth" : s.title === "الزيارات الصفية" ? "/visits" : s.title === "التحفيز والتكريم" ? "/recognition" : s.title === "شواهد الأداء الوظيفي" ? "/performance" : s.title === "متابعة الإداريين" ? "/admin-followup" : null;
+                        let lt2: string | null = s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : s.title === "منصة مدرستي" ? "/madrasati" : s.title === "أعمال المعلم" ? "/teacher-work" : s.title === "النمو المهني" ? "/growth" : s.title === "الزيارات الصفية" ? "/visits" : s.title === "التحفيز والتكريم" ? "/recognition" : s.title === "شواهد الأداء الوظيفي" ? "/performance" : s.title === "متابعة الإداريين" ? "/admin-followup" : s.title === "الخطط والمتابعة" ? "/plans" : null;
                         
                       return lt2 && (isAdmin || (isTeacher && (lt2 === "/discipline" || lt2 === "/schedule" || lt2 === "/madrasati" || lt2 === "/teacher-work" || lt2 === "/growth" || lt2 === "/visits" || lt2 === "/recognition")) || (isStaff && (lt2 === "/discipline" || lt2 === "/recognition")) || lt2 === "/performance" || lt2 === "/assignments")
                           ? <Link key={s.title} to={lt2} className={cls} style={st}>{content}</Link>

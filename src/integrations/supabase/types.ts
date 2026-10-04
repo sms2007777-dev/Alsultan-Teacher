@@ -1523,6 +1523,39 @@ export type Database = {
         }
         Relationships: []
       }
+      school_plans: {
+        Row: {
+          category: string
+          created_at: string
+          file_name: string
+          file_path: string | null
+          id: string
+          items: Json
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          category: string
+          created_at?: string
+          file_name?: string
+          file_path?: string | null
+          id?: string
+          items?: Json
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          file_name?: string
+          file_path?: string | null
+          id?: string
+          items?: Json
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       school_profile: {
         Row: {
           edu_dept: string
