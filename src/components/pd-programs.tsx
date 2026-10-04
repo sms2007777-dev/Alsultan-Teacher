@@ -168,11 +168,11 @@ export function PdPrograms() {
     const row = { teacher_id: tid, name: draft.name.trim(), provider, date_from: draft.date_from || null, date_to: draft.date_to || null, program_type: type, mode: draft.mode, duration: dur, duration_unit: draft.duration_unit, year };
     const { error } = draft.id ? await supabase.from("pd_programs").update(row).eq("id", draft.id) : await supabase.from("pd_programs").insert(row);
     if (error) return void toast.error("تعذّر الحفظ");
-    toast.success("تم الحفظ"); setDraft(null); load(); loadAll();
+    toast.success("تم الحفظ"); setDraft(null); load(); loadAll(); window.dispatchEvent(new Event("pd-programs-changed"));
   }
   async function del(p: Prog) {
     if (!window.confirm(`حذف برنامج «${p.name}»؟`)) return;
-    await supabase.from("pd_programs").delete().eq("id", p.id); load(); loadAll();
+    await supabase.from("pd_programs").delete().eq("id", p.id); load(); loadAll(); window.dispatchEvent(new Event("pd-programs-changed"));
   }
   function doPrint() { setPrinting("log"); }
   function runPrint() { safePrint(`${printing === "analysis" ? "pda" : "pd"}:${tid}`); }

@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { PD_POINTS_TARGET, inYear, participates, pdPoints } from "@/lib/pd-points";
 
 /** محرك التحفيز: كل مؤشر يُعرّف هنا مرة واحدة، وأي مؤشر جديد يضاف إلى INDICATORS. */
 export type Period = "day" | "week" | "month";
@@ -20,6 +21,7 @@ export const INDICATORS: Indicator[] = [
   { key: "waiting", label: "الالتزام بحصص الانتظار", badge: "التزام بالانتظار", weight: 1, score: (t, _, d) => (d.subs.some((r) => r.substitute_teacher_id === t) ? 1 : null) },
   { key: "madrasati", label: "تنفيذ المهام ورفع الشواهد (مدرستي)", badge: "مهام مدرستي منجزة", weight: 2, score: (t, _, d) => avg(d.madrasati.filter((r) => r.teacher_id === t && r.category !== "note").map((r) => (r.status === "done" ? 1 : r.status === "partial" ? 0.5 : r.status === "missed" ? 0 : -1)).filter((x) => x >= 0)) },
   { key: "plc", label: "نقاط مجتمعات التعلم المهنية المنجزة", badge: "مجتمع مهني", weight: 2, score: (t, _, d) => { const p = plcPoints(t, d); return p ? Math.min(1, p / PLC_TARGET) : null; } },
+  { key: "pd_points", label: "نقاط التطوير المهني المستمر (ساعات ٢٥ + المجتمعات المهنية)", badge: "تطوير مهني متميز", weight: 2, score: (t, _, d) => { const p = pdPointsOf(t, d); return p ? Math.min(1, p / PD_POINTS_TARGET) : null; } },
   { key: "evidence", label: "شواهد الأداء الوظيفي ونسبة المدخلات في كل بند", badge: "شواهد أداء مكتملة", weight: 2, score: (t, _, d) => evidencePct(t, d) },
   { key: "accountability", label: "سجل المساءلات (ساعات التأخر وأيام الغياب)", badge: "بلا مساءلات", weight: 3, score: (t, _, d) => { const a = accStats(t, d); return Math.max(0, 1 - a.days * ACC_DAY_PENALTY - (a.minutes / 60) * ACC_HOUR_PENALTY); } },
   { key: "work", label: "متابعة أعمال المعلم والتفاعل", badge: "أعمال متميزة", weight: 2, score: (t, _, d) => avg(d.work.filter((r) => r.teacher_id === t).map((r) => wv(r.value)).filter((x): x is number => x !== null)) },
@@ -27,6 +29,8 @@ export const INDICATORS: Indicator[] = [
 
 /** نقاط المجتمعات: قيادة اجتماع منجز = 2، عضوية = 1. الهدف للحصول على الدرجة الكاملة PLC_TARGET نقاط. */
 export const PLC_TARGET = 4;
+/** نقاط تراكمية للسنة الميلادية: ساعات التطوير + مكافأة ٢٥ ساعة + المجتمعات المنجزة. */
+export function pdPointsOf(t: string, d: Data) { const h = d.pdProgs.filter((p) => p.teacher_id === t).reduce((s, p) => s + Number(p.duration || 0) * (p.duration_unit === "days" ? 5 : 1), 0); return pdPoints(h, d.plcYear.filter((m) => participates(m, t)).length); }
 export function plcPoints(t: string, d: Data) { return d.plc.reduce((s, r) => s + (r.leader_id === t ? 2 : (r.member_ids ?? []).includes(t) ? 1 : 0), 0); }
 /** نسبة الشواهد: لكل بند في نموذج المعلم يكتمل بـ 3 شواهد، والنسبة = متوسط اكتمال البنود. */
 export function evidenceItems(t: string, d: Data) {
@@ -67,7 +71,7 @@ export function range(p: Period, ref = new Date()): { from: string; to: string; 
 export async function loadData(from: string, to: string) {
   const wkFrom = iso(new Date(new Date(from).getTime() - 6 * 864e5));
   const visFrom = iso(new Date(new Date(to).getTime() - 120 * 864e5));
-  const [teachers, absences, lateness, assembly, visits, pd, subs, madrasati, work, recs, settings, plc, evidence, tpl, acc] = await Promise.all([
+  const [teachers, absences, lateness, assembly, visits, pd, subs, madrasati, work, recs, settings, plc, evidence, tpl, acc, pdProgs, plcYear] = await Promise.all([
     supabase.from("teachers").select("id, full_name, user_id").order("full_name"),
     supabase.from("teacher_absences").select("teacher_id, excused").gte("absence_date", from).lte("absence_date", to),
     supabase.from("teacher_lateness").select("teacher_id, excused, minutes").gte("late_date", from).lte("late_date", to),
@@ -83,6 +87,8 @@ export async function loadData(from: string, to: string) {
     supabase.from("perf_evidence").select("user_id, category, item_no").eq("category", "teacher").limit(10000),
     supabase.from("perf_templates").select("items").eq("category", "teacher").maybeSingle(),
     supabase.from("accountability_records").select("person_id, is_staff, kind, days, late_duration").in("kind", ["absence", "lateness"]).gte("record_date", from).lte("record_date", to),
+    supabase.from("pd_programs").select("teacher_id, duration, duration_unit").eq("year", Number(to.slice(0, 4))).limit(10000),
+    supabase.from("plc_meetings").select("leader_id, member_ids, completed_at, meeting_date").eq("status", "done"),
   ]);
   const rawItems = Array.isArray(tpl.data?.items) ? (tpl.data.items as unknown[]) : [];
   const evItems = rawItems.map((it, i) => { const o = it as Record<string, unknown> | null; return String(o && typeof o === "object" ? (o["no"] ?? o["id"] ?? i + 1) : i + 1); });
@@ -90,7 +96,7 @@ export async function loadData(from: string, to: string) {
   return {
     teachers: teachers.data ?? [], absences: absences.data ?? [], lateness: lateness.data ?? [], assembly: assembly.data ?? [],
     visits: visits.data ?? [], pdNames: new Set((pd.data ?? []).map((r) => r.respondent_name.trim())), subs: subs.data ?? [],
-    madrasati: madrasati.data ?? [], work: work.data ?? [], recs: recs.data ?? [], plc: plc.data ?? [], evidence: evidence.data ?? [], evItems, acc: acc.data ?? [],
+    madrasati: madrasati.data ?? [], work: work.data ?? [], recs: recs.data ?? [], plc: plc.data ?? [], evidence: evidence.data ?? [], evItems, acc: acc.data ?? [], pdProgs: pdProgs.data ?? [], plcYear: (plcYear.data ?? []).filter((m) => inYear(m, Number(to.slice(0, 4)))),
     settings: s ? { weights: (s.weights as Record<string, number>) ?? {}, disabled: (s.disabled as string[]) ?? [], threshold: s.threshold, cooldown_days: s.cooldown_days } : DEFAULT_SETTINGS,
   };
 }
