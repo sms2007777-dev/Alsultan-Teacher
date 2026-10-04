@@ -72,12 +72,13 @@ export function accStats(t: string, d: Data) {
 export function evidencePct(t: string, d: Data) { const it = evidenceItems(t, d); if (!it) return null; return it.reduce((s, x) => s + Math.min(1, x.count / 3), 0) / it.length; }
 
 export const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** الفترة من بدايتها وحتى تاريخ اليوم (لا تمتد إلى المستقبل). */
 export function range(p: Period, ref = new Date()): { from: string; to: string; key: string } {
   const d = new Date(ref);
   if (p === "day") return { from: iso(d), to: iso(d), key: `d:${iso(d)}` };
-  if (p === "week") { const s = new Date(d); s.setDate(d.getDate() - d.getDay()); const e = new Date(s); e.setDate(s.getDate() + 6); return { from: iso(s), to: iso(e), key: `w:${iso(s)}` }; }
+  if (p === "week") { const s = new Date(d); s.setDate(d.getDate() - d.getDay()); const e = new Date(s); e.setDate(s.getDate() + 6); return { from: iso(s), to: iso(e > d ? d : e), key: `w:${iso(s)}` }; }
   const s = new Date(d.getFullYear(), d.getMonth(), 1); const e = new Date(d.getFullYear(), d.getMonth() + 1, 0);
-  return { from: iso(s), to: iso(e), key: `m:${iso(s)}` };
+  return { from: iso(s), to: iso(e > d ? d : e), key: `m:${iso(s)}` };
 }
 
 export async function loadData(from: string, to: string) {
