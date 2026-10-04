@@ -3,8 +3,10 @@ import { PD_POINTS_TARGET, inYear, participates, pdPoints } from "@/lib/pd-point
 
 /** محرك التحفيز: كل مؤشر يُعرّف هنا مرة واحدة، وأي مؤشر جديد يضاف إلى INDICATORS. */
 export type Period = "day" | "week" | "month";
-export type Settings = { weights: Record<string, number>; disabled: string[]; threshold: number; cooldown_days: number };
-export const DEFAULT_SETTINGS: Settings = { weights: {}, disabled: [], threshold: 80, cooldown_days: 14 };
+export type Discipline = { excused_day: number; late_block_min: number; late_block_pts: number };
+export const DEFAULT_DISCIPLINE: Discipline = { excused_day: 5, late_block_min: 30, late_block_pts: 5 };
+export type Settings = { weights: Record<string, number>; disabled: string[]; threshold: number; cooldown_days: number; discipline: Discipline };
+export const DEFAULT_SETTINGS: Settings = { weights: {}, disabled: [], threshold: 80, cooldown_days: 14, discipline: DEFAULT_DISCIPLINE };
 
 type Data = Awaited<ReturnType<typeof loadData>>;
 export type Indicator = { key: string; label: string; badge: string; weight: number; score: (tid: string, name: string, d: Data) => number | null };
@@ -16,6 +18,7 @@ export const INDICATORS: Indicator[] = [
   { key: "attendance", label: "الانضباط وعدم الغياب", badge: "انضباط تام", weight: 3, score: (t, _, d) => (d.absences.filter((r) => r.teacher_id === t && !r.excused).length ? 0 : 1) },
   { key: "lateness", label: "عدم التأخر", badge: "بلا تأخر", weight: 2, score: (t, _, d) => { const m = d.lateness.filter((r) => r.teacher_id === t && !r.excused).reduce((s, r) => s + (r.minutes || 0), 0); return m === 0 ? 1 : m <= 15 ? 0.5 : 0; } },
   { key: "assembly", label: "حضور الطابور وفاعليته", badge: "طابور فاعل", weight: 1, score: (t, _, d) => (d.assembly.some((r) => r.teacher_id === t && (r.absent || r.inactive)) ? 0 : 1) },
+  { key: "discipline", label: "مؤشر الانضباط (الغياب ١٠٠ + التأخر ١٠٠)", badge: "انضباط متميز", weight: 3, score: (t, _, d) => disciplineScore(t, d).total / 200 },
   { key: "visits", label: "نتائج الزيارات الصفية", badge: "زيارة متميزة", weight: 3, score: (t, _, d) => { const v = d.visits.filter((r) => r.teacher_id === t && Number(r.max_total) > 0); return avg(v.map((r) => Number(r.total) / Number(r.max_total))); } },
   { key: "growth", label: "التفاعل مع النمو المهني", badge: "نمو مهني", weight: 1, score: (_, n, d) => (d.pdNames.size ? (d.pdNames.has(n.trim()) ? 1 : 0) : null) },
   { key: "waiting", label: "الالتزام بحصص الانتظار", badge: "التزام بالانتظار", weight: 1, score: (t, _, d) => (d.subs.some((r) => r.substitute_teacher_id === t) ? 1 : null) },
@@ -31,6 +34,15 @@ export const INDICATORS: Indicator[] = [
 export const PLC_TARGET = 4;
 /** نقاط تراكمية للسنة الميلادية: ساعات التطوير + مكافأة ٢٥ ساعة + المجتمعات المنجزة. */
 export function pdPointsOf(t: string, d: Data) { const h = d.pdProgs.filter((p) => p.teacher_id === t).reduce((s, p) => s + Number(p.duration || 0) * (p.duration_unit === "days" ? 5 : 1), 0); return pdPoints(h, d.plcYear.filter((m) => participates(m, t)).length); }
+/** الانضباط: الغياب من ١٠٠ (بعذر يخصم لكل يوم، بدون عذر = ٠)، والتأخر من ١٠٠ (خصم لكل كتلة دقائق). المحذوف لا يُحتسب، والتأخر المعذور لا يُحتسب. */
+export function disciplineScore(t: string, d: Data) {
+  const p = d.settings.discipline;
+  const abs = d.absences.filter((r) => r.teacher_id === t);
+  const absence = abs.some((r) => !r.excused) ? 0 : Math.max(0, 100 - abs.length * p.excused_day);
+  const minutes = d.lateness.filter((r) => r.teacher_id === t && !r.excused).reduce((s, r) => s + (r.minutes || 0), 0);
+  const late = Math.max(0, 100 - Math.floor(minutes / Math.max(1, p.late_block_min)) * p.late_block_pts);
+  return { absence, late, total: absence + late, pct: Math.round(((absence + late) / 200) * 100), absDays: abs.length, unexcused: abs.filter((r) => !r.excused).length, minutes };
+}
 export function plcPoints(t: string, d: Data) { return d.plc.reduce((s, r) => s + (r.leader_id === t ? 2 : (r.member_ids ?? []).includes(t) ? 1 : 0), 0); }
 /** نسبة الشواهد: لكل بند في نموذج المعلم يكتمل بـ 3 شواهد، والنسبة = متوسط اكتمال البنود. */
 export function evidenceItems(t: string, d: Data) {
@@ -97,11 +109,11 @@ export async function loadData(from: string, to: string) {
     teachers: teachers.data ?? [], absences: absences.data ?? [], lateness: lateness.data ?? [], assembly: assembly.data ?? [],
     visits: visits.data ?? [], pdNames: new Set((pd.data ?? []).map((r) => r.respondent_name.trim())), subs: subs.data ?? [],
     madrasati: madrasati.data ?? [], work: work.data ?? [], recs: recs.data ?? [], plc: plc.data ?? [], evidence: evidence.data ?? [], evItems, acc: acc.data ?? [], pdProgs: pdProgs.data ?? [], plcYear: (plcYear.data ?? []).filter((m) => inYear(m, Number(to.slice(0, 4)))),
-    settings: s ? { weights: (s.weights as Record<string, number>) ?? {}, disabled: (s.disabled as string[]) ?? [], threshold: s.threshold, cooldown_days: s.cooldown_days } : DEFAULT_SETTINGS,
+    settings: s ? { weights: (s.weights as Record<string, number>) ?? {}, disabled: (s.disabled as string[]) ?? [], threshold: s.threshold, cooldown_days: s.cooldown_days, discipline: { ...DEFAULT_DISCIPLINE, ...((s.discipline as Partial<Discipline>) ?? {}) } } : DEFAULT_SETTINGS,
   };
 }
 
-export type Result = { id: string; name: string; pct: number; plc: number; evidence: number | null; accDays: number; accMinutes: number; met: Indicator[]; reason: string; eligible: boolean; last: { rec_date: string; kind: string } | undefined; recent: boolean };
+export type Result = { id: string; name: string; pct: number; plc: number; evidence: number | null; accDays: number; accMinutes: number; disc: ReturnType<typeof disciplineScore>; met: Indicator[]; reason: string; eligible: boolean; last: { rec_date: string; kind: string } | undefined; recent: boolean };
 
 export function evaluate(d: Data): Result[] {
   const st = d.settings; const today = Date.now();
@@ -118,7 +130,7 @@ export function evaluate(d: Data): Result[] {
     const recent = !!last && (today - new Date(last.rec_date).getTime()) / 864e5 < st.cooldown_days;
     const reason = met.length ? `حقق ${met.length} مؤشرات تميز: ${met.map((m) => m.badge).join("، ")} — بنسبة ${pct}٪` : "";
     const ev = evidencePct(t.id, d); const ac = accStats(t.id, d);
-    return { id: t.id, name: t.full_name, pct, plc: plcPoints(t.id, d), evidence: ev === null ? null : Math.round(ev * 100), accDays: ac.days, accMinutes: ac.minutes, met, reason, eligible: n >= 3 && pct >= st.threshold && met.length >= 3, last, recent };
+    return { id: t.id, name: t.full_name, pct, plc: plcPoints(t.id, d), evidence: ev === null ? null : Math.round(ev * 100), accDays: ac.days, accMinutes: ac.minutes, disc: disciplineScore(t.id, d), met, reason, eligible: n >= 3 && pct >= st.threshold && met.length >= 3, last, recent };
   }).sort((a, b) => b.pct - a.pct);
 }
 

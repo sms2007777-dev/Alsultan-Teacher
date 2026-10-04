@@ -1396,6 +1396,7 @@ export type Database = {
         Row: {
           cooldown_days: number
           disabled: Json
+          discipline: Json
           id: number
           threshold: number
           updated_at: string
@@ -1404,6 +1405,7 @@ export type Database = {
         Insert: {
           cooldown_days?: number
           disabled?: Json
+          discipline?: Json
           id?: number
           threshold?: number
           updated_at?: string
@@ -1412,6 +1414,7 @@ export type Database = {
         Update: {
           cooldown_days?: number
           disabled?: Json
+          discipline?: Json
           id?: number
           threshold?: number
           updated_at?: string
