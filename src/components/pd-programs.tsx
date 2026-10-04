@@ -123,7 +123,19 @@ export function PdPrograms() {
     setAnalyzing(false);
   }
 
-  useEffect(() => { supabase.from("teachers").select("id, full_name").order("full_name").then(({ data }) => setTeachers(data ?? [])); loadAll(); }, []);
+  useEffect(() => {
+    Promise.all([
+      supabase.from("teachers").select("id, full_name, national_id"),
+      supabase.from("staff").select("id, full_name, national_id, position"),
+    ]).then(([t, s]) => {
+      const ts = t.data ?? [];
+      const ids = new Set(ts.map((x) => x.national_id));
+      const names = new Set(ts.map((x) => x.full_name.trim()));
+      const st = (s.data ?? []).filter((x) => !ids.has(x.national_id) && !names.has(x.full_name.trim())).map((x) => ({ id: x.id, full_name: `${x.full_name} (${x.position || "إداري"})` }));
+      setTeachers([...ts.map((x) => ({ id: x.id, full_name: x.full_name })), ...st].sort((a, b) => a.full_name.localeCompare(b.full_name, "ar")) as Teacher[]);
+    });
+    loadAll();
+  }, []);
   async function loadAll() {
     const { data } = await supabase.from("pd_programs").select("teacher_id, duration, duration_unit, year").eq("year", thisYear).limit(10000);
     setAll(data ?? []);

@@ -962,15 +962,7 @@ export type Database = {
           teacher_id?: string
           updated_at?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "pd_program_analyses_teacher_id_fkey"
-            columns: ["teacher_id"]
-            isOneToOne: true
-            referencedRelation: "teachers"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       pd_programs: {
         Row: {
@@ -1021,15 +1013,7 @@ export type Database = {
           updated_at?: string
           year?: number
         }
-        Relationships: [
-          {
-            foreignKeyName: "pd_programs_teacher_id_fkey"
-            columns: ["teacher_id"]
-            isOneToOne: false
-            referencedRelation: "teachers"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       pd_responses: {
         Row: {
