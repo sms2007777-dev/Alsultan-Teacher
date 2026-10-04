@@ -55,6 +55,54 @@ function gregorianFromHijri(hy: number, hm: number, hd: number): string {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
+/** حقل تاريخ بنمطين: ميلادي (منتقي النظام) أو هجري (يوم/شهر/عام بأم القرى) — التحويل تلقائي بينهما. */
+function DualDateField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const [mode, setMode] = useState<"g" | "h">("g");
+  const [hy, setHy] = useState<number>(0);
+  const [hm, setHm] = useState<number>(0);
+  const [hd, setHd] = useState<number>(0);
+  const enterH = () => {
+    const p = hijriParts(value || new Date().toISOString().slice(0, 10));
+    setHy(p.hy); setHm(p.hm); setHd(p.hd);
+    setMode("h");
+  };
+  const applyH = (y: number, m: number, d: number) => { setHy(y); setHm(m); setHd(d); onChange(gregorianFromHijri(y, m, d)); };
+  const years = Array.from({ length: hijriParts(`${thisYear + 1}-12-31`).hy - hijriParts(`${thisYear - 15}-01-01`).hy + 1 }, (_, i) => hijriParts(`${thisYear + 1}-12-31`).hy - i);
+  const btn = (m: "g" | "h") => `rounded-full px-2.5 py-1 text-[11px] ${mode === m ? "bg-primary text-primary-foreground" : "border border-border bg-card text-muted-foreground"}`;
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs text-muted-foreground">{label} (اختياري)</span>
+        <div className="flex gap-1">
+          <button type="button" onClick={() => setMode("g")} className={btn("g")}>ميلادي</button>
+          <button type="button" onClick={enterH} className={btn("h")}>هجري</button>
+        </div>
+      </div>
+      {mode === "g" ? (
+        <>
+          <input type="date" value={value} onChange={(e) => onChange(e.target.value)} className={`${inp} mt-1`} />
+          {value && <p className="mt-1 text-[11px] text-gold">هجريًا: {hijriLong(value)}</p>}
+        </>
+      ) : (
+        <>
+          <div className="mt-1 grid grid-cols-3 gap-2">
+            <select value={hd} onChange={(e) => applyH(hy, hm, Number(e.target.value))} className={inp} aria-label="اليوم الهجري">
+              {Array.from({ length: 30 }, (_, i) => i + 1).map((d) => <option key={d} value={d}>{ar(d)}</option>)}
+            </select>
+            <select value={hm} onChange={(e) => applyH(hy, Number(e.target.value), hd)} className={inp} aria-label="الشهر الهجري">
+              {HIJRI_MONTHS.map((m, i) => <option key={i + 1} value={i + 1}>{m}</option>)}
+            </select>
+            <select value={hy} onChange={(e) => applyH(Number(e.target.value), hm, hd)} className={inp} aria-label="السنة الهجرية">
+              {years.map((y) => <option key={y} value={y}>{yr(y)} هـ</option>)}
+            </select>
+          </div>
+          {value && <p className="mt-1 text-[11px] text-gold">ميلاديًا: {fmt(value)}</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
 export function PdPrograms() {
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [tid, setTid] = useState("");
