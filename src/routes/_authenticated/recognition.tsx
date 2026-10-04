@@ -45,6 +45,7 @@ function RecognitionPage() {
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState<Partial<Rec> & { teacher_id: string } | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [sortBy, setSortBy] = useState<"pct" | "disc">("pct");
   const [q, setQ] = useState(""); const [fT, setFT] = useState(""); const [fK, setFK] = useState(""); const [fFrom, setFFrom] = useState(""); const [fTo, setFTo] = useState("");
   const [printing, setPrinting] = useState(false);
   const [boardPrint, setBoardPrint] = useState(false);
@@ -59,11 +60,18 @@ function RecognitionPage() {
     setRecs(data ?? []); setLoading(false);
   }
   useEffect(() => { refresh(); }, [period, cFrom, cTo]);
+  useEffect(() => {
+    let tm: ReturnType<typeof setTimeout> | undefined; const kick = () => { clearTimeout(tm); tm = setTimeout(() => void refresh(), 600); };
+    const ch = supabase.channel("rec-discipline");
+    for (const table of ["teacher_absences", "teacher_lateness"]) ch.on("postgres_changes", { event: "*", schema: "public", table }, kick);
+    ch.subscribe(); window.addEventListener("focus", kick);
+    return () => { void supabase.removeChannel(ch); window.removeEventListener("focus", kick); clearTimeout(tm); };
+  }, [period, cFrom, cTo]);
   useEffect(() => { if (new URLSearchParams(location.search).get("autoprint") === "recognition") { setTab("log"); setTimeout(() => { setPrinting(true); setTimeout(() => printPage(), 600); }, 1200); } }, []);
 
   const name = (id: string) => teachers.find((t) => t.id === id)?.full_name ?? "—";
   const due = results.filter((r) => r.eligible);
-  const shown = showAll ? results : due;
+  const shown = (showAll ? results : due).slice().sort((a, b) => sortBy === "disc" ? b.disc.total - a.disc.total || b.pct - a.pct : b.pct - a.pct);
 
   function openRecognize(r: Result) {
     if (r.recent && r.last && !window.confirm(`تم تكريم ${r.name} قبل ${daysAgo(r.last.rec_date)} يومًا (${r.last.kind}). هل تريد تكريمه مرة أخرى؟`)) return;
@@ -98,8 +106,8 @@ function RecognitionPage() {
       <style>{`@media print{@page{size:A4 landscape;margin:10mm}.no-print{display:none!important}} .rc-print table{width:100%;border-collapse:collapse;font-size:11px}.rc-print th,.rc-print td{border:1px solid #333;padding:5px;text-align:center}.rc-print th{background:#e8eef8}`}</style>
       <div className="no-print mb-4 flex gap-2"><button onClick={() => setBoardPrint(false)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={() => printPage()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button></div>
       <PrintHeader title="تقرير الأداء والتقدير العام للمعلمين" sub={`الفترة: ${period === "day" ? "يومي" : period === "week" ? "أسبوعي" : "شهري"}`} />
-      <table className="mt-3"><thead><tr><th>م</th><th>اسم المعلم</th><th>التقدير العام</th><th>أيام الغياب (مساءلات)</th><th>ساعات التأخر / الهدر</th><th>نقاط المجتمعات</th><th>اكتمال الشواهد</th><th>مؤشرات التميز</th></tr></thead>
-        <tbody>{results.map((r, i) => <tr key={r.id}><td>{i + 1}</td><td style={{ textAlign: "right" }}>{r.name}</td><td>{r.pct}٪</td><td>{r.accDays.toLocaleString("ar-SA", { useGrouping: false })}</td><td>{fmtMin(r.accMinutes)}</td><td>{r.plc.toLocaleString("ar-SA", { useGrouping: false })}</td><td>{r.evidence === null ? "—" : `${r.evidence}٪`}</td><td>{r.met.map((m) => m.badge).join("، ")}</td></tr>)}</tbody></table>
+      <table className="mt-3"><thead><tr><th>م</th><th>اسم المعلم</th><th>التقدير العام</th><th>الانضباط /٢٠٠</th><th>أيام الغياب (مساءلات)</th><th>ساعات التأخر / الهدر</th><th>نقاط المجتمعات</th><th>اكتمال الشواهد</th><th>مؤشرات التميز</th></tr></thead>
+        <tbody>{results.map((r, i) => <tr key={r.id}><td>{i + 1}</td><td style={{ textAlign: "right" }}>{r.name}</td><td>{r.pct}٪</td><td>{r.disc.total} ({r.disc.pct}٪)</td><td>{r.accDays.toLocaleString("ar-SA", { useGrouping: false })}</td><td>{fmtMin(r.accMinutes)}</td><td>{r.plc.toLocaleString("ar-SA", { useGrouping: false })}</td><td>{r.evidence === null ? "—" : `${r.evidence}٪`}</td><td>{r.met.map((m) => m.badge).join("، ")}</td></tr>)}</tbody></table>
       <div className="mt-10 flex justify-end text-sm"><div className="text-center">مدير المدرسة<br /><br />الاسم: ........................ التوقيع: ................</div></div>
     </div>
   );
@@ -136,7 +144,8 @@ function RecognitionPage() {
             <label className="flex items-center gap-1 text-sm">من <input type="date" value={cFrom} onChange={(e) => setCFrom(e.target.value)} className="rounded-lg border border-border bg-background px-2 py-1" /></label>
             <label className="flex items-center gap-1 text-sm">إلى <input type="date" value={cTo} onChange={(e) => setCTo(e.target.value)} className="rounded-lg border border-border bg-background px-2 py-1" /></label>
             <button onClick={() => { setBoardPrint(true); setTimeout(() => printPage(), 400); }} className="rounded-full border border-border px-4 py-1.5 text-sm hover:bg-muted">طباعة تقرير الأداء</button>
-            <label className="ms-auto flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> عرض جميع المعلمين</label>
+            <select value={sortBy} onChange={(e) => setSortBy(e.target.value as "pct" | "disc")} className="ms-auto rounded-lg border border-border bg-background px-2 py-1 text-sm"><option value="pct">ترتيب: التقدير العام</option><option value="disc">ترتيب: الانضباط (الأعلى أولًا)</option></select>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> عرض جميع المعلمين</label>
           </div>
           <div className="mb-5 grid grid-cols-3 gap-3">
             {[["المستحقون", due.length], ["كُرّموا مؤخرًا", due.filter((d) => d.recent).length], ["حد الاستحقاق", `${settings.threshold}٪`]].map(([l, v]) => <div key={l} className="rounded-xl border border-border bg-card p-3 text-center"><div className="text-xs text-muted-foreground">{l}</div><div className="mt-1 font-display text-2xl text-primary">{v}</div></div>)}
@@ -161,6 +170,7 @@ function RecognitionPage() {
                   <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
                     <div className="rounded-lg border border-border bg-muted/40 px-2 py-1.5"><div className="text-muted-foreground">نقاط المجتمعات المنجزة</div><div className="font-display text-base font-bold text-primary">{r.plc.toLocaleString("ar-SA", { useGrouping: false })}</div></div>
                     <div className="rounded-lg border border-border bg-muted/40 px-2 py-1.5"><div className="text-muted-foreground">اكتمال شواهد الأداء</div><div className="font-display text-base font-bold text-primary">{r.evidence === null ? "—" : `${r.evidence.toLocaleString("ar-SA", { useGrouping: false })}٪`}</div><div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${r.evidence ?? 0}%` }} /></div></div>
+                    <div className="col-span-2 rounded-lg border border-border bg-muted/40 px-2 py-1.5"><div className="flex justify-between text-muted-foreground"><span>مؤشر الانضباط</span><span>{r.disc.pct.toLocaleString("ar-SA", { useGrouping: false })}٪</span></div><div className={`font-display text-base font-bold ${r.disc.pct >= 85 ? "text-primary" : "text-destructive"}`}>{r.disc.total.toLocaleString("ar-SA", { useGrouping: false })} / ٢٠٠</div><div className="text-muted-foreground">الغياب {r.disc.absence.toLocaleString("ar-SA", { useGrouping: false })} · التأخر {r.disc.late.toLocaleString("ar-SA", { useGrouping: false })}</div><div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${r.disc.pct}%` }} /></div></div>
                     <div className="col-span-2 rounded-lg border border-border bg-muted/40 px-2 py-1.5"><div className="text-muted-foreground">المساءلات في الفترة</div><div className={`font-display text-sm font-bold ${r.accDays || r.accMinutes ? "text-destructive" : "text-primary"}`}>{r.accDays || r.accMinutes ? `غياب ${r.accDays.toLocaleString("ar-SA", { useGrouping: false })} يوم · تأخر ${fmtMin(r.accMinutes)}` : "لا توجد مساءلات"}</div></div>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-1.5">{r.met.map((m) => <span key={m.key} className="rounded-full border border-primary/20 bg-primary/5 px-2 py-0.5 text-[11px] text-primary">{m.badge}</span>)}</div>
@@ -208,6 +218,13 @@ function RecognitionPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="rounded-xl border border-border bg-card p-4 text-sm">حد الاستحقاق (٪)<input type="number" min={50} max={100} value={settings.threshold} onChange={(e) => setSettings({ ...settings, threshold: Number(e.target.value) })} className={`${inp} mt-2`} /></label>
               <label className="rounded-xl border border-border bg-card p-4 text-sm">مدة منع التكرار (أيام)<input type="number" min={0} max={180} value={settings.cooldown_days} onChange={(e) => setSettings({ ...settings, cooldown_days: Number(e.target.value) })} className={`${inp} mt-2`} /></label>
+            </div>
+            <div className="rounded-2xl border border-border bg-card p-4">
+              <div className="mb-2 text-sm font-bold">قيم خصم مؤشر الانضباط</div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {([["excused_day", "خصم كل يوم غياب بعذر (نقطة)"], ["late_block_min", "كل كم دقيقة تأخر"], ["late_block_pts", "نقاط الخصم لكل كتلة تأخر"]] as const).map(([k, l]) => <label key={k} className="text-xs text-muted-foreground">{l}<input type="number" min={k === "late_block_min" ? 1 : 0} value={settings.discipline[k]} onChange={(e) => setSettings({ ...settings, discipline: { ...settings.discipline, [k]: Number(e.target.value) } })} className={`${inp} mt-1`} /></label>)}
+              </div>
+              <p className="mt-2 text-[11px] text-muted-foreground">الغياب بدون عذر يجعل نقاط الغياب صفرًا. الدرجة = الغياب (١٠٠) + التأخر (١٠٠) من ٢٠٠، ولا تقل عن صفر.</p>
             </div>
             <div className="divide-y divide-border rounded-2xl border border-border bg-card">
               {INDICATORS.map((i) => { const off = settings.disabled.includes(i.key); return (
