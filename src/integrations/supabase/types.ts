@@ -1463,6 +1463,74 @@ export type Database = {
           },
         ]
       }
+      result_analyses: {
+        Row: {
+          ai: Json | null
+          baseline_id: string | null
+          created_at: string
+          created_by: string
+          exam_date: string | null
+          exam_type: string
+          grade: string
+          id: string
+          max_score: number
+          plan_title: string
+          section: string
+          students: Json
+          subject: string
+          target_pct: number
+          thresholds: Json
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          ai?: Json | null
+          baseline_id?: string | null
+          created_at?: string
+          created_by?: string
+          exam_date?: string | null
+          exam_type?: string
+          grade?: string
+          id?: string
+          max_score?: number
+          plan_title?: string
+          section?: string
+          students?: Json
+          subject?: string
+          target_pct?: number
+          thresholds?: Json
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          ai?: Json | null
+          baseline_id?: string | null
+          created_at?: string
+          created_by?: string
+          exam_date?: string | null
+          exam_type?: string
+          grade?: string
+          id?: string
+          max_score?: number
+          plan_title?: string
+          section?: string
+          students?: Json
+          subject?: string
+          target_pct?: number
+          thresholds?: Json
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "result_analyses_baseline_id_fkey"
+            columns: ["baseline_id"]
+            isOneToOne: false
+            referencedRelation: "result_analyses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       school_calendar: {
         Row: {
           first_week_start: string
