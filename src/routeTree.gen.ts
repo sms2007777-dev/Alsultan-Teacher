@@ -22,6 +22,7 @@ import { Route as AuthenticatedDisciplineRouteImport } from './routes/_authentic
 import { Route as AuthenticatedGrowthRouteImport } from './routes/_authenticated/growth'
 import { Route as AuthenticatedMadrasatiRouteImport } from './routes/_authenticated/madrasati'
 import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenticated/performance'
+import { Route as AuthenticatedPlansRouteImport } from './routes/_authenticated/plans'
 import { Route as AuthenticatedRecognitionRouteImport } from './routes/_authenticated/recognition'
 import { Route as AuthenticatedScheduleRouteImport } from './routes/_authenticated/schedule'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
@@ -111,6 +112,11 @@ const AuthenticatedPerformanceRoute =
     path: '/performance',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedPlansRoute = AuthenticatedPlansRouteImport.update({
+  id: '/plans',
+  path: '/plans',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedRecognitionRoute =
   AuthenticatedRecognitionRouteImport.update({
     id: '/recognition',
@@ -244,6 +250,7 @@ export interface FileRoutesByFullPath {
   '/growth': typeof AuthenticatedGrowthRoute
   '/madrasati': typeof AuthenticatedMadrasatiRoute
   '/performance': typeof AuthenticatedPerformanceRoute
+  '/plans': typeof AuthenticatedPlansRoute
   '/recognition': typeof AuthenticatedRecognitionRoute
   '/schedule': typeof AuthenticatedScheduleRoute
   '/settings': typeof AuthenticatedSettingsRoute
@@ -279,6 +286,7 @@ export interface FileRoutesByTo {
   '/growth': typeof AuthenticatedGrowthRoute
   '/madrasati': typeof AuthenticatedMadrasatiRoute
   '/performance': typeof AuthenticatedPerformanceRoute
+  '/plans': typeof AuthenticatedPlansRoute
   '/recognition': typeof AuthenticatedRecognitionRoute
   '/schedule': typeof AuthenticatedScheduleRoute
   '/settings': typeof AuthenticatedSettingsRoute
@@ -316,6 +324,7 @@ export interface FileRoutesById {
   '/_authenticated/growth': typeof AuthenticatedGrowthRoute
   '/_authenticated/madrasati': typeof AuthenticatedMadrasatiRoute
   '/_authenticated/performance': typeof AuthenticatedPerformanceRoute
+  '/_authenticated/plans': typeof AuthenticatedPlansRoute
   '/_authenticated/recognition': typeof AuthenticatedRecognitionRoute
   '/_authenticated/schedule': typeof AuthenticatedScheduleRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
@@ -353,6 +362,7 @@ export interface FileRouteTypes {
     | '/growth'
     | '/madrasati'
     | '/performance'
+    | '/plans'
     | '/recognition'
     | '/schedule'
     | '/settings'
@@ -388,6 +398,7 @@ export interface FileRouteTypes {
     | '/growth'
     | '/madrasati'
     | '/performance'
+    | '/plans'
     | '/recognition'
     | '/schedule'
     | '/settings'
@@ -424,6 +435,7 @@ export interface FileRouteTypes {
     | '/_authenticated/growth'
     | '/_authenticated/madrasati'
     | '/_authenticated/performance'
+    | '/_authenticated/plans'
     | '/_authenticated/recognition'
     | '/_authenticated/schedule'
     | '/_authenticated/settings'
@@ -549,6 +561,13 @@ declare module '@tanstack/react-router' {
       path: '/performance'
       fullPath: '/performance'
       preLoaderRoute: typeof AuthenticatedPerformanceRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/plans': {
+      id: '/_authenticated/plans'
+      path: '/plans'
+      fullPath: '/plans'
+      preLoaderRoute: typeof AuthenticatedPlansRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/recognition': {
@@ -709,6 +728,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedGrowthRoute: typeof AuthenticatedGrowthRoute
   AuthenticatedMadrasatiRoute: typeof AuthenticatedMadrasatiRoute
   AuthenticatedPerformanceRoute: typeof AuthenticatedPerformanceRoute
+  AuthenticatedPlansRoute: typeof AuthenticatedPlansRoute
   AuthenticatedRecognitionRoute: typeof AuthenticatedRecognitionRoute
   AuthenticatedScheduleRoute: typeof AuthenticatedScheduleRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
@@ -738,6 +758,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedGrowthRoute: AuthenticatedGrowthRoute,
   AuthenticatedMadrasatiRoute: AuthenticatedMadrasatiRoute,
   AuthenticatedPerformanceRoute: AuthenticatedPerformanceRoute,
+  AuthenticatedPlansRoute: AuthenticatedPlansRoute,
   AuthenticatedRecognitionRoute: AuthenticatedRecognitionRoute,
   AuthenticatedScheduleRoute: AuthenticatedScheduleRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
