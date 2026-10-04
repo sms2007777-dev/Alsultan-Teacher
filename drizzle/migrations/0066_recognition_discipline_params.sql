@@ -1,0 +1,1 @@
+ALTER TABLE public.recognition_settings ADD COLUMN IF NOT EXISTS discipline jsonb NOT NULL DEFAULT '{"excused_day":5,"late_block_min":30,"late_block_pts":5}'::jsonb;
