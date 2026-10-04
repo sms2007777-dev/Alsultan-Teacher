@@ -2166,6 +2166,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_access_plan_file: { Args: { _name: string }; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -2175,6 +2176,7 @@ export type Database = {
       }
       my_committee_codes: { Args: never; Returns: string[] }
       my_person_names: { Args: never; Returns: string[] }
+      my_plan_categories: { Args: never; Returns: string[] }
       my_staff_id: { Args: never; Returns: string }
       my_teacher_id: { Args: never; Returns: string }
       my_visit_plan_ids: { Args: never; Returns: string[] }

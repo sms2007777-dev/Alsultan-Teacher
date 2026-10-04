@@ -6,7 +6,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { IconPlans } from "@/components/sultan-icons";
 
 export const Route = createFileRoute("/_authenticated/plans")({
-  beforeLoad: ({ context }) => { if (!context.isAdmin) throw redirect({ to: "/dashboard" }); },
+  beforeLoad: async ({ context }) => {
+    if (context.isAdmin) return { myCats: null as string[] | null };
+    const { data } = await supabase.rpc("my_plan_categories");
+    const myCats = (data as string[] | null) ?? [];
+    if (!myCats.length) throw redirect({ to: "/dashboard" });
+    return { myCats };
+  },
   head: () => ({
     meta: [
       { title: "الخطط والمتابعة | منصة السلطان الذكية" },
@@ -44,6 +50,7 @@ const ad = (n: number) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"
 const pct = (items: Item[]) => items.length ? Math.round(items.reduce((a, i) => a + (i.status === "done" ? 100 : i.status === "progress" ? 50 : 0), 0) / items.length) : 0;
 
 function PlansPage() {
+  const { myCats } = Route.useRouteContext();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [loading, setLoading] = useState(true);
   const [cat, setCat] = useState<string | null>(null);
@@ -73,6 +80,9 @@ function PlansPage() {
 
   const current = plans.find((p) => p.id === openId);
   const catInfo = CATS.find((c) => c.code === cat);
+  // غير المشرف يرى خطة وظيفته فقط
+  const visibleCats = myCats ? CATS.filter((c) => myCats.includes(c.code)) : CATS;
+  const mine = !!myCats;
 
   if (current) return <PlanEditor key={current.id} plan={current} multi={!!catInfo?.multi}
     onBack={() => { setOpenId(null); if (!catInfo?.multi) setCat(null); }}
@@ -88,14 +98,14 @@ function PlansPage() {
         <div className="section-nav-glyph h-11 w-11"><IconPlans className="h-6 w-6" /></div>
         <div>
           <h1 className="text-2xl font-extrabold">{catInfo ? catInfo.name : "الخطط والمتابعة"}</h1>
-          <p className="text-xs text-muted-foreground">{catInfo?.hint ?? "خطط المدرسة ومتابعة إنجاز بنودها"}</p>
+          <p className="text-xs text-muted-foreground">{catInfo?.hint ?? (mine ? "خطتك حسب وظيفتك في المدرسة" : "خطط المدرسة ومتابعة إنجاز بنودها")}</p>
         </div>
       </div>
 
       {loading ? <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
         : !cat ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {CATS.map((c) => {
+            {visibleCats.map((c) => {
               const list = plans.filter((p) => p.category === c.code);
               const items = list.flatMap((p) => p.items);
               return (
