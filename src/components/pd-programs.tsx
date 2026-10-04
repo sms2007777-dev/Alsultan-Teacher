@@ -301,9 +301,9 @@ export function PdPrograms() {
             </label>
             {draft.providerSel === "other" && <input value={draft.providerOther} onChange={(e) => setDraft({ ...draft, providerOther: e.target.value })} placeholder="اكتب اسم الجهة المنفذة" className={inp} />}
 
-            <div className="grid grid-cols-2 gap-2">
-              <label className="text-xs text-muted-foreground">من (اختياري)<input type="date" value={draft.date_from} onChange={(e) => setDraft({ ...draft, date_from: e.target.value })} className={`${inp} mt-1`} /></label>
-              <label className="text-xs text-muted-foreground">إلى (اختياري)<input type="date" value={draft.date_to} onChange={(e) => setDraft({ ...draft, date_to: e.target.value })} className={`${inp} mt-1`} /></label>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <DualDateField label="من" value={draft.date_from} onChange={(v) => setDraft({ ...draft, date_from: v })} />
+              <DualDateField label="إلى" value={draft.date_to} onChange={(v) => setDraft({ ...draft, date_to: v })} />
             </div>
             {!draft.date_from && (() => {
               const cur = Number(draft.year) || thisYear;
