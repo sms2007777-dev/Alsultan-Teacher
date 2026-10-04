@@ -64,7 +64,7 @@ function stats(a: Analysis) {
 async function readFile(file: File, extract: (p: { data: { images: string[]; text: string } }) => Promise<{ max: number | null; students: Student[] }>) {
   if (/\.(xlsx|xls|csv)$/i.test(file.name)) {
     const wb = XLSX.read(await file.arrayBuffer());
-    const rows = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[wb.SheetNames[0]], { header: 1, blankrows: false });
+    const rows = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[wb.SheetNames[0] ?? ""]!, { header: 1, blankrows: false });
     const width = Math.max(0, ...rows.map((r) => r.length));
     let nameCol = -1, scoreCol = -1, best = 0, bestN = 0;
     for (let c = 0; c < width; c++) {
@@ -141,7 +141,7 @@ function ResultsPage() {
   };
 
   const runAI = async () => {
-    if (!cur || !st || !st.n) return toast.error("أدخل الدرجات أولًا");
+    if (!cur || !st || !st.n) { toast.error("أدخل الدرجات أولًا"); return; }
     const c = criteria(cur.thresholds);
     const lines = [
       `المادة: ${cur.subject || "—"}، الصف: ${cur.grade} ${cur.section}، نوع الاختبار: ${cur.exam_type || "—"}، الدرجة الكلية: ${cur.max_score}، النسبة المستهدفة: ${cur.target_pct}%`,
@@ -157,13 +157,13 @@ function ResultsPage() {
 
   const save = async () => {
     if (!cur) return;
-    if (!cur.title.trim()) return toast.error("اكتب عنوان التحليل");
+    if (!cur.title.trim()) { toast.error("اكتب عنوان التحليل"); return; }
     setBusy("save");
     const { id, created_at, ...row } = cur as any;
     const q = id ? supabase.from("result_analyses").update(row as never).eq("id", id).select().single() : supabase.from("result_analyses").insert(row as never).select().single();
     const { data, error } = await q;
     setBusy("");
-    if (error) return toast.error("تعذّر الحفظ");
+    if (error) { toast.error("تعذّر الحفظ"); return; }
     toast.success("تم الحفظ");
     set({ id: (data as any).id });
     void load();
