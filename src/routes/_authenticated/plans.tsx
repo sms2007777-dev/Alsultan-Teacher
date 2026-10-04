@@ -37,7 +37,7 @@ const CATS: { code: string; name: string; multi?: boolean; hint?: string }[] = [
 ];
 const ST: Record<Status, { label: string; dot: string; on: string }> = {
   done: { label: "منجز", dot: "bg-success", on: "border-success bg-success/15 text-success" },
-  progress: { label: "جاري المتابعة", dot: "bg-warning", on: "border-warning bg-warning/15 text-warning-foreground" },
+  progress: { label: "جاري المتابعة", dot: "bg-gold", on: "border-gold bg-gold/15 text-gold" },
   not: { label: "غير منجز", dot: "bg-destructive", on: "border-destructive bg-destructive/15 text-destructive" },
 };
 const ad = (n: number) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩".charAt(Number(d)));
