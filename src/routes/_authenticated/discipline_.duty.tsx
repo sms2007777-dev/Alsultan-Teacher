@@ -1,3 +1,4 @@
+import { mergeDual } from "@/lib/people";
 import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { createPortal } from "react-dom";
@@ -98,10 +99,10 @@ function DutyPage() {
         supabase.from("duty_swaps").select("*").order("created_at", { ascending: false }),
         supabase.from("profiles").select("display_name").eq("user_id", user.id).maybeSingle(),
       ]);
-      setPeople([
+      setPeople(mergeDual([
         ...(t.data ?? []).map((x: any) => ({ id: x.id, full_name: x.full_name, staff: false, role: "معلم" })),
         ...(s.data ?? []).map((x: any) => ({ id: x.id, full_name: x.full_name, staff: true, role: x.position || "إداري" })),
-      ].sort((a, b) => coll.compare(a.full_name, b.full_name)));
+      ]).sort((a, b) => coll.compare(a.full_name, b.full_name)));
       setRoster(Object.fromEntries((r.data ?? []).map((x: any) => [x.duty_date, x])));
       setSwaps((sw.data ?? []) as Swap[]);
       setMyName(me.data?.display_name ?? "");

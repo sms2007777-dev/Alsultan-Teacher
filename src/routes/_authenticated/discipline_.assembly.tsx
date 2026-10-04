@@ -1,3 +1,4 @@
+import { mergeDual } from "@/lib/people";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Flag, Search, UserX, ZapOff, Check, RotateCcw, Save } from "lucide-react";
@@ -48,7 +49,7 @@ function AssemblyPage() {
       isAdmin ? supabase.from("staff").select("id,full_name,position").eq("is_active", true) : Promise.resolve({ data: [] as { id: string; full_name: string; position: string }[] }),
     ]).then(([t, s]) => {
       const staff: Teacher[] = (s.data ?? []).map((r) => ({ id: r.id, full_name: r.full_name, staff: true, role: r.position }));
-      setTeachers([...((t.data ?? []) as Teacher[]), ...staff].sort((a, b) => coll.compare(a.full_name, b.full_name)));
+      setTeachers(mergeDual([...((t.data ?? []) as Teacher[]), ...staff]).sort((a, b) => coll.compare(a.full_name, b.full_name)));
     });
   }, []);
 

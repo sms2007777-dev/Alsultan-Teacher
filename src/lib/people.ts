@@ -13,6 +13,5 @@ export function mergeDual<T extends Record<string, any>>(list: T[], nameKey: key
     const roles = [String(prev[roleKey] || (prev.staff ? "" : defaultRole)), String(p[roleKey] || "")].filter(Boolean);
     map.set(k, { ...prev, [roleKey]: [...new Set(roles)].join(" · "), dual: true });
   }
-  const order = new Map(list.map((p, i) => [p, i]));
-  return [...map.values()].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
+  return [...map.values()];
 }

@@ -1,3 +1,4 @@
+import { normName } from "@/lib/schedule-utils";
 import { printPage } from "@/lib/print";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -31,7 +32,8 @@ export function Plc() {
       supabase.from("plc_meetings").select("*").order("meeting_date", { ascending: true, nullsFirst: false }),
       supabase.from("staff").select("id, full_name").eq("is_active", true).order("full_name"),
     ]);
-    setStaff((st.data ?? []).map((x) => ({ ...x, staff: true })));
+    const tn = new Set((t.data ?? []).map((x) => normName(x.full_name)));
+    setStaff((st.data ?? []).filter((x) => !tn.has(normName(x.full_name))).map((x) => ({ ...x, staff: true })));
     setTeachers(t.data ?? []); setRows((m.data as Meeting[]) ?? []);
   };
   useEffect(() => { load(); }, []);

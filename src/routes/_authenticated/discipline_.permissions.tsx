@@ -1,3 +1,4 @@
+import { mergeDual } from "@/lib/people";
 import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -54,10 +55,10 @@ function PermissionsPage() {
       supabase.from("staff").select("id,full_name,position,user_id").eq("is_active", true),
       supabase.from("permission_requests").select("*").order("request_date", { ascending: false }).order("created_at", { ascending: false }),
     ]);
-    const all: Person[] = [
+    const all: Person[] = mergeDual<Person>([
       ...(t.data ?? []).map((x) => ({ id: x.id, full_name: x.full_name, staff: false, role: "معلم", user_id: x.user_id })),
       ...(s.data ?? []).map((x) => ({ id: x.id, full_name: x.full_name, staff: true, role: x.position || "إداري", user_id: x.user_id })),
-    ].filter((x) => isAdmin || x.user_id === user.id).sort((a, b) => coll.compare(a.full_name, b.full_name));
+    ]).filter((x) => isAdmin || x.user_id === user.id).sort((a, b) => coll.compare(a.full_name, b.full_name));
     setPeople(all);
     setPersonId((old) => old || all[0]?.id || "");
     setRecords((r.data ?? []).map((x) => ({ ...x, secured_periods: Array.isArray(x.secured_periods) ? x.secured_periods as unknown as SecuredPeriod[] : [] })) as Permission[]);

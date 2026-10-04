@@ -1,3 +1,4 @@
+import { mergeDual } from "@/lib/people";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -47,10 +48,10 @@ function AccountabilityPage() {
       supabase.from("accountability_templates").select("*"),
       supabase.from("accountability_records").select("*").order("record_date", { ascending: false }).limit(1000),
     ]);
-    const ps: Person[] = [
+    const ps: Person[] = mergeDual<Person>([
       ...(t.data ?? []).map((x) => ({ id: x.id, name: x.full_name, nid: x.national_id, position: "معلم", specialty: x.specialization ?? "", staff: false })),
       ...(s.data ?? []).map((x) => ({ id: x.id, name: x.full_name, nid: x.national_id, position: "إداري", specialty: x.position ?? "", staff: true })),
-    ].sort((a, b) => a.name.localeCompare(b.name, "ar"));
+    ], "name", "specialty", "").sort((a, b) => a.name.localeCompare(b.name, "ar"));
     setPeople(ps);
     setTpls(Object.fromEntries((tp.data ?? []).map((x) => [x.kind, { ...x, kind: x.kind as Kind, fields: (x.fields as Field[]) ?? [] }])));
     setRecs((r.data ?? []).map((x) => ({ ...x, kind: x.kind as Kind, values: (x.values as Record<string, string>) ?? {} })));
