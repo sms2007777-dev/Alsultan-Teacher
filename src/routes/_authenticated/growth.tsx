@@ -9,6 +9,7 @@ import { IconGrowth } from "@/components/sultan-icons";
 import { PrintHeader } from "@/components/print-header";
 import { safePrint, printPage } from "@/lib/print";
 import { PdPrograms } from "@/components/pd-programs";
+import { PdAnnualTracker } from "@/components/pd-annual";
 import { Plc } from "@/components/plc";
 import { Button } from "@/components/ui/button";
 import { ar } from "@/lib/schedule-utils";
@@ -420,7 +421,7 @@ function GrowthPage() {
           </div>
         )}
 
-        {tab === "cpd" && <PdPrograms />}
+        {tab === "cpd" && <div className="space-y-4"><PdAnnualTracker /><PdPrograms /></div>}
         {tab === "plc" && <Plc />}
 
         {tab === "plan" && (

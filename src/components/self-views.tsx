@@ -1,3 +1,4 @@
+import { PD_ANNUAL_TARGET, inYear, participates, pdPoints } from "@/lib/pd-points";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Eye } from "lucide-react";
@@ -103,6 +104,8 @@ export function MyGrowth() {
   const hours = (p: Prog) => (p.duration_unit === "days" ? p.duration * 5 : p.duration);
   const year = new Date().getFullYear();
   const yearHours = progs.filter((p) => p.year === year).reduce((s, p) => s + hours(p), 0);
+  const myComms = me ? plc.filter((m) => m.status === "done" && inYear(m, year) && participates(m, me.id)).length : 0;
+  const done = yearHours >= PD_ANNUAL_TARGET;
   return (
     <SelfShell title="نموي المهني">
       {me === undefined ? <p className="text-sm text-muted-foreground">جارٍ التحميل…</p> : !me ? <Empty>لم يُربط حسابك بسجل معلم بعد.</Empty> : <>
@@ -114,6 +117,12 @@ export function MyGrowth() {
           {!plc.length ? <p className="text-sm text-muted-foreground">لست مدرجًا في أي مجتمع تعلم حاليًا.</p> : <ul className="space-y-2">{plc.map((m) => <li key={m.id} className="rounded-lg border border-border bg-muted/40 p-3 text-sm"><div className="flex flex-wrap justify-between gap-2"><b>{m.title}</b><span className={`rounded-full px-2 py-0.5 text-[11px] ${m.status === "done" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>{m.status === "done" ? "منجز" : "مجدول"}</span></div><div className="mt-1 text-xs text-muted-foreground">{m.day_name} {hij(m.meeting_date)} · صفتك: {m.leader_id === me.id ? "قائد المجتمع" : "عضو"}</div>{m.notes && <p className="mt-1 text-xs">{m.notes}</p>}</li>)}</ul>}
         </Card>
         <Card title="التطوير المهني المستمر">
+          <div className={`mb-3 grid grid-cols-2 gap-2 rounded-lg border p-3 text-center text-sm sm:grid-cols-4 ${done ? "border-sky-300 bg-sky-50 dark:bg-sky-950/30" : "border-destructive/40 bg-destructive/5"}`}>
+            <div><div className="text-xs text-muted-foreground">الحالة</div><b className={done ? "text-sky-700 dark:text-sky-300" : "text-destructive"}>{done ? "منجز" : "لم ينجز"}</b></div>
+            <div><div className="text-xs text-muted-foreground">الساعات</div><b>{ar(+yearHours.toFixed(1))} / {ar(PD_ANNUAL_TARGET)}</b></div>
+            <div><div className="text-xs text-muted-foreground">المجتمعات المهنية</div><b>{ar(myComms)}</b></div>
+            <div><div className="text-xs text-muted-foreground">النقاط</div><b className="text-gold">{ar(pdPoints(yearHours, myComms))}</b></div>
+          </div>
           <div className="mb-3 rounded-lg border border-border bg-muted/40 p-3 text-sm">ساعاتك هذا العام: <b className="text-primary">{ar(yearHours)}</b> من ٢٥ ساعة<div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${Math.min(100, (yearHours / 25) * 100)}%` }} /></div></div>
           {!progs.length ? <p className="text-sm text-muted-foreground">لا توجد برامج مسجلة لك.</p> : <ul className="space-y-2">{progs.map((p) => <li key={p.id} className="flex flex-wrap justify-between gap-2 border-b border-border py-2 text-sm"><span><b>{p.name}</b><span className="block text-xs text-muted-foreground">{p.provider} · {p.program_type} · {p.mode}</span></span><span className="text-xs">{ar(hours(p))} ساعة · {hij(p.date_from)}</span></li>)}</ul>}
         </Card>
