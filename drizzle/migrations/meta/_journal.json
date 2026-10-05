@@ -477,6 +477,13 @@
       "when": 1791138473945,
       "tag": "0067_pd_programs_allow_staff",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1791203074791,
+      "tag": "0068_allow_staff_read_school_schedule_and_substitutions",
+      "breakpoints": true
     }
   ]
 }
