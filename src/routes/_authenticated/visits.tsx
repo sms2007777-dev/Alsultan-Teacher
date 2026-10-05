@@ -562,8 +562,8 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
   const [fs, setFs] = useState(8.5);
   useLayoutEffect(() => {
     const el = pageRef.current; if (!el) return;
-    const limit = (281 / 25.4) * 96; // ارتفاع A4 ناقص الهوامش بالبكسل
-    if (el.scrollHeight > limit && fs > 6.5) setFs((f) => Math.round((f - 0.25) * 100) / 100);
+    // الصفحة بارتفاع ثابت يناسب كل المتصفحات (ومنها سفاري الآيفون)؛ صغّر الخط حتى لا يتجاوز المحتوى
+    if (el.scrollHeight > el.clientHeight + 1 && fs > 6) setFs((f) => Math.round((f - 0.25) * 100) / 100);
   }, [fs, rows.length]);
   const ScoreTable = ({ pageRows }: { pageRows: typeof rows }) => {
     let lastSection = "";
