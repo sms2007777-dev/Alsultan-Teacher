@@ -594,6 +594,7 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
         .vp-scores td,.vp-scores th{line-height:1.25}
         .vp-analysis{font-size:7.5pt}
         @media print{@page{size:A4 portrait;margin:8mm}
+          .vp-sig{margin-top:10px!important}
           html,body,.min-h-screen{background:#fff!important}
           body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
           .no-print{display:none!important}.vp{width:auto}
