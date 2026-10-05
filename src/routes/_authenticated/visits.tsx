@@ -585,8 +585,10 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
     <div className="min-h-screen bg-background" dir="rtl">
       <style>{`
         .vp{width:190mm;max-width:100%;margin-inline:auto;color:#000;font-size:8.5pt}
-        .vp-page{box-sizing:border-box;min-height:277mm;background:#fff;padding:8mm;position:relative}
+        .vp-page{box-sizing:border-box;min-height:277mm;background:#fff;padding:8mm;position:relative;display:flex;flex-direction:column}
         .vp-page+.vp-page{margin-top:8mm}
+        .vp-growth{flex:1 1 auto;min-height:0;display:flex}
+        .vp-growth>.vp-scores{height:100%}
         .vp table{width:100%;border-collapse:collapse;table-layout:fixed}
         .vp th{background:#e8eef8}
         .vp-scores td,.vp-scores th{line-height:1.25}
@@ -596,7 +598,7 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
           body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
           .no-print{display:none!important}.vp{width:auto}
           .vp{margin:0!important;padding:0!important}
-          .vp-page{width:194mm;height:auto;min-height:0;padding:0;overflow:visible;box-shadow:none!important}
+          .vp-page{width:194mm;height:auto;min-height:277mm;padding:0;overflow:visible;box-shadow:none!important}
           .vp tr{break-inside:avoid}.vp thead{display:table-header-group}}
       `}</style>
       <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
@@ -620,14 +622,22 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
               {extra.length > 0 && <tr><td style={cell} colSpan={3}>{extra.map(([k, x]) => <span key={k} style={{ marginInlineEnd: 16 }}><b>{k}:</b> {x}</span>)}</td></tr>}
             </tbody>
             </table>
-            <ScoreTable pageRows={rows} />
+            <div className="vp-growth"><ScoreTable pageRows={rows} /></div>
             <table style={{ marginTop: 5 }}><tbody><tr><td style={{ ...cell, fontWeight: 800, background: "#e8eef8" }} colSpan={2}>الإجمالي</td><td style={{ ...cell, textAlign: "center", fontWeight: 800 }}>{c.max}</td><td style={{ ...cell, textAlign: "center", fontWeight: 800 }}>{c.total} ({c.pct}٪ — {grade(c.pct)})</td></tr></tbody></table>
-          {v.analysis && (
+          {v.analysis && (<>
             <table className="vp-analysis" style={{ marginTop: 5 }}>
-              <thead><tr><th style={cell}>مواطن القوة</th><th style={cell}>جوانب التميز</th><th style={cell}>التوصيات</th></tr></thead>
-              <tbody><tr>{[v.analysis.strengths, v.analysis.distinctions, v.analysis.recommendations].map((xs, i) => <td key={i} style={{ ...cell, verticalAlign: "top" }}><ul style={{ margin: 0, paddingInlineStart: 16 }}>{xs.map((x, j) => <li key={j}>{x}</li>)}</ul></td>)}</tr></tbody>
+              <tbody>
+                <tr><td style={{ ...cell, fontWeight: 800, background: "#e8eef8" }}>مواطن القوة / التميز</td></tr>
+                <tr><td style={cell}><ul style={{ margin: 0, paddingInlineStart: 16 }}>{[...v.analysis.strengths, ...v.analysis.distinctions].length ? [...v.analysis.strengths, ...v.analysis.distinctions].map((x, j) => <li key={j}>{x}</li>) : <li>—</li>}</ul></td></tr>
+              </tbody>
             </table>
-          )}
+            <table className="vp-analysis" style={{ marginTop: 5 }}>
+              <tbody>
+                <tr><td style={{ ...cell, fontWeight: 800, background: "#e8eef8" }}>التوصيات</td></tr>
+                <tr><td style={cell}><ul style={{ margin: 0, paddingInlineStart: 16 }}>{v.analysis.recommendations.length ? v.analysis.recommendations.map((x, j) => <li key={j}>{x}</li>) : <li>—</li>}</ul></td></tr>
+              </tbody>
+            </table>
+          </>)}
           {v.notes && <div style={{ ...cell, marginTop: 5, whiteSpace: "pre-wrap" }}><b>ملاحظات وتوصيات:</b> {v.notes}</div>}
           <div style={{ display: "flex", justifyContent: "space-between", marginTop: 18, fontWeight: 700 }}>
             <span>توقيع المعلم: ....................</span><span>مدير المدرسة: ....................</span>
