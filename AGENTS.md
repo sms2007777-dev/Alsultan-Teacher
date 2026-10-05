@@ -30,3 +30,4 @@
 - Teacher self-views for visits and recognition live in src/components/self-views.tsx; teachers read only their own approved visit plans/visits via RLS helper my_visit_plan_ids(), and the recognition log via the recognition_log() security-definer function, so no broad table access is opened.
 
 - School plans live in one `school_plans` table (category + editable title + items JSON with status) with PDFs in the private `school-plans` bucket, so fixed and unlimited plans share one editor.
+- Staff-only accounts read the complete daily school schedule and substitution roster through a dedicated security-definer projection; this exposes operational rows without granting broad teacher-directory access.

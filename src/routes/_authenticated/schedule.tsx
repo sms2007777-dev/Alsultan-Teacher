@@ -34,7 +34,7 @@ const inputCls = "h-10 w-full rounded-lg border border-border bg-background px-3
 const hijri = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" });
 
 function SchedulePage() {
-  const { isAdmin } = Route.useRouteContext();
+  const { isAdmin, isTeacher, isStaff } = Route.useRouteContext();
   const [tab, setTab] = useState<"teacher" | "subs" | "load">("teacher");
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [slots, setSlots] = useState<Slot[]>([]);
@@ -96,20 +96,48 @@ function SchedulePage() {
               <p className="mt-1 text-sm text-muted-foreground">{ar(new Set(slots.map((s) => s.teacher_id)).size)} معلم بجداول · {ar(slots.length)} حصة أسبوعيًا</p>
             </div>
           </div>
-          {isAdmin && (
+          {(isAdmin || (isStaff && !isTeacher)) && (
             <div className="inline-flex rounded-xl border border-border bg-card p-1">
-              {([["teacher", "جداول المعلمين", CalendarClock], ["subs", "جدول الانتظار", UserMinus], ["load", "خريطة توزيع الأنصبة", BarChart3]] as const).map(([k, l, I]) => (
+              {(isAdmin ? [["teacher", "جداول المعلمين", CalendarClock], ["subs", "جدول الانتظار", UserMinus], ["load", "خريطة توزيع الأنصبة", BarChart3]] : [["teacher", "حصص المدرسة", CalendarClock], ["subs", "جدول الانتظار", UserMinus]] as const).map(([k, l, I]) => (
                 <button key={k} onClick={() => setTab(k)} className={`inline-flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-bold transition ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-primary"}`}><I className="h-4 w-4" />{l}</button>
               ))}
             </div>
           )}
         </div>
-        {!isAdmin ? <TeacherSelfView teachers={teachers} slots={slots} />
+        {isStaff && !isTeacher && !isAdmin ? <StaffScheduleView tab={tab} />
+          : !isAdmin ? <TeacherSelfView teachers={teachers} slots={slots} />
           : tab === "teacher" ? <TeacherTab teachers={teachers} slots={slots} reload={loadAll} />
           : tab === "load" ? <WorkloadTab teachers={teachers} slots={slots} />
           : <SubsTab teachers={teachers} slots={slots} reload={loadAll} />}
       </main>
     </div>
+  );
+}
+
+function StaffScheduleView({ tab }: { tab: "teacher" | "subs" | "load" }) {
+  const [date, setDate] = useState(today());
+  const [rows, setRows] = useState<Array<{ id?: string; period: number; teacher?: string; absent_teacher?: string; substitute?: string | null; subject: string; grade: string; section: string }>>([]);
+  useEffect(() => {
+    const d = new Date(date + "T12:00:00");
+    const day = schoolDay(date);
+    if (d.getDay() > 4) { setRows([]); return; }
+    supabase.rpc("staff_school_schedule", { _day: day, _date: date }).then(({ data }) => {
+      const x = data as { schedule?: typeof rows; substitutions?: typeof rows } | null;
+      setRows(tab === "subs" ? x?.substitutions ?? [] : x?.schedule ?? []);
+    });
+  }, [date, tab]);
+  return (
+    <section className="space-y-4">
+      <div className="no-print flex flex-wrap items-end justify-between gap-3">
+        <div><h2 className="font-display text-2xl">{tab === "subs" ? "جدول الانتظار" : "حصص المدرسة"}</h2><p className="mt-1 text-sm text-muted-foreground">عرض فقط حسب اليوم المحدد</p></div>
+        <label className="text-xs text-muted-foreground">التاريخ<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={`${inputCls} mt-1 w-44`} /></label>
+      </div>
+      <div className="overflow-x-auto rounded-xl border border-border bg-card">
+        <table className="w-full min-w-[680px] text-sm"><thead className="bg-muted/50 text-muted-foreground"><tr><th className="p-3 text-right">الحصة</th><th className="p-3 text-right">{tab === "subs" ? "المعلم الغائب" : "المعلم"}</th><th className="p-3 text-right">الصف</th><th className="p-3 text-right">المادة</th>{tab === "subs" && <th className="p-3 text-right">المنتظر</th>}</tr></thead>
+          <tbody>{rows.map((r, i) => <tr key={r.id ?? `${r.period}-${i}`} className="border-t border-border"><td className="p-3 font-bold text-primary">{ar(r.period)}</td><td className="p-3">{tab === "subs" ? r.absent_teacher : r.teacher}</td><td className="p-3">{classLabel(r.grade, r.section)}</td><td className="p-3">{r.subject}</td>{tab === "subs" && <td className="p-3 font-bold">{r.substitute ?? "لم يُسند"}</td>}</tr>)}</tbody></table>
+        {!rows.length && <p className="p-8 text-center text-sm text-muted-foreground">لا توجد بيانات في هذا اليوم.</p>}
+      </div>
+    </section>
   );
 }
 
