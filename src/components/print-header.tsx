@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import moeLogo from "@/assets/moe-official-logo.png";
 
 /**
- * ترويسة الطباعة الرسمية (قالب وزارة التعليم): نص الجهة يمينًا + فاصل + الشعار، ثم العنوان وخط فاصل.
- * الإدارة واسم المدرسة والتاريخان قابلة للكتابة وتُحفظ على الجهاز لكل نماذج الطباعة.
+ * ترويسة الطباعة الرسمية: شعار الوزارة يمينًا + فاصل + نص الجهة يسارًا، ثم العنوان وخط فاصل.
+ * الإدارة واسم المدرسة قابلان للكتابة ويُحفظان على الجهاز لكل نماذج الطباعة.
  */
 type Fields = { dept: string; school: string };
 const KEY = "sultan-print-header-v1";
@@ -33,15 +33,15 @@ export function PrintHeader({ title, sub }: { title?: string | undefined; sub?: 
     <>
       <style>{`
         .ph-wrap{background:#fff;color:#1f4e6b;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-        .ph-row{display:flex;align-items:center;justify-content:center;gap:16px;padding:4px 0 6px;direction:rtl}
-        .ph-side{font-size:10pt;line-height:1.75;font-weight:800;color:#1f4e6b;text-align:right;min-width:0}
+        .ph-row{display:flex;align-items:center;justify-content:center;gap:20px;padding:4px 0 8px;direction:rtl}
+        .ph-side{font-size:10pt;line-height:1.75;font-weight:800;color:#1f4e6b;text-align:right;min-width:0;direction:rtl}
         .ph-line{display:flex;align-items:baseline;gap:4px;white-space:nowrap}
-        .ph-div{width:1.5px;align-self:stretch;background:#9fb9c8;min-height:58px}
+        .ph-div{width:1.5px;align-self:stretch;background:#9fb9c8;min-height:82px}
         .ph-in{flex:1 1 auto;min-width:70px;width:100%;font:inherit;color:inherit;background:#fffbea;border:none;border-bottom:1px dashed #b08d2e;padding:0 3px;outline:none;direction:rtl}
         .ph-in.sm{font-weight:500;min-width:80px;width:110px;text-align:center}
         .ph-in:focus{background:#fff3c4}
         .ph-in::placeholder{color:#7a8a96;opacity:1}
-        .ph-logo{height:66px;width:auto;max-width:150px;object-fit:contain;image-rendering:auto;flex-shrink:0}
+        .ph-logo{height:92px;width:auto;max-width:190px;object-fit:contain;image-rendering:auto;flex-shrink:0}
         .ph-title{text-align:center;font-size:15pt;font-weight:800;color:#1f4e6b;margin:6px 0 4px}
         .ph-sub{text-align:center;font-size:9.5pt;margin:0 0 4px;color:#33566d}
         .ph-dates{display:flex;justify-content:center;gap:18px;font-size:8.5pt;color:#33566d;margin:0 0 4px}
@@ -54,13 +54,16 @@ export function PrintHeader({ title, sub }: { title?: string | undefined; sub?: 
         }
         @media (max-width:640px){
           .ph-side{font-size:8pt}
-          .ph-logo{height:48px;max-width:105px}
+          .ph-row{gap:12px}
+          .ph-logo{height:72px;max-width:140px}
           .ph-title{font-size:12pt}
           .ph-dates{font-size:7.5pt;flex-wrap:wrap;gap:8px}
         }
       `}</style>
       <div className="ph-wrap">
         <div className="ph-row">
+          <img className="ph-logo" src={moeLogo} alt="شعار وزارة التعليم" />
+          <span className="ph-div" />
           <div className="ph-side">
             <div className="ph-line">المملكة العربية السعودية</div>
             <div className="ph-line">وزارة التعليم</div>
@@ -72,8 +75,6 @@ export function PrintHeader({ title, sub }: { title?: string | undefined; sub?: 
               <input className="ph-in" value={f.school} onChange={set("school")} placeholder="اسم المدرسة ……" aria-label="اسم المدرسة" />
             </div>
           </div>
-          <span className="ph-div" />
-          <img className="ph-logo" src={moeLogo} alt="شعار وزارة التعليم" />
         </div>
         {title && <h2 className="ph-title">{title}</h2>}
         {sub && <p className="ph-sub">{sub}</p>}
