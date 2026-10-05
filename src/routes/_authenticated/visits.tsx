@@ -592,7 +592,7 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
         .vp table{width:100%;border-collapse:collapse;table-layout:fixed}
         .vp th{background:#e8eef8}
         .vp-scores td,.vp-scores th{line-height:1.25}
-        .vp-analysis{font-size:7.5pt}
+        .vp-analysis{font-size:7.2pt;line-height:1.2}
         @media print{@page{size:A4 portrait;margin:8mm}
           .vp-sig{margin-top:10px!important}
           html,body,.min-h-screen{background:#fff!important}
