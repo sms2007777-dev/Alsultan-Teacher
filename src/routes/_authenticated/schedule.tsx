@@ -468,10 +468,8 @@ function WeekGrid({ slots, onCell, onMove, label }: { slots: Slot[]; onCell?: (d
 
 function PrintHead({ title, sub }: { title: string; sub?: string }) {
   return (
-    <div className="schedule-print-head print-only mb-3 hidden text-center">
-      <img src={moeLogo} alt="وزارة التعليم" className="mx-auto h-14" />
-      <h2 className="mt-1 text-lg font-bold">{title}</h2>
-      {sub && <p className="text-xs">{sub}</p>}
+    <div className="schedule-print-head print-only hidden">
+      <PrintHeader title={title} sub={sub} />
     </div>
   );
 }
