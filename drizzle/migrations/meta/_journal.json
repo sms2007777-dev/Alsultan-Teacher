@@ -498,6 +498,13 @@
       "when": 1791203246204,
       "tag": "0070_staff_personal_growth_and_recognition",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1791203288957,
+      "tag": "0071_restrict_staff_direct_schedule_access",
+      "breakpoints": true
     }
   ]
 }
