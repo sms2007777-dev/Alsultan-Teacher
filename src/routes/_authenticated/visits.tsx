@@ -586,8 +586,8 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
       <style>{`
         .vp{box-sizing:border-box;width:210mm;margin-inline:auto;color:#000;font-size:8.5pt;background:#fff;padding:8mm}
         .vp-page{box-sizing:border-box;width:194mm;height:258mm;background:#fff;position:relative;display:flex;flex-direction:column;overflow:hidden}
-        .vp-growth{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
-        .vp-growth>.vp-scores{flex:1 1 auto;height:100%}
+        .vp-growth{flex:1 0 auto;display:flex;flex-direction:column}
+        .vp-growth>.vp-scores{flex:1 0 auto}
         .vp table{width:100%;border-collapse:collapse;table-layout:fixed}
         .vp th{background:#e8eef8;color:#173c78;font-weight:800}
         .vp-scores td,.vp-scores th{line-height:1.25;padding:2px 5px!important}
