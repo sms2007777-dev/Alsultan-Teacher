@@ -6,6 +6,7 @@ import { ArrowRight, BarChart3, Search, CalendarClock, FileUp, Printer, Sparkles
 import { supabase } from "@/integrations/supabase/client";
 import { IconSchedule } from "@/components/sultan-icons";
 import moeLogo from "@/assets/moe-official-logo.png";
+import { PrintHeader } from "@/components/print-header";
 import { extractSchedule, type ExtractedSlot } from "@/lib/schedule-import.functions";
 import { syncClassPeriods } from "@/lib/class-sync";
 import { classLabel, DAYS, PERIODS, ar, compareClasses, matchTeacher, pdfToImages, schoolDay, toneFor } from "@/lib/schedule-utils";
