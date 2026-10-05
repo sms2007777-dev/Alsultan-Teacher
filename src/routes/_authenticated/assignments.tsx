@@ -1,3 +1,4 @@
+import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -6,7 +7,6 @@ import { ArrowRight, BookOpen, Building2, CalendarDays, Check, CheckCircle2, Fil
 import { supabase } from "@/integrations/supabase/client";
 import { IconCommittees } from "@/components/sultan-icons";
 import { JobDescriptions } from "@/components/job-descriptions";
-import moeLogo from "@/assets/moe-official-logo.png";
 
 export const Route = createFileRoute("/_authenticated/assignments")({
   beforeLoad: ({ context }) => {
@@ -77,12 +77,7 @@ function usePrint() {
 function DocHeader({ p, no, date, title }: { p: Profile; no?: string; date: string; title: string }) {
   return (
     <>
-      <div className="print-doc-header">
-        <div className="print-doc-meta">المملكة العربية السعودية<br />{p.edu_dept || "إدارة التعليم"}<br />{p.school_name || "المدرسة"}</div>
-        <img className="print-doc-logo" src={moeLogo} alt="شعار وزارة التعليم" />
-        <div className="print-doc-meta print-doc-meta-date">الرقم: {no || "………"}<br />التاريخ: {hijri(date)}<br />الموافق: {greg(date)}</div>
-      </div>
-      <h1 className="print-doc-title">{title}</h1>
+      <PrintHeader title={title} sub={no ? `الرقم: ${no}` : undefined} />
     </>
   );
 }

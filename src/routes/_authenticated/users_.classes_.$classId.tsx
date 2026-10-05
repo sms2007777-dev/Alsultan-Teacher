@@ -1,3 +1,4 @@
+import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -5,7 +6,6 @@ import { ArrowRight, FileDown, Pencil, Save, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { pickAssignment, slotKey } from "@/lib/class-sync";
 import { classLabel } from "@/lib/schedule-utils";
-import moeLogo from "@/assets/moe-official-logo.png";
 
 export const Route = createFileRoute("/_authenticated/users_/classes_/$classId")({
   beforeLoad: ({ context }) => {
@@ -105,8 +105,7 @@ function ClassAssignmentsPage() {
       </header>
       <main className="class-print-page mx-auto max-w-5xl px-5 pb-16 pt-8 sm:px-8">
         <div className="class-print-head print-only mb-4 hidden text-center">
-          <img src={moeLogo} alt="وزارة التعليم" className="mx-auto h-16" />
-          <h2 className="mt-2 text-lg font-bold">تقرير إسناد المواد</h2>
+          <PrintHeader title="تقرير إسناد المواد" />
         </div>
         {!cls ? <p className="text-muted-foreground">جارٍ التحميل…</p> : (
           <>

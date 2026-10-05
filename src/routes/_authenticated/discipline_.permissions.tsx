@@ -1,3 +1,4 @@
+import { PrintHeader } from "@/components/print-header";
 import { mergeDual } from "@/lib/people";
 import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
@@ -5,7 +6,6 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Check, Clock3, FileCheck2, LogOut, Plus, Printer, Save, ShieldCheck, Trash2, UserRoundCheck, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import moeLogo from "@/assets/moe-official-logo.png";
 import { classLabel } from "@/lib/schedule-utils";
 
 export const Route = createFileRoute("/_authenticated/discipline_/permissions")({
@@ -144,7 +144,7 @@ function PermissionsPage() {
       </section>
     </main>
     {printing && <section className="permission-print">
-      <div className="mb-6 text-center"><img src={moeLogo} alt="وزارة التعليم" className="mx-auto h-20 w-32 object-contain" /><h1 className="mt-3 text-xl font-bold">نموذج استئذان</h1></div>
+      <PrintHeader title="نموذج استئذان" />
       <table><tbody><tr><th>الاسم</th><td colSpan={3}>{printing.person_name}</td></tr><tr><th>التاريخ</th><td>{hijri(printing.request_date)}</td><th>نوع الاستئذان</th><td>{printing.permission_type === "without_classes" ? "بدون حصص" : "مع تأمين حصص"}</td></tr><tr><th>من الساعة</th><td>{printing.start_time}</td><th>إلى الساعة</th><td>{printing.end_time}</td></tr><tr><th>السبب</th><td colSpan={3}>{printing.reason || "—"}</td></tr></tbody></table>
       {printing.secured_periods.length > 0 && <><h2 className="my-4 text-center font-bold">بيان الحصص المؤمّنة</h2><table><thead><tr><th>الحصة</th><th>الفصل</th><th>المؤمّن للحصة</th><th>التوقيع</th></tr></thead><tbody>{printing.secured_periods.map((p, i) => <tr key={i}><td>{ar(p.period)}</td><td>{classLabel(p.grade, p.section)}</td><td>{p.substitute}</td><td className="h-12" /></tr>)}</tbody></table></>}
       <div className="signatures"><div>مقدم الطلب<br /><br />التوقيع: …………………………</div><div>اعتماد الإدارة<br /><br />التوقيع: …………………………</div></div>

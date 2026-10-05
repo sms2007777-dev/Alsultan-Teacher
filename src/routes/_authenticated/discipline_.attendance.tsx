@@ -1,3 +1,4 @@
+import { PrintHeader } from "@/components/print-header";
 import { mergeDual } from "@/lib/people";
 import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
@@ -8,7 +9,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { analyzeLateness, type LatenessInsights } from "@/lib/lateness-insights.functions";
 import { classLabel } from "@/lib/schedule-utils";
 import { supabase } from "@/integrations/supabase/client";
-import moeLogo from "@/assets/moe-official-logo.png";
 
 export const Route = createFileRoute("/_authenticated/discipline_/attendance")({
   beforeLoad: ({ context }) => {
@@ -851,12 +851,7 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
       )}
       {teacherId && teacherId !== "all" && report === "absence" && (
         <section className="abs-rep-doc" dir="rtl" style={{ fontSize: "10.5pt" }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "2px solid #000", paddingBottom: 6, marginBottom: 8 }}>
-            <div style={{ fontSize: "9pt", lineHeight: 1.6 }}>المملكة العربية السعودية<br />وزارة التعليم<br />{profile?.edu_dept || "إدارة التعليم"}<br />{profile?.school_name || "المدرسة"}</div>
-            <img src={moeLogo} alt="" style={{ height: 52 }} />
-            <div style={{ fontSize: "9pt", lineHeight: 1.6, textAlign: "left" }}>العام الدراسي ١٤٤٨هـ<br />{hijri(today())}</div>
-          </div>
-          <h2 style={{ textAlign: "center", fontSize: "14pt", fontWeight: 700, margin: "4px 0 4px" }}>تقرير غياب معلم</h2>
+          <PrintHeader title="تقرير غياب معلم" />
           <p style={{ textAlign: "center", fontSize: "10pt", margin: "0 0 8px" }}>{teacher?.full_name}{teacher?.specialization ? ` — ${teacher.specialization}` : ""}{(from || to) ? ` · الفترة: ${from || "بداية العام"} — ${to || "حتى تاريخه"}` : ""}</p>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead><tr>{["م", "اليوم", "التاريخ", "التاريخ الهجري", "الحالة", "سبب العذر", "التوقيع"].map((h) => <th key={h} style={{ border: "1px solid #000", background: "#eee", padding: "4px 6px" }}>{h}</th>)}</tr></thead>

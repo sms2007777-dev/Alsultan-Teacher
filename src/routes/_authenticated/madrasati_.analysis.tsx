@@ -1,3 +1,4 @@
+import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -7,7 +8,6 @@ import {
   ArrowRight, BarChart3, BrainCircuit, ChevronLeft, ChevronRight, FileUp, Loader2, Printer, Save, Trash2, Trophy, X,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import moeLogo from "@/assets/moe-official-logo.png";
 import { ar, pdfToImages } from "@/lib/schedule-utils";
 import { DEFAULT_CALENDAR, weekInfo, weekOrdinal, type Holiday, type SchoolCalendar } from "@/lib/school-weeks";
 import { compareMadrasatiTeachers, extractMadrasatiReport, type CompareInsights, type ExtractedRow } from "@/lib/madrasati-ai.functions";
@@ -338,9 +338,7 @@ function AnalysisPage() {
             {/* السجل القابل للطباعة */}
             <section className="an-print ds-card p-5">
               <div className="mb-4 hidden text-center print-only">
-                <img src={moeLogo} alt="وزارة التعليم" className="mx-auto h-12 w-auto" />
-                <h2 className="mt-1 text-base font-bold">سجل أعمال المعلمين على منصة مدرستي{selected ? ` — ${selected.name}` : ""}</h2>
-                <p className="text-xs">{periodLabel}</p>
+                <PrintHeader title={`سجل أعمال المعلمين على منصة مدرستي${selected ? ` — ${selected.name}` : ""}`} sub={periodLabel} />
               </div>
               <h2 className="no-print mb-3 font-display text-lg">{selected ? `سجل ${selected.name}` : "السجل المدمج"} <span className="text-sm text-muted-foreground">· {periodLabel}</span></h2>
               <div className="overflow-x-auto">
