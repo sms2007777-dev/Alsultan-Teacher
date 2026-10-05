@@ -483,7 +483,6 @@ function PrintSign({ teacher }: { teacher?: string }) {
           <div className="font-bold">توقيع المعلم{teacher ? `: ${teacher}` : ""}</div>
           <div className="signature-line mt-12 w-56 border-t border-dashed border-foreground/60" />
         </div>
-        <div className="text-muted-foreground">التاريخ: &nbsp;&nbsp;/&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;14هـ</div>
       </div>
     </div>
   );

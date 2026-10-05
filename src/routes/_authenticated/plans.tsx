@@ -1,9 +1,11 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Check, ChevronLeft, Eye, FileUp, Loader2, Pencil, Plus, Save, Trash2, X } from "lucide-react";
+import { ArrowRight, Check, Printer, ChevronLeft, Eye, FileUp, Loader2, Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { IconPlans } from "@/components/sultan-icons";
+import { PrintHeader } from "@/components/print-header";
+import { printPage } from "@/lib/print";
 
 export const Route = createFileRoute("/_authenticated/plans")({
   beforeLoad: async ({ context }) => {
@@ -227,13 +229,23 @@ function PlanEditor({ plan, multi, onBack, onSaved, onDeleted }: { plan: Plan; m
 
   const back = () => { if (dirty && !confirm("لديك تعديلات غير محفوظة. الخروج دون حفظ؟")) return; onBack(); };
 
-  return (
-    <div dir="rtl" className="mx-auto max-w-4xl px-4 py-6 pb-28 sm:px-6">
+  return (<>
+    <style>{`@media print{@page{size:A4 portrait;margin:10mm}.plan-screen{display:none!important}.plan-print{display:block!important;background:#fff;color:#000}
+      .plan-print table{width:100%;border-collapse:collapse;font-size:10pt}.plan-print th,.plan-print td{border:1px solid #777;padding:4px 6px;text-align:right}
+      .plan-print th{background:#e8eef8!important;color:#173c78;-webkit-print-color-adjust:exact;print-color-adjust:exact}.plan-print tr{break-inside:avoid}.plan-print thead{display:table-header-group}}`}</style>
+    <section className="plan-print hidden" dir="rtl">
+      <PrintHeader title={title || plan.title} sub={`عدد البنود: ${ad(items.length)} · منجز: ${ad(counts.done)} · جاري المتابعة: ${ad(counts.progress)} · غير منجز: ${ad(counts.not)} · نسبة الإنجاز: ${ad(pct(items))}٪`} />
+      <table><thead><tr><th style={{ width: "7%", textAlign: "center" }}>م</th><th>البند</th><th style={{ width: "18%", textAlign: "center" }}>حالة الإنجاز</th></tr></thead>
+        <tbody>{items.map((it, i) => <tr key={it.id}><td style={{ textAlign: "center" }}>{ad(i + 1)}</td><td>{it.text}</td><td style={{ textAlign: "center", fontWeight: 700 }}>{it.status ? ST[it.status].label : "—"}</td></tr>)}</tbody></table>
+      <div style={{ display: "flex", justifyContent: "space-between", marginTop: "12mm", fontWeight: 700, color: "#173c78" }}><span>المسؤول عن الخطة: ....................</span><span>مدير المدرسة: ....................</span></div>
+    </section>
+    <div dir="rtl" className="plan-screen mx-auto max-w-4xl px-4 py-6 pb-28 sm:px-6">
       <div className="mb-5 flex items-center gap-3">
         <button onClick={back} className="rounded-lg border border-border p-2 hover:border-primary" aria-label="رجوع"><ArrowRight className="h-4 w-4" /></button>
         {multi
           ? <input value={title} onChange={(e) => setTitle(e.target.value)} className="h-11 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-lg font-extrabold" aria-label="عنوان الخطة" />
           : <h1 className="flex-1 text-2xl font-extrabold">{plan.title}</h1>}
+        <button onClick={() => printPage()} disabled={!items.length} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm text-primary hover:border-primary disabled:opacity-50"><Printer className="h-4 w-4" />طباعة</button>
         {multi && <button onClick={() => void remove()} className="rounded-lg border border-border p-2 text-destructive hover:border-destructive" aria-label="حذف الخطة"><Trash2 className="h-4 w-4" /></button>}
       </div>
 
@@ -302,5 +314,5 @@ function PlanEditor({ plan, multi, onBack, onSaved, onDeleted }: { plan: Plan; m
         </div>
       </div>
     </div>
-  );
+  </>);
 }
