@@ -171,16 +171,17 @@ function TeacherWorkPage() {
         main{padding:0!important;max-width:none!important;margin:0!important}
         .tw-print{border-radius:0!important;overflow:visible!important}
         .tw-print::before,.tw-print::after{display:none!important}
-        .tw-print table{width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:11px!important}
-        .tw-print td button,.tw-print td span{font-size:11px!important;font-weight:600!important}
-        .tw-sign{break-inside:avoid;margin-top:8mm!important}
-        .tw-print th,.tw-print td{border:1px solid #999!important;padding:.9mm 1mm!important;text-align:center!important;overflow-wrap:anywhere!important}
+        .tw-print table{width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:9px!important}
+        .tw-print td button,.tw-print td span{font-size:9px!important;font-weight:600!important}
+        .tw-sign{break-inside:avoid;margin-top:4mm!important;font-size:8pt!important}
+        .tw-print th,.tw-print td{border:1px solid #999!important;padding:.55mm .8mm!important;line-height:1.05!important;text-align:center!important;overflow-wrap:anywhere!important}
         .tw-print td button{border:none!important;background:none!important;padding:0!important;min-width:0!important;color:#000!important}
         .tw-print tr{break-inside:avoid}
         .tw-print thead{display:table-header-group}
         .tw-print .overflow-x-auto{overflow:visible!important}
         .tw-print .text-muted-foreground{color:#000!important}
         .tw-print thead tr{background:#e8e8e8!important}
+        .tw-print .ph-logo{height:64px!important;max-width:145px!important}
       }`}</style>;
 
   if (ana) {

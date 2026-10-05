@@ -119,14 +119,14 @@ function AssemblyPage() {
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
-      <style>{`@media print{@page{size:A4 landscape;margin:8mm}html,body{background:#fff!important}.assembly-screen{display:none!important}.assembly-week-print{display:block!important;background:#fff!important;color:#000!important}.assembly-week-print table{width:100%!important;border-collapse:collapse!important;table-layout:fixed!important}.assembly-week-print th,.assembly-week-print td{border:1px solid #777!important;padding:2mm 1mm!important;text-align:center!important;font-size:9pt!important}.assembly-week-print thead{display:table-header-group}.assembly-week-print tr{break-inside:avoid}.assembly-week-print .ph-logo{height:82px!important;max-width:170px!important}}`}</style>
+      <style>{`@media print{@page{size:A4 landscape;margin:6mm}html,body{background:#fff!important}.assembly-screen{display:none!important}.assembly-week-print{display:block!important;background:#fff!important;color:#000!important}.assembly-week-print table{width:100%!important;border-collapse:collapse!important;table-layout:fixed!important}.assembly-week-print th,.assembly-week-print td{border:1px solid #777!important;padding:1mm!important;text-align:center!important;font-size:7.5pt!important;line-height:1.05!important}.assembly-week-print thead{display:table-header-group}.assembly-week-print tr{break-inside:avoid}.assembly-week-print .ph-logo{height:64px!important;max-width:145px!important}.assembly-week-print .ph-title{margin-top:2mm!important}.assembly-week-sign{margin-top:4mm!important;padding-inline:8mm!important;font-size:8pt!important;break-inside:avoid!important}}`}</style>
       <section className="assembly-week-print hidden bg-white text-black">
         <PrintHeader title="تقرير حضور الطابور الصباحي الأسبوعي" sub={`${shortDate(weekDates[0] ?? date)} – ${shortDate(weekDates[4] ?? date)}`} />
         <table>
           <thead><tr><th style={{ width: 34 }}>م</th><th style={{ width: 190, textAlign: "right" }}>الاسم</th>{weekDates.map((d) => <th key={d}>{dayLabel(d)}<span style={{ display: "block", fontSize: "8pt", fontWeight: 400 }}>{shortDate(d)}</span></th>)}<th>حضور</th><th>غياب</th><th>غير فعّال</th></tr></thead>
           <tbody>{teachers.map((t, i) => <tr key={t.id}><td>{ar(i + 1)}</td><td style={{ textAlign: "right", fontWeight: 700 }}>{t.full_name}</td>{weekDates.map((d) => { const s = weekStatus(t.id, d); return <td key={d}>{s}</td>; })}<td>{ar(weeklySummary(t.id, "حاضر"))}</td><td>{ar(weeklySummary(t.id, "غائب"))}</td><td>{ar(weeklySummary(t.id, "غير فعّال"))}</td></tr>)}</tbody>
         </table>
-        <div style={{ display: "flex", justifyContent: "space-between", marginTop: "10mm", paddingInline: "10mm", fontSize: "9pt", fontWeight: 700 }}><span>وكيل الشؤون التعليمية: ....................</span><span>مدير المدرسة: ....................</span></div>
+        <div className="assembly-week-sign" style={{ display: "flex", justifyContent: "space-between", marginTop: "10mm", paddingInline: "10mm", fontSize: "9pt", fontWeight: 700 }}><span>وكيل الشؤون التعليمية: ....................</span><span>مدير المدرسة: ....................</span></div>
       </section>
       <div className="assembly-screen">
       <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
