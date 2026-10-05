@@ -2230,6 +2230,7 @@ export type Database = {
         Returns: boolean
       }
       my_committee_codes: { Args: never; Returns: string[] }
+      my_growth_overview: { Args: never; Returns: Json }
       my_person_names: { Args: never; Returns: string[] }
       my_plan_categories: { Args: never; Returns: string[] }
       my_staff_id: { Args: never; Returns: string }
@@ -2247,6 +2248,10 @@ export type Database = {
           rec_date: string
           teacher_name: string
         }[]
+      }
+      staff_school_schedule: {
+        Args: { _date: string; _day: number }
+        Returns: Json
       }
       substitution_fairness: {
         Args: { _from: string; _to: string }

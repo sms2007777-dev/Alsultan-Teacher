@@ -1,0 +1,1 @@
+ALTER POLICY "Staff reads school schedule" ON public.teacher_schedule USING (false);

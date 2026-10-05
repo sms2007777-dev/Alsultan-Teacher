@@ -18,7 +18,7 @@ const seasonFor = (s: Shift, d: string) => {
   return d >= s.winter_from && d < s.summer_from ? "winter" : "summer";
 };
 
-export function LivePeriods({ mine = false }: { mine?: boolean }) {
+export function LivePeriods({ mine = false, staffView = false }: { mine?: boolean; staffView?: boolean }) {
   const [now, setNow] = useState(() => new Date());
   const [periods, setPeriods] = useState<Period[]>([]);
   const [season, setSeason] = useState("winter");
@@ -35,24 +35,33 @@ export function LivePeriods({ mine = false }: { mine?: boolean }) {
   useEffect(() => {
     let off = false;
     (async () => {
-      const [p, s, ts, sb, te, st] = await Promise.all([
+      const [p, s, ts, sb, te, st, staffSchool] = await Promise.all([
         supabase.from("school_periods").select("period_no,label,start_time,end_time,season").order("period_no"),
         supabase.from("attendance_settings").select("active_season,summer_from,winter_from").maybeSingle(),
         day <= 4 ? supabase.from("teacher_schedule").select("id,teacher_id,period,subject,grade,section").eq("day", day) : Promise.resolve({ data: [] }),
         supabase.from("substitutions").select("period,grade,section,absent_teacher_id,substitute_teacher_id,substitute_staff_id").eq("sub_date", dateKey),
         supabase.from("teachers").select("id,full_name"),
         supabase.from("staff").select("id,full_name"),
+        staffView ? supabase.rpc("staff_school_schedule", { _day: day, _date: dateKey }) : Promise.resolve({ data: null }),
       ]);
       if (off) return;
       setPeriods((p.data ?? []) as Period[]);
       if (s.data) setSeason(seasonFor(s.data as Shift, dateKey));
-      setSched(((ts as any).data ?? []) as any);
-      setSubs((sb.data ?? []) as any);
-      setNames(new Map([...(te.data ?? []), ...(st.data ?? [])].map((x) => [x.id, x.full_name])));
+      const staffData = staffSchool.data as { schedule?: Array<{ id: string; teacher_id: string; teacher: string; period: number; subject: string; grade: string; section: string }>; substitutions?: Array<{ period: number; grade: string; section: string; absent_teacher_id: string; absent_teacher: string; substitute_teacher_id: string | null; substitute_staff_id: string | null; substitute: string | null }> } | null;
+      setSched((staffView ? staffData?.schedule ?? [] : ((ts as any).data ?? [])) as any);
+      setSubs((staffView ? staffData?.substitutions ?? [] : sb.data ?? []) as any);
+      const directory = [...(te.data ?? []), ...(st.data ?? [])].map((x) => [x.id, x.full_name] as [string, string]);
+      staffData?.schedule?.forEach((x) => directory.push([x.teacher_id, x.teacher]));
+      staffData?.substitutions?.forEach((x) => {
+        directory.push([x.absent_teacher_id, x.absent_teacher]);
+        if (x.substitute_teacher_id && x.substitute) directory.push([x.substitute_teacher_id, x.substitute]);
+        if (x.substitute_staff_id && x.substitute) directory.push([x.substitute_staff_id, x.substitute]);
+      });
+      setNames(new Map(directory));
       setLoading(false);
     })();
     return () => { off = true; };
-  }, [day, dateKey]);
+  }, [day, dateKey, staffView]);
 
   const list = useMemo(() => {
     const raw = periods.filter((p) => p.season === season);
