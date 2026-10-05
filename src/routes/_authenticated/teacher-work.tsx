@@ -490,8 +490,8 @@ function TeacherWorkPage() {
             <table className="w-full text-sm">
               <thead><tr><th className="w-10 p-2">م</th><th className="p-2">البند</th><th className="p-2">التقدير / الحالة</th></tr></thead>
               <tbody>
-                <tr><td className="p-2">{ar(1)}</td><td className="p-2">إرسال الخطة الأسبوعية</td><td className="p-2">{PLAN[solo.recs.plan ?? ""]?.label ?? "لم يُرصد"}</td></tr>
-                <tr><td className="p-2">{ar(2)}</td><td className="p-2">تسليم توزيع المنهج</td><td className="p-2">{CURR[solo.recs.curriculum ?? ""]?.label ?? "لم يُرصد"}</td></tr>
+                <tr><td className="p-2">{ar(1)}</td><td className="p-2">إرسال الخطة الأسبوعية</td><td className="p-2">{PLAN[solo.recs["plan"] ?? ""]?.label ?? "لم يُرصد"}</td></tr>
+                <tr><td className="p-2">{ar(2)}</td><td className="p-2">تسليم توزيع المنهج</td><td className="p-2">{CURR[solo.recs["curriculum"] ?? ""]?.label ?? "لم يُرصد"}</td></tr>
                 {activeRubric.map((i, k) => (
                   <tr key={i.key}><td className="p-2">{ar(k + 3)}</td><td className="p-2">{i.label}</td><td className="p-2">{RUBRIC.find((x) => x.v === solo.recs[i.key])?.label ?? "—"}</td></tr>
                 ))}
