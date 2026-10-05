@@ -1,3 +1,4 @@
+import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -396,11 +397,7 @@ function MadrasatiPage() {
 
       {/* نسخة الطباعة: A4 أفقي */}
       <section className="md-print hidden" aria-hidden="true">
-        <div className="md-print-head text-center">
-          <img src={moeLogo} alt="وزارة التعليم" className="mx-auto" />
-          <h2>متابعة أعمال المعلمين الأسبوعية — منصة مدرستي</h2>
-          <p>{hijri(weekDate)} — {hijri(weekEnd)} · نسبة الإنجاز العام: {ar(overall)}٪ · عدد المعلمين: {ar(teachers.length)}</p>
-        </div>
+        <PrintHeader title="متابعة أعمال المعلمين الأسبوعية — منصة مدرستي" sub={`نسبة الإنجاز العام: ${ar(overall)}٪ · عدد المعلمين: ${ar(teachers.length)}`} />
         <table>
           <thead>
             <tr>

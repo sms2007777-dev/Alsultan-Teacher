@@ -1,3 +1,4 @@
+import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -211,7 +212,7 @@ function TodayPage() {
         </section></>}
       </main>
       <section className="today-print" aria-hidden="true">
-        <div className="today-print-header"><img src={moeLogo} alt="وزارة التعليم" /><h1>جدول انتظار اليوم</h1><p>{WD[wd]} · {hFmt.format(date)} · {iso(date)}</p></div>
+        <PrintHeader title="جدول انتظار اليوم" sub={WD[wd]} />
         <table>
           <thead><tr><th>الحصة</th><th>المعلم الغائب</th><th>الفصل</th><th>المادة</th><th>المكلّف بالانتظار</th><th>التوقيع</th></tr></thead>
           <tbody>{waiting.map((row) => <tr key={row.id}><td>{ar(row.period)}</td><td>{row.absentName}</td><td>{classLabel(row.grade, row.section)}</td><td>{row.subject}</td><td><b>{row.substituteName}</b></td><td className="today-print-sign" /></tr>)}</tbody>
