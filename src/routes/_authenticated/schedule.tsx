@@ -38,6 +38,9 @@ function SchedulePage() {
   const [tab, setTab] = useState<"teacher" | "subs" | "load">("teacher");
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [slots, setSlots] = useState<Slot[]>([]);
+  const tabs: ReadonlyArray<readonly ["teacher" | "subs" | "load", string, typeof CalendarClock]> = isAdmin
+    ? [["teacher", "جداول المعلمين", CalendarClock], ["subs", "جدول الانتظار", UserMinus], ["load", "خريطة توزيع الأنصبة", BarChart3]]
+    : [["teacher", "حصص المدرسة", CalendarClock], ["subs", "جدول الانتظار", UserMinus]];
 
   async function loadAll() {
     const [t, s] = await Promise.all([
@@ -98,7 +101,7 @@ function SchedulePage() {
           </div>
           {(isAdmin || (isStaff && !isTeacher)) && (
             <div className="inline-flex rounded-xl border border-border bg-card p-1">
-              {(isAdmin ? [["teacher", "جداول المعلمين", CalendarClock], ["subs", "جدول الانتظار", UserMinus], ["load", "خريطة توزيع الأنصبة", BarChart3]] : [["teacher", "حصص المدرسة", CalendarClock], ["subs", "جدول الانتظار", UserMinus]] as const).map(([k, l, I]) => (
+              {tabs.map(([k, l, I]) => (
                 <button key={k} onClick={() => setTab(k)} className={`inline-flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-bold transition ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-primary"}`}><I className="h-4 w-4" />{l}</button>
               ))}
             </div>
@@ -119,7 +122,7 @@ function StaffScheduleView({ tab }: { tab: "teacher" | "subs" | "load" }) {
   const [rows, setRows] = useState<Array<{ id?: string; period: number; teacher?: string; absent_teacher?: string; substitute?: string | null; subject: string; grade: string; section: string }>>([]);
   useEffect(() => {
     const d = new Date(date + "T12:00:00");
-    const day = schoolDay(date);
+    const day = schoolDay(date) ?? 0;
     if (d.getDay() > 4) { setRows([]); return; }
     supabase.rpc("staff_school_schedule", { _day: day, _date: date }).then(({ data }) => {
       const x = data as { schedule?: typeof rows; substitutions?: typeof rows } | null;
