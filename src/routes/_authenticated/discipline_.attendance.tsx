@@ -1018,7 +1018,7 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
               {!isAll && <div>توقيع المعلم: ....................</div>}
               <div>مدير المدرسة: ....................</div>
             </div>
-          </section>, document.body)
+          </section>, document.body
         );
       })()}
       </section>
