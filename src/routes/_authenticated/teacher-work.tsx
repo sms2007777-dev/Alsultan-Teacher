@@ -415,6 +415,7 @@ function TeacherWorkPage() {
               </div>
               <button className={navBtn} onClick={() => setWeek(addDays(week, 7))} aria-label="الأسبوع التالي"><ChevronLeft className="h-4 w-4" /></button>
               <button onClick={() => setWeek(iso(sunday(new Date())))} className="rounded-lg border border-border px-3 py-2 text-xs text-primary hover:border-gold">الأسبوع الحالي</button>
+              {tab === "plan" && <button onClick={() => printPage()} className="inline-flex items-center gap-1.5 rounded-lg border border-gold/60 bg-gold/10 px-3 py-2 text-xs font-medium text-gold hover:-translate-y-0.5 transition"><Printer className="h-3.5 w-3.5" /> طباعة الخطة الأسبوعية</button>}
             </>
           )}
           <label className="relative ms-auto">
