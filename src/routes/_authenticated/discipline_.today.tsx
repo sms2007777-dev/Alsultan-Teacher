@@ -4,7 +4,6 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Moon, ShieldCheck, Send, MapPin, ChevronRight, ChevronLeft, CalendarClock, Printer, MessageCircle, UserX } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import moeLogo from "@/assets/moe-official-logo.png";
 import { classLabel } from "@/lib/schedule-utils";
 
 export const Route = createFileRoute("/_authenticated/discipline_/today")({

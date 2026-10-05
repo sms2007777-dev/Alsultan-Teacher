@@ -6,7 +6,6 @@ import { ArrowRight, FileDown, Pencil, Save, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { pickAssignment, slotKey } from "@/lib/class-sync";
 import { classLabel } from "@/lib/schedule-utils";
-import moeLogo from "@/assets/moe-official-logo.png";
 
 export const Route = createFileRoute("/_authenticated/users_/classes_/$classId")({
   beforeLoad: ({ context }) => {

@@ -6,7 +6,6 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Check, Clock3, FileCheck2, LogOut, Plus, Printer, Save, ShieldCheck, Trash2, UserRoundCheck, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import moeLogo from "@/assets/moe-official-logo.png";
 import { classLabel } from "@/lib/schedule-utils";
 
 export const Route = createFileRoute("/_authenticated/discipline_/permissions")({

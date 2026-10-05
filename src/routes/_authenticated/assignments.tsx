@@ -7,7 +7,6 @@ import { ArrowRight, BookOpen, Building2, CalendarDays, Check, CheckCircle2, Fil
 import { supabase } from "@/integrations/supabase/client";
 import { IconCommittees } from "@/components/sultan-icons";
 import { JobDescriptions } from "@/components/job-descriptions";
-import moeLogo from "@/assets/moe-official-logo.png";
 
 export const Route = createFileRoute("/_authenticated/assignments")({
   beforeLoad: ({ context }) => {

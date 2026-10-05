@@ -8,7 +8,6 @@ import {
   ArrowRight, BarChart3, BrainCircuit, ChevronLeft, ChevronRight, FileUp, Loader2, Printer, Save, Trash2, Trophy, X,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import moeLogo from "@/assets/moe-official-logo.png";
 import { ar, pdfToImages } from "@/lib/schedule-utils";
 import { DEFAULT_CALENDAR, weekInfo, weekOrdinal, type Holiday, type SchoolCalendar } from "@/lib/school-weeks";
 import { compareMadrasatiTeachers, extractMadrasatiReport, type CompareInsights, type ExtractedRow } from "@/lib/madrasati-ai.functions";

@@ -9,7 +9,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { analyzeLateness, type LatenessInsights } from "@/lib/lateness-insights.functions";
 import { classLabel } from "@/lib/schedule-utils";
 import { supabase } from "@/integrations/supabase/client";
-import moeLogo from "@/assets/moe-official-logo.png";
 
 export const Route = createFileRoute("/_authenticated/discipline_/attendance")({
   beforeLoad: ({ context }) => {

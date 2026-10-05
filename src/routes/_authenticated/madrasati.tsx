@@ -9,7 +9,6 @@ import {
 import { MyMadrasati } from "@/components/self-views";
 import { supabase } from "@/integrations/supabase/client";
 import { IconMadrasati } from "@/components/sultan-icons";
-import moeLogo from "@/assets/moe-official-logo.png";
 import { ar } from "@/lib/schedule-utils";
 import { DEFAULT_CALENDAR, semesterOf, weekInfo, weekOrdinal, type Holiday, type SchoolCalendar } from "@/lib/school-weeks";
 
