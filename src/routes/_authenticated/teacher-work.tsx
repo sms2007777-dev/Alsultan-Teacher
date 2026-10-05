@@ -257,7 +257,7 @@ function TeacherWorkPage() {
             )}
             <p className="mt-3 text-[11px]">نسبة الممتاز = تقديرات «ممتاز» ÷ عدد التقييمات · نسبة الجيد = «جيد جدًا» + «جيد» ÷ عدد التقييمات · ★ أداء عام ٨٥٪ فأكثر.</p>
             <div className="tw-sign mt-8 flex justify-between px-4 text-xs">
-              <span>وكيل الشؤون التعليمية: ....................</span>
+              <span>المسؤول عن المتابعة: ....................</span>
               <span>مدير المدرسة: ....................</span>
             </div>
           </section>
@@ -362,7 +362,7 @@ function TeacherWorkPage() {
               {isPlan ? "المفتاح: ✓ أُرسلت · ت متأخرة · ✗ لم تُرسل · — لم يُرصد. الأرقام أعلى الجدول هي أرقام الأسابيع الدراسية وتحتها تاريخ بداية الأسبوع." : "المفتاح: ✓ سُلِّم · ✗ لم يُسلَّم · — لم يُرصد."}
             </p>
             <div className="tw-sign mt-8 flex justify-between px-4 text-xs">
-              <span>وكيل الشؤون التعليمية: ....................</span>
+              <span>المسؤول عن المتابعة: ....................</span>
               <span>مدير المدرسة: ....................</span>
             </div>
            </div>
@@ -529,7 +529,7 @@ function TeacherWorkPage() {
           )}
           <div className="hidden print-only">
             <div className="tw-sign mt-6 flex justify-between px-4 text-xs" style={{ display: "flex" }}>
-              <span>وكيل الشؤون التعليمية: ....................</span>
+              <span>المسؤول عن المتابعة: ....................</span>
               <span>مدير المدرسة: ....................</span>
             </div>
           </div>
