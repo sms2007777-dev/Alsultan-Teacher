@@ -65,6 +65,7 @@ function Index() {
   const [currentEmail, setCurrentEmail] = useState("");
   const [pendingEmail, setPendingEmail] = useState("");
   const [hasPlans, setHasPlans] = useState(false);
+  const [hasFollowup, setHasFollowup] = useState(false);
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [newPasswordValue, setNewPasswordValue] = useState("");
@@ -78,9 +79,10 @@ function Index() {
     || (isStaff && ["/discipline", "/schedule", "/growth", "/recognition"].includes(path))
     || path === "/performance"
     || path === "/assignments"
-    || (path === "/plans" && hasPlans);
+    || (path === "/plans" && hasPlans)
+    || (path === "/admin-followup" && hasFollowup);
   const showSection = (title: string, group: string) => group !== ""
-    && (isAdmin || (title === "الخطط والمتابعة" ? hasPlans : !["إدارة المستخدمين", "متابعة الإداريين", "الاختبارات والكنترول", ...(isStaff && !isTeacher ? ["أعمال المعلم"] : [])].includes(title)));
+    && (isAdmin || (title === "الخطط والمتابعة" ? hasPlans : title === "متابعة الإداريين" ? hasFollowup : !["إدارة المستخدمين", "متابعة الإداريين", "الاختبارات والكنترول", ...(isStaff && !isTeacher ? ["أعمال المعلم"] : [])].includes(title)));
 
   useEffect(() => {
     const saved = Number(localStorage.getItem("sultan-zoom"));
@@ -119,6 +121,7 @@ function Index() {
       if (row) setProfile(row);
       if (!isAdmin) {
         void supabase.rpc("my_plan_categories").then(({ data: cats }) => setHasPlans(((cats as string[] | null) ?? []).length > 0));
+        void supabase.rpc("my_followup_codes").then(({ data: fc }) => setHasFollowup(((fc as string[] | null) ?? []).length > 0));
         const [{ data: t }, { data: st }] = await Promise.all([
           supabase.from("teachers").select("id").eq("user_id", data.user.id).maybeSingle(),
           supabase.from("staff").select("position").eq("user_id", data.user.id).maybeSingle(),

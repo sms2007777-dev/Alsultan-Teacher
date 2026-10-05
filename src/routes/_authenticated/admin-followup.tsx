@@ -11,7 +11,13 @@ import { pdfToImages } from "@/lib/schedule-utils";
 import { extractRoleTasks, type FollowTask } from "@/lib/admin-followup.functions";
 
 export const Route = createFileRoute("/_authenticated/admin-followup")({
-  beforeLoad: ({ context }) => { if (!context.isAdmin) throw redirect({ to: "/dashboard" }); },
+  beforeLoad: async ({ context }) => {
+    if (context.isAdmin) return { myCodes: null as string[] | null };
+    const { data } = await supabase.rpc("my_followup_codes");
+    const myCodes = (data as string[] | null) ?? [];
+    if (!myCodes.length) throw redirect({ to: "/dashboard" });
+    return { myCodes };
+  },
   head: () => ({
     meta: [
       { title: "متابعة الإداريين | منصة السلطان الذكية" },
@@ -53,6 +59,9 @@ function stats(tasks: FollowTask[], marks: Mark[]) {
 const tone = (p: number) => (p >= 80 ? "text-success" : p >= 50 ? "text-gold" : "text-destructive");
 
 function AdminFollowupPage() {
+  const { myCodes } = Route.useRouteContext();
+  const readOnly = myCodes !== null;
+  const visibleRoles = readOnly ? ROLES.filter((r) => myCodes.includes(r)) : ROLES;
   const [roles, setRoles] = useState<Record<string, RoleRow>>({});
   const [marks, setMarks] = useState<Mark[]>([]);
   const [date, setDate] = useState(today());
@@ -72,7 +81,7 @@ function AdminFollowupPage() {
 
   const marksOf = (code: string) => marks.filter((m) => m.role_code === code);
   const roleRow = (c: string) => roles[c] ?? { code: c, person_name: "", file_name: "", tasks: [] as FollowTask[] };
-  const configured = ROLES.filter((r) => roles[r]?.tasks.length);
+  const configured = visibleRoles.filter((r) => roles[r]?.tasks.length);
   const overall = useMemo(() => {
     const all = configured.map((c) => stats(roleRow(c).tasks, marksOf(c)));
     const sum = (k: keyof ReturnType<typeof stats>) => all.reduce((a, s) => a + s[k], 0);
@@ -140,7 +149,7 @@ function AdminFollowupPage() {
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {ROLES.map((code) => { const r = roles[code]; const s = stats(r?.tasks ?? [], marksOf(code)); return (
+          {visibleRoles.map((code) => { const r = roles[code]; const s = stats(r?.tasks ?? [], marksOf(code)); return (
             <button key={code} onClick={() => setOpen(code)} className="section-nav-card group !min-h-0 !flex-col !items-stretch !gap-2 text-start">
               <div className="flex items-center justify-between gap-2"><h2 className="font-display text-[15px] font-bold leading-6">{code}</h2>{r?.tasks.length ? <span className={`text-lg font-bold ${tone(s.pct)}`}>{ad(s.pct)}٪</span> : null}</div>
               <div className="text-xs text-muted-foreground">{r?.person_name || "لم يُحدد المسؤول"}</div>
@@ -154,15 +163,15 @@ function AdminFollowupPage() {
             </button>); })}
         </div>
       </main>
-      {open && <RolePanel code={open} row={roles[open]} date={date} marks={marksOf(open)} onClose={() => setOpen(null)}
+      {open && <RolePanel readOnly={readOnly} code={open} row={roles[open]} date={date} marks={marksOf(open)} onClose={() => setOpen(null)}
         onPrint={() => { setPrinting(open); setOpen(null); }}
         onRoleSaved={loadRoles} onMarks={(next) => setMarks((all) => [...all.filter((m) => m.role_code !== open), ...next])} />}
     </div>
   );
 }
 
-function RolePanel({ code, row, date, marks, onClose, onPrint, onRoleSaved, onMarks }: {
-  code: string; row: RoleRow | undefined; date: string; marks: Mark[]; onClose: () => void; onPrint: () => void; onRoleSaved: () => Promise<void>; onMarks: (m: Mark[]) => void;
+function RolePanel({ readOnly = false, code, row, date, marks, onClose, onPrint, onRoleSaved, onMarks }: {
+  readOnly?: boolean; code: string; row: RoleRow | undefined; date: string; marks: Mark[]; onClose: () => void; onPrint: () => void; onRoleSaved: () => Promise<void>; onMarks: (m: Mark[]) => void;
 }) {
   const extract = useServerFn(extractRoleTasks);
   const fileRef = useRef<HTMLInputElement>(null);
