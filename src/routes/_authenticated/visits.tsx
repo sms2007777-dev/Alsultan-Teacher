@@ -584,8 +584,8 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
   return (
     <div className="min-h-screen bg-background" dir="rtl">
       <style>{`
-        .vp{box-sizing:border-box;width:210mm;max-width:100%;margin-inline:auto;color:#000;font-size:8.5pt;background:#fff;padding:8mm}
-        .vp-page{box-sizing:border-box;width:194mm;max-width:100%;height:258mm;background:#fff;position:relative;display:flex;flex-direction:column;overflow:hidden}
+        .vp{box-sizing:border-box;width:210mm;margin-inline:auto;color:#000;font-size:8.5pt;background:#fff;padding:8mm}
+        .vp-page{box-sizing:border-box;width:194mm;height:258mm;background:#fff;position:relative;display:flex;flex-direction:column;overflow:hidden}
         .vp-growth{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
         .vp-growth>.vp-scores{flex:1 1 auto;height:100%}
         .vp table{width:100%;border-collapse:collapse;table-layout:fixed}
@@ -613,7 +613,7 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
         </div>
       </header>
       <p className="no-print mx-auto max-w-3xl px-4 pt-3 text-center text-xs text-muted-foreground">للتصدير PDF اختر «حفظ بتنسيق PDF» في نافذة الطباعة.</p>
-      <div className="p-3 sm:p-6">
+      <div className="p-3 sm:p-6 overflow-x-auto">
         <div className="vp shadow-sm">
           <section ref={pageRef} className="vp-page" style={{ fontSize: `${fs}pt` }}>
             <PrintHeader title={t.title || "استمارة الزيارة الصفية"} />
