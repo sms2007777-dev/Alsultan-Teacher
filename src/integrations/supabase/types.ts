@@ -2230,6 +2230,7 @@ export type Database = {
         Returns: boolean
       }
       my_committee_codes: { Args: never; Returns: string[] }
+      my_growth_overview: { Args: never; Returns: Json }
       my_person_names: { Args: never; Returns: string[] }
       my_plan_categories: { Args: never; Returns: string[] }
       my_staff_id: { Args: never; Returns: string }
