@@ -590,8 +590,9 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
           html,body,.min-h-screen{background:#fff!important}
           body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
           .no-print{display:none!important}.vp{width:auto;font-size:8pt}
-          .vp-page{width:210mm;height:297mm;min-height:0;padding:8mm;overflow:hidden;break-after:page;page-break-after:always}
-          .vp-page:last-child{break-after:auto;page-break-after:auto}.vp-page+.vp-page{margin-top:0}
+          .vp{margin:0!important;padding:0!important}
+          .vp-page{width:210mm;height:auto;max-height:295mm;min-height:0;padding:8mm;overflow:hidden;box-shadow:none!important;break-inside:avoid;page-break-inside:avoid}
+          .vp-page+.vp-page{margin-top:0;break-before:page;page-break-before:always}
           .vp tr{break-inside:avoid}.vp thead{display:table-header-group}}
       `}</style>
       <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
