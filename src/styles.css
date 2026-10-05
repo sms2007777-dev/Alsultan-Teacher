@@ -790,3 +790,9 @@ html[data-font-theme="cairo"] {
 .sky-tile.is-sub { border-color: oklch(0.79 0.145 82 / .7); background: linear-gradient(135deg, oklch(0.98 0.03 85), oklch(1 0 0 / .85)); }
 .sky-class { flex-shrink: 0; display: grid; place-items: center; min-width: 3.4rem; height: 2.6rem; padding: 0 .4rem; border-radius: .65rem; font-size: .75rem; font-weight: 800; color: var(--sky-fg); background: oklch(0.92 0.045 238); }
 .sky-badge { flex-shrink: 0; font-size: .65rem; font-weight: 800; padding: .2rem .5rem; border-radius: 999px; background: var(--gold); color: var(--sky-fg); }
+
+@media print {
+  html, body, #root, main { background: #fff !important; }
+  [class*="bg-muted"], [class*="bg-card"], [class*="bg-background"], [class*="bg-secondary"], [class*="bg-accent"], [class*="bg-gradient"], [class*="bg-slate"], [class*="bg-gray"] { background: #fff !important; background-image: none !important; }
+  .shadow, [class*="shadow-"] { box-shadow: none !important; }
+}
