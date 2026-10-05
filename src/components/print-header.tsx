@@ -5,9 +5,9 @@ import moeLogo from "@/assets/moe-official-logo.png";
  * ترويسة الطباعة الرسمية (قالب وزارة التعليم): نص الجهة يمينًا + فاصل + الشعار، ثم العنوان وخط فاصل.
  * الإدارة واسم المدرسة والتاريخان قابلة للكتابة وتُحفظ على الجهاز لكل نماذج الطباعة.
  */
-type Fields = { dept: string; school: string; hijri: string; greg: string };
+type Fields = { dept: string; school: string };
 const KEY = "sultan-print-header-v1";
-const EMPTY: Fields = { dept: "", school: "", hijri: "", greg: "" };
+const EMPTY: Fields = { dept: "", school: "" };
 
 export function PrintHeader({ title, sub }: { title?: string; sub?: string }) {
   const [f, setF] = useState<Fields>(EMPTY);
@@ -77,12 +77,8 @@ export function PrintHeader({ title, sub }: { title?: string; sub?: string }) {
         </div>
         {title && <h2 className="ph-title">{title}</h2>}
         {sub && <p className="ph-sub">{sub}</p>}
-        <div className="ph-dates">
-          <div className="ph-line"><span>التاريخ:</span><input className="ph-in sm" value={f.hijri} onChange={set("hijri")} placeholder="…/…/… هـ" aria-label="التاريخ الهجري" /></div>
-          <div className="ph-line"><span>الموافق:</span><input className="ph-in sm" value={f.greg} onChange={set("greg")} placeholder="…/…/… م" aria-label="التاريخ الميلادي" /></div>
-        </div>
         <div className="ph-rule" />
-        <p className="ph-hint">اضغط على الحقول المظللة لتغيير اسم المدرسة والإدارة والتاريخ — تُحفظ تلقائيًا ولا يظهر التظليل في الطباعة</p>
+        <p className="ph-hint">اضغط على الحقول المظللة لتغيير اسم المدرسة والإدارة — تُحفظ تلقائيًا ولا يظهر التظليل في الطباعة</p>
       </div>
     </>
   );
