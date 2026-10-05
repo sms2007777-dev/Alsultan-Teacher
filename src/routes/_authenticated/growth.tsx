@@ -19,7 +19,7 @@ import { analyzeGrowthResponse, analyzeGrowthSurvey, generateGrowthPlan, type Ov
 
 export const Route = createFileRoute("/_authenticated/growth")({
   beforeLoad: ({ context }) => {
-    if (!context.isAdmin && !context.isTeacher) throw redirect({ to: "/dashboard" });
+    if (!context.isAdmin && !context.isTeacher && !context.isStaff) throw redirect({ to: "/dashboard" });
   },
   head: () => ({
     meta: [

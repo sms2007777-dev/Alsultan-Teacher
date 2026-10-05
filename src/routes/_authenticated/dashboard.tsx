@@ -75,7 +75,7 @@ function Index() {
   const [notifOpen, setNotifOpen] = useState(false);
   const canOpen = (path: string) => isAdmin
     || (isTeacher && ["/discipline", "/schedule", "/madrasati", "/teacher-work", "/growth", "/visits", "/recognition"].includes(path))
-    || (isStaff && ["/discipline", "/schedule", "/recognition"].includes(path))
+    || (isStaff && ["/discipline", "/schedule", "/growth", "/recognition"].includes(path))
     || path === "/performance"
     || path === "/assignments"
     || (path === "/plans" && hasPlans);
