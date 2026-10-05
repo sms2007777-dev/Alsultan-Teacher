@@ -1,6 +1,6 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import { Sparkles, ArrowRight, FileDown, FileUp, Loader2, Pencil, Plus, Printer, Save, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -591,12 +591,12 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
         .vp th{background:#e8eef8}
         .vp-scores td,.vp-scores th{line-height:1.25}
         .vp-analysis{font-size:7.5pt}
-        @media print{@page{size:A4 portrait;margin:0}
+        @media print{@page{size:A4 portrait;margin:8mm}
           html,body,.min-h-screen{background:#fff!important}
           body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
           .no-print{display:none!important}.vp{width:auto}
           .vp{margin:0!important;padding:0!important}
-          .vp-page{width:210mm;height:auto;min-height:0;padding:8mm;overflow:visible;box-shadow:none!important}
+          .vp-page{width:194mm;height:auto;min-height:0;padding:0;overflow:visible;box-shadow:none!important}
           .vp tr{break-inside:avoid}.vp thead{display:table-header-group}}
       `}</style>
       <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
