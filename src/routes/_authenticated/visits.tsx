@@ -587,20 +587,20 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
         .vp{width:190mm;max-width:100%;margin-inline:auto;color:#000;font-size:8.5pt}
         .vp-page{box-sizing:border-box;min-height:277mm;background:#fff;padding:8mm;position:relative;display:flex;flex-direction:column}
         .vp-page+.vp-page{margin-top:8mm}
-        .vp-growth{flex:1 1 auto;min-height:0;display:flex}
-        .vp-growth>.vp-scores{height:100%}
+        .vp-growth{min-height:0}
         .vp table{width:100%;border-collapse:collapse;table-layout:fixed}
-        .vp th{background:#e8eef8}
-        .vp-scores td,.vp-scores th{line-height:1.25}
+        .vp th{background:#e8eef8;color:#173c78;font-weight:800}
+        .vp-scores td,.vp-scores th{line-height:1.25;padding:3px 5px!important}
+        .vp-scores tbody tr:nth-child(even) td{background:#f8fafc}
         .vp-analysis{font-size:7.2pt;line-height:1.2}
         @media print{@page{size:A4 portrait;margin:8mm}
-          .vp-sig{margin-top:10px!important}
+          .vp-sig{margin-top:auto!important;padding-top:4mm!important;border-top:1px solid #9fb9c8!important;color:#173c78!important}
           html,body,.min-h-screen{background:#fff!important}
           body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
           .no-print{display:none!important}.vp{width:auto}
           .vp{margin:0!important;padding:0!important}
           .p-3,.sm\\:p-6{padding:0!important}
-          .vp-page{width:194mm;height:auto;min-height:275mm;padding:0;overflow:visible;box-shadow:none!important}
+          .vp-page{width:194mm;height:275mm;min-height:0;padding:0;overflow:hidden;box-shadow:none!important}
           .vp tr{break-inside:avoid}.vp thead{display:table-header-group}}
       `}</style>
       <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
