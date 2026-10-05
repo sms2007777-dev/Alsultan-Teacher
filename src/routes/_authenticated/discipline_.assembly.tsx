@@ -1,8 +1,11 @@
 import { mergeDual } from "@/lib/people";
+import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Flag, Search, UserX, ZapOff, Check, RotateCcw, Save } from "lucide-react";
+import { ArrowRight, Flag, Search, UserX, ZapOff, Check, RotateCcw, Save, Printer } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { PrintHeader } from "@/components/print-header";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/discipline_/assembly")({
   beforeLoad: ({ context }) => {
@@ -27,6 +30,11 @@ const ar = (n: number) => n.toLocaleString("ar-SA", { useGrouping: false });
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const hijri = (d: string) => { try { return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(d + "T12:00:00")); } catch { return ""; } };
 const coll = new Intl.Collator("ar-SA");
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const weekStart = (value: string) => { const d = new Date(value + "T12:00:00"); d.setDate(d.getDate() - d.getDay()); return d; };
+const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return iso(x); };
+const shortDate = (d: string) => new Intl.DateTimeFormat("ar-SA-u-ca-gregory", { day: "numeric", month: "numeric" }).format(new Date(d + "T12:00:00"));
+const dayLabel = (d: string) => new Intl.DateTimeFormat("ar-SA", { weekday: "long" }).format(new Date(d + "T12:00:00"));
 
 function AssemblyPage() {
   const { isAdmin, user } = Route.useRouteContext();
@@ -39,7 +47,7 @@ function AssemblyPage() {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState("");
-  const [tab, setTab] = useState<"day" | "report">("day");
+  const [tab, setTab] = useState<"day" | "week" | "report">("day");
   const y = date.slice(0, 4);
 
   useEffect(() => {
@@ -97,11 +105,30 @@ function AssemblyPage() {
       return { t, abs: rs.filter((r) => r.absent).length, ina: rs.filter((r) => r.inactive).length, days };
     }).sort((a, b) => b.abs + b.ina - (a.abs + a.ina) || coll.compare(a.t.full_name, b.t.full_name));
   }, [year, teachers]);
+  const weekDates = useMemo(() => {
+    const start = weekStart(date);
+    return Array.from({ length: 5 }, (_, i) => addDays(start, i));
+  }, [date]);
+  const weekStatus = (teacherId: string, day: string) => {
+    const rec = year.find((r) => r.teacher_id === teacherId && r.assembly_date === day);
+    return rec?.absent ? "غائب" : rec?.inactive ? "غير فعّال" : "حاضر";
+  };
+  const weeklySummary = (teacherId: string, status: "حاضر" | "غائب" | "غير فعّال") => weekDates.filter((d) => weekStatus(teacherId, d) === status).length;
 
   const btn = (on: boolean, tone: "d" | "g") => `inline-flex h-10 min-w-[92px] items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition active:scale-95 ${on ? (tone === "d" ? "border-destructive bg-destructive text-destructive-foreground" : "border-gold bg-gold text-foreground") : "border-border bg-background text-muted-foreground hover:border-primary"}`;
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
+      <style>{`@media print{@page{size:A4 landscape;margin:5mm}html,body{background:#fff!important}.assembly-screen{display:none!important}.assembly-week-print{display:block!important;background:#fff!important;color:#000!important}.assembly-week-print table{width:100%!important;border-collapse:collapse!important;table-layout:fixed!important}.assembly-week-print th,.assembly-week-print td{border:1px solid #777!important;padding:.55mm .8mm!important;text-align:center!important;font-size:7pt!important;line-height:1!important}.assembly-week-print thead{display:table-header-group}.assembly-week-print tr{break-inside:avoid}.assembly-week-print .ph-logo{height:54px!important;max-width:130px!important}.assembly-week-print .ph-title{margin-top:1mm!important}.assembly-week-sign{margin-top:2.5mm!important;padding-inline:8mm!important;font-size:7.5pt!important;break-inside:avoid!important}}`}</style>
+      <section className="assembly-week-print hidden bg-white text-black">
+        <PrintHeader title="تقرير حضور الطابور الصباحي الأسبوعي" sub={`${shortDate(weekDates[0] ?? date)} – ${shortDate(weekDates[4] ?? date)}`} />
+        <table>
+          <thead><tr><th style={{ width: 34 }}>م</th><th style={{ width: 190, textAlign: "right" }}>الاسم</th>{weekDates.map((d) => <th key={d}>{dayLabel(d)}<span style={{ display: "block", fontSize: "8pt", fontWeight: 400 }}>{shortDate(d)}</span></th>)}<th>حضور</th><th>غياب</th><th>غير فعّال</th></tr></thead>
+          <tbody>{teachers.map((t, i) => <tr key={t.id}><td>{ar(i + 1)}</td><td style={{ textAlign: "right", fontWeight: 700 }}>{t.full_name}</td>{weekDates.map((d) => { const s = weekStatus(t.id, d); return <td key={d}>{s}</td>; })}<td>{ar(weeklySummary(t.id, "حاضر"))}</td><td>{ar(weeklySummary(t.id, "غائب"))}</td><td>{ar(weeklySummary(t.id, "غير فعّال"))}</td></tr>)}</tbody>
+        </table>
+        <div className="assembly-week-sign" style={{ display: "flex", justifyContent: "space-between", marginTop: "10mm", paddingInline: "10mm", fontSize: "9pt", fontWeight: 700 }}><span>وكيل الشؤون التعليمية: ....................</span><span>مدير المدرسة: ....................</span></div>
+      </section>
+      <div className="assembly-screen">
       <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-5 sm:px-8">
           <Link to="/discipline" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition hover:-translate-y-0.5 hover:border-gold hover:text-gold" aria-label="رجوع"><ArrowRight className="h-5 w-5" /></Link>
@@ -117,7 +144,7 @@ function AssemblyPage() {
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-xs text-muted-foreground">اليوم<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-1 block h-11 w-44 rounded-lg border border-border bg-background px-3 text-sm" /><span className="mt-1 block text-[11px] text-gold">{hijri(date)}</span></label>
           <div className="mr-auto flex gap-1 rounded-lg border border-border bg-card p-1">
-            {([["day", "تسجيل اليوم"], ["report", `تقرير ${ar(+y)}م`]] as const).map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`h-9 rounded-md px-4 text-sm ${tab === k ? "bg-primary text-primary-foreground" : ""}`}>{l}</button>)}
+            {([["day", "تسجيل اليوم"], ["week", "التقرير الأسبوعي"], ["report", `تقرير ${ar(+y)}م`]] as const).map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`h-9 rounded-md px-4 text-sm ${tab === k ? "bg-primary text-primary-foreground" : ""}`}>{l}</button>)}
           </div>
         </div>
 
@@ -182,6 +209,12 @@ function AssemblyPage() {
             </table>
           </div>
         )}
+        {tab === "week" && (
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center gap-3"><div><h2 className="font-display text-xl font-bold">تقرير الحضور الأسبوعي</h2><p className="text-xs text-muted-foreground">من {shortDate(weekDates[0] ?? date)} إلى {shortDate(weekDates[4] ?? date)}</p></div><Button className="ms-auto" onClick={() => printPage()}><Printer />طباعة التقرير الأسبوعي</Button></div>
+            <div className="overflow-x-auto rounded-xl border border-border bg-card"><table className="w-full min-w-[820px] text-sm"><thead className="bg-muted/50"><tr><th className="px-3 py-3 text-right">الاسم</th>{weekDates.map((d) => <th key={d} className="px-2 py-3 text-center">{dayLabel(d)}<span className="block text-[10px] font-normal text-muted-foreground">{shortDate(d)}</span></th>)}<th className="px-2 py-3 text-center">حضور</th><th className="px-2 py-3 text-center">غياب</th><th className="px-2 py-3 text-center">غير فعّال</th></tr></thead><tbody>{teachers.map((t) => <tr key={t.id} className="border-t border-border"><td className="px-3 py-3 font-medium">{t.full_name}</td>{weekDates.map((d) => { const s = weekStatus(t.id, d); return <td key={d} className={`px-2 py-3 text-center text-xs font-medium ${s === "غائب" ? "text-destructive" : s === "غير فعّال" ? "text-gold" : "text-primary"}`}>{s}</td>; })}<td className="px-2 py-3 text-center">{ar(weeklySummary(t.id, "حاضر"))}</td><td className="px-2 py-3 text-center text-destructive">{ar(weeklySummary(t.id, "غائب"))}</td><td className="px-2 py-3 text-center text-gold">{ar(weeklySummary(t.id, "غير فعّال"))}</td></tr>)}</tbody></table></div>
+          </section>
+        )}
       </main>
 
       {isAdmin && tab === "day" && (
@@ -192,6 +225,7 @@ function AssemblyPage() {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

@@ -5,7 +5,8 @@ import { ArrowRight, BarChart3, BookOpen, CalendarCheck, CheckCheck, ChevronLeft
 import { MyTeacherWork } from "@/components/self-views";
 import { supabase } from "@/integrations/supabase/client";
 import { IconTeacher } from "@/components/sultan-icons";
-import moeLogo from "@/assets/moe-official-logo.png";
+import { PrintHeader } from "@/components/print-header";
+import { Button } from "@/components/ui/button";
 import { ar } from "@/lib/schedule-utils";
 import { DEFAULT_CALENDAR, semesterOf, weekInfo, weekOrdinal, type Holiday, type SchoolCalendar } from "@/lib/school-weeks";
 
@@ -170,16 +171,17 @@ function TeacherWorkPage() {
         main{padding:0!important;max-width:none!important;margin:0!important}
         .tw-print{border-radius:0!important;overflow:visible!important}
         .tw-print::before,.tw-print::after{display:none!important}
-        .tw-print table{width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:11px!important}
-        .tw-print td button,.tw-print td span{font-size:11px!important;font-weight:600!important}
-        .tw-sign{break-inside:avoid;margin-top:8mm!important}
-        .tw-print th,.tw-print td{border:1px solid #999!important;padding:.9mm 1mm!important;text-align:center!important;overflow-wrap:anywhere!important}
+        .tw-print table{width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:9px!important}
+        .tw-print td button,.tw-print td span{font-size:9px!important;font-weight:600!important}
+        .tw-sign{break-inside:avoid;margin-top:4mm!important;font-size:8pt!important}
+        .tw-print th,.tw-print td{border:1px solid #999!important;padding:.55mm .8mm!important;line-height:1.05!important;text-align:center!important;overflow-wrap:anywhere!important}
         .tw-print td button{border:none!important;background:none!important;padding:0!important;min-width:0!important;color:#000!important}
         .tw-print tr{break-inside:avoid}
         .tw-print thead{display:table-header-group}
         .tw-print .overflow-x-auto{overflow:visible!important}
         .tw-print .text-muted-foreground{color:#000!important}
         .tw-print thead tr{background:#e8e8e8!important}
+        .tw-print .ph-logo{height:64px!important;max-width:145px!important}
       }`}</style>;
 
   if (ana) {
@@ -212,8 +214,7 @@ function TeacherWorkPage() {
           </div>
           <section className="tw-print ds-card overflow-x-auto bg-white p-5 text-black">
             <div className="text-center">
-              <img src={moeLogo} alt="وزارة التعليم" className="mx-auto h-12 w-auto" />
-              <h2 className="mt-1 text-lg font-bold">تقرير تحليل ممارسات التعليم الأسبوعي</h2>
+              <PrintHeader title="تقرير تحليل ممارسات التعليم الأسبوعي" />
               <p className="mb-3 text-xs">{weekTitle} · {gDate(week)} – {gDate(addDays(week, 4))} · البنود: {activeRubric.map((i) => i.label).join("، ")}</p>
             </div>
             {loading ? <div className="grid place-items-center p-8"><Loader2 className="h-6 w-6 animate-spin" /></div> : (
@@ -306,11 +307,9 @@ function TeacherWorkPage() {
           <section key={gi} style={gi ? { breakBefore: "page" } : undefined} className="mb-6 tw-print ds-card overflow-x-auto bg-white p-5 text-black">
            <div className="w-full">
             <div className="text-center">
-              <img src={moeLogo} alt="وزارة التعليم" className="mx-auto h-12 w-auto" />
-              <h2 className="mt-1 text-lg font-bold">{isPlan ? "بيان متابعة إرسال الخطة الأسبوعية" : "بيان تسليم توزيع المنهج"}</h2>
+              <PrintHeader title={isPlan ? "بيان متابعة إرسال الخطة الأسبوعية" : "بيان تسليم توزيع المنهج"} />
               <p className="mb-3 text-xs">
                 {isPlan ? `${g.title ? `شهر ${g.title} · ` : ""}الأسابيع المعتمدة: ${ar(g.weeks.length)} أسبوعًا` : "الفصلان الدراسيان الأول والثاني"}
-                {" · "}تاريخ الطباعة: {gDate(iso(new Date()))} م — {hDate(iso(new Date()))} هـ
               </p>
             </div>
             {isPlan && g.weeks.length === 0 ? (
@@ -394,7 +393,7 @@ function TeacherWorkPage() {
             <h1 className="font-display text-3xl sm:text-4xl">أعمال المعلم</h1>
             <p className="mt-1 text-sm text-muted-foreground">متابعة الممارسات التعليمية أسبوعيًا</p>
           </div>
-          <button onClick={() => printPage()} className={`${navBtn} ms-auto h-11 w-11`} aria-label="طباعة" title="طباعة"><Printer className="h-5 w-5" /></button>
+          {tab === "plan" && <Button onClick={() => printPage()} className="ms-auto"><Printer />طباعة تقرير الأسبوع</Button>}
         </div>
 
         <nav className="no-print ds-card mb-5 flex gap-1 p-1.5">
@@ -466,8 +465,7 @@ function TeacherWorkPage() {
 
         <section className="tw-print ds-card overflow-hidden p-0">
           <div className="hidden p-0 text-center print-only">
-            <img src={moeLogo} alt="وزارة التعليم" className="mx-auto h-12 w-auto" />
-            <h2 className="mt-1 text-base font-bold">{title}</h2>
+            <PrintHeader title={title} />
             <p className="mb-2 text-xs">{tab === "curriculum" ? semTitle : `${weekTitle} · ${gDate(week)} – ${gDate(addDays(week, 4))}`}</p>
           </div>
           {loading ? (
