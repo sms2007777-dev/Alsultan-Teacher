@@ -484,6 +484,13 @@
       "when": 1791203074791,
       "tag": "0068_allow_staff_read_school_schedule_and_substitutions",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1791203126513,
+      "tag": "0069_safe_staff_school_schedule_view",
+      "breakpoints": true
     }
   ]
 }

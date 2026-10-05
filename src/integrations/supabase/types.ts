@@ -2248,6 +2248,10 @@ export type Database = {
           teacher_name: string
         }[]
       }
+      staff_school_schedule: {
+        Args: { _date: string; _day: number }
+        Returns: Json
+      }
       substitution_fairness: {
         Args: { _from: string; _to: string }
         Returns: {
