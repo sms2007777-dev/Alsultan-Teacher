@@ -466,7 +466,7 @@ function WeekGrid({ slots, onCell, onMove, label }: { slots: Slot[]; onCell?: (d
   );
 }
 
-function PrintHead({ title, sub }: { title: string; sub?: string }) {
+function PrintHead({ title, sub }: { title: string; sub?: string | undefined }) {
   return (
     <div className="schedule-print-head print-only hidden">
       <PrintHeader title={title} sub={sub} />
