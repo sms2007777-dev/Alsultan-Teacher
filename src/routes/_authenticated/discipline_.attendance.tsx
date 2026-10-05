@@ -849,7 +849,7 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
           </div>
         </div>, document.body
       )}
-      {teacherId && teacherId !== "all" && report === "absence" && (
+      {teacherId && teacherId !== "all" && report === "absence" && createPortal(
         <section className="abs-rep-doc" dir="rtl" style={{ fontSize: "10.5pt" }}>
           <PrintHeader title="تقرير غياب معلم" />
           <p style={{ textAlign: "center", fontSize: "10pt", margin: "0 0 8px" }}>{teacher?.full_name}{teacher?.specialization ? ` — ${teacher.specialization}` : ""}{(from || to) ? ` · الفترة: ${from || "بداية العام"} — ${to || "حتى تاريخه"}` : ""}</p>
@@ -875,7 +875,7 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
             <div>توقيع المعلم: ....................</div>
             <div>مدير المدرسة: ....................</div>
           </div>
-        </section>
+        </section>, document.body
       )}
 
       {teacherId === "all" && report === "absence" && (
@@ -995,7 +995,7 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
         const period = (from || to) ? `الفترة: ${from ? hijri(from) : "بداية العام"} — ${to ? hijri(to) : "حتى تاريخه"}` : undefined;
         const isAll = teacherId === "all";
         const title = report === "absence" ? "تقرير غياب جميع المعلمين" : isAll ? "تقرير تأخر جميع المعلمين" : "تقرير تأخر معلم";
-        return (
+        return createPortal(
           <section className="abs-rep-doc" dir="rtl" style={{ fontSize: "10.5pt" }}>
             <PrintHeader title={title} sub={!isAll ? [teacher?.full_name, period].filter(Boolean).join(" · ") : period} />
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
@@ -1018,7 +1018,7 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
               {!isAll && <div>توقيع المعلم: ....................</div>}
               <div>مدير المدرسة: ....................</div>
             </div>
-          </section>
+          </section>, document.body
         );
       })()}
       </section>

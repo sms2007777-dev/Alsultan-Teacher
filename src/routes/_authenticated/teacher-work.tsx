@@ -257,7 +257,7 @@ function TeacherWorkPage() {
             )}
             <p className="mt-3 text-[11px]">نسبة الممتاز = تقديرات «ممتاز» ÷ عدد التقييمات · نسبة الجيد = «جيد جدًا» + «جيد» ÷ عدد التقييمات · ★ أداء عام ٨٥٪ فأكثر.</p>
             <div className="tw-sign mt-8 flex justify-between px-4 text-xs">
-              <span>وكيل الشؤون التعليمية: ....................</span>
+              <span>المسؤول عن المتابعة: ....................</span>
               <span>مدير المدرسة: ....................</span>
             </div>
           </section>
@@ -362,7 +362,7 @@ function TeacherWorkPage() {
               {isPlan ? "المفتاح: ✓ أُرسلت · ت متأخرة · ✗ لم تُرسل · — لم يُرصد. الأرقام أعلى الجدول هي أرقام الأسابيع الدراسية وتحتها تاريخ بداية الأسبوع." : "المفتاح: ✓ سُلِّم · ✗ لم يُسلَّم · — لم يُرصد."}
             </p>
             <div className="tw-sign mt-8 flex justify-between px-4 text-xs">
-              <span>وكيل الشؤون التعليمية: ....................</span>
+              <span>المسؤول عن المتابعة: ....................</span>
               <span>مدير المدرسة: ....................</span>
             </div>
            </div>
@@ -415,6 +415,7 @@ function TeacherWorkPage() {
               </div>
               <button className={navBtn} onClick={() => setWeek(addDays(week, 7))} aria-label="الأسبوع التالي"><ChevronLeft className="h-4 w-4" /></button>
               <button onClick={() => setWeek(iso(sunday(new Date())))} className="rounded-lg border border-border px-3 py-2 text-xs text-primary hover:border-gold">الأسبوع الحالي</button>
+              {tab === "plan" && <button onClick={() => printPage()} className="inline-flex items-center gap-1.5 rounded-lg border border-gold/60 bg-gold/10 px-3 py-2 text-xs font-medium text-gold hover:-translate-y-0.5 transition"><Printer className="h-3.5 w-3.5" /> طباعة الخطة الأسبوعية</button>}
             </>
           )}
           <label className="relative ms-auto">
@@ -529,7 +530,7 @@ function TeacherWorkPage() {
           )}
           <div className="hidden print-only">
             <div className="tw-sign mt-6 flex justify-between px-4 text-xs" style={{ display: "flex" }}>
-              <span>وكيل الشؤون التعليمية: ....................</span>
+              <span>المسؤول عن المتابعة: ....................</span>
               <span>مدير المدرسة: ....................</span>
             </div>
           </div>
