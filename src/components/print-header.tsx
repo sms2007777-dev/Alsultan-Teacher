@@ -9,7 +9,7 @@ type Fields = { dept: string; school: string };
 const KEY = "sultan-print-header-v1";
 const EMPTY: Fields = { dept: "", school: "" };
 
-export function PrintHeader({ title, sub }: { title?: string; sub?: string }) {
+export function PrintHeader({ title, sub }: { title?: string | undefined; sub?: string | undefined }) {
   const [f, setF] = useState<Fields>(EMPTY);
   useEffect(() => {
     try {
