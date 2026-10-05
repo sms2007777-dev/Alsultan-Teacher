@@ -1,6 +1,6 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import { Sparkles, ArrowRight, FileDown, FileUp, Loader2, Pencil, Plus, Printer, Save, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -558,8 +558,13 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
   const cell = { border: "1px solid #555", padding: "2px 4px" } as const;
   const extra = Object.entries(v.info ?? {}).filter(([, x]) => x);
   const rows = t.sections.flatMap((section, si) => section.items.map((item, ii) => ({ section: section.title || `المجال ${si + 1}`, si, ii, item })));
-  const splitAt = Math.max(1, Math.ceil(rows.length * 0.48));
-  const pages = [rows.slice(0, splitAt), rows.slice(splitAt)];
+  const pageRef = useRef<HTMLElement>(null);
+  const [fs, setFs] = useState(8.5);
+  useLayoutEffect(() => {
+    const el = pageRef.current; if (!el) return;
+    const limit = (281 / 25.4) * 96; // ارتفاع A4 ناقص الهوامش بالبكسل
+    if (el.scrollHeight > limit && fs > 6.5) setFs((f) => Math.round((f - 0.25) * 100) / 100);
+  }, [fs, rows.length]);
   const ScoreTable = ({ pageRows }: { pageRows: typeof rows }) => {
     let lastSection = "";
     return <table className="vp-scores">
@@ -586,13 +591,12 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
         .vp th{background:#e8eef8}
         .vp-scores td,.vp-scores th{line-height:1.25}
         .vp-analysis{font-size:7.5pt}
-        @media print{@page{size:A4 portrait;margin:0}
+        @media print{@page{size:A4 portrait;margin:8mm}
           html,body,.min-h-screen{background:#fff!important}
           body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-          .no-print{display:none!important}.vp{width:auto;font-size:8pt}
+          .no-print{display:none!important}.vp{width:auto}
           .vp{margin:0!important;padding:0!important}
-          .vp-page{width:210mm;height:auto;max-height:295mm;min-height:0;padding:8mm;overflow:hidden;box-shadow:none!important;break-inside:avoid;page-break-inside:avoid}
-          .vp-page+.vp-page{margin-top:0;break-before:page;page-break-before:always}
+          .vp-page{width:194mm;height:auto;min-height:0;padding:0;overflow:visible;box-shadow:none!important}
           .vp tr{break-inside:avoid}.vp thead{display:table-header-group}}
       `}</style>
       <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
@@ -606,7 +610,7 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
       <p className="no-print mx-auto max-w-3xl px-4 pt-3 text-center text-xs text-muted-foreground">للتصدير PDF اختر «حفظ بتنسيق PDF» في نافذة الطباعة.</p>
       <div className="p-3 sm:p-6">
         <div className="vp shadow-sm">
-          <section className="vp-page">
+          <section ref={pageRef} className="vp-page" style={{ fontSize: `${fs}pt` }}>
             <PrintHeader title={t.title || "استمارة الزيارة الصفية"} />
             <table style={{ marginBottom: 5 }}>
             <tbody>
@@ -616,11 +620,7 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
               {extra.length > 0 && <tr><td style={cell} colSpan={3}>{extra.map(([k, x]) => <span key={k} style={{ marginInlineEnd: 16 }}><b>{k}:</b> {x}</span>)}</td></tr>}
             </tbody>
             </table>
-            <ScoreTable pageRows={pages[0] ?? []} />
-          </section>
-          <section className="vp-page">
-            <PrintHeader title={`${t.title || "استمارة الزيارة الصفية"} — تابع`} />
-            <ScoreTable pageRows={pages[1] ?? []} />
+            <ScoreTable pageRows={rows} />
             <table style={{ marginTop: 5 }}><tbody><tr><td style={{ ...cell, fontWeight: 800, background: "#e8eef8" }} colSpan={2}>الإجمالي</td><td style={{ ...cell, textAlign: "center", fontWeight: 800 }}>{c.max}</td><td style={{ ...cell, textAlign: "center", fontWeight: 800 }}>{c.total} ({c.pct}٪ — {grade(c.pct)})</td></tr></tbody></table>
           {v.analysis && (
             <table className="vp-analysis" style={{ marginTop: 5 }}>
