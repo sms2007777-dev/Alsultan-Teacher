@@ -134,6 +134,16 @@ function TeacherWorkPage() {
     await supabase.from("teacher_work_settings").upsert({ id: 1, disabled_items: next, updated_at: new Date().toISOString() });
   }
 
+  const [solo, setSolo] = useState<null | { t: Teacher; recs: Record<string, string> }>(null);
+  useEffect(() => { const f = () => setSolo(null); window.addEventListener("afterprint", f); return () => window.removeEventListener("afterprint", f); }, []);
+  async function printSolo(t: Teacher) {
+    const { data } = await supabase.from("teacher_work_records").select("item, value, period_key").eq("teacher_id", t.id).in("period_key", [week, semKey]);
+    const recs: Record<string, string> = {};
+    for (const r of data ?? []) if ((r.item === "curriculum") === (r.period_key === semKey)) recs[r.item] = r.value;
+    setSolo({ t, recs });
+    setTimeout(() => printPage(), 300);
+  }
+
   const list = useMemo(() => teachers.filter((t) => !q || t.full_name.includes(q) || t.specialization.includes(q)), [teachers, q]);
   const v = (tid: string, item: string) => vals[`${tid}|${item}`] ?? "";
   const activeRubric = RUBRIC_ITEMS.filter((i) => !disabled.includes(i.key));
@@ -458,15 +468,48 @@ function TeacherWorkPage() {
                     </button>
                   );
                 })}
-                <button onClick={() => setAna(true)} className="ms-auto inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition hover:-translate-y-0.5"><BarChart3 className="h-4 w-4" /> تحليل ممارسات التعليم (تقرير أسبوعي)</button>
+                <button onClick={() => { setSolo(null); setTimeout(() => printPage(), 50); }} className="ms-auto inline-flex items-center gap-2 rounded-lg border border-gold/60 bg-gold/10 px-4 py-2 text-xs font-medium text-gold transition hover:-translate-y-0.5"><Printer className="h-4 w-4" /> طباعة سجل الأسبوع (جماعي)</button>
+                <button onClick={() => setAna(true)} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition hover:-translate-y-0.5"><BarChart3 className="h-4 w-4" /> تحليل ممارسات التعليم (تقرير أسبوعي)</button>
+              </div>
+              <div className="mt-2 text-xs text-muted-foreground">للطباعة الفردية: اضغط أيقونة الطابعة بجانب اسم المعلم.</div>
+              <div>
               </div>
             </div>
           )}
         </section>
 
-        <section className="tw-print ds-card overflow-hidden p-0">
+        {solo && (
+          <section className="tw-print hidden print-only bg-white text-black">
+            <PrintHeader title="سجل متابعة عمل المعلم" />
+            <table className="mb-3 w-full text-sm">
+              <tbody>
+                <tr><th className="p-2">اسم المعلم</th><td className="p-2">{solo.t.full_name}</td><th className="p-2">التخصص</th><td className="p-2">{solo.t.specialization || "—"}</td></tr>
+                <tr><th className="p-2">الأسبوع</th><td className="p-2">{weekTitle}</td><th className="p-2">الفترة</th><td className="p-2">{gDate(week)} – {gDate(addDays(week, 4))} · {semTitle}</td></tr>
+              </tbody>
+            </table>
+            <table className="w-full text-sm">
+              <thead><tr><th className="w-10 p-2">م</th><th className="p-2">البند</th><th className="p-2">التقدير / الحالة</th></tr></thead>
+              <tbody>
+                <tr><td className="p-2">{ar(1)}</td><td className="p-2">إرسال الخطة الأسبوعية</td><td className="p-2">{PLAN[solo.recs["plan"] ?? ""]?.label ?? "لم يُرصد"}</td></tr>
+                <tr><td className="p-2">{ar(2)}</td><td className="p-2">تسليم توزيع المنهج</td><td className="p-2">{CURR[solo.recs["curriculum"] ?? ""]?.label ?? "لم يُرصد"}</td></tr>
+                {activeRubric.map((i, k) => (
+                  <tr key={i.key}><td className="p-2">{ar(k + 3)}</td><td className="p-2">{i.label}</td><td className="p-2">{RUBRIC.find((x) => x.v === solo.recs[i.key])?.label ?? "—"}</td></tr>
+                ))}
+                <tr><td className="p-2" colSpan={2}><b>نسبة الممارسات</b></td><td className="p-2"><b>{(() => { const g = activeRubric.map((i) => RUBRIC.find((r) => r.v === solo.recs[i.key])).filter(Boolean) as typeof RUBRIC; return g.length ? `${ar(Math.round((g.reduce((s, r) => s + r.pts, 0) / (g.length * 3)) * 100))}٪` : "—"; })()}</b></td></tr>
+              </tbody>
+            </table>
+            <div className="mt-4 text-xs">ملاحظات: ..............................................................................................................</div>
+            <div className="tw-sign mt-8 flex justify-between px-4 text-xs" style={{ display: "flex" }}>
+              <span>توقيع المعلم: ....................</span>
+              <span>المسؤول عن المتابعة: ....................</span>
+              <span>مدير المدرسة: ....................</span>
+            </div>
+          </section>
+        )}
+
+        <section className={`tw-print ds-card overflow-hidden p-0 ${solo ? "no-print" : ""}`}>
           <div className="hidden p-0 text-center print-only">
-            <PrintHeader title={title} />
+            <PrintHeader title={tab === "rubric" ? "سجل متابعة عمل المعلمين الأسبوعي" : title} />
             <p className="mb-2 text-xs">{tab === "curriculum" ? semTitle : `${weekTitle} · ${gDate(week)} – ${gDate(addDays(week, 4))}`}</p>
           </div>
           {loading ? (
@@ -488,7 +531,7 @@ function TeacherWorkPage() {
                   {list.map((t, idx) => (
                     <tr key={t.id} className="border-t border-border transition hover:bg-muted/30">
                       <td className="p-3 text-center text-muted-foreground">{ar(idx + 1)}</td>
-                      <td className="p-3"><div className="font-medium">{t.full_name}</div><div className="text-xs text-muted-foreground no-print">{t.specialization}</div></td>
+                      <td className="p-3"><div className="flex items-center gap-2"><span className="font-medium">{t.full_name}</span><button onClick={() => printSolo(t)} title="طباعة سجل المعلم" aria-label={`طباعة سجل ${t.full_name}`} className="no-print text-gold hover:text-primary"><Printer className="h-3.5 w-3.5" /></button></div><div className="text-xs text-muted-foreground no-print">{t.specialization}</div></td>
                       {tab === "plan" && (() => {
                         const cur = v(t.id, "plan");
                         const next = PLAN_CYCLE[(PLAN_CYCLE.indexOf(cur) + 1) % PLAN_CYCLE.length]!;
