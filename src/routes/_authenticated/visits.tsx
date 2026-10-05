@@ -629,8 +629,8 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
           {v.analysis && (<>
             <table className="vp-analysis" style={{ marginTop: 5 }}>
               <tbody>
-                <tr><td style={{ ...cell, fontWeight: 800, background: "#e8eef8" }}>مواطن القوة / التميز</td></tr>
-                <tr><td style={cell}><ul style={{ margin: 0, paddingInlineStart: 16 }}>{[...v.analysis.strengths, ...v.analysis.distinctions].length ? [...v.analysis.strengths, ...v.analysis.distinctions].map((x, j) => <li key={j}>{x}</li>) : <li>—</li>}</ul></td></tr>
+                <tr><td style={{ ...cell, padding: "1px 4px", fontWeight: 800, background: "#e8eef8" }}>مواطن القوة / التميز</td></tr>
+                <tr><td style={{ ...cell, padding: "1px 4px" }}><ul style={{ margin: 0, paddingInlineStart: 16 }}>{[...v.analysis.strengths, ...v.analysis.distinctions].length ? [...v.analysis.strengths, ...v.analysis.distinctions].map((x, j) => <li key={j}>{x}</li>) : <li>—</li>}</ul></td></tr>
               </tbody>
             </table>
             <table className="vp-analysis" style={{ marginTop: 5 }}>
