@@ -505,6 +505,13 @@
       "when": 1791203288957,
       "tag": "0071_restrict_staff_direct_schedule_access",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1791203504243,
+      "tag": "0072_followup_self_view",
+      "breakpoints": true
     }
   ]
 }
