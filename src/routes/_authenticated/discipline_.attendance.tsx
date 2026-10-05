@@ -872,7 +872,7 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
           </table>
           <p style={{ marginTop: 8, fontSize: "10pt", fontWeight: 700 }}>الإجمالي: {ar(absences.length)} يوم · بعذر: {ar(absEx.size)} · بدون عذر: {ar(absences.length - absEx.size)}</p>
           <div style={{ display: "flex", justifyContent: "space-between", marginTop: 24, fontSize: "10pt" }}>
-            <div>وكيل الشؤون التعليمية: ....................</div>
+            <div>توقيع المعلم: ....................</div>
             <div>مدير المدرسة: ....................</div>
           </div>
         </section>
@@ -884,6 +884,7 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
             <h2 className="font-display text-lg">غياب جميع المعلمين</h2>
             <span className="rounded-full bg-destructive/10 px-3 py-1.5 text-xs text-destructive">إجمالي أيام الغياب: {ar(absByTeacher.reduce((a, r) => a + r.count, 0))}</span>
             <span className="rounded-full bg-muted px-3 py-1.5 text-xs text-muted-foreground">عدد المعلمين المتغيبين: {ar(absByTeacher.length)}</span>
+            <button onClick={() => printPage()} className="no-print ms-auto inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium transition hover:border-gold hover:text-gold"><Printer className="h-4 w-4" /> طباعة التقرير</button>
           </div>
           <div className="overflow-hidden rounded-xl border border-border bg-card">
             {loading && <p className="p-6 text-center text-sm text-muted-foreground">جارٍ التحميل…</p>}
@@ -902,6 +903,7 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
 
       {teacherId && teacherId !== "all" && report === "late" && (
         <div className="space-y-4">
+          <div className="flex"><h2 className="font-display text-lg">تأخر {teacher?.full_name}</h2><button onClick={() => printPage()} className="no-print ms-auto inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium transition hover:border-gold hover:text-gold"><Printer className="h-4 w-4" /> طباعة التقرير</button></div>
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5 sm:col-span-1">
               <div className="text-xs text-muted-foreground">إجمالي التأخر بدون عذر</div>
@@ -949,6 +951,7 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
 
       {teacherId === "all" && report === "late" && (
         <div className="space-y-4">
+          <div className="flex"><h2 className="font-display text-lg">تأخر جميع المعلمين</h2><button onClick={() => printPage()} className="no-print ms-auto inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium transition hover:border-gold hover:text-gold"><Printer className="h-4 w-4" /> طباعة التقرير</button></div>
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5">
               <div className="text-xs text-muted-foreground">إجمالي التأخر بدون عذر</div>
@@ -986,6 +989,38 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
           </div>
         </div>
       )}
+      {(teacherId === "all" || report === "late") && teacherId && (() => {
+        const B = { border: "1px solid #000", padding: "4px 6px", textAlign: "center" as const };
+        const H = { ...B, background: "#e8eef8", color: "#173c78" };
+        const period = (from || to) ? `الفترة: ${from ? hijri(from) : "بداية العام"} — ${to ? hijri(to) : "حتى تاريخه"}` : undefined;
+        const isAll = teacherId === "all";
+        const title = report === "absence" ? "تقرير غياب جميع المعلمين" : isAll ? "تقرير تأخر جميع المعلمين" : "تقرير تأخر معلم";
+        return (
+          <section className="abs-rep-doc" dir="rtl" style={{ fontSize: "10.5pt" }}>
+            <PrintHeader title={title} sub={!isAll ? [teacher?.full_name, period].filter(Boolean).join(" · ") : period} />
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              {report === "absence" ? (<>
+                <thead><tr>{["م", "الاسم", "عدد أيام الغياب", "آخر غياب", "التوقيع"].map((h) => <th key={h} style={H}>{h}</th>)}</tr></thead>
+                <tbody>{absByTeacher.map((r, i) => <tr key={r.id} style={{ breakInside: "avoid" }}><td style={{ ...B, width: "6%" }}>{ar(i + 1)}</td><td style={{ ...B, textAlign: "right" }}>{r.name}</td><td style={{ ...B, width: "15%" }}>{ar(r.count)}</td><td style={{ ...B, width: "20%" }}>{r.last ? hijri(r.last) : "—"}</td><td style={{ ...B, width: "16%" }} /></tr>)}
+                  {!absByTeacher.length && <tr><td colSpan={5} style={B}>لا توجد غيابات مسجلة</td></tr>}</tbody>
+              </>) : isAll ? (<>
+                <thead><tr>{["م", "الاسم", "التأخر بدون عذر", "التأخر بعذر", "المرات بدون عذر", "التوقيع"].map((h) => <th key={h} style={H}>{h}</th>)}</tr></thead>
+                <tbody>{lateByTeacher.map((r, i) => <tr key={r.id} style={{ breakInside: "avoid" }}><td style={{ ...B, width: "6%" }}>{ar(i + 1)}</td><td style={{ ...B, textAlign: "right" }}>{r.name}</td><td style={B}>{r.u ? fmtMin(r.u) : "—"}</td><td style={B}>{r.e ? fmtMin(r.e) : "—"}</td><td style={{ ...B, width: "12%" }}>{ar(r.n)}</td><td style={{ ...B, width: "14%" }} /></tr>)}
+                  {!lateByTeacher.length && <tr><td colSpan={6} style={B}>لا توجد سجلات تأخر</td></tr>}</tbody>
+              </>) : (<>
+                <thead><tr>{["م", "اليوم", "التاريخ", "النوع", "الدقائق", "العذر"].map((h) => <th key={h} style={H}>{h}</th>)}</tr></thead>
+                <tbody>{lates.map((r, i) => <tr key={r.id} style={{ breakInside: "avoid" }}><td style={{ ...B, width: "6%" }}>{ar(i + 1)}</td><td style={B}>{weekday(r.late_date)}</td><td style={B}>{hijri(r.late_date)}</td><td style={B}>{KINDS[r.kind].label}</td><td style={B}>{ar(r.minutes)}</td><td style={B}>{r.excused ? "بعذر" : "بدون عذر"}</td></tr>)}
+                  {!lates.length && <tr><td colSpan={6} style={B}>لا توجد سجلات تأخر</td></tr>}</tbody>
+              </>)}
+            </table>
+            <p style={{ marginTop: 8, fontSize: "10pt", fontWeight: 700 }}>{report === "absence" ? `إجمالي أيام الغياب: ${ar(absByTeacher.reduce((a, r) => a + r.count, 0))} · عدد المعلمين المتغيبين: ${ar(absByTeacher.length)}` : isAll ? `إجمالي التأخر بدون عذر: ${fmtMin(lateByTeacher.reduce((a, r) => a + r.u, 0))} · بعذر: ${fmtMin(lateByTeacher.reduce((a, r) => a + r.e, 0))} · عدد المعلمين: ${ar(lateByTeacher.length)}` : `إجمالي التأخر بدون عذر: ${fmtMin(unexcusedTotal)} · بعذر (غير محتسب): ${fmtMin(excusedTotal)} · عدد المرات بدون عذر: ${ar(unexcused.length)}`}</p>
+            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 24, fontSize: "10pt", fontWeight: 700, color: "#173c78" }}>
+              {!isAll && <div>توقيع المعلم: ....................</div>}
+              <div>مدير المدرسة: ....................</div>
+            </div>
+          </section>
+        );
+      })()}
       </section>
     </>
   );
