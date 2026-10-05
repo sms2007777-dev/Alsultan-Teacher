@@ -11,7 +11,13 @@ import { pdfToImages } from "@/lib/schedule-utils";
 import { extractRoleTasks, type FollowTask } from "@/lib/admin-followup.functions";
 
 export const Route = createFileRoute("/_authenticated/admin-followup")({
-  beforeLoad: ({ context }) => { if (!context.isAdmin) throw redirect({ to: "/dashboard" }); },
+  beforeLoad: async ({ context }) => {
+    if (context.isAdmin) return { myCodes: null as string[] | null };
+    const { data } = await supabase.rpc("my_followup_codes");
+    const myCodes = (data as string[] | null) ?? [];
+    if (!myCodes.length) throw redirect({ to: "/dashboard" });
+    return { myCodes };
+  },
   head: () => ({
     meta: [
       { title: "متابعة الإداريين | منصة السلطان الذكية" },
@@ -53,6 +59,9 @@ function stats(tasks: FollowTask[], marks: Mark[]) {
 const tone = (p: number) => (p >= 80 ? "text-success" : p >= 50 ? "text-gold" : "text-destructive");
 
 function AdminFollowupPage() {
+  const { myCodes } = Route.useRouteContext();
+  const readOnly = myCodes !== null;
+  const visibleRoles = readOnly ? ROLES.filter((r) => myCodes.includes(r)) : ROLES;
   const [roles, setRoles] = useState<Record<string, RoleRow>>({});
   const [marks, setMarks] = useState<Mark[]>([]);
   const [date, setDate] = useState(today());
@@ -72,7 +81,7 @@ function AdminFollowupPage() {
 
   const marksOf = (code: string) => marks.filter((m) => m.role_code === code);
   const roleRow = (c: string) => roles[c] ?? { code: c, person_name: "", file_name: "", tasks: [] as FollowTask[] };
-  const configured = ROLES.filter((r) => roles[r]?.tasks.length);
+  const configured = visibleRoles.filter((r) => roles[r]?.tasks.length);
   const overall = useMemo(() => {
     const all = configured.map((c) => stats(roleRow(c).tasks, marksOf(c)));
     const sum = (k: keyof ReturnType<typeof stats>) => all.reduce((a, s) => a + s[k], 0);
@@ -125,13 +134,13 @@ function AdminFollowupPage() {
       <main className="mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-8">
         <div className="mb-6 flex flex-wrap items-center gap-4">
           <div className="ds-glyph"><IconAdmins className="h-6 w-6" /></div>
-          <div className="flex-1"><h1 className="font-display text-2xl sm:text-3xl">متابعة الإداريين</h1><p className="mt-1 text-sm text-muted-foreground">ارفع ملف المهام لكل دور، ثم ارصد بنقرة واحدة.</p></div>
+          <div className="flex-1"><h1 className="font-display text-2xl sm:text-3xl">متابعة الإداريين</h1><p className="mt-1 text-sm text-muted-foreground">{readOnly ? "متابعة مهامك ومدى إنجازك كما يرصدها المشرف." : "ارفع ملف المهام لكل دور، ثم ارصد بنقرة واحدة."}</p></div>
           <label className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"><History className="h-4 w-4 text-primary" />
             <input type="date" value={date} max={today()} onChange={(e) => e.target.value && setDate(e.target.value)} className="bg-transparent outline-none" aria-label="تاريخ الرصد" />
           </label>
           <button onClick={() => setPrinting("all")} disabled={!configured.length} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-50"><Printer className="h-4 w-4" />تقرير شامل</button>
         </div>
-        {date !== today() && <div className="mb-4 rounded-lg border border-gold/40 bg-gold/10 px-4 py-2 text-sm">تعرض الآن سجل يوم {fmtDate(date)} — يمكنك تعديله. <button className="font-bold text-primary underline" onClick={() => setDate(today())}>العودة لليوم</button></div>}
+        {date !== today() && <div className="mb-4 rounded-lg border border-gold/40 bg-gold/10 px-4 py-2 text-sm">تعرض الآن سجل يوم {fmtDate(date)} {readOnly ? "" : "— يمكنك تعديله."} <button className="font-bold text-primary underline" onClick={() => setDate(today())}>العودة لليوم</button></div>}
 
         <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
           {[["نسبة الإنجاز", `${ad(overall.pct)}٪`, tone(overall.pct)], ["منجز", ad(overall.done), "text-success"], ["جاري", ad(overall.progress), "text-gold"], ["غير منجز", ad(overall.not), "text-destructive"], ["لم يُرصد", ad(overall.unmarked), "text-muted-foreground"]].map(([l, v, c]) => (
@@ -140,7 +149,7 @@ function AdminFollowupPage() {
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {ROLES.map((code) => { const r = roles[code]; const s = stats(r?.tasks ?? [], marksOf(code)); return (
+          {visibleRoles.map((code) => { const r = roles[code]; const s = stats(r?.tasks ?? [], marksOf(code)); return (
             <button key={code} onClick={() => setOpen(code)} className="section-nav-card group !min-h-0 !flex-col !items-stretch !gap-2 text-start">
               <div className="flex items-center justify-between gap-2"><h2 className="font-display text-[15px] font-bold leading-6">{code}</h2>{r?.tasks.length ? <span className={`text-lg font-bold ${tone(s.pct)}`}>{ad(s.pct)}٪</span> : null}</div>
               <div className="text-xs text-muted-foreground">{r?.person_name || "لم يُحدد المسؤول"}</div>
@@ -150,24 +159,24 @@ function AdminFollowupPage() {
                 </div>
                 <div className="flex gap-3 text-[11px]"><span>🟢 {ad(s.done)}</span><span>🟡 {ad(s.progress)}</span><span>🔴 {ad(s.not)}</span><span className="text-muted-foreground">من {ad(s.total)}</span></div>
                 {s.not > 0 && <div className="text-[11px] font-bold text-destructive">{ad(s.not)} مهام غير منجزة</div>}
-              </>) : <div className="inline-flex items-center gap-1 text-xs text-primary"><FileUp className="h-3.5 w-3.5" />ارفع ملف المهام</div>}
+              </>) : <div className="inline-flex items-center gap-1 text-xs text-primary"><FileUp className="h-3.5 w-3.5" />{readOnly ? "لم تُعتمد المهام بعد" : "ارفع ملف المهام"}</div>}
             </button>); })}
         </div>
       </main>
-      {open && <RolePanel code={open} row={roles[open]} date={date} marks={marksOf(open)} onClose={() => setOpen(null)}
+      {open && <RolePanel readOnly={readOnly} code={open} row={roles[open]} date={date} marks={marksOf(open)} onClose={() => setOpen(null)}
         onPrint={() => { setPrinting(open); setOpen(null); }}
         onRoleSaved={loadRoles} onMarks={(next) => setMarks((all) => [...all.filter((m) => m.role_code !== open), ...next])} />}
     </div>
   );
 }
 
-function RolePanel({ code, row, date, marks, onClose, onPrint, onRoleSaved, onMarks }: {
-  code: string; row: RoleRow | undefined; date: string; marks: Mark[]; onClose: () => void; onPrint: () => void; onRoleSaved: () => Promise<void>; onMarks: (m: Mark[]) => void;
+function RolePanel({ readOnly = false, code, row, date, marks, onClose, onPrint, onRoleSaved, onMarks }: {
+  readOnly?: boolean; code: string; row: RoleRow | undefined; date: string; marks: Mark[]; onClose: () => void; onPrint: () => void; onRoleSaved: () => Promise<void>; onMarks: (m: Mark[]) => void;
 }) {
   const extract = useServerFn(extractRoleTasks);
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  const [edit, setEdit] = useState<{ person: string; file: string; tasks: FollowTask[] } | null>(row?.tasks.length ? null : { person: row?.person_name ?? "", file: row?.file_name ?? "", tasks: row?.tasks ?? [] });
+  const [edit, setEdit] = useState<{ person: string; file: string; tasks: FollowTask[] } | null>(row?.tasks.length || readOnly ? null : { person: row?.person_name ?? "", file: row?.file_name ?? "", tasks: row?.tasks ?? [] });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [noteFor, setNoteFor] = useState<string | null>(null);
   const [history, setHistory] = useState<{ d: string; pct: number }[] | null>(null);
@@ -269,21 +278,21 @@ function RolePanel({ code, row, date, marks, onClose, onPrint, onRoleSaved, onMa
               <div className="mb-3 grid grid-cols-4 gap-2 text-center text-xs">
                 {[["🟢 منجز", s.done], ["🟡 جاري", s.progress], ["🔴 غير منجز", s.not], ["لم يُرصد", s.unmarked]].map(([l, v]) => <div key={l as string} className="rounded-lg border border-border bg-card py-2"><div className="text-base font-bold">{ad(v as number)}</div>{l}</div>)}
               </div>
-              <div className="sticky top-0 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-2 text-xs">
+              {!readOnly && <div className="sticky top-0 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-2 text-xs">
                 <button onClick={() => setSelected(selected.size === row!.tasks.length ? new Set() : new Set(row!.tasks.map((t) => t.id)))} className="inline-flex items-center gap-1 rounded-md border px-2 py-1"><CheckCheck className="h-3.5 w-3.5" />{selected.size ? `محدد ${ad(selected.size)}` : "تحديد الكل"}</button>
                 <span className="text-muted-foreground">رصد سريع:</span>
                 {(Object.keys(ST) as Status[]).map((k) => <button key={k} disabled={!selected.size} onClick={async () => { await setStatus([...selected], k); setSelected(new Set()); toast.success(`رُصدت ${ad(selected.size)} مهام`); }} className={`rounded-md border px-2 py-1 disabled:opacity-40 ${ST[k].on}`}>{ST[k].dot} {ST[k].label}</button>)}
-              </div>
+              </div>}
               <ul className="space-y-2">
                 {row!.tasks.map((t, i) => { const m = byTask.get(t.id); return (
                   <li key={t.id} className="rounded-xl border border-border bg-card p-3">
                     <div className="flex items-start gap-2">
-                      <input type="checkbox" checked={selected.has(t.id)} onChange={() => { const n = new Set(selected); n.has(t.id) ? n.delete(t.id) : n.add(t.id); setSelected(n); }} className="mt-1 h-4 w-4 accent-primary" aria-label="تحديد المهمة" />
+                      {!readOnly && <input type="checkbox" checked={selected.has(t.id)} onChange={() => { const n = new Set(selected); n.has(t.id) ? n.delete(t.id) : n.add(t.id); setSelected(n); }} className="mt-1 h-4 w-4 accent-primary" aria-label="تحديد المهمة" />}
                       <p className="flex-1 text-sm leading-6"><span className="text-muted-foreground">{ad(i + 1)}. </span>{t.text}</p>
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5 ps-6">
-                      {(Object.keys(ST) as Status[]).map((k) => <button key={k} onClick={() => setStatus([t.id], k)} className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${m?.status === k ? ST[k].on + " font-bold" : "border-border text-muted-foreground hover:bg-muted"}`}>{ST[k].dot} {ST[k].label}</button>)}
-                      <button onClick={() => setNoteFor(noteFor === t.id ? null : t.id)} className={`ms-auto rounded-full p-1.5 ${m?.note ? "text-primary" : "text-muted-foreground"} hover:bg-muted`} aria-label="ملاحظة"><StickyNote className="h-4 w-4" /></button>
+                      {readOnly ? <span className={`rounded-full border px-2.5 py-1 text-xs font-bold ${m ? ST[m.status].on : "border-border text-muted-foreground"}`}>{m ? `${ST[m.status].dot} ${ST[m.status].label}` : "لم يُرصد"}</span> : (Object.keys(ST) as Status[]).map((k) => <button key={k} onClick={() => setStatus([t.id], k)} className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${m?.status === k ? ST[k].on + " font-bold" : "border-border text-muted-foreground hover:bg-muted"}`}>{ST[k].dot} {ST[k].label}</button>)}
+                      {!readOnly && <button onClick={() => setNoteFor(noteFor === t.id ? null : t.id)} className={`ms-auto rounded-full p-1.5 ${m?.note ? "text-primary" : "text-muted-foreground"} hover:bg-muted`} aria-label="ملاحظة"><StickyNote className="h-4 w-4" /></button>}
                     </div>
                     {m?.note && noteFor !== t.id && <p className="mt-1.5 ps-6 text-xs text-muted-foreground">📝 {m.note}</p>}
                     {noteFor === t.id && <NoteBox initial={m?.note ?? ""} onSave={(v) => saveNote(t.id, v)} />}
@@ -294,7 +303,7 @@ function RolePanel({ code, row, date, marks, onClose, onPrint, onRoleSaved, onMa
         </div>
         {!edit && row?.tasks.length ? (
           <div className="flex flex-wrap gap-2 border-t border-border p-3 text-sm">
-            <button onClick={() => setEdit({ person: row.person_name, file: row.file_name, tasks: row.tasks })} className="inline-flex items-center gap-1 rounded-lg border px-3 py-2"><Pencil className="h-4 w-4" />تعديل المهام / الملف</button>
+            {!readOnly && <button onClick={() => setEdit({ person: row.person_name, file: row.file_name, tasks: row.tasks })} className="inline-flex items-center gap-1 rounded-lg border px-3 py-2"><Pencil className="h-4 w-4" />تعديل المهام / الملف</button>}
             <button onClick={() => (history ? setHistory(null) : loadHistory())} className="inline-flex items-center gap-1 rounded-lg border px-3 py-2"><History className="h-4 w-4" />السجل</button>
             <button onClick={onPrint} className="ms-auto inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-2 text-primary-foreground"><Printer className="h-4 w-4" />طباعة التقرير</button>
           </div>
