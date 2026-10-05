@@ -641,7 +641,7 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
             </table>
           </>)}
           {v.notes && <div style={{ ...cell, marginTop: 5, whiteSpace: "pre-wrap" }}><b>ملاحظات وتوصيات:</b> {v.notes}</div>}
-          <div style={{ display: "flex", justifyContent: "space-between", marginTop: 18, fontWeight: 700 }}>
+          <div className="vp-sig" style={{ display: "flex", justifyContent: "space-between", marginTop: 18, fontWeight: 700 }}>
             <span>توقيع المعلم: ....................</span><span>مدير المدرسة: ....................</span>
           </div>
           </section>
