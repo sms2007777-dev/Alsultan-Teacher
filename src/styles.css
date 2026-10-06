@@ -707,33 +707,6 @@ html[data-font-theme="cairo"] {
   --font-display: "Cairo", "Noto Kufi Arabic", sans-serif;
 }
 
-/* Assignment-only document tokens and reference layout. */
-:root, .dark {
-  --decision-paper: oklch(1 0 0);
-  --decision-ink: oklch(0.15 0 0);
-  --decision-teal: oklch(0.64 0.11 185);
-  --decision-red: oklch(0.5 0.17 25);
-  --decision-row: oklch(0.96 0 0);
-}
-.ad-preview { overflow-x: auto; max-height: 65vh; }
-.assignment-decision { background: var(--decision-paper); color: var(--decision-ink); width: 100%; height: 245mm; padding: 0; font-family: "Noto Sans Arabic", Tahoma, sans-serif; font-size: var(--decision-font-size, 11pt); line-height: 1.7; overflow-wrap: anywhere; }
-.ad-preview .assignment-decision { width: 182mm; min-width: 182mm; padding: 8mm; }
-.ad-title { text-align: center; font-size: 22pt; font-weight: 800; margin: 0 0 5mm; }
-.ad-subject { color: var(--decision-red); text-align: left; font-size: .9em; margin: 0 0 4mm; }
-.ad-meta { display: flex; justify-content: space-between; gap: 3mm; font-size: .85em; margin-bottom: 3mm; }
-.ad-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: 2mm; }
-.ad-id-col { width: 27%; }
-.ad-table th, .ad-table td { border: 1px solid var(--decision-ink); text-align: center; padding: 2mm; }
-.ad-table th { background: var(--decision-teal) !important; color: var(--decision-paper) !important; font-weight: 500; }
-.ad-table td { background: var(--decision-row); height: 9mm; }
-.ad-principal-intro { margin: 0; color: var(--decision-teal); }
-.ad-body { white-space: pre-wrap; text-align: justify; line-height: 1.65; }
-.ad-ack { margin-top: 3mm; }
-.ad-ack p { margin: 0; }
-.ad-approval { width: 55%; margin: 3mm auto 0 0; text-align: center; }
-.ad-approval p { margin: 3mm 0; font-weight: 700; }
-.ad-copies { list-style: none; padding: 0; margin: 3mm 0 0; color: var(--decision-red); font-size: .9em; }
-
 /* Official print documents (assignment decisions, committee formation) */
 .print-doc { display: none; }
 @media print {
@@ -748,8 +721,8 @@ html[data-font-theme="cairo"] {
   .print-doc-meta-date { text-align: left; }
   .print-doc-title { margin: 3mm 0; text-align: center; font-size: 14pt; line-height: 1.3; overflow-wrap: anywhere; }
   body.printing .print-doc:has(.jd-doc) { min-height: auto; overflow: visible; border: 0; padding: 0; }
-  body.printing .print-doc:has(.assignment-decision) { min-height: 0; height: 245mm; padding: 0; border: 0; break-inside: avoid; page-break-inside: avoid; }
-  .assignment-decision { height: 100%; overflow: hidden; break-inside: avoid; page-break-inside: avoid; font-size: var(--decision-font-size, 11pt); line-height: 1.7; }
+  body.printing .print-doc:has(.assignment-decision) { min-height: 0; height: 248mm; border: 0; break-inside: avoid; page-break-inside: avoid; }
+  .assignment-decision { height: 100%; overflow: hidden; break-inside: avoid; page-break-inside: avoid; font-size: 9.5pt; line-height: 1.65; }
   .assignment-decision .ph-row { padding-top: 0; padding-bottom: 1mm; }
   .assignment-decision .ph-logo { height: 25mm; }
   .assignment-decision .ph-title { margin: 1mm 0; font-size: 14pt; }

@@ -1,5 +1,3 @@
-import { AssignmentDecision, assignmentDecisionText, type DecisionPerson } from "@/components/assignment-decision";
-import { Button } from "@/components/ui/button";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
@@ -59,7 +57,8 @@ const greg = (d: string) => { try { return new Intl.DateTimeFormat("ar-SA-u-ca-g
 const inputCls = "h-11 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
 const areaCls = "w-full rounded-lg border border-border bg-background p-3 text-sm leading-7 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
 
-const decisionText = assignmentDecisionText;
+const decisionText = (a: { person_name: string; category: string; task: string; start_date: string | null; end_date: string | null }) =>
+  `إن مدير المدرسة، بناءً على الصلاحيات الممنوحة له، ولما تقتضيه مصلحة العمل، يقرر ما يلي:\n\nأولًا: تكليف ${a.category || "…"} / ${a.person_name || "…"} بمهمة: ${a.task || "…"}${a.start_date ? `، اعتبارًا من ${hijri(a.start_date)}` : ""}${a.end_date ? ` وحتى ${hijri(a.end_date)}` : ""}.\n\nثانيًا: على المذكور القيام بالمهام المسندة إليه وفق الأنظمة والتعليمات المنظمة لذلك.\n\nثالثًا: يُبلَّغ هذا القرار لمن يلزم لتنفيذه والعمل بموجبه.`;
 
 function usePrint() {
   const [doc, setDoc] = useState<ReactNode>(null);
@@ -94,16 +93,16 @@ function AssignmentsPage() {
   const [tab, setTab] = useState<"assign" | "committees" | "jobs">("assign");
   const [profile, setProfile] = useState<Profile>({ school_name: "", edu_dept: "", principal_name: "" });
   const [editProfile, setEditProfile] = useState<Profile | null>(null);
-  const [names, setNames] = useState<DecisionPerson[]>([]);
+  const [names, setNames] = useState<{ name: string; hint: string }[]>([]);
   const { print, portal } = usePrint();
 
   useEffect(() => {
-    Promise.all([supabase.from("school_profile").select("*").eq("id", 1).maybeSingle(), supabase.from("teachers").select("full_name,national_id"), supabase.from("staff").select("full_name,position,national_id")]).then(([p, t, s]) => {
+    Promise.all([supabase.from("school_profile").select("*").eq("id", 1).maybeSingle(), supabase.from("teachers").select("full_name"), supabase.from("staff").select("full_name,position")]).then(([p, t, s]) => {
       const staffRows = s.data ?? [];
       const principal = staffRows.find((x) => x.position === "مدير المدرسة");
       if (p.data) setProfile({ ...p.data, principal_name: p.data.principal_name || principal?.full_name || "" });
       else if (principal) setProfile((c) => ({ ...c, principal_name: principal.full_name }));
-      const list: DecisionPerson[] = [...(t.data ?? []).map((x) => ({ name: x.full_name, hint: "معلم", national_id: x.national_id })), ...staffRows.map((x) => ({ name: x.full_name, hint: x.position, national_id: x.national_id }))];
+      const list = [...(t.data ?? []).map((x) => ({ name: x.full_name, hint: "معلم" })), ...staffRows.map((x) => ({ name: x.full_name, hint: x.position }))];
       const pn = p.data?.principal_name?.trim();
       if (pn && !list.some((x) => x.name.trim() === pn)) list.push({ name: pn, hint: "مدير المدرسة" });
       setNames(list);
@@ -226,12 +225,11 @@ function TeacherBatch({ category, names, onClose, onPrint }: { category: string;
 }
 
 /* ---------------- التكليفات ---------------- */
-function AssignTab({ profile, names, print }: { profile: Profile; names: DecisionPerson[]; print: (n: ReactNode) => void }) {
+function AssignTab({ profile, names, print }: { profile: Profile; names: { name: string; hint: string }[]; print: (n: ReactNode) => void }) {
   const [rows, setRows] = useState<Assignment[]>([]);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
   const [form, setForm] = useState<Omit<Assignment, "id" | "signed"> & { id?: string; signed?: boolean } | null>(null);
-  const [preview, setPreview] = useState<Assignment | null>(null);
   const [step, setStep] = useState(1);
   const [custom, setCustom] = useState(false);
   const [msg, setMsg] = useState("");
@@ -275,7 +273,18 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: Decisio
     if (andPrint && data) printDoc(data as Assignment);
   }
   function printDoc(current: Assignment) {
-    print(<AssignmentDecision decision={current} people={names} principal={profile.principal_name} />);
+    print(
+      <div className="assignment-decision">
+        <DocHeader p={profile} date={current.decision_date} title="قرار تكليف" />
+        <p><b>الموضوع:</b> تكليف {current.category} / {current.person_name} بمهمة {current.task}</p>
+        <div style={{ whiteSpace: "pre-wrap", marginTop: 12, textAlign: "justify" }}>{current.body}</div>
+        <p style={{ textAlign: "center", marginTop: 20 }}>والله الموفق،،،</p>
+        <div style={{ display: "flex", gap: 24, marginTop: 40 }}>
+          <Signature label="المكلَّف (بالعلم والتنفيذ)" name={current.person_name} />
+          <div style={{ flex: 1, textAlign: "center", lineHeight: 2.4 }}><b>مدير المدرسة</b><br />{profile.principal_name || "……………………"}<br />التوقيع: ……………………</div>
+        </div>
+      </div>
+    );
   }
   async function toggleSigned(r: Assignment) { await supabase.from("assignments").update({ signed: !r.signed }).eq("id", r.id); load(); }
   async function remove(r: Assignment) { if (!confirm(`حذف قرار تكليف ${r.person_name}؟`)) return; await supabase.from("assignments").delete().eq("id", r.id); load(); }
@@ -325,7 +334,6 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: Decisio
                 <button onClick={() => toggleSigned(r)} className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition ${r.signed ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:border-primary"}`}>{r.signed ? <CheckCircle2 className="h-3.5 w-3.5" /> : <FileSignature className="h-3.5 w-3.5" />}{r.signed ? "موقَّع" : "بانتظار التوقيع"}</button>
               </div>
               <div className="mt-4 flex gap-2 border-t border-border pt-3">
-                <Button onClick={() => setPreview(r)} variant="outline" size="sm">عرض القرار</Button>
                 <button onClick={() => printDoc(r)} className="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 px-3 py-1.5 text-xs text-primary hover:bg-primary hover:text-primary-foreground"><Printer className="h-3.5 w-3.5" />طباعة</button>
                 <button onClick={() => { setMsg(""); setStep(3); setCustom(true); setForm({ ...r }); }} className="rounded-lg px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted">تعديل</button>
                 <button onClick={() => remove(r)} aria-label="حذف" className="mr-auto rounded-lg px-2 text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
@@ -335,7 +343,6 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: Decisio
         </div>
       )}
 
-      {preview && createPortal(<Modal title="معاينة قرار التكليف" onClose={() => setPreview(null)} wide><div className="ad-preview"><AssignmentDecision decision={preview} people={names} principal={profile.principal_name} /></div><Button onClick={() => { setPreview(null); printDoc(preview); }}><Printer className="h-4 w-4" />طباعة</Button></Modal>, document.body)}
       {form && createPortal(
         <Modal title={form.id ? "تعديل قرار التكليف" : "قرار تكليف جديد"} onClose={() => setForm(null)} wide>
           <ol className="flex items-center gap-2 text-xs">
@@ -385,7 +392,6 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: Decisio
           {step === 3 && (
             <div className="space-y-3">
               <div className="flex items-center justify-between text-xs text-muted-foreground"><span>نص القرار — يمكنك تعديله قبل الطباعة</span><button onClick={() => { setCustom(false); setForm({ ...form, body: decisionText(form) }); }} className="text-primary">إعادة توليد النص</button></div>
-              <div className="ad-preview"><AssignmentDecision decision={form} people={names} principal={profile.principal_name} /></div>
               <textarea rows={11} value={form.body} onChange={(e) => { setCustom(true); setForm({ ...form, body: e.target.value }); }} className={areaCls} />
             </div>
           )}
@@ -759,7 +765,6 @@ function MyAssignments() {
   const [members, setMembers] = useState<Member[]>([]);
   const [custom, setCustom] = useState<CustomCommittee[]>([]);
   const [mine, setMine] = useState<string[]>([]);
-  const [people, setPeople] = useState<DecisionPerson[]>([]);
   const [profile, setProfile] = useState<Profile>({ school_name: "", edu_dept: "", principal_name: "" });
   const [loading, setLoading] = useState(true);
   const { print, portal } = usePrint();
@@ -770,10 +775,7 @@ function MyAssignments() {
       supabase.from("custom_committees").select("*"),
       supabase.rpc("my_person_names"),
       supabase.from("school_profile").select("*").eq("id", 1).maybeSingle(),
-      supabase.from("teachers").select("full_name,national_id"),
-      supabase.from("staff").select("full_name,position,national_id"),
-    ]).then(([a, m, c, me, p, t, s]) => {
-      setPeople([...(t.data ?? []).map((x) => ({ name: x.full_name, hint: "معلم", national_id: x.national_id })), ...(s.data ?? []).map((x) => ({ name: x.full_name, hint: x.position, national_id: x.national_id }))]);
+    ]).then(([a, m, c, me, p]) => {
       setRows((a.data ?? []) as Assignment[]); setMembers((m.data ?? []) as Member[]); setCustom((c.data ?? []) as CustomCommittee[]);
       setMine(((me.data as string[] | null) ?? []).map((n) => n.trim()));
       if (p.data) setProfile({ school_name: p.data.school_name, edu_dept: p.data.edu_dept, principal_name: p.data.principal_name });
@@ -783,7 +785,18 @@ function MyAssignments() {
   const meta = (code: string) => COMMITTEES.find((c) => c.code === code)?.name ?? custom.find((c) => c.code === code)?.name ?? code;
   const myCodes = [...new Set(members.filter((m) => mine.includes(m.person_name.trim())).map((m) => m.committee_code))];
   function printDoc(a: Assignment) {
-    print(<AssignmentDecision decision={a} people={people} principal={profile.principal_name} />);
+    print(
+      <div className="assignment-decision">
+        <DocHeader p={profile} date={a.decision_date} title="قرار تكليف" />
+        <p><b>الموضوع:</b> تكليف {a.category} / {a.person_name} بمهمة {a.task}</p>
+        <div style={{ whiteSpace: "pre-wrap", marginTop: 12, textAlign: "justify" }}>{a.body}</div>
+        <p style={{ textAlign: "center", marginTop: 20 }}>والله الموفق،،،</p>
+        <div style={{ display: "flex", gap: 24, marginTop: 40 }}>
+          <Signature label="المكلَّف (بالعلم والتنفيذ)" name={a.person_name} />
+          <div style={{ flex: 1, textAlign: "center", lineHeight: 2.4 }}><b>مدير المدرسة</b><br />{profile.principal_name || "……………………"}<br />التوقيع: ……………………</div>
+        </div>
+      </div>
+    );
   }
   return (
     <div className="min-h-screen bg-background font-sans text-foreground" dir="rtl">
