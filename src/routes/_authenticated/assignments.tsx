@@ -74,10 +74,10 @@ function usePrint() {
   return { print: setDoc, portal };
 }
 
-function DocHeader({ p, no, date, title }: { p: Profile; no?: string; date: string; title: string }) {
+function DocHeader({ p, date, title }: { p: Profile; date: string; title: string }) {
   return (
     <>
-      <PrintHeader title={title} sub={no ? `الرقم: ${no}` : undefined} />
+      <PrintHeader title={title} />
     </>
   );
 }
@@ -170,7 +170,7 @@ function Modal({ title, onClose, children, wide }: { title: string; onClose: () 
 }
 
 /* ---------------- تكليف معلم (إدخال متتابع) ---------------- */
-function TeacherBatch({ category, names, startNo, onClose, onPrint }: { category: string; names: { name: string; hint: string }[]; startNo: number; onClose: () => void; onPrint: (a: Assignment) => void }) {
+function TeacherBatch({ category, names, onClose, onPrint }: { category: string; names: { name: string; hint: string }[]; onClose: () => void; onPrint: (a: Assignment) => void }) {
   const teachers = names.filter((n) => n.hint.includes("معلم"));
   const [info, setInfo] = useState({ task: "", decision_date: today(), start_date: today(), end_date: "" });
   const [person, setPerson] = useState("");
@@ -183,7 +183,7 @@ function TeacherBatch({ category, names, startNo, onClose, onPrint }: { category
     if (!person) return setMsg("اختر المعلم");
     setBusy(true); setMsg("");
     const base = { person_name: person, category, task: info.task.trim(), start_date: info.start_date || null, end_date: info.end_date || null };
-    const payload = { ...base, decision_no: String(startNo + saved.length), decision_date: info.decision_date, body: decisionText(base) };
+    const payload = { ...base, decision_no: "", decision_date: info.decision_date, body: decisionText(base) };
     const { data, error } = await supabase.from("assignments").insert(payload).select().single();
     setBusy(false);
     if (error) return setMsg("تعذّر الحفظ");
@@ -213,7 +213,7 @@ function TeacherBatch({ category, names, startNo, onClose, onPrint }: { category
           <div className="text-xs text-muted-foreground">تم حفظ {ar(saved.length)} تكليف</div>
           {saved.map((s) => (
             <div key={s.id} className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm">
-              <span><CheckCircle2 className="ml-1 inline h-4 w-4 text-primary" />{s.person_name} <span className="text-[11px] text-muted-foreground">قرار {s.decision_no}</span></span>
+              <span><CheckCircle2 className="ml-1 inline h-4 w-4 text-primary" />{s.person_name}</span>
               <button onClick={() => onPrint(s)} className="text-primary" aria-label="طباعة"><Printer className="h-4 w-4" /></button>
             </div>
           ))}
@@ -240,7 +240,7 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
   }
   useEffect(() => { load(); }, []);
 
-  const list = rows.filter((r) => (!cat || r.category === cat) && (!q || `${r.person_name} ${r.task} ${r.decision_no}`.includes(q)));
+  const list = rows.filter((r) => (!cat || r.category === cat) && (!q || `${r.person_name} ${r.task}`.includes(q)));
   const allCats = useMemo(() => [...CATEGORIES, ...Array.from(new Set(rows.map((r) => r.category).filter((c) => c && !(CATEGORIES as readonly string[]).includes(c))))], [rows]);
   const counts = useMemo(() => Object.fromEntries(allCats.map((c) => [c, rows.filter((r) => r.category === c).length])), [rows, allCats]);
   const [otherCat, setOtherCat] = useState(false);
@@ -250,8 +250,7 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
 
   function openNew(category = "") {
     setMsg(""); setStep(1); setCustom(false); setManualPerson(false); setOtherCat(!!category && !allCats.includes(category));
-    const next = String(rows.length + 1);
-    setForm({ person_name: "", category, task: "", decision_no: next, decision_date: today(), start_date: today(), end_date: null, body: "" });
+    setForm({ person_name: "", category, task: "", decision_no: "", decision_date: today(), start_date: today(), end_date: null, body: "" });
   }
   function next() {
     if (!form) return;
@@ -264,22 +263,27 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
   async function save(andPrint: boolean) {
     if (!form) return;
     const payload = { person_name: form.person_name.trim(), category: form.category, task: form.task.trim(), decision_no: form.decision_no, decision_date: form.decision_date, start_date: form.start_date || null, end_date: form.end_date || null, body: form.body };
-    const { error } = form.id ? await supabase.from("assignments").update(payload).eq("id", form.id) : await supabase.from("assignments").insert(payload);
+    const result = form.id
+      ? await supabase.from("assignments").update(payload).eq("id", form.id).select().single()
+      : await supabase.from("assignments").insert(payload).select().single();
+    const { data, error } = result;
     if (error) return setMsg("تعذّر الحفظ");
-    const doc = { ...payload, id: form.id ?? "", signed: false } as Assignment;
-    setForm(null); load();
-    if (andPrint) printDoc(doc);
+    setForm(null);
+    await load();
+    if (andPrint && data) printDoc(data as Assignment);
   }
-  function printDoc(a: Assignment) {
+  async function printDoc(a: Assignment) {
+    const fresh = a.id ? await supabase.from("assignments").select("*").eq("id", a.id).maybeSingle() : null;
+    const current = (fresh?.data ?? a) as Assignment;
     print(
-      <div>
-        <DocHeader p={profile} no={a.decision_no} date={a.decision_date} title="قرار تكليف" />
-        <p><b>الموضوع:</b> تكليف {a.category} / {a.person_name} بمهمة {a.task}</p>
-        <div style={{ whiteSpace: "pre-wrap", marginTop: 12, textAlign: "justify" }}>{a.body}</div>
+      <div className="assignment-decision">
+        <DocHeader p={profile} date={current.decision_date} title="قرار تكليف" />
+        <p><b>الموضوع:</b> تكليف {current.category} / {current.person_name} بمهمة {current.task}</p>
+        <div style={{ whiteSpace: "pre-wrap", marginTop: 12, textAlign: "justify" }}>{current.body}</div>
         <p style={{ textAlign: "center", marginTop: 20 }}>والله الموفق،،،</p>
         <div style={{ display: "flex", gap: 24, marginTop: 40 }}>
-          <Signature label="المكلَّف (بالعلم والتنفيذ)" name={a.person_name} />
-          <div style={{ flex: 1, textAlign: "center", lineHeight: 2.4 }}><b>مدير المدرسة</b><br />{profile.principal_name || "……………………"}<br />التوقيع: ……………………<br /><span style={{ display: "inline-block", marginTop: 8, border: "1px dashed #000", borderRadius: 999, padding: "18px 26px" }}>الختم</span></div>
+          <Signature label="المكلَّف (بالعلم والتنفيذ)" name={current.person_name} />
+          <div style={{ flex: 1, textAlign: "center", lineHeight: 2.4 }}><b>مدير المدرسة</b><br />{profile.principal_name || "……………………"}<br />التوقيع: ……………………</div>
         </div>
       </div>
     );
@@ -300,13 +304,13 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="relative w-full sm:w-72"><Search className="absolute right-3 top-3.5 h-4 w-4 text-muted-foreground" /><input placeholder="ابحث بالاسم أو المهمة أو رقم القرار" value={q} onChange={(e) => setQ(e.target.value)} className={`${inputCls} pr-9`} /></div>
+        <div className="relative w-full sm:w-72"><Search className="absolute right-3 top-3.5 h-4 w-4 text-muted-foreground" /><input placeholder="ابحث بالاسم أو المهمة" value={q} onChange={(e) => setQ(e.target.value)} className={`${inputCls} pr-9`} /></div>
         {cat && <button onClick={() => setCat("")} className="text-xs text-primary">عرض كل الفئات ×</button>}
         <button onClick={() => setBatch("معلم")} className="mr-auto inline-flex h-11 items-center gap-2 rounded-lg border border-gold bg-gold/15 px-5 text-sm font-medium transition hover:-translate-y-0.5"><BookOpen className="h-4 w-4" />تكليف معلم</button>
         <button onClick={() => setBatch("معلم الموهوبين")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold bg-gold/15 px-5 text-sm font-medium transition hover:-translate-y-0.5"><Sparkles className="h-4 w-4" />تكليف معلم الموهوبين</button>
         <button onClick={() => openNew(cat)} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground shadow transition hover:-translate-y-0.5"><Plus className="h-4 w-4" />قرار تكليف جديد</button>
       </div>
-      {batch && <TeacherBatch key={batch} category={batch} names={sortedNames} startNo={rows.length + 1} onClose={() => { setBatch(null); load(); }} onPrint={printDoc} />}
+      {batch && <TeacherBatch key={batch} category={batch} names={sortedNames} onClose={() => { setBatch(null); load(); }} onPrint={printDoc} />}
 
       <button onClick={() => openNew(cat)} aria-label="إضافة قرار تكليف" className="fixed bottom-6 left-6 z-40 inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl ring-4 ring-primary/15 transition hover:scale-110 active:scale-95">
         <Plus className="h-6 w-6" />
@@ -324,7 +328,7 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
               <span className="absolute inset-y-4 right-0 w-1 rounded-l-full bg-gold" />
               <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">{r.category}</span><span className="text-[11px] text-muted-foreground">قرار رقم {r.decision_no || "—"}</span></div>
+                  <div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">{r.category}</span></div>
                   <h3 className="mt-2 font-display text-lg">{r.person_name}</h3>
                   <p className="mt-1 text-sm text-muted-foreground">{r.task}</p>
                   <p className="mt-2 text-[11px] text-gold">{hijri(r.decision_date)}</p>
@@ -332,7 +336,7 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
                 <button onClick={() => toggleSigned(r)} className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition ${r.signed ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:border-primary"}`}>{r.signed ? <CheckCircle2 className="h-3.5 w-3.5" /> : <FileSignature className="h-3.5 w-3.5" />}{r.signed ? "موقَّع" : "بانتظار التوقيع"}</button>
               </div>
               <div className="mt-4 flex gap-2 border-t border-border pt-3">
-                <button onClick={() => printDoc(r)} className="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 px-3 py-1.5 text-xs text-primary hover:bg-primary hover:text-primary-foreground"><Printer className="h-3.5 w-3.5" />طباعة</button>
+                <button onClick={() => void printDoc(r)} className="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 px-3 py-1.5 text-xs text-primary hover:bg-primary hover:text-primary-foreground"><Printer className="h-3.5 w-3.5" />طباعة</button>
                 <button onClick={() => { setMsg(""); setStep(3); setCustom(true); setForm({ ...r }); }} className="rounded-lg px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted">تعديل</button>
                 <button onClick={() => remove(r)} aria-label="حذف" className="mr-auto rounded-lg px-2 text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
               </div>
@@ -381,7 +385,6 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
             <div className="space-y-4">
               <label className="block text-xs text-muted-foreground">مهمة التكليف<input autoFocus value={form.task} onChange={(e) => setForm({ ...form, task: e.target.value })} placeholder="مثال: رائد فصل ٣/١، الإشراف على الفسحة، مسؤول النشاط…" className={`${inputCls} mt-1`} /></label>
               <div className="grid grid-cols-2 gap-3">
-                <label className="block text-xs text-muted-foreground">رقم القرار<input value={form.decision_no} onChange={(e) => setForm({ ...form, decision_no: e.target.value })} className={`${inputCls} mt-1`} /></label>
                 <label className="block text-xs text-muted-foreground">تاريخ القرار<input type="date" value={form.decision_date} onChange={(e) => setForm({ ...form, decision_date: e.target.value })} className={`${inputCls} mt-1`} /><span className="mt-1 block text-[11px] text-gold">{hijri(form.decision_date)}</span></label>
                 <label className="block text-xs text-muted-foreground">يبدأ من<input type="date" value={form.start_date ?? ""} onChange={(e) => setForm({ ...form, start_date: e.target.value || null })} className={`${inputCls} mt-1`} />{form.start_date && <span className="mt-1 block text-[11px] text-gold">{hijri(form.start_date)}</span>}</label>
                 <label className="block text-xs text-muted-foreground">ينتهي في (اختياري)<input type="date" value={form.end_date ?? ""} onChange={(e) => setForm({ ...form, end_date: e.target.value || null })} className={`${inputCls} mt-1`} />{form.end_date && <span className="mt-1 block text-[11px] text-gold">{hijri(form.end_date)}</span>}</label>
@@ -785,8 +788,8 @@ function MyAssignments() {
   const myCodes = [...new Set(members.filter((m) => mine.includes(m.person_name.trim())).map((m) => m.committee_code))];
   function printDoc(a: Assignment) {
     print(
-      <div>
-        <DocHeader p={profile} no={a.decision_no} date={a.decision_date} title="قرار تكليف" />
+      <div className="assignment-decision">
+        <DocHeader p={profile} date={a.decision_date} title="قرار تكليف" />
         <p><b>الموضوع:</b> تكليف {a.category} / {a.person_name} بمهمة {a.task}</p>
         <div style={{ whiteSpace: "pre-wrap", marginTop: 12, textAlign: "justify" }}>{a.body}</div>
         <p style={{ textAlign: "center", marginTop: 20 }}>والله الموفق،،،</p>
@@ -811,7 +814,7 @@ function MyAssignments() {
           {loading ? <p className="text-sm text-muted-foreground">جارٍ التحميل…</p> : rows.length ? <div className="space-y-3">{rows.map((a) => (
             <div key={a.id} className="rounded-xl border border-border bg-card p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div><div className="font-bold">{a.task}</div><div className="mt-1 text-xs text-muted-foreground">{a.category} · قرار رقم {a.decision_no || "—"} · {hijri(a.decision_date)}</div></div>
+                <div><div className="font-bold">{a.task}</div><div className="mt-1 text-xs text-muted-foreground">{a.category} · {hijri(a.decision_date)}</div></div>
                 <button onClick={() => printDoc(a)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-bold text-primary hover:border-gold"><Printer className="h-4 w-4" />عرض وطباعة</button>
               </div>
               <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-muted-foreground">{a.body}</p>
