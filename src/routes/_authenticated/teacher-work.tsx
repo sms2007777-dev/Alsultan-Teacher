@@ -409,7 +409,7 @@ function TeacherWorkPage() {
         <nav className="no-print ds-card mb-5 flex gap-1 p-1.5">
           {tabBtn("plan", "الخطة الأسبوعية", CalendarCheck)}
           {tabBtn("curriculum", "توزيع المنهج", BookOpen)}
-          {tabBtn("rubric", "الكتب والدفاتر والمهام", ClipboardList)}
+          {tabBtn("rubric", "أنشطة وأعمال المعلم", ClipboardList)}
         </nav>
 
         {/* الفترة */}
