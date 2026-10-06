@@ -148,7 +148,8 @@ export function PdPrograms() {
     const { data } = await supabase.from("pd_programs").select("*").eq("teacher_id", id);
     setProgs((data ?? []).slice().sort(newestFirst) as Prog[]); setLoading(false);
   }
-  useEffect(() => { load(); setCf(""); }, [tid]);
+  const selectTeacher = (id: string) => { setTid(id); setCf(""); };
+  useEffect(() => { load(); }, [tid]);
 
   const teacher = teachers.find((t) => t.id === tid);
   const listed = teachers.filter((t) => !q || t.full_name.includes(q.trim()));
@@ -258,10 +259,10 @@ export function PdPrograms() {
     <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
       <aside className="rounded-2xl border border-border bg-card p-3">
         <div className="relative mb-2"><Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث عن معلم أو دورة" className={`${inp} pr-9`} /></div>
-        <select value={tid} onChange={(e) => setTid(e.target.value)} className={`${inp} mb-2 lg:hidden`}><option value="">اختر المعلم</option>{listed.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select>
+        <select value={tid} onChange={(e) => selectTeacher(e.target.value)} className={`${inp} mb-2 lg:hidden`}><option value="">اختر المعلم</option>{listed.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select>
         <div className="hidden max-h-[60vh] space-y-1 overflow-y-auto lg:block">
           {listed.map((t) => { const h = yearHours.get(t.id) ?? 0; return (
-            <button key={t.id} onClick={() => setTid(t.id)} className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-right text-sm transition ${tid === t.id ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>
+            <button key={t.id} onClick={() => selectTeacher(t.id)} className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-right text-sm transition ${tid === t.id ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>
               <span className="flex-1 truncate">{t.full_name}</span><span className="text-[11px] opacity-80">{h >= ANNUAL_TARGET ? "🔵" : "🔴"} {ar(+h.toFixed(1))}</span>
             </button>); })}
           {!listed.length && <p className="px-3 py-2 text-xs text-muted-foreground">لا يوجد معلم بهذا الاسم.</p>}
@@ -342,7 +343,7 @@ export function PdPrograms() {
         <div className="fixed inset-0 z-50 grid place-items-end bg-black/40 sm:place-items-center" onClick={() => setDraft(null)}>
           <div onClick={(e) => e.stopPropagation()} className="max-h-[92vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-t-2xl bg-card p-5 sm:rounded-2xl" dir="rtl">
             <div className="flex items-center"><h2 className="font-display text-lg">{draft.id ? "تعديل برنامج" : "إضافة برنامج تدريبي"}</h2><button onClick={() => setDraft(null)} className="ms-auto rounded p-1 hover:bg-muted" aria-label="إغلاق"><X className="h-5 w-5" /></button></div>
-            <select value={tid} onChange={(e) => setTid(e.target.value)} className={inp}>{teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select>
+            <select value={tid} onChange={(e) => selectTeacher(e.target.value)} className={inp}>{teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select>
             <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="اسم البرنامج" className={inp} />
             <label className="block text-xs text-muted-foreground">الجهة المنفذة
               <select value={draft.providerSel} onChange={(e) => setDraft({ ...draft, providerSel: e.target.value })} className={`${inp} mt-1`}>
