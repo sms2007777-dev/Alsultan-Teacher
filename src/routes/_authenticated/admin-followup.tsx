@@ -246,8 +246,20 @@ function RolePanel({ readOnly = false, code, row, date, marks, onClose, onPrint,
         <div className="flex-1 overflow-y-auto p-4">
           {edit ? (
             <div className="space-y-3">
-              <div className="block text-sm font-medium">اسم المسؤول
-                <div className="mt-1"><NamePicker names={people} value={edit.person} onChange={(v) => setEdit({ ...edit, person: v })} /></div>
+              <div className="block text-sm font-medium">المسؤولون (يمكن إضافة أكثر من شخص)
+                {(() => {
+                  const list = edit.person.split(/[،,]/).map((x) => x.trim()).filter(Boolean);
+                  const save = (xs: string[]) => setEdit({ ...edit, person: xs.join("، ") });
+                  return (
+                    <div className="mt-1 space-y-2">
+                      {list.length > 0 && <div className="flex flex-wrap gap-2">{list.map((n) => (
+                        <span key={n} className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">{n}
+                          <button type="button" aria-label={`حذف ${n}`} onClick={() => save(list.filter((x) => x !== n))} className="text-destructive">✕</button></span>
+                      ))}</div>}
+                      <NamePicker names={people.filter((p) => !list.includes(p.name))} value="" onChange={(v) => { const t = v.trim(); if (t && !list.includes(t)) save([...list, t]); }} />
+                    </div>
+                  );
+                })()}
               </div>
               <button disabled={busy} onClick={() => fileRef.current?.click()} className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary/40 bg-primary/5 p-5 text-sm text-primary disabled:opacity-60">
                 {busy ? <><Loader2 className="h-5 w-5 animate-spin" />جارٍ قراءة الملف واستخراج المهام…</> : <><FileUp className="h-5 w-5" />{edit.file ? `استبدال الملف (${edit.file})` : "رفع ملف المهام PDF"}</>}
