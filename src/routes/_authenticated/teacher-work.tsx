@@ -157,7 +157,7 @@ function TeacherWorkPage() {
   const wInfo = weekInfo(cal, week);
   const weekTitle = wInfo?.number ? `الأسبوع ${weekOrdinal(wInfo.number)}` : wInfo?.holiday ? `إجازة: ${wInfo.holiday}` : "خارج التقويم الدراسي";
   const semTitle = `الفصل الدراسي ${semesterOf(cal, week) === 2 ? "الثاني" : "الأول"}`;
-  const title = tab === "plan" ? "متابعة إرسال الخطة الأسبوعية" : tab === "curriculum" ? "متابعة تسليم توزيع المنهج" : "متابعة الكتب والدفاتر والمهام الأدائية";
+  const title = tab === "plan" ? "متابعة إرسال الخطة الأسبوعية" : tab === "curriculum" ? "متابعة تسليم توزيع المنهج" : "متابعة أنشطة وأعمال المعلم";
 
   const tabBtn = (k: Tab, label: string, Icon: typeof BookOpen) => (
     <button onClick={() => setTab(k)} className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-all ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-primary"}`}>
