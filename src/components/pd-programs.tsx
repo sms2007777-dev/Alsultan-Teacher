@@ -171,6 +171,10 @@ export function PdPrograms() {
     return [...m.entries()].sort((a, b) => b[0] - a[0]);
   }, [progs]);
   const total = progs.reduce((s, p) => s + hoursOf(p), 0);
+  /** عند تصفية دورة معينة: إظهار المجموعات السنوية التي تحتوي دورة مطابقة فقط، مع عناصرها المطابقة. */
+  const shownYears = useMemo(() => years
+    .filter(([, e]) => !cf || e.items.some((p) => p.name.includes(cf)))
+    .map(([y, e]) => [y, { ...e, items: cf ? e.items.filter((p) => p.name.includes(cf)) : e.items }] as const), [years, cf]);
 
   function edit(p: Prog) {
     const known = TYPES.includes(p.program_type);
