@@ -450,7 +450,7 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly }: { readOnly?
           <input value={it.no} onChange={(e) => setEdit(edit.map((x, j) => (j === i ? { ...x, no: e.target.value } : x)))} className={inp} aria-label="الرقم" />
           <div className="grid gap-2">
             <textarea rows={2} value={it.text} onChange={(e) => setEdit(edit.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} className={inp} placeholder="نص البند" />
-            <input value={it.hint} onChange={(e) => setEdit(edit.map((x, j) => (j === i ? { ...x, hint: e.target.value } : x)))} className={`${inp} text-xs`} placeholder="شرح مختصر" />
+            <textarea rows={5} value={it.hint} onChange={(e) => setEdit(edit.map((x, j) => (j === i ? { ...x, hint: e.target.value } : x)))} className={`${inp} resize-y text-xs leading-6`} placeholder="تفسير البند" />
           </div>
           <button onClick={() => setEdit(edit.filter((_, j) => j !== i))} className="self-start rounded-lg p-2 text-destructive" aria-label="حذف"><Trash2 className="h-4 w-4" /></button>
         </div>
@@ -508,7 +508,7 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly }: { readOnly?
               <div key={it.no} className={`grid gap-3 rounded-2xl border bg-card p-4 ${ok ? "border-primary/40" : "border-border"}`}>
                 <div className="flex items-start gap-3">
                   <span className={`grid h-8 min-w-8 shrink-0 place-items-center rounded-full px-2 text-xs font-bold ${ok ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{it.no}</span>
-                  <div className="min-w-0 flex-1"><div className="font-medium leading-7">{it.text}</div>{it.hint && <div className="mt-1 text-xs text-muted-foreground">💡 {it.hint}</div>}</div>
+                  <div className="min-w-0 flex-1"><div className="font-medium leading-7">{it.text}</div>{it.hint && <div className="mt-2 whitespace-pre-line border-r-2 border-primary/30 pr-3 text-xs leading-6 text-muted-foreground"><span className="font-bold text-foreground">التفسير: </span>{it.hint}</div>}</div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={`rounded-full px-2.5 py-0.5 text-[11px] ${ok ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>{ok ? "مكتمل" : `غير مكتمل (${Math.min(list.length, 3).toLocaleString("ar-SA", { useGrouping: false })}/٣)`}</span>
