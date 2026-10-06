@@ -96,23 +96,44 @@ function TodayPage() {
   }, [date, dayIdx, isAdmin]);
 
   const message = useMemo(() => {
+    const supervisionByLocation = new Map<string, string[]>();
+    sups.forEach((supervisor) => {
+      const location = supervisor.location.trim() || "موقع غير محدد";
+      const names = supervisionByLocation.get(location) ?? [];
+      names.push(supervisor.person_name);
+      supervisionByLocation.set(location, names);
+    });
+    const supervisionLines = sups.length
+      ? Array.from(supervisionByLocation.entries()).flatMap(([location, names], index) => [
+          ...(index > 0 ? [""] : []),
+          `📍 ${location}`,
+          "",
+          ...names.map((name) => `- ${name}`),
+        ])
+      : ["▫️ لا يوجد مشرفون"];
     const lines = [
       `🌙 *المناوبة والإشراف*`,
+      ``,
       `📅 ${WD[wd]} ${hFmt.format(date)}`,
       ``,
       `🔔 *مناوبة نهاية الدوام:*`,
+      ``,
       duty ? `▫️ ${duty}` : `▫️ لا يوجد مناوب`,
       ``,
       `🛡️ *الإشراف على الفسحة:*`,
-      ...(sups.length ? sups.map((s, i) => `${i + 1}. ${s.person_name}${s.location ? ` — 📍 ${s.location}` : ""}`) : ["▫️ لا يوجد مشرفون"]),
+      ``,
+      ...supervisionLines,
+      ``,
+      `عدد الغياب ${ar(assemblyAbsences.length)}`,
       ``,
       `⏱️ *انتظار اليوم:*`,
-      ...(waiting.length ? waiting.map((row) => `▫️ الحصة ${ar(row.period)} — ${row.substituteName} — ${classLabel(row.grade, row.section)} — ${row.subject}`) : ["▫️ لا توجد حصص انتظار"]),
+      ``,
+      ...(waiting.length ? waiting.map((row) => `▫️ الحصة ${ar(row.period)} : ${row.substituteName} ${classLabel(row.grade, row.section)}`) : ["▫️ لا توجد حصص انتظار"]),
       ``,
       `شاكرين تعاونكم 🌹`,
     ];
     return lines.join("\n");
-  }, [duty, sups, waiting, date, wd]);
+  }, [duty, sups, waiting, assemblyAbsences.length, date, wd]);
 
   const individualMessage = (row: WaitingRow) => [
     `السلام عليكم أ. ${row.substituteName} 🌷`,
