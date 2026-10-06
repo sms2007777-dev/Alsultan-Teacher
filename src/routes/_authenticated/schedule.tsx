@@ -9,6 +9,7 @@ import moeLogo from "@/assets/moe-official-logo.png";
 import { PrintHeader } from "@/components/print-header";
 import { extractSchedule, type ExtractedSlot } from "@/lib/schedule-import.functions";
 import { syncClassPeriods } from "@/lib/class-sync";
+import { fetchSemesterRange } from "@/lib/school-weeks";
 import { classLabel, DAYS, PERIODS, ar, compareClasses, matchTeacher, pdfToImages, schoolDay, toneFor } from "@/lib/schedule-utils";
 
 export const Route = createFileRoute("/_authenticated/schedule")({
@@ -721,6 +722,21 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
   const [absent, setAbsent] = useState<string[]>([]);
   const [subs, setSubs] = useState<Sub[]>([]);
   const [monthCount, setMonthCount] = useState<Map<string, number>>(new Map());
+  const [fairScope, setFairScope] = useState<"month" | "semester">("month");
+  const [semCount, setSemCount] = useState<Map<string, number>>(new Map());
+  const [semLabel, setSemLabel] = useState("الفصل الدراسي");
+  useEffect(() => {
+    let off = false;
+    void (async () => {
+      const r = await fetchSemesterRange(date);
+      const { data } = await supabase.from("substitutions").select("substitute_teacher_id, sub_date").gte("sub_date", r.from).lte("sub_date", r.to).neq("sub_date", date);
+      if (off) return;
+      const m = new Map<string, number>();
+      (data ?? []).forEach((x: { substitute_teacher_id: string | null }) => x.substitute_teacher_id && m.set(x.substitute_teacher_id, (m.get(x.substitute_teacher_id) ?? 0) + 1));
+      setSemCount(m); setSemLabel(r.label);
+    })();
+    return () => { off = true; };
+  }, [date]);
   const [addId, setAddId] = useState("");
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState("");
@@ -902,7 +918,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
     setMsg(t.no_substitution ? `أُعيد ${t.full_name} إلى قائمة الانتظار.` : `لن يُسند الانتظار إلى ${t.full_name}.`);
   }
 
-  const fairness = teachers.filter((t) => withSchedule.has(t.id)).map((t) => ({ t, n: (monthCount.get(t.id) ?? 0) + subs.filter((s) => s.substitute_teacher_id === t.id).length })).sort((a, b) => b.n - a.n);
+  const fairness = teachers.filter((t) => withSchedule.has(t.id)).map((t) => ({ t, n: ((fairScope === "month" ? monthCount : semCount).get(t.id) ?? 0) + subs.filter((s) => s.substitute_teacher_id === t.id).length })).sort((a, b) => b.n - a.n);
   const maxN = Math.max(1, ...fairness.map((f) => f.n));
 
   return (
@@ -1021,7 +1037,12 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
       </section>
       <aside className="no-print h-fit rounded-2xl border border-border bg-card p-4">
         <h3 className="mb-1 font-display text-lg">ميزان العدالة</h3>
-        <p className="mb-3 text-xs text-muted-foreground">حصص الانتظار لكل معلم خلال الشهر. اضغط علامة المنع بجانب المعلم لاستثنائه من الانتظار.</p>
+        <div className="mb-2 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 text-xs">
+          {([["month", "شهري"], ["semester", "الفصل كاملًا"]] as const).map(([k, l]) => (
+            <button key={k} onClick={() => setFairScope(k)} className={`rounded-md py-1.5 font-bold transition ${fairScope === k ? "bg-card text-primary shadow" : "text-muted-foreground"}`}>{l}</button>
+          ))}
+        </div>
+        <p className="mb-3 text-xs text-muted-foreground">حصص الانتظار لكل معلم خلال {fairScope === "month" ? "الشهر" : semLabel}. اضغط علامة المنع بجانب المعلم لاستثنائه من الانتظار.</p>
         <div className="max-h-[60vh] space-y-2 overflow-y-auto">
           {!fairness.length && <p className="text-xs text-muted-foreground">أدخل جداول المعلمين أولًا.</p>}
           {fairness.map(({ t, n }) => (

@@ -8,6 +8,7 @@ import { ArrowRight, Clock, Pencil, Plus, Printer, Search, Sparkles, Trash2, X }
 import { useServerFn } from "@tanstack/react-start";
 import { analyzeLateness, type LatenessInsights } from "@/lib/lateness-insights.functions";
 import { classLabel } from "@/lib/schedule-utils";
+import { fetchSemesterRange } from "@/lib/school-weeks";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated/discipline_/attendance")({
@@ -1167,6 +1168,10 @@ function FairnessReport() {
         <div className="mt-3 flex flex-wrap gap-3">
           <label className="text-xs text-muted-foreground">من<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={`${inputCls} mt-1`} /></label>
           <label className="text-xs text-muted-foreground">إلى<input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={`${inputCls} mt-1`} /></label>
+          <div className="flex items-end gap-2">
+            <button onClick={() => { setFrom(today().slice(0, 7) + "-01"); setTo(monthEnd(today())); }} className="h-10 rounded-lg border border-border px-4 text-xs font-bold hover:border-gold hover:text-gold">الشهر الحالي</button>
+            <button onClick={() => { void fetchSemesterRange(today()).then((r) => { setFrom(r.from); setTo(r.to); }); }} className="h-10 rounded-lg border border-border px-4 text-xs font-bold hover:border-gold hover:text-gold">الفصل الدراسي كاملًا</button>
+          </div>
         </div>
         <div className="mt-3 flex flex-wrap gap-2 text-xs">
           <span className="rounded-full bg-gold/15 px-3 py-1 font-bold text-gold">إجمالي حصص الانتظار: {ar(inScale.reduce((a, r) => a + r.n, 0))}</span>
