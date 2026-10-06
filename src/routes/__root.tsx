@@ -37,37 +37,56 @@ function NotFoundComponent() {
   );
 }
 
+const RELOAD_KEY = "sultan-auto-reload-at";
+/** أخطاء مؤقتة: ملفات نسخة قديمة بعد النشر أو انقطاع شبكة لحظي — تُعالج بإعادة تحميل تلقائية مرة واحدة */
+function isTransient(error: unknown) {
+  const m = String((error as Error)?.message ?? error ?? "");
+  return /dynamically imported module|Importing a module script failed|Failed to fetch|Load failed|NetworkError|ChunkLoadError|Loading chunk|error loading dynamically|Unable to preload CSS/i.test(m);
+}
+function tryAutoReload() {
+  try {
+    const last = Number(sessionStorage.getItem(RELOAD_KEY) || 0);
+    if (Date.now() - last < 20000) return false;
+    sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+  } catch { /* ignore */ }
+  window.location.reload();
+  return true;
+}
+
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
+  const transient = isTransient(error);
   useEffect(() => {
+    if (transient && tryAutoReload()) return;
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
+  }, [error, transient]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+    <div dir="rtl" className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
+          {transient ? "جارٍ تحديث المنصة…" : "تعذّر تحميل الصفحة"}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
+          {transient ? "صدر تحديث جديد للمنصة أو انقطع الاتصال لحظيًا. اضغط «إعادة المحاولة»." : "حدث خطأ غير متوقع. اضغط «إعادة المحاولة» أو ارجع للرئيسية."}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
+              if (transient) { window.location.reload(); return; }
               router.invalidate();
               reset();
             }}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Try again
+            إعادة المحاولة
           </button>
           <a
-            href="/"
+            href="/dashboard"
             className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
-            Go home
+            الرئيسية
           </a>
         </div>
       </div>
@@ -125,6 +144,12 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+
+  useEffect(() => {
+    const onPreload = (e: Event) => { e.preventDefault(); tryAutoReload(); };
+    window.addEventListener("vite:preloadError", onPreload);
+    return () => window.removeEventListener("vite:preloadError", onPreload);
+  }, []);
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
