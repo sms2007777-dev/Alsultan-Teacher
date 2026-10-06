@@ -263,21 +263,26 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
   async function save(andPrint: boolean) {
     if (!form) return;
     const payload = { person_name: form.person_name.trim(), category: form.category, task: form.task.trim(), decision_no: form.decision_no, decision_date: form.decision_date, start_date: form.start_date || null, end_date: form.end_date || null, body: form.body };
-    const { error } = form.id ? await supabase.from("assignments").update(payload).eq("id", form.id) : await supabase.from("assignments").insert(payload);
+    const result = form.id
+      ? await supabase.from("assignments").update(payload).eq("id", form.id).select().single()
+      : await supabase.from("assignments").insert(payload).select().single();
+    const { data, error } = result;
     if (error) return setMsg("تعذّر الحفظ");
-    const doc = { ...payload, id: form.id ?? "", signed: false } as Assignment;
-    setForm(null); load();
-    if (andPrint) printDoc(doc);
+    setForm(null);
+    await load();
+    if (andPrint && data) printDoc(data as Assignment);
   }
-  function printDoc(a: Assignment) {
+  async function printDoc(a: Assignment) {
+    const fresh = a.id ? await supabase.from("assignments").select("*").eq("id", a.id).maybeSingle() : null;
+    const current = (fresh?.data ?? a) as Assignment;
     print(
       <div className="assignment-decision">
-        <DocHeader p={profile} date={a.decision_date} title="قرار تكليف" />
-        <p><b>الموضوع:</b> تكليف {a.category} / {a.person_name} بمهمة {a.task}</p>
-        <div style={{ whiteSpace: "pre-wrap", marginTop: 12, textAlign: "justify" }}>{a.body}</div>
+        <DocHeader p={profile} date={current.decision_date} title="قرار تكليف" />
+        <p><b>الموضوع:</b> تكليف {current.category} / {current.person_name} بمهمة {current.task}</p>
+        <div style={{ whiteSpace: "pre-wrap", marginTop: 12, textAlign: "justify" }}>{current.body}</div>
         <p style={{ textAlign: "center", marginTop: 20 }}>والله الموفق،،،</p>
         <div style={{ display: "flex", gap: 24, marginTop: 40 }}>
-          <Signature label="المكلَّف (بالعلم والتنفيذ)" name={a.person_name} />
+          <Signature label="المكلَّف (بالعلم والتنفيذ)" name={current.person_name} />
           <div style={{ flex: 1, textAlign: "center", lineHeight: 2.4 }}><b>مدير المدرسة</b><br />{profile.principal_name || "……………………"}<br />التوقيع: ……………………</div>
         </div>
       </div>
@@ -331,7 +336,7 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
                 <button onClick={() => toggleSigned(r)} className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition ${r.signed ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:border-primary"}`}>{r.signed ? <CheckCircle2 className="h-3.5 w-3.5" /> : <FileSignature className="h-3.5 w-3.5" />}{r.signed ? "موقَّع" : "بانتظار التوقيع"}</button>
               </div>
               <div className="mt-4 flex gap-2 border-t border-border pt-3">
-                <button onClick={() => printDoc(r)} className="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 px-3 py-1.5 text-xs text-primary hover:bg-primary hover:text-primary-foreground"><Printer className="h-3.5 w-3.5" />طباعة</button>
+                <button onClick={() => void printDoc(r)} className="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 px-3 py-1.5 text-xs text-primary hover:bg-primary hover:text-primary-foreground"><Printer className="h-3.5 w-3.5" />طباعة</button>
                 <button onClick={() => { setMsg(""); setStep(3); setCustom(true); setForm({ ...r }); }} className="rounded-lg px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted">تعديل</button>
                 <button onClick={() => remove(r)} aria-label="حذف" className="mr-auto rounded-lg px-2 text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
               </div>
