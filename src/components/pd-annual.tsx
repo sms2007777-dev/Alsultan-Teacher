@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { Award, RefreshCw, Search, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ar } from "@/lib/schedule-utils";
 import { PD_ANNUAL_TARGET, PD_POINTS, inYear, participates, pdPoints } from "@/lib/pd-points";
+import { getPdAnnualOverview } from "@/lib/pd-annual.functions";
 
 type Prog = { teacher_id: string; duration: number; duration_unit: string; year: number };
 type Meet = { id: string; title: string; leader_id: string | null; member_ids: string[]; meeting_date: string | null; completed_at: string | null; status: string };
@@ -20,27 +22,23 @@ export function PdAnnualTracker() {
   const [filter, setFilter] = useState<"all" | "done" | "not">("all");
   const [open, setOpen] = useState<string | null>(null);
   const [at, setAt] = useState<Date | null>(null);
+  const fetchOverview = useServerFn(getPdAnnualOverview);
 
   async function load() {
-    const [t, s, p, m] = await Promise.all([
-      supabase.from("teachers").select("id, full_name, national_id").order("full_name"),
-      supabase.from("staff").select("id, full_name, national_id, position").eq("is_active", true),
-      supabase.from("pd_programs").select("teacher_id, duration, duration_unit, year").eq("year", year).limit(10000),
-      supabase.from("plc_meetings").select("id, title, leader_id, member_ids, meeting_date, completed_at, status").eq("status", "done"),
-    ]);
-    const teachers = (t.data ?? []) as Person[];
+    const overview = await fetchOverview();
+    const teachers = overview.teachers as Person[];
     const teacherIds = new Set(teachers.map((x) => x.national_id));
     const teacherNames = new Set(teachers.map((x) => x.full_name.trim()));
-    const staff = ((s.data ?? []) as Person[])
+    const staff = (overview.staff as Person[])
       .filter((x) => !teacherIds.has(x.national_id) && !teacherNames.has(x.full_name.trim()))
       .map((x) => ({ id: x.id, full_name: `${x.full_name} (${x.position || "إداري"})` }));
     setPeople([
       ...teachers.map((x) => ({ id: x.id, full_name: x.full_name })),
       ...staff,
     ].sort((a, b) => a.full_name.localeCompare(b.full_name, "ar")));
-    setNames(new Map([...(s.data ?? []), ...(t.data ?? [])].map((x) => [x.id, x.full_name])));
-    setProgs((p.data ?? []) as Prog[]);
-    setMeets(((m.data ?? []) as Meet[]).filter((x) => inYear(x, year)));
+    setNames(new Map([...(overview.staff as Person[]), ...teachers].map((x) => [x.id, x.full_name])));
+    setProgs((overview.programs as Prog[]).filter((x) => x.year === year));
+    setMeets((overview.meetings as Meet[]).filter((x) => inYear(x, year)));
     setAt(new Date());
   }
   useEffect(() => {
