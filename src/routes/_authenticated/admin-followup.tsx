@@ -2,7 +2,7 @@ import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, CheckCheck, ChevronDown, FileUp, History, Loader2, Pencil, Plus, Printer, Search, StickyNote, Trash2, X } from "lucide-react";
+import { ArrowRight, CheckCheck, ChevronDown, ChevronUp, FileUp, History, Loader2, Pencil, Plus, Printer, Search, StickyNote, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { IconAdmins } from "@/components/sultan-icons";
@@ -266,7 +266,11 @@ function RolePanel({ readOnly = false, code, row, date, marks, onClose, onPrint,
               </button>
               {edit.tasks.map((t, i) => (
                 <div key={t.id} className="flex items-start gap-2">
-                  <span className="mt-2 w-6 text-center text-xs text-muted-foreground">{ad(i + 1)}</span>
+                  <div className="flex flex-col items-center">
+                    <button type="button" disabled={i === 0} onClick={() => { const a = [...edit.tasks]; [a[i - 1], a[i]] = [a[i]!, a[i - 1]!]; setEdit({ ...edit, tasks: a }); }} className="rounded p-0.5 text-primary hover:bg-primary/10 disabled:opacity-30" aria-label="تحريك لأعلى"><ChevronUp className="h-4 w-4" /></button>
+                    <span className="w-6 text-center text-xs text-muted-foreground">{ad(i + 1)}</span>
+                    <button type="button" disabled={i === edit.tasks.length - 1} onClick={() => { const a = [...edit.tasks]; [a[i + 1], a[i]] = [a[i]!, a[i + 1]!]; setEdit({ ...edit, tasks: a }); }} className="rounded p-0.5 text-primary hover:bg-primary/10 disabled:opacity-30" aria-label="تحريك لأسفل"><ChevronDown className="h-4 w-4" /></button>
+                  </div>
                   <textarea rows={2} value={t.text} onChange={(e) => setEdit({ ...edit, tasks: edit.tasks.map((x) => (x.id === t.id ? { ...x, text: e.target.value } : x)) })} className="flex-1 rounded-lg border border-input bg-card px-2 py-1.5 text-sm" />
                   <button onClick={() => setEdit({ ...edit, tasks: edit.tasks.filter((x) => x.id !== t.id) })} className="mt-1 rounded p-1.5 text-destructive hover:bg-destructive/10" aria-label="حذف المهمة"><Trash2 className="h-4 w-4" /></button>
                 </div>
