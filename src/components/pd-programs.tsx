@@ -15,9 +15,9 @@ export const ANNUAL_TARGET = 25;
 export const HOURS_PER_DAY = 5;
 const TYPES = ["دورة", "ورشة", "لقاء"];
 type Teacher = { id: string; full_name: string };
-type Prog = { id: string; teacher_id: string; name: string; provider: string; date_from: string | null; date_to: string | null; program_type: string; mode: string; duration: number; duration_unit: string; year: number };
+type Prog = { id: string; teacher_id: string; name: string; provider: string; date_from: string | null; date_to: string | null; program_type: string; mode: string; duration: number; duration_unit: string; year: number; participation?: string };
 const PROVIDERS = ["المعهد الوطني للتطوير المهني", "وزارة التعليم", "المركز الوطني للمناهج", "الجامعات السعودية", "سدايا", "المؤسسة العامة للتدريب المهني"];
-type Draft = { id?: string; name: string; providerSel: string; providerOther: string; date_from: string; date_to: string; typeSel: string; typeOther: string; mode: string; duration: string; duration_unit: string; year: string };
+type Draft = { id?: string; name: string; providerSel: string; providerOther: string; date_from: string; date_to: string; typeSel: string; typeOther: string; mode: string; duration: string; duration_unit: string; year: string; participation: string };
 /** ترتيب ثابت من الأحدث إلى الأقدم: التاريخ، ثم سنة الحفظ، ثم وقت الإدخال — حتى لو أُدخلت البرامج بترتيب عشوائي أو بلا تاريخ. */
 export const newestFirst = (a: { date_from: string | null; year: number; created_at?: string | null }, b: { date_from: string | null; year: number; created_at?: string | null }) => {
   const k = (p: { date_from: string | null; year: number }) => p.date_from ?? (p.year ? `${p.year}-12-31` : "0000-12-31");
@@ -30,7 +30,7 @@ const inp = "w-full rounded-lg border border-border bg-background px-3 py-2 text
 const thisYear = new Date().getFullYear();
 /** السنة بأرقام عربية بلا فاصلة الآلاف — ar() تضيف «٬» فتظهر السنة مشوّهة. */
 const yr = (n: number) => arDigits(String(n));
-const empty = (): Draft => ({ name: "", providerSel: PROVIDERS[0] ?? "", providerOther: "", date_from: "", date_to: "", typeSel: "دورة", typeOther: "", mode: "حضوري", duration: "", duration_unit: "hours", year: String(thisYear) });
+const empty = (): Draft => ({ name: "", providerSel: PROVIDERS[0] ?? "", providerOther: "", date_from: "", date_to: "", typeSel: "دورة", typeOther: "", mode: "حضوري", duration: "", duration_unit: "hours", year: String(thisYear), participation: "مستفيد" });
 
 const fmt = (v: string | null) => (v ? new Date(v + "T12:00:00").toLocaleDateString("ar-EG", { day: "numeric", month: "numeric", year: "numeric" }) : "—");
 const unitLabel = (p: Prog) => `${ar(Number(p.duration))} ${p.duration_unit === "days" ? "يوم" : "ساعة"}`;
@@ -161,7 +161,7 @@ export function PdPrograms() {
   function edit(p: Prog) {
     const known = TYPES.includes(p.program_type);
     const knownProv = PROVIDERS.includes(p.provider);
-    setDraft({ id: p.id, name: p.name, providerSel: knownProv ? p.provider : "other", providerOther: knownProv ? "" : p.provider, date_from: p.date_from ?? "", date_to: p.date_to ?? "", typeSel: known ? p.program_type : "other", typeOther: known ? "" : p.program_type, mode: p.mode, duration: String(p.duration), duration_unit: p.duration_unit, year: String(p.year) });
+    setDraft({ id: p.id, name: p.name, providerSel: knownProv ? p.provider : "other", providerOther: knownProv ? "" : p.provider, date_from: p.date_from ?? "", date_to: p.date_to ?? "", typeSel: known ? p.program_type : "other", typeOther: known ? "" : p.program_type, mode: p.mode, duration: String(p.duration), duration_unit: p.duration_unit, year: String(p.year), participation: p.participation || "مستفيد" });
   }
 
   async function save() {
@@ -177,7 +177,7 @@ export function PdPrograms() {
 
     if (draft.date_from && draft.date_to && draft.date_to < draft.date_from) return void toast.error("تاريخ النهاية قبل البداية");
     const year = draft.date_from ? Number(draft.date_from.slice(0, 4)) : Number(draft.year) || thisYear;
-    const row = { teacher_id: tid, name: draft.name.trim(), provider, date_from: draft.date_from || null, date_to: draft.date_to || null, program_type: type, mode: draft.mode, duration: dur, duration_unit: draft.duration_unit, year };
+    const row = { teacher_id: tid, name: draft.name.trim(), provider, date_from: draft.date_from || null, date_to: draft.date_to || null, program_type: type, mode: draft.mode, duration: dur, duration_unit: draft.duration_unit, year, participation: draft.participation };
     const { error } = draft.id ? await supabase.from("pd_programs").update(row).eq("id", draft.id) : await supabase.from("pd_programs").insert(row);
     if (error) return void toast.error("تعذّر الحفظ");
     toast.success("تم الحفظ"); setDraft(null); load(); loadAll(); window.dispatchEvent(new Event("pd-programs-changed"));
@@ -287,7 +287,7 @@ export function PdPrograms() {
                   <div className="min-w-0 flex-1">
                     <div className="font-medium">{p.name}</div>
                     <div className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
-                      {[p.program_type, p.mode, p.provider, p.date_from ? `${fmt(p.date_from)}${p.date_to ? ` – ${fmt(p.date_to)}` : ""}` : ""].filter(Boolean).map((x) => <span key={x} className="rounded-full bg-muted px-2 py-0.5">{x}</span>)}
+                      {[p.participation || "مستفيد", p.program_type, p.mode, p.provider, p.date_from ? `${fmt(p.date_from)}${p.date_to ? ` – ${fmt(p.date_to)}` : ""}` : ""].filter(Boolean).map((x) => <span key={x} className="rounded-full bg-muted px-2 py-0.5">{x}</span>)}
                     </div>
                   </div>
                   <div className="text-sm font-medium text-primary">{unitLabel(p)}{p.duration_unit === "days" && <span className="text-xs text-muted-foreground"> = {ar(hoursOf(p))} س</span>}</div>
@@ -335,6 +335,10 @@ export function PdPrograms() {
               <div className="mb-1 text-xs text-muted-foreground">نوع البرنامج</div>
               <div className="flex flex-wrap gap-2">{[...TYPES, "other"].map((t) => <button key={t} onClick={() => setDraft({ ...draft, typeSel: t })} className={`rounded-full border px-3 py-1.5 text-sm ${draft.typeSel === t ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{t === "other" ? "غير ذلك" : t}</button>)}</div>
               {draft.typeSel === "other" && <input value={draft.typeOther} onChange={(e) => setDraft({ ...draft, typeOther: e.target.value })} placeholder="اكتب نوع البرنامج" className={`${inp} mt-2`} />}
+            </div>
+            <div>
+              <div className="mb-1 text-xs text-muted-foreground">صفتي في البرنامج</div>
+              <div className="flex gap-2">{["مستفيد", "منفذ"].map((m) => <button key={m} onClick={() => setDraft({ ...draft, participation: m })} className={`flex-1 rounded-lg border px-3 py-2 text-sm ${draft.participation === m ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{m}</button>)}</div>
             </div>
             <div>
               <div className="mb-1 text-xs text-muted-foreground">طريقة البرنامج</div>
