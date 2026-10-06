@@ -23,8 +23,8 @@ export function PdAnnualTracker() {
 
   async function load() {
     const [t, s, p, m] = await Promise.all([
-      supabase.from("teachers").select("id, full_name").order("full_name"),
-      supabase.from("staff").select("id, full_name"),
+      supabase.from("teachers").select("id, full_name, national_id").order("full_name"),
+      supabase.from("staff").select("id, full_name, national_id, position").eq("is_active", true),
       supabase.from("pd_programs").select("teacher_id, duration, duration_unit, year").eq("year", year).limit(10000),
       supabase.from("plc_meetings").select("id, title, leader_id, member_ids, meeting_date, completed_at, status").eq("status", "done"),
     ]);
