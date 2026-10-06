@@ -272,9 +272,7 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
     await load();
     if (andPrint && data) printDoc(data as Assignment);
   }
-  async function printDoc(a: Assignment) {
-    const fresh = a.id ? await supabase.from("assignments").select("*").eq("id", a.id).maybeSingle() : null;
-    const current = (fresh?.data ?? a) as Assignment;
+  function printDoc(current: Assignment) {
     print(
       <div className="assignment-decision">
         <DocHeader p={profile} date={current.decision_date} title="قرار تكليف" />
@@ -336,7 +334,7 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
                 <button onClick={() => toggleSigned(r)} className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition ${r.signed ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:border-primary"}`}>{r.signed ? <CheckCircle2 className="h-3.5 w-3.5" /> : <FileSignature className="h-3.5 w-3.5" />}{r.signed ? "موقَّع" : "بانتظار التوقيع"}</button>
               </div>
               <div className="mt-4 flex gap-2 border-t border-border pt-3">
-                <button onClick={() => void printDoc(r)} className="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 px-3 py-1.5 text-xs text-primary hover:bg-primary hover:text-primary-foreground"><Printer className="h-3.5 w-3.5" />طباعة</button>
+                <button onClick={() => printDoc(r)} className="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 px-3 py-1.5 text-xs text-primary hover:bg-primary hover:text-primary-foreground"><Printer className="h-3.5 w-3.5" />طباعة</button>
                 <button onClick={() => { setMsg(""); setStep(3); setCustom(true); setForm({ ...r }); }} className="rounded-lg px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted">تعديل</button>
                 <button onClick={() => remove(r)} aria-label="حذف" className="mr-auto rounded-lg px-2 text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
               </div>
