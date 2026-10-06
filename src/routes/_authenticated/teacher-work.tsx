@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/teacher-work")({
   head: () => ({
     meta: [
       { title: "أعمال المعلم | منصة السلطان الذكية" },
-      { name: "description", content: "متابعة الخطة الأسبوعية وتوزيع المنهج والكتب والدفاتر والمهام الأدائية بسلالم تقدير." },
+      { name: "description", content: "متابعة الخطة الأسبوعية وتوزيع المنهج وأنشطة وأعمال المعلم بسلالم تقدير." },
       { property: "og:title", content: "أعمال المعلم | منصة السلطان الذكية" },
       { property: "og:description", content: "متابعة الممارسات التعليمية للمعلمين أسبوعيًا." },
       { property: "og:type", content: "website" },
