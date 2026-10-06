@@ -107,8 +107,9 @@ export function PdPrograms() {
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [tid, setTid] = useState("");
   const [q, setQ] = useState("");
+  const [cf, setCf] = useState("");
   const [progs, setProgs] = useState<Prog[]>([]);
-  const [all, setAll] = useState<Pick<Prog, "teacher_id" | "duration" | "duration_unit" | "year">[]>([]);
+  const [all, setAll] = useState<Pick<Prog, "teacher_id" | "duration" | "duration_unit" | "year" | "name">[]>([]);
   const [loading, setLoading] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [printing, setPrinting] = useState<false | "log" | "analysis">(false);
@@ -137,7 +138,8 @@ export function PdPrograms() {
     loadAll();
   }, []);
   async function loadAll() {
-    const { data } = await supabase.from("pd_programs").select("teacher_id, duration, duration_unit, year").eq("year", thisYear).limit(10000);
+    // كل السنوات: البحث عن اسم الدورة يشمل البرامج المدخلة في أي عام، والساعات السنوية تُحتسب على عامها.
+    const { data } = await supabase.from("pd_programs").select("teacher_id, duration, duration_unit, year, name").limit(10000);
     setAll(data ?? []);
   }
   async function load(id = tid) {
@@ -146,17 +148,34 @@ export function PdPrograms() {
     const { data } = await supabase.from("pd_programs").select("*").eq("teacher_id", id);
     setProgs((data ?? []).slice().sort(newestFirst) as Prog[]); setLoading(false);
   }
+  const selectTeacher = (id: string) => { setTid(id); setCf(""); };
   useEffect(() => { load(); }, [tid]);
 
   const teacher = teachers.find((t) => t.id === tid);
   const listed = teachers.filter((t) => !q || t.full_name.includes(q.trim()));
-  const yearHours = useMemo(() => { const m = new Map<string, number>(); for (const r of all) m.set(r.teacher_id, (m.get(r.teacher_id) ?? 0) + hoursOf(r)); return m; }, [all]);
+  const yearHours = useMemo(() => { const m = new Map<string, number>(); for (const r of all) if (r.year === thisYear) m.set(r.teacher_id, (m.get(r.teacher_id) ?? 0) + hoursOf(r)); return m; }, [all]);
+  /** نتائج البحث عن اسم الدورة: كل دورة مطابقة مع صاحبها وسنتها وساعاتها. */
+  const courseHits = useMemo(() => {
+    const needle = q.trim();
+    if (!needle) return [];
+    const nameOf = new Map(teachers.map((t) => [t.id, t.full_name]));
+    const rows: { name: string; teacherId: string; teacherName: string; year: number; hours: number }[] = [];
+    for (const r of all) {
+      if (!r.name || !r.name.includes(needle)) continue;
+      rows.push({ name: r.name, teacherId: r.teacher_id, teacherName: nameOf.get(r.teacher_id) ?? "—", year: r.year, hours: hoursOf(r) });
+    }
+    return rows.sort((a, b) => b.year - a.year || a.teacherName.localeCompare(b.teacherName, "ar"));
+  }, [all, q, teachers]);
   const years = useMemo(() => {
     const m = new Map<number, { hours: number; items: Prog[] }>();
     for (const p of progs) { const e = m.get(p.year) ?? { hours: 0, items: [] }; e.hours += hoursOf(p); e.items.push(p); m.set(p.year, e); }
     return [...m.entries()].sort((a, b) => b[0] - a[0]);
   }, [progs]);
   const total = progs.reduce((s, p) => s + hoursOf(p), 0);
+  /** عند تصفية دورة معينة: إظهار المجموعات السنوية التي تحتوي دورة مطابقة فقط، مع عناصرها المطابقة. */
+  const shownYears = useMemo(() => years
+    .filter(([, e]) => !cf || e.items.some((p) => p.name.includes(cf)))
+    .map(([y, e]) => [y, { ...e, items: cf ? e.items.filter((p) => p.name.includes(cf)) : e.items }] as const), [years, cf]);
 
   function edit(p: Prog) {
     const known = TYPES.includes(p.program_type);
@@ -239,14 +258,29 @@ export function PdPrograms() {
   return (
     <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
       <aside className="rounded-2xl border border-border bg-card p-3">
-        <div className="relative mb-2"><Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث عن معلم" className={`${inp} pr-9`} /></div>
-        <select value={tid} onChange={(e) => setTid(e.target.value)} className={`${inp} mb-2 lg:hidden`}><option value="">اختر المعلم</option>{listed.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select>
+        <div className="relative mb-2"><Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث عن معلم أو دورة" className={`${inp} pr-9`} /></div>
+        <select value={tid} onChange={(e) => selectTeacher(e.target.value)} className={`${inp} mb-2 lg:hidden`}><option value="">اختر المعلم</option>{listed.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select>
         <div className="hidden max-h-[60vh] space-y-1 overflow-y-auto lg:block">
           {listed.map((t) => { const h = yearHours.get(t.id) ?? 0; return (
-            <button key={t.id} onClick={() => setTid(t.id)} className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-right text-sm transition ${tid === t.id ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>
+            <button key={t.id} onClick={() => selectTeacher(t.id)} className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-right text-sm transition ${tid === t.id ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>
               <span className="flex-1 truncate">{t.full_name}</span><span className="text-[11px] opacity-80">{h >= ANNUAL_TARGET ? "🔵" : "🔴"} {ar(+h.toFixed(1))}</span>
             </button>); })}
+          {!listed.length && <p className="px-3 py-2 text-xs text-muted-foreground">لا يوجد معلم بهذا الاسم.</p>}
         </div>
+        {q.trim() && courseHits.length > 0 && (
+          <div className="mt-2 border-t border-border pt-2">
+            <div className="mb-1 text-[11px] font-bold text-muted-foreground">دورات باسم مطابق ({ar(courseHits.length)})</div>
+            <div className="max-h-64 space-y-1 overflow-y-auto">
+              {courseHits.slice(0, 50).map((c, i) => (
+                <button key={`${c.teacherId}-${i}`} onClick={() => { setTid(c.teacherId); setCf(c.name); setQ(""); }} className="flex w-full flex-col rounded-lg border border-border px-3 py-2 text-right text-xs transition hover:border-gold hover:bg-gold/5">
+                  <span className="font-bold leading-snug">{c.name}</span>
+                  <span className="text-[11px] text-muted-foreground">{c.teacherName} · {yr(c.year)} م · {ar(+c.hours.toFixed(1))} ساعة</span>
+                </button>
+              ))}
+            </div>
+            {courseHits.length > 50 && <p className="mt-1 text-[11px] text-muted-foreground">أُظهرت ٥٠ نتيجة — اكتب اسمًا أدق لتضييق البحث.</p>}
+          </div>
+        )}
         <p className="mt-2 text-[11px] text-muted-foreground">الرقم بجانب الاسم = ساعات سنة {yr(thisYear)} م</p>
       </aside>
 
@@ -255,6 +289,12 @@ export function PdPrograms() {
           <div className="rounded-2xl border border-border bg-card p-4">
             <div className="font-display text-base leading-snug sm:text-lg">{teacher.full_name}</div>
             <div className="mt-0.5 text-xs text-muted-foreground">{ar(progs.length)} برنامج · إجمالي {ar(+total.toFixed(1))} ساعة</div>
+            {cf && (
+              <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-gold/50 bg-gold/10 px-3 py-1 text-xs">
+                <span>تصفية الدورة: <b>{cf}</b></span>
+                <button onClick={() => setCf("")} aria-label="إزالة التصفية" className="rounded-full p-0.5 hover:bg-muted"><X className="h-3.5 w-3.5" /></button>
+              </div>
+            )}
             <div className="mt-3 flex flex-wrap gap-2">
               <button onClick={() => setDraft(empty())} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground"><Plus className="h-4 w-4" />إضافة برنامج</button>
               <button onClick={analyze} disabled={!progs.length || analyzing} className="inline-flex items-center gap-1.5 rounded-lg border border-gold bg-gold/10 px-4 py-2 text-sm disabled:opacity-50">{analyzing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Brain className="h-4 w-4" />}{analysis ? "إعادة التحليل" : "تحليل القوة والاحتياج"}</button>
@@ -274,9 +314,9 @@ export function PdPrograms() {
               {analysis.recommendations.length > 0 && <div><div className="mb-1 text-sm font-bold">البرامج المقترحة</div><ul className="list-disc space-y-1 pr-5 text-sm">{analysis.recommendations.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
             </div>
           )}
-          {loading ? <div className="grid place-items-center p-10"><Loader2 className="h-6 w-6 animate-spin" /></div> : years.length === 0 ? (
-            <div className="rounded-2xl border border-border bg-card p-6"><div className="mb-2 text-sm font-medium">سنة {yr(thisYear)} م</div><Status hours={0} /><p className="mt-3 text-xs text-muted-foreground">لا توجد برامج مسجلة بعد.</p></div>
-          ) : years.map(([y, e]) => (
+          {loading ? <div className="grid place-items-center p-10"><Loader2 className="h-6 w-6 animate-spin" /></div> : shownYears.length === 0 ? (
+            <div className="rounded-2xl border border-border bg-card p-6"><div className="mb-2 text-sm font-medium">سنة {yr(thisYear)} م</div><Status hours={0} /><p className="mt-3 text-xs text-muted-foreground">{cf ? `لا توجد دورة باسم «${cf}» عند هذا المعلم.` : "لا توجد برامج مسجلة بعد."}</p></div>
+          ) : shownYears.map(([y, e]) => (
             <div key={y} className="overflow-hidden rounded-2xl border border-border bg-card">
               <div className="flex flex-wrap items-center gap-3 border-b border-border bg-muted/40 p-4">
                 <div className="font-display text-lg">سنة {yr(y)} م</div><Status hours={e.hours} />
@@ -303,7 +343,7 @@ export function PdPrograms() {
         <div className="fixed inset-0 z-50 grid place-items-end bg-black/40 sm:place-items-center" onClick={() => setDraft(null)}>
           <div onClick={(e) => e.stopPropagation()} className="max-h-[92vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-t-2xl bg-card p-5 sm:rounded-2xl" dir="rtl">
             <div className="flex items-center"><h2 className="font-display text-lg">{draft.id ? "تعديل برنامج" : "إضافة برنامج تدريبي"}</h2><button onClick={() => setDraft(null)} className="ms-auto rounded p-1 hover:bg-muted" aria-label="إغلاق"><X className="h-5 w-5" /></button></div>
-            <select value={tid} onChange={(e) => setTid(e.target.value)} className={inp}>{teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select>
+            <select value={tid} onChange={(e) => selectTeacher(e.target.value)} className={inp}>{teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select>
             <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="اسم البرنامج" className={inp} />
             <label className="block text-xs text-muted-foreground">الجهة المنفذة
               <select value={draft.providerSel} onChange={(e) => setDraft({ ...draft, providerSel: e.target.value })} className={`${inp} mt-1`}>
