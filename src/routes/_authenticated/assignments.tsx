@@ -58,7 +58,43 @@ const inputCls = "h-11 w-full rounded-lg border border-border bg-background px-3
 const areaCls = "w-full rounded-lg border border-border bg-background p-3 text-sm leading-7 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
 
 const decisionText = (a: { person_name: string; category: string; task: string; start_date: string | null; end_date: string | null }) =>
-  `إن مدير المدرسة، بناءً على الصلاحيات الممنوحة له، ولما تقتضيه مصلحة العمل، يقرر ما يلي:\n\nأولًا: تكليف ${a.category || "…"} / ${a.person_name || "…"} بمهمة: ${a.task || "…"}${a.start_date ? `، اعتبارًا من ${hijri(a.start_date)}` : ""}${a.end_date ? ` وحتى ${hijri(a.end_date)}` : ""}.\n\nثانيًا: على المذكور القيام بالمهام المسندة إليه وفق الأنظمة والتعليمات المنظمة لذلك.\n\nثالثًا: يُبلَّغ هذا القرار لمن يلزم لتنفيذه والعمل بموجبه.`;
+  `ب${a.task || "…"}${a.start_date ? ` اعتبارًا من ${hijri(a.start_date)}` : ""}${a.end_date ? ` وحتى ${hijri(a.end_date)}` : ""} وفق المهام المرفقة.`;
+
+const dayName = (d: string) => { try { return new Intl.DateTimeFormat("ar-SA", { weekday: "long" }).format(new Date(d + "T12:00:00")); } catch { return ""; } };
+const hijriNum = (d: string) => { try { return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "numeric", year: "numeric" }).format(new Date(d + "T12:00:00")).replace(/\s*هـ/, ""); } catch { return ""; } };
+
+async function lookupNationalId(name: string) {
+  const n = name.trim();
+  const [t, s] = await Promise.all([
+    supabase.from("teachers").select("national_id").eq("full_name", n).limit(1),
+    supabase.from("staff").select("national_id").eq("full_name", n).limit(1),
+  ]);
+  return (t.data?.[0]?.national_id || s.data?.[0]?.national_id || "") as string;
+}
+
+function DecisionDoc({ a, nid, principal }: { a: Assignment; nid: string; principal: string }) {
+  const body = !a.body || a.body.trim().startsWith("إن مدير المدرسة") ? decisionText(a) : a.body;
+  const duration = a.end_date ? `من ${hijri(a.start_date || a.decision_date)} إلى ${hijri(a.end_date)}` : "عام دراسي";
+  const red = { color: "#b42318" };
+  return (
+    <div className="assignment-decision ad-form">
+      <PrintHeader />
+      <h2 className="ad-title">قرار التكليف</h2>
+      <p style={{ ...red, margin: "0 0 3mm 0" }}>بشــأن: تكليف {a.category === "معلم" ? "المعلمين" : a.category}</p>
+      <div className="ad-meta"><span>اليوم: {dayName(a.decision_date)}</span><span>التاريخ: {hijriNum(a.decision_date)} هـ</span><span>المدة: {duration}</span></div>
+      <table className="ad-table"><thead><tr><th style={{ width: "35%" }}>رقم السجل المدني</th><th>الاسم</th></tr></thead><tbody><tr><td>{nid || " "}</td><td>{a.person_name}</td></tr></tbody></table>
+      <p style={{ margin: "2mm 0 0" }}><span style={{ color: "#2e6b6b" }}>إن مدير المدرسة :</span> {principal || "……………………………………"}</p>
+      <p className="ad-just">بناء على الصلاحيات الممنوحة لنا والواردة بقرار معالي وزير التعليم رقم 37617168 وتاريخ 1/ 4/ 1437هـ ، والقاضي بمنح مديري المدارس الصلاحيات المرفقة بالقرار واستنادًا إلى ما ورد في الدليل التنظيمي لمدارس التعليم العام الصادر ١٤٤٢هـ وبمقتضى النظام ، نقرر بمشيئة الله ما يلي :</p>
+      <p className="ad-just" style={{ marginTop: "3mm", whiteSpace: "pre-wrap" }}><span style={red}>تكليف الأستاذ/ </span><b>{a.person_name}</b> {body}</p>
+      <p className="ad-just"><u>بهدف</u> الإسهام في بناء شخصية الطالب بكافة جوانبها والارتقاء بمستواه التربوي والتعليمي من خلال توفير بيئة تعليمية وتعلمية محفزة - جميع الرتب التعليمية ودعم المعلمين في تحسين عملية التعليم والتعلم - المعلم المتقدم والخبير - وتطوير الممارسات الإبداعية والمبتكرة التي تحسن من عملية التعليم والتعلم - المعلم الخبير..</p>
+      <p>مع علمنا بأنك على قدر هذا الأمر. فإننا نوصيك بتقوى الله تعالى في السر والعلن والله المعين لك في أمرك.</p>
+      <p style={{ textAlign: "center" }}>شاكرين لكم تعاونكم والله يحفظكم ويرعاكم..</p>
+      <div style={{ marginTop: "5mm", lineHeight: 2.2 }}><div>اسم المكلف: <b>{a.person_name}</b></div><div>التوقيـــع: ……………………………………………</div></div>
+      <div className="ad-sign"><div><b>الختم</b></div><div><b>يعتمد مدير المدرسة :</b><div style={{ marginTop: "5mm", fontWeight: 800 }}>{principal || "……………………"}</div></div></div>
+      <ul className="ad-copies" style={red}><li>صورة لوكيل الشؤون التعليمية مع التحية والتقدير.</li><li>صورة لملفه.</li><li>الأصل في ملف القرارات المدرسية.</li></ul>
+    </div>
+  );
+}
 
 function usePrint() {
   const [doc, setDoc] = useState<ReactNode>(null);
@@ -272,19 +308,9 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
     await load();
     if (andPrint && data) printDoc(data as Assignment);
   }
-  function printDoc(current: Assignment) {
-    print(
-      <div className="assignment-decision">
-        <DocHeader p={profile} date={current.decision_date} title="قرار تكليف" />
-        <p><b>الموضوع:</b> تكليف {current.category} / {current.person_name} بمهمة {current.task}</p>
-        <div style={{ whiteSpace: "pre-wrap", marginTop: 12, textAlign: "justify" }}>{current.body}</div>
-        <p style={{ textAlign: "center", marginTop: 20 }}>والله الموفق،،،</p>
-        <div style={{ display: "flex", gap: 24, marginTop: 40 }}>
-          <Signature label="المكلَّف (بالعلم والتنفيذ)" name={current.person_name} />
-          <div style={{ flex: 1, textAlign: "center", lineHeight: 2.4 }}><b>مدير المدرسة</b><br />{profile.principal_name || "……………………"}<br />التوقيع: ……………………</div>
-        </div>
-      </div>
-    );
+  async function printDoc(current: Assignment) {
+    const nid = await lookupNationalId(current.person_name);
+    print(<DecisionDoc a={current} nid={nid} principal={profile.principal_name} />);
   }
   async function toggleSigned(r: Assignment) { await supabase.from("assignments").update({ signed: !r.signed }).eq("id", r.id); load(); }
   async function remove(r: Assignment) { if (!confirm(`حذف قرار تكليف ${r.person_name}؟`)) return; await supabase.from("assignments").delete().eq("id", r.id); load(); }
@@ -784,19 +810,9 @@ function MyAssignments() {
   }, []);
   const meta = (code: string) => COMMITTEES.find((c) => c.code === code)?.name ?? custom.find((c) => c.code === code)?.name ?? code;
   const myCodes = [...new Set(members.filter((m) => mine.includes(m.person_name.trim())).map((m) => m.committee_code))];
-  function printDoc(a: Assignment) {
-    print(
-      <div className="assignment-decision">
-        <DocHeader p={profile} date={a.decision_date} title="قرار تكليف" />
-        <p><b>الموضوع:</b> تكليف {a.category} / {a.person_name} بمهمة {a.task}</p>
-        <div style={{ whiteSpace: "pre-wrap", marginTop: 12, textAlign: "justify" }}>{a.body}</div>
-        <p style={{ textAlign: "center", marginTop: 20 }}>والله الموفق،،،</p>
-        <div style={{ display: "flex", gap: 24, marginTop: 40 }}>
-          <Signature label="المكلَّف (بالعلم والتنفيذ)" name={a.person_name} />
-          <div style={{ flex: 1, textAlign: "center", lineHeight: 2.4 }}><b>مدير المدرسة</b><br />{profile.principal_name || "……………………"}<br />التوقيع: ……………………</div>
-        </div>
-      </div>
-    );
+  async function printDoc(a: Assignment) {
+    const nid = await lookupNationalId(a.person_name);
+    print(<DecisionDoc a={a} nid={nid} principal={profile.principal_name} />);
   }
   return (
     <div className="min-h-screen bg-background font-sans text-foreground" dir="rtl">
