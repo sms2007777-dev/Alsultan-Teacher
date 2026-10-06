@@ -1131,6 +1131,7 @@ function FairnessReport() {
   const [loading, setLoading] = useState(true);
   const [from, setFrom] = useState(today().slice(0, 7) + "-01");
   const [to, setTo] = useState(monthEnd(today()));
+  const [periodLabel, setPeriodLabel] = useState("الشهر الحالي");
   const [rows, setRows] = useState<{ id: string; name: string; exempt: boolean; scheduled: boolean; n: number; days: number }[]>([]);
   useEffect(() => {
     (async () => {
@@ -1166,11 +1167,12 @@ function FairnessReport() {
           يشمل الميزان من لديه جدول مدرسي مسجّل، ويستثني من سُجّل عليه «لا يُسند إليه» من شاشة الجدول المدرسي ← جدول الانتظار ← ميزان العدالة. الفترة المعروضة: من {from} إلى {to}.
         </p>
         <div className="mt-3 flex flex-wrap gap-3">
-          <label className="text-xs text-muted-foreground">من<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={`${inputCls} mt-1`} /></label>
-          <label className="text-xs text-muted-foreground">إلى<input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={`${inputCls} mt-1`} /></label>
+          <label className="text-xs text-muted-foreground">من<input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPeriodLabel("فترة مخصصة"); }} className={`${inputCls} mt-1`} /></label>
+          <label className="text-xs text-muted-foreground">إلى<input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPeriodLabel("فترة مخصصة"); }} className={`${inputCls} mt-1`} /></label>
           <div className="flex items-end gap-2">
-            <button onClick={() => { setFrom(today().slice(0, 7) + "-01"); setTo(monthEnd(today())); }} className="h-10 rounded-lg border border-border px-4 text-xs font-bold hover:border-gold hover:text-gold">الشهر الحالي</button>
-            <button onClick={() => { void fetchSemesterRange(today()).then((r) => { setFrom(r.from); setTo(r.to); }); }} className="h-10 rounded-lg border border-border px-4 text-xs font-bold hover:border-gold hover:text-gold">الفصل الدراسي كاملًا</button>
+            <button onClick={() => { setFrom(today().slice(0, 7) + "-01"); setTo(monthEnd(today())); setPeriodLabel("الشهر الحالي"); }} className="h-10 rounded-lg border border-border px-4 text-xs font-bold hover:border-gold hover:text-gold">الشهر الحالي</button>
+            <button onClick={() => { void fetchSemesterRange(today()).then((r) => { setFrom(r.from); setTo(r.to); setPeriodLabel(r.label); }); }} className="h-10 rounded-lg border border-border px-4 text-xs font-bold hover:border-gold hover:text-gold">الفصل الدراسي كاملًا</button>
+            <button disabled={loading} onClick={() => printPage()} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-bold text-primary-foreground disabled:opacity-50"><Printer className="h-4 w-4" />طباعة ميزان العدالة</button>
           </div>
         </div>
         <div className="mt-3 flex flex-wrap gap-2 text-xs">
@@ -1221,6 +1223,24 @@ function FairnessReport() {
         ))}
       </div>
       <p className="text-[11px] text-muted-foreground">لإضافة أو إزالة الاستثناء من الإسناد: الجدول المدرسي ← جدول الانتظار ← زر علامة المنع بجانب المعلم في ميزان العدالة.</p>
+      {createPortal(
+        <section className="fairness-print-doc" dir="rtl">
+          <PrintHeader title="تقرير ميزان العدالة" sub={`${periodLabel} · من ${hijri(from)} إلى ${hijri(to)}`} />
+          <div className="fairness-print-summary">
+            <span>إجمالي حصص الانتظار: <b>{ar(inScale.reduce((a, r) => a + r.n, 0))}</b></span>
+            <span>المعلمون في الميزان: <b>{ar(inScale.length)}</b></span>
+            <span>المستثنون: <b>{ar(exempt.length)}</b></span>
+          </div>
+          <table>
+            <thead><tr><th>م</th><th>اسم المعلم</th><th>حصص الانتظار</th><th>أيام الانتظار</th><th>حالة الإسناد</th><th>التوقيع</th></tr></thead>
+            <tbody>
+              {inScale.map((r, i) => <tr key={r.id}><td>{ar(i + 1)}</td><td>{r.name}</td><td>{ar(r.n)}</td><td>{ar(r.days)}</td><td>{r.exempt ? "لا يُسند إليه" : "يُسند إليه"}</td><td /></tr>)}
+              {!inScale.length && <tr><td colSpan={6}>لا يوجد معلمون في الميزان</td></tr>}
+            </tbody>
+          </table>
+          <div className="fairness-print-signatures"><span>المسؤول عن المتابعة: ........................</span><span>مدير المدرسة: ........................</span></div>
+        </section>, document.body)}
+      <style>{`.fairness-print-doc{display:none}@media print{@page{size:A4 portrait;margin:10mm}html,body{height:auto!important;min-height:0!important;overflow:visible!important}body:has(>.fairness-print-doc)>*:not(.fairness-print-doc){display:none!important}.fairness-print-doc{display:block!important;width:100%;height:auto;min-height:0;margin:0;background:#fff!important;color:#000!important;font-size:9pt;box-sizing:border-box;overflow:hidden;break-inside:avoid;page-break-inside:avoid}.fairness-print-summary{display:flex;justify-content:space-between;gap:4mm;margin:0 0 3mm;padding:2.5mm;border:1px solid #9fb9c8}.fairness-print-doc table{width:100%;border-collapse:collapse;table-layout:fixed}.fairness-print-doc th,.fairness-print-doc td{border:1px solid #777;padding:1.6mm 2mm;text-align:center;line-height:1.25}.fairness-print-doc th{background:#e8eef8!important;color:#173c78!important}.fairness-print-doc th:nth-child(1){width:7%}.fairness-print-doc th:nth-child(2){width:31%;text-align:right}.fairness-print-doc td:nth-child(2){text-align:right}.fairness-print-doc th:nth-child(3),.fairness-print-doc th:nth-child(4){width:13%}.fairness-print-doc th:nth-child(5){width:18%}.fairness-print-doc th:nth-child(6){width:18%}.fairness-print-doc tr{break-inside:avoid;page-break-inside:avoid}.fairness-print-signatures{display:flex;justify-content:space-between;margin-top:6mm;font-weight:700;color:#173c78}}`}</style>
     </section>
   );
 }
