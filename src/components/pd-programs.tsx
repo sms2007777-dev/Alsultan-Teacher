@@ -107,8 +107,9 @@ export function PdPrograms() {
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [tid, setTid] = useState("");
   const [q, setQ] = useState("");
+  const [cf, setCf] = useState("");
   const [progs, setProgs] = useState<Prog[]>([]);
-  const [all, setAll] = useState<Pick<Prog, "teacher_id" | "duration" | "duration_unit" | "year">[]>([]);
+  const [all, setAll] = useState<Pick<Prog, "teacher_id" | "duration" | "duration_unit" | "year" | "name">[]>([]);
   const [loading, setLoading] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [printing, setPrinting] = useState<false | "log" | "analysis">(false);
@@ -137,7 +138,8 @@ export function PdPrograms() {
     loadAll();
   }, []);
   async function loadAll() {
-    const { data } = await supabase.from("pd_programs").select("teacher_id, duration, duration_unit, year").eq("year", thisYear).limit(10000);
+    // كل السنوات: البحث عن اسم الدورة يشمل البرامج المدخلة في أي عام، والساعات السنوية تُحتسب على عامها.
+    const { data } = await supabase.from("pd_programs").select("teacher_id, duration, duration_unit, year, name").limit(10000);
     setAll(data ?? []);
   }
   async function load(id = tid) {
@@ -146,11 +148,23 @@ export function PdPrograms() {
     const { data } = await supabase.from("pd_programs").select("*").eq("teacher_id", id);
     setProgs((data ?? []).slice().sort(newestFirst) as Prog[]); setLoading(false);
   }
-  useEffect(() => { load(); }, [tid]);
+  useEffect(() => { load(); setCf(""); }, [tid]);
 
   const teacher = teachers.find((t) => t.id === tid);
   const listed = teachers.filter((t) => !q || t.full_name.includes(q.trim()));
-  const yearHours = useMemo(() => { const m = new Map<string, number>(); for (const r of all) m.set(r.teacher_id, (m.get(r.teacher_id) ?? 0) + hoursOf(r)); return m; }, [all]);
+  const yearHours = useMemo(() => { const m = new Map<string, number>(); for (const r of all) if (r.year === thisYear) m.set(r.teacher_id, (m.get(r.teacher_id) ?? 0) + hoursOf(r)); return m; }, [all]);
+  /** نتائج البحث عن اسم الدورة: كل دورة مطابقة مع صاحبها وسنتها وساعاتها. */
+  const courseHits = useMemo(() => {
+    const needle = q.trim();
+    if (!needle) return [];
+    const nameOf = new Map(teachers.map((t) => [t.id, t.full_name]));
+    const rows: { name: string; teacherId: string; teacherName: string; year: number; hours: number }[] = [];
+    for (const r of all) {
+      if (!r.name || !r.name.includes(needle)) continue;
+      rows.push({ name: r.name, teacherId: r.teacher_id, teacherName: nameOf.get(r.teacher_id) ?? "—", year: r.year, hours: hoursOf(r) });
+    }
+    return rows.sort((a, b) => b.year - a.year || a.teacherName.localeCompare(b.teacherName, "ar"));
+  }, [all, q, teachers]);
   const years = useMemo(() => {
     const m = new Map<number, { hours: number; items: Prog[] }>();
     for (const p of progs) { const e = m.get(p.year) ?? { hours: 0, items: [] }; e.hours += hoursOf(p); e.items.push(p); m.set(p.year, e); }
