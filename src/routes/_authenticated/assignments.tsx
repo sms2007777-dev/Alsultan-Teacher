@@ -90,7 +90,7 @@ function DecisionDoc({ a, nid, principal }: { a: Assignment; nid: string; princi
       <p>مع علمنا بأنك على قدر هذا الأمر. فإننا نوصيك بتقوى الله تعالى في السر والعلن والله المعين لك في أمرك.</p>
       <p style={{ textAlign: "center" }}>شاكرين لكم تعاونكم والله يحفظكم ويرعاكم..</p>
       <div style={{ marginTop: "5mm", lineHeight: 2.2 }}><div>اسم المكلف: <b>{a.person_name}</b></div><div>التوقيـــع: ……………………………………………</div></div>
-      <div className="ad-sign"><div><b>الختم</b></div><div><b>يعتمد مدير المدرسة :</b><div style={{ marginTop: "5mm", fontWeight: 800 }}>{principal || "……………………"}</div></div></div>
+      <div className="ad-sign"><div><b>يعتمد مدير المدرسة :</b><div style={{ marginTop: "5mm", fontWeight: 800 }}>{principal || "……………………"}</div></div></div>
       <ul className="ad-copies" style={red}><li>صورة لوكيل الشؤون التعليمية مع التحية والتقدير.</li><li>صورة لملفه.</li><li>الأصل في ملف القرارات المدرسية.</li></ul>
     </div>
   );
