@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/teacher-work")({
   head: () => ({
     meta: [
       { title: "أعمال المعلم | منصة السلطان الذكية" },
-      { name: "description", content: "متابعة الخطة الأسبوعية وتوزيع المنهج والكتب والدفاتر والمهام الأدائية بسلالم تقدير." },
+      { name: "description", content: "متابعة الخطة الأسبوعية وتوزيع المنهج وأنشطة وأعمال المعلم بسلالم تقدير." },
       { property: "og:title", content: "أعمال المعلم | منصة السلطان الذكية" },
       { property: "og:description", content: "متابعة الممارسات التعليمية للمعلمين أسبوعيًا." },
       { property: "og:type", content: "website" },
@@ -157,7 +157,7 @@ function TeacherWorkPage() {
   const wInfo = weekInfo(cal, week);
   const weekTitle = wInfo?.number ? `الأسبوع ${weekOrdinal(wInfo.number)}` : wInfo?.holiday ? `إجازة: ${wInfo.holiday}` : "خارج التقويم الدراسي";
   const semTitle = `الفصل الدراسي ${semesterOf(cal, week) === 2 ? "الثاني" : "الأول"}`;
-  const title = tab === "plan" ? "متابعة إرسال الخطة الأسبوعية" : tab === "curriculum" ? "متابعة تسليم توزيع المنهج" : "متابعة الكتب والدفاتر والمهام الأدائية";
+  const title = tab === "plan" ? "متابعة إرسال الخطة الأسبوعية" : tab === "curriculum" ? "متابعة تسليم توزيع المنهج" : "متابعة أنشطة وأعمال المعلم";
 
   const tabBtn = (k: Tab, label: string, Icon: typeof BookOpen) => (
     <button onClick={() => setTab(k)} className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-all ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-primary"}`}>
@@ -409,7 +409,7 @@ function TeacherWorkPage() {
         <nav className="no-print ds-card mb-5 flex gap-1 p-1.5">
           {tabBtn("plan", "الخطة الأسبوعية", CalendarCheck)}
           {tabBtn("curriculum", "توزيع المنهج", BookOpen)}
-          {tabBtn("rubric", "الكتب والدفاتر والمهام", ClipboardList)}
+          {tabBtn("rubric", "أنشطة وأعمال المعلم", ClipboardList)}
         </nav>
 
         {/* الفترة */}
