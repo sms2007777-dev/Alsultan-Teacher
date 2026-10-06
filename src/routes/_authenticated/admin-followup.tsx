@@ -333,7 +333,10 @@ function NamePicker({ names, value, onChange }: { names: { name: string; hint: s
   if (manual || names.length === 0) {
     return (
       <div>
-        <input value={value} onChange={(e) => onChange(e.target.value)} maxLength={120} placeholder="اكتب اسم المسؤول" className="w-full rounded-lg border border-input bg-card px-3 py-2" />
+        <div className="flex gap-2">
+          <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onChange(q); setQ(""); } }} maxLength={120} placeholder="اكتب اسم المسؤول" className="w-full rounded-lg border border-input bg-card px-3 py-2" />
+          <button type="button" onClick={() => { onChange(q); setQ(""); }} className="shrink-0 rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground">إضافة</button>
+        </div>
         {names.length > 0 && <button type="button" onClick={() => { setManual(false); onChange(""); }} className="mt-2 text-xs font-medium text-primary underline">اختيار الاسم من القائمة</button>}
       </div>
     );
