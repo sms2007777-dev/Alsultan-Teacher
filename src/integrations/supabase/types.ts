@@ -975,6 +975,7 @@ export type Database = {
           id: string
           mode: string
           name: string
+          participation: string
           program_type: string
           provider: string
           teacher_id: string
@@ -991,6 +992,7 @@ export type Database = {
           id?: string
           mode?: string
           name: string
+          participation?: string
           program_type?: string
           provider?: string
           teacher_id: string
@@ -1007,6 +1009,7 @@ export type Database = {
           id?: string
           mode?: string
           name?: string
+          participation?: string
           program_type?: string
           provider?: string
           teacher_id?: string
