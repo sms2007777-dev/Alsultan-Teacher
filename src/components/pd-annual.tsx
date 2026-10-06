@@ -6,12 +6,13 @@ import { PD_ANNUAL_TARGET, PD_POINTS, inYear, participates, pdPoints } from "@/l
 
 type Prog = { teacher_id: string; duration: number; duration_unit: string; year: number };
 type Meet = { id: string; title: string; leader_id: string | null; member_ids: string[]; meeting_date: string | null; completed_at: string | null; status: string };
+type Person = { id: string; full_name: string; national_id: string; position?: string };
 const hrs = (p: Prog) => Number(p.duration || 0) * (p.duration_unit === "days" ? 5 : 1);
 
 /** شاشة المتابعة السنوية: ساعات السنة الميلادية + حالة الإنجاز + المجتمعات المهنية + النقاط، بتحديث تلقائي. */
 export function PdAnnualTracker() {
   const year = new Date().getFullYear();
-  const [teachers, setTeachers] = useState<{ id: string; full_name: string }[]>([]);
+  const [people, setPeople] = useState<{ id: string; full_name: string }[]>([]);
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const [progs, setProgs] = useState<Prog[]>([]);
   const [meets, setMeets] = useState<Meet[]>([]);
@@ -27,7 +28,16 @@ export function PdAnnualTracker() {
       supabase.from("pd_programs").select("teacher_id, duration, duration_unit, year").eq("year", year).limit(10000),
       supabase.from("plc_meetings").select("id, title, leader_id, member_ids, meeting_date, completed_at, status").eq("status", "done"),
     ]);
-    setTeachers(t.data ?? []);
+    const teachers = (t.data ?? []) as Person[];
+    const teacherIds = new Set(teachers.map((x) => x.national_id));
+    const teacherNames = new Set(teachers.map((x) => x.full_name.trim()));
+    const staff = ((s.data ?? []) as Person[])
+      .filter((x) => !teacherIds.has(x.national_id) && !teacherNames.has(x.full_name.trim()))
+      .map((x) => ({ id: x.id, full_name: `${x.full_name} (${x.position || "إداري"})` }));
+    setPeople([
+      ...teachers.map((x) => ({ id: x.id, full_name: x.full_name })),
+      ...staff,
+    ].sort((a, b) => a.full_name.localeCompare(b.full_name, "ar")));
     setNames(new Map([...(s.data ?? []), ...(t.data ?? [])].map((x) => [x.id, x.full_name])));
     setProgs((p.data ?? []) as Prog[]);
     setMeets(((m.data ?? []) as Meet[]).filter((x) => inYear(x, year)));
@@ -46,12 +56,12 @@ export function PdAnnualTracker() {
     return () => { void supabase.removeChannel(ch); clearInterval(iv); window.removeEventListener("pd-programs-changed", onPd); window.removeEventListener("focus", onPd); };
   }, []);
 
-  const rows = useMemo(() => teachers.map((t) => {
+  const rows = useMemo(() => people.map((t) => {
     const hours = progs.filter((p) => p.teacher_id === t.id).reduce((s, p) => s + hrs(p), 0);
     const mine = meets.filter((m) => participates(m, t.id));
     const partners = [...new Set(mine.flatMap((m) => [m.leader_id, ...(m.member_ids ?? [])]).filter((x): x is string => !!x && x !== t.id))].map((id) => names.get(id) ?? "—");
     return { ...t, hours, done: hours >= PD_ANNUAL_TARGET, mine, partners, points: pdPoints(hours, mine.length) };
-  }).sort((a, b) => b.points - a.points), [teachers, progs, meets, names]);
+  }).sort((a, b) => b.points - a.points), [people, progs, meets, names]);
 
   const shown = rows.filter((r) => (!q || r.full_name.includes(q.trim())) && (filter === "all" || (filter === "done" ? r.done : !r.done)));
   const doneN = rows.filter((r) => r.done).length;
@@ -65,13 +75,13 @@ export function PdAnnualTracker() {
         <button onClick={() => void load()} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-xs"><RefreshCw className="h-3.5 w-3.5" />تحديث{at ? ` · ${at.toLocaleTimeString("ar-SA", { hour: "2-digit", minute: "2-digit" })}` : ""}</button>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Stat l="عدد المعلمين" v={ar(rows.length)} cls="border-border" />
+        <Stat l="عدد المنسوبين" v={ar(rows.length)} cls="border-border" />
         <Stat l="منجز" v={ar(doneN)} cls="border-sky-300 bg-sky-50 text-sky-800 dark:bg-sky-950/40 dark:text-sky-200" />
         <Stat l="لم ينجز" v={ar(rows.length - doneN)} cls="border-destructive/40 bg-destructive/10 text-destructive" />
         <Stat l="مجتمعات منجزة هذا العام" v={ar(meets.length)} cls="border-gold/50 bg-gold/10" />
       </div>
       <div className="flex flex-wrap gap-2">
-        <div className="relative min-w-[180px] flex-1"><Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث عن معلم" className="w-full rounded-lg border border-border bg-background px-3 py-2 pr-9 text-sm" /></div>
+        <div className="relative min-w-[180px] flex-1"><Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث عن منسوب" className="w-full rounded-lg border border-border bg-background px-3 py-2 pr-9 text-sm" /></div>
         {(["all", "done", "not"] as const).map((f) => <button key={f} onClick={() => setFilter(f)} className={`rounded-lg px-3 py-2 text-sm ${filter === f ? "bg-primary text-primary-foreground" : "border border-border"}`}>{f === "all" ? "الكل" : f === "done" ? "منجز" : "لم ينجز"}</button>)}
       </div>
       <div className="grid gap-2 md:grid-cols-2">
@@ -97,7 +107,7 @@ export function PdAnnualTracker() {
             )}
           </div>
         ))}
-        {!shown.length && <p className="text-sm text-muted-foreground">لا يوجد معلمون مطابقون.</p>}
+        {!shown.length && <p className="text-sm text-muted-foreground">لا يوجد منسوبون مطابقون.</p>}
       </div>
     </div>
   );
