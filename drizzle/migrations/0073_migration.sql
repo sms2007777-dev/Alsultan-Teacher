@@ -1,0 +1,1 @@
+ALTER TABLE public.pd_programs ADD COLUMN IF NOT EXISTS participation text NOT NULL DEFAULT 'مستفيد';
