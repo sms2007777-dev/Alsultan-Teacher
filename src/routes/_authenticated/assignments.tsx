@@ -557,6 +557,7 @@ function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, 
   const genMeeting = useServerFn(generateMeetingContent);
   const [genBusy, setGenBusy] = useState(false);
   const [idea, setIdea] = useState("");
+  const [editId, setEditId] = useState<string | null>(null);
   async function generateMeet() {
     if (!meet) return;
     if (!idea.trim()) { toast.error("اكتب فكرة الاجتماع أولًا ثم اضغط توليد"); return; }
@@ -597,9 +598,12 @@ function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, 
   async function addSuggested() { const have = new Set(tasks.map((t) => t.title)); const base = Date.now(); const rows = c.tasks.filter((t) => !have.has(t)).map((title, i) => ({ committee_code: c.code, title, created_at: new Date(base + i * 10).toISOString() })); if (rows.length) await supabase.from("committee_tasks").insert(rows); reload(); }
   async function saveMeeting() {
     if (!meet) return;
-    const { error } = await supabase.from("committee_meetings").insert({ committee_code: c.code, ...meet });
+    const { error } = editId
+      ? await supabase.from("committee_meetings").update({ meeting_date: meet.meeting_date, title: meet.title, agenda: meet.agenda, decisions: meet.decisions, attendees: meet.attendees as never }).eq("id", editId)
+      : await supabase.from("committee_meetings").insert({ committee_code: c.code, ...meet });
     if (error) return alert("تعذر حفظ الاجتماع: " + error.message);
-    setMeet(null); reload();
+    toast.success(editId ? "تم حفظ تعديلات المحضر" : "تم حفظ الاجتماع");
+    setMeet(null); setEditId(null); reload();
   }
 
   function printFormation() {
@@ -752,6 +756,7 @@ function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, 
             <>
               {!meet ? <button onClick={() => setMeet({ meeting_date: today(), title: `الاجتماع ${ar(meetings.length + 1)}`, agenda: "", decisions: "", attendees: sorted.map((x) => ({ name: x.person_name, role: ROLE[x.member_role], present: true })) })} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm text-primary-foreground"><Plus className="h-4 w-4" />تسجيل اجتماع</button> : (
                 <div className="space-y-3 rounded-xl border border-gold/50 bg-gold/5 p-4">
+                  {editId && <p className="text-xs font-bold text-gold">تعديل المحضر — عدّل ما تريد ثم اضغط «حفظ التعديلات»</p>}
                   <div className="grid grid-cols-2 gap-2">
                     <label className="text-xs text-muted-foreground">العنوان<input value={meet.title} onChange={(e) => setMeet({ ...meet, title: e.target.value })} className={`${inputCls} mt-1`} /></label>
                     <label className="text-xs text-muted-foreground">التاريخ<input type="date" value={meet.meeting_date} onChange={(e) => setMeet({ ...meet, meeting_date: e.target.value })} className={`${inputCls} mt-1`} /><span className="mt-1 block text-[11px] text-gold">{hijri(meet.meeting_date)}</span></label>
@@ -778,7 +783,7 @@ function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, 
                       <button onClick={() => { if (!guest.trim()) return; setMeet({ ...meet, attendees: [...meet.attendees, { name: guest.trim(), role: "مدعو", present: true }] }); setGuest(""); }} className="h-11 rounded-lg border border-primary px-3 text-sm text-primary"><Plus className="h-4 w-4" /></button>
                     </div>
                   </div>
-                  <div className="flex gap-2"><button onClick={() => setMeet(null)} className="h-10 rounded-lg border border-border px-4 text-sm">إلغاء</button><button onClick={saveMeeting} className="h-10 flex-1 rounded-lg bg-primary text-sm text-primary-foreground">حفظ الاجتماع</button></div>
+                  <div className="flex gap-2"><button onClick={() => { setMeet(null); setEditId(null); }} className="h-10 rounded-lg border border-border px-4 text-sm">إلغاء</button><button onClick={saveMeeting} className="h-10 flex-1 rounded-lg bg-primary text-sm text-primary-foreground">{editId ? "حفظ التعديلات" : "حفظ الاجتماع"}</button></div>
                 </div>
               )}
               <ol className="relative space-y-4 border-r-2 border-border pr-5">
@@ -792,6 +797,7 @@ function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, 
                       {(m.attendees ?? []).length > 0 && <p className="mt-1 text-xs text-muted-foreground"><b>الحضور:</b> {ar((m.attendees ?? []).filter((a) => a.present).length)} من {ar((m.attendees ?? []).length)}</p>}
                       <div className="mt-2 flex gap-2">
                         <button onClick={() => printMinutes(m)} className="inline-flex items-center gap-1 text-xs text-primary"><Printer className="h-3.5 w-3.5" />طباعة المحضر للتوقيع</button>
+                        <button onClick={() => { setEditId(m.id); setIdea(""); setMeet({ meeting_date: m.meeting_date, title: m.title, agenda: m.agenda, decisions: m.decisions, attendees: (m.attendees ?? []).map((a) => ({ ...a })) }); window.scrollTo?.({ top: 0 }); }} className="inline-flex items-center gap-1 text-xs text-primary"><Pencil className="h-3.5 w-3.5" />تعديل</button>
                         <button onClick={async () => { if (!confirm("حذف الاجتماع؟")) return; await supabase.from("committee_meetings").delete().eq("id", m.id); reload(); }} className="mr-auto text-muted-foreground hover:text-destructive" aria-label="حذف"><Trash2 className="h-3.5 w-3.5" /></button>
                       </div>
                     </div>
