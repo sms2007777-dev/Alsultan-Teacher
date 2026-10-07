@@ -177,6 +177,7 @@ function MadrasatiPage() {
   const weekDate = parseISO(week);
   const weekEnd = new Date(weekDate); weekEnd.setDate(weekEnd.getDate() + 6);
   const wInfo = weekInfo(cal, week);
+  const weekLabel = wInfo?.number ? `الأسبوع ${weekOrdinal(wInfo.number)} (${ar(wInfo.number)})${cal.second_semester_start ? ` · الفصل ${semesterOf(cal, week) === 2 ? "الثاني" : "الأول"}` : ""}` : wInfo?.holiday ? `إجازة: ${wInfo.holiday}` : "خارج التقويم الدراسي";
   const todayIdx = new Date().getDay();
 
   return (
@@ -227,7 +228,7 @@ function MadrasatiPage() {
             <div className="flex items-center gap-2">
               <button onClick={() => { const d = parseISO(week); d.setDate(d.getDate() - 7); setWeek(iso(d)); }} className="grid h-9 w-9 place-items-center rounded-lg border border-border text-muted-foreground transition-colors hover:border-gold hover:text-gold" aria-label="الأسبوع السابق"><ChevronRight className="h-4 w-4" /></button>
               <div className="rounded-xl bg-muted px-4 py-2 text-center">
-                <div className="font-display text-base font-bold text-gold">{wInfo?.number ? `الأسبوع ${weekOrdinal(wInfo.number)}${cal.second_semester_start ? ` · الفصل ${semesterOf(cal, week) === 2 ? "الثاني" : "الأول"}` : ""}` : wInfo?.holiday ? `إجازة: ${wInfo.holiday}` : "خارج التقويم الدراسي"}</div>
+                <div className="font-display text-base font-bold text-gold">{weekLabel}</div>
                 {wInfo?.offDays && !wInfo.holiday && <div className="text-[11px] text-muted-foreground">يتخلله: {wInfo.offDays.map((o) => o.label).filter((v, i, a) => a.indexOf(v) === i).join("، ")}</div>}
                 <div className="mt-0.5 text-[11px] text-muted-foreground">{hijri(weekDate)} — {hijri(weekEnd)}</div>
               </div>
@@ -400,7 +401,7 @@ function MadrasatiPage() {
 
       {/* نسخة الطباعة: A4 أفقي */}
       <section className="md-print hidden" aria-hidden="true">
-        <PrintHeader title="متابعة أعمال المعلمين الأسبوعية — منصة مدرستي" />
+        <PrintHeader title="متابعة أعمال المعلمين الأسبوعية — منصة مدرستي" sub={weekLabel} />
         <table>
           <thead>
             <tr>
