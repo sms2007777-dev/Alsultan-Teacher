@@ -3,17 +3,36 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { AUD, AUD_ROLE } from "./survey-audiences";
 import { assertAdmin, callModel, extractJson } from "./madrasati-ai.functions";
+import { growthRoleContext } from "./growth-role-context.server";
+import { QUESTIONS_BY_AUDIENCE } from "./growth-questions";
 
-export type Question = { id: string; text: string; type: "scale" | "choice" | "multi" | "text"; options?: string[] };
+export type Question = { id: string; text: string; type: "scale" | "choice" | "multi" | "text"; options?: string[]; sourceTasks?: string[] };
 export type PersonAnalysis = { summary: string; needs: { title: string; priority: "عالية" | "متوسطة" | "منخفضة"; reason: string }[]; recommendations: string[] };
 export type OverallAnalysis = { summary: string; top_needs: { title: string; count: number; priority: string }[]; groups: { title: string; members: string[] }[]; school_goals: string[]; recommendations: string[] };
 export type PlanItem = { task: string; activity_type: string; exec_date: string; method: string; targets: string; owner: string; indicator: string };
 
 function render(questions: Question[], answers: Record<string, unknown>) {
-  return questions.map((q, i) => `${i + 1}. ${q.text}\nالإجابة: ${Array.isArray(answers[q.id]) ? (answers[q.id] as string[]).join("، ") : String(answers[q.id] ?? "—")}`).join("\n");
+  return questions.map((q, i) => `${i + 1}. ${q.text}${q.sourceTasks?.length ? `\nالمهام المرتبطة: ${q.sourceTasks.join("؛ ")}` : ""}\nالإجابة: ${Array.isArray(answers[q.id]) ? (answers[q.id] as string[]).join("، ") : String(answers[q.id] ?? "—")}`).join("\n");
 }
 
 const SYS = "أنت خبير في التطوير المهني التعليمي في المدارس السعودية (وزارة التعليم). أجب بالعربية الفصحى وبصيغة JSON فقط دون أي نص آخر.";
+
+export const generateRoleGrowthSurvey = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ audience: z.enum(["counselor", "activity"]) }).parse(d))
+  .handler(async ({ data, context }): Promise<{ questions: Question[]; intro: string }> => {
+    await assertAdmin(context.supabase, context.userId);
+    const role = await growthRoleContext(context.supabase, data.audience);
+    if (!role) throw new Error("لم تُحدد الوظيفة");
+    const schema = z.object({ questions: z.array(z.object({ text: z.string().trim().min(10).max(600), sourceTaskIds: z.array(z.string()).min(1) })).min(10).max(18) });
+    const prompt = `${role.prompt}\nأنشئ استبياناً لتشخيص الاحتياجات التدريبية والنمو المهني الخاص بهذه الوظيفة، وليس قائمة رصد تنفيذ المهام. اجمع المهام المتشابهة في ١٠ إلى ١٨ كفاية تدريبية تغطي المجالات الأساسية. كل سؤال يبدأ بـ «ما مدى حاجتك للتدريب على» ويحدد مهارة عملية تساعد على أداء مهام محددة. يشمل التخطيط والتنفيذ والتعامل مع الطلاب والشراكة والتوثيق وتقويم أثر البرامج بحسب المهام المتاحة فقط. لكل سؤال أعد معرفات المهام المرتبطة من القائمة دون اختراع معرفات. لا تسأل عن تخصص التدريس أو مواد المعلم. أعد JSON: {"questions":[{"text":"ما مدى حاجتك للتدريب على ...؟","sourceTaskIds":["task-1"]}]}.`;
+    const out = schema.parse(extractJson(await callModel(SYS, [{ type: "text", text: prompt }])));
+    const byId = new Map(role.sources.map((t) => [t.id, t.text]));
+    if (out.questions.some((q) => q.sourceTaskIds.some((id) => !byId.has(id)))) throw new Error("تعذّر مطابقة الأسئلة بمهام الوظيفة، أعد التوليد");
+    const questions: Question[] = out.questions.map((q) => ({ id: `role-${crypto.randomUUID()}`, text: q.text, type: "scale", options: ["لا أحتاج", "احتياج منخفض", "احتياج متوسط", "احتياج عالٍ"], sourceTasks: [...new Set(q.sourceTaskIds)].flatMap((id) => { const text = byId.get(id); return text ? [text] : []; }) }));
+    const common = (QUESTIONS_BY_AUDIENCE[data.audience] ?? []).filter((q) => q.type !== "scale");
+    return { questions: [common[0], ...questions, ...common.slice(1)].filter((q): q is Question => Boolean(q)), intro: `حدد مدى احتياجك للتدريب على الكفايات المرتبطة بمهام ${role.role}؛ لتحديد أولويات نموك المهني وبناء برامج تطوير تلبي احتياجاتك. اختر «لا أحتاج» للمجال الذي تتقنه، وأضف أي احتياجات أخرى في نهاية الاستبيان.` };
+  });
 
 export const analyzeGrowthResponse = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -24,7 +43,8 @@ export const analyzeGrowthResponse = createServerFn({ method: "POST" })
     if (!r) throw new Error("الاستجابة غير موجودة");
     const { data: s } = await context.supabase.from("pd_surveys").select("audience, questions").eq("id", r.survey_id).single();
     const role = AUD_ROLE[s?.audience ?? ""] ?? "معلم";
-    const prompt = `حلل إجابات ${role} (${r.respondent_role || role}) على استبيان الاحتياجات التدريبية وحدد احتياجاته للنمو المهني.\n\n${render((s?.questions as Question[]) ?? [], (r.answers as Record<string, unknown>) ?? {})}\n\nأعد JSON بالشكل: {"summary": "ملخص من سطرين", "needs": [{"title": "اسم الاحتياج التدريبي", "priority": "عالية|متوسطة|منخفضة", "reason": "سبب مختصر"}], "recommendations": ["برنامج أو نشاط مقترح"]} بحد أقصى ٦ احتياجات و٥ توصيات.`;
+    const roleContext = await growthRoleContext(context.supabase, s?.audience ?? "");
+    const prompt = `حلل إجابات ${role} (${r.respondent_role || role}) على استبيان الاحتياجات التدريبية وحدد احتياجاته للنمو المهني.\n${roleContext?.prompt ?? ""}\n\n${render((s?.questions as Question[]) ?? [], (r.answers as Record<string, unknown>) ?? {})}\n\nأعد JSON بالشكل: {"summary": "ملخص من سطرين", "needs": [{"title": "اسم الاحتياج التدريبي", "priority": "عالية|متوسطة|منخفضة", "reason": "سبب مختصر يربط الإجابة بالمهمة الوظيفية"}], "recommendations": ["برنامج أو نشاط مهني مخصص للوظيفة والاحتياج"]} بحد أقصى ٦ احتياجات و٥ توصيات.`;
     const out = extractJson(await callModel(SYS, [{ type: "text", text: prompt }])) as PersonAnalysis;
     await context.supabase.from("pd_responses").update({ analysis: out as never }).eq("id", r.id);
     return out;
@@ -41,7 +61,8 @@ export const analyzeGrowthSurvey = createServerFn({ method: "POST" })
     const qs = (s.questions as Question[]) ?? [];
     const body = rs.map((r) => `### ${r.respondent_name}\n${render(qs, (r.answers as Record<string, unknown>) ?? {})}`).join("\n\n");
     const role = AUD[s.audience] ?? "المعلمين";
-    const prompt = `هذه استجابات ${role} على استبيان الاحتياجات التدريبية في مدرسة ابتدائية. حللها تحليلًا شاملًا يخدم المدرسة وأهدافها.\n\n${body}\n\nأعد JSON: {"summary": "ملخص تنفيذي", "top_needs": [{"title": "الاحتياج", "count": عدد من يحتاجه, "priority": "عالية|متوسطة|منخفضة"}], "groups": [{"title": "مجموعة تدريبية", "members": ["أسماء"]}], "school_goals": ["هدف مدرسي يخدمه التطوير"], "recommendations": ["توصية"]} مرتبة حسب الأولوية بحد أقصى ٨ احتياجات.`;
+    const roleContext = await growthRoleContext(context.supabase, s.audience);
+    const prompt = `هذه استجابات ${role} على استبيان الاحتياجات التدريبية في مدرسة ابتدائية. حللها تحليلًا شاملًا يخدم المدرسة وأهدافها.\n${roleContext?.prompt ?? ""}\n\n${body}\n\nأعد JSON: {"summary": "ملخص تنفيذي", "top_needs": [{"title": "الاحتياج", "count": عدد من يحتاجه من الإجابات الفعلية فقط, "priority": "عالية|متوسطة|منخفضة"}], "groups": [{"title": "مجموعة تدريبية مخصصة للوظيفة", "members": ["أسماء"]}], "school_goals": ["هدف مدرسي يخدمه التطوير المرتبط بالمهام"], "recommendations": ["برنامج مهني مرتبط بالمهمة والاحتياج"]} مرتبة حسب الأولوية بحد أقصى ٨ احتياجات.`;
     const out = extractJson(await callModel(SYS, [{ type: "text", text: prompt }])) as OverallAnalysis;
     await context.supabase.from("pd_surveys").update({ overall_analysis: out as never }).eq("id", s.id);
     return out;
@@ -54,8 +75,11 @@ export const generateGrowthPlan = createServerFn({ method: "POST" })
     await assertAdmin(context.supabase, context.userId);
     const { data: ss } = await context.supabase.from("pd_surveys").select("audience, overall_analysis").not("overall_analysis", "is", null);
     if (!ss?.length) throw new Error("حلّل استبيانًا واحدًا على الأقل أولًا من تبويب الاستجابات");
-    const ctx = ss.map((s) => `تحليل ${AUD[s.audience] ?? "المعلمين"}:\n${JSON.stringify(s.overall_analysis)}`).join("\n\n");
-    const prompt = `بناءً على تحليل الاحتياجات التدريبية التالي، ضع خطة نمو مهني احترافية ومتميزة للمدرسة للعام الدراسي ${data.year}.\n\n${ctx}\n\nأعد JSON: {"items": [{"task": "المهمة / النشاط", "activity_type": "ورشة عمل|دورة تدريبية|مجتمع تعلم مهني|درس تطبيقي|زيارة تبادلية|قراءة موجهة|تدريب ذاتي|لقاء تربوي", "exec_date": "الأسبوع أو الشهر بالهجري", "method": "أسلوب التنفيذ (حضوري/عن بعد/...)", "targets": "المستهدفون", "owner": "مسؤول التنفيذ (وظيفة)", "indicator": "مؤشر تحقق الهدف قابل للقياس"}]} من ١٠ إلى ١٤ بندًا موزعة على العام.`;
+    const ctx = (await Promise.all(ss.map(async (s) => {
+      const roleContext = await growthRoleContext(context.supabase, s.audience);
+      return `تحليل ${AUD[s.audience] ?? "المعلمين"}:\n${roleContext?.prompt ?? ""}\n${JSON.stringify(s.overall_analysis)}`;
+    }))).join("\n\n");
+    const prompt = `بناءً على تحليل الاحتياجات التدريبية التالي، ضع خطة نمو مهني احترافية ومتميزة للمدرسة للعام الدراسي ${data.year}. خصص أنشطة كل وظيفة حسب مهامها والاحتياجات المثبتة في تحليلها، وسمِّ المستهدفين بدقة. لا تعمم برامج التدريس على الموجه الطلابي أو رائد النشاط ولا تخلط بينهما.\n\n${ctx}\n\nأعد JSON: {"items": [{"task": "المهمة / النشاط", "activity_type": "ورشة عمل|دورة تدريبية|مجتمع تعلم مهني|درس تطبيقي|زيارة تبادلية|قراءة موجهة|تدريب ذاتي|لقاء تربوي", "exec_date": "الأسبوع أو الشهر بالهجري", "method": "أسلوب التنفيذ (حضوري/عن بعد/...)", "targets": "المستهدفون", "owner": "مسؤول التنفيذ (وظيفة)", "indicator": "مؤشر تحقق الهدف قابل للقياس مرتبط بالمهمة الوظيفية"}]} من ١٠ إلى ١٤ بندًا موزعة على العام.`;
     const out = extractJson(await callModel(SYS, [{ type: "text", text: prompt }])) as { items: PlanItem[] };
     return (out.items ?? []).map((i) => ({ task: String(i.task ?? ""), activity_type: String(i.activity_type ?? ""), exec_date: String(i.exec_date ?? ""), method: String(i.method ?? ""), targets: String(i.targets ?? ""), owner: String(i.owner ?? ""), indicator: String(i.indicator ?? "") }));
   });

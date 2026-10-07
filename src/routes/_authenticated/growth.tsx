@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { ar } from "@/lib/schedule-utils";
 import { QUESTIONS_BY_AUDIENCE } from "@/lib/growth-questions";
 import { AUD, ALL_AUDIENCES, type Audience } from "@/lib/survey-audiences";
-import { analyzeGrowthResponse, analyzeGrowthSurvey, generateGrowthPlan, type OverallAnalysis, type PersonAnalysis, type PlanItem, type Question } from "@/lib/growth-ai.functions";
+import { analyzeGrowthResponse, analyzeGrowthSurvey, generateGrowthPlan, generateRoleGrowthSurvey, type OverallAnalysis, type PersonAnalysis, type PlanItem, type Question } from "@/lib/growth-ai.functions";
 
 export const Route = createFileRoute("/_authenticated/growth")({
   beforeLoad: ({ context }) => {
@@ -60,6 +60,7 @@ function GrowthPage() {
   const anaOne = useServerFn(analyzeGrowthResponse);
   const anaAll = useServerFn(analyzeGrowthSurvey);
   const genPlan = useServerFn(generateGrowthPlan);
+  const genRoleSurvey = useServerFn(generateRoleGrowthSurvey);
 
   async function load() {
     const [s, r, p] = await Promise.all([
@@ -93,12 +94,24 @@ function GrowthPage() {
 
   async function createSurvey(aud: Audience) {
     setBusy(`c-${aud}`);
-    await supabase.from("pd_surveys").insert({
-      audience: aud, title: `استبيان الاحتياجات التدريبية — ${AUD[aud]}`,
-      intro: "نسعد بمشاركتك في تحديد احتياجاتك التدريبية؛ لبناء خطة نمو مهني تلبي تطلعاتك وتخدم أهداف المدرسة.",
-      questions: QUESTIONS_BY_AUDIENCE[aud] as never,
-    });
-    setBusy(""); void load();
+    try {
+      const generated = aud === "counselor" || aud === "activity" ? await genRoleSurvey({ data: { audience: aud } }) : null;
+      const { error } = await supabase.from("pd_surveys").insert({ audience: aud, title: `استبيان الاحتياجات التدريبية — ${AUD[aud]}`, intro: generated?.intro ?? "نسعد بمشاركتك في تحديد احتياجاتك التدريبية؛ لبناء خطة نمو مهني تلبي تطلعاتك وتخدم أهداف المدرسة.", questions: (generated?.questions ?? QUESTIONS_BY_AUDIENCE[aud]) as never });
+      if (error) throw new Error("تعذّر حفظ الاستبيان");
+      await load(); toast.success("تم توليد الاستبيان");
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setBusy(""); }
+  }
+  async function regenerateSurvey(s: Survey) {
+    if (s.audience !== "counselor" && s.audience !== "activity") return;
+    if (resps.some((r) => r.survey_id === s.id)) { toast.error("لا يمكن استبدال أسئلة استبيان له استجابات محفوظة"); return; }
+    if (!confirm(`إعادة توليد أسئلة ${AUD[s.audience]} من مهامه الوظيفية؟ ستُستبدل الأسئلة الحالية بعد حفظ التعديلات.`)) return;
+    setBusy(`g-${s.id}`);
+    try {
+      const generated = await genRoleSurvey({ data: { audience: s.audience } });
+      patchSurvey(s.id, generated); toast.success("تم توليد الأسئلة المرتبطة بالمهام — راجعها ثم احفظ التعديلات");
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setBusy(""); }
   }
   const patchSurvey = (id: string, p: Partial<Survey>) => setSurveys((xs) => xs.map((x) => (x.id === id ? { ...x, ...p } : x)));
   async function saveSurvey(s: Survey) {
@@ -322,8 +335,8 @@ function GrowthPage() {
             {ALL_AUDIENCES.filter((a) => !surveys.some((s) => s.audience === a)).map((a) => (
               <div key={a} className="ds-card flex flex-wrap items-center gap-3 p-5">
                 <Wand2 className="h-6 w-6 text-gold" />
-                <div><b>استبيان {AUD[a]}</b><p className="text-xs text-muted-foreground">يُولّد تلقائيًا بأسئلة جاهزة ويمكنك تعديلها</p></div>
-                <button onClick={() => createSurvey(a)} disabled={!!busy} className={`${primary} ms-auto`}>{busy === `c-${a}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} توليد الاستبيان</button>
+                <div><b>استبيان {AUD[a]}</b></div>
+                <Button onClick={() => createSurvey(a)} disabled={!!busy} className="ms-auto">{busy === `c-${a}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} توليد الاستبيان</Button>
               </div>
             ))}
             {surveys.map((s) => (
@@ -331,6 +344,9 @@ function GrowthPage() {
                 <div className="mb-4 flex flex-wrap items-center gap-2">
                   <span className="rounded-full border border-gold/50 bg-gold/15 px-3 py-1 text-xs font-bold text-gold">{AUD[s.audience]}</span>
                   <span className="text-xs text-muted-foreground">{ar(resps.filter((r) => r.survey_id === s.id).length)} استجابة</span>
+                  {(s.audience === "counselor" || s.audience === "activity") && <Button variant="outline" onClick={() => regenerateSurvey(s)} disabled={!!busy || resps.some((r) => r.survey_id === s.id)} title={resps.some((r) => r.survey_id === s.id) ? "الأسئلة مرتبطة باستجابات محفوظة" : `توليد احتياجات ${AUD[s.audience]} من مهامه الوظيفية`}>
+                    {busy === `g-${s.id}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} إعادة التوليد حسب المهام
+                  </Button>}
                   <button onClick={() => { patchSurvey(s.id, { is_open: !s.is_open }); void supabase.from("pd_surveys").update({ is_open: !s.is_open }).eq("id", s.id); }} className={`${ghost} ms-auto`}>{s.is_open ? <><Unlock className="h-4 w-4" /> مفتوح</> : <><Lock className="h-4 w-4" /> مغلق</>}</button>
                   <button onClick={() => copy(s)} className={primary}><Copy className="h-4 w-4" /> نسخ الرابط</button>
                 </div>
