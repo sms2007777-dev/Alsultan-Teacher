@@ -21,7 +21,7 @@ const TASKS = ["متابعة الطابور الصباحي", "التأكد من 
 const blankWeek = (): Week => ({ tasks: TASKS.map((text, i) => ({ id: `source-${i}`, text, marks: DAYS.map(() => null) })), proposed: DAYS.map(() => Array.from({ length: 3 }, () => ({ text: "", status: null }))), notes: "" });
 const arabic = (n: number) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩".charAt(Number(d)));
 const inputClass = "w-full min-w-0 rounded-md border border-input bg-background px-2 py-1.5 text-sm";
-const numericTask = (t: Task) => ["source-9", "source-10", "source-11"].includes(t.id);
+const numericTask = (t: Task) => ["source-10", "source-11"].includes(t.id);
 
 export function AcademicWeeklyPlan({ plan, onBack, onSaved }: {
   plan: { id: string; title: string; weekly_data?: unknown };
