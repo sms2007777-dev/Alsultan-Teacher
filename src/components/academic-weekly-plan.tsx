@@ -109,10 +109,10 @@ export function AcademicWeeklyPlan({ plan, onBack, onSaved }: {
       <div className="print-signatures"><span>المسؤول عن الخطة: ................................</span><span>مدير المدرسة: ................................</span></div>
     </section>, document.body)}
     <div className="mx-auto max-w-7xl px-4 py-6 pb-24" dir="rtl">
-      <header className="mb-5 flex flex-wrap items-center gap-3"><Button variant="outline" size="icon" aria-label="رجوع" onClick={() => { if (!dirty || confirm("الخروج دون حفظ التعديلات؟")) onBack(); }}><ArrowRight /></Button><h1 className="min-w-0 flex-1 text-xl font-extrabold sm:text-2xl">{plan.title}</h1><Button variant="outline" onClick={() => printPage()}><Printer />طباعة الأسبوع</Button></header>
+      <header className="mb-5 flex flex-wrap items-center gap-3"><Button variant="outline" size="icon" aria-label="رجوع" disabled={generating} onClick={() => { if (!dirty || confirm("الخروج دون حفظ التعديلات؟")) onBack(); }}><ArrowRight /></Button><h1 className="min-w-0 flex-1 text-xl font-extrabold sm:text-2xl">{plan.title}</h1><Button variant="outline" onClick={() => printPage()}><Printer />طباعة الأسبوع</Button></header>
       <div className="mb-5 flex flex-wrap items-end gap-3">
-        <label className="text-sm font-bold">العام الدراسي<input aria-label="العام الدراسي" type="number" min={1400} max={1500} value={year} onChange={(e) => switchWeek(e.target.value, start)} className={`${inputClass} mt-1 max-w-28`} /></label>
-        <label className="text-sm font-bold">الأسبوع<select aria-label="الأسبوع" value={start} onChange={(e) => switchWeek(year, e.target.value)} className={`${inputClass} mt-1`}>
+        <label className="text-sm font-bold">العام الدراسي<input aria-label="العام الدراسي" disabled={generating} type="number" min={1400} max={1500} value={year} onChange={(e) => switchWeek(e.target.value, start)} className={`${inputClass} mt-1 max-w-28`} /></label>
+        <label className="text-sm font-bold">الأسبوع<select aria-label="الأسبوع" disabled={generating} value={start} onChange={(e) => switchWeek(year, e.target.value)} className={`${inputClass} mt-1`}>
           {!week && <option value={start}>{label} — {start}</option>}{weeks.map((w) => <option value={w.start} key={w.start}>{w.number ? `الأسبوع ${weekOrdinal(w.number)}` : w.holiday} — {w.start}</option>)}
         </select></label><span className="text-sm text-muted-foreground">{label} · {arabic(Number(year))}هـ</span>
       </div>
