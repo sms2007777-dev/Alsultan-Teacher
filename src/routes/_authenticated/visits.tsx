@@ -75,14 +75,16 @@ function VisitsPage() {
   const extract = useServerFn(extractVisitTemplate);
   const analyze = useServerFn(analyzeVisit);
   const genNotes = useServerFn(generateVisitNotes);
+  const [idea, setIdea] = useState("");
   async function generateNotes() {
     if (!draft) return;
+    if (!idea.trim()) { toast.error("اكتب فكرتك أو ما تريد التركيز عليه أولًا ثم اضغط توليد"); return; }
     const t = draft.template_snapshot;
     const items = t.sections.flatMap((s, si) => s.items.map((it, ii) => ({ section: s.title || `المجال ${si + 1}`, text: it.text, max: it.max, score: draft.scores[key(si, ii)] ?? null })));
     if (draft.notes.trim() && !confirm("سيُستبدل النص الحالي في خانة الملاحظات بالنص المولّد. متابعة؟")) return;
     setBusy("notes");
     try {
-      const r = await genNotes({ data: { teacherId: draft.teacher_id || null, subject: draft.subject, topic: draft.topic, grade: draft.grade, section: draft.section, existing: draft.notes, items } });
+      const r = await genNotes({ data: { teacherId: draft.teacher_id || null, subject: draft.subject, topic: draft.topic, grade: draft.grade, section: draft.section, existing: draft.notes, idea: idea.trim(), items } });
       const block = (title: string, xs: string[]) => (xs.length ? `${title}:\n${xs.map((x) => `- ${x}`).join("\n")}` : "");
       setDraft({ ...draft, notes: [block("مواطن القوة", r.strengths), block("التوصيات", r.recommendations)].filter(Boolean).join("\n\n") });
       toast.success("تم توليد الملاحظات والتوصيات، راجعها وعدّلها قبل الحفظ");
@@ -446,6 +448,7 @@ function VisitsPage() {
                     {busy === "notes" ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> جارٍ التوليد…</> : <><Sparkles className="h-3.5 w-3.5" /> توليد بالذكاء الاصطناعي</>}
                   </button>
                 </div>
+                <textarea rows={2} className="mb-2 w-full rounded-lg border border-border bg-background p-3 text-sm focus:border-gold focus:outline-none" placeholder="اكتب فكرتك أو ما تريد التركيز عليه ثم اضغط توليد" value={idea} onChange={(e) => setIdea(e.target.value)} />
                 <textarea rows={4} className="w-full rounded-lg border border-border bg-background p-3 text-sm focus:border-gold focus:outline-none" value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
               </section>
               <div className="flex flex-wrap justify-end gap-2">

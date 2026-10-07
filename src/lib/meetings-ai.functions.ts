@@ -11,6 +11,7 @@ export const generateMeetingContent = createServerFn({ method: "POST" })
       committee: z.string().max(200),
       brief: z.string().max(500).optional(),
       title: z.string().max(300).optional(),
+      idea: z.string().max(2000).optional(),
       tasks: z.array(z.string().max(500)).max(40),
       present: z.array(z.string().max(200)).max(60),
       agenda: z.string().max(5000).optional(),
@@ -29,6 +30,7 @@ export const generateMeetingContent = createServerFn({ method: "POST" })
     const text = [
       `اللجنة: ${data.committee}${data.brief ? ` — ${data.brief}` : ""}`,
       `عنوان الاجتماع: ${data.title || "—"}`,
+      `فكرة الاجتماع من المستخدم (ابنِ عليها جدول الأعمال والقرارات): ${data.idea?.trim() || "—"}`,
       `مهام اللجنة:\n${data.tasks.length ? data.tasks.map((t) => `- ${t}`).join("\n") : "—"}`,
       `الحاضرون: ${data.present.length ? data.present.join("، ") : "—"}`,
       `جدول الأعمال المكتوب حاليًا: ${data.agenda?.trim() || "—"}`,

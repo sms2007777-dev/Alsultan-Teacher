@@ -556,12 +556,14 @@ function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, 
   const [meet, setMeet] = useState<Omit<Meeting, "id" | "committee_code"> | null>(null);
   const genMeeting = useServerFn(generateMeetingContent);
   const [genBusy, setGenBusy] = useState(false);
+  const [idea, setIdea] = useState("");
   async function generateMeet() {
     if (!meet) return;
+    if (!idea.trim()) { toast.error("اكتب فكرة الاجتماع أولًا ثم اضغط توليد"); return; }
     if ((meet.agenda.trim() || meet.decisions.trim()) && !confirm("سيُحسَّن جدول الأعمال والقرارات الحاليان ويُستبدلان بالنص المولّد. متابعة؟")) return;
     setGenBusy(true);
     try {
-      const r = await genMeeting({ data: { committee: c.name, brief: c.brief, title: meet.title, tasks: (tasks.length ? tasks.map((t) => t.title) : c.tasks).slice(0, 40), present: meet.attendees.filter((x) => x.present).map((x) => x.name), agenda: meet.agenda, decisions: meet.decisions } });
+      const r = await genMeeting({ data: { committee: c.name, brief: c.brief, title: meet.title, idea: idea.trim(), tasks: (tasks.length ? tasks.map((t) => t.title) : c.tasks).slice(0, 40), present: meet.attendees.filter((x) => x.present).map((x) => x.name), agenda: meet.agenda, decisions: meet.decisions } });
       const num = (xs: string[]) => xs.map((x, i) => `${ar(i + 1)}- ${x}`).join("\n");
       setMeet({ ...meet, agenda: r.agenda.length ? num(r.agenda) : meet.agenda, decisions: r.decisions.length ? num(r.decisions) : meet.decisions });
       toast.success("تم توليد جدول الأعمال والقرارات، راجعها وعدّلها قبل الحفظ");
@@ -754,6 +756,7 @@ function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, 
                     <label className="text-xs text-muted-foreground">العنوان<input value={meet.title} onChange={(e) => setMeet({ ...meet, title: e.target.value })} className={`${inputCls} mt-1`} /></label>
                     <label className="text-xs text-muted-foreground">التاريخ<input type="date" value={meet.meeting_date} onChange={(e) => setMeet({ ...meet, meeting_date: e.target.value })} className={`${inputCls} mt-1`} /><span className="mt-1 block text-[11px] text-gold">{hijri(meet.meeting_date)}</span></label>
                   </div>
+                  <label className="block text-xs text-muted-foreground">فكرة الاجتماع (اكتب الفكرة ثم اضغط توليد)<textarea rows={2} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="مثال: مناقشة خطة تحسين الانضباط المدرسي ومتابعة الغياب" className={`${areaCls} mt-1`} /></label>
                   <button type="button" onClick={generateMeet} disabled={genBusy} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-gold text-sm font-bold text-primary-foreground disabled:opacity-60"><Sparkles className="h-4 w-4" />{genBusy ? "جارٍ التوليد…" : "توليد جدول الأعمال والقرارات بالذكاء الاصطناعي"}</button>
                   <label className="block text-xs text-muted-foreground">جدول الأعمال<textarea rows={3} value={meet.agenda} onChange={(e) => setMeet({ ...meet, agenda: e.target.value })} className={`${areaCls} mt-1`} /></label>
                   <label className="block text-xs text-muted-foreground">القرارات والتوصيات<textarea rows={3} value={meet.decisions} onChange={(e) => setMeet({ ...meet, decisions: e.target.value })} className={`${areaCls} mt-1`} /></label>
