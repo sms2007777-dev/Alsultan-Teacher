@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, Check, Loader2, Plus, Printer, Save, Trash2 } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { ArrowRight, Check, Loader2, Plus, Printer, Save, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PrintHeader } from "@/components/print-header";
@@ -8,9 +9,10 @@ import { printPage } from "@/lib/print";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { buildWeeks, DEFAULT_CALENDAR, isoDate, weekOrdinal, type SchoolCalendar } from "@/lib/school-weeks";
+import { generateAcademicWeeklyWork } from "@/lib/academic-weekly.functions";
 
 type Mark = "done" | "not" | null;
-type Task = { id: string; text: string; marks: Mark[] };
+type Task = { id: string; text: string; marks: Mark[]; counts?: string[] };
 type Proposed = { text: string; status: Mark };
 type Week = { tasks: Task[]; proposed: Proposed[][]; notes: string };
 export type WeeklyData = { version: number; weeks: Record<string, Week> };
@@ -19,6 +21,7 @@ const TASKS = ["متابعة الطابور الصباحي", "التأكد من 
 const blankWeek = (): Week => ({ tasks: TASKS.map((text, i) => ({ id: `source-${i}`, text, marks: DAYS.map(() => null) })), proposed: DAYS.map(() => Array.from({ length: 3 }, () => ({ text: "", status: null }))), notes: "" });
 const arabic = (n: number) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩".charAt(Number(d)));
 const inputClass = "w-full min-w-0 rounded-md border border-input bg-background px-2 py-1.5 text-sm";
+const numericTask = (t: Task) => ["source-9", "source-10", "source-11"].includes(t.id);
 
 export function AcademicWeeklyPlan({ plan, onBack, onSaved }: {
   plan: { id: string; title: string; weekly_data?: unknown };
@@ -35,6 +38,9 @@ export function AcademicWeeklyPlan({ plan, onBack, onSaved }: {
   const key = `${year}:${start}`;
   const [draft, setDraft] = useState<Week>(() => saved.weeks[key] ?? blankWeek());
   const [saving, setSaving] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [generationError, setGenerationError] = useState<string | null>(null);
+  const generateWork = useServerFn(generateAcademicWeeklyWork);
   const [ready, setReady] = useState(false);
   useEffect(() => {
     setReady(true);
@@ -61,6 +67,18 @@ export function AcademicWeeklyPlan({ plan, onBack, onSaved }: {
   };
   const markTask = (id: string, day: number, mark: Mark) => setDraft((d) => ({ ...d, tasks: d.tasks.map((t) => t.id === id ? { ...t, marks: DAYS.map((_, i) => i === day ? t.marks[i] === mark ? null : mark : t.marks[i] ?? null) } : t) }));
   const updateProposed = (day: number, col: number, patch: Partial<Proposed>) => setDraft((d) => ({ ...d, proposed: d.proposed.map((row, i) => i === day ? row.map((p, j) => j === col ? { ...p, ...patch } : p) : row) }));
+  const markDay = (day: number, mark: Mark) => setDraft((d) => ({ ...d, tasks: d.tasks.map((t) => numericTask(t) ? t : { ...t, marks: DAYS.map((_, i) => i === day ? mark : t.marks[i] ?? null) }) }));
+  const generate = async () => {
+    setGenerating(true); setGenerationError(null);
+    try {
+      const result = await generateWork({ data: { planId: plan.id, week: `${label} ${year} ${start}`, tasks: draft.tasks.map((t) => t.text), existing: draft.proposed.map((row) => row.map((p) => p.text)), notes: draft.notes } });
+      if (result.error || !result.days) { setGenerationError(result.error ?? "تعذر التوليد"); return; }
+      const days = result.days;
+      setDraft((d) => ({ ...d, proposed: d.proposed.map((row, i) => row.map((p, j) => p.text.trim() ? p : { ...p, text: days[i]?.[j] ?? "" })) }));
+      toast.success("تم توليد الأعمال المقترحة؛ يمكنك تعديلها ثم حفظ الأسبوع");
+    } catch { setGenerationError("تعذر توليد الأعمال المقترحة؛ لم تتغير خطتك."); }
+    finally { setGenerating(false); }
+  };
   const statusButtons = (value: Mark, change: (mark: Mark) => void, name: string) => <div className="flex justify-center gap-1">
     {(["done", "not"] as const).map((s) => <Button key={s} size="sm" variant="outline" aria-label={`${s === "done" ? "نفذ" : "لم ينفذ"} — ${name}`} aria-pressed={value === s} onClick={() => change(s)} className={`h-8 px-2 text-xs ${value === s ? s === "done" ? "border-success bg-success/15 text-success" : "border-destructive bg-destructive/15 text-destructive" : "text-muted-foreground"}`}>{s === "done" ? "نفذ" : "لم ينفذ"}</Button>)}
   </div>;
@@ -82,29 +100,30 @@ export function AcademicWeeklyPlan({ plan, onBack, onSaved }: {
       <PrintHeader title={plan.title} sub={`${label} · العام الدراسي ${arabic(Number(year))}هـ`} />
       <table><colgroup><col style={{ width: "36%" }} />{DAYS.flatMap((d) => [<col key={`${d}-a`} />, <col key={`${d}-b`} />])}</colgroup>
         <thead><tr><th rowSpan={2}>الأعمال المطلوب إنجازها</th>{DAYS.map((d) => <th key={d} colSpan={2}>{d}</th>)}</tr><tr>{DAYS.flatMap((d) => [<th key={`${d}-a`}>نفذ</th>, <th key={`${d}-b`}>لم ينفذ</th>])}</tr></thead>
-        <tbody>{draft.tasks.map((t) => <tr key={t.id}><td className="task-text">{t.text}</td>{DAYS.flatMap((d, i) => [<td key={`${d}-a`}>{t.marks[i] === "done" ? "✓" : ""}</td>, <td key={`${d}-b`}>{t.marks[i] === "not" ? "✓" : ""}</td>])}</tr>)}</tbody>
+        <tbody>{draft.tasks.map((t) => <tr key={t.id}><td className="task-text">{t.text}</td>{DAYS.flatMap((d, i) => numericTask(t) ? [<td key={d} colSpan={2}>{t.counts?.[i] ? arabic(Number(t.counts[i])) : ""}</td>] : [<td key={`${d}-a`}>{t.marks[i] === "done" ? "✓" : ""}</td>, <td key={`${d}-b`}>{t.marks[i] === "not" ? "✓" : ""}</td>])}</tr>)}</tbody>
       </table>
       <h2>أعمال أخرى يخطط لها خلال الأسبوع الحالي</h2>
-      <table><colgroup><col style={{ width: "9%" }} />{[0, 1, 2].flatMap((i) => [<col key={`${i}-text`} style={{ width: "23%" }} />, <col key={`${i}-a`} />, <col key={`${i}-b`} />])}</colgroup><thead><tr><th>الأيام</th>{[0, 1, 2].flatMap((i) => [<th key={`${i}-text`}>أعمال مقترحة</th>, <th key={`${i}-a`}>نفذ</th>, <th key={`${i}-b`}>لم ينفذ</th>])}</tr></thead>
-        <tbody>{DAYS.map((day, i) => <tr key={day}><th>{day}</th>{draft.proposed[i]?.flatMap((p, j) => [<td key={`${j}-text`} className="task-text">{p.text}</td>, <td key={`${j}-a`}>{p.status === "done" ? "✓" : ""}</td>, <td key={`${j}-b`}>{p.status === "not" ? "✓" : ""}</td>])}</tr>)}</tbody>
+      <table><colgroup><col style={{ width: "9%" }} />{[0, 1, 2].map((i) => <col key={i} />)}</colgroup><thead><tr><th>الأيام</th>{[0, 1, 2].map((i) => <th key={i}>أعمال مقترحة</th>)}</tr></thead>
+        <tbody>{DAYS.map((day, i) => <tr key={day}><th>{day}</th>{draft.proposed[i]?.map((p, j) => <td key={j} className="task-text">{p.text}</td>)}</tr>)}</tbody>
       </table><p>ملاحظات: {draft.notes || "................................................................................"}</p>
       <div className="print-signatures"><span>المسؤول عن الخطة: ................................</span><span>مدير المدرسة: ................................</span></div>
     </section>, document.body)}
     <div className="mx-auto max-w-7xl px-4 py-6 pb-24" dir="rtl">
-      <header className="mb-5 flex flex-wrap items-center gap-3"><Button variant="outline" size="icon" aria-label="رجوع" onClick={() => { if (!dirty || confirm("الخروج دون حفظ التعديلات؟")) onBack(); }}><ArrowRight /></Button><h1 className="min-w-0 flex-1 text-xl font-extrabold sm:text-2xl">{plan.title}</h1><Button variant="outline" onClick={() => printPage()}><Printer />طباعة الأسبوع</Button></header>
+      <header className="mb-5 flex flex-wrap items-center gap-3"><Button variant="outline" size="icon" aria-label="رجوع" disabled={generating} onClick={() => { if (!dirty || confirm("الخروج دون حفظ التعديلات؟")) onBack(); }}><ArrowRight /></Button><h1 className="min-w-0 flex-1 text-xl font-extrabold sm:text-2xl">{plan.title}</h1><Button variant="outline" onClick={() => printPage()}><Printer />طباعة الأسبوع</Button></header>
       <div className="mb-5 flex flex-wrap items-end gap-3">
-        <label className="text-sm font-bold">العام الدراسي<input aria-label="العام الدراسي" type="number" min={1400} max={1500} value={year} onChange={(e) => switchWeek(e.target.value, start)} className={`${inputClass} mt-1 max-w-28`} /></label>
-        <label className="text-sm font-bold">الأسبوع<select aria-label="الأسبوع" value={start} onChange={(e) => switchWeek(year, e.target.value)} className={`${inputClass} mt-1`}>
+        <label className="text-sm font-bold">العام الدراسي<input aria-label="العام الدراسي" disabled={generating} type="number" min={1400} max={1500} value={year} onChange={(e) => switchWeek(e.target.value, start)} className={`${inputClass} mt-1 max-w-28`} /></label>
+        <label className="text-sm font-bold">الأسبوع<select aria-label="الأسبوع" disabled={generating} value={start} onChange={(e) => switchWeek(year, e.target.value)} className={`${inputClass} mt-1`}>
           {!week && <option value={start}>{label} — {start}</option>}{weeks.map((w) => <option value={w.start} key={w.start}>{w.number ? `الأسبوع ${weekOrdinal(w.number)}` : w.holiday} — {w.start}</option>)}
         </select></label><span className="text-sm text-muted-foreground">{label} · {arabic(Number(year))}هـ</span>
       </div>
       <div className="overflow-x-auto rounded-lg border border-border"><table className="w-full min-w-[1060px] table-fixed text-sm"><colgroup><col className="w-[32%]" />{DAYS.map((d) => <col key={d} />)}</colgroup>
-        <thead className="bg-muted"><tr><th className="p-3 text-right">الأعمال المطلوب إنجازها</th>{DAYS.map((d) => <th key={d} className="p-3">{d}</th>)}</tr></thead>
-        <tbody>{draft.tasks.map((t, i) => <tr key={t.id} className="border-t border-border"><td className="p-2"><div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">{arabic(i + 1)}</span><textarea aria-label={`البند ${i + 1}`} rows={2} value={t.text} onChange={(e) => setDraft((d) => ({ ...d, tasks: d.tasks.map((x) => x.id === t.id ? { ...x, text: e.target.value } : x) }))} className={`${inputClass} resize-y`} /><Button variant="ghost" size="icon" aria-label={`حذف البند ${i + 1}`} onClick={() => { if (confirm("حذف هذا البند من الأسبوع الحالي؟")) setDraft((d) => ({ ...d, tasks: d.tasks.filter((x) => x.id !== t.id) })); }}><Trash2 className="text-destructive" /></Button></div></td>{DAYS.map((day, n) => <td className="border-r border-border px-1" key={day}>{statusButtons(t.marks[n] ?? null, (s) => markTask(t.id, n, s), `${t.text} — ${day}`)}</td>)}</tr>)}</tbody>
+        <thead className="bg-muted"><tr><th className="p-3 text-right">الأعمال المطلوب إنجازها</th>{DAYS.map((d, i) => <th key={d} className="p-2"><div className="mb-2">{d}</div><div className="flex justify-center gap-1">{(["done", "not"] as const).map((s) => <Button key={s} size="sm" variant="outline" className="h-8 px-2 text-xs" aria-label={`${s === "done" ? "نفذ" : "لم ينفذ"} جميع بنود ${d}`} onClick={() => markDay(i, s)}>{s === "done" ? "نفذ" : "لم ينفذ"}</Button>)}</div></th>)}</tr></thead>
+        <tbody>{draft.tasks.map((t, i) => <tr key={t.id} className="border-t border-border"><td className="p-2"><div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">{arabic(i + 1)}</span><textarea aria-label={`البند ${i + 1}`} rows={2} value={t.text} onChange={(e) => setDraft((d) => ({ ...d, tasks: d.tasks.map((x) => x.id === t.id ? { ...x, text: e.target.value } : x) }))} className={`${inputClass} resize-y`} /><Button variant="ghost" size="icon" aria-label={`حذف البند ${i + 1}`} onClick={() => { if (confirm("حذف هذا البند من الأسبوع الحالي؟")) setDraft((d) => ({ ...d, tasks: d.tasks.filter((x) => x.id !== t.id) })); }}><Trash2 className="text-destructive" /></Button></div></td>{DAYS.map((day, n) => <td className="border-r border-border px-1" key={day}>{numericTask(t) ? <input type="number" min={0} step={1} inputMode="numeric" aria-label={`${t.text} — ${day}`} value={t.counts?.[n] ?? ""} className={`${inputClass} text-center`} onChange={(e) => { const value = e.target.value; if (value !== "" && (!Number.isInteger(Number(value)) || Number(value) < 0)) return; setDraft((d) => ({ ...d, tasks: d.tasks.map((x) => x.id === t.id ? { ...x, counts: DAYS.map((_, k) => k === n ? value : x.counts?.[k] ?? "") } : x) })); }} /> : statusButtons(t.marks[n] ?? null, (s) => markTask(t.id, n, s), `${t.text} — ${day}`)}</td>)}</tr>)}</tbody>
       </table></div>
       <Button variant="outline" className="mt-3" onClick={() => setDraft((d) => ({ ...d, tasks: [...d.tasks, { id: crypto.randomUUID(), text: "", marks: DAYS.map(() => null) }] }))}><Plus />إضافة بند</Button>
-      <h2 className="mb-3 mt-7 text-lg font-extrabold">أعمال أخرى يخطط لها خلال الأسبوع الحالي</h2>
-      <div className="overflow-x-auto rounded-lg border border-border"><table className="w-full min-w-[800px] table-fixed text-sm"><thead className="bg-muted"><tr><th className="w-24 p-3">الأيام</th>{[1, 2, 3].map((n) => <th key={n} className="p-3">أعمال مقترحة {arabic(n)}</th>)}</tr></thead><tbody>{DAYS.map((day, i) => <tr key={day} className="border-t border-border"><th className="p-3">{day}</th>{draft.proposed[i]?.map((p, j) => <td key={j} className="space-y-2 border-r border-border p-2"><textarea aria-label={`أعمال مقترحة ${j + 1} — ${day}`} value={p.text} rows={2} className={`${inputClass} resize-y`} onChange={(e) => updateProposed(i, j, { text: e.target.value })} />{statusButtons(p.status, (s) => updateProposed(i, j, { status: p.status === s ? null : s }), `عمل مقترح ${j + 1} — ${day}`)}</td>)}</tr>)}</tbody></table></div>
+      <div className="mb-3 mt-7 flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-extrabold">أعمال أخرى يخطط لها خلال الأسبوع الحالي</h2><Button variant="outline" onClick={() => void generate()} disabled={generating || draft.proposed.every((row) => row.every((p) => p.text.trim()))}>{generating ? <Loader2 className="animate-spin" /> : <Sparkles />}{generating ? "جارٍ التوليد" : "توليد بالذكاء الاصطناعي"}</Button></div>
+      {generationError && <p role="alert" className="mb-3 text-sm text-destructive">{generationError}</p>}
+      <div className="overflow-x-auto rounded-lg border border-border"><table className="w-full min-w-[800px] table-fixed text-sm"><thead className="bg-muted"><tr><th className="w-24 p-3">الأيام</th>{[1, 2, 3].map((n) => <th key={n} className="p-3">أعمال مقترحة {arabic(n)}</th>)}</tr></thead><tbody>{DAYS.map((day, i) => <tr key={day} className="border-t border-border"><th className="p-3">{day}</th>{draft.proposed[i]?.map((p, j) => <td key={j} className="border-r border-border p-2"><textarea aria-label={`أعمال مقترحة ${j + 1} — ${day}`} value={p.text} rows={2} className={`${inputClass} resize-y`} onChange={(e) => updateProposed(i, j, { text: e.target.value })} /></td>)}</tr>)}</tbody></table></div>
       <label className="mt-5 block text-sm font-bold">ملاحظات<textarea aria-label="ملاحظات الخطة" rows={2} value={draft.notes} className={`${inputClass} mt-2`} onChange={(e) => setDraft((d) => ({ ...d, notes: e.target.value }))} /></label>
       <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 p-3 backdrop-blur"><div className="mx-auto flex max-w-7xl items-center justify-between gap-3"><span className="text-xs text-muted-foreground">{dirty ? "توجد تعديلات غير محفوظة" : "الخطة محفوظة"}</span><Button disabled={saving || !dirty} onClick={() => void save()}>{saving ? <Loader2 className="animate-spin" /> : dirty ? <Save /> : <Check />}حفظ الأسبوع</Button></div></footer>
     </div>
