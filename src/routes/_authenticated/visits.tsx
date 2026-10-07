@@ -11,7 +11,7 @@ import { VisitPlan } from "@/components/visit-plan";
 import { MyVisits } from "@/components/self-views";
 import { safePrint, printPage } from "@/lib/print";
 import { ar, classLabel, gradeIndex, pdfToImages } from "@/lib/schedule-utils";
-import { analyzeVisit, extractVisitTemplate, type VisitAnalysis, type VisitTemplate } from "@/lib/visits-ai.functions";
+import { analyzeVisit, extractVisitTemplate, generateVisitNotes, type VisitAnalysis, type VisitTemplate } from "@/lib/visits-ai.functions";
 
 export const Route = createFileRoute("/_authenticated/visits")({
   beforeLoad: ({ context }) => {
@@ -74,6 +74,21 @@ function VisitsPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const extract = useServerFn(extractVisitTemplate);
   const analyze = useServerFn(analyzeVisit);
+  const genNotes = useServerFn(generateVisitNotes);
+  async function generateNotes() {
+    if (!draft) return;
+    const t = draft.template_snapshot;
+    const items = t.sections.flatMap((s, si) => s.items.map((it, ii) => ({ section: s.title || `المجال ${si + 1}`, text: it.text, max: it.max, score: draft.scores[key(si, ii)] ?? null })));
+    if (draft.notes.trim() && !confirm("سيُستبدل النص الحالي في خانة الملاحظات بالنص المولّد. متابعة؟")) return;
+    setBusy("notes");
+    try {
+      const r = await genNotes({ data: { teacherId: draft.teacher_id || null, subject: draft.subject, topic: draft.topic, grade: draft.grade, section: draft.section, existing: draft.notes, items } });
+      const block = (title: string, xs: string[]) => (xs.length ? `${title}:\n${xs.map((x) => `- ${x}`).join("\n")}` : "");
+      setDraft({ ...draft, notes: [block("مواطن القوة", r.strengths), block("التوصيات", r.recommendations)].filter(Boolean).join("\n\n") });
+      toast.success("تم توليد الملاحظات والتوصيات، راجعها وعدّلها قبل الحفظ");
+    } catch (e) { toast.error((e as Error).message); }
+    setBusy("");
+  }
   const [openA, setOpenA] = useState<string | null>(null);
   const [editingA, setEditingA] = useState<string | null>(null);
   const [analysisDrafts, setAnalysisDrafts] = useState<Record<string, VisitAnalysis>>({});
@@ -425,7 +440,12 @@ function VisitsPage() {
               })}
 
               <section className="rounded-2xl border border-border bg-card p-5">
-                <label className={label}>ملاحظات وتوصيات الزائر</label>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-muted-foreground">ملاحظات وتوصيات الزائر</label>
+                  <button type="button" onClick={generateNotes} disabled={busy === "notes"} className={`${gold} px-3 py-1.5 text-xs`}>
+                    {busy === "notes" ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> جارٍ التوليد…</> : <><Sparkles className="h-3.5 w-3.5" /> توليد بالذكاء الاصطناعي</>}
+                  </button>
+                </div>
                 <textarea rows={4} className="w-full rounded-lg border border-border bg-background p-3 text-sm focus:border-gold focus:outline-none" value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
               </section>
               <div className="flex flex-wrap justify-end gap-2">
