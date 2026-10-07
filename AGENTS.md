@@ -37,3 +37,4 @@
 - Staff-only accounts read the complete daily school schedule and substitution roster through a dedicated security-definer projection; this exposes operational rows without granting broad teacher-directory access.
 - Admin follow-up self-view: non-admins see only roles whose assigned person_name matches their own name (my_followup_codes()), read-only, so the supervisor stays the only one who marks.
 - Load the admin annual PD overview through one role-verified server projection, so teachers and active staff appear without widening directory RLS.
+- Madrasati weekly printing uses a dedicated sibling document and hides every other page child in print media; print the visible filtered rows to prevent app chrome and summaries from leaking into the report.

@@ -1,4 +1,5 @@
 import { PrintHeader } from "@/components/print-header";
+import { Button } from "@/components/ui/button";
 import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -179,23 +180,24 @@ function MadrasatiPage() {
   const todayIdx = new Date().getDay();
 
   return (
-    <div className="min-h-screen bg-background font-sans text-foreground">
+    <div className="md-page min-h-screen bg-background font-sans text-foreground">
       <style>{`@media print{
         @page{size:A4 landscape;margin:8mm}
         html,body{width:100%!important;height:auto!important;min-height:0!important;background:#fff!important;overflow:visible!important}
         body{font-size:9px;color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-        .no-print{display:none!important}
-        .print-only{display:block!important}
-        main{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
-        .md-print{display:block!important;width:100%!important;max-width:100%!important;border:1px solid #777!important;background:#fff!important;color:#000!important;padding:5mm!important;box-sizing:border-box!important}
-        .md-print-head{margin:0 0 3mm!important;padding-bottom:2mm!important;border-bottom:1px solid #777!important}
-        .md-print-head img{height:34px!important;width:auto!important}
-        .md-print-head h2{margin:1mm 0 0!important;font-size:13px!important;line-height:16px!important}
-        .md-print-head p{margin:0!important;font-size:8px!important;line-height:11px!important}
-        .md-print table{width:100%!important;max-width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:8px!important}
-        .md-print th,.md-print td{border:1px solid #999!important;padding:1.5mm 1mm!important;overflow:hidden!important;overflow-wrap:anywhere!important;vertical-align:middle!important;text-align:center!important}
-        .md-sign{margin-top:5mm!important;font-size:8.5px!important}
-        .md-sign .signature-line{margin-top:7mm!important;width:42mm!important;border-top:1px dashed #555!important}
+        .md-page{min-height:0!important}
+        .md-page > :not(.md-print){display:none!important}
+        .md-print{display:block!important;width:100%!important;max-width:100%!important;background:#fff!important;color:#000!important;padding:0!important;box-sizing:border-box!important;direction:rtl}
+        .md-print .ph-wrap{break-inside:avoid;break-after:avoid}
+        .md-print .ph-row{padding:0 0 2mm!important}
+        .md-print .ph-logo{height:22mm!important}
+        .md-print .ph-side{font-size:9pt!important;line-height:1.5!important}
+        .md-print .ph-title{font-size:13pt!important;margin:1mm 0!important}
+        .md-print .ph-hint{display:none!important}
+        .md-print table{width:100%!important;max-width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:9pt!important}
+        .md-print thead{display:table-header-group!important}
+        .md-print tr{break-inside:avoid;page-break-inside:avoid}
+        .md-print th,.md-print td{border:1px solid #999!important;padding:1.5mm 1mm!important;overflow-wrap:anywhere!important;vertical-align:middle!important;text-align:center!important;line-height:1.4!important}
       }`}</style>
 
       <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
@@ -216,7 +218,7 @@ function MadrasatiPage() {
             <p className="mt-2 text-sm text-muted-foreground">رصد سريع لأعمال المعلمين الأسبوعية</p>
           </div>
           <Link to="/madrasati/analysis" className="no-print ms-auto inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-all duration-300 hover:-translate-y-0.5"><Sparkles className="h-4 w-4 text-gold" /> التحليل الذكي</Link>
-          <button onClick={() => printPage()} className="no-print grid h-11 w-11 place-items-center rounded-lg border border-border bg-card text-primary transition-all duration-300 hover:-translate-y-0.5 hover:border-gold hover:text-gold" aria-label="طباعة التقرير الأسبوعي" title="طباعة التقرير"><Printer className="h-5 w-5" /></button>
+          <Button onClick={() => printPage()} disabled={loading || saving} variant="outline" size="icon" className="no-print h-11 w-11 shrink-0 text-primary" aria-label="طباعة التقرير الأسبوعي" title="طباعة التقرير"><Printer className="h-5 w-5" /></Button>
         </div>
 
         {/* شريط الأسبوع وإيقاع الأيام */}
@@ -396,19 +398,19 @@ function MadrasatiPage() {
 
       {/* نسخة الطباعة: A4 أفقي */}
       <section className="md-print hidden" aria-hidden="true">
-        <PrintHeader title="متابعة أعمال المعلمين الأسبوعية — منصة مدرستي" sub={`نسبة الإنجاز العام: ${ar(overall)}٪ · عدد المعلمين: ${ar(teachers.length)}`} />
+        <PrintHeader title="متابعة أعمال المعلمين الأسبوعية — منصة مدرستي" />
         <table>
           <thead>
             <tr>
-              <th style={{ width: "16%" }}>المعلم</th>
-              <th style={{ width: "8%" }}>التخصص</th>
-              {CATS.map((c) => <th key={c.key} style={{ width: "11%" }}>{c.label}</th>)}
-              <th style={{ width: "8%" }}>الإنجاز</th>
-              <th style={{ width: "18%" }}>ملاحظات</th>
+              <th style={{ width: "18%" }}>المعلم</th>
+              <th style={{ width: "9%" }}>التخصص</th>
+              {CATS.map((c) => <th key={c.key} style={{ width: "10%" }}>{c.label}</th>)}
+              <th style={{ width: "7%" }}>الإنجاز</th>
+              <th style={{ width: "16%" }}>ملاحظات</th>
             </tr>
           </thead>
           <tbody>
-            {teachers.map((t) => (
+            {filtered.map((t) => (
               <tr key={t.id}>
                 <td>{t.full_name}</td>
                 <td>{t.specialization}</td>
@@ -417,13 +419,9 @@ function MadrasatiPage() {
                 <td style={{ textAlign: "start" }}>{getNote(t.id) || "—"}</td>
               </tr>
             ))}
-            {!teachers.length && <tr><td colSpan={8}>لا توجد بيانات</td></tr>}
+            {!filtered.length && <tr><td colSpan={9}>لا توجد بيانات</td></tr>}
           </tbody>
         </table>
-        <div className="md-sign flex items-end justify-between">
-          <div><div className="font-bold">مدير المدرسة</div><div className="signature-line" /></div>
-          <div className="text-center"><div className="font-bold">وكيل الشؤون التعليمية</div><div className="signature-line mx-auto" /></div>
-        </div>
       </section>
     </div>
   );
