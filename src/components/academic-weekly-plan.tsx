@@ -86,7 +86,7 @@ export function AcademicWeeklyPlan({ plan, onBack, onSaved, variant = "academic"
   };
   const markTask = (id: string, day: number, mark: Mark) => setDraft((d) => ({ ...d, tasks: d.tasks.map((t) => t.id === id ? { ...t, marks: DAYS.map((_, i) => i === day ? t.marks[i] === mark ? null : mark : t.marks[i] ?? null) } : t) }));
   const updateProposed = (day: number, col: number, patch: Partial<Proposed>) => setDraft((d) => ({ ...d, proposed: d.proposed.map((row, i) => i === day ? row.map((p, j) => j === col ? { ...p, ...patch } : p) : row) }));
-  const markDay = (day: number, mark: Mark) => setDraft((d) => ({ ...d, tasks: d.tasks.map((t) => numericTask(t) ? t : { ...t, marks: DAYS.map((_, i) => i === day ? mark : t.marks[i] ?? null) }) }));
+  const markDay = (day: number, mark: Mark) => setDraft((d) => ({ ...d, tasks: d.tasks.map((t) => numericTask(t) || (variant === "students" && !t.id.startsWith(`student-${day}-`)) ? t : { ...t, marks: DAYS.map((_, i) => i === day ? mark : t.marks[i] ?? null) }) }));
   const generate = async () => {
     if (variant === "students") return;
     setGenerating(true); setGenerationError(null);
@@ -137,7 +137,7 @@ export function AcademicWeeklyPlan({ plan, onBack, onSaved, variant = "academic"
       <table><colgroup><col style={{ width: "9%" }} />{[0, 1, 2].map((i) => <col key={i} />)}</colgroup><thead><tr><th>الأيام</th>{[0, 1, 2].map((i) => <th key={i}>أعمال مقترحة</th>)}</tr></thead>
         <tbody>{DAYS.map((day, i) => <tr key={day}><th>{day}</th>{draft.proposed[i]?.map((p, j) => <td key={j} className="task-text">{p.text}</td>)}</tr>)}</tbody>
       </table><p>ملاحظات: {draft.notes || "................................................................................"}</p>
-      <div className="print-signatures"><span>{variant === "school" ? "وكيل الشؤون المدرسية" : "المسؤول عن الخطة"}: ................................</span><span>مدير المدرسة: ................................</span></div>
+      <div className="print-signatures"><span>{variant === "school" ? "وكيل الشؤون المدرسية" : variant === "students" ? "وكيل شؤون الطلاب" : "المسؤول عن الخطة"}: ................................</span><span>مدير المدرسة: ................................</span></div>
     </section>, document.body)}
     <div className="mx-auto max-w-7xl px-4 py-6 pb-24" dir="rtl">
       <header className="mb-5 flex flex-wrap items-center gap-3"><Button variant="outline" size="icon" aria-label="رجوع" disabled={generating} onClick={() => { if (!dirty || confirm("الخروج دون حفظ التعديلات؟")) onBack(); }}><ArrowRight /></Button><h1 className="min-w-0 flex-1 text-xl font-extrabold sm:text-2xl">{plan.title}</h1><Button variant="outline" onClick={() => printPage()}><Printer />طباعة الأسبوع</Button></header>
