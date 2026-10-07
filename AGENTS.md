@@ -32,6 +32,7 @@
 - School plans live in one `school_plans` table (category + editable title + items JSON with status) with PDFs in the private `school-plans` bucket, so fixed and unlimited plans share one editor.
 - Academic deputy plans use a dedicated editor with weekly_data keyed by academic year and week start on the existing school_plans row, so weekly marks and proposed work remain independent without widening access policies.
 - Weekly academic plan numeric tasks retain stable source IDs and separate daily counts; proposed work generation uses an authenticated plan-scoped server function and fills only empty suggestions, preserving manual entries.
+- Daily substitution exclusions are stored separately from the teacher schedule, so removing a waiting need never deletes the teacher's original timetable period.
 - Staff-only accounts read the complete daily school schedule and substitution roster through a dedicated security-definer projection; this exposes operational rows without granting broad teacher-directory access.
 - Admin follow-up self-view: non-admins see only roles whose assigned person_name matches their own name (my_followup_codes()), read-only, so the supervisor stays the only one who marks.
 - Load the admin annual PD overview through one role-verified server projection, so teachers and active staff appear without widening directory RLS.

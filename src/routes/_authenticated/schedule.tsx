@@ -29,6 +29,7 @@ export const Route = createFileRoute("/_authenticated/schedule")({
 type Teacher = { id: string; full_name: string; specialization: string; no_substitution?: boolean; phone?: string };
 type Slot = { id?: string; teacher_id: string; day: number; period: number; subject: string; grade: string; section: string };
 type Sub = { absent_teacher_id: string; period: number; substitute_teacher_id: string | null; substitute_staff_id?: string | null; subject: string; grade: string; section: string };
+type SubExclusion = { id: string; absent_teacher_id: string; period: number };
 
 const coll = new Intl.Collator("ar-SA", { sensitivity: "base" });
 const today = () => new Date().toLocaleDateString("en-CA");
@@ -721,6 +722,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
   const [date, setDate] = useState(today());
   const [absent, setAbsent] = useState<string[]>([]);
   const [subs, setSubs] = useState<Sub[]>([]);
+  const [excluded, setExcluded] = useState<SubExclusion[]>([]);
   const [monthCount, setMonthCount] = useState<Map<string, number>>(new Map());
   const [fairScope, setFairScope] = useState<"month" | "semester">("month");
   const [semCount, setSemCount] = useState<Map<string, number>>(new Map());
@@ -754,11 +756,12 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
     setMsg(""); setDirty(false);
     const month = date.slice(0, 7);
     const lastDay = `${month}-${String(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate()).padStart(2, "0")}`;
-    const [ab, sb, mc, st] = await Promise.all([
+    const [ab, sb, mc, st, ex] = await Promise.all([
       supabase.from("teacher_absences").select("teacher_id").eq("absence_date", date),
       supabase.from("substitutions").select("absent_teacher_id, period, substitute_teacher_id, substitute_staff_id, subject, grade, section").eq("sub_date", date),
       supabase.from("substitutions").select("substitute_teacher_id, substitute_staff_id, sub_date").gte("sub_date", `${month}-01`).lte("sub_date", lastDay).neq("sub_date", date),
       supabase.from("staff").select("id, full_name, position, phone").eq("is_active", true),
+      supabase.from("substitution_exclusions").select("id, absent_teacher_id, period").eq("exclusion_date", date),
     ]);
     const existing = (sb.data ?? []) as Sub[];
     setSubs(existing);
@@ -770,11 +773,12 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
     (mc.data ?? []).forEach((r) => { if (r.substitute_staff_id) sm.set(r.substitute_staff_id, (sm.get(r.substitute_staff_id) ?? 0) + 1); });
     setStaffCounts(sm);
     setStaff(((st.data ?? []) as { id: string; full_name: string; position: string; phone?: string }[]).sort((a, b) => coll.compare(a.full_name, b.full_name)));
+    setExcluded((ex.data ?? []) as SubExclusion[]);
   }
   useEffect(() => { load(); }, [date]);
 
   // Classes of absent teachers that need cover today
-  const needs = useMemo(() => day === null ? [] : slots.filter((s) => absent.includes(s.teacher_id) && s.day === day).sort((a, b) => a.period - b.period), [slots, absent, day]);
+  const needs = useMemo(() => day === null ? [] : slots.filter((s) => absent.includes(s.teacher_id) && s.day === day && !excluded.some((x) => x.absent_teacher_id === s.teacher_id && x.period === s.period)).sort((a, b) => a.period - b.period), [slots, absent, day, excluded]);
   const myList = useMemo(() => {
     const g = new Map<string, { id: string; name: string; phone: string; items: Sub[] }>();
     for (const n of needs) {
@@ -805,7 +809,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
       const wrap = document.createElement("div");
       wrap.dir = "rtl"; wrap.style.cssText = "position:fixed;left:0;top:0;z-index:-9999;width:1000px;background:#fff;color:#000;padding:24px;font-family:inherit";
       const st = (() => { try { return JSON.parse(localStorage.getItem("sultan-print-header-v1") || "{}") as { dept?: string; school?: string }; } catch { return {}; } })();
-      wrap.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;gap:20px;padding:4px 0 8px;direction:rtl"><img src="${moeLogo}" style="height:92px;max-width:190px;object-fit:contain" alt="شعار وزارة التعليم" /><span style="width:2px;align-self:stretch;background:#9fb9c8;min-height:82px"></span><div style="font-size:13px;line-height:1.75;font-weight:800;color:#1f4e6b;text-align:right;direction:rtl"><div>المملكة العربية السعودية</div><div>وزارة التعليم</div><div>${st.dept || "الإدارة العامة للتعليم"}</div><div>${st.school || "اسم المدرسة"}</div></div></div><div style="text-align:center;font-weight:700;font-size:18px;color:#1f4e6b;margin:6px 0 4px">جدول الانتظار اليومي</div><div style="height:0;border-top:1.5px solid #a9c7d6;margin:4px 0 10px"></div>`;
+      wrap.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;gap:20px;padding:4px 0 8px;direction:rtl"><img src="${moeLogo}" style="height:92px;max-width:190px;object-fit:contain" alt="شعار وزارة التعليم" /><span style="width:2px;align-self:stretch;background:#9fb9c8;min-height:82px"></span><div style="font-size:13px;line-height:1.75;font-weight:800;color:#1f4e6b;text-align:right;direction:rtl"><div>المملكة العربية السعودية</div><div>وزارة التعليم</div><div>الإدارة العامة للتعليم ${st.dept?.trim() || "بالمنطقة الشرقية"}</div><div>${st.school?.trim() || "مدرسة طارق بن زياد"}</div></div></div><div style="text-align:center;font-weight:700;font-size:18px;color:#1f4e6b;margin:6px 0 4px">جدول الانتظار اليومي</div><div style="height:0;border-top:1.5px solid #a9c7d6;margin:4px 0 10px"></div>`;
       const rows = needs.map((n) => { const c = subOf(n); const sb = c?.substitute_teacher_id ? name(c.substitute_teacher_id) : c?.substitute_staff_id ? name(c.substitute_staff_id) : "—"; return `<tr><td>${ar(n.period)}</td><td>${name(n.teacher_id)}</td><td>${classLabel(n.grade, n.section)}</td><td>${n.subject}</td><td style="font-weight:700">${sb}</td></tr>`; }).join("");
       wrap.innerHTML += `<style>.wa-t td,.wa-t th{border:1px solid #333;padding:8px}</style><table class="wa-t" style="width:100%;border-collapse:collapse;font-size:15px" border="1" cellpadding="8"><thead style="background:#e5e7eb"><tr><th>الحصة</th><th>المعلم الغائب</th><th>الفصل</th><th>المادة</th><th>المعلم المنتظر</th></tr></thead><tbody style="text-align:center">${rows}</tbody></table>`;
       document.body.appendChild(wrap);
@@ -918,6 +922,29 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
     setMsg(t.no_substitution ? `أُعيد ${t.full_name} إلى قائمة الانتظار.` : `لن يُسند الانتظار إلى ${t.full_name}.`);
   }
 
+  async function excludeNeed(n: Slot) {
+    if (!window.confirm(`هل تريد حذف الحصة ${ar(n.period)} للمعلم ${name(n.teacher_id)} من انتظار هذا اليوم؟`)) return;
+    const { data: u } = await supabase.auth.getUser();
+    const { data, error } = await supabase.from("substitution_exclusions").insert({
+      exclusion_date: date,
+      absent_teacher_id: n.teacher_id,
+      period: n.period,
+      created_by: u.user?.id ?? null,
+    }).select("id, absent_teacher_id, period").single();
+    if (error) return setMsg("تعذّر حذف الحصة: " + error.message);
+    setExcluded([...excluded, data as SubExclusion]);
+    setSubs(subs.filter((s) => !(s.absent_teacher_id === n.teacher_id && s.period === n.period)));
+    setDirty(true);
+    setMsg("حُذفت الحصة من انتظار هذا اليوم فقط.");
+  }
+
+  async function restoreNeed(x: SubExclusion) {
+    const { error } = await supabase.from("substitution_exclusions").delete().eq("id", x.id);
+    if (error) return setMsg("تعذّرت استعادة الحصة: " + error.message);
+    setExcluded(excluded.filter((e) => e.id !== x.id));
+    setMsg("أُعيدت الحصة إلى جدول الانتظار.");
+  }
+
   const fairness = teachers.filter((t) => withSchedule.has(t.id)).map((t) => ({ t, n: ((fairScope === "month" ? monthCount : semCount).get(t.id) ?? 0) + subs.filter((s) => s.substitute_teacher_id === t.id).length })).sort((a, b) => b.n - a.n);
   const maxN = Math.max(1, ...fairness.map((f) => f.n));
 
@@ -961,6 +988,16 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
           {dirty && <span className="self-center text-xs text-gold">تغييرات غير محفوظة</span>}
         </div>
         {msg && <p className="no-print mb-3 text-sm text-primary">{msg}</p>}
+        {excluded.length > 0 && (
+          <div className="no-print mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/30 p-3 text-xs">
+            <span className="font-bold text-primary">الحصص المحذوفة لهذا اليوم:</span>
+            {excluded.map((x) => (
+              <button key={x.id} onClick={() => restoreNeed(x)} className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-3 py-1.5 hover:border-gold" title="إعادة الحصة">
+                {name(x.absent_teacher_id)} · الحصة {ar(x.period)} <span className="text-gold">إعادة</span>
+              </button>
+            ))}
+          </div>
+        )}
         {notifyPanel && (
           <div className="no-print mb-3 rounded-xl border border-border bg-card p-4">
             <h4 className="font-display text-sm font-bold">إبلاغ المنتظرين فرديًا عبر واتساب</h4>
@@ -1027,7 +1064,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
                         )}
                         <span className="print-only hidden font-bold">{cur?.substitute_teacher_id ? name(cur.substitute_teacher_id) : cur?.substitute_staff_id ? `${name(cur.substitute_staff_id)} (غير معلم)` : ""}</span>
                       </td>
-                      <td className="w-28 p-3" />
+                      <td className="w-28 p-3"><button onClick={() => excludeNeed(n)} className="no-print grid h-8 w-8 place-items-center rounded-lg border border-destructive/30 text-destructive hover:bg-destructive/10" title="حذف الحصة من انتظار اليوم" aria-label="حذف الحصة من انتظار اليوم"><Trash2 className="h-4 w-4" /></button></td>
                     </tr>
                   );
                 })}

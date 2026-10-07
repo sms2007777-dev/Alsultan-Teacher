@@ -533,6 +533,13 @@
       "when": 1791345042530,
       "tag": "0075_academic_weekly_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1791348051293,
+      "tag": "0076_create_daily_substitution_exclusions",
+      "breakpoints": true
     }
   ]
 }
