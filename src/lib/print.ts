@@ -1,13 +1,38 @@
 /**
  * طباعة آمنة: داخل نافذة المعاينة المضمّنة (خاصة على الجوال) يتجاهل المتصفح window.print،
  * لذا ننسخ الصفحة الحالية بحالتها إلى نافذة مستقلة ونطبع منها.
+ * اسم المنصة لا يظهر أعلى الورقة (عنوان الصفحة يُفرَّغ قبل الطباعة) بل يُطبع تذييلًا صغيرًا أسفل كل ورقة.
  */
 function isEmbedded() {
   try { return window.self !== window.top; } catch { return true; }
 }
 
+const BRAND = "منصة السلطان الذكية";
+const FOOTER_ID = "sultan-print-footer";
+
+function footerHtml() {
+  return `<div id="${FOOTER_ID}">${BRAND}</div><style>#${FOOTER_ID}{position:fixed;bottom:2mm;left:0;right:0;text-align:center;font-size:7.5pt;font-weight:500;color:#4a5568;direction:rtl;line-height:1.2;pointer-events:none}</style>`;
+}
+
+function withPrintFooter() {
+  if (document.getElementById(FOOTER_ID)) return;
+  document.body.insertAdjacentHTML("beforeend", footerHtml());
+}
+
+function clearPrintFooter() {
+  document.getElementById(FOOTER_ID)?.remove();
+}
+
 export function printPage() {
-  if (!isEmbedded()) { try { window.print(); } catch { /* ignore */ } return; }
+  if (!isEmbedded()) {
+    const oldTitle = document.title;
+    try { document.title = " "; withPrintFooter(); } catch { /* ignore */ }
+    const done = () => { try { document.title = oldTitle; clearPrintFooter(); } catch { /* ignore */ } };
+    window.addEventListener("afterprint", done, { once: true });
+    try { window.print(); } catch { /* ignore */ }
+    setTimeout(done, 5000);
+    return;
+  }
   const w = window.open("", "_blank");
   if (!w) { try { window.print(); } catch { /* ignore */ } return; }
   // حفظ قيم الحقول قبل النسخ
@@ -21,7 +46,7 @@ export function printPage() {
   const head = Array.from(document.querySelectorAll('link[rel="stylesheet"],style')).map((n) => n.outerHTML).join("");
   const html = document.documentElement;
   w.document.open();
-  w.document.write(`<!doctype html><html lang="${html.lang || "ar"}" dir="${html.dir || "rtl"}" class="${html.className}"><head><meta charset="utf-8"><base href="${location.origin}/"><title>${document.title}</title>${head}</head><body class="${document.body.className}">${document.body.innerHTML}</body></html>`);
+  w.document.write(`<!doctype html><html lang="${html.lang || "ar"}" dir="${html.dir || "rtl"}" class="${html.className}"><head><meta charset="utf-8"><base href="${location.origin}/"><title></title>${head}</head><body class="${document.body.className}">${document.body.innerHTML}${footerHtml()}</body></html>`);
   w.document.close();
   const go = () => { setTimeout(() => { try { w.focus(); w.print(); } catch { /* ignore */ } }, 600); };
   if (w.document.readyState === "complete") go(); else w.addEventListener("load", go);
