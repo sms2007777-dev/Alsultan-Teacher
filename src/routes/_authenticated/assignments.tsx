@@ -5,6 +5,9 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRight, BookOpen, Building2, CalendarDays, Check, CheckCircle2, FileSignature, Gavel, HandCoins, HeartHandshake, ListChecks, Pencil, Plus, Printer, Search, ShieldCheck, Sparkles, Trash2, TrendingUp, Users, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { generateMeetingContent } from "@/lib/meetings-ai.functions";
 import { IconCommittees } from "@/components/sultan-icons";
 import { JobDescriptions } from "@/components/job-descriptions";
 
@@ -551,6 +554,20 @@ function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, 
   const [editTask, setEditTask] = useState<{ id: string; title: string } | null>(null);
   async function saveTaskEdit() { if (editTask && editTask.title.trim()) { await supabase.from("committee_tasks").update({ title: editTask.title.trim() }).eq("id", editTask.id); } setEditTask(null); reload(); }
   const [meet, setMeet] = useState<Omit<Meeting, "id" | "committee_code"> | null>(null);
+  const genMeeting = useServerFn(generateMeetingContent);
+  const [genBusy, setGenBusy] = useState(false);
+  async function generateMeet() {
+    if (!meet) return;
+    if ((meet.agenda.trim() || meet.decisions.trim()) && !confirm("سيُحسَّن جدول الأعمال والقرارات الحاليان ويُستبدلان بالنص المولّد. متابعة؟")) return;
+    setGenBusy(true);
+    try {
+      const r = await genMeeting({ data: { committee: c.name, brief: c.brief, title: meet.title, tasks: (tasks.length ? tasks.map((t) => t.title) : c.tasks).slice(0, 40), present: meet.attendees.filter((x) => x.present).map((x) => x.name), agenda: meet.agenda, decisions: meet.decisions } });
+      const num = (xs: string[]) => xs.map((x, i) => `${ar(i + 1)}- ${x}`).join("\n");
+      setMeet({ ...meet, agenda: r.agenda.length ? num(r.agenda) : meet.agenda, decisions: r.decisions.length ? num(r.decisions) : meet.decisions });
+      toast.success("تم توليد جدول الأعمال والقرارات، راجعها وعدّلها قبل الحفظ");
+    } catch (e) { toast.error((e as Error).message); }
+    setGenBusy(false);
+  }
   const [guest, setGuest] = useState("");
   const I = c.icon;
   const sorted = [...members].sort((a, b) => ["chair", "rapporteur", "member"].indexOf(a.member_role) - ["chair", "rapporteur", "member"].indexOf(b.member_role));
@@ -737,6 +754,7 @@ function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, 
                     <label className="text-xs text-muted-foreground">العنوان<input value={meet.title} onChange={(e) => setMeet({ ...meet, title: e.target.value })} className={`${inputCls} mt-1`} /></label>
                     <label className="text-xs text-muted-foreground">التاريخ<input type="date" value={meet.meeting_date} onChange={(e) => setMeet({ ...meet, meeting_date: e.target.value })} className={`${inputCls} mt-1`} /><span className="mt-1 block text-[11px] text-gold">{hijri(meet.meeting_date)}</span></label>
                   </div>
+                  <button type="button" onClick={generateMeet} disabled={genBusy} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-gold text-sm font-bold text-primary-foreground disabled:opacity-60"><Sparkles className="h-4 w-4" />{genBusy ? "جارٍ التوليد…" : "توليد جدول الأعمال والقرارات بالذكاء الاصطناعي"}</button>
                   <label className="block text-xs text-muted-foreground">جدول الأعمال<textarea rows={3} value={meet.agenda} onChange={(e) => setMeet({ ...meet, agenda: e.target.value })} className={`${areaCls} mt-1`} /></label>
                   <label className="block text-xs text-muted-foreground">القرارات والتوصيات<textarea rows={3} value={meet.decisions} onChange={(e) => setMeet({ ...meet, decisions: e.target.value })} className={`${areaCls} mt-1`} /></label>
                   <div className="rounded-lg border border-border bg-card p-3">
