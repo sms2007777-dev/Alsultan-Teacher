@@ -7,7 +7,7 @@ import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
-import { buildWeeks, DEFAULT_CALENDAR, isoDate, parseDate, weekOrdinal, type SchoolCalendar } from "@/lib/school-weeks";
+import { buildWeeks, DEFAULT_CALENDAR, isoDate, weekOrdinal, type SchoolCalendar } from "@/lib/school-weeks";
 
 type Mark = "done" | "not" | null;
 type Task = { id: string; text: string; marks: Mark[] };
@@ -68,12 +68,14 @@ export function AcademicWeeklyPlan({ plan, onBack, onSaved }: {
     <style>{`@media print {
       @page {size:A4 landscape;margin:10mm}
       body:has(>.academic-week-print)>*:not(.academic-week-print){display:none!important}
-      .academic-week-print{display:block!important;color:var(--print-ink);background:var(--print-paper);font-size:9pt;direction:rtl}
+      .academic-week-print{display:block!important;color:var(--print-ink);background:var(--print-paper);font-size:8pt;line-height:1.2;direction:rtl}
+      .academic-week-print .ph-logo{height:65px}.academic-week-print .ph-side{font-size:9pt;line-height:1.4}
+      .academic-week-print .ph-div{min-height:60px}.academic-week-print .ph-title{font-size:13pt;margin:3px 0}
       .academic-week-print table{width:100%;border-collapse:collapse;table-layout:fixed}
       .academic-week-print th,.academic-week-print td{border:1px solid var(--print-rule);padding:3px 4px;text-align:center;overflow-wrap:anywhere}
       .academic-week-print th{font-weight:700}.academic-week-print .task-text{text-align:right}
       .academic-week-print tr{break-inside:avoid}.academic-week-print thead{display:table-header-group}
-      .academic-week-print h2{font-size:11pt;margin:4mm 0 2mm}
+      .academic-week-print h2{font-size:11pt;margin:3mm 0 2mm}
       .academic-week-print .print-signatures{display:flex;justify-content:space-between;margin-top:4mm}
     }`}</style>
     {ready && createPortal(<section className="academic-week-print hidden" dir="rtl">
