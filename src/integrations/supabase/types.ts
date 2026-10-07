@@ -1812,6 +1812,41 @@ export type Database = {
           },
         ]
       }
+      substitution_exclusions: {
+        Row: {
+          absent_teacher_id: string
+          created_at: string
+          created_by: string | null
+          exclusion_date: string
+          id: string
+          period: number
+        }
+        Insert: {
+          absent_teacher_id: string
+          created_at?: string
+          created_by?: string | null
+          exclusion_date: string
+          id?: string
+          period: number
+        }
+        Update: {
+          absent_teacher_id?: string
+          created_at?: string
+          created_by?: string | null
+          exclusion_date?: string
+          id?: string
+          period?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "substitution_exclusions_absent_teacher_id_fkey"
+            columns: ["absent_teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       substitutions: {
         Row: {
           absent_teacher_id: string
