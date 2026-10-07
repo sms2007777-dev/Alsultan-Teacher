@@ -526,6 +526,13 @@
       "when": 1791314915483,
       "tag": "0074_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1791345042530,
+      "tag": "0075_academic_weekly_plan",
+      "breakpoints": true
     }
   ]
 }

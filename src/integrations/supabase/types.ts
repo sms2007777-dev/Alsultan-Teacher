@@ -1591,6 +1591,7 @@ export type Database = {
           items: Json
           title: string
           updated_at: string
+          weekly_data: Json
         }
         Insert: {
           category: string
@@ -1601,6 +1602,7 @@ export type Database = {
           items?: Json
           title?: string
           updated_at?: string
+          weekly_data?: Json
         }
         Update: {
           category?: string
@@ -1611,6 +1613,7 @@ export type Database = {
           items?: Json
           title?: string
           updated_at?: string
+          weekly_data?: Json
         }
         Relationships: []
       }

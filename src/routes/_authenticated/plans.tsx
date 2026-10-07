@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { IconPlans } from "@/components/sultan-icons";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
+import { AcademicWeeklyPlan, type WeeklyData } from "@/components/academic-weekly-plan";
 
 export const Route = createFileRoute("/_authenticated/plans")({
   beforeLoad: async ({ context }) => {
@@ -30,7 +31,7 @@ export const Route = createFileRoute("/_authenticated/plans")({
 
 type Status = "done" | "progress" | "not";
 type Item = { id: string; text: string; status: Status | null };
-type Plan = { id: string; category: string; title: string; file_path: string | null; file_name: string; items: Item[]; created_at: string };
+type Plan = { id: string; category: string; title: string; file_path: string | null; file_name: string; items: Item[]; created_at: string; weekly_data?: unknown };
 
 const CATS: { code: string; name: string; multi?: boolean; hint?: string }[] = [
   { code: "principal", name: "خطة مدير المدرسة" },
@@ -87,6 +88,10 @@ function PlansPage() {
   const visibleCats = myCats ? CATS.filter((c) => myCats.includes(c.code)) : CATS;
   const mine = !!myCats;
 
+  if (current?.category === "academic") return <AcademicWeeklyPlan key={current.id} plan={current}
+    onBack={() => { setOpenId(null); setCat(null); }}
+    onSaved={(data: WeeklyData) => setPlans((list) => list.map((p) => p.id === current.id ? { ...p, weekly_data: data } : p))} />;
+
   if (current) return <PlanEditor key={current.id} plan={current} multi={!!catInfo?.multi}
     onBack={() => { setOpenId(null); if (!catInfo?.multi) setCat(null); }}
     onSaved={(p) => setPlans((l) => l.map((x) => x.id === p.id ? p : x))}
@@ -125,10 +130,10 @@ function PlansPage() {
               );
             })}
           </div>
-        ) : (
-          <MultiList cat={catInfo!} plans={plans.filter((p) => p.category === cat)} onOpen={setOpenId}
+        ) : catInfo ? (
+          <MultiList cat={catInfo} plans={plans.filter((p) => p.category === cat)} onOpen={setOpenId}
             onCreate={async (t) => { const p = await create(cat, t); if (p) setOpenId(p.id); }} />
-        )}
+        ) : null}
     </div>
   );
 }
