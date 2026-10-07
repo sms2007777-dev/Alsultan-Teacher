@@ -88,7 +88,7 @@ function PlansPage() {
   const visibleCats = myCats ? CATS.filter((c) => myCats.includes(c.code)) : CATS;
   const mine = !!myCats;
 
-  if (current?.category === "academic") return <AcademicWeeklyPlan key={current.id} plan={current}
+  if (current?.category === "academic" || current?.category === "school") return <AcademicWeeklyPlan key={current.id} plan={current} variant={current.category === "school" ? "school" : "academic"}
     onBack={() => { setOpenId(null); setCat(null); }}
     onSaved={(data: WeeklyData) => setPlans((list) => list.map((p) => p.id === current.id ? { ...p, weekly_data: data } : p))} />;
 
