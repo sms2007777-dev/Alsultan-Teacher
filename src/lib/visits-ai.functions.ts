@@ -126,6 +126,7 @@ export const generateVisitNotes = createServerFn({ method: "POST" })
       grade: z.string().max(100).optional(),
       section: z.string().max(100).optional(),
       existing: z.string().max(5000).optional(),
+      idea: z.string().max(2000).optional(),
       items: z.array(z.object({
         section: z.string().max(300),
         text: z.string().max(1000),
@@ -150,7 +151,7 @@ export const generateVisitNotes = createServerFn({ method: "POST" })
     ].join("\n");
     const lines = data.items.map((i) => `[${i.section}] ${i.text} => ${i.score ?? "لم يُقيّم"}/${i.max}`);
     const out = await callModel(system, [{ type: "text", text:
-      `الزيارة: المعلم ${teacher || "—"}، المادة ${data.subject || "—"}، الموضوع ${data.topic || "—"}، ${data.grade || ""} ${data.section || ""}.\n${data.existing?.trim() ? `ملاحظات كتبها الزائر (اعتبرها سياقًا): ${data.existing}\n` : ""}\nالبنود:\n${lines.join("\n")}` }]);
+      `الزيارة: المعلم ${teacher || "—"}، المادة ${data.subject || "—"}، الموضوع ${data.topic || "—"}، ${data.grade || ""} ${data.section || ""}.\n${data.idea?.trim() ? `فكرة الزائر وما يريد التركيز عليه (ابنِ عليها): ${data.idea}\n` : ""}${data.existing?.trim() ? `ملاحظات كتبها الزائر (اعتبرها سياقًا): ${data.existing}\n` : ""}\nالبنود:\n${lines.join("\n")}` }]);
     let p: any;
     try { p = extractJson(out); } catch { throw new Error("تعذّر فهم نتيجة التوليد، أعد المحاولة"); }
     const arr = (x: any) => (Array.isArray(x) ? x.map((s) => String(s).trim()).filter(Boolean).slice(0, 6) : []);
