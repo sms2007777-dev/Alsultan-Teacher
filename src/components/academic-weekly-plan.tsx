@@ -18,16 +18,20 @@ type Week = { tasks: Task[]; proposed: Proposed[][]; notes: string };
 export type WeeklyData = { version: number; weeks: Record<string, Week> };
 const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
 const TASKS = ["متابعة الطابور الصباحي", "التأكد من وجود المناوب", "تسديد حصص الانتظار", "جولة على الفصول", "الاطلاع على دفاتر التحضير والسجلات الخاصة بالمواد", "جولة على الفصول الدراسية للتأكد من انتظام المعلمين في فصولهم (قبل نهايتها)", "متابعة جدول الإشراف وتقيد المعلمين بالإشراف بالفسحة", "جولة على الفصول الدراسية للتأكد من انتظام المعلمين", "الإشراف على الصلاة", "حصص الانتظار", "عدد المعلمين المنتظرين", "عدد المواد"];
-const blankWeek = (): Week => ({ tasks: TASKS.map((text, i) => ({ id: `source-${i}`, text, marks: DAYS.map(() => null) })), proposed: DAYS.map(() => Array.from({ length: 3 }, () => ({ text: "", status: null }))), notes: "" });
+const SCHOOL_TASKS = ["متابعة سجل الدوام", "إعداد خطة الأمن والسلامة", "تفقد بيئة المدرسة", "إعداد السجلات", "متابعة المقصف المدرسي", "الاطلاع على البريد", "متابعة الغياب والتأخر", "متابعة شؤون المعلمين", "متابعة وتفقد الصيانة", "تأخر وغياب المعلمين", "عدد المعلمين المتأخرين", "عدد المعلمين الغائبين"];
+const blankWeek = (variant: "academic" | "school" = "academic"): Week => ({ tasks: (variant === "school" ? SCHOOL_TASKS : TASKS).map((text, i) => ({ id: `source-${i}`, text, marks: DAYS.map(() => null) })), proposed: DAYS.map(() => Array.from({ length: 3 }, () => ({ text: "", status: null }))), notes: "" });
 const arabic = (n: number) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩".charAt(Number(d)));
 const inputClass = "w-full min-w-0 rounded-md border border-input bg-background px-2 py-1.5 text-sm";
-const numericTask = (t: Task) => ["source-10", "source-11"].includes(t.id);
 
-export function AcademicWeeklyPlan({ plan, onBack, onSaved }: {
+
+export function AcademicWeeklyPlan({ plan, onBack, onSaved, variant = "academic" }: {
+  variant?: "academic" | "school";
   plan: { id: string; title: string; weekly_data?: unknown };
   onBack: () => void;
   onSaved: (data: WeeklyData) => void;
 }) {
+  const numericTask = (t: Task) => (variant === "school" ? ["source-9", "source-10", "source-11"] : ["source-10", "source-11"]).includes(t.id);
+  const blankWeekV = () => blankWeek(variant);
   const initial = plan.weekly_data as WeeklyData | undefined;
   const [saved, setSaved] = useState<WeeklyData>({ version: 1, weeks: initial?.weeks ?? {} });
   const [calendar, setCalendar] = useState<SchoolCalendar>(DEFAULT_CALENDAR);
@@ -36,7 +40,7 @@ export function AcademicWeeklyPlan({ plan, onBack, onSaved }: {
   });
   const [year, setYear] = useState("1448");
   const key = `${year}:${start}`;
-  const [draft, setDraft] = useState<Week>(() => saved.weeks[key] ?? blankWeek());
+  const [draft, setDraft] = useState<Week>(() => saved.weeks[key] ?? blankWeekV());
   const [saving, setSaving] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
@@ -51,11 +55,11 @@ export function AcademicWeeklyPlan({ plan, onBack, onSaved }: {
   const weeks = buildWeeks(calendar);
   const week = weeks.find((w) => w.start === start);
   const label = week?.number ? `الأسبوع ${weekOrdinal(week.number)}` : "الأسبوع المحدد";
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved.weeks[key] ?? blankWeek());
+  const dirty = JSON.stringify(draft) !== JSON.stringify(saved.weeks[key] ?? blankWeekV());
   const switchWeek = (nextYear: string, nextStart: string) => {
     if (dirty && !confirm("توجد تعديلات غير محفوظة. الانتقال دون حفظ؟")) return;
     setYear(nextYear); setStart(nextStart);
-    setDraft(saved.weeks[`${nextYear}:${nextStart}`] ?? blankWeek());
+    setDraft(saved.weeks[`${nextYear}:${nextStart}`] ?? blankWeekV());
   };
   const save = async () => {
     setSaving(true);
@@ -71,7 +75,7 @@ export function AcademicWeeklyPlan({ plan, onBack, onSaved }: {
   const generate = async () => {
     setGenerating(true); setGenerationError(null);
     try {
-      const result = await generateWork({ data: { planId: plan.id, week: `${label} ${year} ${start}`, tasks: draft.tasks.map((t) => t.text), existing: draft.proposed.map((row) => row.map((p) => p.text)), notes: draft.notes } });
+      const result = await generateWork({ data: { planId: plan.id, role: variant, week: `${label} ${year} ${start}`, tasks: draft.tasks.map((t) => t.text), existing: draft.proposed.map((row) => row.map((p) => p.text)), notes: draft.notes } });
       if (result.error || !result.days) { setGenerationError(result.error ?? "تعذر التوليد"); return; }
       const days = result.days;
       setDraft((d) => ({ ...d, proposed: d.proposed.map((row, i) => row.map((p, j) => p.text.trim() ? p : { ...p, text: days[i]?.[j] ?? "" })) }));
@@ -106,7 +110,7 @@ export function AcademicWeeklyPlan({ plan, onBack, onSaved }: {
       <table><colgroup><col style={{ width: "9%" }} />{[0, 1, 2].map((i) => <col key={i} />)}</colgroup><thead><tr><th>الأيام</th>{[0, 1, 2].map((i) => <th key={i}>أعمال مقترحة</th>)}</tr></thead>
         <tbody>{DAYS.map((day, i) => <tr key={day}><th>{day}</th>{draft.proposed[i]?.map((p, j) => <td key={j} className="task-text">{p.text}</td>)}</tr>)}</tbody>
       </table><p>ملاحظات: {draft.notes || "................................................................................"}</p>
-      <div className="print-signatures"><span>المسؤول عن الخطة: ................................</span><span>مدير المدرسة: ................................</span></div>
+      <div className="print-signatures"><span>{variant === "school" ? "وكيل الشؤون المدرسية" : "المسؤول عن الخطة"}: ................................</span><span>مدير المدرسة: ................................</span></div>
     </section>, document.body)}
     <div className="mx-auto max-w-7xl px-4 py-6 pb-24" dir="rtl">
       <header className="mb-5 flex flex-wrap items-center gap-3"><Button variant="outline" size="icon" aria-label="رجوع" disabled={generating} onClick={() => { if (!dirty || confirm("الخروج دون حفظ التعديلات؟")) onBack(); }}><ArrowRight /></Button><h1 className="min-w-0 flex-1 text-xl font-extrabold sm:text-2xl">{plan.title}</h1><Button variant="outline" onClick={() => printPage()}><Printer />طباعة الأسبوع</Button></header>
