@@ -12,7 +12,7 @@ import { buildWeeks, DEFAULT_CALENDAR, isoDate, weekOrdinal, type SchoolCalendar
 import { generateAcademicWeeklyWork } from "@/lib/academic-weekly.functions";
 
 type Mark = "done" | "not" | null;
-type Task = { id: string; text: string; marks: Mark[]; counts?: string[] };
+type Task = { id: string; text: string; marks: Mark[]; counts?: string[]; countsWithoutExcuse?: string[] };
 type Proposed = { text: string; status: Mark };
 type Week = { tasks: Task[]; proposed: Proposed[][]; notes: string };
 export type WeeklyData = { version: number; weeks: Record<string, Week> };
@@ -31,6 +31,7 @@ export function AcademicWeeklyPlan({ plan, onBack, onSaved, variant = "academic"
   onSaved: (data: WeeklyData) => void;
 }) {
   const numericTask = (t: Task) => (variant === "school" ? ["source-9", "source-10", "source-11"] : ["source-10", "source-11"]).includes(t.id);
+  const splitCountTask = (t: Task) => variant === "school" && t.id === "source-9";
   const blankWeekV = () => blankWeek(variant);
   const initial = plan.weekly_data as WeeklyData | undefined;
   const [saved, setSaved] = useState<WeeklyData>({ version: 1, weeks: initial?.weeks ?? {} });
@@ -86,6 +87,14 @@ export function AcademicWeeklyPlan({ plan, onBack, onSaved, variant = "academic"
   const statusButtons = (value: Mark, change: (mark: Mark) => void, name: string) => <div className="flex justify-center gap-1">
     {(["done", "not"] as const).map((s) => <Button key={s} size="sm" variant="outline" aria-label={`${s === "done" ? "نفذ" : "لم ينفذ"} — ${name}`} aria-pressed={value === s} onClick={() => change(s)} className={`h-8 px-2 text-xs ${value === s ? s === "done" ? "border-success bg-success/15 text-success" : "border-destructive bg-destructive/15 text-destructive" : "text-muted-foreground"}`}>{s === "done" ? "نفذ" : "لم ينفذ"}</Button>)}
   </div>;
+  const countInput = (t: Task, day: string, n: number, field: "counts" | "countsWithoutExcuse", reason?: string) => <label className="block min-w-0">
+    {reason && <span className="mb-1 block text-center text-xs text-muted-foreground">{reason}</span>}
+    <input type="number" min={0} step={1} inputMode="numeric" aria-label={`${t.text} — ${day}${reason ? ` — ${reason}` : ""}`} value={t[field]?.[n] ?? ""} className={`${inputClass} text-center`} onChange={(e) => {
+      const value = e.target.value;
+      if (value !== "" && (!Number.isInteger(Number(value)) || Number(value) < 0)) return;
+      setDraft((d) => ({ ...d, tasks: d.tasks.map((x) => x.id === t.id ? { ...x, [field]: DAYS.map((_, k) => k === n ? value : x[field]?.[k] ?? "") } : x) }));
+    }} />
+  </label>;
   return <>
     <style>{`@media print {
       @page {size:A4 landscape;margin:10mm}
