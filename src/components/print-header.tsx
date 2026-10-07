@@ -7,14 +7,20 @@ import moeLogo from "@/assets/moe-official-logo.png";
  */
 type Fields = { dept: string; school: string };
 const KEY = "sultan-print-header-v1";
-const EMPTY: Fields = { dept: "", school: "" };
+const EMPTY: Fields = { dept: "بالمنطقة الشرقية", school: "مدرسة طارق بن زياد" };
 
 export function PrintHeader({ title, sub }: { title?: string | undefined; sub?: string | undefined }) {
   const [f, setF] = useState<Fields>(EMPTY);
   useEffect(() => {
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw) setF({ ...EMPTY, ...JSON.parse(raw) });
+      if (raw) {
+        const saved = JSON.parse(raw) as Partial<Fields>;
+        setF({
+          dept: saved.dept?.trim() || EMPTY.dept,
+          school: saved.school?.trim() || EMPTY.school,
+        });
+      }
     } catch {
       /* ignore */
     }
