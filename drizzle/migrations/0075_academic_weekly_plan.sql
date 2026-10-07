@@ -1,0 +1,2 @@
+ALTER TABLE public.school_plans ADD COLUMN weekly_data jsonb NOT NULL DEFAULT '{"version":1,"weeks":{}}'::jsonb;
+COMMENT ON COLUMN public.school_plans.weekly_data IS 'Academic deputy weekly plans keyed by academic year and Sunday date; daily execution marks, proposed work and notes.';
