@@ -7,7 +7,7 @@ import { ArrowRight, BookOpen, Building2, CalendarDays, Check, CheckCircle2, Fil
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
-import { generateMeetingContent } from "@/lib/meetings-ai.functions";
+import { generateCommitteeTasks, generateMeetingContent } from "@/lib/meetings-ai.functions";
 import { IconCommittees } from "@/components/sultan-icons";
 import { JobDescriptions } from "@/components/job-descriptions";
 
@@ -558,6 +558,19 @@ function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, 
   const [genBusy, setGenBusy] = useState(false);
   const [idea, setIdea] = useState("");
   const [editId, setEditId] = useState<string | null>(null);
+  const genTasksFn = useServerFn(generateCommitteeTasks);
+  const [taskIdea, setTaskIdea] = useState("");
+  const [taskGenBusy, setTaskGenBusy] = useState(false);
+  async function generateTasks() {
+    if (!taskIdea.trim()) { toast.error("اكتب فكرة المهام أولًا ثم اضغط توليد"); return; }
+    setTaskGenBusy(true);
+    try {
+      const r = await genTasksFn({ data: { committee: c.name, brief: c.brief, idea: taskIdea.trim(), existing: tasks.map((t) => t.title).slice(0, 80) } });
+      setTaskTitle((old) => [old.trim(), ...r.tasks].filter(Boolean).join("\n"));
+      toast.success("تم توليد المهام، راجعها وعدّلها ثم اضغط إضافة");
+    } catch (e) { toast.error((e as Error).message); }
+    setTaskGenBusy(false);
+  }
   async function generateMeet() {
     if (!meet) return;
     if (!idea.trim()) { toast.error("اكتب فكرة الاجتماع أولًا ثم اضغط توليد"); return; }
@@ -712,6 +725,10 @@ function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, 
             <>
               <div className="space-y-2 rounded-xl border-2 border-dashed border-gold/60 bg-gold/5 p-3">
                 <p className="text-xs font-medium text-foreground">إضافة مهام اللجنة — الصق القائمة كاملة وتتحول إلى بنود مرقمة (كل سطر مهمة)</p>
+                <div className="space-y-2 rounded-lg border border-gold/40 bg-card p-2">
+                  <textarea rows={2} value={taskIdea} onChange={(e) => setTaskIdea(e.target.value)} placeholder="اكتب فكرة مهام اللجنة ثم اضغط توليد، مثال: متابعة الانضباط المدرسي وتعزيز الحضور" className={`${areaCls} w-full`} />
+                  <button type="button" onClick={generateTasks} disabled={taskGenBusy} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-gold text-sm font-bold text-primary-foreground disabled:opacity-60"><Sparkles className="h-4 w-4" />{taskGenBusy ? "جارٍ التوليد…" : "توليد المهام بالذكاء الاصطناعي"}</button>
+                </div>
                 <textarea rows={6} value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} placeholder={"الصق المهام هنا، كل مهمة في سطر مستقل\n1- المهمة الأولى\n2- المهمة الثانية"} className={`${areaCls} w-full`} />
                 {parseTasks(taskTitle).length > 0 && (
                   <ol className="max-h-40 list-decimal space-y-1 overflow-auto rounded-lg border border-border bg-card p-3 pe-6 ps-8 text-xs">
