@@ -31,7 +31,7 @@ const CATS = [
   { key: "teacher", label: "شواهد أداء المعلم" },
 ] as const;
 type Cat = (typeof CATS)[number]["key"];
-const MAX = 7;
+const MAX = 10;
 const CV_FIELDS = [
   ["national_id", "السجل المدني"], ["qualification", "نوع المؤهل"], ["specialization", "التخصص"], ["subjects", "مادة التدريس"],
   ["hire_date", "تاريخ التعيين"], ["service", "مدة الخدمة"], ["rank", "الرتبة المهنية"], ["vision", "الرؤية المهنية"], ["experience", "الخبرات العملية"], ["courses", "الدورات التدريبية"],

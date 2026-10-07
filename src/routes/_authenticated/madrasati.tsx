@@ -187,17 +187,17 @@ function MadrasatiPage() {
         body{font-size:9px;color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
         .md-page{min-height:0!important}
         .md-page > :not(.md-print){display:none!important}
-        .md-print{display:block!important;width:100%!important;max-width:100%!important;background:#fff!important;color:#000!important;padding:0!important;box-sizing:border-box!important;direction:rtl}
+        .md-print{display:block!important;width:94%!important;max-width:264mm!important;margin:0 auto!important;background:#fff!important;color:#000!important;padding:0!important;box-sizing:border-box!important;direction:rtl}
         .md-print .ph-wrap{break-inside:avoid;break-after:avoid}
         .md-print .ph-row{padding:0 0 2mm!important}
         .md-print .ph-logo{height:22mm!important}
         .md-print .ph-side{font-size:9pt!important;line-height:1.5!important}
         .md-print .ph-title{font-size:13pt!important;margin:1mm 0!important}
         .md-print .ph-hint{display:none!important}
-        .md-print table{width:100%!important;max-width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:9pt!important}
+        .md-print table{width:100%!important;max-width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:8pt!important}
         .md-print thead{display:table-header-group!important}
         .md-print tr{break-inside:avoid;page-break-inside:avoid}
-        .md-print th,.md-print td{border:1px solid #999!important;padding:1.5mm 1mm!important;overflow-wrap:anywhere!important;vertical-align:middle!important;text-align:center!important;line-height:1.4!important}
+        .md-print th,.md-print td{border:1px solid #999!important;padding:1mm 0.7mm!important;overflow-wrap:anywhere!important;vertical-align:middle!important;text-align:center!important;line-height:1.3!important}
       }`}</style>
 
       <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
@@ -311,6 +311,7 @@ function MadrasatiPage() {
             <table className="w-full min-w-[760px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/60 text-[11px]">
+                  <th className="w-10 px-2 py-2.5 text-center font-bold" scope="col" aria-label="الرقم التسلسلي">م</th>
                   <th className="sticky start-0 z-10 bg-muted/95 px-3 py-2.5 text-start font-bold">
                     <div>المعلم</div>
                     <button onClick={() => void markAllDone()} className="mt-1 inline-flex items-center gap-1 rounded-md border border-status/50 bg-status/10 px-2 py-0.5 text-[10px] font-bold text-status hover:bg-status/20"><Check className="h-3 w-3" /> تحديد الكل منجز</button>
@@ -326,10 +327,11 @@ function MadrasatiPage() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((t) => {
+                {filtered.map((t, index) => {
                   const pct = teacherPct(t.id);
                   return (
                     <tr key={t.id} className="border-b border-border/60 transition-colors last:border-0 hover:bg-muted/40">
+                      <td className="px-2 py-2 text-center text-xs text-muted-foreground">{ar(index + 1)}</td>
                       <td className="sticky start-0 z-10 bg-card px-3 py-2">
                         <div className="font-bold">{t.full_name}</div>
                         <div className="text-[11px] text-muted-foreground">{t.specialization}</div>
@@ -402,16 +404,18 @@ function MadrasatiPage() {
         <table>
           <thead>
             <tr>
+              <th style={{ width: "4%" }}>م</th>
               <th style={{ width: "18%" }}>المعلم</th>
               <th style={{ width: "9%" }}>التخصص</th>
               {CATS.map((c) => <th key={c.key} style={{ width: "10%" }}>{c.label}</th>)}
               <th style={{ width: "7%" }}>الإنجاز</th>
-              <th style={{ width: "16%" }}>ملاحظات</th>
+              <th style={{ width: "12%" }}>ملاحظات</th>
             </tr>
           </thead>
           <tbody>
-            {filtered.map((t) => (
+            {filtered.map((t, index) => (
               <tr key={t.id}>
+                <td>{ar(index + 1)}</td>
                 <td>{t.full_name}</td>
                 <td>{t.specialization}</td>
                 {CATS.map((c) => <td key={c.key}>{STATUS_LABEL[get(t.id, c.key)]}</td>)}
@@ -419,7 +423,7 @@ function MadrasatiPage() {
                 <td style={{ textAlign: "start" }}>{getNote(t.id) || "—"}</td>
               </tr>
             ))}
-            {!filtered.length && <tr><td colSpan={9}>لا توجد بيانات</td></tr>}
+            {!filtered.length && <tr><td colSpan={10}>لا توجد بيانات</td></tr>}
           </tbody>
         </table>
       </section>
