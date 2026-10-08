@@ -72,6 +72,7 @@ function SchedulePage() {
         .schedule-print-head img{height:72px!important;width:auto!important;max-width:150px!important}
         .schedule-print-head h2{margin:1mm 0 0!important;font-size:13px!important;line-height:16px!important}
         .schedule-print-head p{margin:0!important;font-size:8px!important;line-height:11px!important}
+        .schedule-print-head .ph-sub{font-size:10.5px!important;font-weight:800!important;line-height:14px!important;color:#1f4e6b!important}
         .schedule-print-grid{width:100%!important;max-width:100%!important;overflow:visible!important;border:0!important;border-radius:0!important;background:#fff!important;box-shadow:none!important}
         .schedule-print-grid table{width:100%!important;max-width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important;border-spacing:0!important;padding:0!important;font-size:8px!important}
         .schedule-print-grid th,.schedule-print-grid td{border:1px solid #999!important;padding:1.5mm 1mm!important;overflow:hidden!important;overflow-wrap:anywhere!important;word-break:normal!important;vertical-align:middle!important}
