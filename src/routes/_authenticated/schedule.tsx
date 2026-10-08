@@ -35,6 +35,8 @@ const coll = new Intl.Collator("ar-SA", { sensitivity: "base" });
 const today = () => new Date().toLocaleDateString("en-CA");
 const inputCls = "h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
 const hijri = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" });
+const miladi = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ar-SA-u-ca-gregory", { day: "numeric", month: "long", year: "numeric" });
+const dayLine = (d: string) => `${schoolDay(d) !== null ? DAYS[schoolDay(d) as number] : "عطلة نهاية الأسبوع"} · ${hijri(d)} · ${miladi(d)}`;
 
 function SchedulePage() {
   const { isAdmin, isTeacher, isStaff } = Route.useRouteContext();
@@ -70,6 +72,7 @@ function SchedulePage() {
         .schedule-print-head img{height:72px!important;width:auto!important;max-width:150px!important}
         .schedule-print-head h2{margin:1mm 0 0!important;font-size:13px!important;line-height:16px!important}
         .schedule-print-head p{margin:0!important;font-size:8px!important;line-height:11px!important}
+        .schedule-print-head .ph-sub{font-size:10.5px!important;font-weight:800!important;line-height:14px!important;color:#1f4e6b!important}
         .schedule-print-grid{width:100%!important;max-width:100%!important;overflow:visible!important;border:0!important;border-radius:0!important;background:#fff!important;box-shadow:none!important}
         .schedule-print-grid table{width:100%!important;max-width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important;border-spacing:0!important;padding:0!important;font-size:8px!important}
         .schedule-print-grid th,.schedule-print-grid td{border:1px solid #999!important;padding:1.5mm 1mm!important;overflow:hidden!important;overflow-wrap:anywhere!important;word-break:normal!important;vertical-align:middle!important}
@@ -962,7 +965,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
             .substitution-print-table .sub-period-badge{width:${bd}mm!important;height:${bd}mm!important;font-size:${fs}px!important;border-width:1px!important}
             .substitution-print-table .sub-staff-tag{display:none!important}
           }`}</style>); })()}
-        <PrintHead title="جدول الانتظار اليومي" />
+        <PrintHead title="جدول الانتظار اليومي" sub={dayLine(date)} />
         <div className="no-print mb-4 grid gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[200px_1fr]">
           <label><span className="mb-1 block text-xs font-bold text-primary">التاريخ</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} /><span className="mt-1 block text-xs text-muted-foreground">{day !== null ? DAYS[day] : "عطلة نهاية الأسبوع"} · {hijri(date)}</span></label>
           <div>
