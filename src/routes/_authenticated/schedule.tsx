@@ -964,7 +964,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
             .substitution-print-table .sub-period-badge{width:${bd}mm!important;height:${bd}mm!important;font-size:${fs}px!important;border-width:1px!important}
             .substitution-print-table .sub-staff-tag{display:none!important}
           }`}</style>); })()}
-        <PrintHead title="جدول الانتظار اليومي" />
+        <PrintHead title="جدول الانتظار اليومي" sub={dayLine(date)} />
         <div className="no-print mb-4 grid gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[200px_1fr]">
           <label><span className="mb-1 block text-xs font-bold text-primary">التاريخ</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} /><span className="mt-1 block text-xs text-muted-foreground">{day !== null ? DAYS[day] : "عطلة نهاية الأسبوع"} · {hijri(date)}</span></label>
           <div>
