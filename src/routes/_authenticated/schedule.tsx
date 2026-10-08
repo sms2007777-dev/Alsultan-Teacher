@@ -35,6 +35,8 @@ const coll = new Intl.Collator("ar-SA", { sensitivity: "base" });
 const today = () => new Date().toLocaleDateString("en-CA");
 const inputCls = "h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
 const hijri = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" });
+const miladi = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ar-SA-u-ca-gregory", { day: "numeric", month: "long", year: "numeric" });
+const dayLine = (d: string) => `${schoolDay(d) !== null ? DAYS[schoolDay(d) as number] : "عطلة نهاية الأسبوع"} · ${hijri(d)} · ${miladi(d)}`;
 
 function SchedulePage() {
   const { isAdmin, isTeacher, isStaff } = Route.useRouteContext();
