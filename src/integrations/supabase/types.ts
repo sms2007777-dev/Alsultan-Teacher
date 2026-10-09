@@ -1191,6 +1191,71 @@ export type Database = {
         }
         Relationships: []
       }
+      period_followups: {
+        Row: {
+          action: string
+          action_note: string
+          created_at: string
+          created_by: string | null
+          day_name: string
+          followup_date: string
+          grade: string
+          id: string
+          lesson_type: string
+          minutes: number
+          notes: string
+          section: string
+          signature: string
+          teacher_id: string
+          updated_at: string
+          violation: string
+        }
+        Insert: {
+          action?: string
+          action_note?: string
+          created_at?: string
+          created_by?: string | null
+          day_name?: string
+          followup_date: string
+          grade?: string
+          id?: string
+          lesson_type?: string
+          minutes?: number
+          notes?: string
+          section?: string
+          signature?: string
+          teacher_id: string
+          updated_at?: string
+          violation?: string
+        }
+        Update: {
+          action?: string
+          action_note?: string
+          created_at?: string
+          created_by?: string | null
+          day_name?: string
+          followup_date?: string
+          grade?: string
+          id?: string
+          lesson_type?: string
+          minutes?: number
+          notes?: string
+          section?: string
+          signature?: string
+          teacher_id?: string
+          updated_at?: string
+          violation?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "period_followups_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       permission_requests: {
         Row: {
           admin_note: string
