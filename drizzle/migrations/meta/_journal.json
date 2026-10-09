@@ -561,6 +561,13 @@
       "when": 1791553254938,
       "tag": "0079_curriculum_tracking",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1791574710929,
+      "tag": "0080_official_minutes_number",
+      "breakpoints": true
     }
   ]
 }

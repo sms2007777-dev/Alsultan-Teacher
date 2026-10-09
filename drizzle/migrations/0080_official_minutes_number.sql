@@ -1,0 +1,10 @@
+ALTER TABLE public.accountability_records ADD COLUMN minutes_no bigint;
+CREATE SEQUENCE public.accountability_minutes_number_seq;
+GRANT USAGE ON SEQUENCE public.accountability_minutes_number_seq TO service_role;
+WITH numbered AS (SELECT id, row_number() OVER (ORDER BY created_at, id) AS n FROM public.accountability_records WHERE kind = 'minutes') UPDATE public.accountability_records r SET minutes_no = numbered.n FROM numbered WHERE r.id = numbered.id;
+SELECT setval('public.accountability_minutes_number_seq', COALESCE((SELECT max(minutes_no) FROM public.accountability_records), 0) + 1, false);
+CREATE UNIQUE INDEX accountability_minutes_number_unique ON public.accountability_records(minutes_no) WHERE minutes_no IS NOT NULL;
+CREATE FUNCTION public.assign_accountability_minutes_number() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$ BEGIN IF TG_OP = 'UPDATE' THEN NEW.minutes_no := OLD.minutes_no; IF OLD.kind = 'minutes' AND NEW.kind <> OLD.kind THEN RAISE EXCEPTION 'A numbered minutes record cannot change kind'; END IF; END IF; IF NEW.kind = 'minutes' AND (TG_OP = 'INSERT' OR NEW.minutes_no IS NULL) THEN NEW.minutes_no := nextval('public.accountability_minutes_number_seq'); ELSIF NEW.kind <> 'minutes' THEN NEW.minutes_no := NULL; END IF; RETURN NEW; END; $$;
+REVOKE ALL ON FUNCTION public.assign_accountability_minutes_number() FROM PUBLIC;
+CREATE TRIGGER accountability_minutes_number BEFORE INSERT OR UPDATE ON public.accountability_records FOR EACH ROW EXECUTE FUNCTION public.assign_accountability_minutes_number();
+COMMENT ON COLUMN public.accountability_records.minutes_no IS 'Official minutes sequence number assigned on save; immutable and never reused.';

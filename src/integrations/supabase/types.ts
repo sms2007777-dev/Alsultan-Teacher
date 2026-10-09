@@ -25,6 +25,7 @@ export type Database = {
           kind: string
           late_duration: string
           late_type: string
+          minutes_no: number | null
           national_id: string
           person_id: string | null
           person_name: string
@@ -43,6 +44,7 @@ export type Database = {
           kind: string
           late_duration?: string
           late_type?: string
+          minutes_no?: number | null
           national_id?: string
           person_id?: string | null
           person_name?: string
@@ -61,6 +63,7 @@ export type Database = {
           kind?: string
           late_duration?: string
           late_type?: string
+          minutes_no?: number | null
           national_id?: string
           person_id?: string | null
           person_name?: string
