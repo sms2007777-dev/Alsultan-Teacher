@@ -271,12 +271,13 @@ function CurriculumPage() {
         ) : tab === "board" ? (
           <Board plans={plans} stats={stats} tName={tName} justs={justs} lessons={lessons} onOpen={setOpenPlan} onPrint={() => { setPrintMode("board"); setTimeout(printPage, 80); }} />
         ) : (
-          <PlansList plans={plans} stats={stats} tName={tName} isAdmin={isAdmin} onOpen={setOpenPlan} onNew={() => setEditPlan("new")} onEdit={setEditPlan} onChanged={load} />
+          <PlansList plans={plans} stats={stats} tName={tName} isAdmin={isAdmin} onOpen={setOpenPlan} onNew={() => { setPreset(null); setEditPlan("new"); }} onEdit={setEditPlan} onChanged={load} />
         )}
       </main>
 
-      {editPlan && <PlanEditor initial={editPlan === "new" ? null : editPlan} lessons={editPlan === "new" ? [] : byPlan.get(editPlan.id) ?? []} execMap={execMap} teachers={teachers} assigns={assigns} slots={slots}
-        onClose={() => setEditPlan(null)} onSaved={async (id) => { setEditPlan(null); await load(); setOpenPlan(id); }} />}
+      {editPlan && <PlanEditor initial={editPlan === "new" ? null : editPlan} lessons={editPlan === "new" ? [] : byPlan.get(editPlan.id) ?? []} execMap={execMap} teachers={teachers} assigns={assigns} slots={slots} preset={editPlan === "new" ? preset : null} key={editPlan === "new" ? `new-${preset?.teacher ?? ""}-${plans.length}` : editPlan.id}
+        onClose={() => { setEditPlan(null); setPreset(null); }}
+        onSaved={async (id, again) => { setEditPlan(null); await load(); if (again) { setPreset(again); setEditPlan("new"); } else { setPreset(null); setOpenPlan(id); } }} />}
 
       <div className="cur-print hidden print:block" dir="rtl">
         {printMode === "board" && <BoardPrint plans={plans} stats={stats} tName={tName} />}
