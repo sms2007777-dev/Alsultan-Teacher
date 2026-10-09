@@ -33,11 +33,10 @@
 - Deputy weekly plans use a dedicated editor with weekly_data keyed by academic year and week start on the existing school_plans row, so academic, school, and student-affairs marks and extra work remain independent without widening access policies.
 - Weekly academic plan numeric tasks retain stable source IDs and separate daily counts; proposed work generation uses an authenticated plan-scoped server function and fills only empty suggestions, preserving manual entries.
 - School deputy weekly lateness/absence counts use separate daily arrays for excused and unexcused values on the same task; retain the existing counts array as excused values so previously saved numbers are preserved.
-- Daily substitution exclusions are stored separately from the teacher schedule, so removing a waiting need never deletes the teacher's original timetable period.
-- Staff-only accounts read the complete daily school schedule and substitution roster through a dedicated security-definer projection; this exposes operational rows without granting broad teacher-directory access.
+- Substitution exclusions are stored apart from the schedule, so removing a need never deletes a timetable period.
+- Staff-only accounts read the daily schedule/substitutions via a security-definer projection, avoiding broad teacher-directory access.
 - Admin follow-up self-view: non-admins see only roles whose assigned person_name matches their own name (my_followup_codes()), read-only, so the supervisor stays the only one who marks.
 - Load the admin annual PD overview through one role-verified server projection, so teachers and active staff appear without widening directory RLS.
-- Madrasati weekly printing uses a dedicated sibling document and hides every other page child in print media; print the visible filtered rows to prevent app chrome and summaries from leaking into the report.
-
+- Madrasati weekly print uses a dedicated sibling document of visible filtered rows, so app chrome never leaks into print.
 - Role surveys use admin-only job/follow-up tasks and question task links in generation/analysis/plans to avoid generic needs.
-- Curriculum tracking stores plans/lessons/executions/justifications in dedicated curriculum_* tables; only admins write executions (history kept by trigger) and teachers read approved own plans via my_curriculum_*_ids(), so execution status can never be self-reported.
+- Curriculum tracking uses curriculum_* tables; only admins write executions (trigger keeps history), teachers read own approved plans via my_curriculum_*_ids(), so status is never self-reported.
