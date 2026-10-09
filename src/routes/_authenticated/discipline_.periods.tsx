@@ -67,10 +67,10 @@ function PeriodsPage() {
   const name = (id: string) => teachers.find((t) => t.id === id)?.full_name ?? "—";
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((p) => ({ ...p, [k]: v }));
 
-  async function save() {
-    if (!f.teacher_id || !f.followup_date || !f.grade || !f.section) return toast.error("اختر المعلم والتاريخ والصف والفصل");
-    if (f.minutes <= 0) return toast.error("أدخل مدة التأخر بالدقائق");
-    if (f.action === "manual" && !f.action_note.trim()) return toast.error("اكتب الإجراء المتخذ");
+  async function save(): Promise<void> {
+    if (!f.teacher_id || !f.followup_date || !f.grade || !f.section) { toast.error("اختر المعلم والتاريخ والصف والفصل"); return; }
+    if (f.minutes <= 0) { toast.error("أدخل مدة التأخر بالدقائق"); return; }
+    if (f.action === "manual" && !f.action_note.trim()) { toast.error("اكتب الإجراء المتخذ"); return; }
     if (!confirm(editId ? "تأكيد حفظ التعديلات؟" : "تأكيد حفظ الاستمارة؟")) return;
     setBusy(true);
     const { data: u } = await supabase.auth.getUser();
@@ -79,14 +79,14 @@ function PeriodsPage() {
       ? await supabase.from("period_followups").update(payload).eq("id", editId)
       : await supabase.from("period_followups").insert({ ...payload, created_by: u.user?.id ?? null });
     setBusy(false);
-    if (res.error) return toast.error(res.error.code === "23505" ? "يوجد سجل مطابق لنفس المعلم والتاريخ والفصل ونوع المخالفة والحصة" : "تعذّر الحفظ");
+    if (res.error) { toast.error(res.error.code === "23505" ? "يوجد سجل مطابق لنفس المعلم والتاريخ والفصل ونوع المخالفة والحصة" : "تعذّر الحفظ"); return; }
     toast.success(editId ? "تم حفظ التعديلات" : "تم حفظ الاستمارة");
     setF(blank()); setEditId(null); void load();
   }
-  async function remove(id: string) {
+  async function remove(id: string): Promise<void> {
     if (!confirm("حذف هذا السجل نهائيًا؟")) return;
     const { error } = await supabase.from("period_followups").delete().eq("id", id);
-    if (error) return toast.error("تعذّر الحذف");
+    if (error) { toast.error("تعذّر الحذف"); return; }
     toast.success("تم الحذف"); void load();
   }
   function edit(r: Rec) { const { id, ...rest } = r; setF(rest); setEditId(id); window.scrollTo({ top: 0, behavior: "smooth" }); }
