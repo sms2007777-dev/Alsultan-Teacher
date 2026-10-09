@@ -576,6 +576,198 @@ export type Database = {
         }
         Relationships: []
       }
+      curriculum_executions: {
+        Row: {
+          created_at: string
+          exec_date: string
+          history: Json
+          id: string
+          lesson_id: string
+          note: string
+          recorded_by: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          exec_date?: string
+          history?: Json
+          id?: string
+          lesson_id: string
+          note?: string
+          recorded_by?: string | null
+          status: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          exec_date?: string
+          history?: Json
+          id?: string
+          lesson_id?: string
+          note?: string
+          recorded_by?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "curriculum_executions_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: true
+            referencedRelation: "curriculum_lessons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      curriculum_justifications: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string | null
+          id: string
+          kind: string
+          lesson_id: string
+          teacher_id: string
+          updated_at: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind: string
+          lesson_id: string
+          teacher_id: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          lesson_id?: string
+          teacher_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "curriculum_justifications_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "curriculum_lessons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "curriculum_justifications_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      curriculum_lessons: {
+        Row: {
+          created_at: string
+          id: string
+          lesson_date: string | null
+          pages: string
+          periods: number
+          plan_id: string
+          seq: number
+          title: string
+          unit: string
+          week_no: number | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          lesson_date?: string | null
+          pages?: string
+          periods?: number
+          plan_id: string
+          seq?: number
+          title: string
+          unit?: string
+          week_no?: number | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          lesson_date?: string | null
+          pages?: string
+          periods?: number
+          plan_id?: string
+          seq?: number
+          title?: string
+          unit?: string
+          week_no?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "curriculum_lessons_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "curriculum_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      curriculum_plans: {
+        Row: {
+          academic_year: string
+          created_at: string
+          created_by: string | null
+          file_name: string
+          grade: string
+          id: string
+          is_approved: boolean
+          section: string
+          semester: number
+          subject: string
+          teacher_id: string
+          updated_at: string
+        }
+        Insert: {
+          academic_year?: string
+          created_at?: string
+          created_by?: string | null
+          file_name?: string
+          grade: string
+          id?: string
+          is_approved?: boolean
+          section: string
+          semester?: number
+          subject: string
+          teacher_id: string
+          updated_at?: string
+        }
+        Update: {
+          academic_year?: string
+          created_at?: string
+          created_by?: string | null
+          file_name?: string
+          grade?: string
+          id?: string
+          is_approved?: boolean
+          section?: string
+          semester?: number
+          subject?: string
+          teacher_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "curriculum_plans_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       custom_committees: {
         Row: {
           brief: string
@@ -2369,6 +2561,8 @@ export type Database = {
         Returns: boolean
       }
       my_committee_codes: { Args: never; Returns: string[] }
+      my_curriculum_lesson_ids: { Args: never; Returns: string[] }
+      my_curriculum_plan_ids: { Args: never; Returns: string[] }
       my_followup_codes: { Args: never; Returns: string[] }
       my_growth_overview: { Args: never; Returns: Json }
       my_person_names: { Args: never; Returns: string[] }
