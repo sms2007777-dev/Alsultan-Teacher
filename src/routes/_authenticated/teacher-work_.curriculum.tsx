@@ -185,6 +185,7 @@ function CurriculumPage() {
   const [tab, setTab] = useState<"today" | "board" | "plans">(isAdmin ? "board" : "today");
   const [openPlan, setOpenPlan] = useState<string | null>(null);
   const [editPlan, setEditPlan] = useState<Plan | "new" | null>(null);
+  const [preset, setPreset] = useState<{ teacher: string; year: string; sem: number } | null>(null);
   const [printMode, setPrintMode] = useState<null | "board" | "plan">(null);
 
   const load = useCallback(async () => {
@@ -498,18 +499,19 @@ function PlansList({ plans, stats, tName, isAdmin, onOpen, onNew, onEdit, onChan
 
 /* ---------- محرر التوزيع ---------- */
 type Row = DraftLesson & { id?: string; _k: string };
-function PlanEditor({ initial, lessons, execMap, teachers, assigns, slots, onClose, onSaved }: {
-  initial: Plan | null; lessons: Lesson[]; execMap: Map<string, Exec>; teachers: { id: string; full_name: string }[]; assigns: { teacher_id: string; subject: string; grade: string; section: string }[]; slots: Slot[];
-  onClose: () => void; onSaved: (id: string) => Promise<void>;
+function PlanEditor({ initial, lessons, execMap, teachers, assigns, slots, preset, onClose, onSaved }: {
+  initial: Plan | null; lessons: Lesson[]; execMap: Map<string, Exec>; teachers: { id: string; full_name: string }[]; assigns: { teacher_id: string; subject: string; grade: string; section: string }[]; slots: Slot[]; preset?: { teacher: string; year: string; sem: number } | null;
+  onClose: () => void; onSaved: (id: string, again?: { teacher: string; year: string; sem: number }) => Promise<void>;
 }) {
   const ai = useServerFn(extractCurriculum);
-  const [year, setYear] = useState(initial?.academic_year ?? "1448");
-  const [sem, setSem] = useState(initial?.semester ?? 1);
-  const [teacher, setTeacher] = useState(initial?.teacher_id ?? "");
+  const [year, setYear] = useState(initial?.academic_year ?? preset?.year ?? "1448");
+  const [sem, setSem] = useState(initial?.semester ?? preset?.sem ?? 1);
+  const [teacher, setTeacher] = useState(initial?.teacher_id ?? preset?.teacher ?? "");
   const [combo, setCombo] = useState(initial ? `${initial.subject}§${initial.grade}§${initial.section}` : "");
   const [fileName, setFileName] = useState(initial?.file_name ?? "");
   const [rows, setRows] = useState<Row[]>(() => lessons.map((l) => ({ ...l, _k: l.id })));
   const [busy, setBusy] = useState("");
+  const [extra, setExtra] = useState<string[]>([]);
   const options = useMemo(() => {
     const m = new Map<string, { subject: string; grade: string; section: string }>();
     for (const a of [...assigns, ...slots]) if (a.teacher_id === teacher) { const k = key(a.subject, a.grade, a.section); if (!m.has(k)) m.set(k, { subject: a.subject, grade: a.grade, section: a.section }); }
@@ -517,6 +519,7 @@ function PlanEditor({ initial, lessons, execMap, teachers, assigns, slots, onClo
   }, [assigns, slots, teacher]);
   const upd = (k: string, patch: Partial<Row>) => setRows((r) => r.map((x) => (x._k === k ? { ...x, ...patch } : x)));
   const [subject = "", grade = "", section = ""] = combo.split("§");
+  const sameSubject = options.filter((o) => o.subject === subject && `${o.subject}§${o.grade}§${o.section}` !== combo);
 
   const onFile = async (f?: File) => {
     if (!f) return;
@@ -531,7 +534,7 @@ function PlanEditor({ initial, lessons, execMap, teachers, assigns, slots, onClo
     setBusy("");
   };
 
-  const save = async (approve: boolean) => {
+  const save = async (approve: boolean, again = false) => {
     if (!teacher || !combo) return void toast.error("اختر المعلم والمادة والفصل");
     const clean = rows.filter((r) => r.title.trim());
     if (!clean.length) return void toast.error("أضف درسًا واحدًا على الأقل");
@@ -552,13 +555,24 @@ function PlanEditor({ initial, lessons, execMap, teachers, assigns, slots, onClo
     const keep = new Set(clean.filter((r) => r.id).map((r) => r.id!));
     const removed = lessons.filter((l) => !keep.has(l.id)).map((l) => l.id);
     if (removed.length) await supabase.from("curriculum_lessons").delete().in("id", removed);
-    const toRow = (r: Row, i: number) => ({ plan_id: id!, seq: i + 1, week_no: r.week_no, lesson_date: r.lesson_date || null, unit: r.unit.trim(), title: r.title.trim(), pages: r.pages.trim(), periods: Math.max(0, r.periods || 0) });
+    const toRow = (r: Row, i: number, pid: string = id!) => ({ plan_id: pid, seq: i + 1, week_no: r.week_no, lesson_date: r.lesson_date || null, unit: r.unit.trim(), title: r.title.trim(), pages: r.pages.trim(), periods: Math.max(0, r.periods || 0) });
     for (const [i, r] of clean.entries()) if (r.id) await supabase.from("curriculum_lessons").update(toRow(r, i)).eq("id", r.id);
     const fresh = clean.map((r, i) => (r.id ? null : toRow(r, i))).filter(Boolean) as ReturnType<typeof toRow>[];
     if (fresh.length) { const { error } = await supabase.from("curriculum_lessons").insert(fresh); if (error) { setBusy(""); return void toast.error("تعذّر حفظ الدروس"); } }
+    let added = 0, skipped = 0;
+    if (!initial) {
+      const { data: u } = await supabase.auth.getUser();
+      for (const c of extra) {
+        const [s2 = "", g2 = "", sec2 = ""] = c.split("§");
+        const { data, error } = await supabase.from("curriculum_plans").insert({ ...payload, subject: s2, grade: g2, section: sec2, created_by: u.user?.id ?? null }).select("id").single();
+        if (error || !data) { skipped++; continue; }
+        const { error: le } = await supabase.from("curriculum_lessons").insert(clean.map((r, i) => toRow(r, i, data.id)));
+        if (le) { await supabase.from("curriculum_plans").delete().eq("id", data.id); skipped++; } else added++;
+      }
+    }
     setBusy("");
-    toast.success(approve ? "تم حفظ التوزيع واعتماده" : "تم حفظ المسودة");
-    await onSaved(id!);
+    toast.success((approve ? "تم حفظ التوزيع واعتماده" : "تم حفظ المسودة") + (added ? ` وتطبيقه على ${ar(added)} فصل إضافي` : "") + (skipped ? ` — تعذّر ${ar(skipped)} فصل (له توزيع سابق)` : ""));
+    await onSaved(id!, again ? { teacher, year, sem } : undefined);
   };
 
   return (
@@ -568,9 +582,20 @@ function PlanEditor({ initial, lessons, execMap, teachers, assigns, slots, onClo
         <div className="grid gap-3 sm:grid-cols-4">
           <label className="text-xs font-bold text-muted-foreground">العام الدراسي<select className={inp} value={year} onChange={(e) => setYear(e.target.value)}>{YEARS.map((y) => <option key={y} value={y}>{y}هـ</option>)}</select></label>
           <label className="text-xs font-bold text-muted-foreground">الفصل الدراسي<select className={inp} value={sem} onChange={(e) => setSem(Number(e.target.value))}><option value={1}>الأول</option><option value={2}>الثاني</option><option value={3}>الثالث</option></select></label>
-          <label className="text-xs font-bold text-muted-foreground">المعلم<select className={inp} value={teacher} onChange={(e) => { setTeacher(e.target.value); setCombo(""); }}><option value="">اختر</option>{teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select></label>
-          <label className="text-xs font-bold text-muted-foreground">المادة والصف والفصل<select className={inp} value={combo} onChange={(e) => setCombo(e.target.value)} disabled={!teacher}><option value="">{teacher && !options.length ? "لا توجد مواد مسندة لهذا المعلم" : "اختر"}</option>{initial && !options.some((o) => `${o.subject}§${o.grade}§${o.section}` === combo) && <option value={combo}>{subject} · {classLabel(grade, section)}</option>}{options.map((o) => <option key={key(o.subject, o.grade, o.section)} value={`${o.subject}§${o.grade}§${o.section}`}>{o.subject} · {classLabel(o.grade, o.section)}</option>)}</select></label>
+          <label className="text-xs font-bold text-muted-foreground">المعلم<select className={inp} value={teacher} onChange={(e) => { setTeacher(e.target.value); setCombo(""); setExtra([]); }}><option value="">اختر</option>{teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select></label>
+          <label className="text-xs font-bold text-muted-foreground">المادة والصف والفصل<select className={inp} value={combo} onChange={(e) => { setCombo(e.target.value); setExtra([]); }} disabled={!teacher}><option value="">{teacher && !options.length ? "لا توجد مواد مسندة لهذا المعلم" : "اختر"}</option>{initial && !options.some((o) => `${o.subject}§${o.grade}§${o.section}` === combo) && <option value={combo}>{subject} · {classLabel(grade, section)}</option>}{options.map((o) => <option key={key(o.subject, o.grade, o.section)} value={`${o.subject}§${o.grade}§${o.section}`}>{o.subject} · {classLabel(o.grade, o.section)}</option>)}</select></label>
         </div>
+        {!initial && sameSubject.length > 0 && (
+          <div className="mt-3 rounded-xl border border-border bg-muted/40 p-3">
+            <div className="mb-2 text-xs font-bold text-muted-foreground">تطبيق نفس التوزيع على فصول أخرى لمادة «{subject}» (اختياري — يُنشأ لكل فصل توزيع مستقل بتنفيذه الخاص)</div>
+            <div className="flex flex-wrap gap-2">
+              {sameSubject.map((o) => { const v = `${o.subject}§${o.grade}§${o.section}`; const on = extra.includes(v); return (
+                <label key={v} className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold ${on ? "border-primary bg-primary/10 text-primary" : "border-border"}`}>
+                  <input type="checkbox" checked={on} onChange={() => setExtra((x) => (on ? x.filter((y) => y !== v) : [...x, v]))} />{classLabel(o.grade, o.section)}
+                </label>); })}
+            </div>
+          </div>
+        )}
         <div className="my-4 flex flex-wrap items-center gap-2">
           <label className={`${btn} cursor-pointer`}>{busy === "file" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />} رفع التوزيع (Excel أو PDF)<input type="file" hidden accept=".xlsx,.xls,.csv,.pdf" disabled={!!busy} onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
           <button className={btn} onClick={() => setRows((r) => [...r, { _k: crypto.randomUUID(), week_no: r[r.length - 1]?.week_no ?? 1, lesson_date: null, unit: r[r.length - 1]?.unit ?? "", title: "", pages: "", periods: 1 }])}><Plus className="h-4 w-4" /> درس يدويًا</button>
@@ -599,6 +624,7 @@ function PlanEditor({ initial, lessons, execMap, teachers, assigns, slots, onClo
         </div>
         <div className="mt-4 flex flex-wrap justify-end gap-2">
           <button className={btn} disabled={!!busy} onClick={() => void save(false)}><Save className="h-4 w-4" /> حفظ كمسودة</button>
+          {!initial && <button className={btn} disabled={!!busy} onClick={() => void save(true, true)}><Plus className="h-4 w-4" /> حفظ واعتماد + توزيع مادة أخرى لنفس المعلم</button>}
           <button className={btnP} disabled={!!busy} onClick={() => void save(true)}>{busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />} حفظ واعتماد</button>
         </div>
       </div>
