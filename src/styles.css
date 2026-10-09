@@ -7,6 +7,24 @@
 /* يمنع تكبير النص تلقائيًا على iPhone (font boosting) فيتداخل النص مع الأزرار */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
+.statement-capture { position:fixed; top:0; left:-10000px; width:794px; }
+.statement-sheet { box-sizing:border-box; width:794px; height:1123px; padding:38px 48px; background:var(--print-paper); color:var(--print-ink); font-family:var(--font-sans); font-size:18px; line-height:1.8; position:relative; }
+.statement-sheet .ph-hint { display:none; }
+.statement-sheet .ph-in { background:transparent; border:0; }
+.statement-sheet .ph-side { font-size:10pt; }
+.statement-sheet .ph-row { gap:20px; }
+.statement-sheet .ph-logo { height:92px; max-width:190px; }
+.statement-sheet .ph-title { font-size:15pt; }
+.statement-meta { display:grid; grid-template-columns:1fr 1fr; gap:8px 20px; border-bottom:1px solid var(--print-rule); padding:12px 0; font-size:16px; }
+.statement-greeting { margin:18px 0 12px; }
+.statement-sheet h3 { font-size:18px; font-weight:700; margin:12px 0 8px; }
+.statement-body { white-space:pre-wrap; overflow-wrap:anywhere; line-height:32px; }
+.statement-response,.statement-director { margin-top:18px; border-top:1px solid var(--print-rule); padding-top:6px; }
+.statement-writing { height:90px; border-bottom:1px dotted var(--print-rule); }
+.statement-writing.short { height:45px; }
+.statement-sign { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px 16px; margin-top:12px; font-size:14px; }
+.statement-sheet footer { position:absolute; bottom:18px; left:48px; right:48px; text-align:center; font-size:10px; color:var(--print-rule); }
+
 
 /*
  * Design system definition.

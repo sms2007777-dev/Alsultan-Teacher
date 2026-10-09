@@ -2,10 +2,11 @@ import { mergeDual } from "@/lib/people";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, Eye, FileUp, MapPin, Pencil, Plus, Printer, Save, Search, Trash2, X } from "lucide-react";
+import { ArrowRight, Download, Eye, FileUp, MapPin, Pencil, Plus, Printer, Save, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { StatementFields, renderStatement } from "@/components/statement-form";
 import { addDays, ar, autoDetect, BUILTIN, compose, hijri, KINDS, LATE_TYPES, pdfToPages, todayIso, toPdf, type Field, type Kind, type Rec } from "@/lib/accountability";
 
 export const Route = createFileRoute("/_authenticated/discipline_/accountability")({
@@ -30,6 +31,7 @@ const inp = "w-full rounded-lg border border-input bg-background px-3 py-2 text-
 const blank = (kind: Kind): Rec => ({ kind, person_id: null, person_name: "", is_staff: false, national_id: "", position: "", record_date: todayIso(), date_to: todayIso(), days: 1, late_type: "", late_duration: "", values: {} });
 
 function AccountabilityPage() {
+  const { user } = Route.useRouteContext();
   const [kind, setKind] = useState<Kind | "log">("absence");
   const [people, setPeople] = useState<Person[]>([]);
   const [tpls, setTpls] = useState<Record<string, Tpl>>({});
@@ -43,7 +45,7 @@ function AccountabilityPage() {
 
   const load = async () => {
     const [t, s, tp, r] = await Promise.all([
-      supabase.from("teachers").select("id, full_name, national_id, specialization"),
+      supabase.from("teachers").select("id, full_name, national_id, specialization, user_id"),
       supabase.from("staff").select("id, full_name, national_id, position").eq("is_active", true),
       supabase.from("accountability_templates").select("*"),
       supabase.from("accountability_records").select("*").order("record_date", { ascending: false }).limit(1000),
@@ -53,6 +55,8 @@ function AccountabilityPage() {
       ...(s.data ?? []).map((x) => ({ id: x.id, name: x.full_name, nid: x.national_id, position: "إداري", specialty: x.position ?? "", staff: true })),
     ], "name", "specialty", "").sort((a, b) => a.name.localeCompare(b.name, "ar"));
     setPeople(ps);
+    const own = t.data?.find(x => x.user_id === user.id);
+    if (own) setForm(prev => prev.kind === "statement" && !prev.id && !prev.person_id ? { ...prev, person_id: own.id, person_name: own.full_name, national_id: own.national_id, position: "معلم" } : prev);
     setTpls(Object.fromEntries((tp.data ?? []).map((x) => [x.kind, { ...x, kind: x.kind as Kind, fields: (x.fields as Field[]) ?? [] }])));
     setRecs((r.data ?? []).map((x) => ({ ...x, kind: x.kind as Kind, values: (x.values as Record<string, string>) ?? {} })));
   };
@@ -65,7 +69,7 @@ function AccountabilityPage() {
     if (error || !data) throw new Error("تعذّر تحميل النموذج");
     const pages = await pdfToPages(data); setPagesCache((c) => ({ ...c, [t.path]: pages })); return pages;
   };
-  const switchKind = (k: Kind | "log") => { setKind(k); setDesign(false); if (k !== "log") setForm(blank(k)); };
+  const switchKind = (k: Kind | "log") => { setKind(k); setDesign(false); if (k !== "log") { setForm(blank(k)); if (k === "statement") void load(); } };
 
   const upload = async (file: File) => {
     if (kind === "log") return;
@@ -88,22 +92,32 @@ function AccountabilityPage() {
   const setDays = (n: number) => setForm({ ...form, days: n, date_to: addDays(form.record_date, n - 1) });
 
   const save = async () => {
+    if (busy) return;
     if (!form.person_name.trim()) { toast.error("اختر الموظف"); return; }
     if (form.kind === "lateness" && !form.late_type) { toast.error("اختر نوع التأخر"); return; }
+    if (form.kind === "statement" && !form.values["statement_body"]?.trim()) { toast.error("اكتب مضمون الإفادة"); return; }
+    setBusy(true);
     const row = { kind: form.kind, person_id: form.person_id, person_name: form.person_name.trim(), is_staff: form.is_staff, national_id: form.national_id, position: form.position, record_date: form.record_date, date_to: form.kind === "absence" ? form.date_to : null, days: form.kind === "absence" ? form.days : null, late_type: form.late_type, late_duration: form.late_duration, values: form.values };
-    const { error } = form.id ? await supabase.from("accountability_records").update(row).eq("id", form.id) : await supabase.from("accountability_records").insert(row);
+    const { data, error } = form.id ? await supabase.from("accountability_records").update(row).eq("id", form.id).select("id").single() : await supabase.from("accountability_records").insert(row).select("id").single();
+    setBusy(false);
     if (error) { toast.error("تعذّر الحفظ: " + error.message); return; }
-    toast.success(form.id ? "تم حفظ التعديلات" : "تم حفظ السجل"); setForm(blank(form.kind)); void load();
+    toast.success(form.id ? "تم حفظ التعديلات" : "تم حفظ السجل"); if (form.kind === "statement" && data) setForm({ ...form, id: data.id }); else setForm(blank(form.kind)); void load();
   };
   const remove = async (id: string) => { if (!confirm("حذف السجل نهائيًا؟")) return; await supabase.from("accountability_records").delete().eq("id", id); void load(); };
 
   const build = async (r: Rec) => {
+    if (r.kind === "statement" && (!r.id || r.values["statement_body"] !== undefined)) {
+      if (!r.person_name || !r.values["statement_body"]?.trim()) { toast.error("اختر المعلم واكتب مضمون الإفادة"); return null; }
+      setBusy(true);
+      try { return await renderStatement(r); } catch { toast.error("تعذّر تجهيز الإفادة"); return null; } finally { setBusy(false); }
+    }
     const t = tpls[r.kind]; if (!t?.path) { toast.error("ارفع نموذج PDF لهذا النوع أولًا"); return null; }
     setBusy(true);
     try { const pages = await pagesFor(t); return { pages, images: await compose(pages, t.fields, r) }; }
     catch (e) { toast.error(e instanceof Error ? e.message : "تعذّر تجهيز النموذج"); return null; } finally { setBusy(false); }
   };
   const doPreview = async (r: Rec) => { const b = await build(r); if (b) setPreview(b.images); };
+  const downloadStatement = async (r: Rec) => { const b = await build(r); if (b) (await toPdf(b.images, b.pages)).save(`إفادة - ${r.person_name}.pdf`); };
   const doPrint = async (r: Rec) => {
     const b = await build(r); if (!b) return;
     const pdf = await toPdf(b.images, b.pages); pdf.autoPrint();
@@ -116,7 +130,7 @@ function AccountabilityPage() {
   const customs = (tpl?.fields ?? []).filter((f) => f.custom);
   const [live, setLive] = useState<string[]>([]);
   useEffect(() => {
-    if (!tpl?.path || design) { setLive([]); return; }
+    if (!tpl?.path || design || form.kind === "statement") { setLive([]); return; }
     const t = setTimeout(() => { pagesFor(tpl).then((pages) => compose(pages, tpl.fields, form)).then(setLive).catch(() => setLive([])); }, 350);
     return () => clearTimeout(t);
   }, [form, tpl, design]);
@@ -138,14 +152,14 @@ function AccountabilityPage() {
         </div>
 
         {kind !== "log" && (<>
-          <section className="rounded-2xl border border-border bg-card p-4">
+          {kind !== "statement" && <section className="rounded-2xl border border-border bg-card p-4">
             <div className="flex flex-wrap items-center gap-3">
               <div className="min-w-0 flex-1"><div className="font-bold">نموذج PDF</div><div className="truncate text-xs text-muted-foreground">{tpl?.path ? `${tpl.file_name} · ${ar(tpl.fields.length)} حقل محدد` : "لم يُرفع نموذج بعد"}</div></div>
               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:border-primary"><FileUp className="h-4 w-4" />{tpl?.path ? "استبدال النموذج" : "رفع نموذج PDF"}<input type="file" accept="application/pdf" className="hidden" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ""; }} /></label>
               {tpl?.path && <Button variant={design ? "default" : "outline"} size="sm" onClick={() => setDesign(!design)}><MapPin />{design ? "تم" : "تعديل أماكن الخانات"}</Button>}
             </div>
             {design && tpl && <Designer tpl={tpl} getPages={() => pagesFor(tpl)} onSaved={load} />}
-          </section>
+          </section>}
 
           <section className="space-y-4 rounded-2xl border border-border bg-card p-4">
             <div className="font-bold">{form.id ? "تعديل السجل" : "تعبئة جديدة"}</div>
@@ -156,7 +170,8 @@ function AccountabilityPage() {
                   {people.map((p) => <option key={p.id} value={p.id}>{p.name} — {p.position}{p.specialty ? ` · ${p.specialty}` : ""}</option>)}
                 </select>
               </label>
-              <label className="text-sm font-medium">السجل المدني<input className={inp + " mt-1"} value={form.national_id} onChange={(e) => setForm({ ...form, national_id: e.target.value })} inputMode="numeric" maxLength={15} /></label>
+              {form.kind !== "statement" && <label className="text-sm font-medium">السجل المدني<input className={inp + " mt-1"} value={form.national_id} onChange={(e) => setForm({ ...form, national_id: e.target.value })} inputMode="numeric" maxLength={15} /></label>}
+              {form.kind !== "statement" && <>
               <label className="text-sm font-medium">العمل الحالي<select className={inp + " mt-1"} value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })}>
                 <option value="">اختر…</option>
                 <option value="معلم">معلم</option>
@@ -164,7 +179,9 @@ function AccountabilityPage() {
                 {form.position && !["معلم", "إداري"].includes(form.position) && <option value={form.position}>{form.position}</option>}
               </select></label>
               <label className="text-sm font-medium">التخصص<input className={inp + " mt-1"} value={form.values["specialty"] ?? ""} onChange={(e) => setForm({ ...form, values: { ...form.values, specialty: e.target.value } })} maxLength={80} /></label>
+              </>}
             </div>
+            {form.kind === "statement" && <StatementFields record={form} onChange={setForm} />}
 
             {form.kind === "absence" && (<>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -193,16 +210,16 @@ function AccountabilityPage() {
               </div></div>
             </>)}
 
-            {(form.kind === "statement" || form.kind === "minutes") && (
+            {form.kind === "minutes" && (
               <label className="block text-sm font-medium">التاريخ<input type="date" className={inp + " mt-1 sm:w-64"} value={form.record_date} onChange={(e) => setForm({ ...form, record_date: e.target.value })} /><span className="text-xs text-primary">{hijri(form.record_date)}</span></label>
             )}
 
-            {customs.map((f) => (
+            {form.kind !== "statement" && customs.map((f) => (
               <label key={f.key} className="block text-sm font-medium">{f.label}
                 <textarea rows={2} className={inp + " mt-1"} value={form.values[f.key] ?? ""} maxLength={2000} onChange={(e) => setForm({ ...form, values: { ...form.values, [f.key]: e.target.value } })} />
               </label>
             ))}
-            {!tpl?.path && <p className="text-xs text-muted-foreground">ارفع نموذج PDF، وسيتعرف النظام على خانات الاسم والسجل المدني والتاريخ تلقائيًا.</p>}
+            {!tpl?.path && form.kind !== "statement" && <p className="text-xs text-muted-foreground">ارفع نموذج PDF، وسيتعرف النظام على خانات الاسم والسجل المدني والتاريخ تلقائيًا.</p>}
             {live.length > 0 && (
               <div className="rounded-xl border border-border bg-muted/40 p-2">
                 <div className="mb-1.5 flex items-center justify-between text-xs"><span className="font-bold text-primary">الورقة كما ستُطبع</span><button className="text-muted-foreground underline" onClick={() => setDesign(true)}>تعديل مكان خانة</button></div>
@@ -210,9 +227,10 @@ function AccountabilityPage() {
               </div>
             )}
             <div className="flex flex-wrap gap-2 border-t border-border pt-3">
-              <Button onClick={save}><Save />{form.id ? "حفظ التعديلات" : "حفظ"}</Button>
+              <Button disabled={busy} onClick={save}><Save />{form.id ? "حفظ التعديلات" : "حفظ"}</Button>
               <Button variant="outline" disabled={busy} onClick={() => doPreview(form)}><Eye />معاينة مكبّرة</Button>
               <Button variant="outline" disabled={busy} onClick={() => doPrint(form)}><Printer />طباعة</Button>
+              {form.kind === "statement" && <Button variant="outline" disabled={busy} onClick={() => downloadStatement(form)}><Download />تصدير PDF</Button>}
               {form.id && <Button variant="ghost" onClick={() => setForm(blank(form.kind))}><X />إلغاء التعديل</Button>}
             </div>
           </section>
@@ -235,6 +253,7 @@ function AccountabilityPage() {
                 </div>
                 <Button size="icon" variant="ghost" aria-label="معاينة" onClick={() => doPreview(r)}><Eye /></Button>
                 <Button size="icon" variant="ghost" aria-label="طباعة" onClick={() => doPrint(r)}><Printer /></Button>
+                {r.kind === "statement" && <Button size="icon" variant="ghost" aria-label="تصدير PDF" onClick={() => downloadStatement(r)}><Download /></Button>}
                 <Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => { setKind(r.kind); setDesign(false); setForm(r); }}><Pencil /></Button>
                 <Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(r.id)}><Trash2 className="text-destructive" /></Button>
               </div>
