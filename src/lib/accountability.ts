@@ -2,7 +2,7 @@
 export type Kind = "absence" | "lateness" | "statement" | "minutes";
 export type Field = { key: string; label: string; page: number; x: number; y: number; size: number; custom?: boolean };
 export type Rec = {
-  id?: string; kind: Kind; person_id: string | null; person_name: string; is_staff: boolean; national_id: string; position: string;
+  id?: string; minutes_no?: number | null; kind: Kind; person_id: string | null; person_name: string; is_staff: boolean; national_id: string; position: string;
   record_date: string; date_to: string | null; days: number | null; late_type: string; late_duration: string; values: Record<string, string>;
 };
 
