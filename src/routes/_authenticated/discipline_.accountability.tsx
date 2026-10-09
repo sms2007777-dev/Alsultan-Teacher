@@ -6,6 +6,7 @@ import { ArrowRight, Download, Eye, FileUp, MapPin, Pencil, Plus, Printer, Save,
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { MinutesFields, minutesAttendees, renderMinutes } from "@/components/minutes-form";
 import { StatementFields, renderStatement } from "@/components/statement-form";
 import { addDays, ar, autoDetect, BUILTIN, compose, hijri, KINDS, LATE_TYPES, pdfToPages, todayIso, toPdf, type Field, type Kind, type Rec } from "@/lib/accountability";
 
@@ -62,6 +63,8 @@ function AccountabilityPage() {
   };
   useEffect(() => { void load(); }, []);
 
+  const officialMinutes = form.kind === "minutes" && (!form.id || form.values["minutes_subject"] !== undefined);
+  const officialForm = form.kind === "statement" || officialMinutes;
   const tpl = kind !== "log" ? tpls[kind] : undefined;
   const pagesFor = async (t: Tpl) => {
     if (pagesCache[t.path]) return pagesCache[t.path]!;
@@ -96,16 +99,25 @@ function AccountabilityPage() {
     if (!form.person_name.trim()) { toast.error("اختر الموظف"); return; }
     if (form.kind === "lateness" && !form.late_type) { toast.error("اختر نوع التأخر"); return; }
     if (form.kind === "statement" && !form.values["statement_body"]?.trim()) { toast.error("اكتب مضمون الإفادة"); return; }
+    if (form.kind === "minutes" && (!form.id || form.values["minutes_subject"] !== undefined)) {
+      if (!form.values["minutes_subject"]?.trim() || !form.values["minutes_place"]?.trim() || !form.values["minutes_facts"]?.trim()) { toast.error("اكتب موضوع المحضر ومكان الانعقاد والوقائع"); return; }
+      if (minutesAttendees(form).some(a => !a.name.trim() || !a.role.trim())) { toast.error("أكمل اسم كل حاضر وصفته"); return; }
+    }
     setBusy(true);
     const row = { kind: form.kind, person_id: form.person_id, person_name: form.person_name.trim(), is_staff: form.is_staff, national_id: form.national_id, position: form.position, record_date: form.record_date, date_to: form.kind === "absence" ? form.date_to : null, days: form.kind === "absence" ? form.days : null, late_type: form.late_type, late_duration: form.late_duration, values: form.values };
-    const { data, error } = form.id ? await supabase.from("accountability_records").update(row).eq("id", form.id).select("id").single() : await supabase.from("accountability_records").insert(row).select("id").single();
+    const { data, error } = form.id ? await supabase.from("accountability_records").update(row).eq("id", form.id).select("id,minutes_no").single() : await supabase.from("accountability_records").insert(row).select("id,minutes_no").single();
     setBusy(false);
     if (error) { toast.error("تعذّر الحفظ: " + error.message); return; }
-    toast.success(form.id ? "تم حفظ التعديلات" : "تم حفظ السجل"); if (form.kind === "statement" && data) setForm({ ...form, id: data.id }); else setForm(blank(form.kind)); void load();
+    toast.success(form.id ? "تم حفظ التعديلات" : "تم حفظ السجل"); if ((form.kind === "statement" || form.kind === "minutes") && data) setForm({ ...form, id: data.id, minutes_no: data.minutes_no }); else setForm(blank(form.kind)); void load();
   };
   const remove = async (id: string) => { if (!confirm("حذف السجل نهائيًا؟")) return; await supabase.from("accountability_records").delete().eq("id", id); void load(); };
 
   const build = async (r: Rec) => {
+    if (r.kind === "minutes" && (!r.id || r.values["minutes_subject"] !== undefined)) {
+      if (!r.id || !r.minutes_no) { toast.error("احفظ المحضر أولًا لتخصيص رقمه الرسمي"); return null; }
+      setBusy(true);
+      try { return await renderMinutes(r); } catch { toast.error("تعذّر تجهيز المحضر"); return null; } finally { setBusy(false); }
+    }
     if (r.kind === "statement" && (!r.id || r.values["statement_body"] !== undefined)) {
       if (!r.person_name || !r.values["statement_body"]?.trim()) { toast.error("اختر المعلم واكتب مضمون الإفادة"); return null; }
       setBusy(true);
@@ -117,7 +129,7 @@ function AccountabilityPage() {
     catch (e) { toast.error(e instanceof Error ? e.message : "تعذّر تجهيز النموذج"); return null; } finally { setBusy(false); }
   };
   const doPreview = async (r: Rec) => { const b = await build(r); if (b) setPreview(b.images); };
-  const downloadStatement = async (r: Rec) => { const b = await build(r); if (b) (await toPdf(b.images, b.pages)).save(`إفادة - ${r.person_name}.pdf`); };
+  const downloadStatement = async (r: Rec) => { const b = await build(r); if (b) (await toPdf(b.images, b.pages)).save(`${r.kind === "minutes" ? "محضر " + ar(r.minutes_no ?? "") : "إفادة"} - ${r.person_name}.pdf`); };
   const doPrint = async (r: Rec) => {
     const b = await build(r); if (!b) return;
     const pdf = await toPdf(b.images, b.pages); pdf.autoPrint();
@@ -126,11 +138,11 @@ function AccountabilityPage() {
     if (!w) { const a = document.createElement("a"); a.href = url; a.download = `${KINDS.find((k) => k.key === r.kind)?.label} - ${r.person_name}.pdf`; a.click(); toast.message("تم تنزيل الملف — افتحه واطبعه"); }
   };
 
-  const filtered = useMemo(() => recs.filter((r) => (!q || r.person_name.includes(q.trim())) && (!fKind || r.kind === fKind) && (!fFrom || r.record_date >= fFrom) && (!fTo || r.record_date <= fTo)), [recs, q, fKind, fFrom, fTo]);
+  const filtered = useMemo(() => recs.filter((r) => (!q || [r.person_name, r.values["minutes_subject"], String(r.minutes_no ?? "")].some(v => v?.includes(q.trim()))) && (!fKind || r.kind === fKind) && (!fFrom || r.record_date >= fFrom) && (!fTo || r.record_date <= fTo)), [recs, q, fKind, fFrom, fTo]);
   const customs = (tpl?.fields ?? []).filter((f) => f.custom);
   const [live, setLive] = useState<string[]>([]);
   useEffect(() => {
-    if (!tpl?.path || design || form.kind === "statement") { setLive([]); return; }
+    if (!tpl?.path || design || officialForm) { setLive([]); return; }
     const t = setTimeout(() => { pagesFor(tpl).then((pages) => compose(pages, tpl.fields, form)).then(setLive).catch(() => setLive([])); }, 350);
     return () => clearTimeout(t);
   }, [form, tpl, design]);
@@ -152,7 +164,7 @@ function AccountabilityPage() {
         </div>
 
         {kind !== "log" && (<>
-          {kind !== "statement" && <section className="rounded-2xl border border-border bg-card p-4">
+          {!officialForm && <section className="rounded-2xl border border-border bg-card p-4">
             <div className="flex flex-wrap items-center gap-3">
               <div className="min-w-0 flex-1"><div className="font-bold">نموذج PDF</div><div className="truncate text-xs text-muted-foreground">{tpl?.path ? `${tpl.file_name} · ${ar(tpl.fields.length)} حقل محدد` : "لم يُرفع نموذج بعد"}</div></div>
               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:border-primary"><FileUp className="h-4 w-4" />{tpl?.path ? "استبدال النموذج" : "رفع نموذج PDF"}<input type="file" accept="application/pdf" className="hidden" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ""; }} /></label>
@@ -162,7 +174,7 @@ function AccountabilityPage() {
           </section>}
 
           <section className="space-y-4 rounded-2xl border border-border bg-card p-4">
-            <div className="font-bold">{form.id ? "تعديل السجل" : "تعبئة جديدة"}</div>
+            <div className="flex flex-wrap items-center justify-between gap-2"><div className="font-bold">{form.id ? "تعديل السجل" : "تعبئة جديدة"}</div>{kind === "minutes" && <Button size="sm" variant="outline" onClick={() => { setFKind("minutes"); switchKind("log"); }}>أرشيف المحاضر</Button>}</div>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm font-medium">الموظف
                 <select className={inp + " mt-1"} value={form.person_id ?? ""} onChange={(e) => pick(e.target.value)}>
@@ -170,8 +182,8 @@ function AccountabilityPage() {
                   {people.map((p) => <option key={p.id} value={p.id}>{p.name} — {p.position}{p.specialty ? ` · ${p.specialty}` : ""}</option>)}
                 </select>
               </label>
-              {form.kind !== "statement" && <label className="text-sm font-medium">السجل المدني<input className={inp + " mt-1"} value={form.national_id} onChange={(e) => setForm({ ...form, national_id: e.target.value })} inputMode="numeric" maxLength={15} /></label>}
-              {form.kind !== "statement" && <>
+              {!officialForm && <label className="text-sm font-medium">السجل المدني<input className={inp + " mt-1"} value={form.national_id} onChange={(e) => setForm({ ...form, national_id: e.target.value })} inputMode="numeric" maxLength={15} /></label>}
+              {!officialForm && <>
               <label className="text-sm font-medium">العمل الحالي<select className={inp + " mt-1"} value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })}>
                 <option value="">اختر…</option>
                 <option value="معلم">معلم</option>
@@ -182,6 +194,7 @@ function AccountabilityPage() {
               </>}
             </div>
             {form.kind === "statement" && <StatementFields record={form} onChange={setForm} />}
+            {officialMinutes && <MinutesFields record={form} onChange={setForm} />}
 
             {form.kind === "absence" && (<>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -210,16 +223,16 @@ function AccountabilityPage() {
               </div></div>
             </>)}
 
-            {form.kind === "minutes" && (
+            {form.kind === "minutes" && !officialMinutes && (
               <label className="block text-sm font-medium">التاريخ<input type="date" className={inp + " mt-1 sm:w-64"} value={form.record_date} onChange={(e) => setForm({ ...form, record_date: e.target.value })} /><span className="text-xs text-primary">{hijri(form.record_date)}</span></label>
             )}
 
-            {form.kind !== "statement" && customs.map((f) => (
+            {!officialForm && customs.map((f) => (
               <label key={f.key} className="block text-sm font-medium">{f.label}
                 <textarea rows={2} className={inp + " mt-1"} value={form.values[f.key] ?? ""} maxLength={2000} onChange={(e) => setForm({ ...form, values: { ...form.values, [f.key]: e.target.value } })} />
               </label>
             ))}
-            {!tpl?.path && form.kind !== "statement" && <p className="text-xs text-muted-foreground">ارفع نموذج PDF، وسيتعرف النظام على خانات الاسم والسجل المدني والتاريخ تلقائيًا.</p>}
+            {!tpl?.path && !officialForm && <p className="text-xs text-muted-foreground">ارفع نموذج PDF، وسيتعرف النظام على خانات الاسم والسجل المدني والتاريخ تلقائيًا.</p>}
             {live.length > 0 && (
               <div className="rounded-xl border border-border bg-muted/40 p-2">
                 <div className="mb-1.5 flex items-center justify-between text-xs"><span className="font-bold text-primary">الورقة كما ستُطبع</span><button className="text-muted-foreground underline" onClick={() => setDesign(true)}>تعديل مكان خانة</button></div>
@@ -230,7 +243,7 @@ function AccountabilityPage() {
               <Button disabled={busy} onClick={save}><Save />{form.id ? "حفظ التعديلات" : "حفظ"}</Button>
               <Button variant="outline" disabled={busy} onClick={() => doPreview(form)}><Eye />معاينة مكبّرة</Button>
               <Button variant="outline" disabled={busy} onClick={() => doPrint(form)}><Printer />طباعة</Button>
-              {form.kind === "statement" && <Button variant="outline" disabled={busy} onClick={() => downloadStatement(form)}><Download />تصدير PDF</Button>}
+              {officialForm && <Button variant="outline" disabled={busy} onClick={() => downloadStatement(form)}><Download />تصدير PDF</Button>}
               {form.id && <Button variant="ghost" onClick={() => setForm(blank(form.kind))}><X />إلغاء التعديل</Button>}
             </div>
           </section>
@@ -239,7 +252,7 @@ function AccountabilityPage() {
         {kind === "log" && (
           <section className="space-y-3">
             <div className="grid gap-2 rounded-2xl border border-border bg-card p-3 sm:grid-cols-4">
-              <div className="relative"><Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" /><input className={inp + " pr-9"} placeholder="اسم الموظف" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+              <div className="relative"><Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" /><input className={inp + " pr-9"} placeholder="الاسم أو الموضوع أو رقم المحضر" value={q} onChange={(e) => setQ(e.target.value)} /></div>
               <select className={inp} value={fKind} onChange={(e) => setFKind(e.target.value)}><option value="">كل الأنواع</option>{KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}</select>
               <input type="date" className={inp} value={fFrom} onChange={(e) => setFFrom(e.target.value)} aria-label="من" />
               <input type="date" className={inp} value={fTo} onChange={(e) => setFTo(e.target.value)} aria-label="إلى" />
@@ -248,12 +261,13 @@ function AccountabilityPage() {
             {filtered.map((r) => (
               <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3">
                 <div className="min-w-0 flex-1">
-                  <div className="font-bold">{r.person_name}</div>
+                  <div className="font-bold">{r.person_name}{r.minutes_no ? ` · محضر رقم ${ar(r.minutes_no)}` : ""}</div>
+                  {r.values["minutes_subject"] && <div className="text-sm">{r.values["minutes_subject"]}</div>}
                   <div className="text-xs text-muted-foreground">{KINDS.find((k) => k.key === r.kind)?.label} · {hijri(r.record_date)}{r.kind === "absence" && r.days ? ` · ${ar(r.days)} يوم` : ""}{r.late_type ? ` · ${r.late_type}` : ""}</div>
                 </div>
                 <Button size="icon" variant="ghost" aria-label="معاينة" onClick={() => doPreview(r)}><Eye /></Button>
                 <Button size="icon" variant="ghost" aria-label="طباعة" onClick={() => doPrint(r)}><Printer /></Button>
-                {r.kind === "statement" && <Button size="icon" variant="ghost" aria-label="تصدير PDF" onClick={() => downloadStatement(r)}><Download /></Button>}
+                {(r.kind === "statement" || r.kind === "minutes") && <Button size="icon" variant="ghost" aria-label="تصدير PDF" onClick={() => downloadStatement(r)}><Download /></Button>}
                 <Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => { setKind(r.kind); setDesign(false); setForm(r); }}><Pencil /></Button>
                 <Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(r.id)}><Trash2 className="text-destructive" /></Button>
               </div>

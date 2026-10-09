@@ -26,7 +26,7 @@
 - Print portfolio experience on one adaptive full-width A4 page and keep courses on one adaptive page, so content stays readable without clipping.
 - Use a dedicated semantic section-navigation card style across the app, keeping data, report, and form cards on their existing content styles.
 - Admin follow-up stores each role's extracted task list as JSON on one row and daily marks per (role, task, date), so history and percentages derive from the same records.
-- Accountability PDF templates retain canvas overlays; statements use a paginated official document and existing record values JSON, avoiding duplicate storage.
+- Accountability PDF templates retain canvas overlays; statements and minutes use paginated official documents with existing values JSON; minutes numbers are database-assigned and immutable to avoid duplicates.
 - Teacher self-views for visits and recognition live in src/components/self-views.tsx; teachers read only their own approved visit plans/visits via RLS helper my_visit_plan_ids(), and the recognition log via the recognition_log() security-definer function, so no broad table access is opened.
 
 - School plans live in one `school_plans` table (category + editable title + items JSON with status) with PDFs in the private `school-plans` bucket, so fixed and unlimited plans share one editor.

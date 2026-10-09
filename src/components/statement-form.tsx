@@ -24,7 +24,7 @@ export function StatementFields({ record, onChange }: { record: Rec; onChange: (
 }
 
 // Wrap using the actual Arabic font before pagination, never crop saved text.
-function linesFor(text: string, font: string): string[] {
+export function linesFor(text: string, font: string): string[] {
   const ctx = document.createElement("canvas").getContext("2d");
   if (!ctx) throw new Error("تعذّر تجهيز الورقة");
   ctx.font = `18px ${font}`;
