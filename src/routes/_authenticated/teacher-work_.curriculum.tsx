@@ -155,9 +155,7 @@ async function readDistribution(file: File, subject: string, ai: (p: { data: { i
     return ai({ data: { images: [], text: rows.map((r) => r.join(" | ")).join("\n").slice(0, 150_000), subject } });
   }
   if (/\.pdf$/i.test(file.name)) {
-    const pdfjs = await import("pdfjs-dist");
-    const worker = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
-    pdfjs.GlobalWorkerOptions.workerSrc = worker;
+    const pdfjs = await loadPdfjs();
     const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
     let text = "";
     for (let i = 1; i <= Math.min(doc.numPages, 12); i++) text += (await (await doc.getPage(i)).getTextContent()).items.map((it: any) => it.str).join(" ") + "\n";

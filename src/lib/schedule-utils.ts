@@ -78,10 +78,25 @@ export function toneFor(key: string) {
   return TONES[h % TONES.length]!;
 }
 
-export async function pdfToImages(file: File, maxPages = 12): Promise<string[]> {
+/** pdfjs الحديث يستخدم Map.getOrInsertComputed غير المدعوم في كثير من المتصفحات. */
+function polyfillMaps() {
+  for (const C of [Map, WeakMap] as any[]) {
+    const p = C.prototype;
+    if (!p.getOrInsert) p.getOrInsert = function (k: any, v: any) { if (!this.has(k)) this.set(k, v); return this.get(k); };
+    if (!p.getOrInsertComputed) p.getOrInsertComputed = function (k: any, f: (k: any) => any) { if (!this.has(k)) this.set(k, f(k)); return this.get(k); };
+  }
+}
+
+export async function loadPdfjs() {
+  polyfillMaps();
   const pdfjs = await import("pdfjs-dist");
   const worker = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
   pdfjs.GlobalWorkerOptions.workerSrc = worker;
+  return pdfjs;
+}
+
+export async function pdfToImages(file: File, maxPages = 12): Promise<string[]> {
+  const pdfjs = await loadPdfjs();
   const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
   const out: string[] = [];
   for (let i = 1; i <= Math.min(doc.numPages, maxPages); i++) {
