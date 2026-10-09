@@ -7,7 +7,7 @@ import { AlertTriangle, ArrowRight, BookOpenCheck, CheckCircle2, FileSpreadsheet
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
-import { ar, classLabel, normName, normSection, pdfToImages, shortGrade } from "@/lib/schedule-utils";
+import { ar, classLabel, normName, normSection, loadPdfjs, pdfToImages, shortGrade } from "@/lib/schedule-utils";
 import { buildWeeks, dayOffMap, DEFAULT_CALENDAR, isoDate, parseDate, type Holiday, type SchoolCalendar } from "@/lib/school-weeks";
 import { extractCurriculum, type DraftLesson } from "@/lib/curriculum-ai.functions";
 
