@@ -49,15 +49,15 @@ export async function renderMinutes(r: Rec) {
   }
   const chunks: Unit[][] = []; let chunk: Unit[] = []; let height = 0;
   for (const [i, unit] of units.entries()) {
-    const size = unit.heading ? 52 : unit.sign ? 40 : 32;
-    const reserve = unit.heading ? 32 : units[i + 1]?.sign ? 40 : 0;
-    if (height + size + reserve > 680 && chunk.length) { chunks.push(chunk); chunk = []; height = 0; }
+    const size = unit.heading ? 40 : unit.sign ? 36 : 28;
+    const reserve = unit.heading ? 28 : units[i + 1]?.sign ? 36 : 0;
+    if (height + size + reserve > 730 && chunk.length) { chunks.push(chunk); chunk = []; height = 0; }
     chunk.push(unit); height += size;
   }
   if (chunk.length) chunks.push(chunk);
   const host = document.createElement("div"); host.className = "statement-capture"; document.body.append(host); const root = createRoot(host);
   try {
-    flushSync(() => root.render(<>{chunks.map((items, i) => <article className="statement-sheet" dir="rtl" key={i}>
+    flushSync(() => root.render(<>{chunks.map((items, i) => <article className="statement-sheet minutes-sheet" dir="rtl" key={i}>
       <PrintHeader title={`محضر رسمي رقم ${ar(r.minutes_no ?? "")} ${i ? "— تابع" : ""}`} />
       <div className="statement-meta"><span>المعلم: <b>{r.person_name}</b></span><span>رقم الهوية: {ar(r.national_id)}</span><span>اليوم: {dayName(r.record_date)}</span><span>التاريخ: {hijri(r.record_date)}</span></div>
       {items.map((u, n) => u.heading ? <h3 key={n}>{u.heading}</h3> : u.sign ? <div key={n} className="statement-sign"><span>التوقيع: ………………………</span><span>التاريخ: ……………………… هـ</span></div> : <div key={n} className="statement-body">{u.text || "\u00a0"}</div>)}
