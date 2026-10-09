@@ -60,7 +60,7 @@ export async function renderMinutes(r: Rec) {
     flushSync(() => root.render(<>{chunks.map((items, i) => <article className="statement-sheet minutes-sheet" dir="rtl" key={i}>
       <PrintHeader title={`محضر رسمي رقم ${ar(r.minutes_no ?? "")} ${i ? "— تابع" : ""}`} />
       <div className="statement-meta"><span>المعلم: <b>{r.person_name}</b></span><span>رقم الهوية: {ar(r.national_id)}</span><span>اليوم: {dayName(r.record_date)}</span><span>التاريخ: {hijri(r.record_date)}</span></div>
-      {items.map((u, n) => u.heading ? <h3 key={n}>{u.heading}</h3> : u.sign ? <div key={n} className="statement-sign"><span>التوقيع: ………………………</span><span>التاريخ: ……………………… هـ</span></div> : <div key={n} className="statement-body">{u.text || "\u00a0"}</div>)}
+      {items.map((u, n) => u.heading ? <h3 key={n}>{u.heading}</h3> : u.sign ? <div key={n} className="statement-sign"><span>التوقيع: ………………………</span></div> : <div key={n} className="statement-body">{u.text || "\u00a0"}</div>)}
       <footer>منصة السلطان الذكية · {ar(i + 1)} / {ar(chunks.length)}</footer>
     </article>)}</>));
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
