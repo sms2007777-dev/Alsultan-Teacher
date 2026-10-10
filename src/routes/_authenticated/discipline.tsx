@@ -1,5 +1,5 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { ArrowRight, CalendarClock, ClipboardCheck, Flag, ShieldCheck, Moon, LogOut, Gavel, Timer } from "lucide-react";
+import { ArrowRight, CalendarClock, ClipboardCheck, Flag, ShieldCheck, Moon, LogOut, Gavel, Timer, UserCheck } from "lucide-react";
 import { MyDiscipline } from "@/components/self-views";
 import { IconDiscipline } from "@/components/sultan-icons";
 
@@ -98,6 +98,15 @@ function DisciplinePage() {
               <div>
                 <h2 className="font-display text-xl font-extrabold">المساءلات</h2>
                 <p className="mt-1.5 text-sm leading-6 text-muted-foreground">الغياب والتأخر والإفادات والمحاضر</p>
+              </div>
+            </Link>
+          )}
+          {isAdmin && (
+            <Link to="/discipline/conduct" className="section-nav-card ds-rise group" style={{ animationDelay: "680ms" }}>
+              <div className="section-nav-glyph"><UserCheck className="h-8 w-8" /></div>
+              <div>
+                <h2 className="font-display text-xl font-extrabold">السلوك الوظيفي</h2>
+                <p className="mt-1.5 text-sm leading-6 text-muted-foreground">تقييم البنود ونقاط القوة والتوصيات</p>
               </div>
             </Link>
           )}
