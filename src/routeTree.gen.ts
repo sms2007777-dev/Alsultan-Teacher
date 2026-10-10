@@ -35,6 +35,7 @@ import { Route as AuthenticatedDisciplineAccountabilityRouteImport } from './rou
 import { Route as AuthenticatedDisciplineAssemblyRouteImport } from './routes/_authenticated/discipline_.assembly'
 import { Route as AuthenticatedDisciplineAttendanceRouteImport } from './routes/_authenticated/discipline_.attendance'
 import { Route as AuthenticatedDisciplineCalendarRouteImport } from './routes/_authenticated/discipline_.calendar'
+import { Route as AuthenticatedDisciplineConductRouteImport } from './routes/_authenticated/discipline_.conduct'
 import { Route as AuthenticatedDisciplineDutyRouteImport } from './routes/_authenticated/discipline_.duty'
 import { Route as AuthenticatedDisciplinePeriodsRouteImport } from './routes/_authenticated/discipline_.periods'
 import { Route as AuthenticatedDisciplinePermissionsRouteImport } from './routes/_authenticated/discipline_.permissions'
@@ -186,6 +187,12 @@ const AuthenticatedDisciplineCalendarRoute =
     path: '/discipline/calendar',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedDisciplineConductRoute =
+  AuthenticatedDisciplineConductRouteImport.update({
+    id: '/discipline_/conduct',
+    path: '/discipline/conduct',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedDisciplineDutyRoute =
   AuthenticatedDisciplineDutyRouteImport.update({
     id: '/discipline_/duty',
@@ -284,6 +291,7 @@ export interface FileRoutesByFullPath {
   '/discipline/assembly': typeof AuthenticatedDisciplineAssemblyRoute
   '/discipline/attendance': typeof AuthenticatedDisciplineAttendanceRoute
   '/discipline/calendar': typeof AuthenticatedDisciplineCalendarRoute
+  '/discipline/conduct': typeof AuthenticatedDisciplineConductRoute
   '/discipline/duty': typeof AuthenticatedDisciplineDutyRoute
   '/discipline/periods': typeof AuthenticatedDisciplinePeriodsRoute
   '/discipline/permissions': typeof AuthenticatedDisciplinePermissionsRoute
@@ -323,6 +331,7 @@ export interface FileRoutesByTo {
   '/discipline/assembly': typeof AuthenticatedDisciplineAssemblyRoute
   '/discipline/attendance': typeof AuthenticatedDisciplineAttendanceRoute
   '/discipline/calendar': typeof AuthenticatedDisciplineCalendarRoute
+  '/discipline/conduct': typeof AuthenticatedDisciplineConductRoute
   '/discipline/duty': typeof AuthenticatedDisciplineDutyRoute
   '/discipline/periods': typeof AuthenticatedDisciplinePeriodsRoute
   '/discipline/permissions': typeof AuthenticatedDisciplinePermissionsRoute
@@ -364,6 +373,7 @@ export interface FileRoutesById {
   '/_authenticated/discipline_/assembly': typeof AuthenticatedDisciplineAssemblyRoute
   '/_authenticated/discipline_/attendance': typeof AuthenticatedDisciplineAttendanceRoute
   '/_authenticated/discipline_/calendar': typeof AuthenticatedDisciplineCalendarRoute
+  '/_authenticated/discipline_/conduct': typeof AuthenticatedDisciplineConductRoute
   '/_authenticated/discipline_/duty': typeof AuthenticatedDisciplineDutyRoute
   '/_authenticated/discipline_/periods': typeof AuthenticatedDisciplinePeriodsRoute
   '/_authenticated/discipline_/permissions': typeof AuthenticatedDisciplinePermissionsRoute
@@ -405,6 +415,7 @@ export interface FileRouteTypes {
     | '/discipline/assembly'
     | '/discipline/attendance'
     | '/discipline/calendar'
+    | '/discipline/conduct'
     | '/discipline/duty'
     | '/discipline/periods'
     | '/discipline/permissions'
@@ -444,6 +455,7 @@ export interface FileRouteTypes {
     | '/discipline/assembly'
     | '/discipline/attendance'
     | '/discipline/calendar'
+    | '/discipline/conduct'
     | '/discipline/duty'
     | '/discipline/periods'
     | '/discipline/permissions'
@@ -484,6 +496,7 @@ export interface FileRouteTypes {
     | '/_authenticated/discipline_/assembly'
     | '/_authenticated/discipline_/attendance'
     | '/_authenticated/discipline_/calendar'
+    | '/_authenticated/discipline_/conduct'
     | '/_authenticated/discipline_/duty'
     | '/_authenticated/discipline_/periods'
     | '/_authenticated/discipline_/permissions'
@@ -693,6 +706,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDisciplineCalendarRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/discipline_/conduct': {
+      id: '/_authenticated/discipline_/conduct'
+      path: '/discipline/conduct'
+      fullPath: '/discipline/conduct'
+      preLoaderRoute: typeof AuthenticatedDisciplineConductRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/discipline_/duty': {
       id: '/_authenticated/discipline_/duty'
       path: '/discipline/duty'
@@ -799,6 +819,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDisciplineAssemblyRoute: typeof AuthenticatedDisciplineAssemblyRoute
   AuthenticatedDisciplineAttendanceRoute: typeof AuthenticatedDisciplineAttendanceRoute
   AuthenticatedDisciplineCalendarRoute: typeof AuthenticatedDisciplineCalendarRoute
+  AuthenticatedDisciplineConductRoute: typeof AuthenticatedDisciplineConductRoute
   AuthenticatedDisciplineDutyRoute: typeof AuthenticatedDisciplineDutyRoute
   AuthenticatedDisciplinePeriodsRoute: typeof AuthenticatedDisciplinePeriodsRoute
   AuthenticatedDisciplinePermissionsRoute: typeof AuthenticatedDisciplinePermissionsRoute
@@ -834,6 +855,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDisciplineAttendanceRoute:
     AuthenticatedDisciplineAttendanceRoute,
   AuthenticatedDisciplineCalendarRoute: AuthenticatedDisciplineCalendarRoute,
+  AuthenticatedDisciplineConductRoute: AuthenticatedDisciplineConductRoute,
   AuthenticatedDisciplineDutyRoute: AuthenticatedDisciplineDutyRoute,
   AuthenticatedDisciplinePeriodsRoute: AuthenticatedDisciplinePeriodsRoute,
   AuthenticatedDisciplinePermissionsRoute:
