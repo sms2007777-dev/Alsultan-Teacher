@@ -76,7 +76,6 @@ function ConductPage() {
         if (height <= available) break;
         scale *= available / height;
         content.style.setProperty("zoom", String(scale));
-        content.style.width = `${100 / scale}%`;
       }
       if (!cancelled) printPage();
     }
