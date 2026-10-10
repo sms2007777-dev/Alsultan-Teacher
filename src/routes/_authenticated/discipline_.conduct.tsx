@@ -33,7 +33,7 @@ type Rec = Form & { id: string };
 
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const hijri = (d: string) => d ? new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(d + "T12:00:00")) : "";
-const blank = (): Form => ({ teacher_id: null, manual_name: "", manual_national_id: "", manual_specialization: "", follower_role: "principal", follower_name: "", followup_date: today(), items: DEFAULT_ITEMS.map((text) => ({ text, rating: "", note: "" })), strengths: "", improvements: "", recommendations: "" });
+const blank = (tpl?: string[]): Form => ({ teacher_id: null, manual_name: "", manual_national_id: "", manual_specialization: "", follower_role: "principal", follower_name: "", followup_date: today(), items: (tpl && tpl.length ? tpl : DEFAULT_ITEMS).map((text) => ({ text, rating: "", note: "" })), strengths: "", improvements: "", recommendations: "" });
 const inp = "h-11 w-full rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none";
 const ta = "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none";
 
@@ -44,10 +44,13 @@ function ConductPage() {
   const [editId, setEditId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [tpl, setTpl] = useState<string[]>([]);
+  const [tplBusy, setTplBusy] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [q, setQ] = useState("");
   const [printRec, setPrintRec] = useState<Form | null>(null);
   const printRef = useRef<HTMLDivElement>(null);
+  const loadedTpl = useRef(false);
   const gen = useServerFn(generateConductAnalysis);
 
   useEffect(() => {
@@ -85,10 +88,16 @@ function ConductPage() {
   }, [printRec]);
 
   async function load() {
-    const [t, r] = await Promise.all([
+    const [t, r, st] = await Promise.all([
       supabase.from("teachers").select("id,full_name,national_id,specialization"),
       supabase.from("conduct_followups").select("*").order("followup_date", { ascending: false }).order("created_at", { ascending: false }),
+      supabase.from("conduct_settings").select("items").eq("id", 1).maybeSingle(),
     ]);
+    const saved = Array.isArray(st.data?.items) ? (st.data!.items as unknown[]).filter((x): x is string => typeof x === "string" && !!x.trim()) : [];
+    if (saved.length) {
+      setTpl(saved);
+      if (!loadedTpl.current) { loadedTpl.current = true; setF((x) => (x.items.every((i) => !i.rating && !i.note) ? { ...x, items: saved.map((text) => ({ text, rating: "", note: "" })) } : x)); }
+    }
     setTeachers((t.data ?? []).sort((a, b) => a.full_name.localeCompare(b.full_name, "ar")));
     setRecs((r.data ?? []) as unknown as Rec[]);
   }
@@ -136,11 +145,20 @@ function ConductPage() {
     return true;
   }
   async function saveAndPrint() { if (await save()) doPrint({ ...f, items: f.items.filter((i) => i.text.trim()) }); }
+  async function saveItemsTemplate() {
+    const texts = f.items.map((i) => i.text.trim()).filter(Boolean);
+    if (!texts.length) { toast.error("أضف بندًا واحدًا على الأقل"); return; }
+    setTplBusy(true);
+    const { error } = await supabase.from("conduct_settings").upsert({ id: 1, items: texts } as never);
+    setTplBusy(false);
+    if (error) { toast.error("تعذّر حفظ البنود: " + error.message); return; }
+    setTpl(texts); toast.success("حُفظت البنود وستظهر في كل استمارة جديدة");
+  }
   async function remove(id: string) {
     if (!confirm("حذف هذه المتابعة نهائيًا؟")) return;
     const { error } = await supabase.from("conduct_followups").delete().eq("id", id);
     if (error) { toast.error(error.message); return; }
-    if (editId === id) { setEditId(null); setF(blank()); }
+    if (editId === id) { setEditId(null); setF(blank(tpl)); }
     toast.success("حُذفت"); await load();
   }
   async function generate() {
@@ -174,7 +192,7 @@ function ConductPage() {
         <section className="rounded-2xl border border-border bg-card p-5 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h1 className="font-display text-2xl font-extrabold">{editId ? "تعديل متابعة السلوك الوظيفي" : "استمارة متابعة السلوك الوظيفي"}</h1>
-            {editId && <Button variant="ghost" onClick={() => { setEditId(null); setDirty(false); setF(blank()); }}><X className="ml-1 h-4 w-4" />متابعة جديدة</Button>}
+            {editId && <Button variant="ghost" onClick={() => { setEditId(null); setDirty(false); setF(blank(tpl)); }}><X className="ml-1 h-4 w-4" />متابعة جديدة</Button>}
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="text-sm font-medium sm:col-span-3">المعلم
@@ -197,7 +215,8 @@ function ConductPage() {
 
           <div>
             <div className="mb-2 flex items-center justify-between"><h2 className="font-bold">أولًا: بنود السلوك الوظيفي</h2>
-              <Button size="sm" variant="outline" onClick={() => set("items", [...f.items, { text: "", rating: "", note: "" }])}><Plus className="ml-1 h-4 w-4" />إضافة بند</Button></div>
+              <div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => set("items", [...f.items, { text: "", rating: "", note: "" }])}><Plus className="ml-1 h-4 w-4" />إضافة بند</Button>
+              <Button size="sm" variant="secondary" disabled={tplBusy} onClick={saveItemsTemplate}>{tplBusy ? <Loader2 className="ml-1 h-4 w-4 animate-spin" /> : <Save className="ml-1 h-4 w-4" />}حفظ البنود</Button></div></div>
             <div className="overflow-x-auto rounded-lg border border-border">
               <table className="w-full min-w-[720px] text-sm">
                 <thead className="bg-muted"><tr><th className="p-2 w-8">م</th><th className="p-2 text-right">البند</th>{RATINGS.map((r) => <th key={r} className="p-2 w-24">{r}</th>)}<th className="p-2 text-right">ملاحظات</th><th className="w-10" /></tr></thead>
