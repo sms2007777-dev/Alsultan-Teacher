@@ -1,5 +1,5 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowRight, Loader2, Pencil, Plus, Printer, Save, Search, Sparkles, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -46,7 +46,43 @@ function ConductPage() {
   const [aiBusy, setAiBusy] = useState(false);
   const [q, setQ] = useState("");
   const [printRec, setPrintRec] = useState<Form | null>(null);
+  const printRef = useRef<HTMLDivElement>(null);
   const gen = useServerFn(generateConductAnalysis);
+
+  useEffect(() => {
+    if (!printRec) return;
+    let cancelled = false;
+    async function preparePrint() {
+      await document.fonts.ready;
+      const sheet = printRef.current;
+      if (!sheet || cancelled) return;
+      await Promise.all(Array.from(sheet.querySelectorAll("img")).map((img) => img.decode().catch(() => undefined)));
+      if (cancelled) return;
+      const content = sheet.querySelector<HTMLElement>(".cf-content");
+      if (!content) return;
+      content.style.removeProperty("zoom");
+      content.style.removeProperty("width");
+      const available = sheet.clientHeight - 2;
+      let size = 10;
+      content.style.fontSize = `${size}pt`;
+      while (content.scrollHeight > available && size > 7.5) {
+        size -= 0.25;
+        content.style.fontSize = `${size}pt`;
+      }
+      // Keep extra-long notes complete rather than truncating them.
+      let scale = 1;
+      for (let i = 0; i < 8; i++) {
+        const height = content.getBoundingClientRect().height;
+        if (height <= available) break;
+        scale *= available / height;
+        content.style.setProperty("zoom", String(scale));
+        content.style.width = `${100 / scale}%`;
+      }
+      if (!cancelled) printPage();
+    }
+    void preparePrint();
+    return () => { cancelled = true; };
+  }, [printRec]);
 
   async function load() {
     const [t, r] = await Promise.all([
@@ -98,22 +134,17 @@ function ConductPage() {
     } catch (e) { toast.error(e instanceof Error ? e.message : "تعذّر التوليد"); }
     finally { setAiBusy(false); }
   }
-  function doPrint(r: Form) { setPrintRec(r); setTimeout(() => printPage(), 200); }
+  function doPrint(r: Form) { setPrintRec({ ...r }); }
   const shown = recs.filter((r) => { const s = q.trim(); return !s || person(r).name.includes(s) || ROLES[r.follower_role]?.includes(s); });
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground" dir="rtl">
       <style>{`@media print{
-        @page{size:A4 portrait;margin:10mm}
+        @page{size:A4 portrait;margin:8mm}
         body *{visibility:hidden!important}
         .cf-print,.cf-print *{visibility:visible!important}
-        .cf-print{display:block!important;position:absolute;inset:0;width:100%;font-size:10.5pt;color:#000}
-        .cf-print table{width:100%;border-collapse:collapse;table-layout:fixed}
-        .cf-print th,.cf-print td{border:1px solid #6b7f95;padding:4px 6px;text-align:right;word-break:break-word;vertical-align:top}
-        .cf-print th{background:#e8eef5!important;text-align:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-        .cf-print tr,.cf-print .cf-block{break-inside:avoid}
-        .cf-print h3{font-size:11.5pt;font-weight:800;margin:4mm 0 1.5mm}
-        .cf-print .cf-text{white-space:pre-wrap;border:1px solid #6b7f95;padding:3mm;min-height:14mm;line-height:1.7}
+        .cf-print{position:absolute!important;top:0!important;left:0!important}
+        body:has(.cf-print) #sultan-print-footer{visibility:visible!important}
       }`}</style>
       <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md print:hidden">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-8">
@@ -199,7 +230,7 @@ function ConductPage() {
       </main>
 
       {printRec && (() => { const pp = person(printRec); const items = printRec.items.filter((i) => i.text.trim()); return (
-        <div className="cf-print hidden" dir="rtl">
+        <div ref={printRef} className="cf-print" dir="rtl"><div className="cf-content">
           <PrintHeader title="استمارة متابعة السلوك الوظيفي" />
           <table><tbody>
             <tr><th style={{ width: "18%" }}>اسم المعلم</th><td>{pp.name}</td><th style={{ width: "14%" }}>رقم الهوية</th><td>{pp.nid}</td></tr>
@@ -207,20 +238,20 @@ function ConductPage() {
             <tr><th>مسؤول المتابعة</th><td colSpan={3}>{ROLES[printRec.follower_role]}{printRec.follower_name ? ` — ${printRec.follower_name}` : ""}</td></tr>
           </tbody></table>
           <h3>أولًا: بنود السلوك الوظيفي</h3>
-          <table>
+          <table className="cf-ratings">
             <thead><tr><th style={{ width: "6%" }}>م</th><th style={{ width: "30%" }}>البند</th>{RATINGS.map((r) => <th key={r} style={{ width: "10%" }}>{r}</th>)}<th>ملاحظات</th></tr></thead>
             <tbody>{items.map((it, i) => <tr key={i}><td style={{ textAlign: "center" }}>{(i + 1).toLocaleString("ar-SA")}</td><td>{it.text}</td>{RATINGS.map((r) => <td key={r} style={{ textAlign: "center", fontWeight: 800 }}>{it.rating === r ? "✓" : ""}</td>)}<td>{it.note}</td></tr>)}</tbody>
           </table>
-          {([["strengths", "ثانيًا: نقاط القوة"], ["improvements", "ثالثًا: جوانب تحتاج إلى تحسين"], ["recommendations", "رابعًا: التوصيات"]] as const).map(([k, l]) => (
+          <div className="cf-analysis">{([["strengths", "ثانيًا: نقاط القوة"], ["improvements", "ثالثًا: جوانب تحتاج إلى تحسين"], ["recommendations", "رابعًا: التوصيات"]] as const).map(([k, l]) => (
             <div key={k} className="cf-block"><h3>{l}</h3><div className="cf-text">{printRec[k]}</div></div>
-          ))}
-          <div className="cf-block"><h3>الاعتماد والتوقيع</h3>
+          ))}</div>
+          <div className="cf-block cf-signatures"><h3>الاعتماد والتوقيع</h3>
             <table><tbody>
               <tr><th style={{ width: "22%" }}>{ROLES[printRec.follower_role]}</th><td>{printRec.follower_name || "…………………………"}</td><th style={{ width: "12%" }}>التوقيع</th><td style={{ width: "26%" }} /></tr>
               <tr><th>المعلم</th><td>{pp.name}</td><th>التوقيع</th><td style={{ height: "12mm" }} /></tr>
             </tbody></table>
           </div>
-        </div>); })()}
+        </div></div>); })()}
     </div>
   );
 }
