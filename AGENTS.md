@@ -40,3 +40,4 @@
 - Madrasati weekly print uses a dedicated sibling document of visible filtered rows, so app chrome never leaks into print.
 - Role surveys use admin-only job/follow-up tasks and question task links in generation/analysis/plans to avoid generic needs.
 - Curriculum tracking uses curriculum_* tables; only admins write executions (trigger keeps history), teachers read own approved plans via my_curriculum_*_ids(), so status is never self-reported.
+- Conduct follow-ups live in `conduct_followups` (teacher_id link, manual_* only when no teacher; items JSON per record) so teacher data is never duplicated.
