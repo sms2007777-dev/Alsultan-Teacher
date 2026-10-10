@@ -579,6 +579,68 @@ export type Database = {
         }
         Relationships: []
       }
+      conduct_followups: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          follower_name: string
+          follower_role: string
+          followup_date: string
+          id: string
+          improvements: string
+          items: Json
+          manual_name: string
+          manual_national_id: string
+          manual_specialization: string
+          recommendations: string
+          strengths: string
+          teacher_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          follower_name?: string
+          follower_role?: string
+          followup_date?: string
+          id?: string
+          improvements?: string
+          items?: Json
+          manual_name?: string
+          manual_national_id?: string
+          manual_specialization?: string
+          recommendations?: string
+          strengths?: string
+          teacher_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          follower_name?: string
+          follower_role?: string
+          followup_date?: string
+          id?: string
+          improvements?: string
+          items?: Json
+          manual_name?: string
+          manual_national_id?: string
+          manual_specialization?: string
+          recommendations?: string
+          strengths?: string
+          teacher_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conduct_followups_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       curriculum_executions: {
         Row: {
           created_at: string
