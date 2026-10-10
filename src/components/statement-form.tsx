@@ -1,11 +1,19 @@
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { Loader2, Sparkles } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { PrintHeader } from "@/components/print-header";
 import { ar, dayName, hijri, type Rec } from "@/lib/accountability";
+import { generateStatementBody } from "@/lib/accountability-ai.functions";
 
 const input = "mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm";
 export function StatementFields({ record, onChange }: { record: Rec; onChange: (r: Rec) => void }) {
   const set = (key: string, value: string) => onChange({ ...record, values: { ...record.values, [key]: value } });
+  const [idea, setIdea] = useState(""); const [busy, setBusy] = useState(false);
+  const gen = useServerFn(generateStatementBody);
   return <div className="space-y-4">
     <div className="grid gap-3 sm:grid-cols-2">
       <label className="text-sm font-medium">اسم المعلم<input className={input} readOnly value={record.person_name} /></label>
@@ -14,6 +22,16 @@ export function StatementFields({ record, onChange }: { record: Rec; onChange: (
       <label className="text-sm font-medium">التاريخ الهجري<input className={input} readOnly value={hijri(record.record_date)} /></label>
     </div>
     <p className="font-semibold">السلام عليكم ورحمة الله وبركاته.</p>
+    <div className="rounded-lg border border-dashed border-input p-3 space-y-2">
+      <label className="block text-sm font-medium">فكرة الإفادة (للتوليد بالذكاء)<textarea aria-label="فكرة الإفادة" className={input} rows={2} maxLength={2000} placeholder="مثال: تأخر المعلم عن الحصة الثالثة ٢٠ دقيقة" value={idea} onChange={e => setIdea(e.target.value)} /></label>
+      <Button type="button" size="sm" variant="outline" disabled={busy || !idea.trim()} onClick={async () => {
+        if (record.values["statement_body"]?.trim() && !confirm("سيُستبدل مضمون الإفادة الحالي بالنص المولد. متابعة؟")) return;
+        setBusy(true);
+        try { const r = await gen({ data: { idea: idea.trim(), teacher: record.person_name } }); set("statement_body", r.text); toast.success("تم توليد المضمون — راجعه قبل الحفظ"); }
+        catch (e) { toast.error(e instanceof Error ? e.message : "تعذّر التوليد"); }
+        finally { setBusy(false); }
+      }}>{busy ? <Loader2 className="animate-spin" /> : <Sparkles />}توليد المضمون بالذكاء</Button>
+    </div>
     <label className="block text-sm font-medium">مضمون الإفادة<textarea aria-label="مضمون الإفادة" className={input} rows={6} maxLength={12000} value={record.values["statement_body"] ?? ""} onChange={e => set("statement_body", e.target.value)} /></label>
     <label className="block text-sm font-medium">رأي مدير المدرسة<textarea aria-label="رأي مدير المدرسة" className={input} rows={3} maxLength={4000} value={record.values["principal_opinion"] ?? ""} onChange={e => set("principal_opinion", e.target.value)} /></label>
     <div className="grid gap-3 sm:grid-cols-2">

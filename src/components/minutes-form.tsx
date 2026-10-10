@@ -1,10 +1,14 @@
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PrintHeader } from "@/components/print-header";
 import { linesFor } from "@/components/statement-form";
 import { ar, dayName, hijri, type Rec } from "@/lib/accountability";
+import { generateMinutesDecisions } from "@/lib/accountability-ai.functions";
 
 type Attendee = { name: string; role: string };
 export function minutesAttendees(r: Rec): Attendee[] {
@@ -14,6 +18,8 @@ const inp = "mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 
 const sections = [["minutes_facts", "وقائع المحضر"], ["minutes_statements", "الإفادات والأقوال"], ["minutes_decisions", "التوصيات والقرارات"]] as const;
 export function MinutesFields({ record, onChange }: { record: Rec; onChange: (r: Rec) => void }) {
   const set = (key: string, value: string) => onChange({ ...record, values: { ...record.values, [key]: value } });
+  const [busy, setBusy] = useState(false);
+  const gen = useServerFn(generateMinutesDecisions);
   const attendees = minutesAttendees(record);
   const updateAttendees = (next: Attendee[]) => set("minutes_attendees", JSON.stringify(next));
   return <div className="space-y-4">
@@ -28,7 +34,19 @@ export function MinutesFields({ record, onChange }: { record: Rec; onChange: (r:
       <label className="text-sm">الصفة<input aria-label={`صفة الحاضر ${i + 1}`} className={inp} maxLength={100} value={a.role} onChange={e => updateAttendees(attendees.map((x, n) => n === i ? { ...x, role: e.target.value } : x))} /></label>
       <Button size="icon" variant="ghost" aria-label={`حذف الحاضر ${i + 1}`} onClick={() => updateAttendees(attendees.filter((_, n) => n !== i))}><Trash2 /></Button>
     </div>)}
-    {sections.map(([key, label]) => <label key={key} className="block text-sm font-medium">{label}<textarea aria-label={label} className={inp} rows={4} maxLength={12000} value={record.values[key] ?? ""} onChange={e => set(key, e.target.value)} /></label>)}
+    {sections.map(([key, label]) => <div key={key}>
+      {key === "minutes_decisions" && <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs text-muted-foreground">تُولد التوصيات من الوقائع والإفادات المكتوبة أعلاه.</span>
+        <Button type="button" size="sm" variant="outline" disabled={busy || !record.values["minutes_facts"]?.trim() || !record.values["minutes_statements"]?.trim()} onClick={async () => {
+          if (record.values["minutes_decisions"]?.trim() && !confirm("ستُستبدل التوصيات الحالية بالنص المولد. متابعة؟")) return;
+          setBusy(true);
+          try { const r = await gen({ data: { subject: record.values["minutes_subject"] ?? "", facts: record.values["minutes_facts"]!.trim(), statements: record.values["minutes_statements"]!.trim() } }); set("minutes_decisions", r.text); toast.success("تم توليد التوصيات — راجعها قبل الحفظ"); }
+          catch (e) { toast.error(e instanceof Error ? e.message : "تعذّر التوليد"); }
+          finally { setBusy(false); }
+        }}>{busy ? <Loader2 className="animate-spin" /> : <Sparkles />}توليد التوصيات والقرارات بالذكاء</Button>
+      </div>}
+      <label className="block text-sm font-medium">{label}<textarea aria-label={label} className={inp} rows={4} maxLength={12000} value={record.values[key] ?? ""} onChange={e => set(key, e.target.value)} /></label>
+    </div>)}
     <label className="block text-sm font-medium">اسم مدير المدرسة<input aria-label="اسم مدير المدرسة" className={inp} maxLength={120} value={record.values["minutes_principal"] ?? ""} onChange={e => set("minutes_principal", e.target.value)} /></label>
   </div>;
 }
