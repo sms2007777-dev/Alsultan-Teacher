@@ -215,8 +215,8 @@ function ConductPage() {
 
           <div>
             <div className="mb-2 flex items-center justify-between"><h2 className="font-bold">أولًا: بنود السلوك الوظيفي</h2>
-              <Button size="sm" variant="outline" onClick={() => set("items", [...f.items, { text: "", rating: "", note: "" }])}><Plus className="ml-1 h-4 w-4" />إضافة بند</Button>
-              <Button size="sm" variant="secondary" disabled={tplBusy} onClick={saveItemsTemplate}>{tplBusy ? <Loader2 className="ml-1 h-4 w-4 animate-spin" /> : <Save className="ml-1 h-4 w-4" />}حفظ البنود</Button></div>
+              <div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => set("items", [...f.items, { text: "", rating: "", note: "" }])}><Plus className="ml-1 h-4 w-4" />إضافة بند</Button>
+              <Button size="sm" variant="secondary" disabled={tplBusy} onClick={saveItemsTemplate}>{tplBusy ? <Loader2 className="ml-1 h-4 w-4 animate-spin" /> : <Save className="ml-1 h-4 w-4" />}حفظ البنود</Button></div></div>
             <div className="overflow-x-auto rounded-lg border border-border">
               <table className="w-full min-w-[720px] text-sm">
                 <thead className="bg-muted"><tr><th className="p-2 w-8">م</th><th className="p-2 text-right">البند</th>{RATINGS.map((r) => <th key={r} className="p-2 w-24">{r}</th>)}<th className="p-2 text-right">ملاحظات</th><th className="w-10" /></tr></thead>
