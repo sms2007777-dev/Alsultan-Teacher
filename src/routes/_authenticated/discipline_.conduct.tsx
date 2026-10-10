@@ -43,6 +43,7 @@ function ConductPage() {
   const [f, setF] = useState<Form>(blank());
   const [editId, setEditId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [q, setQ] = useState("");
   const [printRec, setPrintRec] = useState<Form | null>(null);
@@ -93,7 +94,7 @@ function ConductPage() {
   }
   useEffect(() => { void load(); }, []);
 
-  const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((p) => ({ ...p, [k]: v }));
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => { setDirty(true); setF((p) => ({ ...p, [k]: v })); };
   const setItem = (i: number, patch: Partial<Item>) => set("items", f.items.map((x, n) => (n === i ? { ...x, ...patch } : x)));
   const person = (r: Form) => {
     const t = r.teacher_id ? teachers.find((x) => x.id === r.teacher_id) : null;
@@ -101,22 +102,40 @@ function ConductPage() {
   };
   const p = person(f);
 
-  async function save() {
-    if (!p.name.trim()) { toast.error("اختر المعلم أو اكتب اسمه"); return; }
-    if (!f.followup_date) { toast.error("حدد التاريخ"); return; }
-    const items = f.items.map((i) => ({ ...i, text: i.text.trim() })).filter((i) => i.text);
-    if (!items.length) { toast.error("أضف بندًا واحدًا على الأقل"); return; }
+  async function save(): Promise<boolean> {
+    if (busy) return false;
+    if (!p.name.trim()) { toast.error("اختر المعلم أو اكتب اسمه"); return false; }
+    if (!f.followup_date) { toast.error("حدد التاريخ"); return false; }
+    const items = f.items.map((i) => ({ text: i.text.trim(), rating: i.rating, note: i.note })).filter((i) => i.text);
+    if (!items.length) { toast.error("أضف بندًا واحدًا على الأقل"); return false; }
     setBusy(true);
-    const payload = { ...f, items, ...(f.teacher_id ? { manual_name: "", manual_national_id: "", manual_specialization: "" } : {}) };
+    const payload = {
+      teacher_id: f.teacher_id,
+      manual_name: f.teacher_id ? "" : f.manual_name,
+      manual_national_id: f.teacher_id ? "" : f.manual_national_id,
+      manual_specialization: f.teacher_id ? "" : f.manual_specialization,
+      follower_role: f.follower_role,
+      follower_name: f.follower_name,
+      followup_date: f.followup_date,
+      items,
+      strengths: f.strengths,
+      improvements: f.improvements,
+      recommendations: f.recommendations,
+    };
     const { data: u } = await supabase.auth.getUser();
     const res = editId
       ? await supabase.from("conduct_followups").update(payload as never).eq("id", editId).select("id").single()
       : await supabase.from("conduct_followups").insert({ ...payload, created_by: u.user?.id ?? null } as never).select("id").single();
     setBusy(false);
-    if (res.error) { toast.error("تعذّر الحفظ: " + res.error.message); return; }
+    if (res.error) { toast.error("تعذّر الحفظ: " + res.error.message); return false; }
     toast.success(editId ? "حُفظت التعديلات" : "حُفظت المتابعة");
-    setEditId(res.data.id); await load();
+    setEditId(res.data.id);
+    setF((x) => ({ ...x, items }));
+    setDirty(false);
+    await load();
+    return true;
   }
+  async function saveAndPrint() { if (await save()) doPrint({ ...f, items: f.items.filter((i) => i.text.trim()) }); }
   async function remove(id: string) {
     if (!confirm("حذف هذه المتابعة نهائيًا؟")) return;
     const { error } = await supabase.from("conduct_followups").delete().eq("id", id);
@@ -129,7 +148,7 @@ function ConductPage() {
     setAiBusy(true);
     try {
       const r = await gen({ data: { teacherId: f.teacher_id, items: f.items.filter((i) => i.text.trim()) } });
-      setF((x) => ({ ...x, ...r })); toast.success("تم التوليد — راجع النص وعدّله قبل الحفظ");
+      setDirty(true); setF((x) => ({ ...x, ...r })); toast.success("تم التوليد — راجع النص وعدّله قبل الحفظ");
     } catch (e) { toast.error(e instanceof Error ? e.message : "تعذّر التوليد"); }
     finally { setAiBusy(false); }
   }
@@ -155,7 +174,7 @@ function ConductPage() {
         <section className="rounded-2xl border border-border bg-card p-5 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h1 className="font-display text-2xl font-extrabold">{editId ? "تعديل متابعة السلوك الوظيفي" : "استمارة متابعة السلوك الوظيفي"}</h1>
-            {editId && <Button variant="ghost" onClick={() => { setEditId(null); setF(blank()); }}><X className="ml-1 h-4 w-4" />متابعة جديدة</Button>}
+            {editId && <Button variant="ghost" onClick={() => { setEditId(null); setDirty(false); setF(blank()); }}><X className="ml-1 h-4 w-4" />متابعة جديدة</Button>}
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="text-sm font-medium sm:col-span-3">المعلم
@@ -202,8 +221,9 @@ function ConductPage() {
             <label key={k} className="block text-sm font-bold">{l}<textarea aria-label={l} className={ta + " mt-1 font-normal"} rows={4} maxLength={6000} value={f[k]} onChange={(e) => set(k, e.target.value)} /></label>
           ))}
           <div className="flex flex-wrap gap-2">
-            <Button disabled={busy} onClick={save}><Save className="ml-1 h-4 w-4" />{editId ? "حفظ التعديلات" : "حفظ المتابعة"}</Button>
-            <Button variant="outline" onClick={() => doPrint(f)}><Printer className="ml-1 h-4 w-4" />طباعة</Button>
+            <Button disabled={busy} onClick={() => void save()}>{busy ? <Loader2 className="ml-1 h-4 w-4 animate-spin" /> : <Save className="ml-1 h-4 w-4" />}{editId ? "حفظ التعديلات" : "حفظ المتابعة"}</Button>
+            <Button variant="outline" disabled={busy} onClick={() => void saveAndPrint()}><Printer className="ml-1 h-4 w-4" />حفظ وطباعة</Button>
+            {dirty && <span className="self-center text-xs font-medium text-destructive">توجد تعديلات غير محفوظة</span>}
           </div>
         </section>
 
@@ -217,7 +237,7 @@ function ConductPage() {
               <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <div><div className="font-medium">{person(r).name}</div><div className="text-xs text-muted-foreground">{hijri(r.followup_date)} · {ROLES[r.follower_role]}{r.follower_name ? ` — ${r.follower_name}` : ""}</div></div>
                 <div className="flex gap-1">
-                  <Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => { const { id, ...rest } = r; setEditId(id); setF({ ...blank(), ...rest }); window.scrollTo({ top: 0, behavior: "smooth" }); }}><Pencil className="h-4 w-4" /></Button>
+                  <Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => { const { id, ...rest } = r; setEditId(id); setDirty(false); setF({ ...blank(), ...rest }); window.scrollTo({ top: 0, behavior: "smooth" }); }}><Pencil className="h-4 w-4" /></Button>
                   <Button size="icon" variant="ghost" aria-label="طباعة" onClick={() => doPrint(r)}><Printer className="h-4 w-4" /></Button>
                   <Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(r.id)}><Trash2 className="h-4 w-4" /></Button>
                 </div>
