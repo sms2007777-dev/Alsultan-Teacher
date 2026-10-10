@@ -641,6 +641,24 @@ export type Database = {
           },
         ]
       }
+      conduct_settings: {
+        Row: {
+          id: number
+          items: Json
+          updated_at: string
+        }
+        Insert: {
+          id?: number
+          items?: Json
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          items?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
       curriculum_executions: {
         Row: {
           created_at: string
