@@ -9,7 +9,6 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 
-- Keep the interface presentation-only until individual education sections are specified; this prevents premature workflows and data assumptions.
 - Use Lovable Cloud email authentication with an admin-only protected dashboard; profiles and roles remain separate for security.
 - Use the official uploaded Sultan logo through the shared CDN asset in both login and dashboard branding; this keeps the visual identity consistent.
 - Keep printable documents scoped to dedicated print wrappers: schedules use A4 landscape, while reports and official letters use A4 portrait, preventing app chrome and wide layouts from leaking into print.
@@ -27,7 +26,7 @@
 - Use a dedicated semantic section-navigation card style across the app, keeping data, report, and form cards on their existing content styles.
 - Admin follow-up stores each role's extracted task list as JSON on one row and daily marks per (role, task, date), so history and percentages derive from the same records.
 - Accountability PDF templates retain canvas overlays; statements and minutes use paginated official documents with existing values JSON; minutes numbers are database-assigned and immutable to avoid duplicates.
-- Teacher self-views for visits and recognition live in src/components/self-views.tsx; teachers read only their own approved visit plans/visits via RLS helper my_visit_plan_ids(), and the recognition log via the recognition_log() security-definer function, so no broad table access is opened.
+- Teacher self-views (src/components/self-views.tsx) read own visits via my_visit_plan_ids() and recognition via recognition_log(), so no broad table access opens.
 
 - School plans live in one `school_plans` table (category + editable title + items JSON with status) with PDFs in the private `school-plans` bucket, so fixed and unlimited plans share one editor.
 - Deputy weekly plans use a dedicated editor with weekly_data keyed by academic year and week start on the existing school_plans row, so academic, school, and student-affairs marks and extra work remain independent without widening access policies.
