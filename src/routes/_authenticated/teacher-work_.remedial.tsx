@@ -1,0 +1,309 @@
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import * as XLSX from "xlsx";
+import { toast } from "sonner";
+import { ArrowRight, BrainCircuit, FileUp, Loader2, Plus, Printer, Save, Trash2, X } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { PrintHeader } from "@/components/print-header";
+import { printPage } from "@/lib/print";
+import { pdfToImages } from "@/lib/schedule-utils";
+import { ar, hijri, todayIso } from "@/lib/accountability";
+import { extractRemedialStudents, suggestRemedial, type RemStudent } from "@/lib/remedial-ai.functions";
+
+export const Route = createFileRoute("/_authenticated/teacher-work_/remedial")({
+  beforeLoad: ({ context }) => { if (!context.isAdmin && !context.isTeacher) throw redirect({ to: "/dashboard" }); },
+  head: () => ({
+    meta: [
+      { title: "الخطط العلاجية الذكية | منصة السلطان الذكية" },
+      { name: "description", content: "خطط علاجية فردية لكل طالب مستخرجة من تحليل النتائج مع متابعة ولي الأمر والمدرسة." },
+      { property: "og:title", content: "الخطط العلاجية الذكية | منصة السلطان الذكية" },
+      { property: "og:description", content: "رفع تحليل النتائج وبناء خطة علاجية فردية قابلة للطباعة." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: RemedialPage,
+});
+
+type Action = { action: string; goal: string; duration: string; tool: string };
+type Sign = { role: string; name: string; note: string; date: string };
+type Data = {
+  weaknesses: string[]; causes: string[]; actions: Action[];
+  pre: string; post: string; max: string; mastery: string; next: string;
+  home: string; parentNote: string; parentName: string; parentDate: string; school: Sign[];
+};
+type Plan = { id?: string; student_name: string; grade: string; subject: string; teacher_name: string; plan_date: string; term: string; data: Data };
+
+const ROLES = ["معلم المادة", "الموجه الطلابي", "وكيل المدرسة", "مدير المدرسة"];
+const MASTERY = ["لم يتقن", "متقن جزئيًا", "متقن", "متقن بتميز"];
+const DEF_W = ["ضعف القراءة والفهم", "ضعف العمليات الحسابية", "ضعف الإملاء والكتابة", "ضعف حل المسائل", "ضعف التركيز والانتباه"];
+const DEF_C = ["كثرة الغياب", "ضعف المتابعة المنزلية", "ضعف المهارات السابقة", "قلة الدافعية", "صعوبات تعلم"];
+const termNow = () => (new Date().getMonth() >= 0 && new Date().getMonth() < 5 ? "الفصل الدراسي الثاني" : "الفصل الدراسي الأول");
+const blankData = (): Data => ({ weaknesses: [], causes: [], actions: [], pre: "", post: "", max: "", mastery: "", next: "", home: "", parentNote: "", parentName: "", parentDate: "", school: ROLES.map((role) => ({ role, name: "", note: "", date: "" })) });
+const blank = (teacher = ""): Plan => ({ student_name: "", grade: "", subject: "", teacher_name: teacher, plan_date: todayIso(), term: termNow(), data: blankData() });
+const inp = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm";
+const LS = "sultan-remedial-options-v1";
+
+function improvement(d: Data) {
+  const a = Number(d.pre), b = Number(d.post), m = Number(d.max) || 0;
+  if (d.pre === "" || d.post === "" || isNaN(a) || isNaN(b)) return null;
+  if (m > 0) return Math.round(((b - a) / m) * 1000) / 10;
+  return a > 0 ? Math.round(((b - a) / a) * 1000) / 10 : null;
+}
+
+async function fileToInput(file: File) {
+  if (/\.(xlsx|xls|csv)$/i.test(file.name)) {
+    const wb = XLSX.read(await file.arrayBuffer());
+    const text = wb.SheetNames.map((n) => XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[n]!, { header: 1, blankrows: false }).map((r) => r.join(" | ")).join("\n")).join("\n\n");
+    return { images: [], text: text.slice(0, 150_000) };
+  }
+  if (/\.pdf$/i.test(file.name)) {
+    const pdfjs = await (await import("@/lib/schedule-utils")).loadPdfjs();
+    const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+    let text = "";
+    for (let i = 1; i <= Math.min(doc.numPages, 12); i++) text += (await (await doc.getPage(i)).getTextContent()).items.map((it: any) => it.str).join(" ") + "\n";
+    if (text.replace(/\s/g, "").length > 80) return { images: [], text: text.slice(0, 150_000) };
+    return { images: await pdfToImages(file, 8), text: "" };
+  }
+  throw new Error("الصيغة غير مدعومة: ارفع Excel أو PDF");
+}
+
+function MultiPick({ label, value, options, onChange, onOptions }: { label: string; value: string[]; options: string[]; onChange: (v: string[]) => void; onOptions: (o: string[]) => void }) {
+  const [add, setAdd] = useState("");
+  const all = [...new Set([...options, ...value])];
+  return (
+    <div>
+      <div className="mb-1 text-sm font-bold">{label}</div>
+      <div className="no-print flex flex-wrap gap-1.5">
+        {all.map((o) => {
+          const on = value.includes(o);
+          return (
+            <span key={o} className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs ${on ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
+              <button onClick={() => onChange(on ? value.filter((x) => x !== o) : [...value, o])}>{o}</button>
+              <button aria-label="تعديل" onClick={() => { const n = prompt("تعديل البند", o)?.trim(); if (n && n !== o) { onOptions(options.map((x) => (x === o ? n : x))); onChange(value.map((x) => (x === o ? n : x))); } }} className="opacity-70">✎</button>
+              <button aria-label="حذف" onClick={() => { onOptions(options.filter((x) => x !== o)); onChange(value.filter((x) => x !== o)); }}><X className="h-3 w-3" /></button>
+            </span>
+          );
+        })}
+      </div>
+      <div className="no-print mt-2 flex gap-2">
+        <input value={add} onChange={(e) => setAdd(e.target.value)} placeholder="أضف بندًا…" className={inp} />
+        <button onClick={() => { const n = add.trim(); if (!n) return; onOptions([...new Set([...options, n])]); onChange([...new Set([...value, n])]); setAdd(""); }} className="h-10 rounded-lg border border-border px-3"><Plus className="h-4 w-4" /></button>
+      </div>
+      <ul className="print-only list-disc pe-5 text-sm">{value.map((v) => <li key={v}>{v}</li>)}</ul>
+    </div>
+  );
+}
+
+function RemedialPage() {
+  const extract = useServerFn(extractRemedialStudents);
+  const suggest = useServerFn(suggestRemedial);
+  const [list, setList] = useState<Plan[]>([]);
+  const [cur, setCur] = useState<Plan | null>(null);
+  const [teacher, setTeacher] = useState("");
+  const [busy, setBusy] = useState("");
+  const [q, setQ] = useState("");
+  const [opts, setOpts] = useState<{ w: string[]; c: string[] }>({ w: DEF_W, c: DEF_C });
+
+  useEffect(() => { try { const o = JSON.parse(localStorage.getItem(LS) || "null"); if (o?.w && o?.c) setOpts(o); } catch { /* ignore */ } }, []);
+  const saveOpts = (o: { w: string[]; c: string[] }) => { setOpts(o); localStorage.setItem(LS, JSON.stringify(o)); };
+
+  const load = async () => {
+    const { data } = await supabase.from("remedial_plans").select("*").order("created_at", { ascending: false }).limit(500);
+    setList(((data ?? []) as any[]).map((r) => ({ ...r, data: { ...blankData(), ...(r.data ?? {}) } })));
+  };
+  useEffect(() => {
+    void load();
+    void (async () => {
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) return;
+      const { data: t } = await supabase.from("teachers").select("full_name").eq("user_id", u.user.id).maybeSingle();
+      setTeacher(t?.full_name ?? "");
+    })();
+  }, []);
+
+  const set = (p: Partial<Plan>) => setCur((c) => (c ? { ...c, ...p } : c));
+  const setD = (p: Partial<Data>) => setCur((c) => (c ? { ...c, data: { ...c.data, ...p } } : c));
+
+  const onFile = async (file?: File) => {
+    if (!file) return;
+    setBusy("file");
+    try {
+      const { students } = await extract({ data: await fileToInput(file) });
+      if (!confirm(`وُجد ${ar(students.length)} طالبًا. إنشاء خطة لكل طالب وحفظها؟`)) return;
+      const { data: u } = await supabase.auth.getUser();
+      const rows = students.map((s: RemStudent) => ({
+        student_name: s.name, grade: s.grade, subject: s.subject, teacher_name: teacher, plan_date: todayIso(), term: termNow(), created_by: u.user!.id,
+        data: { ...blankData(), weaknesses: s.weaknesses, pre: s.score == null ? "" : String(s.score), max: s.max == null ? "" : String(s.max) } as never,
+      }));
+      const { error } = await supabase.from("remedial_plans").insert(rows);
+      if (error) throw error;
+      toast.success(`أُنشئت ${ar(rows.length)} خطة علاجية`);
+      await load();
+    } catch (e: any) { toast.error(e?.message ?? "تعذّر قراءة الملف"); } finally { setBusy(""); }
+  };
+
+  const gen = async () => {
+    if (!cur) return;
+    if (!cur.data.weaknesses.length) return toast.error("حدد مظاهر الضعف أولًا");
+    setBusy("ai");
+    try {
+      const s = await suggest({ data: { subject: cur.subject, grade: cur.grade, weaknesses: cur.data.weaknesses } });
+      setD({ causes: [...new Set([...cur.data.causes, ...s.causes])], actions: [...cur.data.actions, ...s.actions], home: cur.data.home || s.home.join("\n"), next: cur.data.next || s.next });
+      toast.success("أُضيفت المقترحات، راجعها قبل الحفظ");
+    } catch (e: any) { toast.error(e?.message ?? "تعذّر التوليد"); } finally { setBusy(""); }
+  };
+
+  const save = async () => {
+    if (!cur) return false;
+    if (!cur.student_name.trim()) { toast.error("اكتب اسم الطالب"); return false; }
+    setBusy("save");
+    const body = { student_name: cur.student_name.trim(), grade: cur.grade, subject: cur.subject, teacher_name: cur.teacher_name, plan_date: cur.plan_date, term: cur.term, data: cur.data as never };
+    const res = cur.id ? await supabase.from("remedial_plans").update(body).eq("id", cur.id).select("id").single() : await supabase.from("remedial_plans").insert(body).select("id").single();
+    setBusy("");
+    if (res.error) { toast.error("تعذّر الحفظ: " + res.error.message); return false; }
+    set({ id: res.data.id });
+    toast.success("تم حفظ الخطة");
+    await load();
+    return true;
+  };
+  const remove = async (id: string) => {
+    if (!confirm("حذف الخطة؟")) return;
+    const { error } = await supabase.from("remedial_plans").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    toast.success("حُذفت"); if (cur?.id === id) setCur(null); await load();
+  };
+
+  const style = <style>{`@media print{@page{size:A4 portrait;margin:9mm}body{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.no-print{display:none!important}.print-only{display:block!important}.rp-print{padding:0!important;max-width:none!important;font-size:10.5pt}.rp-print section{border:1px solid #333!important;box-shadow:none!important;break-inside:avoid;padding:6px 8px!important;margin-bottom:6px!important}.rp-print table{width:100%;border-collapse:collapse;font-size:9.5pt}.rp-print th,.rp-print td{border:1px solid #333;padding:3px 4px}tr{break-inside:avoid}input,textarea,select{border:none!important;background:transparent!important;resize:none;padding:0!important;height:auto!important;appearance:none}}.print-only{display:none}`}</style>;
+
+  const header = (
+    <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-5">
+        <Link to="/teacher-work" className="grid h-10 w-10 place-items-center rounded-lg border border-border" aria-label="رجوع"><ArrowRight className="h-5 w-5" /></Link>
+        <div className="text-sm text-muted-foreground">أعمال المعلم / <span className="font-medium text-foreground">الخطط العلاجية الذكية</span></div>
+      </div>
+    </header>
+  );
+
+  if (!cur) {
+    const shown = list.filter((p) => !q.trim() || `${p.student_name} ${p.subject} ${p.grade}`.includes(q.trim()));
+    return (
+      <div className="min-h-screen bg-background" dir="rtl">
+        {header}
+        <main className="mx-auto max-w-5xl space-y-4 px-5 py-6">
+          <div className="flex flex-wrap gap-2">
+            <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground">
+              {busy === "file" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />} رفع تحليل النتائج (PDF / Excel)
+              <input type="file" hidden accept=".pdf,.xlsx,.xls,.csv" disabled={!!busy} onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ""; }} />
+            </label>
+            <button onClick={() => setCur(blank(teacher))} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-4 text-sm font-bold"><Plus className="h-4 w-4" /> خطة يدوية</button>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث باسم الطالب أو المادة…" className={`${inp} ms-auto max-w-xs`} />
+          </div>
+          <p className="text-xs text-muted-foreground">تُستخرج أسماء الطلاب ودرجاتهم ومواطن ضعفهم كما وردت في الملف فقط، ثم تُنشأ خطة لكل طالب قابلة للتعديل.</p>
+          <div className="overflow-x-auto rounded-xl border border-border">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50"><tr><th className="p-2 text-start">الطالب</th><th className="p-2 text-start">الصف</th><th className="p-2 text-start">المادة</th><th className="p-2 text-start">مظاهر الضعف</th><th className="p-2 text-start">التحسن</th><th className="p-2"></th></tr></thead>
+              <tbody>
+                {shown.map((p) => { const im = improvement(p.data); return (
+                  <tr key={p.id} className="border-t border-border">
+                    <td className="p-2 font-medium">{p.student_name}</td><td className="p-2">{p.grade}</td><td className="p-2">{p.subject}</td>
+                    <td className="p-2 text-xs">{p.data.weaknesses.join("، ") || "—"}</td><td className="p-2">{im == null ? "—" : `${ar(im)}٪`}</td>
+                    <td className="p-2"><div className="flex gap-1"><button onClick={() => setCur(p)} className="rounded-lg border border-border px-2 py-1 text-xs">فتح</button><button onClick={() => remove(p.id!)} className="rounded-lg border border-destructive/40 px-2 py-1 text-destructive"><Trash2 className="h-3.5 w-3.5" /></button></div></td>
+                  </tr>); })}
+                {!shown.length && <tr><td colSpan={6} className="p-6 text-center text-muted-foreground">لا توجد خطط بعد</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  const d = cur.data;
+  const im = improvement(d);
+  const sec = "rounded-xl border border-border bg-card p-4 space-y-3";
+  return (
+    <div className="min-h-screen bg-background" dir="rtl">
+      {style}{header}
+      <main className="rp-print mx-auto max-w-5xl space-y-4 px-5 py-6">
+        <div className="print-only"><PrintHeader title="خطة علاجية فردية" /></div>
+        <div className="no-print flex flex-wrap gap-2">
+          <button onClick={() => setCur(null)} className="h-10 rounded-lg border border-border px-3 text-sm">رجوع للقائمة</button>
+          <button onClick={gen} disabled={!!busy} className="inline-flex h-10 items-center gap-2 rounded-lg border border-gold/60 bg-gold/10 px-3 text-sm font-bold">{busy === "ai" ? <Loader2 className="h-4 w-4 animate-spin" /> : <BrainCircuit className="h-4 w-4" />} اقتراح الأسباب والإجراءات بالذكاء</button>
+          <button onClick={save} disabled={!!busy} className="ms-auto inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground">{busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} حفظ</button>
+          <button onClick={async () => { if (await save()) setTimeout(printPage, 150); }} disabled={!!busy} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-4 text-sm font-bold"><Printer className="h-4 w-4" /> حفظ وطباعة / PDF</button>
+        </div>
+
+        <section className={sec}>
+          <h3 className="font-bold">البيانات الأساسية</h3>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {([["student_name", "اسم الطالب"], ["grade", "الصف"], ["subject", "المادة"], ["teacher_name", "المعلم"], ["term", "الفترة الدراسية"]] as const).map(([k, l]) => (
+              <label key={k} className="text-xs">{l}<input value={cur[k]} onChange={(e) => set({ [k]: e.target.value })} className={inp} /></label>
+            ))}
+            <label className="text-xs">التاريخ<input type="date" value={cur.plan_date} onChange={(e) => set({ plan_date: e.target.value })} className={`${inp} no-print`} /><div className="print-only text-sm">{hijri(cur.plan_date)}</div></label>
+          </div>
+        </section>
+
+        <section className={`${sec} grid gap-4 sm:grid-cols-2`}>
+          <MultiPick label="مظاهر الضعف" value={d.weaknesses} options={opts.w} onChange={(v) => setD({ weaknesses: v })} onOptions={(w) => saveOpts({ ...opts, w })} />
+          <MultiPick label="أسباب الضعف" value={d.causes} options={opts.c} onChange={(v) => setD({ causes: v })} onOptions={(c) => saveOpts({ ...opts, c })} />
+        </section>
+
+        <section className={sec}>
+          <div className="flex items-center"><h3 className="font-bold">الإجراءات العلاجية</h3><button onClick={() => setD({ actions: [...d.actions, { action: "", goal: "", duration: "", tool: "" }] })} className="no-print ms-auto inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs"><Plus className="h-3.5 w-3.5" /> إجراء</button></div>
+          <div className="overflow-x-auto"><table className="w-full text-sm">
+            <thead><tr className="bg-muted/50"><th className="p-1">م</th><th className="p-1">الإجراء</th><th className="p-1">الهدف</th><th className="p-1">المدة</th><th className="p-1">أداة القياس</th><th className="no-print"></th></tr></thead>
+            <tbody>{d.actions.map((a, i) => (
+              <tr key={i} className="border-t border-border">
+                <td className="p-1 text-center">{ar(i + 1)}</td>
+                {(["action", "goal", "duration", "tool"] as const).map((k) => <td key={k} className="p-1"><textarea rows={2} value={a[k]} onChange={(e) => setD({ actions: d.actions.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)) })} className="w-full rounded border border-input bg-background p-1 text-sm" /></td>)}
+                <td className="no-print"><button onClick={() => setD({ actions: d.actions.filter((_, j) => j !== i) })} className="text-destructive"><Trash2 className="h-4 w-4" /></button></td>
+              </tr>))}</tbody>
+          </table></div>
+        </section>
+
+        <section className={sec}>
+          <h3 className="font-bold">قياس التحسن</h3>
+          <div className="grid gap-2 sm:grid-cols-5">
+            <label className="text-xs">المستوى القبلي<input value={d.pre} onChange={(e) => setD({ pre: e.target.value })} className={inp} /></label>
+            <label className="text-xs">المستوى البعدي<input value={d.post} onChange={(e) => setD({ post: e.target.value })} className={inp} /></label>
+            <label className="text-xs">الدرجة العظمى<input value={d.max} onChange={(e) => setD({ max: e.target.value })} className={inp} /></label>
+            <div className="text-xs">نسبة التحسن<div className="flex h-10 items-center font-bold">{im == null ? "—" : `${ar(im)}٪`}</div></div>
+            <label className="text-xs">مستوى الإتقان<select value={d.mastery} onChange={(e) => setD({ mastery: e.target.value })} className={inp}><option value="">—</option>{MASTERY.map((m) => <option key={m}>{m}</option>)}</select></label>
+          </div>
+          <label className="block text-xs">التوصية التالية<textarea rows={2} value={d.next} onChange={(e) => setD({ next: e.target.value })} className="w-full rounded-lg border border-input bg-background p-2 text-sm" /></label>
+        </section>
+
+        <section className={sec}>
+          <h3 className="font-bold">متابعة ولي الأمر</h3>
+          <label className="block text-xs">الإجراءات المنزلية<textarea rows={3} value={d.home} onChange={(e) => setD({ home: e.target.value })} className="w-full rounded-lg border border-input bg-background p-2 text-sm" /></label>
+          <label className="block text-xs">ملاحظات ولي الأمر<textarea rows={2} value={d.parentNote} onChange={(e) => setD({ parentNote: e.target.value })} className="w-full rounded-lg border border-input bg-background p-2 text-sm" /></label>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <label className="text-xs">اسم ولي الأمر<input value={d.parentName} onChange={(e) => setD({ parentName: e.target.value })} className={inp} /></label>
+            <div className="text-xs">التوقيع<div className="h-10 border-b border-dashed border-border" /></div>
+            <label className="text-xs">تاريخ إرسال الاستمارة<input type="date" value={d.parentDate} onChange={(e) => setD({ parentDate: e.target.value })} className={`${inp} no-print`} /><div className="print-only text-sm">{d.parentDate ? hijri(d.parentDate) : "……/……/……"}</div></label>
+          </div>
+        </section>
+
+        <section className={sec}>
+          <h3 className="font-bold">متابعة المدرسة</h3>
+          <div className="overflow-x-auto"><table className="w-full text-sm">
+            <thead><tr className="bg-muted/50"><th className="p-1">الصفة</th><th className="p-1">الاسم</th><th className="p-1">الملاحظات</th><th className="p-1">التوقيع</th><th className="p-1">التاريخ</th></tr></thead>
+            <tbody>{d.school.map((s, i) => {
+              const up = (p: Partial<Sign>) => setD({ school: d.school.map((x, j) => (j === i ? { ...x, ...p } : x)) });
+              return (
+                <tr key={i} className="border-t border-border">
+                  <td className="p-1 font-medium whitespace-nowrap">{s.role}</td>
+                  <td className="p-1"><input value={s.name} onChange={(e) => up({ name: e.target.value })} className={inp} /></td>
+                  <td className="p-1"><input value={s.note} onChange={(e) => up({ note: e.target.value })} className={inp} /></td>
+                  <td className="p-1 min-w-20"></td>
+                  <td className="p-1"><input type="date" value={s.date} onChange={(e) => up({ date: e.target.value })} className={`${inp} no-print`} /><span className="print-only">{s.date ? hijri(s.date) : ""}</span></td>
+                </tr>);
+            })}</tbody>
+          </table></div>
+        </section>
+      </main>
+    </div>
+  );
+}
