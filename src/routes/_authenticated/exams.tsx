@@ -1,0 +1,520 @@
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight, Download, Eye, FileText, Pencil, Plus, Printer, RefreshCw, Save, Search, Trash2, Upload, X } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { PrintHeader } from "@/components/print-header";
+import { printPage } from "@/lib/print";
+import { hijri, dayName, todayIso } from "@/lib/accountability";
+import { arDigits } from "@/lib/schedule-utils";
+
+export const Route = createFileRoute("/_authenticated/exams")({
+  beforeLoad: ({ context }) => { if (!context.isAdmin) throw redirect({ to: "/dashboard" }); },
+  head: () => ({ meta: [
+    { title: "الاختبارات والكنترول | منصة السلطان الذكية" },
+    { name: "description", content: "إنهاء المنهج وتكليف الأسئلة ولجان الاختبارات والملاحظين ومكتبة النماذج." },
+    { property: "og:title", content: "الاختبارات والكنترول | منصة السلطان الذكية" },
+    { property: "og:description", content: "إدارة الاختبارات واللجان والملاحظين والنماذج بتقارير قابلة للطباعة." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
+  ] }),
+  component: ExamsPage,
+});
+
+type D = Record<string, string>;
+type R = { id: string; kind: string; data: D; created_at: string };
+type FT = "teacher" | "person" | "subject" | "grade" | "section" | "select" | "date" | "text" | "textarea";
+type Fd = { key: string; label: string; type: FT; options?: string[]; req?: boolean };
+
+const TABS = [
+  { k: "board", l: "لوحة المتابعة" },
+  { k: "completion", l: "إنهاء المنهج" },
+  { k: "questions", l: "تكليف الأسئلة" },
+  { k: "committee", l: "تكليفات اللجان" },
+  { k: "proctor", l: "ملاحظو اللجان" },
+  { k: "form", l: "النماذج" },
+] as const;
+type Tab = (typeof TABS)[number]["k"];
+
+const PERIODS = ["الفترة الأولى", "الفترة الثانية", "الفترة الثالثة"];
+const FIELDS: Record<"completion" | "questions" | "committee", Fd[]> = {
+  completion: [
+    { key: "teacher", label: "المعلم", type: "teacher", req: true },
+    { key: "subject", label: "المادة", type: "subject" },
+    { key: "grade", label: "الصف", type: "grade" },
+    { key: "section", label: "الفصل", type: "section" },
+    { key: "status", label: "حالة إنهاء المنهج", type: "select", options: ["منتهٍ", "جارٍ", "متأخر", "لم يبدأ"] },
+    { key: "date", label: "التاريخ", type: "date" },
+    { key: "delay_reason", label: "سبب التأخير", type: "textarea" },
+    { key: "notes", label: "ملاحظات", type: "textarea" },
+  ],
+  questions: [
+    { key: "teacher", label: "المعلم", type: "teacher", req: true },
+    { key: "subject", label: "المادة", type: "subject" },
+    { key: "grade", label: "الصف", type: "grade" },
+    { key: "section", label: "الفصل", type: "section" },
+    { key: "exam_type", label: "نوع الاختبار", type: "select", options: ["نهائي", "فتري", "قصير", "إعادة", "تحريري", "شفهي"] },
+    { key: "date", label: "تاريخ التسليم", type: "date" },
+    { key: "status", label: "حالة التكليف", type: "select", options: ["مكلّف", "تم التسليم", "متأخر", "معاد للتعديل"] },
+    { key: "notes", label: "ملاحظات", type: "textarea" },
+  ],
+  committee: [
+    { key: "person", label: "الموظف", type: "person", req: true },
+    { key: "committee", label: "اللجنة", type: "select", options: ["لجنة الكنترول", "لجنة الإشراف", "لجنة التصحيح", "لجنة المراجعة", "لجنة الرصد", "لجنة الأسئلة", "لجنة النظام والمراقبة"] },
+    { key: "task", label: "مهمة التكليف", type: "text" },
+    { key: "period", label: "الفترة", type: "select", options: PERIODS },
+    { key: "date", label: "التاريخ", type: "date" },
+    { key: "notes", label: "ملاحظات", type: "textarea" },
+  ],
+};
+
+type Person = { id: string; name: string; nid: string; role: string; teacher: boolean };
+type Asg = { teacher_id: string; subject: string; grade: string; section: string };
+
+function ExamsPage() {
+  const [tab, setTab] = useState<Tab>("board");
+  const [rows, setRows] = useState<R[]>([]);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [asg, setAsg] = useState<Asg[]>([]);
+  const [print, setPrint] = useState<{ mode: "table" | "decision"; kind: string; rows: R[] } | null>(null);
+
+  async function load() {
+    const { data } = await supabase.from("exam_records").select("id,kind,data,created_at").order("created_at", { ascending: false });
+    setRows((data ?? []) as unknown as R[]);
+  }
+  useEffect(() => {
+    void load();
+    void Promise.all([
+      supabase.from("teachers").select("id,full_name,national_id,specialization").order("full_name"),
+      supabase.from("staff").select("id,full_name,national_id,position").eq("is_active", true).order("full_name"),
+      supabase.from("teacher_assignments").select("teacher_id,subject,grade,section"),
+    ]).then(([t, s, a]) => {
+      const list: Person[] = (t.data ?? []).map((x) => ({ id: x.id, name: x.full_name, nid: x.national_id, role: "معلم", teacher: true }));
+      for (const x of s.data ?? []) if (!list.some((p) => p.name.trim() === x.full_name.trim())) list.push({ id: x.id, name: x.full_name, nid: x.national_id, role: x.position, teacher: false });
+      setPeople(list.sort((a, b) => a.name.localeCompare(b.name, "ar")));
+      setAsg((a.data ?? []) as Asg[]);
+    });
+  }, []);
+
+  function doPrint(p: NonNullable<typeof print>) { setPrint(p); setTimeout(() => printPage(), 200); }
+  const of = (k: string) => rows.filter((r) => r.kind === k);
+
+  return (
+    <div className="min-h-screen bg-background font-sans text-foreground" dir="rtl">
+      <style>{`@media print{
+        @page{size:A4 portrait;margin:10mm}
+        body *{visibility:hidden!important}
+        .ex-print,.ex-print *{visibility:visible!important}
+        .ex-print{display:block!important;position:absolute;inset:0;width:100%;font-size:10.5pt;color:#000}
+        .ex-print table{width:100%;border-collapse:collapse}
+        .ex-print th,.ex-print td{border:1px solid #6b7f95;padding:4px 5px;text-align:center;word-break:break-word}
+        .ex-print th{background:#e8eef5!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+        .ex-print tr{break-inside:avoid}
+        .ex-decision{break-after:page;padding-top:2mm;font-size:12pt;line-height:2}
+        .ex-decision:last-child{break-after:auto}
+      }`}</style>
+      <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md print:hidden">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-8">
+          <Link to="/dashboard" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary" aria-label="العودة"><ArrowRight className="h-5 w-5" /></Link>
+          <h1 className="font-display text-lg font-bold sm:text-2xl">الاختبارات والكنترول</h1>
+        </div>
+      </header>
+      <main className="mx-auto max-w-6xl space-y-5 px-4 pb-16 pt-6 sm:px-8 print:hidden">
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {TABS.map((t) => (
+            <button key={t.k} onClick={() => setTab(t.k)} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition ${tab === t.k ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-primary"}`}>{t.l}</button>
+          ))}
+        </div>
+        {tab === "board" && <Board rows={rows} />}
+        {(tab === "completion" || tab === "questions" || tab === "committee") && (
+          <RecordsTab key={tab} kind={tab} rows={of(tab)} people={people} asg={asg} reload={load} onPrint={doPrint} />
+        )}
+        {tab === "proctor" && <Proctors rows={of("proctor")} people={people} reload={load} onPrint={doPrint} />}
+        {tab === "form" && <Forms rows={of("form")} reload={load} />}
+      </main>
+      {print && <PrintView p={print} />}
+    </div>
+  );
+}
+
+const card = "rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5";
+const inp = "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-primary";
+
+async function saveRec(kind: string, data: D, id?: string | null) {
+  const { data: u } = await supabase.auth.getUser();
+  const res = id
+    ? await supabase.from("exam_records").update({ data }).eq("id", id)
+    : await supabase.from("exam_records").insert({ kind, data, created_by: u.user?.id ?? null });
+  if (res.error) { toast.error("تعذّر الحفظ: " + res.error.message); return false; }
+  toast.success("تم الحفظ بنجاح");
+  return true;
+}
+async function delRec(id: string) {
+  if (!confirm("حذف هذا السجل نهائيًا؟")) return false;
+  const { error } = await supabase.from("exam_records").delete().eq("id", id);
+  if (error) { toast.error(error.message); return false; }
+  toast.success("تم الحذف");
+  return true;
+}
+
+function Stat({ label, value, tone }: { label: string; value: number | string; tone?: string }) {
+  return <div className="rounded-xl border border-border bg-background p-3 text-center"><div className={`text-2xl font-extrabold ${tone ?? "text-primary"}`}>{typeof value === "number" ? arDigits(String(value)) : value}</div><div className="mt-1 text-xs text-muted-foreground">{label}</div></div>;
+}
+
+function Board({ rows }: { rows: R[] }) {
+  const k = (x: string) => rows.filter((r) => r.kind === x);
+  const cnt = (x: string, s: string) => k(x).filter((r) => r.data["status"] === s).length;
+  const comp = k("completion"), q = k("questions"), pr = k("proctor");
+  const pct = (a: number, b: number) => (b ? `${arDigits(String(Math.round((a / b) * 100)))}٪` : "—");
+  const late = comp.filter((r) => r.data["status"] === "متأخر");
+  return (
+    <div className="space-y-4">
+      <div className={card}><h2 className="mb-3 font-bold">إنهاء المنهج</h2><div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <Stat label="إجمالي السجلات" value={comp.length} /><Stat label="منتهٍ" value={cnt("completion", "منتهٍ")} /><Stat label="جارٍ" value={cnt("completion", "جارٍ")} /><Stat label="متأخر" value={late.length} tone="text-destructive" /><Stat label="نسبة الإنهاء" value={pct(cnt("completion", "منتهٍ"), comp.length)} />
+      </div>
+        {late.length > 0 && <ul className="mt-3 space-y-1 text-sm">{late.map((r) => <li key={r.id} className="rounded-lg bg-destructive/10 px-3 py-1.5">{r.data["teacher"]} · {r.data["subject"]} {r.data["grade"]} {r.data["section"]} — {r.data["delay_reason"] || "بدون سبب مسجل"}</li>)}</ul>}
+      </div>
+      <div className={card}><h2 className="mb-3 font-bold">تسليم الأسئلة</h2><div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <Stat label="إجمالي التكليفات" value={q.length} /><Stat label="تم التسليم" value={cnt("questions", "تم التسليم")} /><Stat label="مكلّف" value={cnt("questions", "مكلّف")} /><Stat label="متأخر" value={cnt("questions", "متأخر")} tone="text-destructive" /><Stat label="نسبة التسليم" value={pct(cnt("questions", "تم التسليم"), q.length)} />
+      </div></div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className={card}><h2 className="mb-3 font-bold">تكليفات اللجان</h2><div className="grid grid-cols-2 gap-3"><Stat label="التكليفات" value={k("committee").length} /><Stat label="الموظفون المكلفون" value={new Set(k("committee").map((r) => r.data["person"])).size} /></div></div>
+        <div className={card}><h2 className="mb-3 font-bold">توزيع الملاحظين</h2><div className="grid grid-cols-3 gap-3"><Stat label="التوزيعات" value={pr.length} /><Stat label="الملاحظون" value={new Set(pr.map((r) => r.data["name"])).size} /><Stat label="اللجان" value={new Set(pr.map((r) => r.data["committee_no"])).size} /></div></div>
+      </div>
+    </div>
+  );
+}
+
+function RecordsTab({ kind, rows, people, asg, reload, onPrint }: { kind: "completion" | "questions" | "committee"; rows: R[]; people: Person[]; asg: Asg[]; reload: () => Promise<void>; onPrint: (p: { mode: "table" | "decision"; kind: string; rows: R[] }) => void }) {
+  const fields = FIELDS[kind];
+  const blank = (): D => ({ date: todayIso(), ...(kind === "questions" ? { status: "مكلّف" } : kind === "completion" ? { status: "جارٍ" } : {}) });
+  const [f, setF] = useState<D>(blank);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [st, setSt] = useState("");
+  const [busy, setBusy] = useState(false);
+  const teachers = people.filter((p) => p.teacher);
+  const tId = teachers.find((t) => t.name === f["teacher"])?.id;
+  const mine = tId ? asg.filter((a) => a.teacher_id === tId) : asg;
+  const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))];
+  const opts: Record<string, string[]> = {
+    teacher: teachers.map((t) => t.name),
+    person: people.map((p) => p.name),
+    subject: uniq(mine.map((a) => a.subject)),
+    grade: uniq(mine.filter((a) => !f["subject"] || a.subject === f["subject"]).map((a) => a.grade)),
+    section: uniq(mine.filter((a) => (!f["subject"] || a.subject === f["subject"]) && (!f["grade"] || a.grade === f["grade"])).map((a) => a.section)),
+  };
+  const statusOpts = fields.find((x) => x.key === "status")?.options;
+  const shown = rows.filter((r) => (!q || Object.values(r.data).join(" ").includes(q)) && (!st || r.data["status"] === st || r.data["committee"] === st));
+
+  async function submit() {
+    const miss = fields.find((x) => x.req && !f[x.key]?.trim());
+    if (miss) { toast.error(`أدخل ${miss.label}`); return; }
+    const data = { ...f };
+    if (kind === "committee") { const p = people.find((x) => x.name === f["person"]); data["nid"] = p?.nid ?? f["nid"] ?? ""; data["role"] = p?.role ?? f["role"] ?? ""; }
+    setBusy(true);
+    if (await saveRec(kind, data, editId)) { setF(blank()); setEditId(null); await reload(); }
+    setBusy(false);
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className={card}>
+        <h2 className="mb-3 font-bold">{editId ? "تعديل السجل" : "إضافة سجل"}</h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {fields.map((x) => (
+            <label key={x.key} className={`text-sm ${x.type === "textarea" ? "sm:col-span-2" : ""}`}>
+              <span className="mb-1 block font-medium">{x.label}{x.req && " *"}</span>
+              {x.type === "textarea" ? <textarea rows={2} className={inp} value={f[x.key] ?? ""} onChange={(e) => setF({ ...f, [x.key]: e.target.value })} />
+                : x.type === "date" ? <input type="date" className={inp} value={f[x.key] ?? ""} onChange={(e) => setF({ ...f, [x.key]: e.target.value })} />
+                : <>
+                  <input list={`${kind}-${x.key}`} className={inp} placeholder="اختر أو اكتب يدويًا" value={f[x.key] ?? ""} onChange={(e) => setF({ ...f, [x.key]: e.target.value })} />
+                  <datalist id={`${kind}-${x.key}`}>{(x.options ?? opts[x.type] ?? []).map((o) => <option key={o} value={o} />)}</datalist>
+                </>}
+            </label>
+          ))}
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button onClick={submit} disabled={busy}><Save className="h-4 w-4" /> {editId ? "حفظ التعديلات" : "حفظ"}</Button>
+          {editId && <Button variant="outline" onClick={() => { setEditId(null); setF(blank()); }}><X className="h-4 w-4" /> إلغاء</Button>}
+        </div>
+      </div>
+      <div className={card}>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[12rem] flex-1"><Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" /><input className={`${inp} pr-9`} placeholder="بحث" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+          <select className={`${inp} w-auto`} value={st} onChange={(e) => setSt(e.target.value)}>
+            <option value="">{kind === "committee" ? "كل اللجان" : "كل الحالات"}</option>
+            {(statusOpts ?? fields.find((x) => x.key === "committee")?.options ?? []).map((o) => <option key={o}>{o}</option>)}
+          </select>
+          <Button variant="outline" onClick={() => onPrint({ mode: "table", kind, rows: shown })}><Printer className="h-4 w-4" /> طباعة / PDF</Button>
+          {kind === "committee" && <Button variant="outline" onClick={() => onPrint({ mode: "decision", kind, rows: shown })}><FileText className="h-4 w-4" /> قرارات التكليف</Button>}
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm">
+            <thead><tr className="border-b border-border text-muted-foreground">{fields.filter((x) => x.type !== "textarea").map((x) => <th key={x.key} className="p-2 text-right">{x.label}</th>)}<th className="p-2" /></tr></thead>
+            <tbody>
+              {shown.map((r) => (
+                <tr key={r.id} className="border-b border-border/60">
+                  {fields.filter((x) => x.type !== "textarea").map((x) => <td key={x.key} className="p-2">{x.type === "date" ? hijri(r.data[x.key]) : r.data[x.key]}</td>)}
+                  <td className="whitespace-nowrap p-2">
+                    <button className="p-1 text-primary" aria-label="تعديل" onClick={() => { setEditId(r.id); setF(r.data); window.scrollTo({ top: 0, behavior: "smooth" }); }}><Pencil className="h-4 w-4" /></button>
+                    {kind === "committee" && <button className="p-1 text-primary" aria-label="طباعة القرار" onClick={() => onPrint({ mode: "decision", kind, rows: [r] })}><Printer className="h-4 w-4" /></button>}
+                    <button className="p-1 text-destructive" aria-label="حذف" onClick={async () => { if (await delRec(r.id)) await reload(); }}><Trash2 className="h-4 w-4" /></button>
+                  </td>
+                </tr>
+              ))}
+              {!shown.length && <tr><td colSpan={9} className="p-6 text-center text-muted-foreground">لا توجد سجلات</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ===================== ملاحظو اللجان ===================== */
+const slotKey = (d: D) => `${d["date"]}|${d["period"]}`;
+function conflicts(all: R[], d: D, selfId?: string | null) {
+  const others = all.filter((r) => r.id !== selfId && r.data["semester"] === d["semester"] && r.data["name"] === d["name"]);
+  if (others.some((r) => r.data["committee_no"] !== d["committee_no"])) return "الملاحظ مكلف بلجنة أخرى في هذا الفصل الاختباري";
+  if (others.some((r) => slotKey(r.data) === slotKey(d))) return "الملاحظ مكلف في اليوم والفترة نفسيهما";
+  return null;
+}
+
+function Proctors({ rows, people, reload, onPrint }: { rows: R[]; people: Person[]; reload: () => Promise<void>; onPrint: (p: { mode: "table" | "decision"; kind: string; rows: R[] }) => void }) {
+  const teachers = people.filter((p) => p.teacher);
+  const [sem, setSem] = useState("الفصل الدراسي الأول 1448هـ");
+  const [dates, setDates] = useState<string[]>([todayIso()]);
+  const [periods, setPeriods] = useState<string[]>([PERIODS[0]!]);
+  const [comms, setComms] = useState("1: \n2: ");
+  const [per, setPer] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const blank = (): D => ({ semester: sem, date: dates[0] ?? todayIso(), period: PERIODS[0]!, committee_no: "", place: "", name: "" });
+  const [f, setF] = useState<D>(blank);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [fd, setFd] = useState("");
+  const semRows = rows.filter((r) => r.data["semester"] === sem);
+  const shown = semRows.filter((r) => (!q || Object.values(r.data).join(" ").includes(q)) && (!fd || r.data["date"] === fd))
+    .sort((a, b) => slotKey(a.data).localeCompare(slotKey(b.data)) || Number(a.data["committee_no"]) - Number(b.data["committee_no"]));
+
+  async function generate(redistribute: boolean) {
+    const list = comms.split("\n").map((l) => l.split(/[:：]/)).filter((p) => p[0]?.trim()).map((p) => ({ no: p[0]!.trim(), place: (p.slice(1).join(":") || "").trim() }));
+    if (!list.length || !dates.filter(Boolean).length || !periods.length) { toast.error("حدد التواريخ والفترات واللجان"); return; }
+    if (!teachers.length) { toast.error("لا يوجد معلمون في المنصة"); return; }
+    if (redistribute && !confirm("سيتم حذف التوزيع التلقائي لهذا الفصل وإعادة إنشائه مع إبقاء التعديلات اليدوية. متابعة؟")) return;
+    setBusy(true);
+    const keep = semRows.filter((r) => !redistribute || r.data["manual"] === "1");
+    if (redistribute) {
+      const ids = semRows.filter((r) => r.data["manual"] !== "1").map((r) => r.id);
+      if (ids.length) await supabase.from("exam_records").delete().in("id", ids);
+    }
+    const assigned = keep.map((r) => r.data);
+    const commOf = new Map<string, string>(); const load = new Map<string, number>();
+    for (const d of assigned) { commOf.set(d["name"]!, d["committee_no"]!); load.set(d["name"]!, (load.get(d["name"]!) ?? 0) + 1); }
+    const fresh: D[] = [];
+    let short = 0;
+    for (const date of dates.filter(Boolean)) for (const period of periods) for (const c of list) {
+      const slot = `${date}|${period}`;
+      const all = [...assigned, ...fresh];
+      let have = all.filter((d) => slotKey(d) === slot && d["committee_no"] === c.no).length;
+      while (have < per) {
+        const busyNames = new Set([...assigned, ...fresh].filter((d) => slotKey(d) === slot).map((d) => d["name"]));
+        const cand = teachers.filter((t) => !busyNames.has(t.name) && (!commOf.has(t.name) || commOf.get(t.name) === c.no))
+          .sort((a, b) => (Number(commOf.get(b.name) === c.no) - Number(commOf.get(a.name) === c.no)) || (load.get(a.name) ?? 0) - (load.get(b.name) ?? 0));
+        const t = cand[0];
+        if (!t) { short++; break; }
+        commOf.set(t.name, c.no); load.set(t.name, (load.get(t.name) ?? 0) + 1);
+        fresh.push({ semester: sem, date, period, committee_no: c.no, place: c.place, name: t.name, teacher_id: t.id, manual: "0" });
+        have++;
+      }
+    }
+    const { data: u } = await supabase.auth.getUser();
+    if (fresh.length) {
+      const { error } = await supabase.from("exam_records").insert(fresh.map((data) => ({ kind: "proctor", data, created_by: u.user?.id ?? null })));
+      if (error) { toast.error(error.message); setBusy(false); return; }
+    }
+    toast.success(`تم توزيع ${arDigits(String(fresh.length))} تكليف${short ? ` · نقص ${arDigits(String(short))} ملاحظ لعدم توفر معلمين دون تعارض` : ""}`);
+    await reload(); setBusy(false);
+  }
+
+  async function submit() {
+    if (!f["name"]?.trim() || !f["committee_no"]?.trim() || !f["date"]) { toast.error("أدخل اسم الملاحظ ورقم اللجنة والتاريخ"); return; }
+    const d = { ...f, semester: f["semester"] || sem, manual: "1", teacher_id: teachers.find((t) => t.name === f["name"])?.id ?? "" };
+    const c = conflicts(rows, d, editId);
+    if (c) { toast.error(c); return; }
+    setBusy(true);
+    if (await saveRec("proctor", d, editId)) { setEditId(null); setF(blank()); await reload(); }
+    setBusy(false);
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className={card}>
+        <h2 className="mb-3 font-bold">التوزيع التلقائي</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-sm"><span className="mb-1 block font-medium">الفصل الاختباري</span><input className={inp} value={sem} onChange={(e) => setSem(e.target.value)} /></label>
+          <label className="text-sm"><span className="mb-1 block font-medium">عدد الملاحظين لكل لجنة</span><input type="number" min={1} max={5} className={inp} value={per} onChange={(e) => setPer(Math.max(1, Number(e.target.value) || 1))} /></label>
+          <div className="text-sm"><span className="mb-1 block font-medium">أيام الاختبار</span>
+            <div className="space-y-2">{dates.map((d, i) => <div key={i} className="flex gap-2"><input type="date" className={inp} value={d} onChange={(e) => setDates(dates.map((x, j) => (j === i ? e.target.value : x)))} /><span className="self-center whitespace-nowrap text-xs text-muted-foreground">{dayName(d)}</span>{dates.length > 1 && <button onClick={() => setDates(dates.filter((_, j) => j !== i))} className="text-destructive"><X className="h-4 w-4" /></button>}</div>)}
+              <Button size="sm" variant="outline" onClick={() => setDates([...dates, ""])}><Plus className="h-4 w-4" /> يوم</Button></div>
+          </div>
+          <div className="text-sm"><span className="mb-1 block font-medium">الفترات</span>
+            <div className="flex flex-wrap gap-2">{PERIODS.map((p) => <label key={p} className="flex items-center gap-1 rounded-lg border border-border px-3 py-1.5"><input type="checkbox" checked={periods.includes(p)} onChange={(e) => setPeriods(e.target.checked ? [...periods, p] : periods.filter((x) => x !== p))} />{p}</label>)}</div>
+            <span className="mb-1 mt-3 block font-medium">اللجان (سطر لكل لجنة: الرقم: المكان)</span>
+            <textarea rows={4} className={inp} value={comms} onChange={(e) => setComms(e.target.value)} placeholder={"1: فصل ١/١\n2: المصادر"} />
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button onClick={() => generate(false)} disabled={busy}><Plus className="h-4 w-4" /> توليد وإكمال النقص</Button>
+          <Button variant="outline" onClick={() => generate(true)} disabled={busy}><RefreshCw className="h-4 w-4" /> إعادة التوزيع التلقائي</Button>
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">يبقى المعلم في لجنة واحدة طوال الفصل الاختباري، ولا يُكلف مرتين في اليوم والفترة نفسيهما. التعديلات اليدوية لا تُحذف عند إعادة التوزيع.</p>
+      </div>
+      <div className={card}>
+        <h2 className="mb-3 font-bold">{editId ? "تعديل تكليف ملاحظ" : "إضافة ملاحظ يدويًا"}</h2>
+        <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <label className="text-sm lg:col-span-2"><span className="mb-1 block font-medium">اسم الملاحظ</span><input list="pr-names" className={inp} value={f["name"] ?? ""} onChange={(e) => setF({ ...f, name: e.target.value })} /><datalist id="pr-names">{people.map((p) => <option key={p.id} value={p.name} />)}</datalist></label>
+          <label className="text-sm"><span className="mb-1 block font-medium">التاريخ</span><input type="date" className={inp} value={f["date"] ?? ""} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+          <label className="text-sm"><span className="mb-1 block font-medium">الفترة</span><select className={inp} value={f["period"]} onChange={(e) => setF({ ...f, period: e.target.value })}>{PERIODS.map((p) => <option key={p}>{p}</option>)}</select></label>
+          <label className="text-sm"><span className="mb-1 block font-medium">رقم اللجنة</span><input className={inp} value={f["committee_no"] ?? ""} onChange={(e) => setF({ ...f, committee_no: e.target.value })} /></label>
+          <label className="text-sm"><span className="mb-1 block font-medium">مكان اللجنة</span><input className={inp} value={f["place"] ?? ""} onChange={(e) => setF({ ...f, place: e.target.value })} /></label>
+        </div>
+        <div className="mt-4 flex gap-2"><Button onClick={submit} disabled={busy}><Save className="h-4 w-4" /> حفظ</Button>{editId && <Button variant="outline" onClick={() => { setEditId(null); setF(blank()); }}>إلغاء</Button>}</div>
+      </div>
+      <div className={card}>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[12rem] flex-1"><Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" /><input className={`${inp} pr-9`} placeholder="بحث بالاسم أو اللجنة" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+          <select className={`${inp} w-auto`} value={fd} onChange={(e) => setFd(e.target.value)}><option value="">كل الأيام</option>{[...new Set(semRows.map((r) => r.data["date"]!))].sort().map((d) => <option key={d} value={d}>{dayName(d)} {hijri(d)}</option>)}</select>
+          <Button variant="outline" onClick={() => onPrint({ mode: "table", kind: "proctor", rows: shown })}><Printer className="h-4 w-4" /> طباعة / PDF</Button>
+        </div>
+        <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm">
+          <thead><tr className="border-b border-border text-muted-foreground"><th className="p-2 text-right">م</th><th className="p-2 text-right">اسم الملاحظ</th><th className="p-2 text-right">اليوم والتاريخ</th><th className="p-2 text-right">الفترة</th><th className="p-2 text-right">رقم اللجنة</th><th className="p-2 text-right">مكان اللجنة</th><th className="p-2" /></tr></thead>
+          <tbody>{shown.map((r, i) => (
+            <tr key={r.id} className="border-b border-border/60">
+              <td className="p-2">{arDigits(String(i + 1))}</td><td className="p-2">{r.data["name"]}{r.data["manual"] === "1" && <span className="mr-1 rounded bg-primary/10 px-1.5 text-[10px] text-primary">يدوي</span>}</td>
+              <td className="p-2">{dayName(r.data["date"])} {hijri(r.data["date"])}</td><td className="p-2">{r.data["period"]}</td><td className="p-2">{arDigits(r.data["committee_no"] ?? "")}</td><td className="p-2">{r.data["place"]}</td>
+              <td className="whitespace-nowrap p-2"><button className="p-1 text-primary" aria-label="تعديل" onClick={() => { setEditId(r.id); setF(r.data); }}><Pencil className="h-4 w-4" /></button><button className="p-1 text-destructive" aria-label="حذف" onClick={async () => { if (await delRec(r.id)) await reload(); }}><Trash2 className="h-4 w-4" /></button></td>
+            </tr>))}
+            {!shown.length && <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">لا يوجد توزيع لهذا الفصل الاختباري</td></tr>}
+          </tbody></table></div>
+      </div>
+    </div>
+  );
+}
+
+/* ===================== النماذج ===================== */
+const FORM_CATS = ["نماذج الكنترول", "نماذج اللجان", "محاضر", "كشوف", "تعاميم", "أخرى"];
+function Forms({ rows, reload }: { rows: R[]; reload: () => Promise<void> }) {
+  const [f, setF] = useState<D>({ title: "", category: FORM_CATS[0]!, notes: "" });
+  const [file, setFile] = useState<File | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [cat, setCat] = useState("");
+  const [q, setQ] = useState("");
+  const [preview, setPreview] = useState<{ url: string; title: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const shown = useMemo(() => rows.filter((r) => (!cat || r.data["category"] === cat) && (!q || (r.data["title"] ?? "").includes(q))), [rows, cat, q]);
+
+  async function submit() {
+    if (!f["title"]?.trim()) { toast.error("أدخل عنوان النموذج"); return; }
+    if (!editId && !file) { toast.error("اختر ملف النموذج"); return; }
+    setBusy(true);
+    const d = { ...f };
+    if (file) {
+      const path = `${crypto.randomUUID()}.${file.name.split(".").pop() || "pdf"}`;
+      const up = await supabase.storage.from("exam-forms").upload(path, file, { contentType: file.type });
+      if (up.error) { toast.error("تعذّر رفع الملف: " + up.error.message); setBusy(false); return; }
+      if (d["path"]) await supabase.storage.from("exam-forms").remove([d["path"]]);
+      d["path"] = path; d["file_name"] = file.name; d["mime"] = file.type;
+    }
+    if (await saveRec("form", d, editId)) { setF({ title: "", category: FORM_CATS[0]!, notes: "" }); setFile(null); setEditId(null); await reload(); }
+    setBusy(false);
+  }
+  async function url(r: R, download = false) {
+    const { data, error } = await supabase.storage.from("exam-forms").createSignedUrl(r.data["path"]!, 600, download ? { download: r.data["file_name"] || true } : undefined);
+    if (error || !data) { toast.error("تعذّر فتح الملف"); return null; }
+    return data.signedUrl;
+  }
+  async function remove(r: R) {
+    if (!(await delRec(r.id))) return;
+    if (r.data["path"]) await supabase.storage.from("exam-forms").remove([r.data["path"]]);
+    await reload();
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className={card}>
+        <h2 className="mb-3 font-bold">{editId ? "تعديل نموذج" : "إضافة نموذج"}</h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="text-sm"><span className="mb-1 block font-medium">عنوان النموذج *</span><input className={inp} value={f["title"] ?? ""} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
+          <label className="text-sm"><span className="mb-1 block font-medium">النوع</span><input list="form-cats" className={inp} value={f["category"] ?? ""} onChange={(e) => setF({ ...f, category: e.target.value })} /><datalist id="form-cats">{FORM_CATS.map((c) => <option key={c} value={c} />)}</datalist></label>
+          <label className="text-sm"><span className="mb-1 block font-medium">{editId ? "استبدال الملف (اختياري)" : "الملف (PDF أو صورة) *"}</span><input type="file" accept="application/pdf,image/*" className={inp} onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+          <label className="text-sm"><span className="mb-1 block font-medium">ملاحظات</span><input className={inp} value={f["notes"] ?? ""} onChange={(e) => setF({ ...f, notes: e.target.value })} /></label>
+        </div>
+        <div className="mt-4 flex gap-2"><Button onClick={submit} disabled={busy}><Upload className="h-4 w-4" /> {editId ? "حفظ التعديلات" : "رفع وحفظ"}</Button>{editId && <Button variant="outline" onClick={() => { setEditId(null); setF({ title: "", category: FORM_CATS[0]!, notes: "" }); }}>إلغاء</Button>}</div>
+      </div>
+      <div className={card}>
+        <div className="mb-3 flex flex-wrap gap-2">
+          <div className="relative min-w-[12rem] flex-1"><Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" /><input className={`${inp} pr-9`} placeholder="بحث بالعنوان" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+          <select className={`${inp} w-auto`} value={cat} onChange={(e) => setCat(e.target.value)}><option value="">كل الأنواع</option>{[...new Set([...FORM_CATS, ...rows.map((r) => r.data["category"]!)])].filter(Boolean).map((c) => <option key={c}>{c}</option>)}</select>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {shown.map((r) => (
+            <div key={r.id} className="rounded-xl border border-border bg-background p-4">
+              <div className="flex items-start gap-3"><FileText className="mt-0.5 h-6 w-6 shrink-0 text-primary" /><div className="min-w-0"><div className="font-bold">{r.data["title"]}</div><div className="text-xs text-muted-foreground">{r.data["category"]} · {r.data["file_name"]}</div>{r.data["notes"] && <div className="mt-1 text-xs">{r.data["notes"]}</div>}</div></div>
+              <div className="mt-3 flex flex-wrap gap-1">
+                <Button size="sm" variant="outline" onClick={async () => { const u = await url(r); if (u) setPreview({ url: u, title: r.data["title"]! }); }}><Eye className="h-4 w-4" /> معاينة</Button>
+                <Button size="sm" variant="outline" onClick={async () => { const u = await url(r); if (u) window.open(u, "_blank"); }}><Printer className="h-4 w-4" /> طباعة</Button>
+                <Button size="sm" variant="outline" onClick={async () => { const u = await url(r, true); if (u) window.location.href = u; }}><Download className="h-4 w-4" /> تنزيل</Button>
+                <button className="p-1.5 text-primary" aria-label="تعديل" onClick={() => { setEditId(r.id); setF(r.data); }}><Pencil className="h-4 w-4" /></button>
+                <button className="p-1.5 text-destructive" aria-label="حذف" onClick={() => remove(r)}><Trash2 className="h-4 w-4" /></button>
+              </div>
+            </div>
+          ))}
+          {!shown.length && <p className="p-6 text-center text-muted-foreground sm:col-span-3">لا توجد نماذج</p>}
+        </div>
+      </div>
+      {preview && (
+        <div className="fixed inset-0 z-50 flex flex-col bg-background/95 p-3" onClick={() => setPreview(null)}>
+          <div className="mb-2 flex items-center justify-between"><b>{preview.title}</b><Button size="sm" variant="outline" onClick={() => setPreview(null)}><X className="h-4 w-4" /> إغلاق</Button></div>
+          <iframe title={preview.title} src={preview.url} className="flex-1 rounded-lg border border-border bg-card" onClick={(e) => e.stopPropagation()} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ===================== الطباعة ===================== */
+const TITLES: Record<string, string> = { completion: "كشف متابعة إنهاء المنهج", questions: "كشف تكليف أسئلة الاختبارات", committee: "كشف تكليفات لجان الاختبارات", proctor: "جدول ملاحظي لجان الاختبارات" };
+function PrintView({ p }: { p: { mode: "table" | "decision"; kind: string; rows: R[] } }) {
+  if (p.mode === "decision") return (
+    <div className="ex-print hidden" dir="rtl">
+      {p.rows.map((r) => (
+        <div key={r.id} className="ex-decision">
+          <PrintHeader title="قرار تكليف" />
+          <p>المكرم الأستاذ / <b>{r.data["person"]}</b>{r.data["nid"] && <> — السجل المدني: {arDigits(r.data["nid"])}</>} &nbsp;&nbsp; حفظه الله</p>
+          <p>السلام عليكم ورحمة الله وبركاته،</p>
+          <p>بناءً على الصلاحيات الممنوحة لمدير المدرسة، ولمصلحة العمل في تنظيم الاختبارات، فقد تقرر تكليفكم بالعمل في <b>{r.data["committee"]}</b>{r.data["task"] && <> بمهمة: <b>{r.data["task"]}</b></>}{r.data["period"] && <> خلال {r.data["period"]}</>}{r.data["date"] && <> بتاريخ {dayName(r.data["date"])} {hijri(r.data["date"])}</>}.</p>
+          {r.data["notes"] && <p>ملاحظات: {r.data["notes"]}</p>}
+          <p>شاكرين تعاونكم، ومتمنين لكم التوفيق.</p>
+          <table style={{ marginTop: "14mm" }}><tbody><tr><td style={{ border: "none", width: "50%" }}>المكلَّف: {r.data["person"]}<br />التوقيع: ...................</td><td style={{ border: "none" }}>مدير المدرسة<br />التوقيع: ...................</td></tr></tbody></table>
+        </div>
+      ))}
+    </div>
+  );
+  const fields = p.kind === "proctor" ? null : FIELDS[p.kind as "completion"];
+  return (
+    <div className="ex-print hidden" dir="rtl">
+      <PrintHeader title={TITLES[p.kind]} />
+      <table>
+        <thead><tr><th style={{ width: "7mm" }}>م</th>{fields ? fields.map((x) => <th key={x.key}>{x.label}</th>) : ["اسم الملاحظ", "اليوم والتاريخ", "الفترة", "رقم اللجنة", "مكان اللجنة", "التوقيع"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <tbody>{p.rows.map((r, i) => (
+          <tr key={r.id}><td>{arDigits(String(i + 1))}</td>
+            {fields ? fields.map((x) => <td key={x.key}>{x.type === "date" ? hijri(r.data[x.key]) : r.data[x.key]}</td>)
+              : <><td>{r.data["name"]}</td><td>{dayName(r.data["date"])} {hijri(r.data["date"])}</td><td>{r.data["period"]}</td><td>{arDigits(r.data["committee_no"] ?? "")}</td><td>{r.data["place"]}</td><td style={{ width: "28mm" }} /></>}
+          </tr>))}</tbody>
+      </table>
+    </div>
+  );
+}
