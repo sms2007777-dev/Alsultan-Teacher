@@ -146,7 +146,7 @@ function RemedialPage() {
 
   const gen = async () => {
     if (!cur) return;
-    if (!cur.data.weaknesses.length) return toast.error("حدد مظاهر الضعف أولًا");
+    if (!cur.data.weaknesses.length) { toast.error("حدد مظاهر الضعف أولًا"); return; }
     setBusy("ai");
     try {
       const s = await suggest({ data: { subject: cur.subject, grade: cur.grade, weaknesses: cur.data.weaknesses } });
@@ -171,7 +171,7 @@ function RemedialPage() {
   const remove = async (id: string) => {
     if (!confirm("حذف الخطة؟")) return;
     const { error } = await supabase.from("remedial_plans").delete().eq("id", id);
-    if (error) return toast.error(error.message);
+    if (error) { toast.error(error.message); return; }
     toast.success("حُذفت"); if (cur?.id === id) setCur(null); await load();
   };
 
