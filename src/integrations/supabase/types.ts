@@ -1853,6 +1853,48 @@ export type Database = {
           },
         ]
       }
+      remedial_plans: {
+        Row: {
+          created_at: string
+          created_by: string
+          data: Json
+          grade: string
+          id: string
+          plan_date: string
+          student_name: string
+          subject: string
+          teacher_name: string
+          term: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string
+          data?: Json
+          grade?: string
+          id?: string
+          plan_date?: string
+          student_name: string
+          subject?: string
+          teacher_name?: string
+          term?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          data?: Json
+          grade?: string
+          id?: string
+          plan_date?: string
+          student_name?: string
+          subject?: string
+          teacher_name?: string
+          term?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       result_analyses: {
         Row: {
           ai: Json | null
