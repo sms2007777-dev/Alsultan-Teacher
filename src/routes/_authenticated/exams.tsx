@@ -208,16 +208,6 @@ function RecordsTab({ kind, rows, people, asg, reload, onPrint }: { kind: "compl
   const statusOpts = fields.find((x) => x.key === "status")?.options;
   const shown = rows.filter((r) => (!q || Object.values(r.data).join(" ").includes(q)) && (!st || r.data["status"] === st || r.data["committee"] === st));
 
-  async function rename(r: R, name: string) {
-    if (!name.trim() || name === r.data["name"]) return;
-    const d = { ...r.data, name, manual: "1", teacher_id: teachers.find((t) => t.name === name)?.id ?? "" };
-    const c = conflicts(rows, d, r.id);
-    if (c && !confirm(`${c}.\nهل تريد التجاوز وتغيير الاسم يدويًا؟`)) { await reload(); return; }
-    setBusy(true);
-    if (await saveRec("proctor", d, r.id)) await reload();
-    setBusy(false);
-  }
-
   async function submit() {
     const miss = fields.find((x) => x.req && !f[x.key]?.trim());
     if (miss) { toast.error(`أدخل ${miss.label}`); return; }
@@ -347,6 +337,16 @@ function Proctors({ rows, people, reload, onPrint }: { rows: R[]; people: Person
     }
     toast.success(`تم توزيع ${arDigits(String(fresh.length))} تكليف${short ? ` · نقص ${arDigits(String(short))} ملاحظ لعدم توفر معلمين دون تعارض` : ""}`);
     await reload(); setBusy(false);
+  }
+
+  async function rename(r: R, name: string) {
+    if (!name.trim() || name === r.data["name"]) return;
+    const d = { ...r.data, name, manual: "1", teacher_id: teachers.find((t) => t.name === name)?.id ?? "" };
+    const c = conflicts(rows, d, r.id);
+    if (c && !confirm(`${c}.\nهل تريد التجاوز وتغيير الاسم يدويًا؟`)) { await reload(); return; }
+    setBusy(true);
+    if (await saveRec("proctor", d, r.id)) await reload();
+    setBusy(false);
   }
 
   async function submit() {
