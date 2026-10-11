@@ -167,7 +167,7 @@ function RemedialPage() {
     if (!cur) return false;
     if (!cur.student_name.trim()) { toast.error("اكتب اسم الطالب"); return false; }
     setBusy("save");
-    const body = { student_name: cur.student_name.trim(), grade: cur.grade, subject: cur.subject, teacher_name: cur.teacher_name, plan_date: cur.plan_date, term: cur.term, data: cur.data as never };
+    const body = { student_name: cur.student_name.trim(), grade: cur.grade, subject: cur.subject, teacher_name: cur.teacher_name, plan_date: cur.plan_date, term: cur.term, data: { ...cur.data, school: cur.data.school.map((x) => ({ ...x, name: x.name || (x.role === "معلم المادة" ? cur.teacher_name : x.role === "مدير المدرسة" ? dir.principal : "") })) } as never };
     const res = cur.id ? await supabase.from("remedial_plans").update(body).eq("id", cur.id).select("id").single() : await supabase.from("remedial_plans").insert(body).select("id").single();
     setBusy("");
     if (res.error) { toast.error("تعذّر الحفظ: " + res.error.message); return false; }
