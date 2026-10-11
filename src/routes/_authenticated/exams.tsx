@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_authenticated/exams")({
 
 type D = Record<string, string>;
 type R = { id: string; kind: string; data: D; created_at: string };
-type FT = "teacher" | "person" | "subject" | "grade" | "section" | "select" | "date" | "text" | "textarea";
+type FT = "teacher" | "person" | "subject" | "grade" | "section" | "select" | "date" | "text" | "textarea" | "multi";
 type Fd = { key: string; label: string; type: FT; options?: string[]; req?: boolean };
 
 const TABS = [
@@ -37,6 +37,10 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["k"];
 
+const COMP_ST = ["تم الانتهاء كاملاً", "جاري إنهاء المتبقي", "متأخر عن الخطة"];
+const DONE = (s?: string) => s === "تم الانتهاء كاملاً" || s === "منتهٍ";
+const LATE = (s?: string) => s === "متأخر عن الخطة" || s === "متأخر";
+const DEF_DECL = "أقر أنا المعلم الموضح اسمه أدناه بأنني قد أنهيت تدريس المنهج المقرر للمادة والصف والفصل الموضحة أعلاه وفق الخطة المعتمدة، وأتحمل مسؤولية صحة ذلك.";
 const PERIODS = ["الفترة الأولى", "الفترة الثانية", "الفترة الثالثة"];
 const FIELDS: Record<"completion" | "questions" | "committee", Fd[]> = {
   completion: [
@@ -44,7 +48,7 @@ const FIELDS: Record<"completion" | "questions" | "committee", Fd[]> = {
     { key: "subject", label: "المادة", type: "subject" },
     { key: "grade", label: "الصف", type: "grade" },
     { key: "section", label: "الفصل", type: "section" },
-    { key: "status", label: "حالة إنهاء المنهج", type: "select", options: ["منتهٍ", "جارٍ", "متأخر", "لم يبدأ"] },
+    { key: "status", label: "حالة إنهاء المنهج", type: "select", options: COMP_ST },
     { key: "date", label: "التاريخ", type: "date" },
     { key: "delay_reason", label: "سبب التأخير", type: "textarea" },
     { key: "notes", label: "ملاحظات", type: "textarea" },
@@ -54,7 +58,7 @@ const FIELDS: Record<"completion" | "questions" | "committee", Fd[]> = {
     { key: "subject", label: "المادة", type: "subject" },
     { key: "grade", label: "الصف", type: "grade" },
     { key: "section", label: "الفصل", type: "section" },
-    { key: "exam_type", label: "نوع الاختبار", type: "select", options: ["نهائي", "فتري", "قصير", "إعادة", "تحريري", "شفهي"] },
+    { key: "exam_type", label: "نوع الاختبار", type: "multi", options: ["فتري", "نهاية فصل", "دور ثاني", "بديل"] },
     { key: "date", label: "تاريخ التسليم", type: "date" },
     { key: "status", label: "حالة التكليف", type: "select", options: ["مكلّف", "تم التسليم", "متأخر", "معاد للتعديل"] },
     { key: "notes", label: "ملاحظات", type: "textarea" },
@@ -77,7 +81,7 @@ function ExamsPage() {
   const [rows, setRows] = useState<R[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const [asg, setAsg] = useState<Asg[]>([]);
-  const [print, setPrint] = useState<{ mode: "table" | "decision"; kind: string; rows: R[] } | null>(null);
+  const [print, setPrint] = useState<{ mode: "table" | "decision" | "decl"; kind: string; rows: R[] } | null>(null);
 
   async function load() {
     const { data } = await supabase.from("exam_records").select("id,kind,data,created_at").order("created_at", { ascending: false });
@@ -128,7 +132,7 @@ function ExamsPage() {
         </div>
         {tab === "board" && <Board rows={rows} />}
         {(tab === "completion" || tab === "questions" || tab === "committee") && (
-          <RecordsTab key={tab} kind={tab} rows={of(tab)} people={people} asg={asg} reload={load} onPrint={doPrint} />
+          <RecordsTab key={tab} kind={tab} rows={of(tab)} allRows={rows} people={people} asg={asg} reload={load} onPrint={doPrint} />
         )}
         {tab === "proctor" && <Proctors rows={of("proctor")} people={people} reload={load} onPrint={doPrint} />}
         {tab === "form" && <Forms rows={of("form")} reload={load} />}
@@ -167,11 +171,12 @@ function Board({ rows }: { rows: R[] }) {
   const cnt = (x: string, s: string) => k(x).filter((r) => r.data["status"] === s).length;
   const comp = k("completion"), q = k("questions"), pr = k("proctor");
   const pct = (a: number, b: number) => (b ? `${arDigits(String(Math.round((a / b) * 100)))}٪` : "—");
-  const late = comp.filter((r) => r.data["status"] === "متأخر");
+  const late = comp.filter((r) => LATE(r.data["status"]));
+  const done = comp.filter((r) => DONE(r.data["status"])).length;
   return (
     <div className="space-y-4">
       <div className={card}><h2 className="mb-3 font-bold">إنهاء المنهج</h2><div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <Stat label="إجمالي السجلات" value={comp.length} /><Stat label="منتهٍ" value={cnt("completion", "منتهٍ")} /><Stat label="جارٍ" value={cnt("completion", "جارٍ")} /><Stat label="متأخر" value={late.length} tone="text-destructive" /><Stat label="نسبة الإنهاء" value={pct(cnt("completion", "منتهٍ"), comp.length)} />
+        <Stat label="إجمالي السجلات" value={comp.length} /><Stat label="تم الانتهاء كاملاً" value={done} /><Stat label="جاري إنهاء المتبقي" value={cnt("completion", "جاري إنهاء المتبقي") + cnt("completion", "جارٍ")} /><Stat label="متأخر عن الخطة" value={late.length} tone="text-destructive" /><Stat label="نسبة الإنهاء" value={pct(done, comp.length)} />
       </div>
         {late.length > 0 && <ul className="mt-3 space-y-1 text-sm">{late.map((r) => <li key={r.id} className="rounded-lg bg-destructive/10 px-3 py-1.5">{r.data["teacher"]} · {r.data["subject"]} {r.data["grade"]} {r.data["section"]} — {r.data["delay_reason"] || "بدون سبب مسجل"}</li>)}</ul>}
       </div>
@@ -186,9 +191,9 @@ function Board({ rows }: { rows: R[] }) {
   );
 }
 
-function RecordsTab({ kind, rows, people, asg, reload, onPrint }: { kind: "completion" | "questions" | "committee"; rows: R[]; people: Person[]; asg: Asg[]; reload: () => Promise<void>; onPrint: (p: { mode: "table" | "decision"; kind: string; rows: R[] }) => void }) {
+function RecordsTab({ kind, rows, allRows, people, asg, reload, onPrint }: { kind: "completion" | "questions" | "committee"; rows: R[]; allRows: R[]; people: Person[]; asg: Asg[]; reload: () => Promise<void>; onPrint: (p: { mode: "table" | "decision" | "decl"; kind: string; rows: R[] }) => void }) {
   const fields = FIELDS[kind];
-  const blank = (): D => ({ date: todayIso(), ...(kind === "questions" ? { status: "مكلّف" } : kind === "completion" ? { status: "جارٍ" } : {}) });
+  const blank = (): D => ({ date: todayIso(), ...(kind === "questions" ? { status: "مكلّف" } : kind === "completion" ? { status: "جاري إنهاء المتبقي" } : {}) });
   const [f, setF] = useState<D>(blank);
   const [editId, setEditId] = useState<string | null>(null);
   const [q, setQ] = useState("");
@@ -203,8 +208,16 @@ function RecordsTab({ kind, rows, people, asg, reload, onPrint }: { kind: "compl
     person: people.map((p) => p.name),
     subject: uniq(mine.map((a) => a.subject)),
     grade: uniq(mine.filter((a) => !f["subject"] || a.subject === f["subject"]).map((a) => a.grade)),
-    section: uniq(mine.filter((a) => (!f["subject"] || a.subject === f["subject"]) && (!f["grade"] || a.grade === f["grade"])).map((a) => a.section)),
+    section: ["الكل", ...uniq(mine.filter((a) => (!f["subject"] || a.subject === f["subject"]) && (!f["grade"] || a.grade === f["grade"])).map((a) => a.section))],
   };
+  const tplRow = allRows.find((r) => r.kind === "decl_tpl");
+  const [decl, setDecl] = useState<string>(tplRow?.data["text"] || DEF_DECL);
+  async function saveDecl() {
+    const { data: u } = await supabase.auth.getUser();
+    const res = tplRow ? await supabase.from("exam_records").update({ data: { text: decl } }).eq("id", tplRow.id) : await supabase.from("exam_records").insert({ kind: "decl_tpl", data: { text: decl }, created_by: u.user?.id ?? null });
+    if (res.error) { toast.error(res.error.message); return; }
+    toast.success("حُفظ نص الإقرار وسيُطبق على جميع الاستمارات"); await reload();
+  }
   const statusOpts = fields.find((x) => x.key === "status")?.options;
   const shown = rows.filter((r) => (!q || Object.values(r.data).join(" ").includes(q)) && (!st || r.data["status"] === st || r.data["committee"] === st));
 
@@ -212,6 +225,7 @@ function RecordsTab({ kind, rows, people, asg, reload, onPrint }: { kind: "compl
     const miss = fields.find((x) => x.req && !f[x.key]?.trim());
     if (miss) { toast.error(`أدخل ${miss.label}`); return; }
     const data = { ...f };
+    if (kind === "completion") data["declaration"] = decl;
     if (kind === "committee") { const p = people.find((x) => x.name === f["person"]); data["nid"] = p?.nid ?? f["nid"] ?? ""; data["role"] = p?.role ?? f["role"] ?? ""; }
     setBusy(true);
     if (await saveRec(kind, data, editId)) { setF(blank()); setEditId(null); await reload(); }
@@ -228,13 +242,23 @@ function RecordsTab({ kind, rows, people, asg, reload, onPrint }: { kind: "compl
               <span className="mb-1 block font-medium">{x.label}{x.req && " *"}</span>
               {x.type === "textarea" ? <textarea rows={2} className={inp} value={f[x.key] ?? ""} onChange={(e) => setF({ ...f, [x.key]: e.target.value })} />
                 : x.type === "date" ? <input type="date" className={inp} value={f[x.key] ?? ""} onChange={(e) => setF({ ...f, [x.key]: e.target.value })} />
-                : <>
-                  <input list={`${kind}-${x.key}`} className={inp} placeholder="اختر أو اكتب يدويًا" value={f[x.key] ?? ""} onChange={(e) => setF({ ...f, [x.key]: e.target.value })} />
-                  <datalist id={`${kind}-${x.key}`}>{(x.options ?? opts[x.type] ?? []).map((o) => <option key={o} value={o} />)}</datalist>
-                </>}
+                : x.type === "multi" ? <div className="flex flex-wrap gap-2 pt-1">{(x.options ?? []).map((o) => { const cur = (f[x.key] ?? "").split("، ").filter(Boolean); const on = cur.includes(o); return <label key={o} className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-xs ${on ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}><input type="checkbox" className="hidden" checked={on} onChange={() => setF({ ...f, [x.key]: (on ? cur.filter((c) => c !== o) : [...cur, o]).join("، ") })} />{o}</label>; })}</div>
+                : (() => { const list = x.options ?? opts[x.type] ?? []; const v = f[x.key] ?? ""; return (
+                  <select className={inp} value={v} onChange={(e) => setF({ ...f, [x.key]: e.target.value })}>
+                    <option value="">— اختر —</option>
+                    {v && !list.includes(v) && <option value={v}>{v}</option>}
+                    {list.map((o) => <option key={o} value={o}>{o}</option>)}
+                  </select>); })()}
             </label>
           ))}
         </div>
+        {kind === "completion" && (
+          <div className="mt-4 rounded-xl border border-gold/40 bg-gold/5 p-3">
+            <div className="mb-1 flex flex-wrap items-center gap-2"><span className="text-sm font-bold">إقرار إنهاء المنهج</span><Button size="sm" variant="outline" className="ms-auto" onClick={saveDecl}><Save className="h-3.5 w-3.5" /> حفظ النص لجميع الاستمارات</Button></div>
+            <textarea rows={3} className={inp} value={decl} onChange={(e) => setDecl(e.target.value)} placeholder="اكتب أو الصق نص الإقرار" />
+            <p className="mt-1 text-xs text-muted-foreground">يُطبع الإقرار مع اسم المعلم المختار والتاريخ وخانة التوقيع.</p>
+          </div>
+        )}
         <div className="mt-4 flex flex-wrap gap-2">
           <Button onClick={submit} disabled={busy}><Save className="h-4 w-4" /> {editId ? "حفظ التعديلات" : "حفظ"}</Button>
           {editId && <Button variant="outline" onClick={() => { setEditId(null); setF(blank()); }}><X className="h-4 w-4" /> إلغاء</Button>}
@@ -259,6 +283,7 @@ function RecordsTab({ kind, rows, people, asg, reload, onPrint }: { kind: "compl
                   {fields.filter((x) => x.type !== "textarea").map((x) => <td key={x.key} className="p-2">{x.type === "date" ? hijri(r.data[x.key]) : r.data[x.key]}</td>)}
                   <td className="whitespace-nowrap p-2">
                     <button className="p-1 text-primary" aria-label="تعديل" onClick={() => { setEditId(r.id); setF(r.data); window.scrollTo({ top: 0, behavior: "smooth" }); }}><Pencil className="h-4 w-4" /></button>
+                    {kind === "completion" && <button className="p-1 text-primary" aria-label="طباعة الإقرار" onClick={() => onPrint({ mode: "decl", kind, rows: [{ ...r, data: { ...r.data, declaration: r.data["declaration"] || decl } }] })}><FileText className="h-4 w-4" /></button>}
                     {kind === "committee" && <button className="p-1 text-primary" aria-label="طباعة القرار" onClick={() => onPrint({ mode: "decision", kind, rows: [r] })}><Printer className="h-4 w-4" /></button>}
                     <button className="p-1 text-destructive" aria-label="حذف" onClick={async () => { if (await delRec(r.id)) await reload(); }}><Trash2 className="h-4 w-4" /></button>
                   </td>
@@ -282,7 +307,7 @@ function conflicts(all: R[], d: D, selfId?: string | null) {
   return null;
 }
 
-function Proctors({ rows, people, reload, onPrint }: { rows: R[]; people: Person[]; reload: () => Promise<void>; onPrint: (p: { mode: "table" | "decision"; kind: string; rows: R[] }) => void }) {
+function Proctors({ rows, people, reload, onPrint }: { rows: R[]; people: Person[]; reload: () => Promise<void>; onPrint: (p: { mode: "table" | "decision" | "decl"; kind: string; rows: R[] }) => void }) {
   const teachers = people.filter((p) => p.teacher);
   const [sem, setSem] = useState("الفصل الدراسي الأول 1448هـ");
   const [dates, setDates] = useState<string[]>([todayIso()]);
@@ -497,7 +522,19 @@ function Forms({ rows, reload }: { rows: R[]; reload: () => Promise<void> }) {
 
 /* ===================== الطباعة ===================== */
 const TITLES: Record<string, string> = { completion: "كشف متابعة إنهاء المنهج", questions: "كشف تكليف أسئلة الاختبارات", committee: "كشف تكليفات لجان الاختبارات", proctor: "جدول ملاحظي لجان الاختبارات" };
-function PrintView({ p }: { p: { mode: "table" | "decision"; kind: string; rows: R[] } }) {
+function PrintView({ p }: { p: { mode: "table" | "decision" | "decl"; kind: string; rows: R[] } }) {
+  if (p.mode === "decl") return (
+    <div className="ex-print hidden" dir="rtl">
+      {p.rows.map((r) => (
+        <div key={r.id} className="ex-decision">
+          <PrintHeader title="إقرار إنهاء المنهج" />
+          <table><tbody><tr><th>المعلم</th><td>{r.data["teacher"]}</td><th>المادة</th><td>{r.data["subject"]}</td></tr><tr><th>الصف</th><td>{r.data["grade"]}</td><th>الفصل</th><td>{r.data["section"]}</td></tr><tr><th>حالة الإنهاء</th><td colSpan={3}>{r.data["status"]}</td></tr></tbody></table>
+          <p style={{ marginTop: "8mm", whiteSpace: "pre-wrap" }}>{r.data["declaration"]}</p>
+          <table style={{ marginTop: "12mm" }}><tbody><tr><td style={{ border: "none" }}>اسم المعلم: {r.data["teacher"]}</td><td style={{ border: "none" }}>التاريخ: {dayName(r.data["date"])} {hijri(r.data["date"])}</td><td style={{ border: "none" }}>التوقيع: ...................</td></tr></tbody></table>
+        </div>
+      ))}
+    </div>
+  );
   if (p.mode === "decision") return (
     <div className="ex-print hidden" dir="rtl">
       {p.rows.map((r) => (
