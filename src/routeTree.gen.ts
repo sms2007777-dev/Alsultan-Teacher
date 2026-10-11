@@ -19,6 +19,7 @@ import { Route as AuthenticatedAdminFollowupRouteImport } from './routes/_authen
 import { Route as AuthenticatedAssignmentsRouteImport } from './routes/_authenticated/assignments'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedDisciplineRouteImport } from './routes/_authenticated/discipline'
+import { Route as AuthenticatedExamsRouteImport } from './routes/_authenticated/exams'
 import { Route as AuthenticatedGrowthRouteImport } from './routes/_authenticated/growth'
 import { Route as AuthenticatedMadrasatiRouteImport } from './routes/_authenticated/madrasati'
 import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenticated/performance'
@@ -98,6 +99,11 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
 const AuthenticatedDisciplineRoute = AuthenticatedDisciplineRouteImport.update({
   id: '/discipline',
   path: '/discipline',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedExamsRoute = AuthenticatedExamsRouteImport.update({
+  id: '/exams',
+  path: '/exams',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedGrowthRoute = AuthenticatedGrowthRouteImport.update({
@@ -275,6 +281,7 @@ export interface FileRoutesByFullPath {
   '/assignments': typeof AuthenticatedAssignmentsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/discipline': typeof AuthenticatedDisciplineRoute
+  '/exams': typeof AuthenticatedExamsRoute
   '/growth': typeof AuthenticatedGrowthRoute
   '/madrasati': typeof AuthenticatedMadrasatiRoute
   '/performance': typeof AuthenticatedPerformanceRoute
@@ -315,6 +322,7 @@ export interface FileRoutesByTo {
   '/assignments': typeof AuthenticatedAssignmentsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/discipline': typeof AuthenticatedDisciplineRoute
+  '/exams': typeof AuthenticatedExamsRoute
   '/growth': typeof AuthenticatedGrowthRoute
   '/madrasati': typeof AuthenticatedMadrasatiRoute
   '/performance': typeof AuthenticatedPerformanceRoute
@@ -357,6 +365,7 @@ export interface FileRoutesById {
   '/_authenticated/assignments': typeof AuthenticatedAssignmentsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/discipline': typeof AuthenticatedDisciplineRoute
+  '/_authenticated/exams': typeof AuthenticatedExamsRoute
   '/_authenticated/growth': typeof AuthenticatedGrowthRoute
   '/_authenticated/madrasati': typeof AuthenticatedMadrasatiRoute
   '/_authenticated/performance': typeof AuthenticatedPerformanceRoute
@@ -399,6 +408,7 @@ export interface FileRouteTypes {
     | '/assignments'
     | '/dashboard'
     | '/discipline'
+    | '/exams'
     | '/growth'
     | '/madrasati'
     | '/performance'
@@ -439,6 +449,7 @@ export interface FileRouteTypes {
     | '/assignments'
     | '/dashboard'
     | '/discipline'
+    | '/exams'
     | '/growth'
     | '/madrasati'
     | '/performance'
@@ -480,6 +491,7 @@ export interface FileRouteTypes {
     | '/_authenticated/assignments'
     | '/_authenticated/dashboard'
     | '/_authenticated/discipline'
+    | '/_authenticated/exams'
     | '/_authenticated/growth'
     | '/_authenticated/madrasati'
     | '/_authenticated/performance'
@@ -592,6 +604,13 @@ declare module '@tanstack/react-router' {
       path: '/discipline'
       fullPath: '/discipline'
       preLoaderRoute: typeof AuthenticatedDisciplineRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/exams': {
+      id: '/_authenticated/exams'
+      path: '/exams'
+      fullPath: '/exams'
+      preLoaderRoute: typeof AuthenticatedExamsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/growth': {
@@ -805,6 +824,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAssignmentsRoute: typeof AuthenticatedAssignmentsRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDisciplineRoute: typeof AuthenticatedDisciplineRoute
+  AuthenticatedExamsRoute: typeof AuthenticatedExamsRoute
   AuthenticatedGrowthRoute: typeof AuthenticatedGrowthRoute
   AuthenticatedMadrasatiRoute: typeof AuthenticatedMadrasatiRoute
   AuthenticatedPerformanceRoute: typeof AuthenticatedPerformanceRoute
@@ -839,6 +859,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAssignmentsRoute: AuthenticatedAssignmentsRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDisciplineRoute: AuthenticatedDisciplineRoute,
+  AuthenticatedExamsRoute: AuthenticatedExamsRoute,
   AuthenticatedGrowthRoute: AuthenticatedGrowthRoute,
   AuthenticatedMadrasatiRoute: AuthenticatedMadrasatiRoute,
   AuthenticatedPerformanceRoute: AuthenticatedPerformanceRoute,
