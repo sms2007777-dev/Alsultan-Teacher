@@ -71,6 +71,7 @@ async function fileToInput(file: File) {
 
 function MultiPick({ label, value, options, onChange, onOptions }: { label: string; value: string[]; options: string[]; onChange: (v: string[]) => void; onOptions: (o: string[]) => void }) {
   const [add, setAdd] = useState("");
+  const [edit, setEdit] = useState<string | null>(null);
   const all = [...new Set([...options, ...value])];
   return (
     <div>
@@ -81,15 +82,15 @@ function MultiPick({ label, value, options, onChange, onOptions }: { label: stri
           return (
             <span key={o} className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs ${on ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
               <button onClick={() => onChange(on ? value.filter((x) => x !== o) : [...value, o])}>{o}</button>
-              <button aria-label="تعديل" onClick={() => { const n = prompt("تعديل البند", o)?.trim(); if (n && n !== o) { onOptions(options.map((x) => (x === o ? n : x))); onChange(value.map((x) => (x === o ? n : x))); } }} className="opacity-70">✎</button>
+              <button aria-label="تعديل" onClick={() => { setEdit(o); setAdd(o); }} className="opacity-70">✎</button>
               <button aria-label="حذف" onClick={() => { onOptions(options.filter((x) => x !== o)); onChange(value.filter((x) => x !== o)); }}><X className="h-3 w-3" /></button>
             </span>
           );
         })}
       </div>
       <div className="no-print mt-2 flex gap-2">
-        <input value={add} onChange={(e) => setAdd(e.target.value)} placeholder="أضف بندًا…" className={inp} />
-        <button onClick={() => { const n = add.trim(); if (!n) return; onOptions([...new Set([...options, n])]); onChange([...new Set([...value, n])]); setAdd(""); }} className="h-10 rounded-lg border border-border px-3"><Plus className="h-4 w-4" /></button>
+        <input value={add} onChange={(e) => setAdd(e.target.value)} placeholder={edit ? "عدّل البند ثم اضغط ✓" : "أضف بندًا…"} className={inp} />
+        <button onClick={() => { const n = add.trim(); if (!n) return; if (edit) { onOptions(options.map((x) => (x === edit ? n : x))); onChange(value.map((x) => (x === edit ? n : x))); setEdit(null); setAdd(""); return; } onOptions([...new Set([...options, n])]); onChange([...new Set([...value, n])]); setAdd(""); }} className="h-10 rounded-lg border border-border px-3">{edit ? "✓" : <Plus className="h-4 w-4" />}</button>
       </div>
       <ul className="print-only list-disc pe-5 text-sm">{value.map((v) => <li key={v}>{v}</li>)}</ul>
     </div>
@@ -104,6 +105,8 @@ function RemedialPage() {
   const [teacher, setTeacher] = useState("");
   const [busy, setBusy] = useState("");
   const [q, setQ] = useState("");
+  const [del, setDel] = useState<string | null>(null);
+  const [dir, setDir] = useState<{ teachers: { id: string; name: string }[]; asg: { teacher_id: string; subject: string; grade: string }[]; staff: { name: string; pos: string }[]; principal: string }>({ teachers: [], asg: [], staff: [], principal: "" });
   const [opts, setOpts] = useState<{ w: string[]; c: string[] }>({ w: DEF_W, c: DEF_C });
 
   useEffect(() => { try { const o = JSON.parse(localStorage.getItem(LS) || "null"); if (o?.w && o?.c) setOpts(o); } catch { /* ignore */ } }, []);
@@ -115,6 +118,12 @@ function RemedialPage() {
   };
   useEffect(() => {
     void load();
+    void Promise.all([
+      supabase.from("teachers").select("id,full_name").order("full_name"),
+      supabase.from("teacher_assignments").select("teacher_id,subject,grade"),
+      supabase.from("staff").select("full_name,position").eq("is_active", true),
+      supabase.from("school_profile").select("principal_name").maybeSingle(),
+    ]).then(([t, a, st, sp]) => setDir({ teachers: (t.data ?? []).map((x) => ({ id: x.id, name: x.full_name })), asg: (a.data ?? []) as any, staff: (st.data ?? []).map((x) => ({ name: x.full_name, pos: x.position })), principal: sp.data?.principal_name ?? "" }));
     void (async () => {
       const { data: u } = await supabase.auth.getUser();
       if (!u.user) return;
@@ -131,7 +140,6 @@ function RemedialPage() {
     setBusy("file");
     try {
       const { students } = await extract({ data: await fileToInput(file) });
-      if (!confirm(`وُجد ${ar(students.length)} طالبًا. إنشاء خطة لكل طالب وحفظها؟`)) return;
       const { data: u } = await supabase.auth.getUser();
       const rows = students.map((s: RemStudent) => ({
         student_name: s.name, grade: s.grade, subject: s.subject, teacher_name: teacher, plan_date: todayIso(), term: termNow(), created_by: u.user!.id,
@@ -169,7 +177,8 @@ function RemedialPage() {
     return true;
   };
   const remove = async (id: string) => {
-    if (!confirm("حذف الخطة؟")) return;
+    if (del !== id) { setDel(id); toast("اضغط حذف مرة أخرى للتأكيد"); return; }
+    setDel(null);
     const { error } = await supabase.from("remedial_plans").delete().eq("id", id);
     if (error) { toast.error(error.message); return; }
     toast.success("حُذفت"); if (cur?.id === id) setCur(null); await load();
@@ -201,19 +210,20 @@ function RemedialPage() {
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث باسم الطالب أو المادة…" className={`${inp} ms-auto max-w-xs`} />
           </div>
           <p className="text-xs text-muted-foreground">تُستخرج أسماء الطلاب ودرجاتهم ومواطن ضعفهم كما وردت في الملف فقط، ثم تُنشأ خطة لكل طالب قابلة للتعديل.</p>
-          <div className="overflow-x-auto rounded-xl border border-border">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50"><tr><th className="p-2 text-start">الطالب</th><th className="p-2 text-start">الصف</th><th className="p-2 text-start">المادة</th><th className="p-2 text-start">مظاهر الضعف</th><th className="p-2 text-start">التحسن</th><th className="p-2"></th></tr></thead>
-              <tbody>
-                {shown.map((p) => { const im = improvement(p.data); return (
-                  <tr key={p.id} className="border-t border-border">
-                    <td className="p-2 font-medium">{p.student_name}</td><td className="p-2">{p.grade}</td><td className="p-2">{p.subject}</td>
-                    <td className="p-2 text-xs">{p.data.weaknesses.join("، ") || "—"}</td><td className="p-2">{im == null ? "—" : `${ar(im)}٪`}</td>
-                    <td className="p-2"><div className="flex gap-1"><button onClick={() => setCur(p)} className="rounded-lg border border-border px-2 py-1 text-xs">فتح</button><button onClick={() => remove(p.id!)} className="rounded-lg border border-destructive/40 px-2 py-1 text-destructive"><Trash2 className="h-3.5 w-3.5" /></button></div></td>
-                  </tr>); })}
-                {!shown.length && <tr><td colSpan={6} className="p-6 text-center text-muted-foreground">لا توجد خطط بعد</td></tr>}
-              </tbody>
-            </table>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {shown.map((p) => { const im = improvement(p.data); return (
+              <div key={p.id} className="rounded-xl border border-border bg-card p-4">
+                <div className="font-bold">{p.student_name}</div>
+                <div className="mt-1 text-xs text-muted-foreground">{[p.grade, p.subject, p.teacher_name].filter(Boolean).join(" · ") || "—"}</div>
+                <div className="mt-2 text-xs">مظاهر الضعف: {p.data.weaknesses.join("، ") || "—"}</div>
+                <div className="text-xs">التحسن: {im == null ? "—" : `${ar(im)}٪`}</div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button onClick={() => setCur(p)} className="h-9 rounded-lg border border-border px-3 text-xs font-bold">فتح وتعديل</button>
+                  <button onClick={() => { setCur(p); setTimeout(printPage, 400); }} className="inline-flex h-9 items-center gap-1 rounded-lg border border-border px-3 text-xs font-bold"><Printer className="h-3.5 w-3.5" /> طباعة</button>
+                  <button onClick={() => remove(p.id!)} className={`inline-flex h-9 items-center gap-1 rounded-lg border px-3 text-xs font-bold ${del === p.id ? "border-destructive bg-destructive text-destructive-foreground" : "border-destructive/40 text-destructive"}`}><Trash2 className="h-3.5 w-3.5" /> {del === p.id ? "تأكيد الحذف" : "حذف"}</button>
+                </div>
+              </div>); })}
+            {!shown.length && <div className="rounded-xl border border-border p-6 text-center text-muted-foreground sm:col-span-2">لا توجد خطط بعد</div>}
           </div>
         </main>
       </div>
@@ -238,9 +248,20 @@ function RemedialPage() {
         <section className={sec}>
           <h3 className="font-bold">البيانات الأساسية</h3>
           <div className="grid gap-2 sm:grid-cols-3">
-            {([["student_name", "اسم الطالب"], ["grade", "الصف"], ["subject", "المادة"], ["teacher_name", "المعلم"], ["term", "الفترة الدراسية"]] as const).map(([k, l]) => (
-              <label key={k} className="text-xs">{l}<input value={cur[k]} onChange={(e) => set({ [k]: e.target.value })} className={inp} /></label>
-            ))}
+            <label className="text-xs">اسم الطالب<input value={cur.student_name} onChange={(e) => set({ student_name: e.target.value })} className={inp} /></label>
+            {(() => {
+              const tid = dir.teachers.find((t) => t.name === cur.teacher_name)?.id;
+              const mine = tid ? dir.asg.filter((a) => a.teacher_id === tid) : dir.asg;
+              const u = (xs: string[]) => [...new Set(xs.filter(Boolean))];
+              const lists: [keyof Plan & string, string, string[]][] = [
+                ["teacher_name", "المعلم", dir.teachers.map((t) => t.name)],
+                ["subject", "المادة", u(mine.map((a) => a.subject))],
+                ["grade", "الصف", u(mine.filter((a) => !cur.subject || a.subject === cur.subject).map((a) => a.grade))],
+                ["term", "الفترة الدراسية", ["الفصل الدراسي الأول", "الفصل الدراسي الثاني", "الفصل الدراسي الثالث"]],
+              ];
+              return lists.map(([k, l, opts]) => { const v = String(cur[k] ?? ""); return (
+                <label key={k} className="text-xs">{l}<select value={v} onChange={(e) => set({ [k]: e.target.value } as Partial<Plan>)} className={inp}><option value="">— اختر —</option>{v && !opts.includes(v) && <option>{v}</option>}{opts.map((o) => <option key={o}>{o}</option>)}</select></label>); });
+            })()}
             <label className="text-xs">التاريخ<input type="date" value={cur.plan_date} onChange={(e) => set({ plan_date: e.target.value })} className={`${inp} no-print`} /><div className="print-only text-sm">{hijri(cur.plan_date)}</div></label>
           </div>
         </section>
@@ -295,7 +316,7 @@ function RemedialPage() {
               return (
                 <tr key={i} className="border-t border-border">
                   <td className="p-1 font-medium whitespace-nowrap">{s.role}</td>
-                  <td className="p-1"><input value={s.name} onChange={(e) => up({ name: e.target.value })} className={inp} /></td>
+                  <td className="p-1">{(() => { const opts = s.role === "معلم المادة" ? dir.teachers.map((t) => t.name) : s.role === "مدير المدرسة" ? [dir.principal].filter(Boolean) : dir.staff.filter((x) => (s.role === "الموجه الطلابي" ? /موجه/ : /وكيل/).test(x.pos)).map((x) => x.name); const v = s.name || (s.role === "معلم المادة" ? cur.teacher_name : s.role === "مدير المدرسة" ? dir.principal : ""); return <select value={v} onChange={(e) => up({ name: e.target.value })} className={inp}><option value="">— اختر —</option>{v && !opts.includes(v) && <option>{v}</option>}{opts.map((o) => <option key={o}>{o}</option>)}</select>; })()}</td>
                   <td className="p-1"><input value={s.note} onChange={(e) => up({ note: e.target.value })} className={inp} /></td>
                   <td className="p-1 min-w-20"></td>
                   <td className="p-1"><input type="date" value={s.date} onChange={(e) => up({ date: e.target.value })} className={`${inp} no-print`} /><span className="print-only">{s.date ? hijri(s.date) : ""}</span></td>
