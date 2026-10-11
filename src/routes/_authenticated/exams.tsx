@@ -277,8 +277,8 @@ function RecordsTab({ kind, rows, people, asg, reload, onPrint }: { kind: "compl
 const slotKey = (d: D) => `${d["date"]}|${d["period"]}`;
 function conflicts(all: R[], d: D, selfId?: string | null) {
   const others = all.filter((r) => r.id !== selfId && r.data["semester"] === d["semester"] && r.data["name"] === d["name"]);
-  if (others.some((r) => r.data["committee_no"] !== d["committee_no"])) return "الملاحظ مكلف بلجنة أخرى في هذا الفصل الاختباري";
   if (others.some((r) => slotKey(r.data) === slotKey(d))) return "الملاحظ مكلف في اليوم والفترة نفسيهما";
+  if (others.some((r) => r.data["committee_no"] === d["committee_no"])) return "الملاحظ مكلف بهذه اللجنة مسبقًا في هذا الفصل الاختباري";
   return null;
 }
 
@@ -311,8 +311,8 @@ function Proctors({ rows, people, reload, onPrint }: { rows: R[]; people: Person
       if (ids.length) await supabase.from("exam_records").delete().in("id", ids);
     }
     const assigned = keep.map((r) => r.data);
-    const commOf = new Map<string, string>(); const load = new Map<string, number>();
-    for (const d of assigned) { commOf.set(d["name"]!, d["committee_no"]!); load.set(d["name"]!, (load.get(d["name"]!) ?? 0) + 1); }
+    const seen = new Set<string>(); const load = new Map<string, number>();
+    for (const d of assigned) { seen.add(`${d["name"]}|${d["committee_no"]}`); load.set(d["name"]!, (load.get(d["name"]!) ?? 0) + 1); }
     const fresh: D[] = [];
     let short = 0;
     for (const date of dates.filter(Boolean)) for (const period of periods) for (const c of list) {
@@ -321,11 +321,11 @@ function Proctors({ rows, people, reload, onPrint }: { rows: R[]; people: Person
       let have = all.filter((d) => slotKey(d) === slot && d["committee_no"] === c.no).length;
       while (have < per) {
         const busyNames = new Set([...assigned, ...fresh].filter((d) => slotKey(d) === slot).map((d) => d["name"]));
-        const cand = teachers.filter((t) => !busyNames.has(t.name) && (!commOf.has(t.name) || commOf.get(t.name) === c.no))
-          .sort((a, b) => (Number(commOf.get(b.name) === c.no) - Number(commOf.get(a.name) === c.no)) || (load.get(a.name) ?? 0) - (load.get(b.name) ?? 0));
+        const cand = teachers.filter((t) => !busyNames.has(t.name) && !seen.has(`${t.name}|${c.no}`))
+          .sort((a, b) => (load.get(a.name) ?? 0) - (load.get(b.name) ?? 0));
         const t = cand[0];
         if (!t) { short++; break; }
-        commOf.set(t.name, c.no); load.set(t.name, (load.get(t.name) ?? 0) + 1);
+        seen.add(`${t.name}|${c.no}`); load.set(t.name, (load.get(t.name) ?? 0) + 1);
         fresh.push({ semester: sem, date, period, committee_no: c.no, place: c.place, name: t.name, teacher_id: t.id, manual: "0" });
         have++;
       }
@@ -339,11 +339,21 @@ function Proctors({ rows, people, reload, onPrint }: { rows: R[]; people: Person
     await reload(); setBusy(false);
   }
 
+  async function rename(r: R, name: string) {
+    if (!name.trim() || name === r.data["name"]) return;
+    const d = { ...r.data, name, manual: "1", teacher_id: teachers.find((t) => t.name === name)?.id ?? "" };
+    const c = conflicts(rows, d, r.id);
+    if (c && !confirm(`${c}.\nهل تريد التجاوز وتغيير الاسم يدويًا؟`)) { await reload(); return; }
+    setBusy(true);
+    if (await saveRec("proctor", d, r.id)) await reload();
+    setBusy(false);
+  }
+
   async function submit() {
     if (!f["name"]?.trim() || !f["committee_no"]?.trim() || !f["date"]) { toast.error("أدخل اسم الملاحظ ورقم اللجنة والتاريخ"); return; }
     const d = { ...f, semester: f["semester"] || sem, manual: "1", teacher_id: teachers.find((t) => t.name === f["name"])?.id ?? "" };
     const c = conflicts(rows, d, editId);
-    if (c) { toast.error(c); return; }
+    if (c && !confirm(`${c}.\nهل تريد التجاوز وحفظ التكليف يدويًا؟`)) return;
     setBusy(true);
     if (await saveRec("proctor", d, editId)) { setEditId(null); setF(blank()); await reload(); }
     setBusy(false);
@@ -370,7 +380,7 @@ function Proctors({ rows, people, reload, onPrint }: { rows: R[]; people: Person
           <Button onClick={() => generate(false)} disabled={busy}><Plus className="h-4 w-4" /> توليد وإكمال النقص</Button>
           <Button variant="outline" onClick={() => generate(true)} disabled={busy}><RefreshCw className="h-4 w-4" /> إعادة التوزيع التلقائي</Button>
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">يبقى المعلم في لجنة واحدة طوال الفصل الاختباري، ولا يُكلف مرتين في اليوم والفترة نفسيهما. التعديلات اليدوية لا تُحذف عند إعادة التوزيع.</p>
+        <p className="mt-2 text-xs text-muted-foreground">لا يُكرَّر المعلم في اللجنة نفسها ولا يُكلف مرتين في اليوم والفترة نفسيهما عند التوزيع التلقائي، ويمكنك تجاوز ذلك يدويًا بتغيير الاسم أو الإضافة. التعديلات اليدوية لا تُحذف عند إعادة التوزيع.</p>
       </div>
       <div className={card}>
         <h2 className="mb-3 font-bold">{editId ? "تعديل تكليف ملاحظ" : "إضافة ملاحظ يدويًا"}</h2>
@@ -393,7 +403,7 @@ function Proctors({ rows, people, reload, onPrint }: { rows: R[]; people: Person
           <thead><tr className="border-b border-border text-muted-foreground"><th className="p-2 text-right">م</th><th className="p-2 text-right">اسم الملاحظ</th><th className="p-2 text-right">اليوم والتاريخ</th><th className="p-2 text-right">الفترة</th><th className="p-2 text-right">رقم اللجنة</th><th className="p-2 text-right">مكان اللجنة</th><th className="p-2" /></tr></thead>
           <tbody>{shown.map((r, i) => (
             <tr key={r.id} className="border-b border-border/60">
-              <td className="p-2">{arDigits(String(i + 1))}</td><td className="p-2">{r.data["name"]}{r.data["manual"] === "1" && <span className="mr-1 rounded bg-primary/10 px-1.5 text-[10px] text-primary">يدوي</span>}</td>
+              <td className="p-2">{arDigits(String(i + 1))}</td><td className="p-2"><input key={r.id + r.data["name"]} list="pr-names" defaultValue={r.data["name"]} disabled={busy} aria-label="تغيير اسم الملاحظ" className="w-full min-w-[10rem] rounded-md border border-transparent bg-transparent px-1 py-0.5 hover:border-border focus:border-primary focus:bg-background" onBlur={(e) => rename(r, e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />{r.data["manual"] === "1" && <span className="mr-1 rounded bg-primary/10 px-1.5 text-[10px] text-primary">يدوي</span>}</td>
               <td className="p-2">{dayName(r.data["date"])} {hijri(r.data["date"])}</td><td className="p-2">{r.data["period"]}</td><td className="p-2">{arDigits(r.data["committee_no"] ?? "")}</td><td className="p-2">{r.data["place"]}</td>
               <td className="whitespace-nowrap p-2"><button className="p-1 text-primary" aria-label="تعديل" onClick={() => { setEditId(r.id); setF(r.data); }}><Pencil className="h-4 w-4" /></button><button className="p-1 text-destructive" aria-label="حذف" onClick={async () => { if (await delRec(r.id)) await reload(); }}><Trash2 className="h-4 w-4" /></button></td>
             </tr>))}
