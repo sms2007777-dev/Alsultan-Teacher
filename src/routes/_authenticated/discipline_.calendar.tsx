@@ -1,7 +1,7 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, CalendarClock, Plus, Settings2, Trash2, X } from "lucide-react";
+import { ArrowRight, CalendarClock, Check, Pencil, Plus, Settings2, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated/discipline_/calendar")({
@@ -54,6 +54,8 @@ function CalendarPage() {
   const [absent, setAbsent] = useState(false);
   const [edit, setEdit] = useState<Period[] | null>(null);
   const [editSeason, setEditSeason] = useState<Season>("winter");
+  const [row, setRow] = useState<{ id: string; label: string; start_time: string; end_time: string } | null>(null);
+  const [rowBusy, setRowBusy] = useState(false);
 
   async function loadPeriods() {
     const { data } = await supabase.from("school_periods").select("*").order("period_no");
@@ -97,6 +99,16 @@ function CalendarPage() {
     const rows = edit.map((p, i) => ({ season: editSeason, period_no: i + 1, label: p.label, start_time: p.start_time, end_time: p.end_time }));
     if (rows.length) { const { error } = await supabase.from("school_periods").insert(rows); if (error) return alert("تعذّر حفظ جدول الحصص"); }
     setEdit(null); loadPeriods();
+  }
+
+  async function saveRow() {
+    if (!row) return;
+    if (!row.start_time || !row.end_time || row.end_time <= row.start_time) return alert("وقت الخروج يجب أن يكون بعد وقت الدخول");
+    setRowBusy(true);
+    const { error } = await supabase.from("school_periods").update({ label: row.label, start_time: row.start_time, end_time: row.end_time }).eq("id", row.id);
+    setRowBusy(false);
+    if (error) return alert("تعذّر حفظ توقيت الحصة");
+    setRow(null); loadPeriods();
   }
 
   return (
@@ -150,11 +162,22 @@ function CalendarPage() {
                 <div key={p.period_no} className={`flex flex-wrap items-center gap-4 rounded-xl border bg-card p-4 ${state === "absent" || state === "miss" ? "border-destructive/40" : "border-border"}`}>
                   <div className="grid h-12 w-12 place-items-center rounded-lg bg-primary/10 font-display text-lg text-primary">{ar(p.period_no)}</div>
                   <div className="min-w-[140px] flex-1">
-                    <div className="font-medium">{p.label || `الحصة ${ar(p.period_no)}`}</div>
-                    <div className="mt-1 text-xs text-muted-foreground">الدخول {fmtTime(p.start_time)} · الخروج {fmtTime(p.end_time)}</div>
+                    {row && p.id === row.id ? (
+                      <div className="flex flex-wrap items-end gap-2">
+                        <label className="text-[11px] text-muted-foreground">الاسم<input value={row.label} onChange={(e) => setRow({ ...row, label: e.target.value })} placeholder={`الحصة ${ar(p.period_no)}`} className={`${inputCls} mt-1 w-32`} /></label>
+                        <label className="text-[11px] text-muted-foreground">الدخول<input type="time" value={row.start_time} onChange={(e) => setRow({ ...row, start_time: e.target.value })} className={`${inputCls} mt-1 w-32`} /></label>
+                        <label className="text-[11px] text-muted-foreground">الخروج<input type="time" value={row.end_time} onChange={(e) => setRow({ ...row, end_time: e.target.value })} className={`${inputCls} mt-1 w-32`} /></label>
+                        <button onClick={saveRow} disabled={rowBusy} aria-label="حفظ" className="grid h-11 w-11 place-items-center rounded-lg bg-primary text-primary-foreground disabled:opacity-50"><Check className="h-4 w-4" /></button>
+                        <button onClick={() => setRow(null)} aria-label="إلغاء" className="grid h-11 w-11 place-items-center rounded-lg border border-border bg-card"><X className="h-4 w-4" /></button>
+                      </div>
+                    ) : (<>
+                      <div className="font-medium">{p.label || `الحصة ${ar(p.period_no)}`}</div>
+                      <div className="mt-1 text-xs text-muted-foreground">الدخول {fmtTime(p.start_time)} · الخروج {fmtTime(p.end_time)}</div>
+                    </>)}
                     {recs.map((r) => <div key={r.id} className="mt-1 text-[11px] text-muted-foreground">{KIND_LABEL[r.kind]}: {ar(r.minutes)} د {r.excused ? "(بعذر)" : ""}{r.event_time ? ` · ${fmtTime(r.event_time)}` : ""}</div>)}
                   </div>
-                  <div className="text-left">
+                  <div className="flex items-center gap-2 text-left">
+                    {isAdmin && p.id && !(row && p.id === row.id) && <button onClick={() => setRow({ id: p.id!, label: p.label, start_time: p.start_time.slice(0, 5), end_time: p.end_time.slice(0, 5) })} aria-label="تعديل توقيت الحصة" className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-card text-muted-foreground hover:border-primary hover:text-primary"><Pencil className="h-4 w-4" /></button>}
                     {state === "absent" && <span className="rounded-full bg-destructive/10 px-3 py-1 text-xs text-destructive">غائب</span>}
                     {state === "miss" && <span className="rounded-full bg-destructive/10 px-3 py-1 text-xs text-destructive">ينقص {ar(miss)} د</span>}
                     {state === "excused" && <span className="rounded-full bg-primary/10 px-3 py-1 text-xs text-primary">بعذر</span>}
