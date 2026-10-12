@@ -566,7 +566,8 @@ function PlanEditor({ initial, lessons, execMap, teachers, assigns, slots, prese
       const { data: u } = await supabase.auth.getUser();
       for (const c of extra) {
         const [s2 = "", g2 = "", sec2 = ""] = c.split("§");
-        const { data: ex } = await supabase.from("curriculum_plans").select("id").eq("academic_year", year).eq("semester", sem).eq("teacher_id", teacher).eq("subject", s2).eq("grade", g2).eq("section", sec2).maybeSingle();
+        const { data: cands } = await supabase.from("curriculum_plans").select("id, subject, grade, section").eq("academic_year", year).eq("semester", sem).eq("teacher_id", teacher);
+        const ex = (cands ?? []).find((x) => key(x.subject, x.grade, x.section) === key(s2, g2, sec2));
         if (ex) {
           if (!initial) { skipped++; continue; }
           const { data: old } = await supabase.from("curriculum_lessons").select("id, seq").eq("plan_id", ex.id).order("seq");
