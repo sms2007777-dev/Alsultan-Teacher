@@ -2085,6 +2085,8 @@ export type Database = {
           edu_dept: string
           id: number
           principal_name: string
+          print_dept: string
+          print_school: string
           school_name: string
           updated_at: string
         }
@@ -2092,6 +2094,8 @@ export type Database = {
           edu_dept?: string
           id?: number
           principal_name?: string
+          print_dept?: string
+          print_school?: string
           school_name?: string
           updated_at?: string
         }
@@ -2099,6 +2103,8 @@ export type Database = {
           edu_dept?: string
           id?: number
           principal_name?: string
+          print_dept?: string
+          print_school?: string
           school_name?: string
           updated_at?: string
         }
