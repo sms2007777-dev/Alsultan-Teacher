@@ -109,8 +109,18 @@ function RemedialPage() {
   const [dir, setDir] = useState<{ teachers: { id: string; name: string }[]; asg: { teacher_id: string; subject: string; grade: string }[]; staff: { name: string; pos: string }[]; principal: string }>({ teachers: [], asg: [], staff: [], principal: "" });
   const [opts, setOpts] = useState<{ w: string[]; c: string[] }>({ w: DEF_W, c: DEF_C });
 
-  useEffect(() => { try { const o = JSON.parse(localStorage.getItem(LS) || "null"); if (o?.w && o?.c) setOpts(o); } catch { /* ignore */ } }, []);
-  const saveOpts = (o: { w: string[]; c: string[] }) => { setOpts(o); localStorage.setItem(LS, JSON.stringify(o)); };
+  useEffect(() => {
+    void (async () => {
+      const { data } = await supabase.from("remedial_options").select("weaknesses,causes").eq("id", 1).maybeSingle();
+      const w = data?.weaknesses as string[] | undefined, c = data?.causes as string[] | undefined;
+      if (w?.length && c?.length) { setOpts({ w, c }); return; }
+      try { const o = JSON.parse(localStorage.getItem(LS) || "null"); if (o?.w && o?.c) setOpts(o); } catch { /* ignore */ }
+    })();
+  }, []);
+  const saveOpts = (o: { w: string[]; c: string[] }) => {
+    setOpts(o);
+    void supabase.from("remedial_options").upsert({ id: 1, weaknesses: o.w, causes: o.c, updated_at: new Date().toISOString() }).then(({ error }) => { if (error) toast.error("تعذر حفظ القوائم: " + error.message); });
+  };
 
   const load = async () => {
     const { data } = await supabase.from("remedial_plans").select("*").order("created_at", { ascending: false }).limit(500);

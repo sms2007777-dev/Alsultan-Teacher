@@ -1853,6 +1853,27 @@ export type Database = {
           },
         ]
       }
+      remedial_options: {
+        Row: {
+          causes: Json
+          id: number
+          updated_at: string
+          weaknesses: Json
+        }
+        Insert: {
+          causes?: Json
+          id?: number
+          updated_at?: string
+          weaknesses?: Json
+        }
+        Update: {
+          causes?: Json
+          id?: number
+          updated_at?: string
+          weaknesses?: Json
+        }
+        Relationships: []
+      }
       remedial_plans: {
         Row: {
           created_at: string
@@ -2064,6 +2085,8 @@ export type Database = {
           edu_dept: string
           id: number
           principal_name: string
+          print_dept: string
+          print_school: string
           school_name: string
           updated_at: string
         }
@@ -2071,6 +2094,8 @@ export type Database = {
           edu_dept?: string
           id?: number
           principal_name?: string
+          print_dept?: string
+          print_school?: string
           school_name?: string
           updated_at?: string
         }
@@ -2078,6 +2103,8 @@ export type Database = {
           edu_dept?: string
           id?: number
           principal_name?: string
+          print_dept?: string
+          print_school?: string
           school_name?: string
           updated_at?: string
         }

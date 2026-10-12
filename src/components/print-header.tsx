@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import moeLogo from "@/assets/moe-official-logo.png";
 
 /**
  * ترويسة الطباعة الرسمية: شعار الوزارة يمينًا + فاصل + نص الجهة يسارًا، ثم العنوان وخط فاصل.
- * الإدارة واسم المدرسة قابلان للكتابة ويُحفظان على الجهاز لكل نماذج الطباعة.
+ * الإدارة واسم المدرسة قابلان للكتابة ويُحفظان في قاعدة البيانات (نسخة احتياطية على الجهاز) فتظهر من أي جهاز.
  */
 type Fields = { dept: string; school: string };
 const KEY = "sultan-print-header-v1";
@@ -11,19 +12,26 @@ const EMPTY: Fields = { dept: "بالمنطقة الشرقية", school: "مدر
 
 export function PrintHeader({ title, sub }: { title?: string | undefined; sub?: string | undefined }) {
   const [f, setF] = useState<Fields>(EMPTY);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
+    let local: Partial<Fields> = {};
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw) {
-        const saved = JSON.parse(raw) as Partial<Fields>;
-        setF({
-          dept: saved.dept?.trim() || EMPTY.dept,
-          school: saved.school?.trim() || EMPTY.school,
-        });
-      }
+      if (raw) local = JSON.parse(raw) as Partial<Fields>;
     } catch {
       /* ignore */
     }
+    setF({ dept: local.dept?.trim() || EMPTY.dept, school: local.school?.trim() || EMPTY.school });
+    void supabase
+      .from("school_profile")
+      .select("print_dept,print_school")
+      .eq("id", 1)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!data) return;
+        const d = data.print_dept?.trim(), sc = data.print_school?.trim();
+        if (d || sc) setF((cur) => ({ dept: d || cur.dept, school: sc || cur.school }));
+      });
   }, []);
   const set = (k: keyof Fields) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const next = { ...f, [k]: e.target.value };
@@ -33,6 +41,10 @@ export function PrintHeader({ title, sub }: { title?: string | undefined; sub?: 
     } catch {
       /* ignore */
     }
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      void supabase.from("school_profile").update({ print_dept: next.dept, print_school: next.school }).eq("id", 1).then(() => undefined);
+    }, 800);
   };
 
   return (
