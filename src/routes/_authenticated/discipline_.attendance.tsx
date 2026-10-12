@@ -917,10 +917,11 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
               <div className="mt-1 text-xs text-muted-foreground">{ar(Math.round(((unexcusedTotal + excusedTotal) / 60) * 100) / 100)} ساعة · {ar(unexcusedTotal + excusedTotal)} دقيقة</div>
             </div>
             <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5">
-              <div className="text-xs text-muted-foreground">إجمالي التأخر بدون عذر</div>
+              <div className="text-xs text-muted-foreground">مجموع الدقائق بدون عذر</div>
               <div className="mt-2 font-display text-3xl text-destructive">{fmtMin(unexcusedTotal)}</div>
-              <div className="mt-1 text-xs text-muted-foreground">{ar(Math.round((unexcusedTotal / 60) * 100) / 100)} ساعة · {ar(unexcusedTotal)} دقيقة</div>
+              <div className="mt-1 text-xs text-muted-foreground">{ar(Math.round((unexcusedTotal / 60) * 100) / 100)} ساعة · {ar(unexcusedTotal)} دقيقة — المعتمد في الخصم</div>
             </div>
+
             <div className="rounded-xl border border-border bg-card p-5">
               <div className="text-xs text-muted-foreground">تأخر بعذر (غير محتسب)</div>
               <div className="mt-2 font-display text-2xl text-primary">{fmtMin(excusedTotal)}</div>
@@ -971,10 +972,11 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
               <div className="mt-1 text-xs text-muted-foreground">{ar(lateByTeacher.reduce((a, r) => a + r.u + r.e, 0))} دقيقة</div>
             </div>
             <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5">
-              <div className="text-xs text-muted-foreground">إجمالي التأخر بدون عذر</div>
+              <div className="text-xs text-muted-foreground">مجموع الدقائق بدون عذر</div>
               <div className="mt-2 font-display text-3xl text-destructive">{fmtMin(lateByTeacher.reduce((a, r) => a + r.u, 0))}</div>
-              <div className="mt-1 text-xs text-muted-foreground">{ar(lateByTeacher.reduce((a, r) => a + r.u, 0))} دقيقة</div>
+              <div className="mt-1 text-xs text-muted-foreground">{ar(lateByTeacher.reduce((a, r) => a + r.u, 0))} دقيقة — المعتمد في الخصم</div>
             </div>
+
             <div className="rounded-xl border border-border bg-card p-5">
               <div className="text-xs text-muted-foreground">تأخر بعذر (غير محتسب)</div>
               <div className="mt-2 font-display text-2xl text-primary">{fmtMin(lateByTeacher.reduce((a, r) => a + r.e, 0))}</div>
