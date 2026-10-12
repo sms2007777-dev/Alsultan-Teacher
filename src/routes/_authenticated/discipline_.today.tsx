@@ -55,6 +55,7 @@ function TodayPage() {
   const [sups, setSups] = useState<Sup[]>([]);
   const [waiting, setWaiting] = useState<WaitingRow[]>([]);
   const [assemblyAbsences, setAssemblyAbsences] = useState<AssemblyAbsent[]>([]);
+  const [absenceCount, setAbsenceCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const wd = date.getDay();
   const dayIdx = wd <= 4 ? wd : -1;
@@ -62,9 +63,10 @@ function TodayPage() {
   useEffect(() => {
     let off = false;
     setLoading(true);
+    setAbsenceCount(null);
     (async () => {
       const dateKey = iso(date);
-      const [d, s, subs, teachers, staff, teacherAssembly, staffAssembly, me] = await Promise.all([
+      const [d, s, subs, teachers, staff, teacherAssembly, staffAssembly, me, teacherAbsences, staffAbsences] = await Promise.all([
         supabase.from("duty_roster").select("person_name").eq("duty_date", dateKey).maybeSingle(),
         dayIdx >= 0 ? supabase.from("recess_supervision").select("person_name,location").eq("day", dayIdx).order("created_at") : Promise.resolve({ data: [] as Sup[] }),
         supabase.from("substitutions").select("id,period,subject,grade,section,absent_teacher_id,substitute_teacher_id,substitute_staff_id").eq("sub_date", dateKey).order("period"),
@@ -73,8 +75,14 @@ function TodayPage() {
         supabase.from("morning_assembly").select("teacher_id").eq("assembly_date", dateKey).eq("absent", true),
         supabase.from("staff_assembly").select("teacher_id").eq("assembly_date", dateKey).eq("absent", true),
         isAdmin ? Promise.resolve({ data: null }) : supabase.rpc("my_person_names"),
+        supabase.from("teacher_absences").select("teacher_id").eq("absence_date", dateKey),
+        supabase.from("staff_absences").select("teacher_id").eq("absence_date", dateKey),
       ]);
       if (off) return;
+      setAbsenceCount(teacherAbsences.error || staffAbsences.error ? null : new Set([
+        ...(teacherAbsences.data ?? []).map((row) => `teacher:${row.teacher_id}`),
+        ...(staffAbsences.data ?? []).map((row) => `staff:${row.teacher_id}`),
+      ]).size);
       const mine = new Set(((me.data as string[] | null) ?? []).map((n) => n.trim()));
       const own = (n: string | null | undefined) => isAdmin || (!!n && mine.has(n.trim()));
       const dutyName = (d.data as any)?.person_name ?? null;
@@ -124,7 +132,7 @@ function TodayPage() {
       ``,
       ...supervisionLines,
       ``,
-      `عدد الغياب ${ar(assemblyAbsences.length)}`,
+      absenceCount === null ? (loading ? "جارٍ تحميل عدد الغياب…" : "تعذّر تحميل عدد الغياب") : `عدد الغياب ${ar(absenceCount)}`,
       ``,
       `⏱️ *انتظار اليوم:*`,
       ``,
@@ -133,7 +141,7 @@ function TodayPage() {
       `شاكرين تعاونكم 🌹`,
     ];
     return lines.join("\n");
-  }, [duty, sups, waiting, assemblyAbsences.length, date, wd]);
+  }, [duty, sups, waiting, absenceCount, loading, date, wd]);
 
   const individualMessage = (row: WaitingRow) => [
     `السلام عليكم أ. ${row.substituteName} 🌷`,
@@ -226,7 +234,7 @@ function TodayPage() {
         <section className="ds-card mt-5 flex-col items-stretch gap-3 p-5">
           <h2 className="font-display">معاينة الرسالة</h2>
           <pre className="whitespace-pre-wrap rounded-lg bg-muted/50 p-4 font-sans text-sm leading-7">{message}</pre>
-          <button onClick={send} disabled={loading} className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50">
+          <button onClick={send} disabled={loading || absenceCount === null} className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50">
             <Send className="h-4 w-4" />توليد وإرسال عبر واتساب
           </button>
         </section></>}
