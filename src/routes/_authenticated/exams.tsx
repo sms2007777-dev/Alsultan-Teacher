@@ -264,6 +264,7 @@ function RecordsTab({ kind, rows, allRows, people, asg, reload, onPrint }: { kin
           {editId && <Button variant="outline" onClick={() => { setEditId(null); setF(blank()); }}><X className="h-4 w-4" /> إلغاء</Button>}
         </div>
       </div>
+      {kind === "questions" && <QForm teachers={teachers} asg={asg} onPrint={onPrint} />}
       {kind === "completion" && <AckForm teachers={teachers} asg={asg} onPrint={onPrint} />}
       <div className={card}>
         <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -521,6 +522,38 @@ function Forms({ rows, reload }: { rows: R[]; reload: () => Promise<void> }) {
   );
 }
 
+const ROUNDS = ["الدور الأول", "الدور الثاني", "البديل"];
+const YEARS = Array.from({ length: 10 }, (_, i) => `${arDigits(String(1448 + i))}هـ`);
+function QForm({ teachers, asg, onPrint }: { teachers: Person[]; asg: Asg[]; onPrint: (p: { mode: "form"; kind: string; rows: R[] }) => void }) {
+  const [t, setT] = useState(""); const [sem, setSem] = useState("الأول"); const [yr, setYr] = useState(YEARS[0]!);
+  const [rounds, setRounds] = useState<string[]>(["الدور الأول"]);
+  const [items, setItems] = useState<{ subject: string; grade: string }[]>([]);
+  const [crit, setCrit] = useState("");
+  useEffect(() => { try { setCrit(localStorage.getItem("sultan-q-criteria") || ""); } catch { /* ignore */ } }, []);
+  const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))];
+  const pick = (n: string) => { setT(n); const id = teachers.find((x) => x.name === n)?.id; const seen = new Set<string>(); setItems(asg.filter((a) => a.teacher_id === id).map((a) => ({ subject: a.subject, grade: a.grade })).filter((a) => { const k = a.subject + "|" + a.grade; if (seen.has(k)) return false; seen.add(k); return true; })); };
+  const subj = uniq(asg.map((a) => a.subject)), grades = uniq(asg.map((a) => a.grade));
+  const sel = (v: string, list: string[], on: (v: string) => void) => <select className={inp} value={v} onChange={(e) => on(e.target.value)}><option value="">— اختر —</option>{v && !list.includes(v) && <option>{v}</option>}{list.map((o) => <option key={o}>{o}</option>)}</select>;
+  const go = () => onPrint({ mode: "form", kind: "questions", rows: [{ id: "q", kind: "qform", created_at: "", data: { teacher: t, sem, yr, rounds: rounds.join(" + "), crit, items: JSON.stringify(items.filter((x) => x.subject || x.grade)) } }] });
+  return (
+    <div className={card}>
+      <h2 className="mb-3 font-bold">قرار تكليف معلم بإعداد أسئلة اختبار مادة ونماذج الإجابة وتصويرها وتغليفها</h2>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="text-sm"><span className="mb-1 block font-medium">الأستاذ</span><select className={inp} value={t} onChange={(e) => pick(e.target.value)}><option value="">— اختر —</option>{teachers.map((x) => <option key={x.id}>{x.name}</option>)}</select></label>
+        <label className="text-sm"><span className="mb-1 block font-medium">الفصل الدراسي</span>{sel(sem, ["الأول", "الثاني", "الثالث"], setSem)}</label>
+        <label className="text-sm"><span className="mb-1 block font-medium">العام الدراسي</span>{sel(yr, YEARS, setYr)}</label>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-sm"><span className="font-medium">الأسئلة:</span>{ROUNDS.map((o) => { const on = rounds.includes(o); return <label key={o} className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-xs ${on ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}><input type="checkbox" className="hidden" checked={on} onChange={() => setRounds(on ? rounds.filter((r) => r !== o) : ROUNDS.filter((r) => r === o || rounds.includes(r)))} />{o}</label>; })}<button className="text-xs text-primary underline" onClick={() => setRounds(ROUNDS)}>الكل</button></div>
+      <table className="mt-3 w-full text-sm"><thead><tr className="border-b border-border text-muted-foreground"><th className="p-2 text-right">م</th><th className="p-2 text-right">المادة</th><th className="p-2 text-right">الصف</th><th /></tr></thead>
+        <tbody>{items.map((x, i) => <tr key={i} className="border-b border-border/60"><td className="p-2">{arDigits(String(i + 1))}</td><td className="p-1">{sel(x.subject, subj, (v) => setItems(items.map((y, j) => (j === i ? { ...y, subject: v } : y))))}</td><td className="p-1">{sel(x.grade, grades, (v) => setItems(items.map((y, j) => (j === i ? { ...y, grade: v } : y))))}</td><td><button className="p-1 text-destructive" aria-label="حذف الصف" onClick={() => setItems(items.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></button></td></tr>)}</tbody></table>
+      <Button size="sm" variant="outline" className="mt-2" onClick={() => setItems([...items, { subject: "", grade: "" }])}>+ إضافة صف</Button>
+      <label className="mt-3 block text-sm"><span className="mb-1 block font-medium">ويراعى عند بناء وإعداد الأسئلة ونماذج الإجابة المعايير والشروط التالية:</span>
+        <textarea rows={8} className={inp} value={crit} onChange={(e) => { setCrit(e.target.value); try { localStorage.setItem("sultan-q-criteria", e.target.value); } catch { /* ignore */ } }} placeholder="الصق المعايير والشروط هنا — تُحفظ تلقائيًا" /></label>
+      <Button className="mt-3" disabled={!t || !rounds.length} onClick={go}><Printer className="h-4 w-4" /> طباعة القرار</Button>
+    </div>
+  );
+}
+
 type Item = { subject: string; grade: string; section: string };
 function AckForm({ teachers, asg, onPrint }: { teachers: Person[]; asg: Asg[]; onPrint: (p: { mode: "form"; kind: string; rows: R[] }) => void }) {
   const [t, setT] = useState("");
@@ -559,6 +592,20 @@ function AckForm({ teachers, asg, onPrint }: { teachers: Person[]; asg: Asg[]; o
 /* ===================== الطباعة ===================== */
 const TITLES: Record<string, string> = { completion: "كشف متابعة إنهاء المنهج", questions: "كشف تكليف أسئلة الاختبارات", committee: "كشف تكليفات لجان الاختبارات", proctor: "جدول ملاحظي لجان الاختبارات" };
 function PrintView({ p }: { p: { mode: "table" | "decision" | "decl" | "form"; kind: string; rows: R[] } }) {
+  if (p.mode === "form" && p.kind === "questions") return (
+    <div className="ex-print hidden" dir="rtl">
+      {p.rows.map((r) => { const its = JSON.parse(r.data["items"] || "[]") as { subject: string; grade: string }[]; return (
+        <div key={r.id} className="ex-decision" style={{ fontSize: "11.5pt", lineHeight: 1.8 }}>
+          <PrintHeader title="قرار تكليف معلم بإعداد أسئلة اختبار مادة ونماذج الإجابة وتصويرها وتغليفها" />
+          <p>الأستاذ / <b>{r.data["teacher"]}</b> &nbsp;&nbsp; حفظه الله</p>
+          <p>نظرًا لقرب اختبارات الفصل الدراسي ( <b>{r.data["sem"]}</b> ) للعام الدراسي ( <b>{r.data["yr"]}</b> ) فقد تقرر تكليفكم بوضع الأسئلة ( <b>{r.data["rounds"]}</b> ) مع نماذج الإجابة وجدول المواصفات.</p>
+          <table style={{ margin: "3mm 0" }}><thead><tr><th style={{ width: "8mm" }}>م</th><th>المادة</th><th>الصف</th></tr></thead><tbody>{(its.length ? its : [{ subject: "", grade: "" }]).map((x, i) => <tr key={i}><td>{arDigits(String(i + 1))}</td><td>{x.subject}</td><td>{x.grade}</td></tr>)}</tbody></table>
+          <p style={{ fontWeight: 700 }}>ويراعى عند بناء وإعداد الأسئلة ونماذج الإجابة المعايير والشروط التالية:</p>
+          <p style={{ whiteSpace: "pre-wrap" }}>{r.data["crit"]}</p>
+          <table style={{ marginTop: "10mm" }}><tbody><tr><td style={{ border: "none", width: "50%" }}>اسم المعلم: {r.data["teacher"]}</td><td style={{ border: "none" }}>التوقيع: ...................</td></tr></tbody></table>
+        </div>); })}
+    </div>
+  );
   if (p.mode === "form") return (
     <div className="ex-print hidden" dir="rtl">
       {p.rows.map((r) => { const its = JSON.parse(r.data["items"] || "[]") as Item[]; const list = its.length ? its : [{ subject: "", grade: "", section: "" }, { subject: "", grade: "", section: "" }, { subject: "", grade: "", section: "" }]; return (
