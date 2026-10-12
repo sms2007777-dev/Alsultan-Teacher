@@ -1853,6 +1853,27 @@ export type Database = {
           },
         ]
       }
+      remedial_options: {
+        Row: {
+          causes: Json
+          id: number
+          updated_at: string
+          weaknesses: Json
+        }
+        Insert: {
+          causes?: Json
+          id?: number
+          updated_at?: string
+          weaknesses?: Json
+        }
+        Update: {
+          causes?: Json
+          id?: number
+          updated_at?: string
+          weaknesses?: Json
+        }
+        Relationships: []
+      }
       remedial_plans: {
         Row: {
           created_at: string
