@@ -905,8 +905,13 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
       {teacherId && teacherId !== "all" && report === "late" && (
         <div className="space-y-4">
           <div className="flex"><h2 className="font-display text-lg">تأخر {teacher?.full_name}</h2><button onClick={() => printPage()} className="no-print ms-auto inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium transition hover:border-gold hover:text-gold"><Printer className="h-4 w-4" /> طباعة التقرير</button></div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5 sm:col-span-1">
+          <div className="grid gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border border-border bg-card p-5">
+              <div className="text-xs text-muted-foreground">مجموع دقائق التأخر</div>
+              <div className="mt-2 font-display text-3xl">{fmtMin(unexcusedTotal + excusedTotal)}</div>
+              <div className="mt-1 text-xs text-muted-foreground">{ar(Math.round(((unexcusedTotal + excusedTotal) / 60) * 100) / 100)} ساعة · {ar(unexcusedTotal + excusedTotal)} دقيقة</div>
+            </div>
+            <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5">
               <div className="text-xs text-muted-foreground">إجمالي التأخر بدون عذر</div>
               <div className="mt-2 font-display text-3xl text-destructive">{fmtMin(unexcusedTotal)}</div>
               <div className="mt-1 text-xs text-muted-foreground">{ar(Math.round((unexcusedTotal / 60) * 100) / 100)} ساعة · {ar(unexcusedTotal)} دقيقة</div>
@@ -914,6 +919,7 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
             <div className="rounded-xl border border-border bg-card p-5">
               <div className="text-xs text-muted-foreground">تأخر بعذر (غير محتسب)</div>
               <div className="mt-2 font-display text-2xl text-primary">{fmtMin(excusedTotal)}</div>
+              <div className="mt-1 text-xs text-muted-foreground">{ar(excusedTotal)} دقيقة</div>
             </div>
             <div className="rounded-xl border border-border bg-card p-5">
               <div className="text-xs text-muted-foreground">عدد المرات بدون عذر</div>
@@ -953,7 +959,12 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
       {teacherId === "all" && report === "late" && (
         <div className="space-y-4">
           <div className="flex"><h2 className="font-display text-lg">تأخر جميع المعلمين</h2><button onClick={() => printPage()} className="no-print ms-auto inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium transition hover:border-gold hover:text-gold"><Printer className="h-4 w-4" /> طباعة التقرير</button></div>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border border-border bg-card p-5">
+              <div className="text-xs text-muted-foreground">مجموع دقائق التأخر</div>
+              <div className="mt-2 font-display text-3xl">{fmtMin(lateByTeacher.reduce((a, r) => a + r.u + r.e, 0))}</div>
+              <div className="mt-1 text-xs text-muted-foreground">{ar(lateByTeacher.reduce((a, r) => a + r.u + r.e, 0))} دقيقة</div>
+            </div>
             <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5">
               <div className="text-xs text-muted-foreground">إجمالي التأخر بدون عذر</div>
               <div className="mt-2 font-display text-3xl text-destructive">{fmtMin(lateByTeacher.reduce((a, r) => a + r.u, 0))}</div>
@@ -962,6 +973,7 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
             <div className="rounded-xl border border-border bg-card p-5">
               <div className="text-xs text-muted-foreground">تأخر بعذر (غير محتسب)</div>
               <div className="mt-2 font-display text-2xl text-primary">{fmtMin(lateByTeacher.reduce((a, r) => a + r.e, 0))}</div>
+              <div className="mt-1 text-xs text-muted-foreground">{ar(lateByTeacher.reduce((a, r) => a + r.e, 0))} دقيقة</div>
             </div>
             <div className="rounded-xl border border-border bg-card p-5">
               <div className="text-xs text-muted-foreground">عدد المعلمين المسجل عليهم</div>
@@ -1014,7 +1026,7 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
                   {!lates.length && <tr><td colSpan={6} style={B}>لا توجد سجلات تأخر</td></tr>}</tbody>
               </>)}
             </table>
-            <p style={{ marginTop: 8, fontSize: "10pt", fontWeight: 700 }}>{report === "absence" ? `إجمالي أيام الغياب: ${ar(absByTeacher.reduce((a, r) => a + r.count, 0))} · عدد المعلمين المتغيبين: ${ar(absByTeacher.length)}` : isAll ? `إجمالي التأخر بدون عذر: ${fmtMin(lateByTeacher.reduce((a, r) => a + r.u, 0))} · بعذر: ${fmtMin(lateByTeacher.reduce((a, r) => a + r.e, 0))} · عدد المعلمين: ${ar(lateByTeacher.length)}` : `إجمالي التأخر بدون عذر: ${fmtMin(unexcusedTotal)} · بعذر (غير محتسب): ${fmtMin(excusedTotal)} · عدد المرات بدون عذر: ${ar(unexcused.length)}`}</p>
+            <p style={{ marginTop: 8, fontSize: "10pt", fontWeight: 700 }}>{report === "absence" ? `إجمالي أيام الغياب: ${ar(absByTeacher.reduce((a, r) => a + r.count, 0))} · عدد المعلمين المتغيبين: ${ar(absByTeacher.length)}` : isAll ? `مجموع دقائق التأخر: ${fmtMin(lateByTeacher.reduce((a, r) => a + r.u + r.e, 0))} — بدون عذر: ${fmtMin(lateByTeacher.reduce((a, r) => a + r.u, 0))} · بعذر: ${fmtMin(lateByTeacher.reduce((a, r) => a + r.e, 0))} · عدد المعلمين: ${ar(lateByTeacher.length)}` : `مجموع دقائق التأخر: ${fmtMin(unexcusedTotal + excusedTotal)} — بدون عذر: ${fmtMin(unexcusedTotal)} · بعذر: ${fmtMin(excusedTotal)} · عدد المرات بدون عذر: ${ar(unexcused.length)}`}</p>
             <div style={{ display: "flex", justifyContent: "space-between", marginTop: 24, fontSize: "10pt", fontWeight: 700, color: "#173c78" }}>
               {!isAll && <div>توقيع المعلم: ....................</div>}
               <div>مدير المدرسة: ....................</div>
