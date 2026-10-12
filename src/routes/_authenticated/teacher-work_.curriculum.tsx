@@ -519,6 +519,9 @@ function PlanEditor({ initial, lessons, execMap, teachers, assigns, slots, prese
   const upd = (k: string, patch: Partial<Row>) => setRows((r) => r.map((x) => (x._k === k ? { ...x, ...patch } : x)));
   const [subject = "", grade = "", section = ""] = combo.split("§");
   const sameSubject = options.filter((o) => o.subject === subject && `${o.subject}§${o.grade}§${o.section}` !== combo);
+  const sameGradeVals = sameSubject.filter((o) => normName(shortGrade(o.grade)) === normName(shortGrade(grade))).map((o) => `${o.subject}§${o.grade}§${o.section}`).join("|");
+  // تطبيق التوزيع تلقائيًا على كل فصول نفس الصف (يمكن إلغاء أي فصل)
+  useEffect(() => { setExtra(sameGradeVals ? sameGradeVals.split("|") : []); }, [sameGradeVals]);
 
   const onFile = async (f?: File) => {
     if (!f) return;
@@ -558,11 +561,34 @@ function PlanEditor({ initial, lessons, execMap, teachers, assigns, slots, prese
     for (const [i, r] of clean.entries()) if (r.id) await supabase.from("curriculum_lessons").update(toRow(r, i)).eq("id", r.id);
     const fresh = clean.map((r, i) => (r.id ? null : toRow(r, i))).filter(Boolean) as ReturnType<typeof toRow>[];
     if (fresh.length) { const { error } = await supabase.from("curriculum_lessons").insert(fresh); if (error) { setBusy(""); return void toast.error("تعذّر حفظ الدروس"); } }
-    let added = 0, skipped = 0;
-    if (!initial) {
+    let added = 0, skipped = 0, synced = 0;
+    {
       const { data: u } = await supabase.auth.getUser();
       for (const c of extra) {
         const [s2 = "", g2 = "", sec2 = ""] = c.split("§");
+        const { data: ex } = await supabase.from("curriculum_plans").select("id").eq("academic_year", year).eq("semester", sem).eq("teacher_id", teacher).eq("subject", s2).eq("grade", g2).eq("section", sec2).maybeSingle();
+        if (ex) {
+          if (!initial) { skipped++; continue; }
+          const { data: old } = await supabase.from("curriculum_lessons").select("id, seq").eq("plan_id", ex.id).order("seq");
+          const oldL = old ?? [];
+          let bad = false;
+          for (const [i, r] of clean.entries()) {
+            const o = oldL[i];
+            const res = o ? await supabase.from("curriculum_lessons").update(toRow(r, i, ex.id)).eq("id", o.id) : await supabase.from("curriculum_lessons").insert(toRow(r, i, ex.id));
+            if (res.error) { bad = true; break; }
+          }
+          if (bad) { skipped++; continue; }
+          const surplus = oldL.slice(clean.length).map((o) => o.id);
+          if (surplus.length) {
+            const { data: used } = await supabase.from("curriculum_executions").select("lesson_id").in("lesson_id", surplus);
+            const usedSet = new Set((used ?? []).map((x) => x.lesson_id));
+            const del = surplus.filter((x) => !usedSet.has(x));
+            if (del.length) await supabase.from("curriculum_lessons").delete().in("id", del);
+          }
+          await supabase.from("curriculum_plans").update({ file_name: fileName, is_approved: approve }).eq("id", ex.id);
+          synced++;
+          continue;
+        }
         const { data, error } = await supabase.from("curriculum_plans").insert({ ...payload, subject: s2, grade: g2, section: sec2, created_by: u.user?.id ?? null }).select("id").single();
         if (error || !data) { skipped++; continue; }
         const { error: le } = await supabase.from("curriculum_lessons").insert(clean.map((r, i) => toRow(r, i, data.id)));
@@ -570,7 +596,7 @@ function PlanEditor({ initial, lessons, execMap, teachers, assigns, slots, prese
       }
     }
     setBusy("");
-    toast.success((approve ? "تم حفظ التوزيع واعتماده" : "تم حفظ المسودة") + (added ? ` وتطبيقه على ${ar(added)} فصل إضافي` : "") + (skipped ? ` — تعذّر ${ar(skipped)} فصل (له توزيع سابق)` : ""));
+    toast.success((approve ? "تم حفظ التوزيع واعتماده" : "تم حفظ المسودة") + (added ? ` وتطبيقه على ${ar(added)} فصل إضافي` : "") + (synced ? ` وتحديث ${ar(synced)} فصل من نفس الصف` : "") + (skipped ? ` — تعذّر ${ar(skipped)} فصل (له توزيع سابق)` : ""));
     await onSaved(id!, again ? { teacher, year, sem } : undefined);
   };
 
@@ -581,12 +607,12 @@ function PlanEditor({ initial, lessons, execMap, teachers, assigns, slots, prese
         <div className="grid gap-3 sm:grid-cols-4">
           <label className="text-xs font-bold text-muted-foreground">العام الدراسي<select className={inp} value={year} onChange={(e) => setYear(e.target.value)}>{YEARS.map((y) => <option key={y} value={y}>{y}هـ</option>)}</select></label>
           <label className="text-xs font-bold text-muted-foreground">الفصل الدراسي<select className={inp} value={sem} onChange={(e) => setSem(Number(e.target.value))}><option value={1}>الأول</option><option value={2}>الثاني</option><option value={3}>الثالث</option></select></label>
-          <label className="text-xs font-bold text-muted-foreground">المعلم<select className={inp} value={teacher} onChange={(e) => { setTeacher(e.target.value); setCombo(""); setExtra([]); }}><option value="">اختر</option>{teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select></label>
-          <label className="text-xs font-bold text-muted-foreground">المادة والصف والفصل<select className={inp} value={combo} onChange={(e) => { setCombo(e.target.value); setExtra([]); }} disabled={!teacher}><option value="">{teacher && !options.length ? "لا توجد مواد مسندة لهذا المعلم" : "اختر"}</option>{initial && !options.some((o) => `${o.subject}§${o.grade}§${o.section}` === combo) && <option value={combo}>{subject} · {classLabel(grade, section)}</option>}{options.map((o) => <option key={key(o.subject, o.grade, o.section)} value={`${o.subject}§${o.grade}§${o.section}`}>{o.subject} · {classLabel(o.grade, o.section)}</option>)}</select></label>
+          <label className="text-xs font-bold text-muted-foreground">المعلم<select className={inp} value={teacher} onChange={(e) => { setTeacher(e.target.value); setCombo(""); }}><option value="">اختر</option>{teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select></label>
+          <label className="text-xs font-bold text-muted-foreground">المادة والصف والفصل<select className={inp} value={combo} onChange={(e) => setCombo(e.target.value)} disabled={!teacher}><option value="">{teacher && !options.length ? "لا توجد مواد مسندة لهذا المعلم" : "اختر"}</option>{initial && !options.some((o) => `${o.subject}§${o.grade}§${o.section}` === combo) && <option value={combo}>{subject} · {classLabel(grade, section)}</option>}{options.map((o) => <option key={key(o.subject, o.grade, o.section)} value={`${o.subject}§${o.grade}§${o.section}`}>{o.subject} · {classLabel(o.grade, o.section)}</option>)}</select></label>
         </div>
-        {!initial && sameSubject.length > 0 && (
+        {sameSubject.length > 0 && (
           <div className="mt-3 rounded-xl border border-border bg-muted/40 p-3">
-            <div className="mb-2 text-xs font-bold text-muted-foreground">تطبيق نفس التوزيع على فصول أخرى لمادة «{subject}» (اختياري — يُنشأ لكل فصل توزيع مستقل بتنفيذه الخاص)</div>
+            <div className="mb-2 text-xs font-bold text-muted-foreground">تطبيق نفس التوزيع على بقية فصول الصف في مادة «{subject}» (محدّدة تلقائيًا — ألغِ ما لا تريده. لكل فصل تنفيذه الخاص ولا تتأثر حالات التنفيذ المسجلة)</div>
             <div className="flex flex-wrap gap-2">
               {sameSubject.map((o) => { const v = `${o.subject}§${o.grade}§${o.section}`; const on = extra.includes(v); return (
                 <label key={v} className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold ${on ? "border-primary bg-primary/10 text-primary" : "border-border"}`}>
