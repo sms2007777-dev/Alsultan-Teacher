@@ -917,10 +917,11 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
               <div className="mt-1 text-xs text-muted-foreground">{ar(Math.round(((unexcusedTotal + excusedTotal) / 60) * 100) / 100)} ساعة · {ar(unexcusedTotal + excusedTotal)} دقيقة</div>
             </div>
             <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5">
-              <div className="text-xs text-muted-foreground">إجمالي التأخر بدون عذر</div>
+              <div className="text-xs text-muted-foreground">مجموع الدقائق بدون عذر</div>
               <div className="mt-2 font-display text-3xl text-destructive">{fmtMin(unexcusedTotal)}</div>
-              <div className="mt-1 text-xs text-muted-foreground">{ar(Math.round((unexcusedTotal / 60) * 100) / 100)} ساعة · {ar(unexcusedTotal)} دقيقة</div>
+              <div className="mt-1 text-xs text-muted-foreground">{ar(Math.round((unexcusedTotal / 60) * 100) / 100)} ساعة · {ar(unexcusedTotal)} دقيقة — المعتمد في الخصم</div>
             </div>
+
             <div className="rounded-xl border border-border bg-card p-5">
               <div className="text-xs text-muted-foreground">تأخر بعذر (غير محتسب)</div>
               <div className="mt-2 font-display text-2xl text-primary">{fmtMin(excusedTotal)}</div>
@@ -971,10 +972,11 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
               <div className="mt-1 text-xs text-muted-foreground">{ar(lateByTeacher.reduce((a, r) => a + r.u + r.e, 0))} دقيقة</div>
             </div>
             <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5">
-              <div className="text-xs text-muted-foreground">إجمالي التأخر بدون عذر</div>
+              <div className="text-xs text-muted-foreground">مجموع الدقائق بدون عذر</div>
               <div className="mt-2 font-display text-3xl text-destructive">{fmtMin(lateByTeacher.reduce((a, r) => a + r.u, 0))}</div>
-              <div className="mt-1 text-xs text-muted-foreground">{ar(lateByTeacher.reduce((a, r) => a + r.u, 0))} دقيقة</div>
+              <div className="mt-1 text-xs text-muted-foreground">{ar(lateByTeacher.reduce((a, r) => a + r.u, 0))} دقيقة — المعتمد في الخصم</div>
             </div>
+
             <div className="rounded-xl border border-border bg-card p-5">
               <div className="text-xs text-muted-foreground">تأخر بعذر (غير محتسب)</div>
               <div className="mt-2 font-display text-2xl text-primary">{fmtMin(lateByTeacher.reduce((a, r) => a + r.e, 0))}</div>
@@ -987,24 +989,37 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
           </div>
           <DayTable />
 
-          <div className="overflow-x-auto rounded-xl border border-border bg-card">
-            <table className="w-full min-w-[560px] text-sm">
-              <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>
-                {["المعلم", "بدون عذر", "بعذر", "المرات بدون عذر"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">{h}</th>)}
-              </tr></thead>
-              <tbody>
-                {!loading && lateByTeacher.length === 0 && <tr><td colSpan={4} className="p-6 text-center text-muted-foreground">{q.trim() ? "لا يوجد معلم مطابق للبحث" : "لا توجد سجلات تأخر في هذه الفترة"}</td></tr>}
-                {lateByTeacher.map((r) => (
-                  <tr key={r.id} className="border-t border-border">
-                    <td className="px-3 py-3 sm:px-4 font-medium">{r.name}</td>
-                    <td className="px-3 py-3 sm:px-4 text-destructive">{r.u ? fmtMin(r.u) : "—"}</td>
-                    <td className="px-3 py-3 sm:px-4 text-primary">{r.e ? fmtMin(r.e) : "—"}</td>
-                    <td className="px-3 py-3 sm:px-4">{ar(r.n)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="space-y-3">
+            <div className="overflow-x-auto rounded-xl border border-border bg-card">
+              <table className="w-full min-w-[720px] text-sm">
+                <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>
+                  {([
+                    ["المعلم", ""],
+                    ["مجموع الدقائق بدون عذر", "كل دقائق التأخر المسجَّلة بلا عذر — هي المعتمدة في الخصم"],
+                    ["مجموع الدقائق بعذر", "دقائق التأخر المسجَّلة بعذر — لا تدخل في الخصم"],
+                    ["مجموع الدقائق الكلي", "بدون عذر + بعذر"],
+                    ["عدد المرات بدون عذر", "عدد مرات التأخر بلا عذر"],
+                  ] as [string, string][]).map(([h, sub]) => <th key={h} className="px-3 py-3 text-right font-medium sm:px-4">{h}{sub && <span className="mt-1 block max-w-36 text-[10px] font-normal leading-tight text-muted-foreground/80">{sub}</span>}</th>)}
+                </tr></thead>
+                <tbody>
+                  {!loading && lateByTeacher.length === 0 && <tr><td colSpan={5} className="p-6 text-center text-muted-foreground">{q.trim() ? "لا يوجد معلم مطابق للبحث" : "لا توجد سجلات تأخر في هذه الفترة"}</td></tr>}
+                  {lateByTeacher.map((r) => (
+                    <tr key={r.id} className="border-t border-border">
+                      <td className="px-3 py-3 sm:px-4 font-medium">{r.name}</td>
+                      <td className="whitespace-nowrap px-3 py-3 font-semibold text-destructive sm:px-4">{r.u ? `${ar(r.u)} دقيقة` : "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-primary sm:px-4">{r.e ? `${ar(r.e)} دقيقة` : "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-3 sm:px-4">{ar(r.u + r.e)} دقيقة</td>
+                      <td className="px-3 py-3 sm:px-4">{ar(r.n)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="rounded-lg border border-border bg-muted/30 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+              <span className="font-semibold text-foreground">بيان الأعمدة:</span> «مجموع الدقائق بدون عذر» يجمع كل دقائق التأخر المسجَّلة على المعلم دون عذر مقبول، وهو المعتمد في خصم مؤشر الانضباط. «مجموع الدقائق بعذر» هو دقائق التأخر المسجَّلة بعذر ولا تدخل في الخصم. «مجموع الدقائق الكلي» يجمع الاثنين معًا للاطلاع فقط.
+            </p>
           </div>
+
         </div>
       )}
       {(teacherId === "all" || report === "late") && teacherId && (() => {
@@ -1022,15 +1037,24 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
                 <tbody>{absByTeacher.map((r, i) => <tr key={r.id} style={{ breakInside: "avoid" }}><td style={{ ...B, width: "6%" }}>{ar(i + 1)}</td><td style={{ ...B, textAlign: "right" }}>{r.name}</td><td style={{ ...B, width: "15%" }}>{ar(r.count)}</td><td style={{ ...B, width: "20%" }}>{r.last ? hijri(r.last) : "—"}</td><td style={{ ...B, width: "16%" }} /></tr>)}
                   {!absByTeacher.length && <tr><td colSpan={5} style={B}>لا توجد غيابات مسجلة</td></tr>}</tbody>
               </>) : isAll ? (<>
-                <thead><tr>{["م", "الاسم", "التأخر بدون عذر", "التأخر بعذر", "مجموع الدقائق", "التوقيع"].map((h) => <th key={h} style={H}>{h}</th>)}</tr></thead>
-                <tbody>{lateByTeacher.map((r, i) => <tr key={r.id} style={{ breakInside: "avoid" }}><td style={{ ...B, width: "6%" }}>{ar(i + 1)}</td><td style={{ ...B, textAlign: "right" }}>{r.name}</td><td style={B}>{r.u ? fmtMin(r.u) : "—"}</td><td style={B}>{r.e ? fmtMin(r.e) : "—"}</td><td style={{ ...B, width: "12%" }}>{ar(r.u + r.e)}</td><td style={{ ...B, width: "14%" }} /></tr>)}
+                <thead><tr>{["م", "الاسم", "مجموع الدقائق بدون عذر", "مجموع الدقائق بعذر", "مجموع الدقائق الكلي", "التوقيع"].map((h) => <th key={h} style={H}>{h}</th>)}</tr></thead>
+                <tbody>{lateByTeacher.map((r, i) => <tr key={r.id} style={{ breakInside: "avoid" }}><td style={{ ...B, width: "6%" }}>{ar(i + 1)}</td><td style={{ ...B, textAlign: "right" }}>{r.name}</td><td style={{ ...B, fontWeight: 700 }}>{r.u ? `${ar(r.u)} دقيقة` : "—"}</td><td style={B}>{r.e ? `${ar(r.e)} دقيقة` : "—"}</td><td style={B}>{ar(r.u + r.e)} دقيقة</td><td style={{ ...B, width: "14%" }} /></tr>)}
                   {!lateByTeacher.length && <tr><td colSpan={6} style={B}>لا توجد سجلات تأخر</td></tr>}</tbody>
+
               </>) : (<>
                 <thead><tr>{["م", "اليوم", "التاريخ", "النوع", "الدقائق", "العذر"].map((h) => <th key={h} style={H}>{h}</th>)}</tr></thead>
                 <tbody>{lates.map((r, i) => <tr key={r.id} style={{ breakInside: "avoid" }}><td style={{ ...B, width: "6%" }}>{ar(i + 1)}</td><td style={B}>{weekday(r.late_date)}</td><td style={B}>{hijri(r.late_date)}</td><td style={B}>{KINDS[r.kind].label}</td><td style={B}>{ar(r.minutes)}</td><td style={B}>{r.excused ? "بعذر" : "بدون عذر"}</td></tr>)}
                   {!lates.length && <tr><td colSpan={6} style={B}>لا توجد سجلات تأخر</td></tr>}</tbody>
+                <tfoot>
+                  <tr><td colSpan={5} style={{ ...B, textAlign: "right", fontWeight: 700 }}>مجموع الدقائق بدون عذر (المعتمد في الخصم)</td><td style={{ ...B, fontWeight: 700 }}>{ar(unexcusedTotal)} دقيقة</td></tr>
+                  <tr><td colSpan={5} style={{ ...B, textAlign: "right" }}>مجموع الدقائق بعذر (غير محتسب)</td><td style={B}>{ar(excusedTotal)} دقيقة</td></tr>
+                  <tr><td colSpan={5} style={{ ...B, textAlign: "right" }}>مجموع الدقائق الكلي</td><td style={B}>{ar(unexcusedTotal + excusedTotal)} دقيقة</td></tr>
+                </tfoot>
+
               </>)}
             </table>
+            {report !== "absence" && <p style={{ marginTop: 6, fontSize: "9pt", textAlign: "right", color: "#1a1a1a" }}><b>بيان:</b> «مجموع الدقائق بدون عذر» هو مجموع دقائق التأخر المسجَّلة دون عذر مقبول، وهو المعتمد في خصم مؤشر الانضباط. «مجموع الدقائق بعذر» لا يدخل في الخصم. «مجموع الدقائق الكلي» يجمع الاثنين للاطلاع فقط.</p>}
+
             <p style={{ marginTop: 8, fontSize: "10pt", fontWeight: 700 }}>{report === "absence" ? `إجمالي أيام الغياب: ${ar(absByTeacher.reduce((a, r) => a + r.count, 0))} · عدد المعلمين المتغيبين: ${ar(absByTeacher.length)}` : isAll ? `مجموع دقائق التأخر: ${ar(lateByTeacher.reduce((a, r) => a + r.u + r.e, 0))} دقيقة — بدون عذر: ${ar(lateByTeacher.reduce((a, r) => a + r.u, 0))} دقيقة · بعذر: ${ar(lateByTeacher.reduce((a, r) => a + r.e, 0))} دقيقة · عدد المعلمين: ${ar(lateByTeacher.length)}` : `مجموع دقائق التأخر: ${ar(unexcusedTotal + excusedTotal)} دقيقة — بدون عذر: ${ar(unexcusedTotal)} دقيقة · بعذر: ${ar(excusedTotal)} دقيقة`}</p>
             <div style={{ display: "flex", justifyContent: "space-between", marginTop: 24, fontSize: "10pt", fontWeight: 700, color: "#173c78" }}>
               {!isAll && <div>توقيع المعلم: ....................</div>}
