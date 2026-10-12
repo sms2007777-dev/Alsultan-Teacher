@@ -264,7 +264,7 @@ function RecordsTab({ kind, rows, allRows, people, asg, reload, onPrint }: { kin
           {editId && <Button variant="outline" onClick={() => { setEditId(null); setF(blank()); }}><X className="h-4 w-4" /> إلغاء</Button>}
         </div>
       </div>
-      {kind === "questions" && <QForm teachers={teachers} asg={asg} onPrint={onPrint} />}
+      {kind === "questions" && <QForm teachers={teachers} asg={asg} onPrint={onPrint} allRows={allRows} reload={reload} />}
       {kind === "completion" && <AckForm teachers={teachers} asg={asg} onPrint={onPrint} />}
       <div className={card}>
         <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -524,12 +524,25 @@ function Forms({ rows, reload }: { rows: R[]; reload: () => Promise<void> }) {
 
 const ROUNDS = ["الدور الأول", "الدور الثاني", "البديل"];
 const YEARS = Array.from({ length: 10 }, (_, i) => `${arDigits(String(1448 + i))}هـ`);
-function QForm({ teachers, asg, onPrint }: { teachers: Person[]; asg: Asg[]; onPrint: (p: { mode: "form"; kind: string; rows: R[] }) => void }) {
+function QForm({ teachers, asg, onPrint, allRows, reload }: { teachers: Person[]; asg: Asg[]; onPrint: (p: { mode: "form"; kind: string; rows: R[] }) => void; allRows: R[]; reload: () => Promise<void> | void }) {
   const [t, setT] = useState(""); const [sem, setSem] = useState("الأول"); const [yr, setYr] = useState(YEARS[0]!);
   const [rounds, setRounds] = useState<string[]>(["الدور الأول"]);
   const [items, setItems] = useState<{ subject: string; grade: string }[]>([]);
-  const [crit, setCrit] = useState("");
-  useEffect(() => { try { setCrit(localStorage.getItem("sultan-q-criteria") || ""); } catch { /* ignore */ } }, []);
+  const critRow = allRows.find((r) => r.kind === "crit_tpl");
+  const [crit, setCrit] = useState<string>(critRow?.data["text"] || "");
+  const [critDirty, setCritDirty] = useState(false);
+  useEffect(() => {
+    if (critDirty) return;
+    if (critRow) setCrit(critRow.data["text"] || "");
+    else { try { const old = localStorage.getItem("sultan-q-criteria"); if (old) setCrit(old); } catch { /* ignore */ } }
+  }, [critRow?.data["text"], critDirty]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function saveCrit() {
+    const { data: u } = await supabase.auth.getUser();
+    const res = critRow ? await supabase.from("exam_records").update({ data: { text: crit } }).eq("id", critRow.id) : await supabase.from("exam_records").insert({ kind: "crit_tpl", data: { text: crit }, created_by: u.user?.id ?? null });
+    if (res.error) { toast.error(res.error.message); return; }
+    setCritDirty(false); try { localStorage.removeItem("sultan-q-criteria"); } catch { /* ignore */ }
+    toast.success("حُفظ نص المعايير ويظهر من أي جهاز"); await reload();
+  }
   const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))];
   const pick = (n: string) => { setT(n); const id = teachers.find((x) => x.name === n)?.id; const seen = new Set<string>(); setItems(asg.filter((a) => a.teacher_id === id).map((a) => ({ subject: a.subject, grade: a.grade })).filter((a) => { const k = a.subject + "|" + a.grade; if (seen.has(k)) return false; seen.add(k); return true; })); };
   const subj = uniq(asg.map((a) => a.subject)), grades = uniq(asg.map((a) => a.grade));
@@ -548,7 +561,8 @@ function QForm({ teachers, asg, onPrint }: { teachers: Person[]; asg: Asg[]; onP
         <tbody>{items.map((x, i) => <tr key={i} className="border-b border-border/60"><td className="p-2">{arDigits(String(i + 1))}</td><td className="p-1">{sel(x.subject, subj, (v) => setItems(items.map((y, j) => (j === i ? { ...y, subject: v } : y))))}</td><td className="p-1">{sel(x.grade, grades, (v) => setItems(items.map((y, j) => (j === i ? { ...y, grade: v } : y))))}</td><td><button className="p-1 text-destructive" aria-label="حذف الصف" onClick={() => setItems(items.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></button></td></tr>)}</tbody></table>
       <Button size="sm" variant="outline" className="mt-2" onClick={() => setItems([...items, { subject: "", grade: "" }])}>+ إضافة صف</Button>
       <label className="mt-3 block text-sm"><span className="mb-1 block font-medium">ويراعى عند بناء وإعداد الأسئلة ونماذج الإجابة المعايير والشروط التالية:</span>
-        <textarea rows={8} className={inp} value={crit} onChange={(e) => { setCrit(e.target.value); try { localStorage.setItem("sultan-q-criteria", e.target.value); } catch { /* ignore */ } }} placeholder="الصق المعايير والشروط هنا — تُحفظ تلقائيًا" /></label>
+        <textarea rows={8} className={inp} value={crit} onChange={(e) => { setCrit(e.target.value); setCritDirty(true); }} placeholder="الصق المعايير والشروط هنا ثم اضغط «حفظ النص»" /></label>
+      <div className="mt-1 flex items-center gap-2"><Button size="sm" variant="outline" onClick={saveCrit}><Save className="h-3.5 w-3.5" /> حفظ النص لجميع الأجهزة</Button>{critDirty && <span className="text-xs text-amber-600">تعديلات غير محفوظة</span>}</div>
       <Button className="mt-3" disabled={!t || !rounds.length} onClick={go}><Printer className="h-4 w-4" /> طباعة القرار</Button>
     </div>
   );
