@@ -1026,7 +1026,7 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
                   {!lates.length && <tr><td colSpan={6} style={B}>لا توجد سجلات تأخر</td></tr>}</tbody>
               </>)}
             </table>
-            <p style={{ marginTop: 8, fontSize: "10pt", fontWeight: 700 }}>{report === "absence" ? `إجمالي أيام الغياب: ${ar(absByTeacher.reduce((a, r) => a + r.count, 0))} · عدد المعلمين المتغيبين: ${ar(absByTeacher.length)}` : isAll ? `إجمالي التأخر بدون عذر: ${fmtMin(lateByTeacher.reduce((a, r) => a + r.u, 0))} · بعذر: ${fmtMin(lateByTeacher.reduce((a, r) => a + r.e, 0))} · عدد المعلمين: ${ar(lateByTeacher.length)}` : `إجمالي التأخر بدون عذر: ${fmtMin(unexcusedTotal)} · بعذر (غير محتسب): ${fmtMin(excusedTotal)} · عدد المرات بدون عذر: ${ar(unexcused.length)}`}</p>
+            <p style={{ marginTop: 8, fontSize: "10pt", fontWeight: 700 }}>{report === "absence" ? `إجمالي أيام الغياب: ${ar(absByTeacher.reduce((a, r) => a + r.count, 0))} · عدد المعلمين المتغيبين: ${ar(absByTeacher.length)}` : isAll ? `مجموع دقائق التأخر: ${fmtMin(lateByTeacher.reduce((a, r) => a + r.u + r.e, 0))} — بدون عذر: ${fmtMin(lateByTeacher.reduce((a, r) => a + r.u, 0))} · بعذر: ${fmtMin(lateByTeacher.reduce((a, r) => a + r.e, 0))} · عدد المعلمين: ${ar(lateByTeacher.length)}` : `مجموع دقائق التأخر: ${fmtMin(unexcusedTotal + excusedTotal)} — بدون عذر: ${fmtMin(unexcusedTotal)} · بعذر: ${fmtMin(excusedTotal)} · عدد المرات بدون عذر: ${ar(unexcused.length)}`}</p>
             <div style={{ display: "flex", justifyContent: "space-between", marginTop: 24, fontSize: "10pt", fontWeight: 700, color: "#173c78" }}>
               {!isAll && <div>توقيع المعلم: ....................</div>}
               <div>مدير المدرسة: ....................</div>
