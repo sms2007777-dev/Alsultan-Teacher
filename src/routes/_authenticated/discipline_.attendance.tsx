@@ -987,24 +987,37 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
           </div>
           <DayTable />
 
-          <div className="overflow-x-auto rounded-xl border border-border bg-card">
-            <table className="w-full min-w-[560px] text-sm">
-              <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>
-                {["المعلم", "بدون عذر", "بعذر", "المرات بدون عذر"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">{h}</th>)}
-              </tr></thead>
-              <tbody>
-                {!loading && lateByTeacher.length === 0 && <tr><td colSpan={4} className="p-6 text-center text-muted-foreground">{q.trim() ? "لا يوجد معلم مطابق للبحث" : "لا توجد سجلات تأخر في هذه الفترة"}</td></tr>}
-                {lateByTeacher.map((r) => (
-                  <tr key={r.id} className="border-t border-border">
-                    <td className="px-3 py-3 sm:px-4 font-medium">{r.name}</td>
-                    <td className="px-3 py-3 sm:px-4 text-destructive">{r.u ? fmtMin(r.u) : "—"}</td>
-                    <td className="px-3 py-3 sm:px-4 text-primary">{r.e ? fmtMin(r.e) : "—"}</td>
-                    <td className="px-3 py-3 sm:px-4">{ar(r.n)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="space-y-3">
+            <div className="overflow-x-auto rounded-xl border border-border bg-card">
+              <table className="w-full min-w-[720px] text-sm">
+                <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>
+                  {([
+                    ["المعلم", ""],
+                    ["مجموع الدقائق بدون عذر", "كل دقائق التأخر المسجَّلة بلا عذر — هي المعتمدة في الخصم"],
+                    ["مجموع الدقائق بعذر", "دقائق التأخر المسجَّلة بعذر — لا تدخل في الخصم"],
+                    ["مجموع الدقائق الكلي", "بدون عذر + بعذر"],
+                    ["عدد المرات بدون عذر", "عدد مرات التأخر بلا عذر"],
+                  ] as [string, string][]).map(([h, sub]) => <th key={h} className="px-3 py-3 text-right font-medium sm:px-4">{h}{sub && <span className="mt-1 block max-w-36 text-[10px] font-normal leading-tight text-muted-foreground/80">{sub}</span>}</th>)}
+                </tr></thead>
+                <tbody>
+                  {!loading && lateByTeacher.length === 0 && <tr><td colSpan={5} className="p-6 text-center text-muted-foreground">{q.trim() ? "لا يوجد معلم مطابق للبحث" : "لا توجد سجلات تأخر في هذه الفترة"}</td></tr>}
+                  {lateByTeacher.map((r) => (
+                    <tr key={r.id} className="border-t border-border">
+                      <td className="px-3 py-3 sm:px-4 font-medium">{r.name}</td>
+                      <td className="whitespace-nowrap px-3 py-3 font-semibold text-destructive sm:px-4">{r.u ? `${ar(r.u)} دقيقة` : "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-primary sm:px-4">{r.e ? `${ar(r.e)} دقيقة` : "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-3 sm:px-4">{ar(r.u + r.e)} دقيقة</td>
+                      <td className="px-3 py-3 sm:px-4">{ar(r.n)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="rounded-lg border border-border bg-muted/30 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+              <span className="font-semibold text-foreground">بيان الأعمدة:</span> «مجموع الدقائق بدون عذر» يجمع كل دقائق التأخر المسجَّلة على المعلم دون عذر مقبول، وهو المعتمد في خصم مؤشر الانضباط. «مجموع الدقائق بعذر» هو دقائق التأخر المسجَّلة بعذر ولا تدخل في الخصم. «مجموع الدقائق الكلي» يجمع الاثنين معًا للاطلاع فقط.
+            </p>
           </div>
+
         </div>
       )}
       {(teacherId === "all" || report === "late") && teacherId && (() => {
