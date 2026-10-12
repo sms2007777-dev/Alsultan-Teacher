@@ -618,7 +618,7 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
   const [absences, setAbsences] = useState<string[]>([]);
   const [absEx, setAbsEx] = useState<Set<string>>(new Set());
   const [lates, setLates] = useState<Late[]>([]);
-  const [allAbs, setAllAbs] = useState<{ teacher_id: string; absence_date: string }[]>([]);
+  const [allAbs, setAllAbs] = useState<{ teacher_id: string; absence_date: string; excused: boolean | null }[]>([]);
   const [allLate, setAllLate] = useState<Late[]>([]);
   const [loading, setLoading] = useState(false);
   const [absNotes, setAbsNotes] = useState<Map<string, string>>(new Map());
@@ -639,7 +639,7 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
     if (report === "absence") {
       if (isAll) {
         setAbsences([]); setLates([]);
-        const mk = (tbl: "teacher_absences" | "staff_absences") => supabase.from(tbl).select("teacher_id, absence_date").order("absence_date", { ascending: false }).limit(5000).gte("absence_date", from > ys ? from : ys).lte("absence_date", to && to < ye ? to : ye);
+        const mk = (tbl: "teacher_absences" | "staff_absences") => supabase.from(tbl).select("teacher_id, absence_date, excused").order("absence_date", { ascending: false }).limit(5000).gte("absence_date", from > ys ? from : ys).lte("absence_date", to && to < ye ? to : ye);
         Promise.all([mk("teacher_absences"), mk("staff_absences")]).then(([a, b]) => { if (live) { setAllAbs([...(a.data ?? []), ...(b.data ?? [])].sort((x, y) => y.absence_date.localeCompare(x.absence_date))); setLoading(false); } });
       } else {
         setAllAbs([]); setAllLate([]);
@@ -673,15 +673,16 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
   const nameOf = (id: string) => teachers.find((t) => t.id === id)?.full_name ?? "—";
   const matchQ = (id: string) => !q.trim() || nameOf(id).includes(q.trim());
   const absByTeacher = useMemo(() => {
-    const m = new Map<string, string[]>();
+    const m = new Map<string, { dates: string[]; excused: number; unexcused: number }>();
     for (const r of allAbs) {
-      const arr = m.get(r.teacher_id) ?? [];
-      arr.push(r.absence_date);
-      m.set(r.teacher_id, arr);
+      const s = m.get(r.teacher_id) ?? { dates: [], excused: 0, unexcused: 0 };
+      s.dates.push(r.absence_date);
+      if (r.excused) s.excused += 1; else s.unexcused += 1;
+      m.set(r.teacher_id, s);
     }
     return [...m.entries()]
       .filter(([id]) => matchQ(id))
-      .map(([id, dates]) => ({ id, name: nameOf(id), count: dates.length, last: dates[0] ?? "" }))
+      .map(([id, s]) => ({ id, name: nameOf(id), count: s.dates.length, last: s.dates[0] ?? "", excused: s.excused, unexcused: s.unexcused }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "ar"));
   }, [allAbs, q, teachers]);
   const lateByTeacher = useMemo(() => {
@@ -876,7 +877,10 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
               {!absences.length && <tr><td colSpan={7} style={{ border: "1px solid #000", padding: "6px", textAlign: "center" }}>لا توجد غيابات مسجلة</td></tr>}
             </tbody>
           </table>
-          <p style={{ marginTop: 8, fontSize: "10pt", fontWeight: 700 }}>الإجمالي: {ar(absences.length)} يوم · بعذر: {ar(absEx.size)} · بدون عذر: {ar(absences.length - absEx.size)}</p>
+          <table className="mt-2 w-full border-collapse text-center text-sm">
+            <thead><tr>{["الغياب بعذر", "الغياب بدون عذر", "إجمالي أيام الغياب"].map((h) => <th key={h} className="border border-foreground p-2">{h}</th>)}</tr></thead>
+            <tbody><tr>{[absEx.size, absences.length - absEx.size, absences.length].map((n, i) => <td key={i} className="border border-foreground p-2 font-bold">{ar(n)}</td>)}</tr></tbody>
+          </table>
           <div style={{ display: "flex", justifyContent: "space-between", marginTop: 24, fontSize: "10pt" }}>
             <div>توقيع المعلم: ....................</div>
             <div>مدير المدرسة: ....................</div>
@@ -1033,9 +1037,9 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
             <PrintHeader title={title} sub={!isAll ? [teacher?.full_name, period].filter(Boolean).join(" · ") : period} />
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
               {report === "absence" ? (<>
-                <thead><tr>{["م", "الاسم", "عدد أيام الغياب", "آخر غياب", "التوقيع"].map((h) => <th key={h} style={H}>{h}</th>)}</tr></thead>
-                <tbody>{absByTeacher.map((r, i) => <tr key={r.id} style={{ breakInside: "avoid" }}><td style={{ ...B, width: "6%" }}>{ar(i + 1)}</td><td style={{ ...B, textAlign: "right" }}>{r.name}</td><td style={{ ...B, width: "15%" }}>{ar(r.count)}</td><td style={{ ...B, width: "20%" }}>{r.last ? hijri(r.last) : "—"}</td><td style={{ ...B, width: "16%" }} /></tr>)}
-                  {!absByTeacher.length && <tr><td colSpan={5} style={B}>لا توجد غيابات مسجلة</td></tr>}</tbody>
+                <thead><tr>{["م", "الاسم", "الغياب بعذر", "الغياب بدون عذر", "عدد أيام الغياب", "التوقيع"].map((h) => <th key={h} style={H}>{h}</th>)}</tr></thead>
+                <tbody>{absByTeacher.map((r, i) => <tr key={r.id} style={{ breakInside: "avoid" }}><td style={{ ...B, width: "6%" }}>{ar(i + 1)}</td><td style={{ ...B, textAlign: "right" }}>{r.name}</td><td style={{ ...B, width: "14%" }}>{ar(r.excused)}</td><td style={{ ...B, width: "16%" }}>{ar(r.unexcused)}</td><td style={{ ...B, width: "15%" }}>{ar(r.count)}</td><td style={{ ...B, width: "16%" }} /></tr>)}
+                  {!absByTeacher.length && <tr><td colSpan={6} style={B}>لا توجد غيابات مسجلة</td></tr>}</tbody>
               </>) : isAll ? (<>
                 <thead><tr>{["م", "الاسم", "مجموع الدقائق بدون عذر", "مجموع الدقائق بعذر", "مجموع الدقائق الكلي", "التوقيع"].map((h) => <th key={h} style={H}>{h}</th>)}</tr></thead>
                 <tbody>{lateByTeacher.map((r, i) => <tr key={r.id} style={{ breakInside: "avoid" }}><td style={{ ...B, width: "6%" }}>{ar(i + 1)}</td><td style={{ ...B, textAlign: "right" }}>{r.name}</td><td style={{ ...B, fontWeight: 700 }}>{r.u ? `${ar(r.u)} دقيقة` : "—"}</td><td style={B}>{r.e ? `${ar(r.e)} دقيقة` : "—"}</td><td style={B}>{ar(r.u + r.e)} دقيقة</td><td style={{ ...B, width: "14%" }} /></tr>)}
