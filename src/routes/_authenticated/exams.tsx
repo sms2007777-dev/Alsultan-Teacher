@@ -81,7 +81,7 @@ function ExamsPage() {
   const [rows, setRows] = useState<R[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const [asg, setAsg] = useState<Asg[]>([]);
-  const [print, setPrint] = useState<{ mode: "table" | "decision" | "decl"; kind: string; rows: R[] } | null>(null);
+  const [print, setPrint] = useState<{ mode: "table" | "decision" | "decl" | "form"; kind: string; rows: R[] } | null>(null);
 
   async function load() {
     const { data } = await supabase.from("exam_records").select("id,kind,data,created_at").order("created_at", { ascending: false });
@@ -191,7 +191,7 @@ function Board({ rows }: { rows: R[] }) {
   );
 }
 
-function RecordsTab({ kind, rows, allRows, people, asg, reload, onPrint }: { kind: "completion" | "questions" | "committee"; rows: R[]; allRows: R[]; people: Person[]; asg: Asg[]; reload: () => Promise<void>; onPrint: (p: { mode: "table" | "decision" | "decl"; kind: string; rows: R[] }) => void }) {
+function RecordsTab({ kind, rows, allRows, people, asg, reload, onPrint }: { kind: "completion" | "questions" | "committee"; rows: R[]; allRows: R[]; people: Person[]; asg: Asg[]; reload: () => Promise<void>; onPrint: (p: { mode: "table" | "decision" | "decl" | "form"; kind: string; rows: R[] }) => void }) {
   const fields = FIELDS[kind];
   const blank = (): D => ({ date: todayIso(), ...(kind === "questions" ? { status: "مكلّف" } : kind === "completion" ? { status: "جاري إنهاء المتبقي" } : {}) });
   const [f, setF] = useState<D>(blank);
@@ -264,6 +264,7 @@ function RecordsTab({ kind, rows, allRows, people, asg, reload, onPrint }: { kin
           {editId && <Button variant="outline" onClick={() => { setEditId(null); setF(blank()); }}><X className="h-4 w-4" /> إلغاء</Button>}
         </div>
       </div>
+      {kind === "completion" && <AckForm teachers={teachers} asg={asg} onPrint={onPrint} />}
       <div className={card}>
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <div className="relative min-w-[12rem] flex-1"><Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" /><input className={`${inp} pr-9`} placeholder="بحث" value={q} onChange={(e) => setQ(e.target.value)} /></div>
@@ -307,7 +308,7 @@ function conflicts(all: R[], d: D, selfId?: string | null) {
   return null;
 }
 
-function Proctors({ rows, people, reload, onPrint }: { rows: R[]; people: Person[]; reload: () => Promise<void>; onPrint: (p: { mode: "table" | "decision" | "decl"; kind: string; rows: R[] }) => void }) {
+function Proctors({ rows, people, reload, onPrint }: { rows: R[]; people: Person[]; reload: () => Promise<void>; onPrint: (p: { mode: "table" | "decision" | "decl" | "form"; kind: string; rows: R[] }) => void }) {
   const teachers = people.filter((p) => p.teacher);
   const [sem, setSem] = useState("الفصل الدراسي الأول 1448هـ");
   const [dates, setDates] = useState<string[]>([todayIso()]);
@@ -520,9 +521,56 @@ function Forms({ rows, reload }: { rows: R[]; reload: () => Promise<void> }) {
   );
 }
 
+type Item = { subject: string; grade: string; section: string };
+function AckForm({ teachers, asg, onPrint }: { teachers: Person[]; asg: Asg[]; onPrint: (p: { mode: "form"; kind: string; rows: R[] }) => void }) {
+  const [t, setT] = useState("");
+  const [items, setItems] = useState<Item[]>([]);
+  const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))];
+  const forT = (name: string): Item[] => { const id = teachers.find((x) => x.name === name)?.id; const seen = new Set<string>(); return asg.filter((a) => a.teacher_id === id).map((a) => ({ subject: a.subject, grade: a.grade, section: a.section })).filter((a) => { const k = `${a.subject}|${a.grade}|${a.section}`; if (seen.has(k)) return false; seen.add(k); return true; }); };
+  const pick = (name: string) => { setT(name); setItems(name && name !== "__all" ? forT(name) : []); };
+  const subj = uniq(asg.map((a) => a.subject)), grades = uniq(asg.map((a) => a.grade)), secs = uniq(asg.map((a) => a.section));
+  const upd = (i: number, k: keyof Item, v: string) => setItems(items.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+  const sel = (v: string, list: string[], on: (v: string) => void) => <select className={inp} value={v} onChange={(e) => on(e.target.value)}><option value="">— اختر —</option>{v && !list.includes(v) && <option>{v}</option>}{list.map((o) => <option key={o}>{o}</option>)}</select>;
+  function go() {
+    const names = t === "__all" ? teachers.map((x) => x.name) : [t];
+    const rows: R[] = names.map((n, i) => ({ id: `f${i}`, kind: "form", created_at: "", data: { teacher: n, items: JSON.stringify(t === "__all" ? forT(n) : items.filter((x) => x.subject || x.grade || x.section)) } }));
+    onPrint({ mode: "form", kind: "completion", rows });
+  }
+  return (
+    <div className={card}>
+      <h2 className="mb-3 font-bold">استمارة إقرار إنهاء المقررات الدراسية في الموعد المحدد</h2>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="min-w-[14rem] flex-1 text-sm"><span className="mb-1 block font-medium">المعلم</span>
+          <select className={inp} value={t} onChange={(e) => pick(e.target.value)}><option value="">— اختر —</option><option value="__all">جميع المعلمين (نسخة لكل معلم)</option>{teachers.map((x) => <option key={x.id}>{x.name}</option>)}</select>
+        </label>
+        <Button disabled={!t} onClick={go}><Printer className="h-4 w-4" /> طباعة الاستمارة</Button>
+      </div>
+      {t && t !== "__all" && <div className="mt-3 overflow-x-auto">
+        <table className="w-full min-w-[560px] text-sm"><thead><tr className="border-b border-border text-muted-foreground"><th className="p-2 text-right">م</th><th className="p-2 text-right">المادة</th><th className="p-2 text-right">الصف</th><th className="p-2 text-right">الفصل</th><th /></tr></thead>
+          <tbody>{items.map((x, i) => <tr key={i} className="border-b border-border/60"><td className="p-2">{arDigits(String(i + 1))}</td><td className="p-1">{sel(x.subject, subj, (v) => upd(i, "subject", v))}</td><td className="p-1">{sel(x.grade, grades, (v) => upd(i, "grade", v))}</td><td className="p-1">{sel(x.section, secs, (v) => upd(i, "section", v))}</td><td><button className="p-1 text-destructive" aria-label="حذف الصف" onClick={() => setItems(items.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></button></td></tr>)}</tbody>
+        </table>
+        <Button size="sm" variant="outline" className="mt-2" onClick={() => setItems([...items, { subject: "", grade: "", section: "" }])}>+ إضافة صف</Button>
+      </div>}
+      {t === "__all" && <p className="mt-2 text-xs text-muted-foreground">تُطبع نسخة مستقلة لكل معلم بمواده وصفوفه وفصوله من الجدول المعتمد.</p>}
+    </div>
+  );
+}
+
 /* ===================== الطباعة ===================== */
 const TITLES: Record<string, string> = { completion: "كشف متابعة إنهاء المنهج", questions: "كشف تكليف أسئلة الاختبارات", committee: "كشف تكليفات لجان الاختبارات", proctor: "جدول ملاحظي لجان الاختبارات" };
-function PrintView({ p }: { p: { mode: "table" | "decision" | "decl"; kind: string; rows: R[] } }) {
+function PrintView({ p }: { p: { mode: "table" | "decision" | "decl" | "form"; kind: string; rows: R[] } }) {
+  if (p.mode === "form") return (
+    <div className="ex-print hidden" dir="rtl">
+      {p.rows.map((r) => { const its = JSON.parse(r.data["items"] || "[]") as Item[]; const list = its.length ? its : [{ subject: "", grade: "", section: "" }, { subject: "", grade: "", section: "" }, { subject: "", grade: "", section: "" }]; return (
+        <div key={r.id} className="ex-decision">
+          <PrintHeader title="إقرار إنهاء المقررات الدراسية في الموعد المحدد" />
+          <p>أقر أنا المعلم / <b>{r.data["teacher"]}</b> بأنني قد أنهيت تدريس المقررات الدراسية الموضحة أدناه في الموعد المحدد وفق الخطة المعتمدة، وأتحمل مسؤولية صحة ذلك.</p>
+          <table style={{ marginTop: "6mm" }}><thead><tr><th style={{ width: "8mm" }}>م</th><th>المادة</th><th>الصف</th><th>الفصل</th><th>تاريخ الإنهاء</th><th style={{ width: "30mm" }}>التوقيع</th></tr></thead>
+            <tbody>{list.map((x, i) => <tr key={i}><td>{arDigits(String(i + 1))}</td><td>{x.subject}</td><td>{x.grade}</td><td>{x.section}</td><td>&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;/ ١٤٤٨هـ</td><td /></tr>)}</tbody></table>
+          <table style={{ marginTop: "14mm" }}><tbody><tr><td style={{ border: "none", width: "50%" }}>المعلم: {r.data["teacher"]}<br />التوقيع: ...................</td><td style={{ border: "none" }}>مدير المدرسة<br />التوقيع: ...................</td></tr></tbody></table>
+        </div>); })}
+    </div>
+  );
   if (p.mode === "decl") return (
     <div className="ex-print hidden" dir="rtl">
       {p.rows.map((r) => (
