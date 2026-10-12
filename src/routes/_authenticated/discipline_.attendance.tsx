@@ -1035,15 +1035,24 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
                 <tbody>{absByTeacher.map((r, i) => <tr key={r.id} style={{ breakInside: "avoid" }}><td style={{ ...B, width: "6%" }}>{ar(i + 1)}</td><td style={{ ...B, textAlign: "right" }}>{r.name}</td><td style={{ ...B, width: "15%" }}>{ar(r.count)}</td><td style={{ ...B, width: "20%" }}>{r.last ? hijri(r.last) : "—"}</td><td style={{ ...B, width: "16%" }} /></tr>)}
                   {!absByTeacher.length && <tr><td colSpan={5} style={B}>لا توجد غيابات مسجلة</td></tr>}</tbody>
               </>) : isAll ? (<>
-                <thead><tr>{["م", "الاسم", "التأخر بدون عذر", "التأخر بعذر", "مجموع الدقائق", "التوقيع"].map((h) => <th key={h} style={H}>{h}</th>)}</tr></thead>
-                <tbody>{lateByTeacher.map((r, i) => <tr key={r.id} style={{ breakInside: "avoid" }}><td style={{ ...B, width: "6%" }}>{ar(i + 1)}</td><td style={{ ...B, textAlign: "right" }}>{r.name}</td><td style={B}>{r.u ? fmtMin(r.u) : "—"}</td><td style={B}>{r.e ? fmtMin(r.e) : "—"}</td><td style={{ ...B, width: "12%" }}>{ar(r.u + r.e)}</td><td style={{ ...B, width: "14%" }} /></tr>)}
+                <thead><tr>{["م", "الاسم", "مجموع الدقائق بدون عذر", "مجموع الدقائق بعذر", "مجموع الدقائق الكلي", "التوقيع"].map((h) => <th key={h} style={H}>{h}</th>)}</tr></thead>
+                <tbody>{lateByTeacher.map((r, i) => <tr key={r.id} style={{ breakInside: "avoid" }}><td style={{ ...B, width: "6%" }}>{ar(i + 1)}</td><td style={{ ...B, textAlign: "right" }}>{r.name}</td><td style={{ ...B, fontWeight: 700 }}>{r.u ? `${ar(r.u)} دقيقة` : "—"}</td><td style={B}>{r.e ? `${ar(r.e)} دقيقة` : "—"}</td><td style={B}>{ar(r.u + r.e)} دقيقة</td><td style={{ ...B, width: "14%" }} /></tr>)}
                   {!lateByTeacher.length && <tr><td colSpan={6} style={B}>لا توجد سجلات تأخر</td></tr>}</tbody>
+
               </>) : (<>
                 <thead><tr>{["م", "اليوم", "التاريخ", "النوع", "الدقائق", "العذر"].map((h) => <th key={h} style={H}>{h}</th>)}</tr></thead>
                 <tbody>{lates.map((r, i) => <tr key={r.id} style={{ breakInside: "avoid" }}><td style={{ ...B, width: "6%" }}>{ar(i + 1)}</td><td style={B}>{weekday(r.late_date)}</td><td style={B}>{hijri(r.late_date)}</td><td style={B}>{KINDS[r.kind].label}</td><td style={B}>{ar(r.minutes)}</td><td style={B}>{r.excused ? "بعذر" : "بدون عذر"}</td></tr>)}
                   {!lates.length && <tr><td colSpan={6} style={B}>لا توجد سجلات تأخر</td></tr>}</tbody>
+                <tfoot>
+                  <tr><td colSpan={5} style={{ ...B, textAlign: "right", fontWeight: 700 }}>مجموع الدقائق بدون عذر (المعتمد في الخصم)</td><td style={{ ...B, fontWeight: 700 }}>{ar(unexcusedTotal)} دقيقة</td></tr>
+                  <tr><td colSpan={5} style={{ ...B, textAlign: "right" }}>مجموع الدقائق بعذر (غير محتسب)</td><td style={B}>{ar(excusedTotal)} دقيقة</td></tr>
+                  <tr><td colSpan={5} style={{ ...B, textAlign: "right" }}>مجموع الدقائق الكلي</td><td style={B}>{ar(unexcusedTotal + excusedTotal)} دقيقة</td></tr>
+                </tfoot>
+
               </>)}
             </table>
+            {report !== "absence" && <p style={{ marginTop: 6, fontSize: "9pt", textAlign: "right", color: "#1a1a1a" }}><b>بيان:</b> «مجموع الدقائق بدون عذر» هو مجموع دقائق التأخر المسجَّلة دون عذر مقبول، وهو المعتمد في خصم مؤشر الانضباط. «مجموع الدقائق بعذر» لا يدخل في الخصم. «مجموع الدقائق الكلي» يجمع الاثنين للاطلاع فقط.</p>}
+
             <p style={{ marginTop: 8, fontSize: "10pt", fontWeight: 700 }}>{report === "absence" ? `إجمالي أيام الغياب: ${ar(absByTeacher.reduce((a, r) => a + r.count, 0))} · عدد المعلمين المتغيبين: ${ar(absByTeacher.length)}` : isAll ? `مجموع دقائق التأخر: ${ar(lateByTeacher.reduce((a, r) => a + r.u + r.e, 0))} دقيقة — بدون عذر: ${ar(lateByTeacher.reduce((a, r) => a + r.u, 0))} دقيقة · بعذر: ${ar(lateByTeacher.reduce((a, r) => a + r.e, 0))} دقيقة · عدد المعلمين: ${ar(lateByTeacher.length)}` : `مجموع دقائق التأخر: ${ar(unexcusedTotal + excusedTotal)} دقيقة — بدون عذر: ${ar(unexcusedTotal)} دقيقة · بعذر: ${ar(excusedTotal)} دقيقة`}</p>
             <div style={{ display: "flex", justifyContent: "space-between", marginTop: 24, fontSize: "10pt", fontWeight: 700, color: "#173c78" }}>
               {!isAll && <div>توقيع المعلم: ....................</div>}
