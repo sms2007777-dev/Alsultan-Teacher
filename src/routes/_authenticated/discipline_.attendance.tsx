@@ -343,6 +343,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
   const [editShift, setEditShift] = useState<Shift | null>(null);
   const [tH, setTH] = useState(7); const [tM, setTM] = useState(0);
   const [dH, setDH] = useState(0); const [dM, setDM] = useState(0);
+  const [hoursStr, setHoursStr] = useState("");
   const [periodNo, setPeriodNo] = useState(0);
   const [periods, setPeriods] = useState<{ period_no: number; label: string; start_time: string; end_time: string; season: string }[]>([]);
   useEffect(() => { supabase.from("school_periods").select("period_no,label,start_time,end_time,season").order("period_no").then(({ data }) => setPeriods(data ?? [])); }, []);
@@ -356,7 +357,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
   const eventTime = `${pad(tH)}:${pad(tM)}`;
   const autoMin = !form ? 0 : form.kind === "morning" ? Math.max(0, toMin(eventTime) - toMin(start)) : form.kind === "early_leave" ? Math.max(0, toMin(end) - toMin(eventTime)) : dH * 60 + dM;
   function openForm() {
-    setMsg(""); setEditId(null); const [h = 7, m = 0] = start.split(":").map(Number); setTH(h); setTM(m); setDH(0); setDM(0); setPeriodNo(0);
+    setMsg(""); setEditId(null); const [h = 7, m = 0] = start.split(":").map(Number); setTH(h); setTM(m); setDH(0); setDM(0); setHoursStr(""); setPeriodNo(0);
     setForm({ teacher_id: "", late_date: today(), kind: "morning", minutes: 0, excused: false, note: "" });
   }
   function openEdit(r: Late) {
@@ -364,7 +365,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
     const timed = r.kind === "morning" || r.kind === "early_leave";
     if (timed && r.event_time) { const [h = 7, m = 0] = r.event_time.split(":").map(Number); setTH(h); setTM(m); }
     else { const ref = r.kind === "early_leave" ? end : start; const [h = 7, m = 0] = ref.split(":").map(Number); setTH(h); setTM(m); }
-    setDH(Math.floor(r.minutes / 60)); setDM(r.minutes % 60); setPeriodNo(r.period_no ?? 0);
+    setDH(Math.floor(r.minutes / 60)); setDM(r.minutes % 60); setHoursStr(String(Math.round((r.minutes / 60) * 100) / 100)); setPeriodNo(r.period_no ?? 0);
     setForm({ teacher_id: r.teacher_id, late_date: r.late_date, kind: r.kind, minutes: r.minutes, excused: r.excused, note: r.note ?? "" });
   }
   function pickKind(k: Kind) {
@@ -516,17 +517,21 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
             )}
             <div className="rounded-xl border border-border bg-muted/30 p-3">
               <p className="mb-2 text-xs text-muted-foreground">{isTimed ? (form.kind === "morning" ? `وقت الحضور — بداية الدوام ${fmtTime(start)}` : `وقت الخروج — نهاية الدوام ${fmtTime(end)}`) : "مدة التأخر"} {isTimed && <span className="text-gold">({SEASON[curSeason]})</span>}</p>
-              <div className="grid grid-cols-2 gap-2">
-                <label className="text-[11px] text-muted-foreground">الساعة
-                  {isTimed
-                    ? <select value={tH} onChange={(e) => setTH(+e.target.value)} className="h-11 w-full rounded-lg border border-border bg-background px-2 text-sm">{Array.from({ length: 14 }, (_, i) => i + 5).map((h) => <option key={h} value={h}>{fmtTime(`${pad(h)}:00`).replace(/:.*? /, " ")}</option>)}</select>
-                    : <select value={dH} onChange={(e) => setDH(+e.target.value)} className="h-11 w-full rounded-lg border border-border bg-background px-2 text-sm">{Array.from({ length: 8 }, (_, i) => <option key={i} value={i}>{ar(i)} ساعة</option>)}</select>}
+              {isTimed ? (
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="text-[11px] text-muted-foreground">الساعة
+                    <select value={tH} onChange={(e) => setTH(+e.target.value)} className="h-11 w-full rounded-lg border border-border bg-background px-2 text-sm">{Array.from({ length: 14 }, (_, i) => i + 5).map((h) => <option key={h} value={h}>{fmtTime(`${pad(h)}:00`).replace(/:.*? /, " ")}</option>)}</select>
+                  </label>
+                  <label className="text-[11px] text-muted-foreground">الدقيقة
+                    <select value={tM} onChange={(e) => setTM(+e.target.value)} className="h-11 w-full rounded-lg border border-border bg-background px-2 text-sm">{Array.from({ length: 60 }, (_, i) => <option key={i} value={i}>{ar(i)} د</option>)}</select>
+                  </label>
+                </div>
+              ) : (
+                <label className="block text-[11px] text-muted-foreground">المدة بالساعات — تُحوَّل تلقائيًا إلى دقائق
+                  <input type="number" min={0} step={0.25} inputMode="decimal" value={hoursStr} onChange={(e) => { const v = e.target.value; setHoursStr(v); const n = Math.max(0, Number(v) || 0); setDH(Math.floor(n)); setDM(Math.round((n - Math.floor(n)) * 60)); }} placeholder="مثال: 1.5" className="mt-1 h-11 w-full rounded-lg border border-border bg-background px-3 text-sm" />
                 </label>
-                <label className="text-[11px] text-muted-foreground">الدقيقة
-                  <select value={isTimed ? tM : dM} onChange={(e) => (isTimed ? setTM : setDM)(+e.target.value)} className="h-11 w-full rounded-lg border border-border bg-background px-2 text-sm">{Array.from({ length: 60 }, (_, i) => <option key={i} value={i}>{ar(i)} د</option>)}</select>
-                </label>
-              </div>
-              <p className="mt-3 text-sm">مدة التأخر المحسوبة: <b className={autoMin > 0 ? "text-destructive" : "text-muted-foreground"}>{fmtMin(autoMin)}</b></p>
+              )}
+              <p className="mt-3 text-sm">مدة التأخر المحسوبة: <b className={autoMin > 0 ? "text-destructive" : "text-muted-foreground"}>{fmtMin(autoMin)}{autoMin > 0 ? ` (${ar(autoMin)} دقيقة)` : ""}</b></p>
             </div>
             <div className="flex gap-2">
               {[false, true].map((v) => (
@@ -1017,8 +1022,8 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
                 <tbody>{absByTeacher.map((r, i) => <tr key={r.id} style={{ breakInside: "avoid" }}><td style={{ ...B, width: "6%" }}>{ar(i + 1)}</td><td style={{ ...B, textAlign: "right" }}>{r.name}</td><td style={{ ...B, width: "15%" }}>{ar(r.count)}</td><td style={{ ...B, width: "20%" }}>{r.last ? hijri(r.last) : "—"}</td><td style={{ ...B, width: "16%" }} /></tr>)}
                   {!absByTeacher.length && <tr><td colSpan={5} style={B}>لا توجد غيابات مسجلة</td></tr>}</tbody>
               </>) : isAll ? (<>
-                <thead><tr>{["م", "الاسم", "التأخر بدون عذر", "التأخر بعذر", "المرات بدون عذر", "التوقيع"].map((h) => <th key={h} style={H}>{h}</th>)}</tr></thead>
-                <tbody>{lateByTeacher.map((r, i) => <tr key={r.id} style={{ breakInside: "avoid" }}><td style={{ ...B, width: "6%" }}>{ar(i + 1)}</td><td style={{ ...B, textAlign: "right" }}>{r.name}</td><td style={B}>{r.u ? fmtMin(r.u) : "—"}</td><td style={B}>{r.e ? fmtMin(r.e) : "—"}</td><td style={{ ...B, width: "12%" }}>{ar(r.n)}</td><td style={{ ...B, width: "14%" }} /></tr>)}
+                <thead><tr>{["م", "الاسم", "التأخر بدون عذر", "التأخر بعذر", "مجموع الدقائق", "التوقيع"].map((h) => <th key={h} style={H}>{h}</th>)}</tr></thead>
+                <tbody>{lateByTeacher.map((r, i) => <tr key={r.id} style={{ breakInside: "avoid" }}><td style={{ ...B, width: "6%" }}>{ar(i + 1)}</td><td style={{ ...B, textAlign: "right" }}>{r.name}</td><td style={B}>{r.u ? fmtMin(r.u) : "—"}</td><td style={B}>{r.e ? fmtMin(r.e) : "—"}</td><td style={{ ...B, width: "12%" }}>{ar(r.u + r.e)}</td><td style={{ ...B, width: "14%" }} /></tr>)}
                   {!lateByTeacher.length && <tr><td colSpan={6} style={B}>لا توجد سجلات تأخر</td></tr>}</tbody>
               </>) : (<>
                 <thead><tr>{["م", "اليوم", "التاريخ", "النوع", "الدقائق", "العذر"].map((h) => <th key={h} style={H}>{h}</th>)}</tr></thead>
@@ -1026,7 +1031,7 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
                   {!lates.length && <tr><td colSpan={6} style={B}>لا توجد سجلات تأخر</td></tr>}</tbody>
               </>)}
             </table>
-            <p style={{ marginTop: 8, fontSize: "10pt", fontWeight: 700 }}>{report === "absence" ? `إجمالي أيام الغياب: ${ar(absByTeacher.reduce((a, r) => a + r.count, 0))} · عدد المعلمين المتغيبين: ${ar(absByTeacher.length)}` : isAll ? `مجموع دقائق التأخر: ${fmtMin(lateByTeacher.reduce((a, r) => a + r.u + r.e, 0))} — بدون عذر: ${fmtMin(lateByTeacher.reduce((a, r) => a + r.u, 0))} · بعذر: ${fmtMin(lateByTeacher.reduce((a, r) => a + r.e, 0))} · عدد المعلمين: ${ar(lateByTeacher.length)}` : `مجموع دقائق التأخر: ${fmtMin(unexcusedTotal + excusedTotal)} — بدون عذر: ${fmtMin(unexcusedTotal)} · بعذر: ${fmtMin(excusedTotal)} · عدد المرات بدون عذر: ${ar(unexcused.length)}`}</p>
+            <p style={{ marginTop: 8, fontSize: "10pt", fontWeight: 700 }}>{report === "absence" ? `إجمالي أيام الغياب: ${ar(absByTeacher.reduce((a, r) => a + r.count, 0))} · عدد المعلمين المتغيبين: ${ar(absByTeacher.length)}` : isAll ? `مجموع دقائق التأخر: ${ar(lateByTeacher.reduce((a, r) => a + r.u + r.e, 0))} دقيقة — بدون عذر: ${ar(lateByTeacher.reduce((a, r) => a + r.u, 0))} دقيقة · بعذر: ${ar(lateByTeacher.reduce((a, r) => a + r.e, 0))} دقيقة · عدد المعلمين: ${ar(lateByTeacher.length)}` : `مجموع دقائق التأخر: ${ar(unexcusedTotal + excusedTotal)} دقيقة — بدون عذر: ${ar(unexcusedTotal)} دقيقة · بعذر: ${ar(excusedTotal)} دقيقة`}</p>
             <div style={{ display: "flex", justifyContent: "space-between", marginTop: 24, fontSize: "10pt", fontWeight: 700, color: "#173c78" }}>
               {!isAll && <div>توقيع المعلم: ....................</div>}
               <div>مدير المدرسة: ....................</div>
