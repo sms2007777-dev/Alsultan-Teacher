@@ -74,6 +74,13 @@ export const generateGrowthPlan = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { data: ss } = await context.supabase.from("pd_surveys").select("audience, overall_analysis").not("overall_analysis", "is", null);
+    const byAud = new Map<string, unknown[]>();
+    for (const s of ss ?? []) byAud.set(s.audience, [s.overall_analysis]);
+    const { data: rs } = await context.supabase.from("pd_responses").select("respondent_name, analysis").not("analysis", "is", null).limit(500);
+    for (const r of rs ?? []) {
+      const arr = byAud.get((r.analysis as { audience?: string })?.audience ?? "") ;
+      void arr;
+    }
     if (!ss?.length) throw new Error("حلّل استبيانًا واحدًا على الأقل أولًا من تبويب الاستجابات");
     const ctx = (await Promise.all(ss.map(async (s) => {
       const roleContext = await growthRoleContext(context.supabase, s.audience);
