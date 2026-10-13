@@ -36,6 +36,7 @@ type Plan = { id: string; category: string; title: string; file_path: string | n
 const CATS: { code: string; name: string; multi?: boolean; hint?: string }[] = [
   { code: "principal", name: "خطة مدير المدرسة" },
   { code: "improvement", name: "خطط التحسين", multi: true, hint: "خطة التحسين وخطة تحسين نواتج التعلم (نافس)" },
+  { code: "operational", name: "الخطة التشغيلية", multi: true, hint: "الخطة التشغيلية للمدرسة: الأهداف والمبادرات ونواتج التعلم" },
   { code: "academic", name: "خطة وكيل الشؤون التعليمية" },
   { code: "students", name: "خطة وكيل شؤون الطلاب" },
   { code: "school", name: "خطة وكيل الشؤون المدرسية" },
@@ -140,7 +141,7 @@ function PlansPage() {
 
 function MultiList({ cat, plans, onOpen, onCreate }: { cat: (typeof CATS)[number]; plans: Plan[]; onOpen: (id: string) => void; onCreate: (t: string) => void }) {
   const [title, setTitle] = useState("");
-  const presets = cat.code === "improvement" ? ["خطة التحسين", "خطة تحسين نواتج التعلم (نافس)"] : [];
+  const presets = cat.code === "improvement" ? ["خطة التحسين", "خطة تحسين نواتج التعلم (نافس)"] : cat.code === "operational" ? ["الخطة التشغيلية للعام الدراسي 1448هـ"] : [];
   return (
     <div className="space-y-4">
       <div className="rounded-xl border border-border bg-card p-4">

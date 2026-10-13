@@ -624,6 +624,13 @@
       "when": 1791899786500,
       "tag": "0088_quality_surveys",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1791900406285,
+      "tag": "0089_add_operational_plan_category",
+      "breakpoints": true
     }
   ]
 }
