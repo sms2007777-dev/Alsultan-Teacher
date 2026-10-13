@@ -47,9 +47,9 @@ export function MandatoryCourses() {
   useEffect(() => { setAtt(cur?.attendance ?? {}); }, [sel, courses]);
 
   async function addCourse() {
-    if (!form.name.trim()) return toast.error("اكتب اسم الدورة");
+    if (!form.name.trim()) { toast.error("اكتب اسم الدورة"); return; }
     const { data, error } = await supabase.from("mandatory_courses").insert({ name: form.name.trim(), circular_date: form.circular_date || null, provider: form.provider.trim() }).select("id").single();
-    if (error) return toast.error("تعذر الإضافة");
+    if (error) { toast.error("تعذر الإضافة"); return; }
     setForm({ name: "", circular_date: "", provider: "" });
     await loadCourses(); setSel(data.id); toast.success("أُضيفت الدورة");
   }
@@ -58,7 +58,7 @@ export function MandatoryCourses() {
     setSaving(true);
     const { error } = await supabase.from("mandatory_courses").update({ attendance: att, updated_at: new Date().toISOString() }).eq("id", cur.id);
     setSaving(false);
-    if (error) return toast.error("تعذر الحفظ");
+    if (error) { toast.error("تعذر الحفظ"); return; }
     toast.success("تم الحفظ"); void loadCourses();
   }
   async function remove(id: string) {
@@ -128,7 +128,7 @@ export function MandatoryCourses() {
                     <div className="flex flex-wrap gap-1 print:hidden">
                       {(Object.keys(LBL) as St[]).map((s) => <button key={s} onClick={() => setAtt({ ...att, [p.id]: s })} className={`rounded-md px-2 py-1 text-xs ${att[p.id] === s ? CLS[s] : "border border-border text-muted-foreground"}`}>{LBL[s]}</button>)}
                     </div>
-                    <span className="hidden print:inline">{att[p.id] ? LBL[att[p.id]] : "—"}</span>
+                    <span className="hidden print:inline">{att[p.id] ? LBL[att[p.id] as St] : "—"}</span>
                   </td>
                 </tr>))}</tbody>
             </table>
