@@ -1,0 +1,260 @@
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight, BarChart3, Copy, Loader2, Lock, Plus, Printer, Save, Sparkles, Trash2, Unlock, User, Wand2, X } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { PrintHeader } from "@/components/print-header";
+import { printPage } from "@/lib/print";
+import { ar } from "@/lib/schedule-utils";
+import { LIKERT, LIKERT_SCORE, QUALITY_TEMPLATES, type QIndividual, type QOverall, type QQuestion } from "@/lib/quality-surveys";
+import { analyzeQualityResponse, analyzeQualitySurvey, generateQualityQuestions } from "@/lib/quality-surveys.functions";
+
+export const Route = createFileRoute("/_authenticated/surveys")({
+  beforeLoad: ({ context }) => { if (!context.isAdmin) throw redirect({ to: "/dashboard" }); },
+  head: () => ({
+    meta: [
+      { title: "الاستبانات | منصة السلطان الذكية" },
+      { name: "description", content: "استبانات الجودة المدرسية: بناء البنود بالذكاء الاصطناعي ونشرها وتحليل نتائجها." },
+      { property: "og:title", content: "الاستبانات — منصة السلطان الذكية" },
+      { property: "og:description", content: "قياس الرضا والأثر وتحليل النتائج باحترافية." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: SurveysPage,
+});
+
+type Survey = { id: string; template_key: string; title: string; idea: string; audience: string; intro: string; questions: QQuestion[]; token: string; is_open: boolean; overall_analysis: QOverall | null; created_at: string };
+type Resp = { id: string; survey_id: string; respondent_name: string; answers: Record<string, unknown>; analysis: QIndividual | null; created_at: string };
+
+const inp = "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm";
+
+function SurveysPage() {
+  const [surveys, setSurveys] = useState<Survey[]>([]);
+  const [resps, setResps] = useState<Resp[]>([]);
+  const [sel, setSel] = useState<string | null>(null);
+  const [tab, setTab] = useState<"edit" | "results">("edit");
+  const load = async () => {
+    const [{ data: s }, { data: r }] = await Promise.all([
+      supabase.from("quality_surveys").select("*").order("created_at", { ascending: false }),
+      supabase.from("quality_responses").select("*").order("created_at", { ascending: false }).limit(5000),
+    ]);
+    setSurveys((s ?? []) as unknown as Survey[]); setResps((r ?? []) as unknown as Resp[]);
+  };
+  useEffect(() => { void load(); }, []);
+
+  async function create(tpl?: { key: string; title: string; audience: string }) {
+    const { data, error } = await supabase.from("quality_surveys").insert({ template_key: tpl?.key ?? "custom", title: tpl?.title ?? "استبانة جديدة", audience: tpl?.audience ?? "" }).select("id").single();
+    if (error) { toast.error("تعذر الإنشاء"); return; }
+    await load(); setSel(data.id); setTab("edit");
+  }
+  const cur = surveys.find((s) => s.id === sel) ?? null;
+  const navBtn = "grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition hover:border-gold hover:text-gold";
+
+  return (
+    <div className="min-h-screen bg-background" dir="rtl">
+      <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md print:hidden">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5 sm:px-8">
+          {cur ? <button onClick={() => setSel(null)} className={navBtn} aria-label="رجوع"><ArrowRight className="h-5 w-5" /></button>
+            : <Link to="/dashboard" className={navBtn} aria-label="العودة إلى الرئيسية"><ArrowRight className="h-5 w-5" /></Link>}
+          <div className="text-sm text-muted-foreground">الرئيسية <span className="mx-1">/</span> <span className="font-medium text-foreground">الاستبانات</span></div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8">
+        {!cur ? (
+          <>
+            <h1 className="mb-1 font-display text-3xl">الاستبانات</h1>
+            <p className="mb-6 text-sm text-muted-foreground">اختر استبانة لإنشاء نسخة منها، أو أضف استبانة جديدة.</p>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {QUALITY_TEMPLATES.map((t) => {
+                const mine = surveys.filter((s) => s.template_key === t.key);
+                return (
+                  <div key={t.key} className="flex flex-col rounded-2xl border border-border bg-card p-4">
+                    <div className="font-bold leading-7">{t.title}</div>
+                    <div className="mt-1 text-xs text-muted-foreground">الفئة: {t.audience}</div>
+                    <div className="mt-3 space-y-1">{mine.map((s) => <SurveyChip key={s.id} s={s} n={resps.filter((r) => r.survey_id === s.id).length} onOpen={() => { setSel(s.id); setTab("edit"); }} />)}</div>
+                    <button onClick={() => void create(t)} className="mt-auto pt-3 text-right text-sm font-medium text-primary"><Plus className="inline h-4 w-4" /> إنشاء نسخة</button>
+                  </div>
+                );
+              })}
+              <div className="flex flex-col rounded-2xl border border-dashed border-primary/50 bg-card p-4">
+                <div className="font-bold">استبانات أخرى</div>
+                <div className="mt-3 space-y-1">{surveys.filter((s) => s.template_key === "custom").map((s) => <SurveyChip key={s.id} s={s} n={resps.filter((r) => r.survey_id === s.id).length} onOpen={() => { setSel(s.id); setTab("edit"); }} />)}</div>
+                <button onClick={() => void create()} className="mt-auto pt-3 text-right text-sm font-medium text-primary"><Plus className="inline h-4 w-4" /> إضافة استبانة جديدة</button>
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="mb-4 flex gap-1 rounded-2xl border border-border bg-card p-1.5 print:hidden">
+              {(["edit", "results"] as const).map((k) => <button key={k} onClick={() => setTab(k)} className={`flex-1 rounded-lg px-3 py-2.5 text-sm font-medium ${tab === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{k === "edit" ? "البنود والنشر" : `النتائج والتحليل (${ar(resps.filter((r) => r.survey_id === cur.id).length)})`}</button>)}
+            </div>
+            {tab === "edit" ? <Editor key={cur.id} s={cur} onSaved={load} onDeleted={() => { setSel(null); void load(); }} />
+              : <Results s={cur} all={surveys} resps={resps.filter((r) => r.survey_id === cur.id)} reload={load} />}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function SurveyChip({ s, n, onOpen }: { s: Survey; n: number; onOpen: () => void }) {
+  return <button onClick={onOpen} className="flex w-full items-center justify-between gap-2 rounded-lg bg-muted/60 px-2.5 py-1.5 text-right text-xs hover:bg-muted">
+    <span className="truncate">{s.title}</span>
+    <span className={`shrink-0 rounded-full px-2 py-0.5 ${s.is_open ? "bg-primary text-primary-foreground" : "bg-background"}`}>{s.is_open ? "مفتوحة" : "مغلقة"} · {ar(n)}</span>
+  </button>;
+}
+
+function Editor({ s, onSaved, onDeleted }: { s: Survey; onSaved: () => Promise<void>; onDeleted: () => void }) {
+  const gen = useServerFn(generateQualityQuestions);
+  const [f, setF] = useState({ title: s.title, audience: s.audience, idea: s.idea, intro: s.intro });
+  const [qs, setQs] = useState<QQuestion[]>(s.questions ?? []);
+  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const link = typeof window !== "undefined" ? `${window.location.origin}/q/${s.token}` : "";
+
+  async function generate() {
+    if (f.idea.trim().length < 5) { toast.error("اكتب فكرة الاستبانة أولًا"); return; }
+    if (qs.length && !confirm("سيتم استبدال البنود الحالية بالبنود المولدة. متابعة؟")) return;
+    setBusy(true);
+    try { const r = await gen({ data: { title: f.title, audience: f.audience, idea: f.idea } }); setQs(r.questions); if (!f.intro) setF((x) => ({ ...x, intro: r.intro })); toast.success("وُلّدت البنود — راجعها ثم احفظ"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "تعذر التوليد"); }
+    setBusy(false);
+  }
+  async function save(extra: Partial<Survey> = {}) {
+    setSaving(true);
+    const { error } = await supabase.from("quality_surveys").update({ ...f, questions: qs as never, updated_at: new Date().toISOString(), ...(extra as object) }).eq("id", s.id);
+    setSaving(false);
+    if (error) { toast.error("تعذر الحفظ"); return false; }
+    toast.success("تم الحفظ"); await onSaved(); return true;
+  }
+  const upd = (i: number, p: Partial<QQuestion>) => setQs(qs.map((q, j) => (j === i ? { ...q, ...p } : q)));
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-2">
+        <label className="text-xs sm:col-span-2">عنوان الاستبانة<input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} className={`${inp} mt-1`} /></label>
+        <label className="text-xs">الفئة المستهدفة<input value={f.audience} onChange={(e) => setF({ ...f, audience: e.target.value })} className={`${inp} mt-1`} /></label>
+        <label className="text-xs">مقدمة للمستجيب<input value={f.intro} onChange={(e) => setF({ ...f, intro: e.target.value })} className={`${inp} mt-1`} /></label>
+        <label className="text-xs sm:col-span-2">فكرة الاستبانة (يُبنى عليها التوليد)<textarea value={f.idea} onChange={(e) => setF({ ...f, idea: e.target.value })} rows={3} placeholder="مثال: قياس رضا المعلمين عن بيئة العمل والقيادة والتواصل والتطوير المهني..." className={`${inp} mt-1`} /></label>
+        <div className="flex flex-wrap gap-2 sm:col-span-2">
+          <button onClick={() => void generate()} disabled={busy} className="inline-flex items-center gap-1 rounded-lg bg-gold px-4 py-2 text-sm font-bold text-primary disabled:opacity-60">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}توليد البنود بالذكاء الاصطناعي</button>
+          <button onClick={() => void save()} disabled={saving} className="inline-flex items-center gap-1 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground"><Save className="h-4 w-4" />حفظ</button>
+          <button onClick={() => void save({ is_open: !s.is_open })} className="inline-flex items-center gap-1 rounded-lg border border-border px-4 py-2 text-sm">{s.is_open ? <><Lock className="h-4 w-4" />إغلاق الاستبانة</> : <><Unlock className="h-4 w-4" />نشر الاستبانة</>}</button>
+          <button onClick={async () => { if (!confirm("حذف الاستبانة وجميع استجاباتها؟")) return; await supabase.from("quality_surveys").delete().eq("id", s.id); onDeleted(); }} className="inline-flex items-center gap-1 rounded-lg border border-destructive/40 px-4 py-2 text-sm text-destructive"><Trash2 className="h-4 w-4" />حذف</button>
+        </div>
+        {s.is_open && <div className="flex items-center gap-2 rounded-lg bg-primary/10 p-2 text-xs sm:col-span-2"><span className="truncate" dir="ltr">{link}</span><button onClick={() => { void navigator.clipboard.writeText(link); toast.success("نُسخ الرابط"); }} className="mr-auto inline-flex shrink-0 items-center gap-1 font-bold text-primary"><Copy className="h-3.5 w-3.5" />نسخ الرابط</button></div>}
+      </div>
+
+      <div className="space-y-2">
+        {qs.map((q, i) => (
+          <div key={q.id} className="flex items-start gap-2 rounded-xl border border-border bg-card p-3">
+            <span className="mt-2 text-sm font-bold text-primary">{ar(i + 1)}</span>
+            <div className="flex-1 space-y-2">
+              <textarea value={q.text} onChange={(e) => upd(i, { text: e.target.value })} rows={2} className={inp} />
+              <select value={q.type} onChange={(e) => { const t = e.target.value as QQuestion["type"]; upd(i, { type: t, options: t === "scale" ? LIKERT : t === "text" ? undefined : q.options ?? ["نعم", "لا"] }); }} className="rounded-lg border border-border bg-background px-2 py-1 text-xs">
+                <option value="scale">مقياس خماسي</option><option value="choice">اختيار واحد</option><option value="multi">اختيار متعدد</option><option value="text">إجابة مفتوحة</option>
+              </select>
+              {(q.type === "choice" || q.type === "multi") && <input value={(q.options ?? []).join("، ")} onChange={(e) => upd(i, { options: e.target.value.split(/[،,]/).map((x) => x.trim()).filter(Boolean) })} placeholder="الخيارات مفصولة بفاصلة" className={inp} />}
+            </div>
+            <button onClick={() => setQs(qs.filter((_, j) => j !== i))} className="mt-2 text-destructive" aria-label="حذف البند"><X className="h-4 w-4" /></button>
+          </div>
+        ))}
+        <button onClick={() => setQs([...qs, { id: crypto.randomUUID(), text: "", type: "scale", options: LIKERT }])} className="inline-flex items-center gap-1 rounded-lg border border-dashed border-primary px-4 py-2 text-sm text-primary"><Plus className="h-4 w-4" />إضافة بند</button>
+      </div>
+    </div>
+  );
+}
+
+function Results({ s, all, resps, reload }: { s: Survey; all: Survey[]; resps: Resp[]; reload: () => Promise<void> }) {
+  const one = useServerFn(analyzeQualityResponse);
+  const many = useServerFn(analyzeQualitySurvey);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [cmp, setCmp] = useState<string>("");
+  const [openR, setOpenR] = useState<string | null>(null);
+  const others = all.filter((x) => x.id !== s.id);
+
+  const stats = useMemo(() => s.questions.filter((q) => q.type !== "text").map((q) => {
+    const vals = resps.map((r) => r.answers?.[q.id]).filter((v) => v != null && v !== "").flat().map(String);
+    const counts: Record<string, number> = {}; vals.forEach((v) => { counts[v] = (counts[v] ?? 0) + 1; });
+    const sc = vals.map((v) => LIKERT_SCORE[v]).filter((x): x is number => !!x);
+    return { q, counts, total: vals.length, mean: sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : null };
+  }), [s, resps]);
+
+  async function runAll() {
+    setBusy("all");
+    try { await many({ data: { surveyId: s.id, compareId: cmp || null } }); await reload(); toast.success("اكتمل التحليل الجماعي"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "تعذر التحليل"); }
+    setBusy(null);
+  }
+  async function runOne(id: string) {
+    setBusy(id);
+    try { await one({ data: { responseId: id } }); await reload(); setOpenR(id); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "تعذر التحليل"); }
+    setBusy(null);
+  }
+  const a = s.overall_analysis;
+  const List = ({ t, xs }: { t: string; xs: string[] }) => xs.length ? <div className="avoid"><h3 className="mt-3 font-bold text-primary">{t}</h3><ul className="list-disc pr-5 text-sm leading-7">{xs.map((x, i) => <li key={i}>{x}</li>)}</ul></div> : null;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-3 print:hidden">
+        <select value={cmp} onChange={(e) => setCmp(e.target.value)} className="rounded-lg border border-border bg-background px-2 py-2 text-xs">
+          <option value="">بدون مقارنة</option>
+          {others.map((o) => <option key={o.id} value={o.id}>مقارنة مع: {o.title}</option>)}
+        </select>
+        <button onClick={() => void runAll()} disabled={!!busy || !resps.length} className="inline-flex items-center gap-1 rounded-lg bg-gold px-4 py-2 text-sm font-bold text-primary disabled:opacity-50">{busy === "all" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}تحليل جماعي</button>
+        <button onClick={() => printPage()} className="inline-flex items-center gap-1 rounded-lg border border-border px-4 py-2 text-sm"><Printer className="h-4 w-4" />طباعة التقرير</button>
+      </div>
+
+      <div className="space-y-4 rounded-2xl border border-border bg-card p-4 print:border-0 print:p-0">
+        <div className="hidden print:block"><PrintHeader /></div>
+        <div className="text-center"><h2 className="font-display text-xl font-bold">تقرير نتائج: {s.title}</h2><p className="text-xs text-muted-foreground">الفئة: {s.audience || "—"} · عدد المستجيبين: {ar(resps.length)}</p></div>
+        {!resps.length ? <p className="text-center text-sm text-muted-foreground">لا توجد استجابات بعد.</p> : (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-xs">
+              <thead><tr className="bg-muted"><th className="border border-border p-1.5">م</th><th className="border border-border p-1.5 text-right">البند</th>
+                {LIKERT.map((l) => <th key={l} className="border border-border p-1.5">{l}</th>)}<th className="border border-border p-1.5">المتوسط</th></tr></thead>
+              <tbody>{stats.map(({ q, counts, total, mean }, i) => (
+                <tr key={q.id} className="avoid"><td className="border border-border p-1.5 text-center">{ar(i + 1)}</td><td className="border border-border p-1.5">{q.text}{q.type !== "scale" && <div className="text-muted-foreground">{Object.entries(counts).map(([k, v]) => `${k}: ${ar(v)}`).join(" · ")}</div>}</td>
+                  {LIKERT.map((l) => <td key={l} className="border border-border p-1.5 text-center">{q.type === "scale" && total ? `${ar(Math.round(((counts[l] ?? 0) / total) * 100))}٪` : "—"}</td>)}
+                  <td className={`border border-border p-1.5 text-center font-bold ${mean == null ? "" : mean >= 4 ? "text-primary" : mean < 3 ? "text-destructive" : ""}`}>{mean == null ? "—" : ar(+mean.toFixed(2))}</td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
+        {a && (
+          <div>
+            {a.satisfaction_pct != null && <div className="mt-2 inline-block rounded-lg bg-primary/10 px-3 py-1 text-sm font-bold text-primary">نسبة الموافقة العامة: {ar(a.satisfaction_pct)}٪</div>}
+            <h3 className="mt-3 font-bold text-primary">الملخص التنفيذي</h3><p className="text-sm leading-7">{a.summary}</p>
+            {a.pre_post && <><h3 className="mt-3 font-bold text-primary">مقارنة القبلي والبعدي (الأثر)</h3><p className="text-sm leading-7">{a.pre_post}</p></>}
+            <List t="نقاط القوة" xs={a.strengths} /><List t="جوانب تحتاج إلى تحسين" xs={a.weaknesses} /><List t="محاور الإجابات المفتوحة" xs={a.themes} /><List t="التوصيات" xs={a.recommendations} />
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-2 print:hidden">
+        <h3 className="font-bold">الاستجابات الفردية</h3>
+        {resps.map((r) => (
+          <div key={r.id} className="rounded-xl border border-border bg-card p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <User className="h-4 w-4 text-muted-foreground" /><b className="text-sm">{r.respondent_name || "مستجيب بدون اسم"}</b>
+              <span className="text-xs text-muted-foreground">{new Date(r.created_at).toLocaleDateString("ar-SA")}</span>
+              <div className="mr-auto flex gap-2">
+                <button onClick={() => setOpenR(openR === r.id ? null : r.id)} className="rounded-lg border border-border px-3 py-1 text-xs">عرض</button>
+                <button onClick={() => void runOne(r.id)} disabled={!!busy} className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1 text-xs text-primary-foreground">{busy === r.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <BarChart3 className="h-3 w-3" />}تحليل فردي</button>
+              </div>
+            </div>
+            {openR === r.id && (
+              <div className="mt-2 space-y-1 text-xs leading-6">
+                {s.questions.map((q, i) => <div key={q.id}><b>{ar(i + 1)}. {q.text}</b> — {Array.isArray(r.answers?.[q.id]) ? (r.answers[q.id] as string[]).join("، ") : String(r.answers?.[q.id] ?? "—")}</div>)}
+                {r.analysis && <div className="mt-2 rounded-lg bg-primary/5 p-2 text-sm"><p>{r.analysis.summary}</p><List t="جوانب الرضا" xs={r.analysis.strengths} /><List t="جوانب الاحتياج" xs={r.analysis.concerns} /><List t="التوصيات" xs={r.analysis.recommendations} /></div>}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
