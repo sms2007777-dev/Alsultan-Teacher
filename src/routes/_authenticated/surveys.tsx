@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { ar } from "@/lib/schedule-utils";
-import { LIKERT, LIKERT_SCORE, QUALITY_TEMPLATES, axisStats, impactLabel, interpret, type QIndividual, type QOverall, type QQuestion } from "@/lib/quality-surveys";
+import { LIKERT, LIKERT_SCORE, QUALITY_TEMPLATES, STANDARD_AXES, axisStats, impactLabel, interpret, type QIndividual, type QOverall, type QQuestion } from "@/lib/quality-surveys";
 import { analyzeQualityResponse, analyzeQualitySurvey, generateQualityQuestions } from "@/lib/quality-surveys.functions";
 
 export const Route = createFileRoute("/_authenticated/surveys")({
