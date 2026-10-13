@@ -27,9 +27,11 @@ import { Route as AuthenticatedPlansRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedRecognitionRouteImport } from './routes/_authenticated/recognition'
 import { Route as AuthenticatedScheduleRouteImport } from './routes/_authenticated/schedule'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as AuthenticatedSurveysRouteImport } from './routes/_authenticated/surveys'
 import { Route as AuthenticatedTeacherWorkRouteImport } from './routes/_authenticated/teacher-work'
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
 import { Route as AuthenticatedVisitsRouteImport } from './routes/_authenticated/visits'
+import { Route as QTokenRouteImport } from './routes/q.$token'
 import { Route as SurveyTokenRouteImport } from './routes/survey.$token'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AuthenticatedDisciplineAccountabilityRouteImport } from './routes/_authenticated/discipline_.accountability'
@@ -144,6 +146,11 @@ const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedSurveysRoute = AuthenticatedSurveysRouteImport.update({
+  id: '/surveys',
+  path: '/surveys',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedTeacherWorkRoute =
   AuthenticatedTeacherWorkRouteImport.update({
     id: '/teacher-work',
@@ -159,6 +166,11 @@ const AuthenticatedVisitsRoute = AuthenticatedVisitsRouteImport.update({
   id: '/visits',
   path: '/visits',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const QTokenRoute = QTokenRouteImport.update({
+  id: '/q/$token',
+  path: '/q/$token',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const SurveyTokenRoute = SurveyTokenRouteImport.update({
   id: '/survey/$token',
@@ -296,9 +308,11 @@ export interface FileRoutesByFullPath {
   '/recognition': typeof AuthenticatedRecognitionRoute
   '/schedule': typeof AuthenticatedScheduleRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/surveys': typeof AuthenticatedSurveysRoute
   '/teacher-work': typeof AuthenticatedTeacherWorkRoute
   '/users': typeof AuthenticatedUsersRoute
   '/visits': typeof AuthenticatedVisitsRoute
+  '/q/$token': typeof QTokenRoute
   '/survey/$token': typeof SurveyTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/discipline/accountability': typeof AuthenticatedDisciplineAccountabilityRoute
@@ -338,9 +352,11 @@ export interface FileRoutesByTo {
   '/recognition': typeof AuthenticatedRecognitionRoute
   '/schedule': typeof AuthenticatedScheduleRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/surveys': typeof AuthenticatedSurveysRoute
   '/teacher-work': typeof AuthenticatedTeacherWorkRoute
   '/users': typeof AuthenticatedUsersRoute
   '/visits': typeof AuthenticatedVisitsRoute
+  '/q/$token': typeof QTokenRoute
   '/survey/$token': typeof SurveyTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/discipline/accountability': typeof AuthenticatedDisciplineAccountabilityRoute
@@ -382,9 +398,11 @@ export interface FileRoutesById {
   '/_authenticated/recognition': typeof AuthenticatedRecognitionRoute
   '/_authenticated/schedule': typeof AuthenticatedScheduleRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/_authenticated/surveys': typeof AuthenticatedSurveysRoute
   '/_authenticated/teacher-work': typeof AuthenticatedTeacherWorkRoute
   '/_authenticated/users': typeof AuthenticatedUsersRoute
   '/_authenticated/visits': typeof AuthenticatedVisitsRoute
+  '/q/$token': typeof QTokenRoute
   '/survey/$token': typeof SurveyTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/discipline_/accountability': typeof AuthenticatedDisciplineAccountabilityRoute
@@ -426,9 +444,11 @@ export interface FileRouteTypes {
     | '/recognition'
     | '/schedule'
     | '/settings'
+    | '/surveys'
     | '/teacher-work'
     | '/users'
     | '/visits'
+    | '/q/$token'
     | '/survey/$token'
     | '/.lovable/oauth/consent'
     | '/discipline/accountability'
@@ -468,9 +488,11 @@ export interface FileRouteTypes {
     | '/recognition'
     | '/schedule'
     | '/settings'
+    | '/surveys'
     | '/teacher-work'
     | '/users'
     | '/visits'
+    | '/q/$token'
     | '/survey/$token'
     | '/.lovable/oauth/consent'
     | '/discipline/accountability'
@@ -511,9 +533,11 @@ export interface FileRouteTypes {
     | '/_authenticated/recognition'
     | '/_authenticated/schedule'
     | '/_authenticated/settings'
+    | '/_authenticated/surveys'
     | '/_authenticated/teacher-work'
     | '/_authenticated/users'
     | '/_authenticated/visits'
+    | '/q/$token'
     | '/survey/$token'
     | '/.lovable/oauth/consent'
     | '/_authenticated/discipline_/accountability'
@@ -543,6 +567,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ReturnRoute: typeof ReturnRoute
+  QTokenRoute: typeof QTokenRoute
   SurveyTokenRoute: typeof SurveyTokenRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
 }
@@ -675,6 +700,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/surveys': {
+      id: '/_authenticated/surveys'
+      path: '/surveys'
+      fullPath: '/surveys'
+      preLoaderRoute: typeof AuthenticatedSurveysRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/teacher-work': {
       id: '/_authenticated/teacher-work'
       path: '/teacher-work'
@@ -695,6 +727,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/visits'
       preLoaderRoute: typeof AuthenticatedVisitsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/q/$token': {
+      id: '/q/$token'
+      path: '/q/$token'
+      fullPath: '/q/$token'
+      preLoaderRoute: typeof QTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/survey/$token': {
       id: '/survey/$token'
@@ -852,6 +891,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedRecognitionRoute: typeof AuthenticatedRecognitionRoute
   AuthenticatedScheduleRoute: typeof AuthenticatedScheduleRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+  AuthenticatedSurveysRoute: typeof AuthenticatedSurveysRoute
   AuthenticatedTeacherWorkRoute: typeof AuthenticatedTeacherWorkRoute
   AuthenticatedUsersRoute: typeof AuthenticatedUsersRoute
   AuthenticatedVisitsRoute: typeof AuthenticatedVisitsRoute
@@ -888,6 +928,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedRecognitionRoute: AuthenticatedRecognitionRoute,
   AuthenticatedScheduleRoute: AuthenticatedScheduleRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedSurveysRoute: AuthenticatedSurveysRoute,
   AuthenticatedTeacherWorkRoute: AuthenticatedTeacherWorkRoute,
   AuthenticatedUsersRoute: AuthenticatedUsersRoute,
   AuthenticatedVisitsRoute: AuthenticatedVisitsRoute,
@@ -926,6 +967,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ReturnRoute: ReturnRoute,
+  QTokenRoute: QTokenRoute,
   SurveyTokenRoute: SurveyTokenRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
 }

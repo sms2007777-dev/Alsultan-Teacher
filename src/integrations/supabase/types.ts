@@ -1750,6 +1750,89 @@ export type Database = {
         }
         Relationships: []
       }
+      quality_responses: {
+        Row: {
+          analysis: Json | null
+          answers: Json
+          created_at: string
+          id: string
+          respondent_name: string
+          respondent_role: string
+          survey_id: string
+        }
+        Insert: {
+          analysis?: Json | null
+          answers?: Json
+          created_at?: string
+          id?: string
+          respondent_name?: string
+          respondent_role?: string
+          survey_id: string
+        }
+        Update: {
+          analysis?: Json | null
+          answers?: Json
+          created_at?: string
+          id?: string
+          respondent_name?: string
+          respondent_role?: string
+          survey_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quality_responses_survey_id_fkey"
+            columns: ["survey_id"]
+            isOneToOne: false
+            referencedRelation: "quality_surveys"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quality_surveys: {
+        Row: {
+          audience: string
+          created_at: string
+          id: string
+          idea: string
+          intro: string
+          is_open: boolean
+          overall_analysis: Json | null
+          questions: Json
+          template_key: string
+          title: string
+          token: string
+          updated_at: string
+        }
+        Insert: {
+          audience?: string
+          created_at?: string
+          id?: string
+          idea?: string
+          intro?: string
+          is_open?: boolean
+          overall_analysis?: Json | null
+          questions?: Json
+          template_key?: string
+          title: string
+          token?: string
+          updated_at?: string
+        }
+        Update: {
+          audience?: string
+          created_at?: string
+          id?: string
+          idea?: string
+          intro?: string
+          is_open?: boolean
+          overall_analysis?: Json | null
+          questions?: Json
+          template_key?: string
+          title?: string
+          token?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       recess_supervision: {
         Row: {
           created_at: string

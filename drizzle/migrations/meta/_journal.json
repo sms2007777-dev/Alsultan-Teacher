@@ -617,6 +617,13 @@
       "when": 1791888714492,
       "tag": "0087_mandatory_courses",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1791899786500,
+      "tag": "0088_quality_surveys",
+      "breakpoints": true
     }
   ]
 }
