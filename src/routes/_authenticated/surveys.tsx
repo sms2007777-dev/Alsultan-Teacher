@@ -153,7 +153,12 @@ function Editor({ s, onSaved, onDeleted }: { s: Survey; onSaved: () => Promise<v
             <span className="mt-2 text-sm font-bold text-primary">{ar(i + 1)}</span>
             <div className="flex-1 space-y-2">
               <textarea value={q.text} onChange={(e) => upd(i, { text: e.target.value })} rows={2} className={inp} />
-              <input value={q.axis ?? ""} onChange={(e) => upd(i, { axis: e.target.value })} placeholder="المحور (مثال: بيئة العمل)" className="w-48 rounded-lg border border-border bg-background px-2 py-1 text-xs" />
+              <div className="flex flex-wrap items-center gap-1">
+                <input value={q.axis ?? ""} onChange={(e) => upd(i, { axis: e.target.value })} placeholder="المحور (مثال: بيئة العمل)" className="w-48 rounded-lg border border-border bg-background px-2 py-1 text-xs" />
+                {STANDARD_AXES.filter((a) => (q.axis ?? "") !== a).map((a) => (
+                  <button key={a} onClick={() => upd(i, { axis: a })} className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground hover:border-primary hover:text-primary">{a}</button>
+                ))}
+              </div>
               <select value={q.type} onChange={(e) => { const t = e.target.value as QQuestion["type"]; upd(i, { type: t, options: t === "scale" ? LIKERT : t === "text" ? [] : q.options ?? ["نعم", "لا"] }); }} className="rounded-lg border border-border bg-background px-2 py-1 text-xs">
                 <option value="scale">مقياس خماسي</option><option value="choice">اختيار واحد</option><option value="multi">اختيار متعدد</option><option value="text">إجابة مفتوحة</option>
               </select>

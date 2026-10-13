@@ -19,6 +19,17 @@ export const QUALITY_TEMPLATES: { key: string; title: string; audience: string }
   { key: "activity_impact", title: "استبيان قياس أثر برنامج في النشاط الطلابي", audience: "الطلاب المشاركون" },
 ];
 
+/** المحاور المعتمدة في الاستبانات؛ تظهر كاختيار سريع في المحرر ويوجه التوليد الذكي. */
+export const STANDARD_AXES = [
+  "القيادة المدرسية",
+  "البيئة التعليمية",
+  "الممارسات التعليمية",
+  "نواتج التعلم",
+  "التقويم والمتابعة",
+  "الشراكة المجتمعية",
+  "التحفيز والدافعية",
+];
+
 export type QIndividual = { summary: string; strengths: string[]; concerns: string[]; recommendations: string[] };
 export type QPlanItem = { weakness: string; action: string; owner: string; due: string; indicator: string };
 export type QOverall = { summary: string; satisfaction_pct: number | null; strengths: string[]; weaknesses: string[]; themes: string[]; recommendations: string[]; pre_post?: string; plan?: QPlanItem[] };
