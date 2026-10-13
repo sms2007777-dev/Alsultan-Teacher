@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertAdmin, callModel, extractJson } from "./madrasati-ai.functions";
-import { LIKERT, LIKERT_SCORE, type QIndividual, type QOverall, type QQuestion } from "./quality-surveys";
+import { LIKERT, LIKERT_SCORE, axisStats, interpret, type QIndividual, type QOverall, type QQuestion } from "./quality-surveys";
 
 const SYS = "أنت خبير في الجودة والتقويم المدرسي وبناء الاستبانات وتحليلها في المدارس السعودية. أجب بالعربية الفصحى وبصيغة JSON فقط.";
 
@@ -11,11 +11,11 @@ export const generateQualityQuestions = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ title: z.string().max(300), audience: z.string().max(200), idea: z.string().trim().min(5).max(3000) }).parse(d))
   .handler(async ({ data, context }): Promise<{ intro: string; questions: QQuestion[] }> => {
     await assertAdmin(context.supabase, context.userId);
-    const prompt = `صمّم بنود استبانة بعنوان «${data.title}» للفئة المستهدفة: ${data.audience || "غير محددة"}.\nفكرة الاستبانة من المستخدم (هي المرجع الأساسي): ${data.idea}\n\nأنشئ من ١٠ إلى ١٨ عبارة واضحة قابلة للقياس بصياغة تقريرية (ليست أسئلة) مناسبة للفئة، موزعة على محاور منطقية، ثم أضف سؤالًا أو سؤالين مفتوحين في النهاية للمقترحات. أعد JSON: {"intro":"مقدمة قصيرة للمستجيب","questions":[{"text":"العبارة","type":"scale"},{"text":"سؤال مفتوح","type":"text"}]}`;
-    const out = extractJson(await callModel(SYS, [{ type: "text", text: prompt }])) as { intro?: string; questions?: { text?: string; type?: string }[] };
+    const prompt = `صمّم بنود استبانة بعنوان «${data.title}» للفئة المستهدفة: ${data.audience || "غير محددة"}.\nفكرة الاستبانة من المستخدم (هي المرجع الأساسي): ${data.idea}\n\nأنشئ من ١٠ إلى ١٨ عبارة واضحة قابلة للقياس بصياغة تقريرية (ليست أسئلة) مناسبة للفئة، موزعة على ٣ إلى ٥ محاور منطقية (اذكر اسم المحور لكل عبارة)، ثم أضف سؤالًا أو سؤالين مفتوحين في النهاية للمقترحات. أعد JSON: {"intro":"مقدمة قصيرة للمستجيب","questions":[{"text":"العبارة","type":"scale","axis":"اسم المحور"},{"text":"سؤال مفتوح","type":"text","axis":"المقترحات"}]}`;
+    const out = extractJson(await callModel(SYS, [{ type: "text", text: prompt }])) as { intro?: string; questions?: { text?: string; type?: string; axis?: string }[] };
     const questions: QQuestion[] = (out.questions ?? []).filter((q) => String(q.text ?? "").trim()).map((q) => {
       const type = q.type === "text" ? "text" : "scale";
-      return { id: crypto.randomUUID(), text: String(q.text).trim(), type, ...(type === "scale" ? { options: LIKERT } : {}) };
+      return { id: crypto.randomUUID(), text: String(q.text).trim(), type, axis: String(q.axis ?? "").trim(), ...(type === "scale" ? { options: LIKERT } : {}) };
     });
     if (!questions.length) throw new Error("لم تُولَّد بنود، أعد المحاولة");
     return { intro: String(out.intro ?? ""), questions };
@@ -29,7 +29,7 @@ function stats(questions: QQuestion[], rows: { answers: unknown }[]) {
     vals.flat().forEach((v) => { counts[String(v)] = (counts[String(v)] ?? 0) + 1; });
     const scored = vals.map((v) => LIKERT_SCORE[String(v)]).filter((x): x is number => !!x);
     const mean = scored.length ? +(scored.reduce((a, b) => a + b, 0) / scored.length).toFixed(2) : null;
-    return { n: i + 1, text: q.text, type: q.type, counts, mean, agree_pct: scored.length ? Math.round((scored.filter((x) => x >= 4).length / scored.length) * 100) : null };
+    return { n: i + 1, axis: q.axis || "عام", text: q.text, type: q.type, counts, mean, level: interpret(mean).label, agree_pct: scored.length ? Math.round((scored.filter((x) => x >= 4).length / scored.length) * 100) : null };
   });
 }
 
@@ -68,9 +68,10 @@ export const analyzeQualitySurvey = createServerFn({ method: "POST" })
     }
     const scored = st.filter((x) => "mean" in x && x.mean != null) as { mean: number; agree_pct: number }[];
     const sat = scored.length ? Math.round(scored.reduce((a, b) => a + b.agree_pct, 0) / scored.length) : null;
-    const prompt = `حلّل نتائج استبانة «${s.title}» (الفئة: ${s.audience}) تحليلًا احترافيًا مبنيًا على الإحصاءات الفعلية فقط. عدد المستجيبين: ${rs.length}. نسبة الموافقة العامة المحسوبة: ${sat ?? "—"}٪. مقياس المتوسط من ٥.\nإحصاءات البنود:\n${JSON.stringify(st)}${cmp}\n\nاستشهد بأرقام البنود ومتوسطاتها. صنّف البنود ذات المتوسط ٤ فأكثر قوة، وأقل من ٣ ضعفًا. لخص الإجابات المفتوحة في محاور. ${cmp ? "قارن القبلي بالبعدي وقدّر الأثر بالأرقام في pre_post." : ""}\nأعد JSON: {"summary":"ملخص تنفيذي","strengths":["..."],"weaknesses":["..."],"themes":["محاور الإجابات المفتوحة"],"recommendations":["توصية إجرائية قابلة للتنفيذ"],"pre_post":"${cmp ? "تحليل الأثر" : ""}"}`;
+    const axes = axisStats((s.questions as QQuestion[]) ?? [], rs).map((a) => ({ ...a, mean: a.mean == null ? null : +a.mean.toFixed(2), level: interpret(a.mean).label }));
+    const prompt = `حلّل نتائج استبانة «${s.title}» (الفئة: ${s.audience}) تحليلًا احترافيًا مبنيًا على الإحصاءات الفعلية فقط. عدد المستجيبين: ${rs.length}. نسبة الموافقة العامة المحسوبة: ${sat ?? "—"}٪. مقياس المتوسط من ٥، والتفسير: ٤٫٢ فأكثر مرتفع جدًا، ٣٫٤ مرتفع، ٢٫٦ متوسط، ١٫٨ منخفض، أقل منخفض جدًا.\nإحصاءات المحاور:\n${JSON.stringify(axes)}\nإحصاءات البنود:\n${JSON.stringify(st)}${cmp}\n\nاستشهد بأرقام البنود والمحاور ومتوسطاتها. ضع خطة تحسين من ٣ إلى ٨ إجراءات لكل جانب ضعيف أو متوسط فقط. صنّف البنود ذات المتوسط ٤ فأكثر قوة، وأقل من ٣ ضعفًا. لخص الإجابات المفتوحة في محاور. ${cmp ? "قارن القبلي بالبعدي وقدّر الأثر بالأرقام في pre_post." : ""}\nأعد JSON: {"summary":"ملخص تنفيذي","strengths":["..."],"weaknesses":["..."],"themes":["محاور الإجابات المفتوحة"],"recommendations":["توصية إجرائية قابلة للتنفيذ"],"plan":[{"weakness":"الجانب الضعيف (المحور/البند ومتوسطه)","action":"إجراء تحسين محدد","owner":"المسؤول (وظيفة)","due":"موعد التنفيذ","indicator":"مؤشر نجاح قابل للقياس مثل رفع المتوسط إلى ٣٫٨"}],"pre_post":"${cmp ? "تحليل الأثر" : ""}"}`;
     const out = extractJson(await callModel(SYS, [{ type: "text", text: prompt }])) as QOverall;
-    const clean: QOverall = { summary: String(out.summary ?? ""), satisfaction_pct: sat, strengths: (out.strengths ?? []).map(String), weaknesses: (out.weaknesses ?? []).map(String), themes: (out.themes ?? []).map(String), recommendations: (out.recommendations ?? []).map(String), pre_post: out.pre_post ? String(out.pre_post) : "" };
+    const clean: QOverall = { summary: String(out.summary ?? ""), satisfaction_pct: sat, strengths: (out.strengths ?? []).map(String), weaknesses: (out.weaknesses ?? []).map(String), themes: (out.themes ?? []).map(String), recommendations: (out.recommendations ?? []).map(String), pre_post: out.pre_post ? String(out.pre_post) : "", plan: (out.plan ?? []).map((p) => ({ weakness: String(p.weakness ?? ""), action: String(p.action ?? ""), owner: String(p.owner ?? ""), due: String(p.due ?? ""), indicator: String(p.indicator ?? "") })) };
     await context.supabase.from("quality_surveys").update({ overall_analysis: clean as never }).eq("id", s.id);
     return clean;
   });
