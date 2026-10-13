@@ -28,7 +28,17 @@ export const Route = createFileRoute("/_authenticated/teacher-work")({
 });
 
 type Teacher = { id: string; full_name: string; specialization: string };
-type Tab = "plan" | "curriculum" | "rubric";
+type Tab = "plan" | "curriculum" | "rubric" | DelTab;
+type DelTab = "results" | "remedial" | "grades";
+const DELIV: Record<DelTab, { label: string; title: string; items: { key: string; label: string }[] }> = {
+  results: { label: "تسليم تحليل النتائج", title: "سجل تسليم تحليل النتائج", items: [{ key: "results_p1", label: "الفترة الأولى" }, { key: "results_p2", label: "الفترة الثانية" }] },
+  remedial: { label: "تسليم الخطط العلاجية", title: "سجل تسليم الخطط العلاجية", items: [{ key: "remedial", label: "الخطط العلاجية" }] },
+  grades: { label: "رصد الدرجات", title: "سجل رصد الدرجات", items: [{ key: "grades_p1", label: "الفترة الأولى" }, { key: "grades_p2", label: "الفترة الثانية" }] },
+};
+const DONE: Record<string, { label: string; cls: string }> = {
+  done: { label: "تم التسليم", cls: "border-status/50 bg-status/15 text-status" },
+  not: { label: "لم يتم التسليم", cls: "border-destructive/50 bg-destructive/10 text-destructive" },
+};
 
 const RUBRIC_ITEMS = [
   { key: "books", label: "الكتب المدرسية" },
@@ -107,8 +117,9 @@ function TeacherWorkPage() {
   }, []);
 
   const semKey = `sem${semesterOf(cal, week)}-${cal.first_week_start}`;
-  const periodKey = tab === "curriculum" ? semKey : week;
-  const items: string[] = tab === "plan" ? ["plan"] : tab === "curriculum" ? ["curriculum"] : RUBRIC_ITEMS.map((i) => i.key);
+  const del = tab in DELIV ? DELIV[tab as DelTab] : null;
+  const periodKey = tab === "curriculum" || del ? semKey : week;
+  const items: string[] = del ? del.items.map((i) => i.key) : tab === "plan" ? ["plan"] : tab === "curriculum" ? ["curriculum"] : RUBRIC_ITEMS.map((i) => i.key);
 
   useEffect(() => {
     setLoading(true);
@@ -157,7 +168,7 @@ function TeacherWorkPage() {
   const wInfo = weekInfo(cal, week);
   const weekTitle = wInfo?.number ? `الأسبوع ${weekOrdinal(wInfo.number)}` : wInfo?.holiday ? `إجازة: ${wInfo.holiday}` : "خارج التقويم الدراسي";
   const semTitle = `الفصل الدراسي ${semesterOf(cal, week) === 2 ? "الثاني" : "الأول"}`;
-  const title = tab === "plan" ? "متابعة إرسال الخطة الأسبوعية" : tab === "curriculum" ? "متابعة تسليم توزيع المنهج" : "متابعة أنشطة وأعمال المعلم";
+  const title = del ? del.title : tab === "plan" ? "متابعة إرسال الخطة الأسبوعية" : tab === "curriculum" ? "متابعة تسليم توزيع المنهج" : "متابعة أنشطة وأعمال المعلم";
 
   const tabBtn = (k: Tab, label: string, Icon: typeof BookOpen) => (
     <button onClick={() => setTab(k)} className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-all ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-primary"}`}>
@@ -408,15 +419,16 @@ function TeacherWorkPage() {
           {tab === "plan" && <Button onClick={() => printPage()} className="ms-auto"><Printer />طباعة تقرير الأسبوع</Button>}
         </div>
 
-        <nav className="no-print ds-card mb-5 flex gap-1 p-1.5">
+        <nav className="no-print ds-card mb-5 flex flex-wrap gap-1 p-1.5">
           {tabBtn("plan", "الخطة الأسبوعية", CalendarCheck)}
           {tabBtn("curriculum", "توزيع المنهج", BookOpen)}
+          {(Object.keys(DELIV) as DelTab[]).map((k) => <span key={k} className="contents">{tabBtn(k, DELIV[k].label, FileText)}</span>)}
           {tabBtn("rubric", "أنشطة وأعمال المعلم", ClipboardList)}
         </nav>
 
         {/* الفترة */}
         <section className="no-print ds-card mb-5 flex flex-wrap items-center gap-3 p-4">
-          {tab === "curriculum" ? (
+          {tab === "curriculum" || del ? (
             <div><div className="font-display text-base font-bold text-gold">{semTitle}</div><div className="text-xs text-muted-foreground">يُتابع التسليم مرة لكل فصل دراسي</div></div>
           ) : (
             <>
@@ -455,6 +467,16 @@ function TeacherWorkPage() {
               <button onClick={() => openStatement("curriculum")} disabled={stmtLoading} className="inline-flex items-center gap-2 rounded-lg border border-gold/60 bg-gold/10 px-4 py-2.5 text-sm font-medium text-gold transition hover:-translate-y-0.5 disabled:opacity-60">{stmtLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />} طباعة بيان تسليم توزيع المنهج</button>
               <span className="ms-auto flex gap-2 text-xs">
                 {Object.entries(CURR).map(([k, p]) => <span key={k} className={`rounded-full border px-3 py-1 ${p.cls}`}>{p.label}: {ar(stat("curriculum", k))}</span>)}
+              </span>
+            </>
+          )}
+          {del && (
+            <>
+              {del.items.map((i) => <button key={i.key} onClick={() => save(teachers.map((t) => ({ teacher_id: t.id, item: i.key, value: "done" })))} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:-translate-y-0.5 transition"><CheckCheck className="h-4 w-4" /> تأشير الكل: تم التسليم{del.items.length > 1 ? ` (${i.label})` : ""}</button>)}
+              <span className="text-xs text-muted-foreground">أو اضغط عند اسم المعلم للتأشير الفردي</span>
+              <button onClick={() => printPage()} className="inline-flex items-center gap-2 rounded-lg border border-gold/60 bg-gold/10 px-4 py-2.5 text-sm font-medium text-gold transition hover:-translate-y-0.5"><Printer className="h-4 w-4" /> طباعة السجل</button>
+              <span className="ms-auto flex flex-wrap gap-2 text-xs">
+                {del.items.map((i) => <span key={i.key} className={`rounded-full border px-3 py-1 ${DONE["done"]!.cls}`}>{del.items.length > 1 ? `${i.label}: ` : ""}تم التسليم {ar(stat(i.key, "done"))} · لم يتم {ar(teachers.length - stat(i.key, "done"))}</span>)}
               </span>
             </>
           )}
@@ -512,7 +534,7 @@ function TeacherWorkPage() {
         <section className={`tw-print ds-card overflow-hidden p-0 ${solo ? "no-print" : ""}`}>
           <div className="hidden p-0 text-center print-only">
             <PrintHeader title={tab === "rubric" ? "سجل متابعة عمل المعلمين الأسبوعي" : title} />
-            <p className="mb-2 text-xs">{tab === "curriculum" ? semTitle : `${weekTitle} · ${gDate(week)} – ${gDate(addDays(week, 4))}`}</p>
+            <p className="mb-2 text-xs">{tab === "curriculum" || del ? semTitle : `${weekTitle} · ${gDate(week)} – ${gDate(addDays(week, 4))}`}</p>
           </div>
           {loading ? (
             <div className="flex h-40 items-center justify-center text-muted-foreground"><Loader2 className="me-2 h-5 w-5 animate-spin" /> جارٍ التحميل…</div>
@@ -525,6 +547,7 @@ function TeacherWorkPage() {
                     <th className="p-3 text-start">المعلم</th>
                     {tab === "plan" && <th className="p-3">حالة الخطة</th>}
                     {tab === "curriculum" && <th className="p-3">توزيع المنهج</th>}
+                    {del?.items.map((i) => <th key={i.key} className="p-3">{i.label}</th>)}
                     {tab === "rubric" && activeRubric.map((i) => <th key={i.key} className="p-3">{i.label}</th>)}
                     {tab === "rubric" && <th className="p-3">النسبة</th>}
                   </tr>
@@ -544,6 +567,11 @@ function TeacherWorkPage() {
                         const next = cur === "done" ? "not" : cur === "not" ? "" : "done";
                         return <td className="p-3 text-center">{chip(CURR[cur]?.cls ?? EMPTY, CURR[cur]?.label ?? "لم يُرصد", () => save([{ teacher_id: t.id, item: "curriculum", value: next }]))}</td>;
                       })()}
+                      {del?.items.map((i) => {
+                        const done = v(t.id, i.key) === "done";
+                        const s = DONE[done ? "done" : "not"]!;
+                        return <td key={i.key} className="p-3 text-center">{chip(s.cls, s.label, () => save([{ teacher_id: t.id, item: i.key, value: done ? "not" : "done" }]))}</td>;
+                      })}
                       {tab === "rubric" && activeRubric.map((i) => {
                         const cur = v(t.id, i.key);
                         const r = RUBRIC.find((x) => x.v === cur);
