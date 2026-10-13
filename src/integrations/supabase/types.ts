@@ -1174,6 +1174,36 @@ export type Database = {
         }
         Relationships: []
       }
+      mandatory_courses: {
+        Row: {
+          attendance: Json
+          circular_date: string | null
+          created_at: string
+          id: string
+          name: string
+          provider: string
+          updated_at: string
+        }
+        Insert: {
+          attendance?: Json
+          circular_date?: string | null
+          created_at?: string
+          id?: string
+          name: string
+          provider?: string
+          updated_at?: string
+        }
+        Update: {
+          attendance?: Json
+          circular_date?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          provider?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       morning_assembly: {
         Row: {
           absent: boolean
