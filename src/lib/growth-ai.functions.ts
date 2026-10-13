@@ -73,11 +73,31 @@ export const generateGrowthPlan = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ year: z.string().max(40) }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
-    const { data: ss } = await context.supabase.from("pd_surveys").select("audience, overall_analysis").not("overall_analysis", "is", null);
-    if (!ss?.length) throw new Error("حلّل استبيانًا واحدًا على الأقل أولًا من تبويب الاستجابات");
-    const ctx = (await Promise.all(ss.map(async (s) => {
+    const { data: ss } = await context.supabase.from("pd_surveys").select("id, audience, overall_analysis");
+    const { data: rs } = await context.supabase.from("pd_responses").select("survey_id, respondent_name, analysis").not("analysis", "is", null).limit(500);
+    if (!ss?.length) throw new Error("لا يوجد استبيان");
+    const audById = new Map(ss.map((s) => [s.id, s.audience] as const));
+    const groups = new Map<string, string[]>();
+    for (const s of ss) if (s.overall_analysis) {
       const roleContext = await growthRoleContext(context.supabase, s.audience);
-      return `تحليل ${AUD[s.audience] ?? "المعلمين"}:\n${roleContext?.prompt ?? ""}\n${JSON.stringify(s.overall_analysis)}`;
+      const g = groups.get(s.audience) ?? [];
+      g.push(`التحليل الشامل:\n${roleContext?.prompt ?? ""}\n${JSON.stringify(s.overall_analysis)}`);
+      groups.set(s.audience, g);
+    }
+    for (const r of rs ?? []) {
+      const aud = audById.get(r.survey_id);
+      if (!aud) continue;
+      const a = (r.analysis as { summary?: string; needs?: { title?: string }[] } | null);
+      const needs = (a?.needs ?? []).map((n) => n?.title).filter(Boolean).join("، ");
+      const g = groups.get(aud) ?? [];
+      g.push(`تحليل ${r.respondent_name}: ${a?.summary ?? ""}${needs ? `\nالاحتياجات: ${needs}` : ""}`);
+      groups.set(aud, g);
+    }
+    const analyzed = [...groups.entries()].filter(([, g]) => g.length);
+    if (!analyzed.length) throw new Error("حلّل استبيانًا واحدًا على الأقل أولًا من تبويب الاستجابات");
+    const ctx = (await Promise.all(analyzed.map(async ([aud, g]) => {
+      const roleContext = await growthRoleContext(context.supabase, aud);
+      return `تحليل ${AUD[aud] ?? "المعلمين"}:\n${roleContext?.prompt ?? ""}\n${g.join("\n\n")}`;
     }))).join("\n\n");
     const prompt = `بناءً على تحليل الاحتياجات التدريبية التالي، ضع خطة نمو مهني احترافية ومتميزة للمدرسة للعام الدراسي ${data.year}. خصص أنشطة كل وظيفة حسب مهامها والاحتياجات المثبتة في تحليلها، وسمِّ المستهدفين بدقة. لا تعمم برامج التدريس على الموجه الطلابي أو رائد النشاط ولا تخلط بينهما.\n\n${ctx}\n\nأعد JSON: {"items": [{"task": "المهمة / النشاط", "activity_type": "ورشة عمل|دورة تدريبية|مجتمع تعلم مهني|درس تطبيقي|زيارة تبادلية|قراءة موجهة|تدريب ذاتي|لقاء تربوي", "exec_date": "الأسبوع أو الشهر بالهجري", "method": "أسلوب التنفيذ (حضوري/عن بعد/...)", "targets": "المستهدفون", "owner": "مسؤول التنفيذ (وظيفة)", "indicator": "مؤشر تحقق الهدف قابل للقياس مرتبط بالمهمة الوظيفية"}]} من ١٠ إلى ١٤ بندًا موزعة على العام.`;
     const out = extractJson(await callModel(SYS, [{ type: "text", text: prompt }])) as { items: PlanItem[] };
