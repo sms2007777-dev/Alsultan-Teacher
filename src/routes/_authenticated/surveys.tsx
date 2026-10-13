@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { ar } from "@/lib/schedule-utils";
-import { LIKERT, LIKERT_SCORE, QUALITY_TEMPLATES, type QIndividual, type QOverall, type QQuestion } from "@/lib/quality-surveys";
+import { LIKERT, LIKERT_SCORE, QUALITY_TEMPLATES, axisStats, impactLabel, interpret, type QIndividual, type QOverall, type QQuestion } from "@/lib/quality-surveys";
 import { analyzeQualityResponse, analyzeQualitySurvey, generateQualityQuestions } from "@/lib/quality-surveys.functions";
 
 export const Route = createFileRoute("/_authenticated/surveys")({
@@ -153,6 +153,7 @@ function Editor({ s, onSaved, onDeleted }: { s: Survey; onSaved: () => Promise<v
             <span className="mt-2 text-sm font-bold text-primary">{ar(i + 1)}</span>
             <div className="flex-1 space-y-2">
               <textarea value={q.text} onChange={(e) => upd(i, { text: e.target.value })} rows={2} className={inp} />
+              <input value={q.axis ?? ""} onChange={(e) => upd(i, { axis: e.target.value })} placeholder="المحور (مثال: بيئة العمل)" className="w-48 rounded-lg border border-border bg-background px-2 py-1 text-xs" />
               <select value={q.type} onChange={(e) => { const t = e.target.value as QQuestion["type"]; upd(i, { type: t, options: t === "scale" ? LIKERT : t === "text" ? [] : q.options ?? ["نعم", "لا"] }); }} className="rounded-lg border border-border bg-background px-2 py-1 text-xs">
                 <option value="scale">مقياس خماسي</option><option value="choice">اختيار واحد</option><option value="multi">اختيار متعدد</option><option value="text">إجابة مفتوحة</option>
               </select>
@@ -181,6 +182,28 @@ function Results({ s, all, resps, reload }: { s: Survey; all: Survey[]; resps: R
     const sc = vals.map((v) => LIKERT_SCORE[v]).filter((x): x is number => !!x);
     return { q, counts, total: vals.length, mean: sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : null };
   }), [s, resps]);
+
+  const [cmpResps, setCmpResps] = useState<Resp[]>([]);
+  useEffect(() => {
+    if (!cmp) { setCmpResps([]); return; }
+    void supabase.from("quality_responses").select("*").eq("survey_id", cmp).limit(5000).then(({ data }) => setCmpResps((data ?? []) as unknown as Resp[]));
+  }, [cmp]);
+  const axes = useMemo(() => axisStats(s.questions, resps), [s, resps]);
+  const cmpSurvey = all.find((x) => x.id === cmp);
+  const cmpAxes = useMemo(() => (cmpSurvey ? axisStats(cmpSurvey.questions, cmpResps) : []), [cmpSurvey, cmpResps]);
+  const overallMean = (xs: { mean: number | null }[]) => { const v = xs.filter((x) => x.mean != null) as { mean: number }[]; return v.length ? v.reduce((a, b) => a + b.mean, 0) / v.length : null; };
+  const allMean = overallMean(axes);
+  const satisfaction = useMemo(() => { const v = axes.filter((a) => a.agree != null) as { agree: number }[]; return v.length ? Math.round(v.reduce((x, y) => x + y.agree, 0) / v.length) : null; }, [axes]);
+  const [sending, setSending] = useState(false);
+  async function toPlan() {
+    const plan = s.overall_analysis?.plan ?? [];
+    if (!plan.length) return;
+    setSending(true);
+    const items = plan.map((p) => ({ id: crypto.randomUUID(), text: `${p.action} — المسؤول: ${p.owner} — الموعد: ${p.due} — المؤشر: ${p.indicator}`, status: null }));
+    const { error } = await supabase.from("school_plans").insert({ category: "improvement", title: `خطة تحسين — ${s.title}`, items: items as never });
+    setSending(false);
+    if (error) toast.error("تعذر الترحيل"); else toast.success("رُحّلت الخطة إلى «الخطط والمتابعة» ضمن خطط التحسين");
+  }
 
   async function runAll() {
     setBusy("all");
@@ -224,12 +247,53 @@ function Results({ s, all, resps, reload }: { s: Survey; all: Survey[]; resps: R
             </table>
           </div>
         )}
+        {!!resps.length && (
+          <div className="avoid grid gap-4 md:grid-cols-[180px_1fr]">
+            <div className="flex flex-col items-center justify-center gap-2">
+              <div className="grid h-32 w-32 place-items-center rounded-full" style={{ background: `conic-gradient(var(--primary) ${(satisfaction ?? 0) * 3.6}deg, var(--muted) 0)` }}>
+                <div className="grid h-24 w-24 place-items-center rounded-full bg-card text-center"><div><div className="font-display text-2xl font-bold text-primary">{ar(satisfaction ?? 0)}٪</div><div className="text-[10px] text-muted-foreground">نسبة الموافقة</div></div></div>
+              </div>
+              <div className="text-xs">المتوسط العام: <b>{allMean == null ? "—" : ar(+allMean.toFixed(2))}</b> <span className={interpret(allMean).tone}>({interpret(allMean).label})</span></div>
+            </div>
+            <div className="space-y-2">
+              <div className="text-sm font-bold">نتائج المحاور</div>
+              {axes.map((x) => { const it = interpret(x.mean); return (
+                <div key={x.axis} className="text-xs">
+                  <div className="mb-0.5 flex justify-between"><span className="font-medium">{x.axis}</span><span><b>{x.mean == null ? "—" : ar(+x.mean.toFixed(2))}</b> · <span className={it.tone}>{it.label}</span></span></div>
+                  <div className="h-3 overflow-hidden rounded-full bg-muted print:border print:border-border"><div className={`h-full ${x.mean != null && x.mean < 2.6 ? "bg-destructive" : x.mean != null && x.mean < 3.4 ? "bg-gold" : "bg-primary"}`} style={{ width: `${x.pct ?? 0}%`, printColorAdjust: "exact", WebkitPrintColorAdjust: "exact" }} /></div>
+                </div>); })}
+              <p className="text-[10px] text-muted-foreground">سلّم التفسير: ٤٫٢ فأكثر مرتفع جدًا · ٣٫٤ مرتفع · ٢٫٦ متوسط · ١٫٨ منخفض · أقل منخفض جدًا</p>
+            </div>
+          </div>
+        )}
+        {cmpSurvey && cmpResps.length > 0 && (
+          <div className="avoid">
+            <h3 className="mb-2 font-bold text-primary">قياس الأثر: مقارنة مع «{cmpSurvey.title}»</h3>
+            <table className="w-full border-collapse text-xs">
+              <thead><tr className="bg-muted"><th className="border border-border p-1.5 text-right">المحور</th><th className="border border-border p-1.5">قبلي</th><th className="border border-border p-1.5">بعدي</th><th className="border border-border p-1.5">نسبة التحسن</th><th className="border border-border p-1.5">الحكم</th></tr></thead>
+              <tbody>{[...axes.map((x) => ({ axis: x.axis, post: x.mean, pre: cmpAxes.find((c) => c.axis === x.axis)?.mean ?? null })), { axis: "المتوسط العام", post: allMean, pre: overallMean(cmpAxes) }].map((r) => {
+                const pct = r.pre && r.post != null ? Math.round(((r.post - r.pre) / r.pre) * 100) : null;
+                return <tr key={r.axis}><td className="border border-border p-1.5 font-medium">{r.axis}</td><td className="border border-border p-1.5 text-center">{r.pre == null ? "—" : ar(+r.pre.toFixed(2))}</td><td className="border border-border p-1.5 text-center">{r.post == null ? "—" : ar(+r.post.toFixed(2))}</td><td className={`border border-border p-1.5 text-center font-bold ${pct != null && pct > 0 ? "text-primary" : "text-destructive"}`}>{pct == null ? "—" : `${ar(pct)}٪`}</td><td className="border border-border p-1.5 text-center">{pct == null ? "—" : impactLabel(pct)}</td></tr>;
+              })}</tbody>
+            </table>
+          </div>
+        )}
         {a && (
           <div>
             {a.satisfaction_pct != null && <div className="mt-2 inline-block rounded-lg bg-primary/10 px-3 py-1 text-sm font-bold text-primary">نسبة الموافقة العامة: {ar(a.satisfaction_pct)}٪</div>}
             <h3 className="mt-3 font-bold text-primary">الملخص التنفيذي</h3><p className="text-sm leading-7">{a.summary}</p>
             {a.pre_post && <><h3 className="mt-3 font-bold text-primary">مقارنة القبلي والبعدي (الأثر)</h3><p className="text-sm leading-7">{a.pre_post}</p></>}
             <List t="نقاط القوة" xs={a.strengths} /><List t="جوانب تحتاج إلى تحسين" xs={a.weaknesses} /><List t="محاور الإجابات المفتوحة" xs={a.themes} /><List t="التوصيات" xs={a.recommendations} />
+            {!!a.plan?.length && (
+              <div className="avoid mt-3">
+                <div className="flex items-center justify-between gap-2"><h3 className="font-bold text-primary">خطة التحسين المقترحة</h3>
+                  <button onClick={() => void toPlan()} disabled={sending} className="rounded-lg bg-primary px-3 py-1.5 text-xs text-primary-foreground print:hidden">{sending ? "جارٍ الترحيل…" : "ترحيل إلى الخطط والمتابعة"}</button></div>
+                <table className="mt-2 w-full border-collapse text-xs">
+                  <thead><tr className="bg-muted"><th className="border border-border p-1.5">م</th><th className="border border-border p-1.5 text-right">الجانب المستهدف</th><th className="border border-border p-1.5 text-right">الإجراء</th><th className="border border-border p-1.5">المسؤول</th><th className="border border-border p-1.5">الموعد</th><th className="border border-border p-1.5 text-right">مؤشر النجاح</th></tr></thead>
+                  <tbody>{a.plan.map((p, i) => <tr key={i}><td className="border border-border p-1.5 text-center">{ar(i + 1)}</td><td className="border border-border p-1.5">{p.weakness}</td><td className="border border-border p-1.5">{p.action}</td><td className="border border-border p-1.5 text-center">{p.owner}</td><td className="border border-border p-1.5 text-center">{p.due}</td><td className="border border-border p-1.5">{p.indicator}</td></tr>)}</tbody>
+                </table>
+              </div>
+            )}
           </div>
         )}
       </div>
