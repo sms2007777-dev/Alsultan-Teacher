@@ -153,7 +153,7 @@ function Editor({ s, onSaved, onDeleted }: { s: Survey; onSaved: () => Promise<v
             <span className="mt-2 text-sm font-bold text-primary">{ar(i + 1)}</span>
             <div className="flex-1 space-y-2">
               <textarea value={q.text} onChange={(e) => upd(i, { text: e.target.value })} rows={2} className={inp} />
-              <select value={q.type} onChange={(e) => { const t = e.target.value as QQuestion["type"]; upd(i, { type: t, options: t === "scale" ? LIKERT : t === "text" ? undefined : q.options ?? ["نعم", "لا"] }); }} className="rounded-lg border border-border bg-background px-2 py-1 text-xs">
+              <select value={q.type} onChange={(e) => { const t = e.target.value as QQuestion["type"]; upd(i, { type: t, options: t === "scale" ? LIKERT : t === "text" ? [] : q.options ?? ["نعم", "لا"] }); }} className="rounded-lg border border-border bg-background px-2 py-1 text-xs">
                 <option value="scale">مقياس خماسي</option><option value="choice">اختيار واحد</option><option value="multi">اختيار متعدد</option><option value="text">إجابة مفتوحة</option>
               </select>
               {(q.type === "choice" || q.type === "multi") && <input value={(q.options ?? []).join("، ")} onChange={(e) => upd(i, { options: e.target.value.split(/[،,]/).map((x) => x.trim()).filter(Boolean) })} placeholder="الخيارات مفصولة بفاصلة" className={inp} />}
