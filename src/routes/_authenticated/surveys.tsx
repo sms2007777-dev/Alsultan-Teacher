@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { ar } from "@/lib/schedule-utils";
-import { LIKERT, LIKERT_SCORE, QUALITY_TEMPLATES, STANDARD_AXES, axisStats, impactLabel, interpret, type QIndividual, type QOverall, type QQuestion } from "@/lib/quality-surveys";
+import { fetchAllRows, LIKERT, LIKERT_SCORE, QUALITY_TEMPLATES, STANDARD_AXES, axisStats, impactLabel, interpret, type QIndividual, type QOverall, type QQuestion } from "@/lib/quality-surveys";
 import { analyzeQualityResponse, analyzeQualitySurvey, generateQualityQuestions } from "@/lib/quality-surveys.functions";
 
 export const Route = createFileRoute("/_authenticated/surveys")({
@@ -36,9 +36,9 @@ function SurveysPage() {
   const [sel, setSel] = useState<string | null>(null);
   const [tab, setTab] = useState<"edit" | "results">("edit");
   const load = async () => {
-    const [{ data: s }, { data: r }] = await Promise.all([
+    const [{ data: s }, r] = await Promise.all([
       supabase.from("quality_surveys").select("*").order("created_at", { ascending: false }),
-      supabase.from("quality_responses").select("*").order("created_at", { ascending: false }).limit(5000),
+      fetchAllRows((a, b) => supabase.from("quality_responses").select("*").order("created_at", { ascending: false }).order("id").range(a, b)),
     ]);
     setSurveys((s ?? []) as unknown as Survey[]); setResps((r ?? []) as unknown as Resp[]);
   };
@@ -191,7 +191,7 @@ function Results({ s, all, resps, reload }: { s: Survey; all: Survey[]; resps: R
   const [cmpResps, setCmpResps] = useState<Resp[]>([]);
   useEffect(() => {
     if (!cmp) { setCmpResps([]); return; }
-    void supabase.from("quality_responses").select("*").eq("survey_id", cmp).limit(5000).then(({ data }) => setCmpResps((data ?? []) as unknown as Resp[]));
+    void fetchAllRows((a, b) => supabase.from("quality_responses").select("*").eq("survey_id", cmp).order("id").range(a, b)).then((data) => setCmpResps(data as unknown as Resp[]));
   }, [cmp]);
   const axes = useMemo(() => axisStats(s.questions, resps), [s, resps]);
   const cmpSurvey = all.find((x) => x.id === cmp);
