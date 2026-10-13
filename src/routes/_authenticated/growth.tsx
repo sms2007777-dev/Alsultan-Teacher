@@ -1,7 +1,7 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { BadgeCheck, GraduationCap, Network, ArrowRight, ClipboardList, Copy, FileText, Loader2, Lock, Plus, Printer, Save, Sparkles, Trash2, Unlock, Users, Wand2, X } from "lucide-react";
+import { BadgeCheck, GraduationCap, ShieldCheck, Network, ArrowRight, ClipboardList, Copy, FileText, Loader2, Lock, Plus, Printer, Save, Sparkles, Trash2, Unlock, Users, Wand2, X } from "lucide-react";
 import { toast } from "sonner";
 import { MyGrowth } from "@/components/self-views";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,6 +11,7 @@ import { safePrint, printPage } from "@/lib/print";
 import { PdPrograms } from "@/components/pd-programs";
 import { PdAnnualTracker } from "@/components/pd-annual";
 import { Plc } from "@/components/plc";
+import { MandatoryCourses } from "@/components/mandatory-courses";
 import { ProfessionalLicenses } from "@/components/professional-licenses";
 import { Button } from "@/components/ui/button";
 import { ar } from "@/lib/schedule-utils";
@@ -38,7 +39,7 @@ export const Route = createFileRoute("/_authenticated/growth")({
 type Survey = { id: string; audience: string; title: string; intro: string; questions: Question[]; token: string; is_open: boolean; overall_analysis: OverallAnalysis | null };
 type Resp = { id: string; survey_id: string; respondent_name: string; answers: Record<string, string | string[]>; analysis: PersonAnalysis | null; created_at: string };
 type Plan = PlanItem & { id?: string };
-type Tab = "surveys" | "responses" | "plan" | "cpd" | "plc" | "license";
+type Tab = "surveys" | "responses" | "plan" | "cpd" | "plc" | "license" | "mandatory";
 type PrintView = null | { kind: "person"; r: Resp } | { kind: "all"; s: Survey } | { kind: "plan" };
 
 const PRI: Record<string, string> = { "عالية": "border-destructive/50 bg-destructive/10 text-destructive", "متوسطة": "border-gold/50 bg-gold/15 text-gold", "منخفضة": "border-status/50 bg-status/15 text-status" };
@@ -323,13 +324,14 @@ function GrowthPage() {
           <div className="ds-glyph"><IconGrowth className="h-6 w-6" /></div>
           <div><h1 className="font-display text-3xl sm:text-4xl">النمو المهني</h1><p className="mt-1 text-sm text-muted-foreground">الاحتياجات التدريبية وخطة التطوير المهني</p></div>
         </div>
-        <nav className="mb-5 grid rounded-2xl border border-border bg-card grid-cols-2 gap-1 p-1.5 sm:grid-cols-6">
+        <nav className="mb-5 grid rounded-2xl border border-border bg-card grid-cols-2 gap-1 p-1.5 sm:grid-cols-4 lg:grid-cols-7">
           {tabBtn("surveys", "استبيان الاحتياجات", ClipboardList)}
           {tabBtn("responses", `الاستجابات (${ar(resps.length)})`, Users)}
           {tabBtn("plan", "خطة النمو المهني", FileText)}
           {tabBtn("cpd", "التطوير المهني المستمر", GraduationCap)}
           {tabBtn("plc", "مجتمعات التعلم المهنية", Network)}
           {tabBtn("license", "الرخص المهنية", BadgeCheck)}
+          {tabBtn("mandatory", "الدورات الإلزامية", ShieldCheck)}
         </nav>
 
         {tab === "surveys" && (
@@ -442,6 +444,7 @@ function GrowthPage() {
         {tab === "cpd" && <div className="space-y-4"><PdAnnualTracker /><PdPrograms /></div>}
         {tab === "plc" && <Plc />}
         {tab === "license" && <ProfessionalLicenses />}
+        {tab === "mandatory" && <MandatoryCourses />}
 
         {tab === "plan" && (
           <div className="space-y-4">
