@@ -610,6 +610,13 @@
       "when": 1791814398331,
       "tag": "0086_school_profile_print_header",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1791888714492,
+      "tag": "0087_mandatory_courses",
+      "breakpoints": true
     }
   ]
 }
