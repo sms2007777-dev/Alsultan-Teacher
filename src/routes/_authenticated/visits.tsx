@@ -615,7 +615,6 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
         .vp th{background:#e8eef8;color:#173c78;font-weight:800}
         .vp-scores td,.vp-scores th{line-height:1.25;padding:2px 5px!important}
         .vp-scores tbody tr:nth-child(even) td{background:#f8fafc}
-        .vp-analysis{font-size:7.4pt;line-height:1.3}
         .vp-line{border-bottom:1px dotted #9aa6b2;height:5mm}
         .vp-sig{flex:0 0 auto;margin-top:6mm!important;padding-top:3mm;border-top:1px solid #9fb9c8;color:#173c78}
         @media print{@page{size:A4 portrait;margin:10mm}
@@ -651,25 +650,17 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
             <div className="vp-growth"><ScoreTable pageRows={rows} /></div>
             <table style={{ marginTop: 5 }}><tbody><tr><td style={{ ...cell, fontWeight: 800, background: "#e8eef8" }} colSpan={2}>الإجمالي</td><td style={{ ...cell, textAlign: "center", fontWeight: 800 }}>{c.max}</td><td style={{ ...cell, textAlign: "center", fontWeight: 800 }}>{c.total} ({c.pct}٪ — {grade(c.pct)})</td></tr></tbody></table>
           {(() => {
-            const strengths = [...(v.analysis?.strengths ?? []), ...(v.analysis?.distinctions ?? [])].filter(Boolean);
-            const recs = (v.analysis?.recommendations ?? []).filter(Boolean);
-            const blank = <><div className="vp-line" /><div className="vp-line" /></>;
-            return <>
-              <table className="vp-analysis" style={{ marginTop: 5 }}>
-                <tbody>
-                  <tr><td style={{ ...cell, padding: "2px 5px", fontWeight: 800, background: "#e8eef8", color: "#173c78" }}>مواطن القوة / التميز</td></tr>
-                  <tr><td style={{ ...cell, padding: "2px 5px" }}>{strengths.length ? <ul style={{ margin: 0, paddingInlineStart: 16 }}>{strengths.map((x, j) => <li key={j}>{x}</li>)}</ul> : blank}</td></tr>
-                </tbody>
-              </table>
-              <table className="vp-analysis" style={{ marginTop: 5 }}>
-                <tbody>
-                  <tr><td style={{ ...cell, padding: "2px 5px", fontWeight: 800, background: "#e8eef8", color: "#173c78" }}>التوصيات</td></tr>
-                  <tr><td style={{ ...cell, padding: "2px 5px" }}>{recs.length ? <ul style={{ margin: 0, paddingInlineStart: 16 }}>{recs.map((x, j) => <li key={j}>{x}</li>)}</ul> : blank}</td></tr>
-                </tbody>
-              </table>
-            </>;
+            const text = (v.notes ?? "").trim();
+            return <table style={{ marginTop: 5 }}>
+              <tbody>
+                <tr><td style={{ ...cell, padding: "2px 5px", fontWeight: 800, background: "#e8eef8", color: "#173c78" }}>الملاحظات والتوصيات</td></tr>
+                <tr><td style={{ ...cell, padding: "4px 6px" }}>
+                  {text ? <div style={{ whiteSpace: "pre-wrap" }}>{text}</div> : null}
+                  {Array.from({ length: text ? 2 : 8 }, (_, i) => <div key={i} className="vp-line" />)}
+                </td></tr>
+              </tbody>
+            </table>;
           })()}
-          {v.notes && <div style={{ ...cell, marginTop: 5, whiteSpace: "pre-wrap" }}><b>ملاحظات وتوصيات:</b> {v.notes}</div>}
           <div className="vp-sig" style={{ display: "flex", justifyContent: "space-between", marginTop: 18, fontWeight: 700 }}>
             <span>توقيع المعلم: ....................</span><span>مدير المدرسة: ....................</span>
           </div>
