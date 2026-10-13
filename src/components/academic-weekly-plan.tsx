@@ -12,13 +12,14 @@ import { buildWeeks, DEFAULT_CALENDAR, isoDate, weekOrdinal, type SchoolCalendar
 import { generateAcademicWeeklyWork } from "@/lib/academic-weekly.functions";
 
 type Mark = "done" | "not" | null;
-type Task = { id: string; text: string; marks: Mark[]; counts?: string[]; countsWithoutExcuse?: string[] };
+type Task = { id: string; text: string; marks: Mark[]; counts?: string[] };
 type Proposed = { text: string; status: Mark };
 type Week = { tasks: Task[]; proposed: Proposed[][]; notes: string };
 export type WeeklyData = { version: number; weeks: Record<string, Week> };
 const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
 const TASKS = ["متابعة الطابور الصباحي", "التأكد من وجود المناوب", "تسديد حصص الانتظار", "جولة على الفصول", "الاطلاع على دفاتر التحضير والسجلات الخاصة بالمواد", "جولة على الفصول الدراسية للتأكد من انتظام المعلمين في فصولهم (قبل نهايتها)", "متابعة جدول الإشراف وتقيد المعلمين بالإشراف بالفسحة", "جولة على الفصول الدراسية للتأكد من انتظام المعلمين", "الإشراف على الصلاة", "حصص الانتظار", "عدد المعلمين المنتظرين", "عدد المواد"];
-const SCHOOL_TASKS = ["متابعة سجل الدوام", "إعداد خطة الأمن والسلامة", "تفقد بيئة المدرسة", "إعداد السجلات", "متابعة المقصف المدرسي", "الاطلاع على البريد", "متابعة الغياب والتأخر", "متابعة شؤون المعلمين", "متابعة وتفقد الصيانة", "تأخر وغياب المعلمين", "عدد المعلمين المتأخرين", "عدد المعلمين الغائبين"];
+const SCHOOL_TASKS = ["متابعة سجل الدوام", "إعداد خطة الأمن والسلامة", "تفقد بيئة المدرسة", "إعداد السجلات", "متابعة المقصف المدرسي", "الاطلاع على البريد", "متابعة الغياب والتأخر", "متابعة شؤون المعلمين", "متابعة وتفقد الصيانة", "عدد المعلمين المتأخرين", "عدد المعلمين الغائبين"];
+const RETIRED_SCHOOL_TASK = "تأخر وغياب المعلمين";
 const STUDENT_TASKS = [
   ["متابعة حضور الطلاب والطابور الصباحي", "حصر الغياب والتأخر واستقبال الزوار ومتابعة انتظام الحصص", "استلام الأعذار واستكمال الإجراءات وتسجيل الغياب في نظام نور", "متابعة برامج التوجيه والنشاط وأعمال الموجه الصحي", "الإشراف على الصلاة والمناوبة وانصراف الطلاب", "زيارة الموجه الطلابي ومتابعة الأسبوع"],
   ["متابعة الحضور والانضباط الصباحي", "مراجعة الغياب والتأخر والتواصل مع أولياء الأمور", "متابعة الحالات الطبية والبرامج الإرشادية", "مراجعة ملفات الطلاب والسجلات وتحديث البيانات", "متابعة خروج الطلاب وانصراف المعلمين", "زيارة رائد النشاط ومراجعة التنفيذ"],
@@ -44,8 +45,9 @@ export function AcademicWeeklyPlan({ plan, onBack, onSaved, variant = "academic"
   onBack: () => void;
   onSaved: (data: WeeklyData) => void;
 }) {
-  const numericTask = (t: Task) => (variant === "school" ? ["source-9", "source-10", "source-11"] : ["source-10", "source-11"]).includes(t.id);
-  const splitCountTask = (t: Task) => variant === "school" && t.id === "source-9";
+  const numericTask = (t: Task) => variant === "school"
+    ? ["source-9", "source-10"].includes(t.id) || t.text.trim().startsWith("عدد ")
+    : ["source-10", "source-11"].includes(t.id);
   const blankWeekV = () => blankWeek(variant);
   const initial = plan.weekly_data as WeeklyData | undefined;
   const [saved, setSaved] = useState<WeeklyData>({ version: 1, weeks: initial?.weeks ?? {} });
@@ -55,7 +57,12 @@ export function AcademicWeeklyPlan({ plan, onBack, onSaved, variant = "academic"
   });
   const [year, setYear] = useState("1448");
   const key = `${year}:${start}`;
-  const [draft, setDraft] = useState<Week>(() => saved.weeks[key] ?? blankWeekV());
+  const weekFor = (k: string): Week => {
+    const w = saved.weeks[k];
+    if (!w) return blankWeekV();
+    return variant === "school" ? { ...w, tasks: w.tasks.filter((t) => t.text.trim() !== RETIRED_SCHOOL_TASK) } : w;
+  };
+  const [draft, setDraft] = useState<Week>(() => weekFor(key));
   const [saving, setSaving] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
@@ -70,11 +77,11 @@ export function AcademicWeeklyPlan({ plan, onBack, onSaved, variant = "academic"
   const weeks = buildWeeks(calendar);
   const week = weeks.find((w) => w.start === start);
   const label = week?.number ? `الأسبوع ${weekOrdinal(week.number)}` : "الأسبوع المحدد";
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved.weeks[key] ?? blankWeekV());
+  const dirty = JSON.stringify(draft) !== JSON.stringify(weekFor(key));
   const switchWeek = (nextYear: string, nextStart: string) => {
     if (dirty && !confirm("توجد تعديلات غير محفوظة. الانتقال دون حفظ؟")) return;
     setYear(nextYear); setStart(nextStart);
-    setDraft(saved.weeks[`${nextYear}:${nextStart}`] ?? blankWeekV());
+    setDraft(weekFor(`${nextYear}:${nextStart}`));
   };
   const save = async () => {
     setSaving(true);
@@ -102,12 +109,11 @@ export function AcademicWeeklyPlan({ plan, onBack, onSaved, variant = "academic"
   const statusButtons = (value: Mark, change: (mark: Mark) => void, name: string) => <div className="flex justify-center gap-1">
     {(["done", "not"] as const).map((s) => <Button key={s} size="sm" variant="outline" aria-label={`${s === "done" ? "نفذ" : "لم ينفذ"} — ${name}`} aria-pressed={value === s} onClick={() => change(s)} className={`h-8 px-2 text-xs ${value === s ? s === "done" ? "border-success bg-success/15 text-success" : "border-destructive bg-destructive/15 text-destructive" : "text-muted-foreground"}`}>{s === "done" ? "نفذ" : "لم ينفذ"}</Button>)}
   </div>;
-  const countInput = (t: Task, day: string, n: number, field: "counts" | "countsWithoutExcuse", reason?: string) => <label className="block min-w-0">
-    {reason && <span className="mb-1 block text-center text-xs text-muted-foreground">{reason}</span>}
-    <input type="number" min={0} step={1} inputMode="numeric" aria-label={`${t.text} — ${day}${reason ? ` — ${reason}` : ""}`} value={t[field]?.[n] ?? ""} className={`${inputClass} text-center`} onChange={(e) => {
+  const countInput = (t: Task, day: string, n: number) => <label className="block min-w-0">
+    <input type="number" min={0} step={1} inputMode="numeric" aria-label={`${t.text} — ${day}`} value={t.counts?.[n] ?? ""} className={`${inputClass} text-center`} onChange={(e) => {
       const value = e.target.value;
       if (value !== "" && (!Number.isInteger(Number(value)) || Number(value) < 0)) return;
-      setDraft((d) => ({ ...d, tasks: d.tasks.map((x) => x.id === t.id ? { ...x, [field]: DAYS.map((_, k) => k === n ? value : x[field]?.[k] ?? "") } : x) }));
+      setDraft((d) => ({ ...d, tasks: d.tasks.map((x) => x.id === t.id ? { ...x, counts: DAYS.map((_, k) => k === n ? value : x.counts?.[k] ?? "") } : x) }));
     }} />
   </label>;
   return <>
