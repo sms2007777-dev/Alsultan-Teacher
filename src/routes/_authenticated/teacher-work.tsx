@@ -476,7 +476,7 @@ function TeacherWorkPage() {
               <span className="text-xs text-muted-foreground">أو اضغط عند اسم المعلم للتأشير الفردي</span>
               <button onClick={() => printPage()} className="inline-flex items-center gap-2 rounded-lg border border-gold/60 bg-gold/10 px-4 py-2.5 text-sm font-medium text-gold transition hover:-translate-y-0.5"><Printer className="h-4 w-4" /> طباعة السجل</button>
               <span className="ms-auto flex flex-wrap gap-2 text-xs">
-                {del.items.map((i) => <span key={i.key} className={`rounded-full border px-3 py-1 ${DONE.done!.cls}`}>{del.items.length > 1 ? `${i.label}: ` : ""}تم التسليم {ar(stat(i.key, "done"))} · لم يتم {ar(teachers.length - stat(i.key, "done"))}</span>)}
+                {del.items.map((i) => <span key={i.key} className={`rounded-full border px-3 py-1 ${DONE["done"]!.cls}`}>{del.items.length > 1 ? `${i.label}: ` : ""}تم التسليم {ar(stat(i.key, "done"))} · لم يتم {ar(teachers.length - stat(i.key, "done"))}</span>)}
               </span>
             </>
           )}
