@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertAdmin, callModel, extractJson } from "./madrasati-ai.functions";
-import { LIKERT, LIKERT_SCORE, axisStats, interpret, type QIndividual, type QOverall, type QQuestion } from "./quality-surveys";
+import { fetchAllRows, LIKERT, LIKERT_SCORE, axisStats, interpret, type QIndividual, type QOverall, type QQuestion } from "./quality-surveys";
 
 const SYS = "أنت خبير في الجودة والتقويم المدرسي وبناء الاستبانات وتحليلها في المدارس السعودية. أجب بالعربية الفصحى وبصيغة JSON فقط.";
 
@@ -24,7 +24,7 @@ export const generateQualityQuestions = createServerFn({ method: "POST" })
 function stats(questions: QQuestion[], rows: { answers: unknown }[]) {
   return questions.map((q, i) => {
     const vals = rows.map((r) => (r.answers as Record<string, unknown>)?.[q.id]).filter((v) => v !== undefined && v !== "");
-    if (q.type === "text") return { n: i + 1, text: q.text, type: "text", answers: vals.map(String).slice(0, 80) };
+    if (q.type === "text") return { n: i + 1, text: q.text, type: "text", total: vals.length, answers: vals.map(String).sort(() => Math.random() - 0.5).slice(0, 150) };
     const counts: Record<string, number> = {};
     vals.flat().forEach((v) => { counts[String(v)] = (counts[String(v)] ?? 0) + 1; });
     const scored = vals.map((v) => LIKERT_SCORE[String(v)]).filter((x): x is number => !!x);
@@ -57,13 +57,13 @@ export const analyzeQualitySurvey = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<QOverall> => {
     await assertAdmin(context.supabase, context.userId);
     const { data: s } = await context.supabase.from("quality_surveys").select("id, title, audience, questions").eq("id", data.surveyId).single();
-    const { data: rs } = await context.supabase.from("quality_responses").select("answers").eq("survey_id", data.surveyId).limit(1000);
+    const rs = await fetchAllRows<{ answers: unknown }>((a, b) => context.supabase.from("quality_responses").select("answers").eq("survey_id", data.surveyId).order("id").range(a, b));
     if (!s || !rs?.length) throw new Error("لا توجد استجابات لتحليلها");
     const st = stats((s.questions as QQuestion[]) ?? [], rs);
     let cmp = "";
     if (data.compareId) {
       const { data: c } = await context.supabase.from("quality_surveys").select("title, questions").eq("id", data.compareId).single();
-      const { data: crs } = await context.supabase.from("quality_responses").select("answers").eq("survey_id", data.compareId).limit(1000);
+      const crs = await fetchAllRows<{ answers: unknown }>((a, b) => context.supabase.from("quality_responses").select("answers").eq("survey_id", data.compareId!).order("id").range(a, b));
       if (c && crs?.length) cmp = `\n\nإحصاءات الاستبيان القبلي للمقارنة «${c.title}» (${crs.length} مستجيب):\n${JSON.stringify(stats((c.questions as QQuestion[]) ?? [], crs))}`;
     }
     const scored = st.filter((x) => "mean" in x && x.mean != null) as { mean: number; agree_pct: number }[];

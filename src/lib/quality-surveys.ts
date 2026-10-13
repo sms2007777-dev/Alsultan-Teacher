@@ -67,3 +67,15 @@ export function axisStats(questions: QQuestion[], rows: { answers: unknown }[]) 
     return { axis, mean, pct: mean == null ? null : Math.round((mean / 5) * 100), agree: xs.length ? Math.round((xs.filter((x) => x >= 4).length / xs.length) * 100) : null };
   });
 }
+
+/** يجلب كل الصفوف على دفعات (الخادم يعيد ١٠٠٠ صف كحد أقصى لكل طلب). */
+export async function fetchAllRows<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>, max = 100000): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; from < max; from += 1000) {
+    const { data, error } = await page(from, from + 999);
+    if (error) throw error;
+    out.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  return out;
+}
