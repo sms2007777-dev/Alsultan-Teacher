@@ -11,6 +11,7 @@ const RANKS = { practitioner: "ممارس", advanced: "متقدم", expert: "خ�
 type Rank = keyof typeof RANKS;
 type Person = { id: string; name: string; role: string; staff: boolean };
 type Lic = { id: string; person_id: string; is_staff: boolean; rank: Rank; license_no: string; notes: string };
+const NOTE_OPTS = ["تجاوز العمر", "لم يجتز"];
 const coll = new Intl.Collator("ar-SA");
 const roleOf = (p: string) => (p.includes("وكيل") ? "وكيل" : p.includes("موجه") && !p.includes("صحي") ? "موجه طلابي" : p.includes("رائد") ? "رائد نشاط" : "");
 const inp = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none";
@@ -49,6 +50,14 @@ export function ProfessionalLicenses() {
     const res = cur
       ? await supabase.from("professional_licenses").update({ rank }).eq("id", cur.id)
       : await supabase.from("professional_licenses").insert({ person_id: p.id, is_staff: p.staff, rank });
+    if (res.error) { toast.error("تعذّر الحفظ"); return; }
+    void load();
+  }
+  async function setNote(p: Person, notes: string) {
+    const cur = byPerson.get(p.id);
+    const res = cur
+      ? await supabase.from("professional_licenses").update({ notes }).eq("id", cur.id)
+      : await supabase.from("professional_licenses").insert({ person_id: p.id, is_staff: p.staff, rank: "practitioner", notes });
     if (res.error) { toast.error("تعذّر الحفظ"); return; }
     void load();
   }
@@ -128,7 +137,14 @@ export function ProfessionalLicenses() {
                   <button key={k} onClick={() => setRank(p, k)} className={`rounded-md border px-2.5 py-1 text-xs transition ${l?.rank === k ? "border-primary bg-primary font-bold text-primary-foreground" : "border-border hover:border-primary"}`}>{RANKS[k]}</button>
                 ))}</div></td>
                 <td className="p-2">{l?.license_no || "—"}</td>
-                <td className="p-2">{l?.notes || "—"}</td>
+                <td className="p-2">
+                  <select className={inp + " h-9 w-full min-w-32 py-0"} value={!l?.notes ? "" : NOTE_OPTS.includes(l.notes) ? l.notes : "manual"}
+                    onChange={(e) => { const v = e.target.value; if (v === "manual") setEdit({ person: p, rank: l?.rank ?? "practitioner", license_no: l?.license_no ?? "", notes: l?.notes && !NOTE_OPTS.includes(l.notes) ? l.notes : "" }); else void setNote(p, v); }}>
+                    <option value="">—</option>
+                    {NOTE_OPTS.map((o) => <option key={o} value={o}>{o}</option>)}
+                    <option value="manual">{l?.notes && !NOTE_OPTS.includes(l.notes) ? `يدوي: ${l.notes}` : "يدوي..."}</option>
+                  </select>
+                </td>
                 <td className="p-2"><div className="flex gap-1">
                   <Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => setEdit({ person: p, rank: l?.rank ?? "practitioner", license_no: l?.license_no ?? "", notes: l?.notes ?? "" })}><Pencil className="h-4 w-4" /></Button>
                   {l && <Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(p)}><Trash2 className="h-4 w-4 text-destructive" /></Button>}
@@ -146,7 +162,8 @@ export function ProfessionalLicenses() {
             <div className="flex items-center justify-between"><h3 className="font-bold">{edit.person.name}</h3><button onClick={() => setEdit(null)} aria-label="إغلاق"><X className="h-5 w-5" /></button></div>
             <div className="flex gap-2">{(Object.keys(RANKS) as Rank[]).map((k) => <button key={k} onClick={() => setEdit({ ...edit, rank: k })} className={`flex-1 rounded-lg border py-2 text-sm ${edit.rank === k ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{RANKS[k]}</button>)}</div>
             <input className={inp} placeholder="رقم الرخصة" value={edit.license_no} onChange={(e) => setEdit({ ...edit, license_no: e.target.value })} />
-            <textarea className={inp + " h-20 py-2"} placeholder="ملاحظات" value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} />
+            <div className="flex flex-wrap gap-2">{NOTE_OPTS.map((o) => <button key={o} onClick={() => setEdit({ ...edit, notes: o })} className={`rounded-lg border px-3 py-1.5 text-sm ${edit.notes === o ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{o}</button>)}</div>
+            <textarea className={inp + " h-20 py-2"} placeholder="ملاحظات (يدوي)" value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} />
             <Button className="w-full" onClick={saveEdit}><Save className="ml-1 h-4 w-4" />حفظ</Button>
           </div>
         </div>
