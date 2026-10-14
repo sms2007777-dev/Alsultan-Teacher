@@ -1523,6 +1523,89 @@ export type Database = {
         }
         Relationships: []
       }
+      performance_report_files: {
+        Row: {
+          created_at: string
+          id: string
+          mime: string
+          name: string
+          path: string
+          report_id: string
+          section_id: string
+          size: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          mime: string
+          name: string
+          path: string
+          report_id: string
+          section_id: string
+          size?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          mime?: string
+          name?: string
+          path?: string
+          report_id?: string
+          section_id?: string
+          size?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "performance_report_files_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "performance_reports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      performance_reports: {
+        Row: {
+          academic_year: string
+          cover: string
+          created_at: string
+          id: string
+          outline: Json
+          revision: number
+          school_name: string
+          teacher_name: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          academic_year?: string
+          cover?: string
+          created_at?: string
+          id?: string
+          outline?: Json
+          revision?: number
+          school_name?: string
+          teacher_name?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          academic_year?: string
+          cover?: string
+          created_at?: string
+          id?: string
+          outline?: Json
+          revision?: number
+          school_name?: string
+          teacher_name?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       period_followups: {
         Row: {
           action: string

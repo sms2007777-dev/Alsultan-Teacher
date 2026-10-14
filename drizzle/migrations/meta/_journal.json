@@ -638,6 +638,13 @@
       "when": 1791949403496,
       "tag": "0090_licenses_allow_no_rank",
       "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1792003912703,
+      "tag": "0091_performance_reports",
+      "breakpoints": true
     }
   ]
 }
