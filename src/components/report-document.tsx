@@ -75,7 +75,6 @@ export function ReportDocument({ report, files, selected, onClose }: { report: R
       captures.push(src);
       if (index) pdf.addPage(); pdf.addImage(src, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
     }
-    pdf.autoPrint();
     return { blob: pdf.output('blob'), captures };
   };
   useEffect(() => {
@@ -85,7 +84,15 @@ export function ReportDocument({ report, files, selected, onClose }: { report: R
     return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [pages, busy, error]);
   const download = () => { if (!url) return; const a = document.createElement('a'); a.href = url; a.download = `${report.title}.pdf`; a.click(); };
-  const print = () => { if (!url) return; const tab = window.open(url, '_blank'); if (!tab) { toast.error('اسمح بفتح نافذة التقرير للطباعة'); return; } tab.addEventListener('load', () => { try { tab.print(); } catch { /* PDF viewer has native print */ } }, { once: true }); };
+  const print = () => {
+    if (!previewImages.length) return;
+    const tab = window.open('', '_blank');
+    if (!tab) { toast.error('اسمح بفتح نافذة التقرير للطباعة'); return; }
+    tab.document.open();
+    tab.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title></title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}img{display:block;width:210mm;height:297mm;object-fit:contain;break-after:page}img:last-child{break-after:auto}@media screen{img{max-width:100%;height:auto;margin:auto}}</style></head><body>${previewImages.map(src => `<img src="${src}" alt="">`).join('')}</body></html>`);
+    tab.document.close();
+    void Promise.all(Array.from(tab.document.images).map(image => image.decode())).then(() => { tab.focus(); tab.print(); }).catch(() => toast.error('تعذّر تجهيز صور التقرير للطباعة'));
+  };
   const footer = (no: number) => <footer><span>{report.teacher_name}</span><span>{reportNumber(no)}</span></footer>;
   const header = (title: string) => <header><img src={moeLogo} alt="وزارة التعليم" /><strong>{title}</strong></header>;
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }}><DialogContent className="report-preview-dialog" dir="rtl"><DialogHeader><DialogTitle>{report.title}</DialogTitle></DialogHeader><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={!url} onClick={download}><FileDown />تصدير PDF</Button><Button disabled={!url} onClick={print}><Printer />طباعة</Button></div>{error ? <p role="alert" className="text-destructive">{error}</p> : url ? <div className="min-h-0 flex-1 overflow-y-auto bg-muted p-2 sm:p-5" aria-label="معاينة التقرير">{previewImages.map((src, index) => <img key={index} src={src} alt={`صفحة التقرير ${reportNumber(index + 1)}`} className="mx-auto mb-4 block h-auto w-full max-w-[794px] border border-border" />)}</div> : <div className="flex flex-1 items-center justify-center gap-3"><Loader2 className="animate-spin" />جارٍ تجهيز جميع صفحات التقرير…</div>}
