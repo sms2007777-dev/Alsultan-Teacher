@@ -30,7 +30,8 @@ export async function reportPdfPages(blob: Blob, scale = 1.5) {
   }
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')).default;
-  const doc = await pdfjs.getDocument({ data: await blob.arrayBuffer() }).promise;
+  const loading = pdfjs.getDocument({ data: await blob.arrayBuffer() });
+  const doc = await loading.promise;
   const pages: string[] = [];
   try {
     for (let n = 1; n <= doc.numPages; n++) {
@@ -41,5 +42,5 @@ export async function reportPdfPages(blob: Blob, scale = 1.5) {
       pages.push(canvas.toDataURL('image/jpeg', 0.88)); page.cleanup();
     }
     return pages;
-  } finally { await doc.destroy(); }
+  } finally { await loading.destroy(); }
 }
