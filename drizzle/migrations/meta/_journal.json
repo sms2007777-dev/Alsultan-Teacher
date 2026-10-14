@@ -631,6 +631,13 @@
       "when": 1791900406285,
       "tag": "0089_add_operational_plan_category",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1791949403496,
+      "tag": "0090_licenses_allow_no_rank",
+      "breakpoints": true
     }
   ]
 }
