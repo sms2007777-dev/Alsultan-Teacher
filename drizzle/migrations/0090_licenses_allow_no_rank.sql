@@ -1,0 +1,2 @@
+ALTER TABLE public.professional_licenses DROP CONSTRAINT IF EXISTS professional_licenses_rank_check;
+ALTER TABLE public.professional_licenses ADD CONSTRAINT professional_licenses_rank_check CHECK (rank IN ('none','practitioner','advanced','expert'));
