@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertAdmin, callModel, extractJson } from "./madrasati-ai.functions";
-import { fetchAllRows, LIKERT, LIKERT_SCORE, axisStats, interpret, type QIndividual, type QOverall, type QQuestion } from "./quality-surveys";
+import { fetchAllRows, LIKERT, LIKERT_SCORE, axisStats, interpret, type QIndividual, type QOverall, type QPlanItem, type QQuestion } from "./quality-surveys";
 
 const SYS = "أنت خبير في الجودة والتقويم المدرسي وبناء الاستبانات وتحليلها في المدارس السعودية. أجب بالعربية الفصحى وبصيغة JSON فقط.";
 
