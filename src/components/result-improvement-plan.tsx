@@ -165,7 +165,7 @@ export function ResultImprovementPlan({ plan, onBack, onSaved }: { plan: PlanRow
       </table></div>
       <button onClick={() => set({ criteria: [...d.criteria, { id: uid(), domain: "", criterion: "", score: null, max: 100, level: "" }] })} className="inline-flex items-center gap-1 rounded-lg border border-dashed border-primary px-3 py-1.5 text-xs text-primary"><Plus className="h-3.5 w-3.5" />إضافة معيار</button>
       <label className="block text-xs">سياق المدرسة (اختياري — يجعل الخطة أدق)<textarea value={d.context} onChange={(e) => set({ context: e.target.value })} rows={2} placeholder="مثال: عدد الطلاب، المراحل، الموارد المتاحة، مبادرات سابقة…" className={inp} /></label>
-      <button onClick={() => void onGenerate()} disabled={!!busy} className="inline-flex items-center gap-2 rounded-lg bg-gold px-4 py-2 text-sm font-bold text-gold-foreground disabled:opacity-50">{busy === "gen" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{d.gaps.length ? "إعادة توليد الخطة" : "بناء خطة التحسين بالذكاء الاصطناعي"}</button>
+      <button onClick={() => void onGenerate()} disabled={!!busy} className="inline-flex items-center gap-2 rounded-lg bg-gold px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy === "gen" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{d.gaps.length ? "إعادة توليد الخطة" : "بناء خطة التحسين بالذكاء الاصطناعي"}</button>
     </section>}
 
     {d.gaps.length > 0 && <section className="space-y-3">
