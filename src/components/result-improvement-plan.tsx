@@ -38,7 +38,7 @@ async function readPdf(file: File, planId: string, run: ReturnType<typeof useSer
     const r = await run({ data: { planId, images: pages.slice(i, i + 4) } });
     if (r.error) throw new Error(r.error);
     title ||= r.title;
-    out.push(...r.items.map((x) => ({ ...x, id: uid() })));
+    out.push(...r.items.map((x: Omit<Crit, "id">) => ({ ...x, id: uid() })));
   }
   return { title, items: out };
 }
