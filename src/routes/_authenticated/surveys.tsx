@@ -303,7 +303,6 @@ function Results({ s, all, resps, reload }: { s: Survey; all: Survey[]; resps: R
         )}
       </div>
 
-      <PlanEditor s={s} reload={reload} />
 
       <div className="space-y-2 print:hidden">
         <h3 className="font-bold">الاستجابات الفردية</h3>
