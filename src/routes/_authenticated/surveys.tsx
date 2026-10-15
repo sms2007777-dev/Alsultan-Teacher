@@ -1,14 +1,14 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, BarChart3, Copy, Loader2, Lock, Plus, Printer, Save, Sparkles, Trash2, Unlock, User, Wand2, X } from "lucide-react";
+import { ArrowRight, BarChart3, Copy, Lightbulb, Loader2, Lock, Plus, Printer, Save, Sparkles, Trash2, Unlock, User, Wand2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { ar } from "@/lib/schedule-utils";
-import { fetchAllRows, LIKERT, LIKERT_SCORE, QUALITY_TEMPLATES, STANDARD_AXES, axisStats, impactLabel, interpret, type QIndividual, type QOverall, type QQuestion } from "@/lib/quality-surveys";
-import { analyzeQualityResponse, analyzeQualitySurvey, generateQualityQuestions } from "@/lib/quality-surveys.functions";
+import { fetchAllRows, IDEA_LIBRARY, LIKERT, LIKERT_SCORE, QUALITY_TEMPLATES, STANDARD_AXES, axisStats, impactLabel, interpret, type QIndividual, type QOverall, type QPlanItem, type QQuestion } from "@/lib/quality-surveys";
+import { analyzeQualityResponse, analyzeQualitySurvey, generateImprovementIdeas, generateQualityQuestions } from "@/lib/quality-surveys.functions";
 
 export const Route = createFileRoute("/_authenticated/surveys")({
   beforeLoad: ({ context }) => { if (!context.isAdmin) throw redirect({ to: "/dashboard" }); },
@@ -302,6 +302,8 @@ function Results({ s, all, resps, reload }: { s: Survey; all: Survey[]; resps: R
           </div>
         )}
       </div>
+
+      <PlanEditor s={s} reload={reload} />
 
       <div className="space-y-2 print:hidden">
         <h3 className="font-bold">الاستجابات الفردية</h3>
