@@ -7,6 +7,7 @@ import { IconPlans } from "@/components/sultan-icons";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { AcademicWeeklyPlan, type WeeklyData } from "@/components/academic-weekly-plan";
+import { ResultImprovementPlan, blankResultData } from "@/components/result-improvement-plan";
 
 export const Route = createFileRoute("/_authenticated/plans")({
   beforeLoad: async ({ context }) => {
@@ -31,7 +32,7 @@ export const Route = createFileRoute("/_authenticated/plans")({
 
 type Status = "done" | "progress" | "not";
 type Item = { id: string; text: string; status: Status | null };
-type Plan = { id: string; category: string; title: string; file_path: string | null; file_name: string; items: Item[]; created_at: string; weekly_data?: unknown };
+type Plan = { id: string; category: string; title: string; file_path: string | null; file_name: string; items: Item[]; created_at: string; weekly_data?: unknown; result_data?: unknown };
 
 const CATS: { code: string; name: string; multi?: boolean; hint?: string }[] = [
   { code: "principal", name: "خطة مدير المدرسة" },
@@ -69,8 +70,8 @@ function PlansPage() {
   };
   useEffect(() => { void load(); }, []);
 
-  const create = async (category: string, title: string) => {
-    const { data, error } = await supabase.from("school_plans").insert({ category, title }).select("*").single();
+  const create = async (category: string, title: string, fromResult = false) => {
+    const { data, error } = await supabase.from("school_plans").insert({ category, title, ...(fromResult ? { result_data: blankResultData() as never } : {}) }).select("*").single();
     if (error || !data) { toast.error("تعذّر إنشاء الخطة"); return null; }
     const p = { ...data, items: [] as Item[] };
     setPlans((l) => [...l, p]);
@@ -92,6 +93,9 @@ function PlansPage() {
   if (current?.category === "academic" || current?.category === "school" || current?.category === "students") return <AcademicWeeklyPlan key={current.id} plan={current} variant={current.category === "school" ? "school" : current.category === "students" ? "students" : "academic"}
     onBack={() => { setOpenId(null); setCat(null); }}
     onSaved={(data: WeeklyData) => setPlans((list) => list.map((p) => p.id === current.id ? { ...p, weekly_data: data } : p))} />;
+
+  if (current?.result_data) return <ResultImprovementPlan key={current.id} plan={current} onBack={() => setOpenId(null)}
+    onSaved={(data, items) => setPlans((l) => l.map((p) => p.id === current.id ? { ...p, result_data: data, items: items as Item[] } : p))} />;
 
   if (current) return <PlanEditor key={current.id} plan={current} multi={!!catInfo?.multi}
     onBack={() => { setOpenId(null); if (!catInfo?.multi) setCat(null); }}
@@ -133,13 +137,13 @@ function PlansPage() {
           </div>
         ) : catInfo ? (
           <MultiList cat={catInfo} plans={plans.filter((p) => p.category === cat)} onOpen={setOpenId}
-            onCreate={async (t) => { const p = await create(cat, t); if (p) setOpenId(p.id); }} />
+            onCreate={async (t, r) => { const p = await create(cat, t, r); if (p) setOpenId(p.id); }} />
         ) : null}
     </div>
   );
 }
 
-function MultiList({ cat, plans, onOpen, onCreate }: { cat: (typeof CATS)[number]; plans: Plan[]; onOpen: (id: string) => void; onCreate: (t: string) => void }) {
+function MultiList({ cat, plans, onOpen, onCreate }: { cat: (typeof CATS)[number]; plans: Plan[]; onOpen: (id: string) => void; onCreate: (t: string, fromResult?: boolean) => void }) {
   const [title, setTitle] = useState("");
   const presets = cat.code === "improvement" ? ["خطة التحسين", "خطة تحسين نواتج التعلم (نافس)"] : cat.code === "operational" ? ["الخطة التشغيلية للعام الدراسي 1448هـ"] : [];
   return (
@@ -149,6 +153,10 @@ function MultiList({ cat, plans, onOpen, onCreate }: { cat: (typeof CATS)[number
         {presets.length > 0 && <div className="mb-2 flex flex-wrap gap-2">{presets.map((p) => (
           <button key={p} onClick={() => onCreate(p)} className="inline-flex items-center gap-1 rounded-lg border border-primary/40 px-3 py-1.5 text-sm text-primary hover:bg-primary/10"><Plus className="h-4 w-4" />{p}</button>
         ))}</div>}
+        {cat.code === "improvement" && <button onClick={() => onCreate("خطة تحسين من نتيجة", true)} className="mb-3 flex w-full items-center gap-3 rounded-xl border border-gold/60 bg-gold/10 p-3 text-right hover:bg-gold/15">
+          <FileUp className="h-6 w-6 shrink-0 text-gold" />
+          <span><b className="block text-sm">خطة تحسين من نتيجة (PDF)</b><span className="text-xs text-muted-foreground">ارفع نتيجة التقويم المدرسي أو أي نتيجة، فتُشخَّص وتُبنى لها خطة تحسين مبدعة مع قياس الأثر</span></span>
+        </button>}
         <div className="flex gap-2">
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="عنوان الخطة" className="h-10 flex-1 rounded-lg border border-input bg-background px-3 text-sm" />
           <button disabled={!title.trim()} onClick={() => { onCreate(title.trim()); setTitle(""); }} className="inline-flex items-center gap-1 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50"><Plus className="h-4 w-4" />إضافة</button>
