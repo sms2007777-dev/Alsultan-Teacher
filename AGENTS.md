@@ -10,7 +10,7 @@
 <!-- LOVABLE:END -->
 
 - Use Cloud email auth and an admin-protected dashboard; separate profiles and roles for security.
-- Use the official uploaded Sultan logo through the shared CDN asset in both login and dashboard branding; this keeps the visual identity consistent.
+- Use the official shared CDN Sultan logo in login and dashboard for consistent branding.
 - Keep printable documents scoped to dedicated print wrappers: schedules use A4 landscape, while reports and official letters use A4 portrait, preventing app chrome and wide layouts from leaking into print.
 - Admin staff lateness/assembly live in `staff_lateness`/`staff_assembly` (column `teacher_id` = staff id) — teacher tables FK to teachers, so separate tables avoid breaking schema changes.
 - Store each job description's organizational link, objective, qualifications, tasks, and assigned names together so editing and printing always use one saved source.
@@ -41,4 +41,4 @@
 - Curriculum tracking uses curriculum_* tables; only admins write executions (trigger keeps history), teachers read own approved plans via my_curriculum_*_ids(), so status is never self-reported.
 - Conduct uses `conduct_followups`: teacher_id or manual_* and items JSON, avoiding duplication.
 - Fit conduct A4 prints after fonts/images load to keep all text on one sheet.
-- Today counts dated teacher/staff absences, not assembly, to avoid false school absence.
+- Today uses dated absences, not assembly. Assembly derives absence from attendance without copying rows, preventing stale marks.

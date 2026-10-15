@@ -6,6 +6,7 @@ import { ArrowRight, Flag, Search, UserX, ZapOff, Check, RotateCcw, Save, Printe
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 
 export const Route = createFileRoute("/_authenticated/discipline_/assembly")({
   beforeLoad: ({ context }) => {
@@ -42,7 +43,9 @@ function AssemblyPage() {
   const [date, setDate] = useState(today());
   const [absent, setAbsent] = useState<Set<string>>(new Set());
   const [inactive, setInactive] = useState<Set<string>>(new Set());
-  const [year, setYear] = useState<Rec[]>([]);
+  const [assemblyYear, setAssemblyYear] = useState<Rec[]>([]);
+  const [schoolAbsences, setSchoolAbsences] = useState<{ teacher_id: string; absence_date: string }[]>([]);
+  const [printNote, setPrintNote] = useState("");
   const [q, setQ] = useState("");
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -62,17 +65,41 @@ function AssemblyPage() {
   }, []);
 
   async function loadYear() {
-    const f = (q: any) => q.select("teacher_id,assembly_date,absent,inactive").gte("assembly_date", `${y}-01-01`).lte("assembly_date", `${y}-12-31`);
-    const [a, b] = await Promise.all([f(supabase.from("morning_assembly")), isAdmin ? f(supabase.from("staff_assembly")) : Promise.resolve({ data: [] })]);
-    setYear([...(a.data ?? []), ...(b.data ?? [])] as Rec[]);
+    const read = async (table: "morning_assembly" | "staff_assembly" | "teacher_absences" | "staff_absences", school: boolean) => {
+      const rows: unknown[] = [];
+      for (let offset = 0; ; offset += 1000) {
+        const column = school ? "absence_date" : "assembly_date";
+        const result = await supabase.from(table).select(school ? "teacher_id,absence_date" : "teacher_id,assembly_date,absent,inactive")
+          .gte(column, `${y}-01-01`).lte(column, `${y}-12-31`).order("id").range(offset, offset + 999);
+        if (result.error) throw result.error;
+        const batch = result.data ?? [];
+        rows.push(...batch);
+        if (batch.length < 1000) return rows;
+      }
+    };
+    try {
+      const [a, b, ta, sa] = await Promise.all([
+        read("morning_assembly", false), isAdmin ? read("staff_assembly", false) : [],
+        read("teacher_absences", true), isAdmin ? read("staff_absences", true) : [],
+      ]);
+      setAssemblyYear([...a, ...b] as Rec[]);
+      setSchoolAbsences([...ta, ...sa] as { teacher_id: string; absence_date: string }[]);
+    } catch { setMsg("تعذّر تحميل سجل الطابور والغياب؛ أعد فتح الصفحة."); }
   }
   useEffect(() => { loadYear(); }, [y]);
+  const year = useMemo(() => {
+    const records = new Map(assemblyYear.map((r) => [`${r.teacher_id}:${r.assembly_date}`, r]));
+    schoolAbsences.forEach((r) => records.set(`${r.teacher_id}:${r.absence_date}`, { teacher_id: r.teacher_id, assembly_date: r.absence_date, absent: true, inactive: false }));
+    return [...records.values()];
+  }, [assemblyYear, schoolAbsences]);
+  const schoolAbsentToday = useMemo(() => new Set(schoolAbsences.filter((r) => r.absence_date === date).map((r) => r.teacher_id)), [schoolAbsences, date]);
+  const effectiveAbsent = useMemo(() => new Set([...absent, ...schoolAbsentToday]), [absent, schoolAbsentToday]);
   useEffect(() => {
-    const day = year.filter((r) => r.assembly_date === date);
+    const day = assemblyYear.filter((r) => r.assembly_date === date);
     setAbsent(new Set(day.filter((r) => r.absent).map((r) => r.teacher_id)));
     setInactive(new Set(day.filter((r) => r.inactive).map((r) => r.teacher_id)));
     setDirty(false);
-  }, [date, year]);
+  }, [date, assemblyYear]);
 
   const toggle = (set: Set<string>, setter: (s: Set<string>) => void, id: string, other?: [Set<string>, (s: Set<string>) => void]) => {
     const n = new Set(set); n.has(id) ? n.delete(id) : n.add(id); setter(n);
@@ -94,7 +121,7 @@ function AssemblyPage() {
   }
 
   const shown = teachers.filter((t) => t.full_name.includes(q.trim()));
-  const total = teachers.length, nAbs = absent.size, nIn = inactive.size, nPres = total - nAbs, nAct = nPres - nIn;
+  const total = teachers.length, nAbs = teachers.filter((t) => effectiveAbsent.has(t.id)).length, nIn = teachers.filter((t) => inactive.has(t.id) && !effectiveAbsent.has(t.id)).length, nPres = total - nAbs, nAct = nPres - nIn;
   const rate = total ? Math.round((nPres / total) * 100) : 0;
   const isWeekend = [5, 6].includes(new Date(date + "T12:00:00").getDay());
 
@@ -109,6 +136,14 @@ function AssemblyPage() {
     const start = weekStart(date);
     return Array.from({ length: 5 }, (_, i) => addDays(start, i));
   }, [date]);
+  const noteKey = `sultan-assembly-print-note:${user.id}:${weekDates[0]}`;
+  useEffect(() => {
+    try { setPrintNote(localStorage.getItem(noteKey) ?? ""); } catch { setPrintNote(""); }
+  }, [noteKey]);
+  const updatePrintNote = (value: string) => {
+    setPrintNote(value);
+    try { localStorage.setItem(noteKey, value); } catch { /* printing remains available */ }
+  };
   const weekStatus = (teacherId: string, day: string) => {
     const rec = year.find((r) => r.teacher_id === teacherId && r.assembly_date === day);
     return rec?.absent ? "غائب" : rec?.inactive ? "غير فعّال" : "حاضر";
@@ -123,10 +158,11 @@ function AssemblyPage() {
       <section className="assembly-week-print hidden bg-white text-black">
         <PrintHeader title="تقرير حضور الطابور الصباحي الأسبوعي" sub={`${shortDate(weekDates[0] ?? date)} – ${shortDate(weekDates[4] ?? date)}`} />
         <table>
-          <thead><tr><th style={{ width: 34 }}>م</th><th style={{ width: 190, textAlign: "right" }}>الاسم</th>{weekDates.map((d) => <th key={d}>{dayLabel(d)}<span style={{ display: "block", fontSize: "8pt", fontWeight: 400 }}>{shortDate(d)}</span></th>)}<th>حضور</th><th>غياب</th><th>غير فعّال</th></tr></thead>
-          <tbody>{teachers.map((t, i) => <tr key={t.id}><td>{ar(i + 1)}</td><td style={{ textAlign: "right", fontWeight: 700 }}>{t.full_name}</td>{weekDates.map((d) => { const s = weekStatus(t.id, d); return <td key={d}>{s}</td>; })}<td>{ar(weeklySummary(t.id, "حاضر"))}</td><td>{ar(weeklySummary(t.id, "غائب"))}</td><td>{ar(weeklySummary(t.id, "غير فعّال"))}</td></tr>)}</tbody>
+          <thead><tr><th style={{ width: 34 }}>م</th><th style={{ width: 190, textAlign: "right" }}>الاسم</th>{weekDates.map((d) => <th key={d}>{dayLabel(d)}<span style={{ display: "block", fontSize: "8pt", fontWeight: 400 }}>{shortDate(d)}</span></th>)}<th>حضور</th><th>غياب</th><th>التوقيع</th></tr></thead>
+          <tbody>{teachers.map((t, i) => <tr key={t.id}><td>{ar(i + 1)}</td><td style={{ textAlign: "right", fontWeight: 700 }}>{t.full_name}</td>{weekDates.map((d) => { const s = weekStatus(t.id, d); return <td key={d}>{s}</td>; })}<td>{ar(weeklySummary(t.id, "حاضر"))}</td><td>{ar(weeklySummary(t.id, "غائب"))}</td><td aria-label={`توقيع ${t.full_name}`}></td></tr>)}</tbody>
         </table>
-        <div className="assembly-week-sign" style={{ display: "flex", justifyContent: "space-between", marginTop: "10mm", paddingInline: "10mm", fontSize: "9pt", fontWeight: 700 }}><span>وكيل الشؤون التعليمية: ....................</span><span>مدير المدرسة: ....................</span></div>
+        {printNote.trim() && <p className="mt-3 whitespace-pre-wrap break-words text-sm" dir="rtl">{printNote}</p>}
+        <div className="assembly-week-sign" style={{ display: "flex", justifyContent: "space-between", marginTop: "10mm", paddingInline: "10mm", fontSize: "9pt", fontWeight: 700 }}><span>المتابع: ....................</span><span>مدير المدرسة: ....................</span></div>
       </section>
       <div className="assembly-screen">
       <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
@@ -170,16 +206,16 @@ function AssemblyPage() {
           <div className="overflow-hidden rounded-xl border border-border bg-card">
             {shown.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">لا يوجد معلمون أو إداريون</p>}
             {shown.map((t, i) => {
-              const a = absent.has(t.id), n = inactive.has(t.id);
+              const a = effectiveAbsent.has(t.id), n = inactive.has(t.id) && !a, schoolAbsent = schoolAbsentToday.has(t.id);
               return (
                 <div key={t.id} className={`flex flex-wrap items-center gap-3 border-t border-border p-3 first:border-t-0 transition ${a ? "bg-destructive/5" : n ? "bg-gold/10" : ""}`}>
                   <span className="w-6 text-center text-xs text-muted-foreground">{ar(i + 1)}</span>
                   <div className="min-w-[140px] flex-1">
                     <div className="text-sm font-medium">{t.full_name}{t.staff && <span className="mr-2 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-normal text-gold">{t.role || "إداري"}</span>}</div>
-                    <div className={`text-[11px] ${a ? "text-destructive" : n ? "text-gold" : "text-primary"}`}>{a ? "لم يحضر" : n ? "حاضر · غير فعّال" : "حاضر · فعّال"}</div>
+                    <div className={`text-[11px] ${a ? "text-destructive" : n ? "text-gold" : "text-primary"}`}>{schoolAbsent ? "غائب" : a ? "لم يحضر" : n ? "حاضر · غير فعّال" : "حاضر · فعّال"}</div>
                   </div>
                   {isAdmin ? <>
-                    <button onClick={() => toggle(absent, setAbsent, t.id, [inactive, setInactive])} className={btn(a, "d")}><UserX className="h-4 w-4" />لم يحضر</button>
+                    <Button disabled={schoolAbsent} title={schoolAbsent ? "غياب مسجل في سجل الدوام" : undefined} onClick={() => toggle(absent, setAbsent, t.id, [inactive, setInactive])} className={btn(a, "d")}><UserX className="h-4 w-4" />{schoolAbsent ? "غائب" : "لم يحضر"}</Button>
                     <button disabled={a} onClick={() => toggle(inactive, setInactive, t.id)} className={`${btn(n, "g")} disabled:opacity-40`}><ZapOff className="h-4 w-4" />غير فعّال</button>
                   </> : !a && !n && <Check className="h-5 w-5 text-primary" />}
                 </div>
@@ -212,6 +248,7 @@ function AssemblyPage() {
         {tab === "week" && (
           <section className="space-y-4">
             <div className="flex flex-wrap items-center gap-3"><div><h2 className="font-display text-xl font-bold">تقرير الحضور الأسبوعي</h2><p className="text-xs text-muted-foreground">من {shortDate(weekDates[0] ?? date)} إلى {shortDate(weekDates[4] ?? date)}</p></div><Button className="ms-auto" onClick={() => printPage()}><Printer />طباعة التقرير الأسبوعي</Button></div>
+            <label className="block space-y-2 text-sm font-medium">عبارة أسفل الجدول (اختياري)<Textarea value={printNote} onChange={(e) => updatePrintNote(e.target.value)} placeholder="اكتب العبارة" className="mt-2" /></label>
             <div className="overflow-x-auto rounded-xl border border-border bg-card"><table className="w-full min-w-[820px] text-sm"><thead className="bg-muted/50"><tr><th className="px-3 py-3 text-right">الاسم</th>{weekDates.map((d) => <th key={d} className="px-2 py-3 text-center">{dayLabel(d)}<span className="block text-[10px] font-normal text-muted-foreground">{shortDate(d)}</span></th>)}<th className="px-2 py-3 text-center">حضور</th><th className="px-2 py-3 text-center">غياب</th><th className="px-2 py-3 text-center">غير فعّال</th></tr></thead><tbody>{teachers.map((t) => <tr key={t.id} className="border-t border-border"><td className="px-3 py-3 font-medium">{t.full_name}</td>{weekDates.map((d) => { const s = weekStatus(t.id, d); return <td key={d} className={`px-2 py-3 text-center text-xs font-medium ${s === "غائب" ? "text-destructive" : s === "غير فعّال" ? "text-gold" : "text-primary"}`}>{s}</td>; })}<td className="px-2 py-3 text-center">{ar(weeklySummary(t.id, "حاضر"))}</td><td className="px-2 py-3 text-center text-destructive">{ar(weeklySummary(t.id, "غائب"))}</td><td className="px-2 py-3 text-center text-gold">{ar(weeklySummary(t.id, "غير فعّال"))}</td></tr>)}</tbody></table></div>
           </section>
         )}
