@@ -1,0 +1,2 @@
+ALTER TABLE public.school_plans ADD COLUMN IF NOT EXISTS result_data jsonb;
+COMMENT ON COLUMN public.school_plans.result_data IS 'Result-based improvement plan: diagnosis of uploaded result PDF, prioritized gaps, actions with status, and baseline comparison.';
