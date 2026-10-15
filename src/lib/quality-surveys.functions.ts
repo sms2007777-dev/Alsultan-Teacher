@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertAdmin, callModel, extractJson } from "./madrasati-ai.functions";
-import { fetchAllRows, LIKERT, LIKERT_SCORE, axisStats, interpret, type QIndividual, type QOverall, type QQuestion } from "./quality-surveys";
+import { fetchAllRows, LIKERT, LIKERT_SCORE, axisStats, interpret, type QIndividual, type QOverall, type QPlanItem, type QQuestion } from "./quality-surveys";
 
 const SYS = "أنت خبير في الجودة والتقويم المدرسي وبناء الاستبانات وتحليلها في المدارس السعودية. أجب بالعربية الفصحى وبصيغة JSON فقط.";
 
@@ -74,4 +74,23 @@ export const analyzeQualitySurvey = createServerFn({ method: "POST" })
     const clean: QOverall = { summary: String(out.summary ?? ""), satisfaction_pct: sat, strengths: (out.strengths ?? []).map(String), weaknesses: (out.weaknesses ?? []).map(String), themes: (out.themes ?? []).map(String), recommendations: (out.recommendations ?? []).map(String), pre_post: out.pre_post ? String(out.pre_post) : "", plan: (out.plan ?? []).map((p) => ({ weakness: String(p.weakness ?? ""), action: String(p.action ?? ""), owner: String(p.owner ?? ""), due: String(p.due ?? ""), indicator: String(p.indicator ?? "") })) };
     await context.supabase.from("quality_surveys").update({ overall_analysis: clean as never }).eq("id", s.id);
     return clean;
+  });
+
+export const generateImprovementIdeas = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ surveyId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }): Promise<QPlanItem[]> => {
+    await assertAdmin(context.supabase, context.userId);
+    const { data: s } = await context.supabase.from("quality_surveys").select("id, title, audience, questions, overall_analysis").eq("id", data.surveyId).single();
+    if (!s) throw new Error("الاستبانة غير موجودة");
+    const rs = await fetchAllRows<{ answers: unknown }>((a, b) => context.supabase.from("quality_responses").select("answers").eq("survey_id", data.surveyId).order("id").range(a, b));
+    if (!rs?.length) throw new Error("لا توجد استجابات؛ ولّد الأفكار بعد وصول الاستجابات");
+    const st = stats((s.questions as QQuestion[]) ?? [], rs);
+    const axes = axisStats((s.questions as QQuestion[]) ?? [], rs).map((a) => ({ ...a, mean: a.mean == null ? null : +a.mean.toFixed(2), level: interpret(a.mean).label }));
+    const existing = ((s.overall_analysis as QOverall | null)?.plan ?? []).map((p) => `${p.weakness} | ${p.action}`).join("\n");
+    const prompt = `استبانة «${s.title}» (الفئة: ${s.audience})، عدد المستجيبين: ${rs.length}.\nإحصاءات المحاور:\n${JSON.stringify(axes)}\nإحصاءات البنود:\n${JSON.stringify(st)}\n${existing ? `خطة التحسين الموجودة (لا تكرر أفكارها):\n${existing}\n` : ""}اقترح أفكارًا إضافية محددة وعملية لخطة التحسين: ابدأ بأضعف المحاور والبنود (متوسط أقل من ٣٫٤) ثم المتوسط، واعتمد على الأرقام الفعلية فقط. كل فكرة إجراء يمكن تنفيذه خلال الفصل الدراسي في مدرسة ابتدائية سعودية، والمسؤول وظيفة مدرسية معروفة.\nأعد JSON: {"ideas":[{"weakness":"المحور أو البند ومتوسطه","action":"إجراء تحسين محدد","owner":"المسؤول (وظيفة)","due":"الأسبوع أو الشهر","indicator":"مؤشر قابل للقياس مثل رفع المتوسط إلى ٣٫٨"}]} من ٣ إلى ٦ أفكار لا تتكرر.`;
+    const out = extractJson(await callModel(SYS, [{ type: "text", text: prompt }])) as { ideas?: QPlanItem[] };
+    const ideas = (out.ideas ?? []).map((p) => ({ weakness: String(p.weakness ?? ""), action: String(p.action ?? ""), owner: String(p.owner ?? ""), due: String(p.due ?? ""), indicator: String(p.indicator ?? "") })).filter((p) => p.action.trim());
+    if (!ideas.length) throw new Error("لم تُولَّد أفكار، أعد المحاولة");
+    return ideas;
   });

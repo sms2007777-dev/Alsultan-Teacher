@@ -1,14 +1,14 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, BarChart3, Copy, Loader2, Lock, Plus, Printer, Save, Sparkles, Trash2, Unlock, User, Wand2, X } from "lucide-react";
+import { ArrowRight, BarChart3, Copy, Lightbulb, Loader2, Lock, Plus, Printer, Save, Sparkles, Trash2, Unlock, User, Wand2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { ar } from "@/lib/schedule-utils";
-import { fetchAllRows, LIKERT, LIKERT_SCORE, QUALITY_TEMPLATES, STANDARD_AXES, axisStats, impactLabel, interpret, type QIndividual, type QOverall, type QQuestion } from "@/lib/quality-surveys";
-import { analyzeQualityResponse, analyzeQualitySurvey, generateQualityQuestions } from "@/lib/quality-surveys.functions";
+import { fetchAllRows, IDEA_LIBRARY, LIKERT, LIKERT_SCORE, QUALITY_TEMPLATES, STANDARD_AXES, axisStats, impactLabel, interpret, type QIndividual, type QOverall, type QPlanItem, type QQuestion } from "@/lib/quality-surveys";
+import { analyzeQualityResponse, analyzeQualitySurvey, generateImprovementIdeas, generateQualityQuestions } from "@/lib/quality-surveys.functions";
 
 export const Route = createFileRoute("/_authenticated/surveys")({
   beforeLoad: ({ context }) => { if (!context.isAdmin) throw redirect({ to: "/dashboard" }); },
@@ -303,6 +303,8 @@ function Results({ s, all, resps, reload }: { s: Survey; all: Survey[]; resps: R
         )}
       </div>
 
+      <PlanEditor s={s} reload={reload} />
+
       <div className="space-y-2 print:hidden">
         <h3 className="font-bold">الاستجابات الفردية</h3>
         {resps.map((r) => (
@@ -323,6 +325,100 @@ function Results({ s, all, resps, reload }: { s: Survey; all: Survey[]; resps: R
             )}
           </div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+function PlanEditor({ s, reload }: { s: Survey; reload: () => Promise<void> }) {
+  const suggest = useServerFn(generateImprovementIdeas);
+  const [plan, setPlan] = useState<QPlanItem[]>(s.overall_analysis?.plan ?? []);
+  const [ideas, setIdeas] = useState<QPlanItem[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [libOpen, setLibOpen] = useState(false);
+  useEffect(() => { setPlan(s.overall_analysis?.plan ?? []); setIdeas(null); setLibOpen(false); }, [s.id, s.overall_analysis]);
+
+  async function savePlan(next: QPlanItem[]) {
+    setSaving(true);
+    const base: QOverall = s.overall_analysis ?? { summary: "", satisfaction_pct: null, strengths: [], weaknesses: [], themes: [], recommendations: [] };
+    const { error } = await supabase.from("quality_surveys").update({ overall_analysis: { ...base, plan: next } as never }).eq("id", s.id);
+    setSaving(false);
+    if (error) { toast.error("تعذر حفظ خطة التحسين"); return; }
+    setPlan(next);
+    await reload();
+  }
+  const upd = (i: number, p: Partial<QPlanItem>) => setPlan(plan.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  async function addIdea(it: QPlanItem) { setLibOpen(false); await savePlan([...plan, it]); }
+  async function insertFromLib(axis: string, it: { action: string; owner: string; indicator: string }) {
+    await savePlan([...plan, { weakness: axis, action: it.action, owner: it.owner, due: "", indicator: it.indicator }]);
+  }
+  async function generate() {
+    setBusy(true);
+    try { setIdeas(await suggest({ data: { surveyId: s.id } })); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "تعذر توليد الأفكار"); }
+    setBusy(false);
+  }
+  const small = "w-full rounded-lg border border-border bg-background px-2 py-1.5 text-xs";
+
+  return (
+    <div className="space-y-3 rounded-2xl border border-border bg-card p-4 print:hidden">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="font-bold text-primary">محرر خطة التحسين</h3>
+        <span className="text-xs text-muted-foreground">{ar(plan.length)} إجراء</span>
+        <div className="mr-auto flex flex-wrap gap-2">
+          <button onClick={() => void generate()} disabled={busy} className="inline-flex items-center gap-1 rounded-lg bg-gold px-3 py-2 text-xs font-bold text-primary disabled:opacity-60">{busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}اقتراح أفكار بالذكاء الاصطناعي</button>
+          <button onClick={() => setLibOpen(!libOpen)} className={`inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-xs ${libOpen ? "border-gold text-gold" : "border-border"}`}><Lightbulb className="h-3.5 w-3.5" />مكتبة الأفكار</button>
+          <button onClick={() => void savePlan([...plan, { weakness: "", action: "", owner: "", due: "", indicator: "" }])} className="inline-flex items-center gap-1 rounded-lg border border-dashed border-primary px-3 py-2 text-xs text-primary"><Plus className="h-3.5 w-3.5" />إضافة إجراء</button>
+          {saving && <span className="self-center text-xs text-muted-foreground">جارٍ الحفظ…</span>}
+        </div>
+      </div>
+      {libOpen && (
+        <div className="max-h-96 space-y-3 overflow-y-auto rounded-xl border border-border bg-background p-3">
+          <p className="text-xs text-muted-foreground">أفكار إجرائية جاهزة حسب المحاور — أضف ما يناسب ثم عدّله ليناسب نتائج استبانتك.</p>
+          {Object.entries(IDEA_LIBRARY).map(([axis, list]) => (
+            <div key={axis}>
+              <div className="mb-1 text-sm font-bold text-primary">{axis}</div>
+              {list.map((it, i) => (
+                <div key={i} className="mb-1 flex items-start gap-2 rounded-lg bg-muted/50 p-2 text-xs">
+                  <span className="flex-1">{it.action}<span className="text-muted-foreground"> — المسؤول: {it.owner} · المؤشر: {it.indicator}</span></span>
+                  <button onClick={() => void insertFromLib(axis, it)} className="shrink-0 rounded-lg bg-primary px-2.5 py-1 text-[11px] text-primary-foreground">إضافة</button>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+      {ideas && ideas.length > 0 && (
+        <div className="space-y-2 rounded-xl border border-gold/50 bg-gold/5 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm font-bold text-primary">أفكار مقترحة للمراجعة ({ar(ideas.length)})</span>
+            <div className="flex gap-2">
+              <button onClick={() => { const next = [...plan, ...ideas]; setIdeas([]); void savePlan(next); }} className="rounded-lg bg-primary px-3 py-1.5 text-xs text-primary-foreground">إضافة الكل</button>
+              <button onClick={() => setIdeas(null)} className="rounded-lg border border-border px-3 py-1.5 text-xs">إغلاق</button>
+            </div>
+          </div>
+          {ideas.map((it, i) => (
+            <div key={i} className="flex items-start gap-2 rounded-lg bg-card p-2 text-xs">
+              <div className="flex-1"><b>{it.action}</b><div className="text-muted-foreground">{it.weakness} — المسؤول: {it.owner} · الموعد: {it.due} · المؤشر: {it.indicator}</div></div>
+              <button onClick={() => void addIdea(it)} className="shrink-0 rounded-lg bg-primary px-2.5 py-1 text-[11px] text-primary-foreground">إضافة</button>
+              <button onClick={() => setIdeas((ideas ?? []).filter((_, j) => j !== i))} aria-label="تجاهل" className="shrink-0 rounded-lg border border-border px-2 py-1"><X className="h-3 w-3" /></button>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="space-y-2">
+        {plan.map((p, i) => (
+          <div key={i} className="grid gap-1.5 rounded-xl border border-border bg-background p-2.5 sm:grid-cols-2 lg:grid-cols-[160px_1fr_110px_110px_1fr_auto]">
+            <input value={p.weakness} onChange={(e) => upd(i, { weakness: e.target.value })} onBlur={() => void savePlan(plan)} placeholder="الجانب المستهدف" className={small} />
+            <input value={p.action} onChange={(e) => upd(i, { action: e.target.value })} onBlur={() => void savePlan(plan)} placeholder="الإجراء" className={small} />
+            <input value={p.owner} onChange={(e) => upd(i, { owner: e.target.value })} onBlur={() => void savePlan(plan)} placeholder="المسؤول" className={small} />
+            <input value={p.due} onChange={(e) => upd(i, { due: e.target.value })} onBlur={() => void savePlan(plan)} placeholder="الموعد" className={small} />
+            <input value={p.indicator} onChange={(e) => upd(i, { indicator: e.target.value })} onBlur={() => void savePlan(plan)} placeholder="مؤشر النجاح" className={small} />
+            <button onClick={() => void savePlan(plan.filter((_, j) => j !== i))} aria-label="حذف الإجراء" className="self-center justify-self-center text-destructive"><Trash2 className="h-4 w-4" /></button>
+          </div>
+        ))}
+        {!plan.length && <p className="text-xs text-muted-foreground">لا توجد إجراءات بعد — استخدم «اقتراح أفكار بالذكاء الاصطناعي» أو «مكتبة الأفكار» أو أضف إجراءً يدويًا.</p>}
       </div>
     </div>
   );
