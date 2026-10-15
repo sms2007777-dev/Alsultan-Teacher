@@ -2248,6 +2248,7 @@ export type Database = {
           file_path: string | null
           id: string
           items: Json
+          result_data: Json | null
           title: string
           updated_at: string
           weekly_data: Json
@@ -2259,6 +2260,7 @@ export type Database = {
           file_path?: string | null
           id?: string
           items?: Json
+          result_data?: Json | null
           title?: string
           updated_at?: string
           weekly_data?: Json
@@ -2270,6 +2272,7 @@ export type Database = {
           file_path?: string | null
           id?: string
           items?: Json
+          result_data?: Json | null
           title?: string
           updated_at?: string
           weekly_data?: Json
