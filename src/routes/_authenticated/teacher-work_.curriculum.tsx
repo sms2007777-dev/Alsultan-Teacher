@@ -658,6 +658,49 @@ function PlanEditor({ initial, lessons, execMap, teachers, assigns, slots, prese
   );
 }
 
+/* ---------- رصد سريع بالأسابيع ---------- */
+function BulkWeeks({ lessons, execMap, now, onChanged }: { lessons: Lesson[]; execMap: Map<string, Exec>; now: string; onChanged: () => Promise<void> }) {
+  const weeks = [...new Set(lessons.map((l) => l.week_no).filter((w): w is number => w != null))].sort((a, b) => a - b);
+  const [from, setFrom] = useState<number>(weeks[0] ?? 1);
+  const [to, setTo] = useState<number>(weeks[Math.min(3, weeks.length - 1)] ?? 1);
+  const [status, setStatus] = useState<Status>("full");
+  const [busy, setBusy] = useState(false);
+  if (!weeks.length) return null;
+  const target = lessons.filter((l) => l.week_no != null && l.week_no >= Math.min(from, to) && l.week_no <= Math.max(from, to));
+  const run = async () => {
+    if (!target.length) return;
+    if (!confirm(`رصد ${ar(target.length)} درسًا من الأسبوع ${ar(Math.min(from, to))} إلى ${ar(Math.max(from, to))} بحالة «${STATUS[status].label}»؟`)) return;
+    setBusy(true);
+    const { data: u } = await supabase.auth.getUser();
+    const uid = u.user?.id ?? null;
+    let failed = 0;
+    for (const l of target) {
+      const e = execMap.get(l.id);
+      if (e?.status === status) continue;
+      const { error } = e ? await supabase.from("curriculum_executions").update({ status, exec_date: now, recorded_by: uid }).eq("id", e.id)
+        : await supabase.from("curriculum_executions").insert({ lesson_id: l.id, status, exec_date: now, recorded_by: uid });
+      if (error) failed++;
+    }
+    if (failed) toast.error(`تعذّر رصد ${ar(failed)} درس`); else toast.success(`تم رصد ${ar(target.length)} درسًا: ${STATUS[status].label}`);
+    await onChanged();
+    setBusy(false);
+  };
+  const sel = "h-9 rounded-lg border border-border bg-background px-2 text-sm";
+  return (
+    <div className="mb-4 rounded-xl border border-primary/30 bg-primary/5 p-4">
+      <div className="mb-2 font-extrabold text-foreground">رصد سريع بالأسابيع</div>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span>من الأسبوع</span>
+        <select className={sel} value={from} onChange={(e) => setFrom(Number(e.target.value))}>{weeks.map((w) => <option key={w} value={w}>{ar(w)}</option>)}</select>
+        <span>إلى الأسبوع</span>
+        <select className={sel} value={to} onChange={(e) => setTo(Number(e.target.value))}>{weeks.map((w) => <option key={w} value={w}>{ar(w)}</option>)}</select>
+        <select className={sel} value={status} onChange={(e) => setStatus(e.target.value as Status)}>{(Object.keys(STATUS) as Status[]).map((s) => <option key={s} value={s}>{STATUS[s].label}</option>)}</select>
+        <button className={btn} disabled={busy || !target.length} onClick={() => void run()}>{busy ? "جارٍ الرصد…" : `رصد ${ar(target.length)} درسًا`}</button>
+      </div>
+    </div>
+  );
+}
+
 /* ---------- تفاصيل التوزيع ---------- */
 function PlanDetail({ plan, lessons, execMap, justs, isAdmin, myId, teacherName, stat, weekly, sch, now, onBack, onChanged, onEdit, onPrint }: {
   plan: Plan; lessons: Lesson[]; execMap: Map<string, Exec>; justs: Just[]; isAdmin: boolean; myId: string | null; teacherName: string; stat: Stat; weekly: number;
@@ -713,6 +756,7 @@ function PlanDetail({ plan, lessons, execMap, justs, isAdmin, myId, teacherName,
           <ul className="list-disc space-y-1 pr-5">{comp.map((c) => <li key={c}>{c}</li>)}</ul>
         </div>
       )}
+      {isAdmin && <BulkWeeks lessons={lessons} execMap={execMap} now={now} onChanged={onChanged} />}
       <div className="space-y-2">
         {lessons.map((l, i) => {
           const e = execMap.get(l.id);
