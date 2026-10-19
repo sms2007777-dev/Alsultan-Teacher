@@ -348,6 +348,9 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
   const [periods, setPeriods] = useState<{ period_no: number; label: string; start_time: string; end_time: string; season: string }[]>([]);
   useEffect(() => { supabase.from("school_periods").select("period_no,label,start_time,end_time,season").order("period_no").then(({ data }) => setPeriods(data ?? [])); }, []);
   const names = useMemo(() => Object.fromEntries(teachers.map((t) => [t.id, t.full_name])), [teachers]);
+  const [lq, setLq] = useState("");
+  const match = (id: string) => !lq.trim() || (names[id] ?? "").includes(lq.trim());
+  const fRows = rows.filter((r) => match(r.teacher_id));
   useEffect(() => { supabase.from("attendance_settings").select("*").eq("id", 1).maybeSingle().then(({ data }) => { if (data) setShift(data as Shift); }); }, []);
   const isTimed = form?.kind === "morning" || form?.kind === "early_leave";
   const curSeason = seasonFor(shift, form?.late_date ?? today());
@@ -431,6 +434,12 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
         <button onClick={openForm} className=" inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition hover:-translate-y-0.5"><Plus className="h-4 w-4" />تسجيل تأخر</button>
       </div>
 
+      <div className="relative">
+        <Search className="absolute right-3 top-3.5 h-4 w-4 text-muted-foreground" />
+        <input placeholder="بحث باسم المعلم لعرض تأخيراته وتعديل العذر…" value={lq} onChange={(e) => setLq(e.target.value)} className={`${inputCls} pr-9`} />
+        {lq && <p className="mt-1 text-xs text-muted-foreground">عدد السجلات: {ar(fRows.length)} · بدون عذر: {fmtMin(fRows.filter((r) => !r.excused).reduce((a, r) => a + r.minutes, 0))}</p>}
+      </div>
+
       <LateAlerts names={names} refresh={rows} />
 
       <div>
@@ -443,7 +452,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
             </tr></thead>
             <tbody>
               {summary.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">لا توجد سجلات في هذه الفترة</td></tr>}
-              {summary.map((s) => (
+              {summary.filter((s) => match(s.id)).map((s) => (
                 <tr key={s.id} className="border-t border-border">
                   <td className="sticky right-0 bg-card px-3 py-3 font-medium sm:px-4">{names[s.id] ?? "—"}</td>
                   <td className="whitespace-nowrap px-3 py-3 sm:px-4">{fmtMin(s.morning)}</td>
@@ -468,7 +477,8 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
               {["التاريخ", "المعلم", "النوع", "الدقائق", "العذر", "تعديل يدوي", ""].map((h, i) => <th key={i} className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">{h}</th>)}
             </tr></thead>
             <tbody>
-              {rows.map((r) => (
+              {fRows.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">{lq ? "لا توجد تأخيرات لهذا الاسم في الفترة المحددة" : "لا توجد سجلات"}</td></tr>}
+              {fRows.map((r) => (
                 <tr key={r.id} className="border-t border-border">
                   <td className="px-3 py-3 sm:px-4 text-xs">{r.late_date}<Hj d={r.late_date} /></td>
                   <td className="px-3 py-3 sm:px-4 font-medium">{names[r.teacher_id] ?? "—"}</td>
