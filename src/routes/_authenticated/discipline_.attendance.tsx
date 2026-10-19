@@ -1538,7 +1538,7 @@ function AbsenceFollowup({ teachers }: { teachers: Teacher[] }) {
   const list = rows.filter((r) => !q || (names[r.teacher_id] ?? "").includes(q));
   const dayName = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ar-SA", { weekday: "long" });
   const hijri = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" });
-  const pend = rows.filter((r) => !r.accountability_done).length, pendL = rows.filter((r) => !r.leave_uploaded).length;
+  const pend = rows.filter((r) => !r.accountability_done && !r.leave_uploaded).length, pendL = rows.filter((r) => !r.leave_uploaded).length;
   return (
     <div className="grid gap-4">
       <div className="grid grid-cols-3 gap-3 text-center">
@@ -1555,7 +1555,9 @@ function AbsenceFollowup({ teachers }: { teachers: Teacher[] }) {
                 <div className="flex items-center gap-2"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary">{(i + 1).toLocaleString("ar-SA", { useGrouping: false })}</span><span className="truncate font-semibold">{names[r.teacher_id] ?? "—"}</span>{r.excused && <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[11px] text-gold">بعذر</span>}</div>
                 <div className="mt-1 text-xs text-muted-foreground">{dayName(r.absence_date)} — {hijri(r.absence_date)} — {r.absence_date}</div>
               </div>
-              <button onClick={() => toggle(r, "accountability_done")} className={`rounded-xl px-4 py-2 text-sm font-medium transition ${r.accountability_done ? "bg-primary text-primary-foreground" : "border border-destructive/40 bg-destructive/5 text-destructive"}`}>{r.accountability_done ? "✓ تم عمل المساءلة" : "عمل المساءلة"}</button>
+              {r.leave_uploaded && !r.accountability_done
+                ? <button disabled title="رُفعت الإجازة فلا تلزم المساءلة" className="cursor-not-allowed rounded-xl border border-border bg-muted px-4 py-2 text-sm font-medium text-muted-foreground line-through opacity-60">عمل المساءلة — لا تلزم</button>
+                : <button onClick={() => toggle(r, "accountability_done")} className={`rounded-xl px-4 py-2 text-sm font-medium transition ${r.accountability_done ? "bg-primary text-primary-foreground" : "border border-destructive/40 bg-destructive/5 text-destructive"}`}>{r.accountability_done ? "✓ تم عمل المساءلة" : "عمل المساءلة"}</button>}
               <button onClick={() => toggle(r, "leave_uploaded")} className={`rounded-xl px-4 py-2 text-sm font-medium transition ${r.leave_uploaded ? "bg-primary text-primary-foreground" : "border border-gold/50 bg-gold/10 text-gold"}`}>{r.leave_uploaded ? "✓ تم رفع الإجازة" : "لم يتم رفع الإجازة"}</button>
             </div>
           ))}
