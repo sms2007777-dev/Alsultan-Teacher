@@ -291,6 +291,7 @@ const ALERT_STEPS = [30, 60, 120, 180, 240, 300, 420, 630, 840, 1260, 1680, 2100
 
 function LateAlerts({ names, refresh }: { names: Record<string, string>; refresh: unknown }) {
   const [all, setAll] = useState<Late[]>([]);
+  const [printAlert, setPrintAlert] = useState<{ tid: string; step: number; date: string; idx: number } | null>(null);
   useEffect(() => {
     fetchLates((q) => q.select("*").eq("excused", false).gte("late_date", yStart(CUR_YEAR)).lte("late_date", yEnd(CUR_YEAR)).order("late_date").order("created_at")).then((d) => setAll(d.sort((x, y) => x.late_date.localeCompare(y.late_date))));
   }, [refresh]);
@@ -305,6 +306,11 @@ function LateAlerts({ names, refresh }: { names: Record<string, string>; refresh
     }
     return { list: out.reverse(), cum };
   }, [all]);
+  function openAlertPrint(a: { tid: string; step: number; date: string; idx: number }) {
+    setPrintAlert(a);
+    setTimeout(() => printPage(), 200);
+    setTimeout(() => setPrintAlert(null), 8000);
+  }
   return (
     <div>
       <h2 className="mb-1 font-display text-lg">سجل تنبيهات التأخر</h2>
@@ -312,10 +318,10 @@ function LateAlerts({ names, refresh }: { names: Record<string, string>; refresh
       <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full min-w-[560px] text-sm">
           <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>
-            {["المعلم", "التنبيه", "الحد المبلوغ", "تاريخ البلوغ", "الإجمالي الحالي"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">{h}</th>)}
+            {["المعلم", "التنبيه", "الحد المبلوغ", "تاريخ البلوغ", "الإجمالي الحالي", "طباعة الخطاب"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">{h}</th>)}
           </tr></thead>
           <tbody>
-            {alerts.list.length === 0 && <tr><td colSpan={5} className="p-6 text-center text-muted-foreground">لا توجد تنبيهات</td></tr>}
+            {alerts.list.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-muted-foreground">لا توجد تنبيهات</td></tr>}
             {alerts.list.map((a) => (
               <tr key={a.tid + a.step} className="border-t border-border">
                 <td className="sticky right-0 bg-card px-3 py-3 font-medium sm:px-4">{names[a.tid] ?? "—"}</td>
@@ -323,6 +329,7 @@ function LateAlerts({ names, refresh }: { names: Record<string, string>; refresh
                 <td className="whitespace-nowrap px-3 py-3 font-semibold text-destructive sm:px-4">{ar(a.step)} دقيقة</td>
                 <td className="whitespace-nowrap px-3 py-3 text-xs sm:px-4">{a.date}<Hj d={a.date} /></td>
                 <td className="whitespace-nowrap px-3 py-3 sm:px-4">{fmtMin(alerts.cum[a.tid] ?? 0)}</td>
+                <td className="px-3 py-3 sm:px-4"><button onClick={() => openAlertPrint(a)} title="طباعة خطاب التنبيه" aria-label="طباعة خطاب التنبيه" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium transition hover:border-gold hover:text-gold"><Printer className="h-4 w-4" /> خطاب</button></td>
               </tr>
             ))}
           </tbody>
