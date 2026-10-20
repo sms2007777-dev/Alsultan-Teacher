@@ -651,7 +651,7 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
             <tbody>
               <tr><td style={cell}><b>المعلم:</b> {teacher}</td><td style={cell}><b>الصف والفصل:</b> {classLabel(v.grade, v.section)}</td><td style={cell}><b>التاريخ:</b> {hDate(v.visit_date)} — {gDate(v.visit_date)}</td></tr>
               <tr><td style={cell}><b>المادة:</b> {v.subject || "—"}</td><td style={cell} colSpan={2}><b>الموضوع:</b> {v.topic || "—"}</td></tr>
-              <tr><td style={cell}><b>عدد الطلاب:</b> {v.students_total ?? "—"}</td><td style={cell}><b>الحاضرون:</b> {v.students_present ?? "—"}</td><td style={cell}><b>الغائبون:</b> {v.students_absent ?? "—"}</td></tr>
+              <tr><td style={cell}><b>عدد الطلاب:</b> {total ?? "—"}</td><td style={cell}><b>الحاضرون:</b> {present ?? "—"}</td><td style={cell}><b>الغائبون:</b> {absent ?? "—"}</td></tr>
               {extra.length > 0 && <tr><td style={cell} colSpan={3}>{extra.map(([k, x]) => <span key={k} style={{ marginInlineEnd: 16 }}><b>{k}:</b> {x}</span>)}</td></tr>}
             </tbody>
             </table>
