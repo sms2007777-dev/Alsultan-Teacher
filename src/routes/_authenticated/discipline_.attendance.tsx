@@ -10,6 +10,7 @@ import { analyzeLateness, type LatenessInsights } from "@/lib/lateness-insights.
 import { classLabel } from "@/lib/schedule-utils";
 import { fetchSemesterRange } from "@/lib/school-weeks";
 import { supabase } from "@/integrations/supabase/client";
+import { LateRegister } from "@/components/late-register";
 
 export const Route = createFileRoute("/_authenticated/discipline_/attendance")({
   beforeLoad: ({ context }) => {
@@ -477,6 +478,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
       </div>
 
       <LateAlerts names={names} refresh={rows} />
+      <div className="mt-6"><LateRegister /></div>
 
       <div>
         <h2 className="mb-1 font-display text-lg">الإجمالي لكل معلم</h2>

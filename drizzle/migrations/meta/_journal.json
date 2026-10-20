@@ -659,6 +659,13 @@
       "when": 1792469644499,
       "tag": "0093_permission_day_schedule",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1792493025852,
+      "tag": "0094_late_register",
+      "breakpoints": true
     }
   ]
 }
