@@ -335,6 +335,36 @@ function LateAlerts({ names, refresh }: { names: Record<string, string>; refresh
           </tbody>
         </table>
       </div>
+      {printAlert && (() => {
+        const name = names[printAlert.tid] ?? "—";
+        const recs = all.filter((r) => r.teacher_id === printAlert.tid && r.late_date <= printAlert.date);
+        const total = recs.reduce((s, r) => s + r.minutes, 0);
+        const next = ALERT_STEPS[printAlert.idx] ?? null;
+        const B = { border: "1px solid #000", padding: "4px 6px", textAlign: "center" as const };
+        const H = { ...B, background: "#e8eef8", color: "#173c78" };
+        return createPortal(
+          <section className="alert-print-doc" dir="rtl" style={{ fontSize: "10.5pt" }}>
+            <PrintHeader title="خطاب تنبيه تأخر" sub={name} />
+            <p style={{ marginTop: 4, fontWeight: 700 }}>المكرم المعلم/ {name}</p>
+            <p>السلام عليكم ورحمة الله وبركاته، وبعد:</p>
+            <p style={{ lineHeight: 1.9, textAlign: "justify" }}>نحيطكم علماً بأنه وبتاريخ {hijri(printAlert.date)} بلغ مجموع دقائق تأخركم بدون عذر {ar(printAlert.step)} دقيقة خلال العام الدراسي الحالي، وفق سجل الانضباط المدرسي المرفق أدناه.</p>
+            <p style={{ lineHeight: 1.9, textAlign: "justify" }}>ونأمل منكم الالتزام بمواقيت الدوام الرسمي وتفادي التأخر عن مواعيد الدخول والحصص{next ? `، حيث تُتخذ الإجراءات النظامية المقررة وفق دليل الانضباط المدرسي عند بلوغ ${ar(next)} دقيقة` : ""}.</p>
+            <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 10 }}>
+              <thead><tr>{["م", "التاريخ", "نوع التأخر", "الدقائق"].map((h) => <th key={h} style={H}>{h}</th>)}</tr></thead>
+              <tbody>
+                {recs.map((r, i) => <tr key={r.id} style={{ breakInside: "avoid" }}><td style={{ ...B, width: "8%" }}>{ar(i + 1)}</td><td style={B}>{hijri(r.late_date)}</td><td style={B}>{KINDS[r.kind].label}</td><td style={{ ...B, width: "16%" }}>{ar(r.minutes)}</td></tr>)}
+                {!recs.length && <tr><td colSpan={4} style={B}>لا توجد سجلات</td></tr>}
+                <tr><td colSpan={3} style={{ ...B, fontWeight: 700 }}>مجموع الدقائق بدون عذر حتى تاريخ التنبيه</td><td style={{ ...B, fontWeight: 700 }}>{ar(total)}</td></tr>
+              </tbody>
+            </table>
+            <p style={{ marginTop: 8, fontSize: "9pt" }}>يُعد هذا الخطاب شاهدًا رسميًا لبلوغ الحد المذكور، ويُحفظ في ملف المعلم مع توقيعه بالاطلاع.</p>
+            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 28, fontSize: "10pt", fontWeight: 700, color: "#173c78" }}>
+              <div>توقيع المعلم بالاطلاع: ....................</div>
+              <div>مدير المدرسة: ....................</div>
+            </div>
+            <style>{`.alert-print-doc{display:none}@media print{@page{size:A4 portrait;margin:12mm}body *{visibility:hidden}header{display:none!important}.alert-print-doc,.alert-print-doc *{visibility:visible}.alert-print-doc{display:block;position:absolute;inset:0;background:#fff;color:#000}.no-print{display:none!important}}`}</style>
+          </section>, document.body);
+      })()}
     </div>
   );
 }
