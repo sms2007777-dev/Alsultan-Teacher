@@ -1043,6 +1043,72 @@ export type Database = {
         }
         Relationships: []
       }
+      late_register_entries: {
+        Row: {
+          actions: Json
+          assignment: string
+          created_at: string
+          created_by: string | null
+          id: string
+          is_staff: boolean
+          job_title: string
+          manual_minutes: number | null
+          national_id: string
+          person_id: string | null
+          person_name: string
+          specialization: string
+          updated_at: string
+        }
+        Insert: {
+          actions?: Json
+          assignment?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_staff?: boolean
+          job_title?: string
+          manual_minutes?: number | null
+          national_id?: string
+          person_id?: string | null
+          person_name: string
+          specialization?: string
+          updated_at?: string
+        }
+        Update: {
+          actions?: Json
+          assignment?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_staff?: boolean
+          job_title?: string
+          manual_minutes?: number | null
+          national_id?: string
+          person_id?: string | null
+          person_name?: string
+          specialization?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      late_register_settings: {
+        Row: {
+          id: number
+          levels: Json
+          updated_at: string
+        }
+        Insert: {
+          id?: number
+          levels?: Json
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          levels?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
       madrasati_records: {
         Row: {
           category: string
