@@ -345,10 +345,10 @@ function LateAlerts({ names, refresh }: { names: Record<string, string>; refresh
         return createPortal(
           <section className="alert-print-doc" dir="rtl" style={{ fontSize: "10.5pt" }}>
             <PrintHeader title="خطاب تنبيه تأخر" sub={name} />
-            <p style={{ marginTop: 4, fontWeight: 700 }}>المكرم المعلم/ {name}</p>
+            <p style={{ marginTop: 4, fontWeight: 700 }}>المكرم/ {name}</p>
             <p>السلام عليكم ورحمة الله وبركاته، وبعد:</p>
             <p style={{ lineHeight: 1.9, textAlign: "justify" }}>نحيطكم علماً بأنه وبتاريخ {hijri(printAlert.date)} بلغ مجموع دقائق تأخركم بدون عذر {ar(printAlert.step)} دقيقة خلال العام الدراسي الحالي، وفق سجل الانضباط المدرسي المرفق أدناه.</p>
-            <p style={{ lineHeight: 1.9, textAlign: "justify" }}>ونأمل منكم الالتزام بمواقيت الدوام الرسمي وتفادي التأخر عن مواعيد الدخول والحصص{next ? `، حيث تُتخذ الإجراءات النظامية المقررة وفق دليل الانضباط المدرسي عند بلوغ ${ar(next)} دقيقة` : ""}.</p>
+            <p style={{ lineHeight: 1.9, textAlign: "justify" }}>ونأمل منكم الالتزام بتوقيت الدوام الرسمي وتفادي التأخر{next ? `، حيث تُتخذ الإجراءات النظامية المقررة وفق دليل الانضباط المدرسي عند بلوغ ${ar(next)} دقيقة` : ""}.</p>
             <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 10 }}>
               <thead><tr>{["م", "التاريخ", "نوع التأخر", "الدقائق"].map((h) => <th key={h} style={H}>{h}</th>)}</tr></thead>
               <tbody>
