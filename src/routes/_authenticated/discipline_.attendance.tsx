@@ -10,6 +10,7 @@ import { analyzeLateness, type LatenessInsights } from "@/lib/lateness-insights.
 import { classLabel } from "@/lib/schedule-utils";
 import { fetchSemesterRange } from "@/lib/school-weeks";
 import { supabase } from "@/integrations/supabase/client";
+import { LateRegister } from "@/components/late-register";
 
 export const Route = createFileRoute("/_authenticated/discipline_/attendance")({
   beforeLoad: ({ context }) => {
