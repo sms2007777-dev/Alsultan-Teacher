@@ -40,7 +40,11 @@ type Visit = {
 type Draft = Omit<Visit, "id" | "created_at" | "total" | "max_total" | "analysis"> & { id?: string };
 type Tab = "new" | "records" | "plan" | "form";
 
-const BASIC = /^(المادة|الموضوع|موضوع الدرس|عنوان الدرس|عدد الطلاب|اسم المعلم|المعلم|الصف|الفصل|التاريخ|اليوم)$/;
+const BASIC = /^(المادة|الموضوع|موضوع الدرس|عنوان الدرس|عدد الطلاب( الكلي)?|الحاضرون|الحاضرين|الغائبون|الغائبين|الحضور|الغياب|اسم المعلم|المعلم|الصف|الفصل|التاريخ|اليوم)$/;
+const toN = (x: unknown) => {
+  const s = String(x ?? "").replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+  return /\d/.test(s) ? Number(s.replace(/[^\d.]/g, "")) : null;
+};
 const key = (s: number, i: number) => `${s}-${i}`;
 const gDate = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("ar-SA-u-ca-gregory", { year: "numeric", month: "long", day: "numeric" });
 const hDate = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { year: "numeric", month: "long", day: "numeric" });
@@ -579,7 +583,11 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
   const t = v.template_snapshot;
   const c = calc(t, v.scores);
   const cell = { border: "1px solid #555", padding: "2px 4px" } as const;
-  const extra = Object.entries(v.info ?? {}).filter(([, x]) => x);
+  const info = v.info ?? {};
+  const extra = Object.entries(info).filter(([k, x]) => x && !BASIC.test(k.trim()));
+  const total = v.students_total ?? toN(info["عدد الطلاب الكلي"]);
+  const present = v.students_present ?? toN(info["الحضور"]);
+  const absent = v.students_absent ?? toN(info["الغياب"]);
   const rows = t.sections.flatMap((section, si) => section.items.map((item, ii) => ({ section: section.title || `المجال ${si + 1}`, si, ii, item })));
   const pageRef = useRef<HTMLElement>(null);
   const [fs, setFs] = useState(8.5);
@@ -643,7 +651,7 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
             <tbody>
               <tr><td style={cell}><b>المعلم:</b> {teacher}</td><td style={cell}><b>الصف والفصل:</b> {classLabel(v.grade, v.section)}</td><td style={cell}><b>التاريخ:</b> {hDate(v.visit_date)} — {gDate(v.visit_date)}</td></tr>
               <tr><td style={cell}><b>المادة:</b> {v.subject || "—"}</td><td style={cell} colSpan={2}><b>الموضوع:</b> {v.topic || "—"}</td></tr>
-              <tr><td style={cell}><b>عدد الطلاب:</b> {v.students_total ?? "—"}</td><td style={cell}><b>الحاضرون:</b> {v.students_present ?? "—"}</td><td style={cell}><b>الغائبون:</b> {v.students_absent ?? "—"}</td></tr>
+              <tr><td style={cell}><b>عدد الطلاب:</b> {total ?? "—"}</td><td style={cell}><b>الحاضرون:</b> {present ?? "—"}</td><td style={cell}><b>الغائبون:</b> {absent ?? "—"}</td></tr>
               {extra.length > 0 && <tr><td style={cell} colSpan={3}>{extra.map(([k, x]) => <span key={k} style={{ marginInlineEnd: 16 }}><b>{k}:</b> {x}</span>)}</td></tr>}
             </tbody>
             </table>
