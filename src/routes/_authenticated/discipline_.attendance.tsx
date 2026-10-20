@@ -357,9 +357,9 @@ function LateAlerts({ names, refresh }: { names: Record<string, string>; refresh
                 <tr><td colSpan={3} style={{ ...B, fontWeight: 700 }}>مجموع الدقائق بدون عذر حتى تاريخ التنبيه</td><td style={{ ...B, fontWeight: 700 }}>{ar(total)}</td></tr>
               </tbody>
             </table>
-            <p style={{ marginTop: 8, fontSize: "9pt" }}>يُعد هذا الخطاب شاهدًا رسميًا لبلوغ الحد المذكور، ويُحفظ في ملف المعلم مع توقيعه بالاطلاع.</p>
+            <p style={{ marginTop: 8, fontSize: "9pt" }}>يُعد هذا الخطاب شاهدًا رسميًا لبلوغ الحد المذكور، ويُحفظ في ملف المنسوب مع توقيعه بالاطلاع.</p>
             <div style={{ display: "flex", justifyContent: "space-between", marginTop: 28, fontSize: "10pt", fontWeight: 700, color: "#173c78" }}>
-              <div>توقيع المعلم بالاطلاع: ....................</div>
+              <div>توقيع المنسوب بالاطلاع: ....................</div>
               <div>مدير المدرسة: ....................</div>
             </div>
             <style>{`.alert-print-doc{display:none}@media print{@page{size:A4 portrait;margin:12mm}body *{visibility:hidden}header{display:none!important}.alert-print-doc,.alert-print-doc *{visibility:visible}.alert-print-doc{display:block;position:absolute;inset:0;background:#fff;color:#000}.no-print{display:none!important}}`}</style>
