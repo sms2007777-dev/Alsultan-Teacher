@@ -314,11 +314,11 @@ function LateAlerts({ names, refresh }: { names: Record<string, string>; refresh
   return (
     <div>
       <h2 className="mb-1 font-display text-lg">سجل تنبيهات التأخر</h2>
-      <p className="mb-3 text-xs text-muted-foreground">يُسجَّل تنبيه تلقائيًا عند بلوغ مجموع تأخر المعلم بدون عذر: {ALERT_STEPS.map(ar).join("، ")} دقيقة.</p>
+      <p className="mb-3 text-xs text-muted-foreground">يُسجَّل تنبيه تلقائيًا عند بلوغ مجموع تأخر المنسوب بدون عذر: {ALERT_STEPS.map(ar).join("، ")} دقيقة.</p>
       <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full min-w-[560px] text-sm">
           <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>
-            {["المعلم", "التنبيه", "الحد المبلوغ", "تاريخ البلوغ", "الإجمالي الحالي", "طباعة الخطاب"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">{h}</th>)}
+            {["المنسوب", "التنبيه", "الحد المبلوغ", "تاريخ البلوغ", "الإجمالي الحالي", "طباعة الخطاب"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">{h}</th>)}
           </tr></thead>
           <tbody>
             {alerts.list.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-muted-foreground">لا توجد تنبيهات</td></tr>}
