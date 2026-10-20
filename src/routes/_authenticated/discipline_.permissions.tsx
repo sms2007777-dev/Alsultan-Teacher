@@ -3,10 +3,10 @@ import { mergeDual } from "@/lib/people";
 import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Check, Clock3, FileCheck2, LogOut, Plus, Printer, Save, ShieldCheck, Trash2, UserRoundCheck, X } from "lucide-react";
+import { ArrowRight, Check, Pencil, Clock3, FileCheck2, LogOut, Plus, Printer, Save, ShieldCheck, Trash2, UserRoundCheck, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { classLabel } from "@/lib/schedule-utils";
+import { classLabel, schoolDay } from "@/lib/schedule-utils";
 
 export const Route = createFileRoute("/_authenticated/discipline_/permissions")({
   beforeLoad: ({ context }) => {
@@ -47,6 +47,13 @@ function PermissionsPage() {
   const [msg, setMsg] = useState("");
   const [dir, setDir] = useState<{ people: string[]; classes: string[] }>({ people: [], classes: [] });
   const [printing, setPrinting] = useState<Permission | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [day, setDay] = useState<{ teachers: { id: string; name: string }[]; schedule: { teacher_id: string; period: number; subject: string; grade: string; section: string }[] }>({ teachers: [], schedule: [] });
+  useEffect(() => {
+    const d = schoolDay(date);
+    if (d === null) { setDay({ teachers: [], schedule: [] }); return; }
+    supabase.rpc("permission_day_schedule" as never, { _day: d } as never).then(({ data }) => { const x = (data ?? {}) as typeof day; setDay({ teachers: x.teachers ?? [], schedule: x.schedule ?? [] }); });
+  }, [date]);
 
   async function load() {
     supabase.rpc("permission_directory" as never).then(({ data }) => { const d = (data ?? {}) as { people?: string[]; classes?: string[] }; setDir({ people: [...new Set(d.people ?? [])].sort(coll.compare), classes: d.classes ?? [] }); });
@@ -67,16 +74,24 @@ function PermissionsPage() {
 
   const selected = people.find((p) => p.id === personId);
   const stats = useMemo(() => ({ pending: records.filter((r) => r.status === "pending").length, approved: records.filter((r) => r.status === "approved").length, secured: records.filter((r) => r.permission_type === "with_secured_classes").length }), [records]);
+  const myTeacherId = selected ? (!selected.staff ? selected.id : day.teachers.find((t) => t.name.trim() === selected.full_name.trim())?.id) : undefined;
+  const myPeriods = useMemo(() => day.schedule.filter((x) => x.teacher_id === myTeacherId), [day, myTeacherId]);
+  const freeFor = (period: number) => { const busy = new Set(day.schedule.filter((x) => x.period === period).map((x) => x.teacher_id)); return day.teachers.filter((t) => t.id !== myTeacherId && !busy.has(t.id)).map((t) => t.name); };
+  useEffect(() => {
+    if (editingId || type !== "with_secured_classes" || !myPeriods.length) return;
+    setPeriods(myPeriods.map((x) => ({ period: x.period, grade: "", section: classLabel(x.grade, x.section), subject: x.subject, substitute: "" })));
+  }, [myPeriods, type, editingId]);
   const validPeriods = periods.filter((p) => p.section.trim() && p.substitute.trim());
 
   async function save() {
     if (!selected || !date || !start || !end || end <= start) return setMsg("تحقق من الاسم ووقت بداية ونهاية الاستئذان.");
     if (type === "with_secured_classes" && !validPeriods.length) return setMsg("أضف حصة مؤمّنة واحدة على الأقل مع الفصل واسم المعلم المؤمّن.");
     setBusy(true); setMsg("");
-    const { error } = await supabase.from("permission_requests").insert({ person_id: selected.id, person_name: selected.full_name, is_staff: selected.staff, request_date: date, permission_type: type, start_time: start, end_time: end, reason: reason.trim(), secured_periods: type === "with_secured_classes" ? validPeriods : [], created_by: user.id });
+    const row = { person_id: selected.id, person_name: selected.full_name, is_staff: selected.staff, request_date: date, permission_type: type, start_time: start, end_time: end, reason: reason.trim(), secured_periods: type === "with_secured_classes" ? validPeriods : [] };
+    const { error } = editingId ? await supabase.from("permission_requests").update(row).eq("id", editingId) : await supabase.from("permission_requests").insert({ ...row, created_by: user.id });
     setBusy(false);
     if (error) return setMsg("تعذّر حفظ الاستئذان.");
-    setReason(""); setPeriods([blankPeriod()]); setMsg("تم حفظ طلب الاستئذان ✓"); await load();
+    setReason(""); setPeriods([blankPeriod()]); setMsg(editingId ? "تم تعديل طلب الاستئذان ✓" : "تم حفظ طلب الاستئذان ✓"); setEditingId(null); await load();
   }
 
   async function setStatus(id: string, status: Permission["status"]) {
@@ -89,6 +104,12 @@ function PermissionsPage() {
     const { error } = await supabase.from("permission_requests").delete().eq("id", id);
     setMsg(error ? "تعذّر الحذف." : "تم حذف الطلب."); if (!error) await load();
   }
+  function edit(r: Permission) {
+    setEditingId(r.id); setPersonId(r.person_id); setDate(r.request_date); setType(r.permission_type); setStart(r.start_time); setEnd(r.end_time); setReason(r.reason);
+    setPeriods(r.secured_periods.length ? r.secured_periods.map((p) => ({ ...p, section: p.grade ? classLabel(p.grade, p.section) : p.section, grade: "" })) : [blankPeriod()]);
+    setMsg("وضع التعديل: عدّل البيانات ثم اضغط حفظ التعديل."); window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  function cancelEdit() { setEditingId(null); setReason(""); setPeriods([blankPeriod()]); setMsg(""); }
   function print(r: Permission) { setPrinting(r); setTimeout(() => printPage(), 120); }
 
   return <div dir="rtl" className="min-h-screen bg-background pb-24 text-foreground">
@@ -119,16 +140,18 @@ function PermissionsPage() {
 
           {type === "with_secured_classes" && <div className="space-y-3 rounded-lg border border-border bg-card p-5">
             <div className="flex items-center justify-between"><div><h2 className="font-display">خطة تأمين الحصص</h2><p className="text-xs text-muted-foreground">حدد كل حصة واسم من سيؤمّنها</p></div><Button variant="outline" size="sm" onClick={() => setPeriods([...periods, blankPeriod(Math.min(8, Math.max(0, ...periods.map((x) => x.period)) + 1))])}><Plus />إضافة حصة</Button></div>
+            {myPeriods.length > 0 ? <div className="rounded-md border border-gold/40 bg-gold/5 p-3 text-xs"><b>حصص {selected?.full_name} في هذا اليوم:</b> {myPeriods.map((x) => `الحصة ${ar(x.period)} (${classLabel(x.grade, x.section)} · ${x.subject})`).join(" ، ")}</div> : <p className="text-xs text-muted-foreground">{schoolDay(date) === null ? "اليوم المختار ليس يوم دراسة." : "لا توجد حصص في جدول المعلم لهذا اليوم."}</p>}
             {periods.map((p, i) => <div key={i} className="grid gap-2 border-t border-border pt-3 first:border-t-0 sm:grid-cols-[110px_1fr_1.4fr_40px]">
               <select value={p.period} aria-label="رقم الحصة" onChange={(e) => changePeriod(i, "period", Number(e.target.value))} className="h-10 rounded-md border border-border bg-background px-2 text-sm">{[1,2,3,4,5,6,7,8].map((n) => <option key={n} value={n}>الحصة {ar(n)}</option>)}</select>
-              <select value={p.section} aria-label="الفصل" onChange={(e) => changePeriod(i, "section", e.target.value)} className="h-10 rounded-md border border-border bg-background px-2 text-sm"><option value="">اختر الفصل</option>{dir.classes.map((c) => <option key={c} value={c}>{c}</option>)}</select>
-              <select value={p.substitute} aria-label="المعلم المؤمّن" onChange={(e) => changePeriod(i, "substitute", e.target.value)} className="h-10 rounded-md border border-border bg-background px-2 text-sm"><option value="">اختر المعلم المؤمّن</option>{dir.people.map((n) => <option key={n} value={n}>{n}</option>)}</select>
+              <select value={p.section} aria-label="الفصل" onChange={(e) => changePeriod(i, "section", e.target.value)} className="h-10 rounded-md border border-border bg-background px-2 text-sm"><option value="">اختر الفصل</option>{p.section && !dir.classes.includes(p.section) && <option value={p.section}>{p.section}</option>}{dir.classes.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+              <select value={p.substitute} aria-label="المعلم المؤمّن" onChange={(e) => changePeriod(i, "substitute", e.target.value)} className="h-10 rounded-md border border-border bg-background px-2 text-sm"><option value="">اختر المعلم المؤمّن</option>{(() => { const free = freeFor(p.period); const rest = dir.people.filter((n) => !free.includes(n)); return <>{free.length > 0 && <optgroup label={`متفرغون في الحصة ${ar(p.period)}`}>{free.map((n) => <option key={n} value={n}>{n}</option>)}</optgroup>}<optgroup label="بقية المنسوبين">{rest.map((n) => <option key={n} value={n}>{n}</option>)}</optgroup></>; })()}</select>
               <Button variant="ghost" size="icon" aria-label="حذف الحصة" disabled={periods.length === 1} onClick={() => setPeriods(periods.filter((_, x) => x !== i))}><Trash2 className="text-destructive" /></Button>
             </div>)}
             
           </div>}
           {msg && <p className="rounded-md border border-border bg-muted/50 p-3 text-sm">{msg}</p>}
-          <Button size="lg" className="w-full" disabled={busy || !personId} onClick={save}><Save />{busy ? "جارٍ الحفظ…" : "حفظ طلب الاستئذان"}</Button>
+          <Button size="lg" className="w-full" disabled={busy || !personId} onClick={save}><Save />{busy ? "جارٍ الحفظ…" : editingId ? "حفظ التعديل" : "حفظ طلب الاستئذان"}</Button>
+          {editingId && <Button variant="outline" className="w-full" onClick={cancelEdit}><X />إلغاء التعديل</Button>}
         </div>
 
         <aside className="space-y-3">
@@ -138,7 +161,7 @@ function PermissionsPage() {
             <div className="flex items-start justify-between gap-2"><div><h3 className="font-bold">{r.person_name}</h3><p className="mt-1 text-xs text-muted-foreground">{hijri(r.request_date)} · {r.start_time}—{r.end_time}</p></div><Status value={r.status} /></div>
             <div className="flex flex-wrap gap-2 text-xs"><span className="rounded-full bg-muted px-2 py-1">{r.permission_type === "without_classes" ? "بدون حصص" : `تأمين ${ar(r.secured_periods.length)} حصة`}</span>{r.reason && <span className="rounded-full bg-muted px-2 py-1">{r.reason}</span>}{r.secured_periods.length > 0 && <div className="space-y-1 border-r-2 border-gold pr-3 text-xs">{r.secured_periods.map((p, i) => <p key={i}>الحصة {ar(p.period)} · {classLabel(p.grade, p.section)}{p.subject ? ` · ${p.subject}` : ""} — <b>{p.substitute}</b></p>)}</div>}</div>
             {r.secured_periods.length > 0 && <div className="space-y-1 border-r-2 border-gold pr-3 text-xs">{r.secured_periods.map((p, i) => <p key={i}>الحصة {ar(p.period)} · {[p.grade, p.section].filter(Boolean).join(" ")}{p.subject ? ` · ${p.subject}` : ""} — <b>{p.substitute}</b></p>)}</div>}
-            <div className="flex flex-wrap gap-2 border-t border-border pt-3"><Button size="sm" variant="outline" onClick={() => print(r)}><Printer />طباعة</Button>{isAdmin && r.status === "pending" && <><Button size="sm" onClick={() => setStatus(r.id, "approved")}><Check />اعتماد</Button><Button size="sm" variant="destructive" onClick={() => setStatus(r.id, "rejected")}><X />رفض</Button></>} {(isAdmin || r.status === "pending") && <Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(r.id)}><Trash2 className="text-destructive" /></Button>}</div>
+            <div className="flex flex-wrap gap-2 border-t border-border pt-3"><Button size="sm" variant="outline" onClick={() => print(r)}><Printer />طباعة</Button>{(isAdmin || r.status === "pending") && <Button size="sm" variant="outline" onClick={() => edit(r)}><Pencil />تعديل</Button>}{isAdmin && r.status === "pending" && <><Button size="sm" onClick={() => setStatus(r.id, "approved")}><Check />اعتماد</Button><Button size="sm" variant="destructive" onClick={() => setStatus(r.id, "rejected")}><X />رفض</Button></>} {(isAdmin || r.status === "pending") && <Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(r.id)}><Trash2 className="text-destructive" /></Button>}</div>
           </article>)}
         </aside>
       </section>
