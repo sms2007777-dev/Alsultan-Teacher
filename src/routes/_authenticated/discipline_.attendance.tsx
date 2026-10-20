@@ -478,6 +478,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
       </div>
 
       <LateAlerts names={names} refresh={rows} />
+      <div className="mt-6"><LateRegister /></div>
 
       <div>
         <h2 className="mb-1 font-display text-lg">الإجمالي لكل معلم</h2>
