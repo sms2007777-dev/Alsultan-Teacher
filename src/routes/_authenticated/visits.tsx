@@ -583,7 +583,11 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
   const t = v.template_snapshot;
   const c = calc(t, v.scores);
   const cell = { border: "1px solid #555", padding: "2px 4px" } as const;
-  const extra = Object.entries(v.info ?? {}).filter(([, x]) => x);
+  const info = v.info ?? {};
+  const extra = Object.entries(info).filter(([k, x]) => x && !BASIC.test(k.trim()));
+  const total = v.students_total ?? toN(info["عدد الطلاب الكلي"]);
+  const present = v.students_present ?? toN(info["الحضور"]);
+  const absent = v.students_absent ?? toN(info["الغياب"]);
   const rows = t.sections.flatMap((section, si) => section.items.map((item, ii) => ({ section: section.title || `المجال ${si + 1}`, si, ii, item })));
   const pageRef = useRef<HTMLElement>(null);
   const [fs, setFs] = useState(8.5);
