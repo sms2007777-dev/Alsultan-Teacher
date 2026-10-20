@@ -2948,6 +2948,7 @@ export type Database = {
       my_staff_id: { Args: never; Returns: string }
       my_teacher_id: { Args: never; Returns: string }
       my_visit_plan_ids: { Args: never; Returns: string[] }
+      permission_day_schedule: { Args: { _day: number }; Returns: Json }
       permission_directory: { Args: never; Returns: Json }
       recognition_log: {
         Args: never
