@@ -314,11 +314,11 @@ function LateAlerts({ names, refresh }: { names: Record<string, string>; refresh
   return (
     <div>
       <h2 className="mb-1 font-display text-lg">سجل تنبيهات التأخر</h2>
-      <p className="mb-3 text-xs text-muted-foreground">يُسجَّل تنبيه تلقائيًا عند بلوغ مجموع تأخر المعلم بدون عذر: {ALERT_STEPS.map(ar).join("، ")} دقيقة.</p>
+      <p className="mb-3 text-xs text-muted-foreground">يُسجَّل تنبيه تلقائيًا عند بلوغ مجموع تأخر المنسوب بدون عذر: {ALERT_STEPS.map(ar).join("، ")} دقيقة.</p>
       <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full min-w-[560px] text-sm">
           <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>
-            {["المعلم", "التنبيه", "الحد المبلوغ", "تاريخ البلوغ", "الإجمالي الحالي", "طباعة الخطاب"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">{h}</th>)}
+            {["المنسوب", "التنبيه", "الحد المبلوغ", "تاريخ البلوغ", "الإجمالي الحالي", "طباعة الخطاب"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">{h}</th>)}
           </tr></thead>
           <tbody>
             {alerts.list.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-muted-foreground">لا توجد تنبيهات</td></tr>}
@@ -345,10 +345,10 @@ function LateAlerts({ names, refresh }: { names: Record<string, string>; refresh
         return createPortal(
           <section className="alert-print-doc" dir="rtl" style={{ fontSize: "10.5pt" }}>
             <PrintHeader title="خطاب تنبيه تأخر" sub={name} />
-            <p style={{ marginTop: 4, fontWeight: 700 }}>المكرم المعلم/ {name}</p>
+            <p style={{ marginTop: 4, fontWeight: 700 }}>المكرم/ {name}</p>
             <p>السلام عليكم ورحمة الله وبركاته، وبعد:</p>
             <p style={{ lineHeight: 1.9, textAlign: "justify" }}>نحيطكم علماً بأنه وبتاريخ {hijri(printAlert.date)} بلغ مجموع دقائق تأخركم بدون عذر {ar(printAlert.step)} دقيقة خلال العام الدراسي الحالي، وفق سجل الانضباط المدرسي المرفق أدناه.</p>
-            <p style={{ lineHeight: 1.9, textAlign: "justify" }}>ونأمل منكم الالتزام بمواقيت الدوام الرسمي وتفادي التأخر عن مواعيد الدخول والحصص{next ? `، حيث تُتخذ الإجراءات النظامية المقررة وفق دليل الانضباط المدرسي عند بلوغ ${ar(next)} دقيقة` : ""}.</p>
+            <p style={{ lineHeight: 1.9, textAlign: "justify" }}>ونأمل منكم الالتزام بتوقيت الدوام الرسمي وتفادي التأخر{next ? `، حيث تُتخذ الإجراءات النظامية المقررة وفق دليل الانضباط المدرسي عند بلوغ ${ar(next)} دقيقة` : ""}.</p>
             <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 10 }}>
               <thead><tr>{["م", "التاريخ", "نوع التأخر", "الدقائق"].map((h) => <th key={h} style={H}>{h}</th>)}</tr></thead>
               <tbody>
@@ -357,9 +357,9 @@ function LateAlerts({ names, refresh }: { names: Record<string, string>; refresh
                 <tr><td colSpan={3} style={{ ...B, fontWeight: 700 }}>مجموع الدقائق بدون عذر حتى تاريخ التنبيه</td><td style={{ ...B, fontWeight: 700 }}>{ar(total)}</td></tr>
               </tbody>
             </table>
-            <p style={{ marginTop: 8, fontSize: "9pt" }}>يُعد هذا الخطاب شاهدًا رسميًا لبلوغ الحد المذكور، ويُحفظ في ملف المعلم مع توقيعه بالاطلاع.</p>
+            <p style={{ marginTop: 8, fontSize: "9pt" }}>يُعد هذا الخطاب شاهدًا رسميًا لبلوغ الحد المذكور، ويُحفظ في ملف المنسوب مع توقيعه بالاطلاع.</p>
             <div style={{ display: "flex", justifyContent: "space-between", marginTop: 28, fontSize: "10pt", fontWeight: 700, color: "#173c78" }}>
-              <div>توقيع المعلم بالاطلاع: ....................</div>
+              <div>توقيع المنسوب بالاطلاع: ....................</div>
               <div>مدير المدرسة: ....................</div>
             </div>
             <style>{`.alert-print-doc{display:none}@media print{@page{size:A4 portrait;margin:12mm}body *{visibility:hidden}header{display:none!important}.alert-print-doc,.alert-print-doc *{visibility:visible}.alert-print-doc{display:block;position:absolute;inset:0;background:#fff;color:#000}.no-print{display:none!important}}`}</style>
