@@ -40,7 +40,11 @@ type Visit = {
 type Draft = Omit<Visit, "id" | "created_at" | "total" | "max_total" | "analysis"> & { id?: string };
 type Tab = "new" | "records" | "plan" | "form";
 
-const BASIC = /^(المادة|الموضوع|موضوع الدرس|عنوان الدرس|عدد الطلاب|اسم المعلم|المعلم|الصف|الفصل|التاريخ|اليوم)$/;
+const BASIC = /^(المادة|الموضوع|موضوع الدرس|عنوان الدرس|عدد الطلاب( الكلي)?|الحاضرون|الحاضرين|الغائبون|الغائبين|الحضور|الغياب|اسم المعلم|المعلم|الصف|الفصل|التاريخ|اليوم)$/;
+const toN = (x: unknown) => {
+  const s = String(x ?? "").replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+  return /\d/.test(s) ? Number(s.replace(/[^\d.]/g, "")) : null;
+};
 const key = (s: number, i: number) => `${s}-${i}`;
 const gDate = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("ar-SA-u-ca-gregory", { year: "numeric", month: "long", day: "numeric" });
 const hDate = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { year: "numeric", month: "long", day: "numeric" });
