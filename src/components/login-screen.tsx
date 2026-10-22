@@ -12,7 +12,7 @@ import sultanLogo from "@/assets/sultan-platform-logo.png.asset.json";
 function safeRedirect(): string | null {
   if (typeof window === "undefined") return null;
   const r = new URLSearchParams(window.location.search).get("redirect");
-  if (!r || !r.startsWith("/.lovable/oauth/consent") || r.startsWith("//")) return null;
+  if (!r || r.startsWith("//") || !(r.startsWith("/.lovable/oauth/consent") || /^\/circulars\/[0-9a-f-]{36}$/.test(r))) return null;
   return r;
 }
 
