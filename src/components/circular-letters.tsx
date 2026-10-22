@@ -55,7 +55,12 @@ export function CircularLetters({ onSend }: { onSend?: (file: File, title: strin
     if (!edit.subject?.trim()) return void toast.error("اكتب موضوع الخطاب");
     if (edit.signers !== "principal" && !edit.deputy_name?.trim()) return void toast.error("اختر الوكيل");
     const { data: u } = await supabase.auth.getUser();
-    const row = { letter_no: edit.letter_no ?? "", letter_date: edit.letter_date || today(), subject: edit.subject.trim(), recipient: edit.recipient ?? "", body: edit.body ?? "", signers: edit.signers ?? "principal", deputy_name: edit.deputy_name ?? "", deputy_title: edit.deputy_title || "وكيل المدرسة", updated_at: new Date().toISOString() };
+    let letterNo = edit.letter_no ?? "";
+    if (!edit.id) {
+      const nums = list.map((x) => parseInt(x.letter_no, 10)).filter((n) => !Number.isNaN(n));
+      letterNo = String((nums.length ? Math.max(...nums) : 0) + 1);
+    }
+    const row = { letter_no: letterNo, letter_date: edit.letter_date || today(), subject: edit.subject.trim(), recipient: edit.recipient ?? "", body: edit.body ?? "", signers: edit.signers ?? "principal", deputy_name: edit.deputy_name ?? "", deputy_title: edit.deputy_title || "وكيل المدرسة", updated_at: new Date().toISOString() };
     const { error } = edit.id ? await supabase.from("circular_letters").update(row).eq("id", edit.id) : await supabase.from("circular_letters").insert({ ...row, created_by: u.user?.id ?? null });
     if (error) return void toast.error("تعذّر الحفظ");
     toast.success("تم حفظ الخطاب"); setEdit(null); void load();
@@ -93,7 +98,7 @@ export function CircularLetters({ onSend }: { onSend?: (file: File, title: strin
 
   const inp = "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm";
   return (
-    <section className="mt-10">
+    <section>
       <div className="mb-4 flex items-center gap-3">
         <FileText className="h-5 w-5 text-gold" /><h2 className="flex-1 font-display text-2xl">الخطابات</h2>
         <button onClick={() => setEdit(blank())} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground"><Plus className="h-4 w-4" />خطاب جديد</button>
@@ -116,7 +121,7 @@ export function CircularLetters({ onSend }: { onSend?: (file: File, title: strin
           <div className="max-h-[92vh] w-full max-w-2xl overflow-auto rounded-2xl border border-border bg-card p-5">
             <div className="mb-4 flex items-center"><h3 className="flex-1 font-display text-xl">{edit.id ? "تعديل خطاب" : "خطاب جديد"}</h3><button onClick={() => setEdit(null)} aria-label="إغلاق"><X className="h-5 w-5" /></button></div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="text-sm">رقم الخطاب<input className={inp} value={edit.letter_no ?? ""} onChange={(e) => setEdit({ ...edit, letter_no: e.target.value })} /></label>
+              <label className="text-sm">رقم الخطاب<input className={`${inp} bg-muted`} readOnly value={edit.id ? edit.letter_no ?? "" : String(Math.max(0, ...list.map((x) => parseInt(x.letter_no, 10) || 0)) + 1)} /><span className="text-xs text-muted-foreground">تسلسل تلقائي</span></label>
               <label className="text-sm">التاريخ<input type="date" className={inp} value={edit.letter_date ?? ""} onChange={(e) => setEdit({ ...edit, letter_date: e.target.value })} /><span className="text-xs text-muted-foreground">{edit.letter_date ? `${hijri(edit.letter_date)}` : ""}</span></label>
               <label className="text-sm sm:col-span-2">الموجّه إليه (اختياري)<input className={inp} placeholder="المكرم/ ... حفظه الله" value={edit.recipient ?? ""} onChange={(e) => setEdit({ ...edit, recipient: e.target.value })} /></label>
               <label className="text-sm sm:col-span-2">الموضوع<input className={inp} value={edit.subject ?? ""} onChange={(e) => setEdit({ ...edit, subject: e.target.value })} /></label>
