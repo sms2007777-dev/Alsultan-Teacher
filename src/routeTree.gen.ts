@@ -17,6 +17,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ReturnRouteImport } from './routes/return'
 import { Route as AuthenticatedAdminFollowupRouteImport } from './routes/_authenticated/admin-followup'
 import { Route as AuthenticatedAssignmentsRouteImport } from './routes/_authenticated/assignments'
+import { Route as AuthenticatedCircularsRouteImport } from './routes/_authenticated/circulars'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedDisciplineRouteImport } from './routes/_authenticated/discipline'
 import { Route as AuthenticatedExamsRouteImport } from './routes/_authenticated/exams'
@@ -95,6 +96,11 @@ const AuthenticatedAssignmentsRoute =
     path: '/assignments',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedCircularsRoute = AuthenticatedCircularsRouteImport.update({
+  id: '/circulars',
+  path: '/circulars',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -304,6 +310,7 @@ export interface FileRoutesByFullPath {
   '/return': typeof ReturnRoute
   '/admin-followup': typeof AuthenticatedAdminFollowupRoute
   '/assignments': typeof AuthenticatedAssignmentsRoute
+  '/circulars': typeof AuthenticatedCircularsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/discipline': typeof AuthenticatedDisciplineRoute
   '/exams': typeof AuthenticatedExamsRoute
@@ -349,6 +356,7 @@ export interface FileRoutesByTo {
   '/return': typeof ReturnRoute
   '/admin-followup': typeof AuthenticatedAdminFollowupRoute
   '/assignments': typeof AuthenticatedAssignmentsRoute
+  '/circulars': typeof AuthenticatedCircularsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/discipline': typeof AuthenticatedDisciplineRoute
   '/exams': typeof AuthenticatedExamsRoute
@@ -396,6 +404,7 @@ export interface FileRoutesById {
   '/return': typeof ReturnRoute
   '/_authenticated/admin-followup': typeof AuthenticatedAdminFollowupRoute
   '/_authenticated/assignments': typeof AuthenticatedAssignmentsRoute
+  '/_authenticated/circulars': typeof AuthenticatedCircularsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/discipline': typeof AuthenticatedDisciplineRoute
   '/_authenticated/exams': typeof AuthenticatedExamsRoute
@@ -443,6 +452,7 @@ export interface FileRouteTypes {
     | '/return'
     | '/admin-followup'
     | '/assignments'
+    | '/circulars'
     | '/dashboard'
     | '/discipline'
     | '/exams'
@@ -488,6 +498,7 @@ export interface FileRouteTypes {
     | '/return'
     | '/admin-followup'
     | '/assignments'
+    | '/circulars'
     | '/dashboard'
     | '/discipline'
     | '/exams'
@@ -534,6 +545,7 @@ export interface FileRouteTypes {
     | '/return'
     | '/_authenticated/admin-followup'
     | '/_authenticated/assignments'
+    | '/_authenticated/circulars'
     | '/_authenticated/dashboard'
     | '/_authenticated/discipline'
     | '/_authenticated/exams'
@@ -641,6 +653,13 @@ declare module '@tanstack/react-router' {
       path: '/assignments'
       fullPath: '/assignments'
       preLoaderRoute: typeof AuthenticatedAssignmentsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/circulars': {
+      id: '/_authenticated/circulars'
+      path: '/circulars'
+      fullPath: '/circulars'
+      preLoaderRoute: typeof AuthenticatedCircularsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/dashboard': {
@@ -901,6 +920,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminFollowupRoute: typeof AuthenticatedAdminFollowupRoute
   AuthenticatedAssignmentsRoute: typeof AuthenticatedAssignmentsRoute
+  AuthenticatedCircularsRoute: typeof AuthenticatedCircularsRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDisciplineRoute: typeof AuthenticatedDisciplineRoute
   AuthenticatedExamsRoute: typeof AuthenticatedExamsRoute
@@ -938,6 +958,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminFollowupRoute: AuthenticatedAdminFollowupRoute,
   AuthenticatedAssignmentsRoute: AuthenticatedAssignmentsRoute,
+  AuthenticatedCircularsRoute: AuthenticatedCircularsRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDisciplineRoute: AuthenticatedDisciplineRoute,
   AuthenticatedExamsRoute: AuthenticatedExamsRoute,
