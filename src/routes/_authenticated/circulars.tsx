@@ -4,7 +4,7 @@ import { ArrowRight, Copy, FileText, Pencil, Plus, Search, Trash2, X } from "luc
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { IconEvidence } from "@/components/sultan-icons";
-import { type CEvent, type Circular, type Recipient, shareUrl, statusOf, whatsappUrl } from "@/lib/circulars";
+import { type CEvent, type Circular, type Recipient, fmtNo, shareUrl, statusOf, whatsappUrl } from "@/lib/circulars";
 
 export const Route = createFileRoute("/_authenticated/circulars")({
   head: () => ({
@@ -60,6 +60,11 @@ function CircularsPage() {
     if (edit.file && edit.file.type !== "application/pdf") { toast.error("الملف يجب أن يكون PDF"); return; }
     const selected = edit.audience === "all" ? people.map((p) => p.user_id) : (edit.selected ?? []);
     if (!selected.length) { toast.error("حدد المستلمين"); return; }
+    let circular_no: number | undefined;
+    if (!edit.id) {
+      const { data: mx } = await supabase.from("circulars").select("circular_no").order("circular_no", { ascending: false }).limit(1);
+      circular_no = ((mx?.[0]?.circular_no as number | null) ?? 0) + 1;
+    }
     setBusy(true);
     try {
       const id = edit.id ?? crypto.randomUUID();
@@ -72,7 +77,7 @@ function CircularsPage() {
         file_path = path; file_name = edit.file.name;
       }
       const row = { id, title: edit.title.trim(), circular_date: edit.circular_date || new Date().toISOString().slice(0, 10), audience: edit.audience ?? "selected", file_path, file_name };
-      const { error } = await supabase.from("circulars").upsert(row);
+      const { error } = await supabase.from("circulars").upsert(circular_no ? { ...row, circular_no } : row);
       if (error) throw error;
       const existing = recs.filter((r) => r.circular_id === id);
       const remove = existing.filter((r) => !selected.includes(r.user_id)).map((r) => r.id);
@@ -123,7 +128,7 @@ function CircularsPage() {
                 <FileText className="h-8 w-8 shrink-0 text-gold" />
                 <Link to="/circulars/$id" params={{ id: c.id }} className="min-w-0 flex-1">
                   <div className="font-bold">{c.title}</div>
-                  <div className="text-xs text-muted-foreground">{new Date(c.circular_date).toLocaleDateString("ar-SA")} {isAdmin && `· ${rs.length} مستلم`}</div>
+                  <div className="text-xs text-muted-foreground">{fmtNo(c.circular_no) && `رقم ${fmtNo(c.circular_no)} · `}{new Date(c.circular_date).toLocaleDateString("ar-SA")} {isAdmin && `· ${rs.length} مستلم`}</div>
                 </Link>
                 {isAdmin ? <>
                   <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">{done} / {rs.length} اطّلع</span>
