@@ -32,6 +32,7 @@ function CircularsPage() {
   const [edit, setEdit] = useState<Partial<Circular> & { selected?: string[]; file?: File | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [q, setQ] = useState("");
+  const [tab, setTab] = useState<"circ" | "letters">("circ");
 
   async function load() {
     const [c, r, e] = await Promise.all([
@@ -61,11 +62,6 @@ function CircularsPage() {
     if (edit.file && edit.file.type !== "application/pdf") { toast.error("الملف يجب أن يكون PDF"); return; }
     const selected = edit.audience === "all" ? people.map((p) => p.user_id) : (edit.selected ?? []);
     if (!selected.length) { toast.error("حدد المستلمين"); return; }
-    let nextNo: number | null = null;
-    if (!edit.id) {
-      const { data: mx } = await supabase.from("circulars").select("circular_no").order("circular_no", { ascending: false }).limit(1);
-      nextNo = ((mx?.[0]?.circular_no as number | null) ?? 0) + 1;
-    }
     setBusy(true);
     try {
       const id = edit.id ?? crypto.randomUUID();
@@ -77,7 +73,7 @@ function CircularsPage() {
         if (file_path) await supabase.storage.from("circulars").remove([file_path]);
         file_path = path; file_name = edit.file.name;
       }
-      const row = { id, title: edit.title.trim(), circular_no: edit.id ? edit.circular_no ?? null : nextNo, circular_date: edit.circular_date || new Date().toISOString().slice(0, 10), audience: edit.audience ?? "selected", file_path, file_name };
+      const row = { id, title: edit.title.trim(), circular_no: edit.circular_no ?? null, circular_date: edit.circular_date || new Date().toISOString().slice(0, 10), audience: edit.audience ?? "selected", file_path, file_name };
       const { error } = await supabase.from("circulars").upsert(row);
       if (error) throw error;
       const existing = recs.filter((r) => r.circular_id === id);
@@ -116,6 +112,8 @@ function CircularsPage() {
           <div className="flex-1"><h1 className="font-display text-3xl">التعاميم</h1><p className="mt-1 text-sm text-muted-foreground">{isAdmin ? "رفع التعاميم وتحديد المستلمين ومتابعة الاطلاع" : "التعاميم الموجهة إليك — وقّع للاطلاع"}</p></div>
           {isAdmin && <button onClick={() => setEdit({ audience: "all", circular_date: new Date().toISOString().slice(0, 10), selected: [] })} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground hover:opacity-90"><Plus className="h-4 w-4" />تعميم جديد</button>}
         </div>
+        {isAdmin && <div className="mb-5 inline-flex rounded-xl border border-border bg-card p-1 text-sm">{([["circ", "التعاميم"], ["letters", "الخطابات"]] as const).map(([k, t]) => <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-5 py-2 font-bold ${tab === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{t}</button>)}</div>}
+        {tab === "circ" && <>
         <div className="relative mb-4 max-w-sm"><Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث بعنوان التعميم" className="w-full rounded-lg border border-border bg-card py-2 pe-3 ps-3 pr-9 text-sm" /></div>
 
         <div className="grid gap-3">
@@ -142,15 +140,17 @@ function CircularsPage() {
             );
           })}
         </div>
-        {isAdmin && <CircularLetters onSend={(file, title, date) => { setEdit({ audience: "all", title, circular_date: date, selected: [], file }); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
+        </>}
+        {isAdmin && tab === "letters" && <CircularLetters onSend={(file, title, date) => { setTab("circ"); setEdit({ audience: "all", title, circular_date: date, selected: [], file }); }} />}
       </main>
 
       {edit && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4" onClick={() => !busy && setEdit(null)}>
           <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-6" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-4 flex items-center justify-between"><h2 className="font-display text-xl">{edit.id ? "تعديل التعميم" : "تعميم جديد"}{edit.circular_no && <span className="ms-3 text-sm font-normal text-muted-foreground">رقم {fmtNo(edit.circular_no)}</span>}</h2><button onClick={() => setEdit(null)}><X className="h-5 w-5" /></button></div>
+            <div className="mb-4 flex items-center justify-between"><h2 className="font-display text-xl">{edit.id ? "تعديل التعميم" : "تعميم جديد"}</h2><button onClick={() => setEdit(null)}><X className="h-5 w-5" /></button></div>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm sm:col-span-2">العنوان<input value={edit.title ?? ""} onChange={(e) => setEdit({ ...edit, title: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
+              <label className="text-sm">رقم التعميم<input inputMode="numeric" value={edit.circular_no == null ? "" : String(edit.circular_no)} onChange={(e) => { const v = e.target.value.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\D/g, ""); setEdit({ ...edit, circular_no: v ? Number(v) : null }); }} placeholder="اكتب رقم التعميم" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
               <label className="text-sm">التاريخ<input type="date" value={edit.circular_date ?? ""} onChange={(e) => setEdit({ ...edit, circular_date: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
               <label className="text-sm">ملف PDF {edit.file_name && <span className="text-xs text-muted-foreground">(الحالي: {edit.file_name})</span>}<input type="file" accept="application/pdf" onChange={(e) => setEdit({ ...edit, file: e.target.files?.[0] ?? null })} className="mt-1 w-full text-sm" /></label>
             </div>
