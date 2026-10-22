@@ -310,6 +310,51 @@ export type Database = {
         }
         Relationships: []
       }
+      circular_letters: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string | null
+          deputy_name: string
+          deputy_title: string
+          id: string
+          letter_date: string
+          letter_no: string
+          recipient: string
+          signers: string
+          subject: string
+          updated_at: string
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          deputy_name?: string
+          deputy_title?: string
+          id?: string
+          letter_date?: string
+          letter_no?: string
+          recipient?: string
+          signers?: string
+          subject?: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          deputy_name?: string
+          deputy_title?: string
+          id?: string
+          letter_date?: string
+          letter_no?: string
+          recipient?: string
+          signers?: string
+          subject?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       circular_recipients: {
         Row: {
           circular_id: string
