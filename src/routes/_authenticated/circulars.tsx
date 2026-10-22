@@ -142,7 +142,7 @@ function CircularsPage() {
             );
           })}
         </div>
-        {isAdmin && <CircularLetters />}
+        {isAdmin && <CircularLetters onSend={(file, title, date) => { setEdit({ audience: "all", title, circular_date: date, selected: [], file }); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
       </main>
 
       {edit && (
