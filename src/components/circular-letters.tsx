@@ -39,7 +39,7 @@ export function CircularLetters() {
     if (edit.signers !== "principal" && !edit.deputy_name?.trim()) return void toast.error("اختر الوكيل");
     const { data: u } = await supabase.auth.getUser();
     const row = { letter_no: edit.letter_no ?? "", letter_date: edit.letter_date || today(), subject: edit.subject.trim(), recipient: edit.recipient ?? "", body: edit.body ?? "", signers: edit.signers ?? "principal", deputy_name: edit.deputy_name ?? "", deputy_title: edit.deputy_title || "وكيل المدرسة", updated_at: new Date().toISOString() };
-    const { error } = edit.id ? await supabase.from("circular_letters").update(row).eq("id", edit.id) : await supabase.from("circular_letters").insert({ ...row, created_by: u.user?.id });
+    const { error } = edit.id ? await supabase.from("circular_letters").update(row).eq("id", edit.id) : await supabase.from("circular_letters").insert({ ...row, created_by: u.user?.id ?? null });
     if (error) return void toast.error("تعذّر الحفظ");
     toast.success("تم حفظ الخطاب"); setEdit(null); void load();
   }
