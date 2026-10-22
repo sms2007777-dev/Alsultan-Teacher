@@ -1,0 +1,24 @@
+export type Circular = { id: string; title: string; circular_date: string; file_path: string; file_name: string; audience: string; created_at: string };
+export type Recipient = { id: string; circular_id: string; user_id: string; person_name: string; person_kind: string };
+export type CEvent = { id: string; circular_id: string; user_id: string; actor_name: string; event: string; created_at: string };
+
+export const shareUrl = (id: string) => `${typeof window === "undefined" ? "" : window.location.origin}/c/${id}`;
+export const whatsappUrl = (title: string, id: string) =>
+  `https://wa.me/?text=${encodeURIComponent(`تعميم: ${title}\nيرجى الدخول والتوقيع بالاطلاع:\n${shareUrl(id)}`)}`;
+export const fmtDT = (s?: string | null) => (s ? new Date(s).toLocaleString("ar-SA", { dateStyle: "medium", timeStyle: "short" }) : "—");
+
+export function statusOf(evs: CEvent[], userId: string) {
+  const mine = evs.filter((e) => e.user_id === userId);
+  const signed = mine.find((e) => e.event === "signed");
+  const opened = mine.filter((e) => e.event === "opened").sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
+  const visit = mine.filter((e) => e.event === "link_visit").sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
+  return { signed, opened, visit, done: Boolean(signed && opened) };
+}
+
+export function exportCsv(name: string, rows: string[][]) {
+  const csv = "\uFEFF" + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = `${name}.csv`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
