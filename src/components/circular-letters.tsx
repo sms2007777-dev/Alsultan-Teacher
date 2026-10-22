@@ -1,0 +1,125 @@
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { FileText, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { PrintHeader } from "@/components/print-header";
+import { hijri } from "@/lib/accountability";
+import { printPage } from "@/lib/print";
+
+type Letter = {
+  id: string; letter_no: string; letter_date: string; subject: string; recipient: string; body: string;
+  signers: string; deputy_name: string; deputy_title: string;
+};
+type Signer = "principal" | "deputy" | "both";
+const today = () => new Date().toISOString().slice(0, 10);
+const blank = (): Partial<Letter> => ({ letter_no: "", letter_date: today(), subject: "", recipient: "", body: "", signers: "principal", deputy_name: "", deputy_title: "وكيل المدرسة" });
+
+export function CircularLetters() {
+  const [list, setList] = useState<Letter[]>([]);
+  const [principal, setPrincipal] = useState("");
+  const [deputies, setDeputies] = useState<{ name: string; title: string }[]>([]);
+  const [edit, setEdit] = useState<Partial<Letter> | null>(null);
+  const [printing, setPrinting] = useState<Letter | null>(null);
+
+  async function load() {
+    const { data } = await supabase.from("circular_letters").select("*").order("letter_date", { ascending: false });
+    setList((data ?? []) as Letter[]);
+  }
+  useEffect(() => {
+    void load();
+    supabase.from("school_profile").select("principal_name").eq("id", 1).maybeSingle().then(({ data }) => setPrincipal(data?.principal_name ?? ""));
+    supabase.from("staff").select("full_name, position").ilike("position", "%وكيل%").then(({ data }) => setDeputies((data ?? []).map((s) => ({ name: s.full_name, title: s.position }))));
+  }, []);
+  useEffect(() => { const f = () => setPrinting(null); window.addEventListener("afterprint", f); return () => window.removeEventListener("afterprint", f); }, []);
+
+  async function save() {
+    if (!edit) return;
+    if (!edit.subject?.trim()) return void toast.error("اكتب موضوع الخطاب");
+    if (edit.signers !== "principal" && !edit.deputy_name?.trim()) return void toast.error("اختر الوكيل");
+    const { data: u } = await supabase.auth.getUser();
+    const row = { letter_no: edit.letter_no ?? "", letter_date: edit.letter_date || today(), subject: edit.subject.trim(), recipient: edit.recipient ?? "", body: edit.body ?? "", signers: edit.signers ?? "principal", deputy_name: edit.deputy_name ?? "", deputy_title: edit.deputy_title || "وكيل المدرسة", updated_at: new Date().toISOString() };
+    const { error } = edit.id ? await supabase.from("circular_letters").update(row).eq("id", edit.id) : await supabase.from("circular_letters").insert({ ...row, created_by: u.user?.id ?? null });
+    if (error) return void toast.error("تعذّر الحفظ");
+    toast.success("تم حفظ الخطاب"); setEdit(null); void load();
+  }
+  async function del(l: Letter) {
+    if (!window.confirm(`حذف خطاب «${l.subject}»؟`)) return;
+    await supabase.from("circular_letters").delete().eq("id", l.id); void load();
+  }
+
+  if (printing) {
+    const l = printing; const s = l.signers as Signer;
+    const Sig = ({ title, name }: { title: string; name: string }) => (
+      <div style={{ textAlign: "center", minWidth: "60mm" }}><div style={{ fontWeight: 700 }}>{title}</div><div style={{ marginTop: 6 }}>{name || "................"}</div><div style={{ marginTop: 10 }}>التوقيع: ................</div></div>
+    );
+    return createPortal(
+      <div className="letter-host letter-print fixed inset-0 z-[100] overflow-auto bg-white p-6 text-black" dir="rtl">
+        <style>{`@media print{@page{size:A4 portrait;margin:12mm}html,body{background:#fff!important}body>*:not(.letter-host){display:none!important}.no-print{display:none!important}.letter-print{position:static!important;padding:0!important;overflow:visible!important;inset:auto!important}}.letter-print .lb{white-space:pre-wrap;line-height:2;font-size:14px;text-align:justify}.letter-print .sigs{break-inside:avoid;display:flex;justify-content:space-between;gap:16px;margin-top:40px}`}</style>
+        <div className="no-print mb-4 flex gap-2"><button onClick={() => setPrinting(null)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={() => printPage()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button></div>
+        <PrintHeader />
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, margin: "8px 0 14px" }}>
+          <div><b>الرقم:</b> {l.letter_no || "—"}</div>
+          <div><b>التاريخ:</b> {hijri(l.letter_date)} الموافق {l.letter_date}م</div>
+        </div>
+        {l.recipient && <p style={{ fontWeight: 700, fontSize: 14 }}>{l.recipient}</p>}
+        <p style={{ textAlign: "center", fontWeight: 800, fontSize: 16, margin: "12px 0" }}>الموضوع: {l.subject}</p>
+        <div className="lb">{l.body}</div>
+        <div className="sigs" style={{ justifyContent: s === "both" ? "space-between" : "flex-end" }}>
+          {(s === "deputy" || s === "both") && <Sig title={l.deputy_title || "وكيل المدرسة"} name={l.deputy_name} />}
+          {(s === "principal" || s === "both") && <Sig title="مدير المدرسة" name={principal} />}
+        </div>
+      </div>, document.body);
+  }
+
+  const inp = "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm";
+  return (
+    <section className="mt-10">
+      <div className="mb-4 flex items-center gap-3">
+        <FileText className="h-5 w-5 text-gold" /><h2 className="flex-1 font-display text-2xl">الخطابات</h2>
+        <button onClick={() => setEdit(blank())} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground"><Plus className="h-4 w-4" />خطاب جديد</button>
+      </div>
+      <div className="grid gap-3">
+        {list.length === 0 && <div className="rounded-xl border border-dashed border-border p-8 text-center text-muted-foreground">لا توجد خطابات</div>}
+        {list.map((l) => (
+          <div key={l.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4">
+            <div className="flex-1"><div className="font-bold">{l.subject}</div><div className="text-xs text-muted-foreground">رقم {l.letter_no || "—"} · {hijri(l.letter_date)} · {l.signers === "both" ? "المدير والوكيل" : l.signers === "deputy" ? "الوكيل" : "المدير"}</div></div>
+            <button onClick={() => setPrinting(l)} className="rounded-lg border border-border p-2" aria-label="طباعة"><Printer className="h-4 w-4" /></button>
+            <button onClick={() => setEdit(l)} className="rounded-lg border border-border p-2" aria-label="تعديل"><Pencil className="h-4 w-4" /></button>
+            <button onClick={() => del(l)} className="rounded-lg border border-border p-2 text-destructive" aria-label="حذف"><Trash2 className="h-4 w-4" /></button>
+          </div>
+        ))}
+      </div>
+
+      {edit && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4" dir="rtl">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-auto rounded-2xl border border-border bg-card p-5">
+            <div className="mb-4 flex items-center"><h3 className="flex-1 font-display text-xl">{edit.id ? "تعديل خطاب" : "خطاب جديد"}</h3><button onClick={() => setEdit(null)} aria-label="إغلاق"><X className="h-5 w-5" /></button></div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="text-sm">رقم الخطاب<input className={inp} value={edit.letter_no ?? ""} onChange={(e) => setEdit({ ...edit, letter_no: e.target.value })} /></label>
+              <label className="text-sm">التاريخ<input type="date" className={inp} value={edit.letter_date ?? ""} onChange={(e) => setEdit({ ...edit, letter_date: e.target.value })} /><span className="text-xs text-muted-foreground">{edit.letter_date ? `${hijri(edit.letter_date)}` : ""}</span></label>
+              <label className="text-sm sm:col-span-2">الموجّه إليه (اختياري)<input className={inp} placeholder="المكرم/ ... حفظه الله" value={edit.recipient ?? ""} onChange={(e) => setEdit({ ...edit, recipient: e.target.value })} /></label>
+              <label className="text-sm sm:col-span-2">الموضوع<input className={inp} value={edit.subject ?? ""} onChange={(e) => setEdit({ ...edit, subject: e.target.value })} /></label>
+              <label className="text-sm sm:col-span-2">نص الخطاب (اكتب أو الصق)<textarea rows={10} className={inp} value={edit.body ?? ""} onChange={(e) => setEdit({ ...edit, body: e.target.value })} /></label>
+              <label className="text-sm">التوقيع
+                <select className={inp} value={edit.signers ?? "principal"} onChange={(e) => setEdit({ ...edit, signers: e.target.value })}>
+                  <option value="principal">مدير المدرسة</option><option value="deputy">الوكيل</option><option value="both">المدير والوكيل معًا</option>
+                </select>
+                <span className="text-xs text-muted-foreground">المدير: {principal || "غير مسجل"}</span>
+              </label>
+              {edit.signers !== "principal" && (
+                <label className="text-sm">الوكيل
+                  <select className={inp} value={edit.deputy_name ?? ""} onChange={(e) => { const d = deputies.find((x) => x.name === e.target.value); setEdit({ ...edit, deputy_name: e.target.value, deputy_title: d?.title || "وكيل المدرسة" }); }}>
+                    <option value="">— اختر —</option>
+                    {deputies.map((d) => <option key={d.name} value={d.name}>{d.name} · {d.title}</option>)}
+                  </select>
+                </label>
+              )}
+            </div>
+            <div className="mt-5 flex gap-2"><button onClick={save} className="rounded-lg bg-primary px-5 py-2 text-sm font-bold text-primary-foreground">حفظ</button><button onClick={() => setEdit(null)} className="rounded-lg border border-border px-5 py-2 text-sm">إلغاء</button></div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
