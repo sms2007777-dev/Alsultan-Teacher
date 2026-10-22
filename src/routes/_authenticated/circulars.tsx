@@ -60,10 +60,10 @@ function CircularsPage() {
     if (edit.file && edit.file.type !== "application/pdf") { toast.error("الملف يجب أن يكون PDF"); return; }
     const selected = edit.audience === "all" ? people.map((p) => p.user_id) : (edit.selected ?? []);
     if (!selected.length) { toast.error("حدد المستلمين"); return; }
-    let circular_no: number | undefined;
+    let nextNo: number | null = null;
     if (!edit.id) {
       const { data: mx } = await supabase.from("circulars").select("circular_no").order("circular_no", { ascending: false }).limit(1);
-      circular_no = ((mx?.[0]?.circular_no as number | null) ?? 0) + 1;
+      nextNo = ((mx?.[0]?.circular_no as number | null) ?? 0) + 1;
     }
     setBusy(true);
     try {
