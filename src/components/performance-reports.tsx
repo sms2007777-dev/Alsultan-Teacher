@@ -23,9 +23,10 @@ export function PerformanceReports({ uid, name, readOnly = false }: { uid: strin
   const [editingFile, setEditingFile] = useState<ReportFile | null>(null), [fileName, setFileName] = useState('');
   const sourceInput = useRef<HTMLInputElement>(null), attachmentInput = useRef<HTMLInputElement>(null), target = useRef(''), replacing = useRef<ReportFile | null>(null);
   const extract = useServerFn(extractReportOutline), genGoals = useServerFn(generateReportGoals);
-  const [idea, setIdea] = useState(''), [classOpts, setClassOpts] = useState<string[]>([]), [thumbs, setThumbs] = useState<Record<string, string>>({});
+  const [idea, setIdea] = useState(''), [grades, setGrades] = useState<{ grade: string; sections: string[] }[]>([]), [thumbs, setThumbs] = useState<Record<string, string>>({});
+  const [picker, setPicker] = useState(false), [sel, setSel] = useState<{ full: string[]; parts: string[] }>({ full: [], parts: [] });
   const imageInput = useRef<HTMLInputElement>(null);
-  useEffect(() => { void supabase.from('classes').select('grade,name,section').order('grade').then(({ data }) => setClassOpts([...new Set((data ?? []).map(c => [c.grade, c.name || c.section].filter(Boolean).join(' / ')))])); }, []);
+  useEffect(() => { void supabase.from('classes').select('grade,name,section').order('grade').then(({ data }) => { const map = new Map<string, string[]>(); for (const c of data ?? []) { const arr = map.get(c.grade) ?? []; arr.push(c.name ? `${c.name}` : `فصل ${c.section}`); map.set(c.grade, arr); } setGrades([...map].map(([grade, sections]) => ({ grade, sections }))); }); }, []);
   useEffect(() => { let on = true; void (async () => { const next: Record<string, string> = {}; for (const f of files.filter(f => f.mime.startsWith('image/'))) { if (thumbs[f.id]) { next[f.id] = thumbs[f.id]!; continue; } const r = await supabase.storage.from('performance-reports').createSignedUrl(f.path, 3600); if (r.data) next[f.id] = r.data.signedUrl; } if (on) setThumbs(next); })(); return () => { on = false; }; }, [files]);
   const load = useCallback(async () => {
     const rows: Report[] = [];
