@@ -57,11 +57,11 @@ function CircularView() {
   const mine = statusOf(evs, user.id);
 
   async function sign() {
-    if (!agree) return toast.error("يجب تأكيد الإقرار أولًا");
+    if (!agree) { toast.error("يجب تأكيد الإقرار أولًا"); return; }
     setBusy(true);
     const { error } = await supabase.rpc("circular_log", { _id: id, _event: "signed", _typed_name: typed });
     setBusy(false);
-    if (error) return toast.error(error.message);
+    if (error) { toast.error(error.message); return; }
     toast.success("تم تسجيل توقيعك"); await load();
   }
 

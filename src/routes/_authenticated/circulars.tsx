@@ -55,11 +55,11 @@ function CircularsPage() {
 
   async function save() {
     if (!edit) return;
-    if (!edit.title?.trim()) return toast.error("اكتب عنوان التعميم");
-    if (!edit.id && !edit.file) return toast.error("ارفع ملف PDF للتعميم");
-    if (edit.file && edit.file.type !== "application/pdf") return toast.error("الملف يجب أن يكون PDF");
+    if (!edit.title?.trim()) { toast.error("اكتب عنوان التعميم"); return; }
+    if (!edit.id && !edit.file) { toast.error("ارفع ملف PDF للتعميم"); return; }
+    if (edit.file && edit.file.type !== "application/pdf") { toast.error("الملف يجب أن يكون PDF"); return; }
     const selected = edit.audience === "all" ? people.map((p) => p.user_id) : (edit.selected ?? []);
-    if (!selected.length) return toast.error("حدد المستلمين");
+    if (!selected.length) { toast.error("حدد المستلمين"); return; }
     setBusy(true);
     try {
       const id = edit.id ?? crypto.randomUUID();
@@ -88,7 +88,7 @@ function CircularsPage() {
   async function del(c: Circular) {
     if (!confirm(`حذف التعميم «${c.title}»؟ سيبقى سجل التوقيعات محفوظًا.`)) return;
     const { error } = await supabase.from("circulars").delete().eq("id", c.id);
-    if (error) return toast.error("تعذر الحذف");
+    if (error) { toast.error("تعذر الحذف"); return; }
     if (c.file_path) await supabase.storage.from("circulars").remove([c.file_path]);
     toast.success("تم الحذف"); void load();
   }
