@@ -1,0 +1,1 @@
+ALTER TABLE public.performance_reports ADD COLUMN IF NOT EXISTS grade_class text NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS exec_date date, ADD COLUMN IF NOT EXISTS target_count integer;
