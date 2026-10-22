@@ -1,6 +1,6 @@
 export type Circular = { id: string; title: string; circular_date: string; file_path: string; file_name: string; audience: string; created_at: string };
 export type Recipient = { id: string; circular_id: string; user_id: string; person_name: string; person_kind: string };
-export type CEvent = { id: string; circular_id: string; user_id: string; actor_name: string; event: string; created_at: string };
+export type CEvent = { id: string; circular_id: string; user_id: string; actor_name: string; event: string; created_at: string; signature?: string | null; verify_code?: string | null };
 
 export const shareUrl = (id: string) => `${typeof window === "undefined" ? "" : window.location.origin}/c/${id}`;
 export const whatsappUrl = (title: string, id: string) =>

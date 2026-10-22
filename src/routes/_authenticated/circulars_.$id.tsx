@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Download, FileCheck2, Lock, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { SignaturePad } from "@/components/signature-pad";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { type CEvent, type Circular, type Recipient, exportCsv, fmtDT, statusOf } from "@/lib/circulars";
@@ -30,7 +31,10 @@ function CircularView() {
   const [evs, setEvs] = useState<CEvent[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [agree, setAgree] = useState(false);
-  const [typed, setTyped] = useState("");
+  const [sig, setSig] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [useSaved, setUseSaved] = useState(false);
+  const [save, setSave] = useState(true);
   const [busy, setBusy] = useState(false);
   const [pdf, setPdf] = useState<string | null>(null);
   const visited = useRef(false);
@@ -39,7 +43,7 @@ function CircularView() {
     const [a, r, e] = await Promise.all([
       supabase.from("circulars").select("*").eq("id", id).maybeSingle(),
       supabase.from("circular_recipients").select("*").eq("circular_id", id).order("person_name"),
-      supabase.from("circular_events").select("id,circular_id,user_id,actor_name,event,created_at").eq("circular_id", id).order("created_at").limit(20000),
+      supabase.from("circular_events").select("id,circular_id,user_id,actor_name,event,created_at,signature,verify_code").eq("circular_id", id).order("created_at").limit(20000),
     ]);
     setC(a.data as Circular | null);
     const rs = (r.data ?? []) as Recipient[];
@@ -52,14 +56,17 @@ function CircularView() {
       if (mine && !visited.current) { visited.current = true; void supabase.rpc("circular_log", { _id: id, _event: "link_visit" }); }
     });
   }, [id]);
+  useEffect(() => { void supabase.from("user_signatures").select("signature").eq("user_id", user.id).maybeSingle().then(({ data }) => { if (data) { setSaved(data.signature); setUseSaved(true); } }); }, [user.id]);
   useEffect(() => () => { if (pdf) URL.revokeObjectURL(pdf); }, [pdf]);
 
   const mine = statusOf(evs, user.id);
 
   async function sign() {
     if (!agree) { toast.error("يجب تأكيد الإقرار أولًا"); return; }
+    const image = useSaved ? saved : sig;
+    if (!image) { toast.error("ارسم توقيعك أولًا"); return; }
     setBusy(true);
-    const { error } = await supabase.rpc("circular_log", { _id: id, _event: "signed", _typed_name: typed });
+    const { error } = await supabase.rpc("circular_sign", { _id: id, _signature: image, _save: !useSaved && save });
     setBusy(false);
     if (error) { toast.error(error.message); return; }
     toast.success("تم تسجيل توقيعك"); await load();
@@ -102,12 +109,19 @@ function CircularView() {
             {!mine.signed ? (<>
               <div className="mb-3 flex items-center gap-2 font-bold"><Lock className="h-5 w-5 text-gold" />الملف مقفل حتى الإقرار والتوقيع</div>
               <label className="flex items-start gap-2 text-sm leading-7"><input type="checkbox" className="mt-2" checked={agree} onChange={(e) => setAgree(e.target.checked)} />أقرّ أنا <b className="mx-1">{me.person_name}</b> باستلام هذا التعميم والاطلاع على ما ورد فيه والالتزام بتنفيذه.</label>
-              <label className="mt-3 block text-sm">اكتب اسمك كما هو مسجل في المنصة للتوقيع
-                <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={me.person_name} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 font-display text-lg" />
-              </label>
-              <button disabled={busy || !agree || !typed.trim()} onClick={() => void sign()} className="mt-4 rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50">توقيع وإقرار</button>
+              <div className="mt-4">
+                {saved && <div className="mb-3 flex flex-wrap gap-2 text-sm">
+                  <button type="button" onClick={() => setUseSaved(true)} className={`rounded-lg border px-3 py-1.5 ${useSaved ? "border-gold bg-gold/10 font-bold" : "border-border"}`}>توقيعي المعتمد</button>
+                  <button type="button" onClick={() => setUseSaved(false)} className={`rounded-lg border px-3 py-1.5 ${!useSaved ? "border-gold bg-gold/10 font-bold" : "border-border"}`}>رسم توقيع جديد</button>
+                </div>}
+                {useSaved && saved ? <div className="grid h-44 place-items-center rounded-xl border-2 border-gold bg-background"><img src={saved} alt="توقيعي المعتمد" className="max-h-36" /></div>
+                  : <><SignaturePad onChange={setSig} />
+                    <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} />حفظ هذا توقيعي المعتمد للتعاميم القادمة</label></>}
+              </div>
+              <button disabled={busy || !agree || !(useSaved ? saved : sig)} onClick={() => void sign()} className="mt-4 rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50">اعتماد التوقيع والإقرار</button>
             </>) : (<>
-              <div className="flex flex-wrap items-center gap-3 text-sm"><FileCheck2 className="h-5 w-5 text-primary" />وقّعت بتاريخ {fmtDT(mine.signed.created_at)}{mine.opened && <span className="text-muted-foreground">· أول اطلاع على الملف {fmtDT(mine.opened.created_at)}</span>}</div>
+              <SignStamp e={mine.signed} name={me.person_name} />
+              <div className="mt-3 flex flex-wrap items-center gap-3 text-sm"><FileCheck2 className="h-5 w-5 text-primary" />وقّعت بتاريخ {fmtDT(mine.signed.created_at)}{mine.opened && <span className="text-muted-foreground">· أول اطلاع على الملف {fmtDT(mine.opened.created_at)}</span>}</div>
               <button disabled={busy} onClick={() => void openFile()} className="mt-4 rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "جارٍ الفتح…" : "فتح ملف التعميم"}</button>
             </>)}
           </section>
@@ -148,18 +162,29 @@ function Table({ rows }: { rows: { r: Recipient; s: ReturnType<typeof statusOf> 
   return (
     <div className="overflow-x-auto rounded-xl border border-border">
       <table className="w-full border-collapse text-sm">
-        <thead className="bg-muted"><tr>{["م", "الاسم", "الصفة", "الحالة", "التوقيع", "فتح الملف"].map((h) => <th key={h} className="border border-border px-2 py-2 text-right">{h}</th>)}</tr></thead>
+        <thead className="bg-muted"><tr>{["م", "الاسم", "الصفة", "الحالة", "التوقيع", "وقت التوقيع", "فتح الملف"].map((h) => <th key={h} className="border border-border px-2 py-2 text-right">{h}</th>)}</tr></thead>
         <tbody>{rows.map(({ r, s }, i) => (
           <tr key={r.id}>
             <td className="border border-border px-2 py-1.5">{i + 1}</td>
             <td className="border border-border px-2 py-1.5 font-bold">{r.person_name}</td>
             <td className="border border-border px-2 py-1.5">{r.person_kind}</td>
             <td className={`border border-border px-2 py-1.5 font-bold ${s.done ? "text-primary" : "text-destructive"}`}>{s.done ? "وقّع واطّلع" : s.signed ? "وقّع ولم يفتح" : "لم يطّلع"}</td>
+            <td className="border border-border px-2 py-1">{s.signed?.signature ? <img src={s.signed.signature} alt={`توقيع ${r.person_name}`} className="h-10 max-w-[120px] object-contain" /> : "—"}{s.signed?.verify_code && <div className="text-[10px] text-muted-foreground">ت-{s.signed.verify_code}</div>}</td>
             <td className="border border-border px-2 py-1.5">{fmtDT(s.signed?.created_at)}</td>
             <td className="border border-border px-2 py-1.5">{fmtDT(s.opened?.created_at)}</td>
           </tr>
         ))}</tbody>
       </table>
+    </div>
+  );
+}
+
+function SignStamp({ e, name }: { e: CEvent; name: string }) {
+  const hijri = new Date(e.created_at).toLocaleString("ar-SA-u-ca-islamic-umalqura", { dateStyle: "long", timeStyle: "short" });
+  return (
+    <div className="inline-flex items-center gap-4 rounded-xl border-2 border-gold bg-background px-4 py-3">
+      {e.signature && <img src={e.signature} alt="توقيعي" className="h-16 max-w-[160px] object-contain" />}
+      <div className="text-xs leading-6"><div className="font-bold text-primary">ختم الاطلاع</div><div>{name}</div><div className="text-muted-foreground">{hijri}</div>{e.verify_code && <div className="font-mono">ت-{e.verify_code}</div>}</div>
     </div>
   );
 }
