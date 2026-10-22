@@ -1,0 +1,1 @@
+ALTER TABLE public.performance_reports ADD COLUMN IF NOT EXISTS goals text NOT NULL DEFAULT '';
