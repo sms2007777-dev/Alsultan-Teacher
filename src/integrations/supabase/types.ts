@@ -1635,11 +1635,14 @@ export type Database = {
           academic_year: string
           cover: string
           created_at: string
+          exec_date: string | null
           goals: string
+          grade_class: string
           id: string
           outline: Json
           revision: number
           school_name: string
+          target_count: number | null
           teacher_name: string
           title: string
           updated_at: string
@@ -1649,11 +1652,14 @@ export type Database = {
           academic_year?: string
           cover?: string
           created_at?: string
+          exec_date?: string | null
           goals?: string
+          grade_class?: string
           id?: string
           outline?: Json
           revision?: number
           school_name?: string
+          target_count?: number | null
           teacher_name?: string
           title?: string
           updated_at?: string
@@ -1663,11 +1669,14 @@ export type Database = {
           academic_year?: string
           cover?: string
           created_at?: string
+          exec_date?: string | null
           goals?: string
+          grade_class?: string
           id?: string
           outline?: Json
           revision?: number
           school_name?: string
+          target_count?: number | null
           teacher_name?: string
           title?: string
           updated_at?: string
