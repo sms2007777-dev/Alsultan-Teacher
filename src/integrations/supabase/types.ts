@@ -1635,6 +1635,7 @@ export type Database = {
           academic_year: string
           cover: string
           created_at: string
+          goals: string
           id: string
           outline: Json
           revision: number
@@ -1648,6 +1649,7 @@ export type Database = {
           academic_year?: string
           cover?: string
           created_at?: string
+          goals?: string
           id?: string
           outline?: Json
           revision?: number
@@ -1661,6 +1663,7 @@ export type Database = {
           academic_year?: string
           cover?: string
           created_at?: string
+          goals?: string
           id?: string
           outline?: Json
           revision?: number
