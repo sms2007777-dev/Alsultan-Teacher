@@ -41,6 +41,13 @@ export function ReportDocument({ report, files, selected, onClose }: { report: R
         await document.fonts.ready;
         const output: ContentPage[] = [];
         const photoPages: ContentPage[] = [];
+        const general: { src: string; caption: string }[] = [];
+        for (const file of files.filter(f => f.section_id === 'report-photos' && f.mime !== 'application/pdf')) {
+          const result = await supabase.storage.from('performance-reports').download(file.path);
+          if (result.error || !result.data) throw new Error(`تعذّر تحميل الصورة «${file.name}»؛ لم يُصدر تقرير ناقص.`);
+          general.push({ src: await blobUrl(result.data), caption: file.name.replace(/\.[^.]+$/, '') });
+        }
+        for (let i = 0; i < general.length; i += 4) output.push({ main: 'صور التقرير', section: '', sectionId: 'report-photos', photos: general.slice(i, i + 4) });
         for (const item of items) {
           if (!item.sections.length) output.push({ main: item.title, section: '', sectionId: item.id, body: 'لا توجد أقسام فرعية.' });
           for (const section of item.sections) {
