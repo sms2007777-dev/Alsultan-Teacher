@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Copy, FileText, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { CircularLetters } from "@/components/circular-letters";
 import { IconEvidence } from "@/components/sultan-icons";
 import { type CEvent, type Circular, type Recipient, fmtNo, shareUrl, statusOf, whatsappUrl } from "@/lib/circulars";
 
@@ -141,6 +142,7 @@ function CircularsPage() {
             );
           })}
         </div>
+        {isAdmin && <CircularLetters />}
       </main>
 
       {edit && (

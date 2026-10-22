@@ -60,7 +60,7 @@ export function CircularLetters() {
         <PrintHeader />
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, margin: "8px 0 14px" }}>
           <div><b>الرقم:</b> {l.letter_no || "—"}</div>
-          <div><b>التاريخ:</b> {hijri(l.letter_date)}هـ الموافق {l.letter_date}م</div>
+          <div><b>التاريخ:</b> {hijri(l.letter_date)} الموافق {l.letter_date}م</div>
         </div>
         {l.recipient && <p style={{ fontWeight: 700, fontSize: 14 }}>{l.recipient}</p>}
         <p style={{ textAlign: "center", fontWeight: 800, fontSize: 16, margin: "12px 0" }}>الموضوع: {l.subject}</p>
@@ -83,7 +83,7 @@ export function CircularLetters() {
         {list.length === 0 && <div className="rounded-xl border border-dashed border-border p-8 text-center text-muted-foreground">لا توجد خطابات</div>}
         {list.map((l) => (
           <div key={l.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4">
-            <div className="flex-1"><div className="font-bold">{l.subject}</div><div className="text-xs text-muted-foreground">رقم {l.letter_no || "—"} · {hijri(l.letter_date)}هـ · {l.signers === "both" ? "المدير والوكيل" : l.signers === "deputy" ? "الوكيل" : "المدير"}</div></div>
+            <div className="flex-1"><div className="font-bold">{l.subject}</div><div className="text-xs text-muted-foreground">رقم {l.letter_no || "—"} · {hijri(l.letter_date)} · {l.signers === "both" ? "المدير والوكيل" : l.signers === "deputy" ? "الوكيل" : "المدير"}</div></div>
             <button onClick={() => setPrinting(l)} className="rounded-lg border border-border p-2" aria-label="طباعة"><Printer className="h-4 w-4" /></button>
             <button onClick={() => setEdit(l)} className="rounded-lg border border-border p-2" aria-label="تعديل"><Pencil className="h-4 w-4" /></button>
             <button onClick={() => del(l)} className="rounded-lg border border-border p-2 text-destructive" aria-label="حذف"><Trash2 className="h-4 w-4" /></button>
@@ -97,7 +97,7 @@ export function CircularLetters() {
             <div className="mb-4 flex items-center"><h3 className="flex-1 font-display text-xl">{edit.id ? "تعديل خطاب" : "خطاب جديد"}</h3><button onClick={() => setEdit(null)} aria-label="إغلاق"><X className="h-5 w-5" /></button></div>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm">رقم الخطاب<input className={inp} value={edit.letter_no ?? ""} onChange={(e) => setEdit({ ...edit, letter_no: e.target.value })} /></label>
-              <label className="text-sm">التاريخ<input type="date" className={inp} value={edit.letter_date ?? ""} onChange={(e) => setEdit({ ...edit, letter_date: e.target.value })} /><span className="text-xs text-muted-foreground">{edit.letter_date ? `${hijri(edit.letter_date)}هـ` : ""}</span></label>
+              <label className="text-sm">التاريخ<input type="date" className={inp} value={edit.letter_date ?? ""} onChange={(e) => setEdit({ ...edit, letter_date: e.target.value })} /><span className="text-xs text-muted-foreground">{edit.letter_date ? `${hijri(edit.letter_date)}` : ""}</span></label>
               <label className="text-sm sm:col-span-2">الموجّه إليه (اختياري)<input className={inp} placeholder="المكرم/ ... حفظه الله" value={edit.recipient ?? ""} onChange={(e) => setEdit({ ...edit, recipient: e.target.value })} /></label>
               <label className="text-sm sm:col-span-2">الموضوع<input className={inp} value={edit.subject ?? ""} onChange={(e) => setEdit({ ...edit, subject: e.target.value })} /></label>
               <label className="text-sm sm:col-span-2">نص الخطاب (اكتب أو الصق)<textarea rows={10} className={inp} value={edit.body ?? ""} onChange={(e) => setEdit({ ...edit, body: e.target.value })} /></label>
