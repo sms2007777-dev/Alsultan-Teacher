@@ -282,7 +282,9 @@ export type Database = {
           created_at: string
           event: string
           id: string
+          signature: string | null
           user_id: string
+          verify_code: string | null
         }
         Insert: {
           actor_name?: string
@@ -291,7 +293,9 @@ export type Database = {
           created_at?: string
           event: string
           id?: string
+          signature?: string | null
           user_id: string
+          verify_code?: string | null
         }
         Update: {
           actor_name?: string
@@ -300,7 +304,9 @@ export type Database = {
           created_at?: string
           event?: string
           id?: string
+          signature?: string | null
           user_id?: string
+          verify_code?: string | null
         }
         Relationships: []
       }
@@ -3071,6 +3077,24 @@ export type Database = {
         }
         Relationships: []
       }
+      user_signatures: {
+        Row: {
+          signature: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          signature: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          signature?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       visit_templates: {
         Row: {
           created_at: string
@@ -3114,6 +3138,10 @@ export type Database = {
       circular_log: {
         Args: { _event: string; _id: string; _typed_name?: string }
         Returns: string
+      }
+      circular_sign: {
+        Args: { _id: string; _save?: boolean; _signature: string }
+        Returns: Json
       }
       has_role: {
         Args: {

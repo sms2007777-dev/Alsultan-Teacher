@@ -694,6 +694,13 @@
       "when": 1792699476978,
       "tag": "0098_circulars_fix_policy",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1792701290838,
+      "tag": "0099_circular_hand_signature",
+      "breakpoints": true
     }
   ]
 }
