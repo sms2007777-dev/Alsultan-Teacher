@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FileText, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -15,7 +15,24 @@ type Signer = "principal" | "deputy" | "both";
 const today = () => new Date().toISOString().slice(0, 10);
 const blank = (): Partial<Letter> => ({ letter_no: "", letter_date: today(), subject: "", recipient: "", body: "", signers: "principal", deputy_name: "", deputy_title: "وكيل المدرسة" });
 
-export function CircularLetters() {
+export function CircularLetters({ onSend }: { onSend?: (file: File, title: string, date: string) => void }) {
+  const docRef = useRef<HTMLDivElement>(null);
+  const [sending, setSending] = useState(false);
+  async function send(l: Letter) {
+    if (!docRef.current || !onSend) return;
+    setSending(true);
+    try {
+      const { toPng } = await import("html-to-image");
+      const { jsPDF } = await import("jspdf");
+      const el = docRef.current;
+      const url = await toPng(el, { pixelRatio: 2, backgroundColor: "#ffffff" });
+      const pdf = new jsPDF({ unit: "mm", format: "a4" });
+      const w = 186, h = Math.min(273, (el.offsetHeight / el.offsetWidth) * w);
+      pdf.addImage(url, "PNG", 12, 12, w, h);
+      const file = new File([pdf.output("blob")], `خطاب-${l.letter_no || l.id.slice(0, 6)}.pdf`, { type: "application/pdf" });
+      setPrinting(null); onSend(file, l.subject, l.letter_date);
+    } catch { toast.error("تعذّر تجهيز الخطاب للإرسال"); } finally { setSending(false); }
+  }
   const [list, setList] = useState<Letter[]>([]);
   const [principal, setPrincipal] = useState("");
   const [deputies, setDeputies] = useState<{ name: string; title: string }[]>([]);
@@ -56,7 +73,8 @@ export function CircularLetters() {
     return createPortal(
       <div className="letter-host letter-print fixed inset-0 z-[100] overflow-auto bg-white p-6 text-black" dir="rtl">
         <style>{`@media print{@page{size:A4 portrait;margin:12mm}html,body{background:#fff!important}body>*:not(.letter-host){display:none!important}.no-print{display:none!important}.letter-print{position:static!important;padding:0!important;overflow:visible!important;inset:auto!important}}.letter-print .lb{white-space:pre-wrap;line-height:2;font-size:14px;text-align:justify}.letter-print .sigs{break-inside:avoid;display:flex;justify-content:space-between;gap:16px;margin-top:40px}`}</style>
-        <div className="no-print mb-4 flex gap-2"><button onClick={() => setPrinting(null)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={() => printPage()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button></div>
+        <div className="no-print mb-4 flex gap-2"><button onClick={() => setPrinting(null)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={() => printPage()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button>{onSend && <button disabled={sending} onClick={() => send(l)} className="rounded-lg bg-gold px-4 py-2 text-sm font-bold text-primary">{sending ? "جارٍ التجهيز…" : "إرسال كتعميم للتوقيع"}</button>}</div>
+        <div ref={docRef} style={{ background: "#fff", width: "100%", maxWidth: "190mm", margin: "0 auto", padding: "4mm" }}>
         <PrintHeader />
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, margin: "8px 0 14px" }}>
           <div><b>الرقم:</b> {l.letter_no || "—"}</div>
@@ -68,6 +86,7 @@ export function CircularLetters() {
         <div className="sigs" style={{ justifyContent: s === "both" ? "space-between" : "flex-end" }}>
           {(s === "deputy" || s === "both") && <Sig title={l.deputy_title || "وكيل المدرسة"} name={l.deputy_name} />}
           {(s === "principal" || s === "both") && <Sig title="مدير المدرسة" name={principal} />}
+        </div>
         </div>
       </div>, document.body);
   }
@@ -84,6 +103,7 @@ export function CircularLetters() {
         {list.map((l) => (
           <div key={l.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4">
             <div className="flex-1"><div className="font-bold">{l.subject}</div><div className="text-xs text-muted-foreground">رقم {l.letter_no || "—"} · {hijri(l.letter_date)} · {l.signers === "both" ? "المدير والوكيل" : l.signers === "deputy" ? "الوكيل" : "المدير"}</div></div>
+            {onSend && <button onClick={() => setPrinting(l)} className="rounded-lg border border-gold px-3 py-2 text-xs font-bold text-gold">إرسال للتوقيع</button>}
             <button onClick={() => setPrinting(l)} className="rounded-lg border border-border p-2" aria-label="طباعة"><Printer className="h-4 w-4" /></button>
             <button onClick={() => setEdit(l)} className="rounded-lg border border-border p-2" aria-label="تعديل"><Pencil className="h-4 w-4" /></button>
             <button onClick={() => del(l)} className="rounded-lg border border-border p-2 text-destructive" aria-label="حذف"><Trash2 className="h-4 w-4" /></button>
