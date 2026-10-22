@@ -701,6 +701,13 @@
       "when": 1792701290838,
       "tag": "0099_circular_hand_signature",
       "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1792702656989,
+      "tag": "0100_circular_no",
+      "breakpoints": true
     }
   ]
 }
