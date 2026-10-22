@@ -1,0 +1,174 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight, Copy, FileText, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { IconEvidence } from "@/components/sultan-icons";
+import { type CEvent, type Circular, type Recipient, shareUrl, statusOf, whatsappUrl } from "@/lib/circulars";
+
+export const Route = createFileRoute("/_authenticated/circulars")({
+  head: () => ({
+    meta: [
+      { title: "التعاميم | منصة السلطان الذكية" },
+      { name: "description", content: "إدارة التعاميم والاطلاع الإلزامي بالتوقيع الإلكتروني ومتابعة المستلمين." },
+      { property: "og:title", content: "التعاميم | منصة السلطان الذكية" },
+      { property: "og:description", content: "تعاميم بتوقيع إلزامي وسجل اطلاع محمي." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: CircularsPage,
+});
+
+type Person = { user_id: string; name: string; kind: string };
+
+function CircularsPage() {
+  const { isAdmin, user } = Route.useRouteContext();
+  const [list, setList] = useState<Circular[]>([]);
+  const [recs, setRecs] = useState<Recipient[]>([]);
+  const [evs, setEvs] = useState<CEvent[]>([]);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [edit, setEdit] = useState<Partial<Circular> & { selected?: string[]; file?: File | null } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [q, setQ] = useState("");
+
+  async function load() {
+    const [c, r, e] = await Promise.all([
+      supabase.from("circulars").select("*").order("circular_date", { ascending: false }),
+      supabase.from("circular_recipients").select("*").limit(10000),
+      supabase.from("circular_events").select("id,circular_id,user_id,actor_name,event,created_at").in("event", ["signed", "opened"]).limit(20000),
+    ]);
+    setList((c.data ?? []) as Circular[]); setRecs((r.data ?? []) as Recipient[]); setEvs((e.data ?? []) as CEvent[]);
+  }
+  useEffect(() => {
+    void load();
+    if (isAdmin) Promise.all([
+      supabase.from("teachers").select("user_id, full_name").not("user_id", "is", null),
+      supabase.from("staff").select("user_id, full_name, position").not("user_id", "is", null),
+    ]).then(([t, s]) => {
+      const m = new Map<string, Person>();
+      for (const x of t.data ?? []) m.set(x.user_id!, { user_id: x.user_id!, name: x.full_name, kind: "معلم" });
+      for (const x of s.data ?? []) { const p = m.get(x.user_id!); m.set(x.user_id!, p ? { ...p, kind: `${p.kind} · ${x.position || "إداري"}` } : { user_id: x.user_id!, name: x.full_name, kind: x.position || "إداري" }); }
+      setPeople([...m.values()].sort((a, b) => a.name.localeCompare(b.name, "ar")));
+    });
+  }, [isAdmin]);
+
+  async function save() {
+    if (!edit) return;
+    if (!edit.title?.trim()) { toast.error("اكتب عنوان التعميم"); return; }
+    if (!edit.id && !edit.file) { toast.error("ارفع ملف PDF للتعميم"); return; }
+    if (edit.file && edit.file.type !== "application/pdf") { toast.error("الملف يجب أن يكون PDF"); return; }
+    const selected = edit.audience === "all" ? people.map((p) => p.user_id) : (edit.selected ?? []);
+    if (!selected.length) { toast.error("حدد المستلمين"); return; }
+    setBusy(true);
+    try {
+      const id = edit.id ?? crypto.randomUUID();
+      let file_path = edit.file_path ?? "", file_name = edit.file_name ?? "";
+      if (edit.file) {
+        const path = `${id}/${Date.now()}.pdf`;
+        const { error } = await supabase.storage.from("circulars").upload(path, edit.file, { contentType: "application/pdf" });
+        if (error) throw error;
+        if (file_path) await supabase.storage.from("circulars").remove([file_path]);
+        file_path = path; file_name = edit.file.name;
+      }
+      const row = { id, title: edit.title.trim(), circular_date: edit.circular_date || new Date().toISOString().slice(0, 10), audience: edit.audience ?? "selected", file_path, file_name };
+      const { error } = await supabase.from("circulars").upsert(row);
+      if (error) throw error;
+      const existing = recs.filter((r) => r.circular_id === id);
+      const remove = existing.filter((r) => !selected.includes(r.user_id)).map((r) => r.id);
+      if (remove.length) await supabase.from("circular_recipients").delete().in("id", remove);
+      const add = selected.filter((u) => !existing.some((r) => r.user_id === u)).map((u) => {
+        const p = people.find((x) => x.user_id === u)!; return { circular_id: id, user_id: u, person_name: p.name, person_kind: p.kind };
+      });
+      if (add.length) { const { error: e2 } = await supabase.from("circular_recipients").insert(add); if (e2) throw e2; }
+      toast.success("تم حفظ التعميم"); setEdit(null); await load();
+    } catch (e) { toast.error(`تعذر الحفظ: ${(e as Error).message}`); } finally { setBusy(false); }
+  }
+
+  async function del(c: Circular) {
+    if (!confirm(`حذف التعميم «${c.title}»؟ سيبقى سجل التوقيعات محفوظًا.`)) return;
+    const { error } = await supabase.from("circulars").delete().eq("id", c.id);
+    if (error) { toast.error("تعذر الحذف"); return; }
+    if (c.file_path) await supabase.storage.from("circulars").remove([c.file_path]);
+    toast.success("تم الحذف"); void load();
+  }
+
+  const shown = list.filter((c) => !q || c.title.includes(q));
+  const filteredPeople = useMemo(() => people, [people]);
+
+  return (
+    <div dir="rtl" className="min-h-screen bg-background font-sans text-foreground">
+      <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5 sm:px-8">
+          <Link to="/dashboard" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold hover:text-gold" aria-label="الرئيسية"><ArrowRight className="h-5 w-5" /></Link>
+          <div className="text-sm text-muted-foreground">الرئيسية / <span className="font-medium text-foreground">التعاميم</span></div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8">
+        <div className="mb-8 flex flex-wrap items-center gap-4">
+          <div className="ds-glyph"><IconEvidence className="h-6 w-6" /></div>
+          <div className="flex-1"><h1 className="font-display text-3xl">التعاميم</h1><p className="mt-1 text-sm text-muted-foreground">{isAdmin ? "رفع التعاميم وتحديد المستلمين ومتابعة الاطلاع" : "التعاميم الموجهة إليك — وقّع للاطلاع"}</p></div>
+          {isAdmin && <button onClick={() => setEdit({ audience: "all", circular_date: new Date().toISOString().slice(0, 10), selected: [] })} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground hover:opacity-90"><Plus className="h-4 w-4" />تعميم جديد</button>}
+        </div>
+        <div className="relative mb-4 max-w-sm"><Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث بعنوان التعميم" className="w-full rounded-lg border border-border bg-card py-2 pe-3 ps-3 pr-9 text-sm" /></div>
+
+        <div className="grid gap-3">
+          {shown.length === 0 && <div className="rounded-xl border border-dashed border-border p-10 text-center text-muted-foreground">لا توجد تعاميم</div>}
+          {shown.map((c) => {
+            const rs = recs.filter((r) => r.circular_id === c.id);
+            const done = rs.filter((r) => statusOf(evs.filter((e) => e.circular_id === c.id), r.user_id).done).length;
+            const mine = statusOf(evs.filter((e) => e.circular_id === c.id), user.id);
+            return (
+              <div key={c.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4">
+                <FileText className="h-8 w-8 shrink-0 text-gold" />
+                <Link to="/circulars/$id" params={{ id: c.id }} className="min-w-0 flex-1">
+                  <div className="font-bold">{c.title}</div>
+                  <div className="text-xs text-muted-foreground">{new Date(c.circular_date).toLocaleDateString("ar-SA")} {isAdmin && `· ${rs.length} مستلم`}</div>
+                </Link>
+                {isAdmin ? <>
+                  <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">{done} / {rs.length} اطّلع</span>
+                  <button title="نسخ الرابط" onClick={() => { void navigator.clipboard.writeText(shareUrl(c.id)); toast.success("تم نسخ الرابط"); }} className="rounded-lg border border-border p-2 hover:border-gold"><Copy className="h-4 w-4" /></button>
+                  <a title="واتساب" href={whatsappUrl(c.title, c.id)} target="_blank" rel="noreferrer" className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-bold hover:border-gold">واتساب</a>
+                  <button title="تعديل" onClick={() => setEdit({ ...c, selected: rs.map((r) => r.user_id) })} className="rounded-lg border border-border p-2 hover:border-gold"><Pencil className="h-4 w-4" /></button>
+                  <button title="حذف" onClick={() => void del(c)} className="rounded-lg border border-border p-2 text-destructive hover:border-destructive"><Trash2 className="h-4 w-4" /></button>
+                </> : <span className={`rounded-full px-3 py-1 text-xs font-bold ${mine.signed ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>{mine.signed ? "وقّع واطّلع" : "لم يطّلع"}</span>}
+              </div>
+            );
+          })}
+        </div>
+      </main>
+
+      {edit && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4" onClick={() => !busy && setEdit(null)}>
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-6" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-4 flex items-center justify-between"><h2 className="font-display text-xl">{edit.id ? "تعديل التعميم" : "تعميم جديد"}</h2><button onClick={() => setEdit(null)}><X className="h-5 w-5" /></button></div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="text-sm sm:col-span-2">العنوان<input value={edit.title ?? ""} onChange={(e) => setEdit({ ...edit, title: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
+              <label className="text-sm">التاريخ<input type="date" value={edit.circular_date ?? ""} onChange={(e) => setEdit({ ...edit, circular_date: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
+              <label className="text-sm">ملف PDF {edit.file_name && <span className="text-xs text-muted-foreground">(الحالي: {edit.file_name})</span>}<input type="file" accept="application/pdf" onChange={(e) => setEdit({ ...edit, file: e.target.files?.[0] ?? null })} className="mt-1 w-full text-sm" /></label>
+            </div>
+            <div className="mt-4 flex gap-4 text-sm">
+              <label className="flex items-center gap-2"><input type="radio" checked={edit.audience === "all"} onChange={() => setEdit({ ...edit, audience: "all" })} />الجميع ({people.length})</label>
+              <label className="flex items-center gap-2"><input type="radio" checked={edit.audience !== "all"} onChange={() => setEdit({ ...edit, audience: "selected" })} />مستلمون محددون</label>
+            </div>
+            {edit.audience !== "all" && (
+              <div className="mt-3 rounded-lg border border-border p-3">
+                <div className="mb-2 flex justify-between text-xs"><span>المحدد: {edit.selected?.length ?? 0}</span><span className="flex gap-3"><button onClick={() => setEdit({ ...edit, selected: people.map((p) => p.user_id) })} className="text-primary">تحديد الكل</button><button onClick={() => setEdit({ ...edit, selected: [] })} className="text-muted-foreground">إلغاء</button></span></div>
+                <div className="grid max-h-64 gap-1 overflow-y-auto sm:grid-cols-2">
+                  {filteredPeople.map((p) => (
+                    <label key={p.user_id} className="flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted">
+                      <input type="checkbox" checked={edit.selected?.includes(p.user_id) ?? false} onChange={(e) => setEdit({ ...edit, selected: e.target.checked ? [...(edit.selected ?? []), p.user_id] : (edit.selected ?? []).filter((x) => x !== p.user_id) })} />
+                      <span>{p.name}</span><span className="text-xs text-muted-foreground">{p.kind}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+            <p className="mt-3 text-xs text-muted-foreground">يظهر هنا فقط من لديه حساب دخول مفعّل في المنصة.</p>
+            <div className="mt-5 flex justify-end gap-2"><button onClick={() => setEdit(null)} className="rounded-lg border border-border px-4 py-2 text-sm">إلغاء</button><button disabled={busy} onClick={() => void save()} className="rounded-lg bg-primary px-5 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "جارٍ الحفظ…" : "حفظ"}</button></div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

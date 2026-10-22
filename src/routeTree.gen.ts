@@ -17,6 +17,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ReturnRouteImport } from './routes/return'
 import { Route as AuthenticatedAdminFollowupRouteImport } from './routes/_authenticated/admin-followup'
 import { Route as AuthenticatedAssignmentsRouteImport } from './routes/_authenticated/assignments'
+import { Route as AuthenticatedCircularsRouteImport } from './routes/_authenticated/circulars'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedDisciplineRouteImport } from './routes/_authenticated/discipline'
 import { Route as AuthenticatedExamsRouteImport } from './routes/_authenticated/exams'
@@ -31,9 +32,11 @@ import { Route as AuthenticatedSurveysRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedTeacherWorkRouteImport } from './routes/_authenticated/teacher-work'
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
 import { Route as AuthenticatedVisitsRouteImport } from './routes/_authenticated/visits'
+import { Route as CIdRouteImport } from './routes/c.$id'
 import { Route as QTokenRouteImport } from './routes/q.$token'
 import { Route as SurveyTokenRouteImport } from './routes/survey.$token'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
+import { Route as AuthenticatedCircularsIdRouteImport } from './routes/_authenticated/circulars_.$id'
 import { Route as AuthenticatedDisciplineAccountabilityRouteImport } from './routes/_authenticated/discipline_.accountability'
 import { Route as AuthenticatedDisciplineAssemblyRouteImport } from './routes/_authenticated/discipline_.assembly'
 import { Route as AuthenticatedDisciplineAttendanceRouteImport } from './routes/_authenticated/discipline_.attendance'
@@ -94,6 +97,11 @@ const AuthenticatedAssignmentsRoute =
     path: '/assignments',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedCircularsRoute = AuthenticatedCircularsRouteImport.update({
+  id: '/circulars',
+  path: '/circulars',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -167,6 +175,11 @@ const AuthenticatedVisitsRoute = AuthenticatedVisitsRouteImport.update({
   path: '/visits',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const CIdRoute = CIdRouteImport.update({
+  id: '/c/$id',
+  path: '/c/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const QTokenRoute = QTokenRouteImport.update({
   id: '/q/$token',
   path: '/q/$token',
@@ -182,6 +195,12 @@ const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   path: '/.lovable/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedCircularsIdRoute =
+  AuthenticatedCircularsIdRouteImport.update({
+    id: '/circulars_/$id',
+    path: '/circulars/$id',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedDisciplineAccountabilityRoute =
   AuthenticatedDisciplineAccountabilityRouteImport.update({
     id: '/discipline_/accountability',
@@ -298,6 +317,7 @@ export interface FileRoutesByFullPath {
   '/return': typeof ReturnRoute
   '/admin-followup': typeof AuthenticatedAdminFollowupRoute
   '/assignments': typeof AuthenticatedAssignmentsRoute
+  '/circulars': typeof AuthenticatedCircularsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/discipline': typeof AuthenticatedDisciplineRoute
   '/exams': typeof AuthenticatedExamsRoute
@@ -312,9 +332,11 @@ export interface FileRoutesByFullPath {
   '/teacher-work': typeof AuthenticatedTeacherWorkRoute
   '/users': typeof AuthenticatedUsersRoute
   '/visits': typeof AuthenticatedVisitsRoute
+  '/c/$id': typeof CIdRoute
   '/q/$token': typeof QTokenRoute
   '/survey/$token': typeof SurveyTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/circulars/$id': typeof AuthenticatedCircularsIdRoute
   '/discipline/accountability': typeof AuthenticatedDisciplineAccountabilityRoute
   '/discipline/assembly': typeof AuthenticatedDisciplineAssemblyRoute
   '/discipline/attendance': typeof AuthenticatedDisciplineAttendanceRoute
@@ -342,6 +364,7 @@ export interface FileRoutesByTo {
   '/return': typeof ReturnRoute
   '/admin-followup': typeof AuthenticatedAdminFollowupRoute
   '/assignments': typeof AuthenticatedAssignmentsRoute
+  '/circulars': typeof AuthenticatedCircularsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/discipline': typeof AuthenticatedDisciplineRoute
   '/exams': typeof AuthenticatedExamsRoute
@@ -356,9 +379,11 @@ export interface FileRoutesByTo {
   '/teacher-work': typeof AuthenticatedTeacherWorkRoute
   '/users': typeof AuthenticatedUsersRoute
   '/visits': typeof AuthenticatedVisitsRoute
+  '/c/$id': typeof CIdRoute
   '/q/$token': typeof QTokenRoute
   '/survey/$token': typeof SurveyTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/circulars/$id': typeof AuthenticatedCircularsIdRoute
   '/discipline/accountability': typeof AuthenticatedDisciplineAccountabilityRoute
   '/discipline/assembly': typeof AuthenticatedDisciplineAssemblyRoute
   '/discipline/attendance': typeof AuthenticatedDisciplineAttendanceRoute
@@ -388,6 +413,7 @@ export interface FileRoutesById {
   '/return': typeof ReturnRoute
   '/_authenticated/admin-followup': typeof AuthenticatedAdminFollowupRoute
   '/_authenticated/assignments': typeof AuthenticatedAssignmentsRoute
+  '/_authenticated/circulars': typeof AuthenticatedCircularsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/discipline': typeof AuthenticatedDisciplineRoute
   '/_authenticated/exams': typeof AuthenticatedExamsRoute
@@ -402,9 +428,11 @@ export interface FileRoutesById {
   '/_authenticated/teacher-work': typeof AuthenticatedTeacherWorkRoute
   '/_authenticated/users': typeof AuthenticatedUsersRoute
   '/_authenticated/visits': typeof AuthenticatedVisitsRoute
+  '/c/$id': typeof CIdRoute
   '/q/$token': typeof QTokenRoute
   '/survey/$token': typeof SurveyTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/_authenticated/circulars_/$id': typeof AuthenticatedCircularsIdRoute
   '/_authenticated/discipline_/accountability': typeof AuthenticatedDisciplineAccountabilityRoute
   '/_authenticated/discipline_/assembly': typeof AuthenticatedDisciplineAssemblyRoute
   '/_authenticated/discipline_/attendance': typeof AuthenticatedDisciplineAttendanceRoute
@@ -434,6 +462,7 @@ export interface FileRouteTypes {
     | '/return'
     | '/admin-followup'
     | '/assignments'
+    | '/circulars'
     | '/dashboard'
     | '/discipline'
     | '/exams'
@@ -448,9 +477,11 @@ export interface FileRouteTypes {
     | '/teacher-work'
     | '/users'
     | '/visits'
+    | '/c/$id'
     | '/q/$token'
     | '/survey/$token'
     | '/.lovable/oauth/consent'
+    | '/circulars/$id'
     | '/discipline/accountability'
     | '/discipline/assembly'
     | '/discipline/attendance'
@@ -478,6 +509,7 @@ export interface FileRouteTypes {
     | '/return'
     | '/admin-followup'
     | '/assignments'
+    | '/circulars'
     | '/dashboard'
     | '/discipline'
     | '/exams'
@@ -492,9 +524,11 @@ export interface FileRouteTypes {
     | '/teacher-work'
     | '/users'
     | '/visits'
+    | '/c/$id'
     | '/q/$token'
     | '/survey/$token'
     | '/.lovable/oauth/consent'
+    | '/circulars/$id'
     | '/discipline/accountability'
     | '/discipline/assembly'
     | '/discipline/attendance'
@@ -523,6 +557,7 @@ export interface FileRouteTypes {
     | '/return'
     | '/_authenticated/admin-followup'
     | '/_authenticated/assignments'
+    | '/_authenticated/circulars'
     | '/_authenticated/dashboard'
     | '/_authenticated/discipline'
     | '/_authenticated/exams'
@@ -537,9 +572,11 @@ export interface FileRouteTypes {
     | '/_authenticated/teacher-work'
     | '/_authenticated/users'
     | '/_authenticated/visits'
+    | '/c/$id'
     | '/q/$token'
     | '/survey/$token'
     | '/.lovable/oauth/consent'
+    | '/_authenticated/circulars_/$id'
     | '/_authenticated/discipline_/accountability'
     | '/_authenticated/discipline_/assembly'
     | '/_authenticated/discipline_/attendance'
@@ -567,6 +604,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ReturnRoute: typeof ReturnRoute
+  CIdRoute: typeof CIdRoute
   QTokenRoute: typeof QTokenRoute
   SurveyTokenRoute: typeof SurveyTokenRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
@@ -628,6 +666,13 @@ declare module '@tanstack/react-router' {
       path: '/assignments'
       fullPath: '/assignments'
       preLoaderRoute: typeof AuthenticatedAssignmentsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/circulars': {
+      id: '/_authenticated/circulars'
+      path: '/circulars'
+      fullPath: '/circulars'
+      preLoaderRoute: typeof AuthenticatedCircularsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/dashboard': {
@@ -728,6 +773,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedVisitsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/c/$id': {
+      id: '/c/$id'
+      path: '/c/$id'
+      fullPath: '/c/$id'
+      preLoaderRoute: typeof CIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/q/$token': {
       id: '/q/$token'
       path: '/q/$token'
@@ -748,6 +800,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/.lovable/oauth/consent'
       preLoaderRoute: typeof DotlovableOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/circulars_/$id': {
+      id: '/_authenticated/circulars_/$id'
+      path: '/circulars/$id'
+      fullPath: '/circulars/$id'
+      preLoaderRoute: typeof AuthenticatedCircularsIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/discipline_/accountability': {
       id: '/_authenticated/discipline_/accountability'
@@ -881,6 +940,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminFollowupRoute: typeof AuthenticatedAdminFollowupRoute
   AuthenticatedAssignmentsRoute: typeof AuthenticatedAssignmentsRoute
+  AuthenticatedCircularsRoute: typeof AuthenticatedCircularsRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDisciplineRoute: typeof AuthenticatedDisciplineRoute
   AuthenticatedExamsRoute: typeof AuthenticatedExamsRoute
@@ -895,6 +955,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTeacherWorkRoute: typeof AuthenticatedTeacherWorkRoute
   AuthenticatedUsersRoute: typeof AuthenticatedUsersRoute
   AuthenticatedVisitsRoute: typeof AuthenticatedVisitsRoute
+  AuthenticatedCircularsIdRoute: typeof AuthenticatedCircularsIdRoute
   AuthenticatedDisciplineAccountabilityRoute: typeof AuthenticatedDisciplineAccountabilityRoute
   AuthenticatedDisciplineAssemblyRoute: typeof AuthenticatedDisciplineAssemblyRoute
   AuthenticatedDisciplineAttendanceRoute: typeof AuthenticatedDisciplineAttendanceRoute
@@ -918,6 +979,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminFollowupRoute: AuthenticatedAdminFollowupRoute,
   AuthenticatedAssignmentsRoute: AuthenticatedAssignmentsRoute,
+  AuthenticatedCircularsRoute: AuthenticatedCircularsRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDisciplineRoute: AuthenticatedDisciplineRoute,
   AuthenticatedExamsRoute: AuthenticatedExamsRoute,
@@ -932,6 +994,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedTeacherWorkRoute: AuthenticatedTeacherWorkRoute,
   AuthenticatedUsersRoute: AuthenticatedUsersRoute,
   AuthenticatedVisitsRoute: AuthenticatedVisitsRoute,
+  AuthenticatedCircularsIdRoute: AuthenticatedCircularsIdRoute,
   AuthenticatedDisciplineAccountabilityRoute:
     AuthenticatedDisciplineAccountabilityRoute,
   AuthenticatedDisciplineAssemblyRoute: AuthenticatedDisciplineAssemblyRoute,
@@ -967,6 +1030,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ReturnRoute: ReturnRoute,
+  CIdRoute: CIdRoute,
   QTokenRoute: QTokenRoute,
   SurveyTokenRoute: SurveyTokenRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,

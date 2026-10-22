@@ -274,6 +274,107 @@ export type Database = {
         }
         Relationships: []
       }
+      circular_events: {
+        Row: {
+          actor_name: string
+          circular_id: string
+          circular_title: string
+          created_at: string
+          event: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          actor_name?: string
+          circular_id: string
+          circular_title?: string
+          created_at?: string
+          event: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          actor_name?: string
+          circular_id?: string
+          circular_title?: string
+          created_at?: string
+          event?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      circular_recipients: {
+        Row: {
+          circular_id: string
+          created_at: string
+          id: string
+          person_kind: string
+          person_name: string
+          user_id: string
+        }
+        Insert: {
+          circular_id: string
+          created_at?: string
+          id?: string
+          person_kind?: string
+          person_name?: string
+          user_id: string
+        }
+        Update: {
+          circular_id?: string
+          created_at?: string
+          id?: string
+          person_kind?: string
+          person_name?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "circular_recipients_circular_id_fkey"
+            columns: ["circular_id"]
+            isOneToOne: false
+            referencedRelation: "circulars"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      circulars: {
+        Row: {
+          audience: string
+          circular_date: string
+          created_at: string
+          created_by: string | null
+          file_name: string
+          file_path: string
+          id: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          audience?: string
+          circular_date?: string
+          created_at?: string
+          created_by?: string | null
+          file_name?: string
+          file_path?: string
+          id?: string
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          audience?: string
+          circular_date?: string
+          created_at?: string
+          created_by?: string | null
+          file_name?: string
+          file_path?: string
+          id?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       class_visit_plan_entries: {
         Row: {
           allow_date_duplicate: boolean
@@ -3009,6 +3110,11 @@ export type Database = {
     }
     Functions: {
       can_access_plan_file: { Args: { _name: string }; Returns: boolean }
+      circ_norm: { Args: { _t: string }; Returns: string }
+      circular_log: {
+        Args: { _event: string; _id: string; _typed_name?: string }
+        Returns: string
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

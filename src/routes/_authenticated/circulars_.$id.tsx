@@ -1,0 +1,165 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Download, FileCheck2, Lock, Printer } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { PrintHeader } from "@/components/print-header";
+import { printPage } from "@/lib/print";
+import { type CEvent, type Circular, type Recipient, exportCsv, fmtDT, statusOf } from "@/lib/circulars";
+
+export const Route = createFileRoute("/_authenticated/circulars_/$id")({
+  head: () => ({
+    meta: [
+      { title: "اطلاع على تعميم | منصة السلطان الذكية" },
+      { name: "description", content: "الإقرار والتوقيع الإلكتروني قبل فتح ملف التعميم ومتابعة الاطلاع." },
+      { property: "og:title", content: "اطلاع على تعميم | منصة السلطان الذكية" },
+      { property: "og:description", content: "وقّع إلكترونيًا للاطلاع على التعميم." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: CircularView,
+});
+
+function CircularView() {
+  const { id } = Route.useParams();
+  const { isAdmin, user } = Route.useRouteContext();
+  const [c, setC] = useState<Circular | null>(null);
+  const [me, setMe] = useState<Recipient | null>(null);
+  const [recs, setRecs] = useState<Recipient[]>([]);
+  const [evs, setEvs] = useState<CEvent[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [agree, setAgree] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [pdf, setPdf] = useState<string | null>(null);
+  const visited = useRef(false);
+
+  async function load() {
+    const [a, r, e] = await Promise.all([
+      supabase.from("circulars").select("*").eq("id", id).maybeSingle(),
+      supabase.from("circular_recipients").select("*").eq("circular_id", id).order("person_name"),
+      supabase.from("circular_events").select("id,circular_id,user_id,actor_name,event,created_at").eq("circular_id", id).order("created_at").limit(20000),
+    ]);
+    setC(a.data as Circular | null);
+    const rs = (r.data ?? []) as Recipient[];
+    setRecs(rs); setMe(rs.find((x) => x.user_id === user.id) ?? null);
+    setEvs((e.data ?? []) as CEvent[]); setLoaded(true);
+    return rs.find((x) => x.user_id === user.id);
+  }
+  useEffect(() => {
+    void load().then((mine) => {
+      if (mine && !visited.current) { visited.current = true; void supabase.rpc("circular_log", { _id: id, _event: "link_visit" }); }
+    });
+  }, [id]);
+  useEffect(() => () => { if (pdf) URL.revokeObjectURL(pdf); }, [pdf]);
+
+  const mine = statusOf(evs, user.id);
+
+  async function sign() {
+    if (!agree) { toast.error("يجب تأكيد الإقرار أولًا"); return; }
+    setBusy(true);
+    const { error } = await supabase.rpc("circular_log", { _id: id, _event: "signed", _typed_name: typed });
+    setBusy(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("تم تسجيل توقيعك"); await load();
+  }
+
+  async function openFile() {
+    if (!c) return;
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.storage.from("circulars").download(c.file_path);
+      if (error || !data) throw new Error("تعذر تحميل الملف");
+      const head = new Uint8Array(await data.slice(0, 5).arrayBuffer());
+      if (String.fromCharCode(...head) !== "%PDF-") throw new Error("الملف تالف أو ليس PDF");
+      setPdf(URL.createObjectURL(new Blob([data], { type: "application/pdf" })));
+      if (me) { await supabase.rpc("circular_log", { _id: id, _event: "opened" }); await load(); }
+    } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+  }
+
+  if (!loaded) return <div dir="rtl" className="grid min-h-screen place-items-center text-muted-foreground">جارٍ التحميل…</div>;
+  if (!c) return <div dir="rtl" className="grid min-h-screen place-items-center gap-3 text-center"><div><p className="mb-3 font-bold">هذا التعميم غير متاح لك أو حُذف.</p><Link to="/circulars" className="text-primary underline">العودة للتعاميم</Link></div></div>;
+
+  const rows = recs.map((r) => ({ r, s: statusOf(evs, r.user_id) }));
+  const done = rows.filter((x) => x.s.done).length;
+  const signedOnly = rows.filter((x) => x.s.signed && !x.s.opened).length;
+
+  return (
+    <div dir="rtl" className="min-h-screen bg-background font-sans text-foreground">
+      <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md print:hidden">
+        <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-5 sm:px-8">
+          <Link to="/circulars" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold" aria-label="التعاميم"><ArrowRight className="h-5 w-5" /></Link>
+          <div className="truncate text-sm text-muted-foreground">التعاميم / <span className="font-medium text-foreground">{c.title}</span></div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-5xl px-5 pb-16 pt-8 sm:px-8 print:hidden">
+        <h1 className="font-display text-2xl sm:text-3xl">{c.title}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">تاريخ التعميم: {new Date(c.circular_date).toLocaleDateString("ar-SA")}</p>
+
+        {me && (
+          <section className="mt-6 rounded-2xl border border-border bg-card p-5">
+            {!mine.signed ? (<>
+              <div className="mb-3 flex items-center gap-2 font-bold"><Lock className="h-5 w-5 text-gold" />الملف مقفل حتى الإقرار والتوقيع</div>
+              <label className="flex items-start gap-2 text-sm leading-7"><input type="checkbox" className="mt-2" checked={agree} onChange={(e) => setAgree(e.target.checked)} />أقرّ أنا <b className="mx-1">{me.person_name}</b> باستلام هذا التعميم والاطلاع على ما ورد فيه والالتزام بتنفيذه.</label>
+              <label className="mt-3 block text-sm">اكتب اسمك كما هو مسجل في المنصة للتوقيع
+                <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={me.person_name} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 font-display text-lg" />
+              </label>
+              <button disabled={busy || !agree || !typed.trim()} onClick={() => void sign()} className="mt-4 rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50">توقيع وإقرار</button>
+            </>) : (<>
+              <div className="flex flex-wrap items-center gap-3 text-sm"><FileCheck2 className="h-5 w-5 text-primary" />وقّعت بتاريخ {fmtDT(mine.signed.created_at)}{mine.opened && <span className="text-muted-foreground">· أول اطلاع على الملف {fmtDT(mine.opened.created_at)}</span>}</div>
+              <button disabled={busy} onClick={() => void openFile()} className="mt-4 rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "جارٍ الفتح…" : "فتح ملف التعميم"}</button>
+            </>)}
+          </section>
+        )}
+        {!me && isAdmin && !pdf && <button disabled={busy} onClick={() => void openFile()} className="mt-4 rounded-lg border border-border px-4 py-2 text-sm font-bold">معاينة الملف (المشرف)</button>}
+        {pdf && <iframe title="ملف التعميم" src={pdf} className="mt-4 h-[80vh] w-full rounded-xl border border-border bg-card" />}
+
+        {isAdmin && (
+          <section className="mt-8">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <h2 className="flex-1 font-display text-xl">سجل المتابعة</h2>
+              <button onClick={() => printPage()} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm"><Printer className="h-4 w-4" />طباعة</button>
+              <button onClick={() => exportCsv(`متابعة-${c.title}`, [["الاسم", "الصفة", "الحالة", "وقت التوقيع", "وقت فتح الملف"], ...rows.map(({ r, s }) => [r.person_name, r.person_kind, s.done ? "وقّع واطّلع" : s.signed ? "وقّع ولم يفتح الملف" : "لم يطّلع", fmtDT(s.signed?.created_at), fmtDT(s.opened?.created_at)])])} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm"><Download className="h-4 w-4" />تصدير Excel</button>
+            </div>
+            <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[["المستلمون", recs.length], ["وقّع واطّلع", done], ["وقّع ولم يفتح", signedOnly], ["المتبقي", recs.length - done]].map(([l, v]) => (
+                <div key={l} className="rounded-xl border border-border bg-card p-4 text-center"><div className="text-2xl font-extrabold text-primary">{v}</div><div className="text-xs text-muted-foreground">{l}</div></div>
+              ))}
+            </div>
+            <Table rows={rows} />
+          </section>
+        )}
+      </main>
+
+      {isAdmin && (
+        <div className="hidden print:block circ-print" dir="rtl">
+          <PrintHeader title={`سجل الاطلاع على تعميم: ${c.title}`} />
+          <p className="my-2 text-sm">المستلمون: {recs.length} — وقّع واطّلع: {done} — المتبقي: {recs.length - done}</p>
+          <Table rows={rows} />
+        </div>
+      )}
+      <style>{`@media print { @page { size: A4 portrait; margin: 12mm; } body { background: #fff; } .circ-print table { font-size: 11px; } }`}</style>
+    </div>
+  );
+}
+
+function Table({ rows }: { rows: { r: Recipient; s: ReturnType<typeof statusOf> }[] }) {
+  return (
+    <div className="overflow-x-auto rounded-xl border border-border">
+      <table className="w-full border-collapse text-sm">
+        <thead className="bg-muted"><tr>{["م", "الاسم", "الصفة", "الحالة", "التوقيع", "فتح الملف"].map((h) => <th key={h} className="border border-border px-2 py-2 text-right">{h}</th>)}</tr></thead>
+        <tbody>{rows.map(({ r, s }, i) => (
+          <tr key={r.id}>
+            <td className="border border-border px-2 py-1.5">{i + 1}</td>
+            <td className="border border-border px-2 py-1.5 font-bold">{r.person_name}</td>
+            <td className="border border-border px-2 py-1.5">{r.person_kind}</td>
+            <td className={`border border-border px-2 py-1.5 font-bold ${s.done ? "text-primary" : "text-destructive"}`}>{s.done ? "وقّع واطّلع" : s.signed ? "وقّع ولم يفتح" : "لم يطّلع"}</td>
+            <td className="border border-border px-2 py-1.5">{fmtDT(s.signed?.created_at)}</td>
+            <td className="border border-border px-2 py-1.5">{fmtDT(s.opened?.created_at)}</td>
+          </tr>
+        ))}</tbody>
+      </table>
+    </div>
+  );
+}
