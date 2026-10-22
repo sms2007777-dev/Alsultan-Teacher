@@ -40,6 +40,7 @@ export function ReportDocument({ report, files, selected, onClose }: { report: R
       try {
         await document.fonts.ready;
         const output: ContentPage[] = [];
+        const photoPages: ContentPage[] = [];
         for (const item of items) {
           if (!item.sections.length) output.push({ main: item.title, section: '', sectionId: item.id, body: 'لا توجد أقسام فرعية.' });
           for (const section of item.sections) {
@@ -54,10 +55,11 @@ export function ReportDocument({ report, files, selected, onClose }: { report: R
               const images = await reportPdfPages(result.data, 1.7);
               for (const [i, src] of images.entries()) output.push({ main: item.title, section: section.title, sectionId: section.id, src, caption: `${file.name} — ${reportNumber(i + 1)} / ${reportNumber(images.length)}` });
             }
-            for (let i = 0; i < photos.length; i += 4) output.push({ main: item.title, section: section.title, sectionId: section.id, photos: photos.slice(i, i + 4) });
+            for (let i = 0; i < photos.length; i += 4) photoPages.push({ main: item.title, section: section.title, sectionId: section.id, photos: photos.slice(i, i + 4) });
             if (!textPages.length && !related.length) output.push({ main: item.title, section: section.title, sectionId: section.id, body: 'لم ترفق شواهد لهذا القسم.' });
           }
         }
+        output.push(...photoPages);
         if (active) { setPages(output); setBusy(false); }
       } catch (e) { if (active) { setError(e instanceof Error ? e.message : 'تعذّر تجهيز التقرير'); setBusy(false); } }
     })();
