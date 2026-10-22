@@ -12,7 +12,7 @@ import geometric from '@/assets/portfolio-cover-geometric.jpeg.asset.json';
 import './report-document.css';
 
 export const REPORT_COVERS = [{ key: 'navy-gold', label: 'الكحلي والذهبي', url: navy.url }, { key: 'waves', label: 'الأمواج', url: waves.url }, { key: 'geometric', label: 'الهندسي', url: geometric.url }];
-type ContentPage = { main: string; section: string; sectionId: string; body?: string; src?: string; caption?: string };
+type ContentPage = { main: string; section: string; sectionId: string; body?: string; src?: string; caption?: string; photos?: { src: string; caption: string }[] };
 function chunks(text: string) {
   const parts: string[] = []; let remaining = text.trim();
   const measure = document.createElement('p');
@@ -46,12 +46,15 @@ export function ReportDocument({ report, files, selected, onClose }: { report: R
             const related = files.filter(file => file.section_id === section.id);
             const textPages = chunks(section.body);
             for (const body of textPages) output.push({ main: item.title, section: section.title, sectionId: section.id, body });
+            const photos: { src: string; caption: string }[] = [];
             for (const file of related) {
               const result = await supabase.storage.from('performance-reports').download(file.path);
               if (result.error || !result.data) throw new Error(`تعذّر تحميل الشاهد «${file.name}»؛ لم يُصدر تقرير ناقص.`);
-              const images = file.mime === 'application/pdf' ? await reportPdfPages(result.data, 1.7) : [await blobUrl(result.data)];
+              if (file.mime !== 'application/pdf') { photos.push({ src: await blobUrl(result.data), caption: file.name.replace(/\.[^.]+$/, '') }); continue; }
+              const images = await reportPdfPages(result.data, 1.7);
               for (const [i, src] of images.entries()) output.push({ main: item.title, section: section.title, sectionId: section.id, src, caption: `${file.name} — ${reportNumber(i + 1)} / ${reportNumber(images.length)}` });
             }
+            for (let i = 0; i < photos.length; i += 4) output.push({ main: item.title, section: section.title, sectionId: section.id, photos: photos.slice(i, i + 4) });
             if (!textPages.length && !related.length) output.push({ main: item.title, section: section.title, sectionId: section.id, body: 'لم ترفق شواهد لهذا القسم.' });
           }
         }
@@ -62,6 +65,7 @@ export function ReportDocument({ report, files, selected, onClose }: { report: R
   }, [items, files]);
   const entries = items.flatMap(item => [{ id: item.sections[0]?.id ?? item.id, title: item.title, child: false }, ...item.sections.map(section => ({ id: section.id, title: section.title, child: true }))]);
   const indexCount = Math.max(1, Math.ceil(entries.length / 5));
+  const goalsPage = report.goals.trim() ? 1 : 0;
   const makePdf = async () => {
     if (!root.current) throw new Error('لا توجد صفحات');
     const [{ toJpeg }, { jsPDF }] = await Promise.all([import('html-to-image'), import('jspdf')]);
@@ -97,8 +101,9 @@ export function ReportDocument({ report, files, selected, onClose }: { report: R
   const header = (title: string) => <header><img src={moeLogo} alt="وزارة التعليم" /><strong>{title}</strong></header>;
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }}><DialogContent className="report-preview-dialog" dir="rtl"><DialogHeader><DialogTitle>{report.title}</DialogTitle></DialogHeader><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={!url} onClick={download}><FileDown />تصدير PDF</Button><Button disabled={!url} onClick={print}><Printer />طباعة</Button></div>{error ? <p role="alert" className="text-destructive">{error}</p> : url ? <div className="min-h-0 flex-1 overflow-y-auto bg-muted p-2 sm:p-5" aria-label="معاينة التقرير">{previewImages.map((src, index) => <img key={index} src={src} alt={`صفحة التقرير ${reportNumber(index + 1)}`} className="mx-auto mb-4 block h-auto w-full max-w-[794px] border border-border" />)}</div> : <div className="flex flex-1 items-center justify-center gap-3"><Loader2 className="animate-spin" />جارٍ تجهيز جميع صفحات التقرير…</div>}
     {!busy && !error && <div ref={root} className="report-capture" aria-hidden="true"><section className="report-sheet report-cover"><img src={REPORT_COVERS.find(c => c.key === report.cover)?.url ?? navy.url} className="report-cover-bg" alt="" /><div className="report-cover-content"><img src={moeLogo} alt="" /><h1 className={report.title.length > 85 ? 'is-long' : ''}>{report.title}</h1><p>إعداد</p><h2>{report.teacher_name}</h2><p>{report.school_name}</p><p className="report-cover-year">العام الدراسي {report.academic_year} هـ</p></div>{footer(1)}</section>
-      {Array.from({ length: indexCount }, (_, n) => <section key={`index-${n}`} className="report-sheet">{header(n ? 'فهرس المحتويات — تابع' : 'فهرس المحتويات')}{entries.slice(n * 5, n * 5 + 5).map((entry, i) => <div key={`${entry.id}-${i}`} className={`report-index-row ${entry.child ? 'is-child' : ''}`}><span>{entry.title}</span><b>{reportNumber(indexCount + 2 + Math.max(0, pages.findIndex(p => p.sectionId === entry.id)))}</b></div>)}{footer(n + 2)}</section>)}
-      {pages.map((page, n) => <section key={n} className="report-sheet">{header(page.main)}{page.section && <h3>{page.section}</h3>}{page.src ? <><img src={page.src} alt="" className="report-image" /><p className="report-file-caption">{page.caption}</p></> : <p>{page.body}</p>}{footer(indexCount + 2 + n)}</section>)}
+      {Array.from({ length: indexCount }, (_, n) => <section key={`index-${n}`} className="report-sheet">{header(n ? 'فهرس المحتويات — تابع' : 'فهرس المحتويات')}{entries.slice(n * 5, n * 5 + 5).map((entry, i) => <div key={`${entry.id}-${i}`} className={`report-index-row ${entry.child ? 'is-child' : ''}`}><span>{entry.title}</span><b>{reportNumber(indexCount + goalsPage + 2 + Math.max(0, pages.findIndex(p => p.sectionId === entry.id)))}</b></div>)}{footer(n + 2)}</section>)}
+      {goalsPage ? <section className="report-sheet">{header('أهداف التقرير')}<ol className="report-goals">{report.goals.split('\n').map(l => l.replace(/^\s*[\d٠-٩]+[.)\-–]\s*|^\s*[-•]\s*/, '').trim()).filter(Boolean).map((g, i) => <li key={i}>{g}</li>)}</ol>{footer(indexCount + 2)}</section> : null}
+      {pages.map((page, n) => <section key={n} className="report-sheet">{header(page.main)}{page.section && <h3>{page.section}</h3>}{page.photos ? <div className={`report-photos n${page.photos.length}`}>{page.photos.map((p, i) => <figure key={i}><img src={p.src} alt="" /><figcaption>{p.caption}</figcaption></figure>)}</div> : page.src ? <><img src={page.src} alt="" className="report-image" /><p className="report-file-caption">{page.caption}</p></> : <p>{page.body}</p>}{footer(indexCount + goalsPage + 2 + n)}</section>)}
     </div>}
   </DialogContent></Dialog>;
 }
