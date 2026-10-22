@@ -67,7 +67,7 @@ export function PerformanceReports({ uid, name, readOnly = false }: { uid: strin
     try {
       const cv = await supabase.from('perf_cv').select('data').eq('user_id', uid).maybeSingle();
       const values = cv.data?.data as { school_name?: string; display_name?: string } | undefined;
-      const result = await supabase.from('performance_reports').insert({ user_id: uid, teacher_name: values?.display_name || name, school_name: values?.school_name || '' }).select().single();
+      const result = await supabase.from('performance_reports').insert({ user_id: uid, teacher_name: values?.display_name || name, school_name: values?.school_name || '', exec_date: new Date().toLocaleDateString('en-CA') }).select().single();
       if (result.error) throw result.error; await load(); await openReport({ ...result.data, outline: [] });
     } catch (e) { toast.error(explain(e)); } finally { setBusy(''); }
   };
