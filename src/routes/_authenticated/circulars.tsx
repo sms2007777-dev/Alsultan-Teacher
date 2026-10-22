@@ -4,7 +4,7 @@ import { ArrowRight, Copy, FileText, Pencil, Plus, Search, Trash2, X } from "luc
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { IconEvidence } from "@/components/sultan-icons";
-import { type CEvent, type Circular, type Recipient, shareUrl, statusOf, whatsappUrl } from "@/lib/circulars";
+import { type CEvent, type Circular, type Recipient, fmtNo, shareUrl, statusOf, whatsappUrl } from "@/lib/circulars";
 
 export const Route = createFileRoute("/_authenticated/circulars")({
   head: () => ({
@@ -60,6 +60,11 @@ function CircularsPage() {
     if (edit.file && edit.file.type !== "application/pdf") { toast.error("الملف يجب أن يكون PDF"); return; }
     const selected = edit.audience === "all" ? people.map((p) => p.user_id) : (edit.selected ?? []);
     if (!selected.length) { toast.error("حدد المستلمين"); return; }
+    let nextNo: number | null = null;
+    if (!edit.id) {
+      const { data: mx } = await supabase.from("circulars").select("circular_no").order("circular_no", { ascending: false }).limit(1);
+      nextNo = ((mx?.[0]?.circular_no as number | null) ?? 0) + 1;
+    }
     setBusy(true);
     try {
       const id = edit.id ?? crypto.randomUUID();
@@ -71,7 +76,7 @@ function CircularsPage() {
         if (file_path) await supabase.storage.from("circulars").remove([file_path]);
         file_path = path; file_name = edit.file.name;
       }
-      const row = { id, title: edit.title.trim(), circular_date: edit.circular_date || new Date().toISOString().slice(0, 10), audience: edit.audience ?? "selected", file_path, file_name };
+      const row = { id, title: edit.title.trim(), circular_no: edit.id ? edit.circular_no ?? null : nextNo, circular_date: edit.circular_date || new Date().toISOString().slice(0, 10), audience: edit.audience ?? "selected", file_path, file_name };
       const { error } = await supabase.from("circulars").upsert(row);
       if (error) throw error;
       const existing = recs.filter((r) => r.circular_id === id);
@@ -123,7 +128,7 @@ function CircularsPage() {
                 <FileText className="h-8 w-8 shrink-0 text-gold" />
                 <Link to="/circulars/$id" params={{ id: c.id }} className="min-w-0 flex-1">
                   <div className="font-bold">{c.title}</div>
-                  <div className="text-xs text-muted-foreground">{new Date(c.circular_date).toLocaleDateString("ar-SA")} {isAdmin && `· ${rs.length} مستلم`}</div>
+                  <div className="text-xs text-muted-foreground">{fmtNo(c.circular_no) && `رقم ${fmtNo(c.circular_no)} · `}{new Date(c.circular_date).toLocaleDateString("ar-SA")} {isAdmin && `· ${rs.length} مستلم`}</div>
                 </Link>
                 {isAdmin ? <>
                   <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">{done} / {rs.length} اطّلع</span>
@@ -141,7 +146,7 @@ function CircularsPage() {
       {edit && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4" onClick={() => !busy && setEdit(null)}>
           <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-6" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-4 flex items-center justify-between"><h2 className="font-display text-xl">{edit.id ? "تعديل التعميم" : "تعميم جديد"}</h2><button onClick={() => setEdit(null)}><X className="h-5 w-5" /></button></div>
+            <div className="mb-4 flex items-center justify-between"><h2 className="font-display text-xl">{edit.id ? "تعديل التعميم" : "تعميم جديد"}{edit.circular_no && <span className="ms-3 text-sm font-normal text-muted-foreground">رقم {fmtNo(edit.circular_no)}</span>}</h2><button onClick={() => setEdit(null)}><X className="h-5 w-5" /></button></div>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm sm:col-span-2">العنوان<input value={edit.title ?? ""} onChange={(e) => setEdit({ ...edit, title: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
               <label className="text-sm">التاريخ<input type="date" value={edit.circular_date ?? ""} onChange={(e) => setEdit({ ...edit, circular_date: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>

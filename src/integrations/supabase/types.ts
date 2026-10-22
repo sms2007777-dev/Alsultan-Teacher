@@ -349,6 +349,7 @@ export type Database = {
         Row: {
           audience: string
           circular_date: string
+          circular_no: number | null
           created_at: string
           created_by: string | null
           file_name: string
@@ -360,6 +361,7 @@ export type Database = {
         Insert: {
           audience?: string
           circular_date?: string
+          circular_no?: number | null
           created_at?: string
           created_by?: string | null
           file_name?: string
@@ -371,6 +373,7 @@ export type Database = {
         Update: {
           audience?: string
           circular_date?: string
+          circular_no?: number | null
           created_at?: string
           created_by?: string | null
           file_name?: string
