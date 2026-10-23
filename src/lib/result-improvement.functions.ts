@@ -53,3 +53,22 @@ export const generateResultPlan = createServerFn({ method: "POST" })
       return { summary: "", signature: { name: "", desc: "" }, gaps: [], error: e?.message === "bad" ? "تعذّر توليد الخطة، أعد المحاولة" : (e?.message ?? "تعذّر توليد الخطة") };
     }
   });
+
+export const extractReadyPlan = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ planId: z.string().uuid(), images: z.array(z.string().startsWith("data:image/").max(8_000_000)).min(1).max(4) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertPlan(context.supabase, data.planId);
+    try {
+      const text = await callModel(SYS, [
+        { type: "text", text: 'هذه صفحات خطة تحسين جاهزة (قد تكون ممسوحة ضوئيًا؛ استخدم القراءة البصرية). استخرج حرفيًا كل برنامج أو إجراء أو مبادرة تنفيذية واردة في الخطة، مع المسؤول والموعد/الفترة ومؤشر التحقق إن وُجدت. لا تختلق شيئًا غير موجود، واترك الحقل فارغًا إن لم يظهر. أعد JSON: {"title":"عنوان الخطة إن ظهر","programs":[{"text":"البرنامج أو الإجراء","owner":"","due":"","indicator":""}]}' },
+        ...data.images.map((image) => ({ type: "image" as const, image: new URL(image) })),
+      ]);
+      const j = extractJson(text);
+      const s = (v: unknown, n: number) => String(v ?? "").slice(0, n);
+      const programs = (Array.isArray(j.programs) ? j.programs : []).map((x: any) => ({ text: s(x.text, 600), owner: s(x.owner, 150), due: s(x.due, 150), indicator: s(x.indicator, 400) })).filter((x: any) => x.text.trim());
+      return { title: s(j.title, 200), programs, error: null as string | null };
+    } catch (e: any) {
+      return { title: "", programs: [], error: e?.message === "bad" ? "تعذّر قراءة الخطة، أعد المحاولة" : (e?.message ?? "تعذّر قراءة الخطة") };
+    }
+  });
