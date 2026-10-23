@@ -34,7 +34,7 @@ export const Route = createFileRoute("/_authenticated/plans")({
 });
 
 type Status = "done" | "progress" | "not";
-type Item = { id: string; text: string; status: Status | null; owner?: string; due?: string; indicator?: string; done_on?: string; progress?: number | undefined; evidence?: string; note?: string };
+type Item = { id: string; text: string; status: Status | null; owner?: string; target_group?: string; due?: string; indicator?: string; done_on?: string; progress?: number | undefined; evidence?: string; note?: string };
 type Plan = { id: string; category: string; title: string; file_path: string | null; file_name: string; items: Item[]; created_at: string; weekly_data?: unknown; result_data?: unknown };
 
 const CATS: { code: string; name: string; multi?: boolean; hint?: string }[] = [
@@ -308,7 +308,7 @@ function PlanEditor({ plan, multi, onBack, onSaved, onDeleted }: { plan: Plan; m
           const k = norm(r.text);
           const idx = next.findIndex((x) => { const a = norm(x.text); return a === k || (a.length > 8 && k.length > 8 && (a.includes(k) || k.includes(a))); });
           const patch: Partial<Item> = {};
-          if (r.owner) patch.owner = r.owner; if (r.due) patch.due = r.due; if (r.indicator) patch.indicator = r.indicator;
+          if (r.owner) patch.owner = r.owner; if (r.target_group) patch.target_group = r.target_group; if (r.due) patch.due = r.due; if (r.indicator) patch.indicator = r.indicator;
           if (r.evidence) patch.evidence = r.evidence; if (r.note) patch.note = r.note;
           if (r.progress != null) patch.progress = r.progress;
           const st = r.status ?? (r.progress == null ? null : r.progress >= 100 ? "done" : r.progress > 0 ? "progress" : "not");
@@ -333,8 +333,8 @@ function PlanEditor({ plan, multi, onBack, onSaved, onDeleted }: { plan: Plan; m
       .plan-print th{background:#e8eef8!important;color:#173c78;-webkit-print-color-adjust:exact;print-color-adjust:exact}.plan-print tr{break-inside:avoid}.plan-print thead{display:table-header-group}}`}</style>
     {view === "follow" ? <section className="plan-print hidden" dir="rtl">
       <PrintHeader title={plan.category === "operational" ? "استمارة متابعة تنفيذ الخطة التشغيلية" : "استمارة متابعة تنفيذ خطة التحسين"} sub={`${title || plan.title} · عدد البرامج: ${ad(items.length)} · نسبة الإنجاز: ${ad(pct(items))}٪`} />
-      <table><thead><tr><th style={{ width: "4%", textAlign: "center" }}>م</th><th style={{ width: "26%" }}>البرنامج / الإجراء</th><th style={{ width: "11%" }}>المسؤول</th><th style={{ width: "10%" }}>الموعد</th><th style={{ width: "11%" }}>تاريخ التنفيذ</th><th style={{ width: "9%", textAlign: "center" }}>الحالة</th><th style={{ width: "6%", textAlign: "center" }}>النسبة</th><th style={{ width: "11%" }}>الشاهد</th><th>ملاحظات</th></tr></thead>
-        <tbody>{items.map((it, i) => <tr key={it.id}><td style={{ textAlign: "center" }}>{ad(i + 1)}</td><td>{it.text}{it.indicator ? <div style={{ fontSize: "8.5pt", color: "#555" }}>المؤشر: {it.indicator}</div> : null}</td><td>{it.owner}</td><td>{it.due}</td><td>{hijri(it.done_on)}</td><td style={{ textAlign: "center", fontWeight: 700 }}>{it.status ? ST[it.status].label : "—"}</td><td style={{ textAlign: "center" }}>{it.progress != null ? `${ad(it.progress)}٪` : ""}</td><td>{it.evidence}</td><td>{it.note}</td></tr>)}</tbody></table>
+      <table><thead><tr><th style={{ width: "4%", textAlign: "center" }}>م</th><th style={{ width: "21%" }}>البرنامج / الإجراء</th><th style={{ width: "10%" }}>المسؤول</th><th style={{ width: "8%" }}>الفئة المستهدفة</th><th style={{ width: "9%" }}>الموعد</th><th style={{ width: "9%" }}>تاريخ التنفيذ</th><th style={{ width: "8%", textAlign: "center" }}>الحالة</th><th style={{ width: "5%", textAlign: "center" }}>النسبة</th><th style={{ width: "10%" }}>الشاهد</th><th>ملاحظات</th></tr></thead>
+        <tbody>{items.map((it, i) => <tr key={it.id}><td style={{ textAlign: "center" }}>{ad(i + 1)}</td><td>{it.text}{it.indicator ? <div style={{ fontSize: "8.5pt", color: "#555" }}>المؤشر: {it.indicator}</div> : null}</td><td>{it.owner}</td><td>{it.target_group}</td><td>{it.due}</td><td>{hijri(it.done_on)}</td><td style={{ textAlign: "center", fontWeight: 700 }}>{it.status ? ST[it.status].label : "—"}</td><td style={{ textAlign: "center" }}>{it.progress != null ? `${ad(it.progress)}٪` : ""}</td><td>{it.evidence}</td><td>{it.note}</td></tr>)}</tbody></table>
       <div style={{ display: "flex", justifyContent: "space-between", marginTop: "12mm", fontWeight: 700, color: "#173c78" }}><span>مسؤول المتابعة: ....................</span><span>مدير المدرسة: ....................</span></div>
     </section> : <section className="plan-print hidden" dir="rtl">
       <PrintHeader title={title || plan.title} sub={`عدد البنود: ${ad(items.length)} · منجز: ${ad(counts.done)} · جاري المتابعة: ${ad(counts.progress)} · غير منجز: ${ad(counts.not)} · نسبة الإنجاز: ${ad(pct(items))}٪`} />
@@ -384,6 +384,7 @@ function PlanEditor({ plan, multi, onBack, onSaved, onDeleted }: { plan: Plan; m
             <div className="mb-2 flex items-start gap-2"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">{ad(idx + 1)}</span><p className="flex-1 text-sm font-bold leading-6">{it.text}</p></div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <label className="text-xs">المسؤول<input value={it.owner ?? ""} onChange={(e) => setF(it.id, { owner: e.target.value })} maxLength={150} className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm" /></label>
+              <label className="text-xs">الفئة المستهدفة<input value={it.target_group ?? ""} onChange={(e) => setF(it.id, { target_group: e.target.value })} maxLength={200} className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm" /></label>
               <label className="text-xs">الموعد المخطط<input value={it.due ?? ""} onChange={(e) => setF(it.id, { due: e.target.value })} maxLength={150} className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm" /></label>
               <label className="text-xs">تاريخ التنفيذ<input type="date" value={it.done_on ?? ""} onChange={(e) => setF(it.id, { done_on: e.target.value })} className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm" /><span className="text-[11px] text-muted-foreground">{hijri(it.done_on)}</span></label>
               <label className="text-xs sm:col-span-3">مؤشر التحقق<input value={it.indicator ?? ""} onChange={(e) => setF(it.id, { indicator: e.target.value })} maxLength={400} className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm" /></label>
