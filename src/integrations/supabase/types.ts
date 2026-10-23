@@ -1123,6 +1123,336 @@ export type Database = {
         }
         Relationships: []
       }
+      eval_assignees: {
+        Row: {
+          id: string
+          is_primary: boolean
+          name: string
+          req_id: string
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          is_primary?: boolean
+          name?: string
+          req_id: string
+          user_id: string
+        }
+        Update: {
+          id?: string
+          is_primary?: boolean
+          name?: string
+          req_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "eval_assignees_req_id_fkey"
+            columns: ["req_id"]
+            isOneToOne: false
+            referencedRelation: "eval_requirements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      eval_events: {
+        Row: {
+          action: string
+          actor_email: string
+          actor_id: string | null
+          created_at: string
+          id: string
+          note: string
+          req_id: string | null
+        }
+        Insert: {
+          action: string
+          actor_email?: string
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          note?: string
+          req_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_email?: string
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          note?: string
+          req_id?: string | null
+        }
+        Relationships: []
+      }
+      eval_evidence: {
+        Row: {
+          created_at: string
+          description: string
+          file_name: string
+          id: string
+          mime: string
+          path: string
+          replaces_id: string | null
+          req_id: string
+          size: number
+          superseded: boolean
+          uploader_name: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string
+          file_name: string
+          id?: string
+          mime?: string
+          path: string
+          replaces_id?: string | null
+          req_id: string
+          size?: number
+          superseded?: boolean
+          uploader_name?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          file_name?: string
+          id?: string
+          mime?: string
+          path?: string
+          replaces_id?: string | null
+          req_id?: string
+          size?: number
+          superseded?: boolean
+          uploader_name?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "eval_evidence_replaces_id_fkey"
+            columns: ["replaces_id"]
+            isOneToOne: false
+            referencedRelation: "eval_evidence"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "eval_evidence_req_id_fkey"
+            columns: ["req_id"]
+            isOneToOne: false
+            referencedRelation: "eval_requirements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      eval_nodes: {
+        Row: {
+          archived: boolean
+          created_at: string
+          id: string
+          level: string
+          parent_id: string | null
+          sort: number
+          title: string
+        }
+        Insert: {
+          archived?: boolean
+          created_at?: string
+          id?: string
+          level?: string
+          parent_id?: string | null
+          sort?: number
+          title: string
+        }
+        Update: {
+          archived?: boolean
+          created_at?: string
+          id?: string
+          level?: string
+          parent_id?: string | null
+          sort?: number
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "eval_nodes_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "eval_nodes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      eval_notifications: {
+        Row: {
+          body: string
+          created_at: string
+          dedupe: string | null
+          id: string
+          is_read: boolean
+          req_id: string | null
+          title: string
+          user_id: string
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          dedupe?: string | null
+          id?: string
+          is_read?: boolean
+          req_id?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          dedupe?: string | null
+          id?: string
+          is_read?: boolean
+          req_id?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      eval_requirements: {
+        Row: {
+          accepted_evidence: string
+          archived: boolean
+          created_at: string
+          created_by: string | null
+          description: string
+          due_date: string | null
+          id: string
+          instructions: string
+          kind: string
+          node_id: string | null
+          priority: string
+          review_notes: string
+          role_id: string | null
+          source_date: string | null
+          source_name: string
+          source_url: string
+          status: string
+          title: string
+          updated_at: string
+          verified_at: string | null
+        }
+        Insert: {
+          accepted_evidence?: string
+          archived?: boolean
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          due_date?: string | null
+          id?: string
+          instructions?: string
+          kind?: string
+          node_id?: string | null
+          priority?: string
+          review_notes?: string
+          role_id?: string | null
+          source_date?: string | null
+          source_name?: string
+          source_url?: string
+          status?: string
+          title: string
+          updated_at?: string
+          verified_at?: string | null
+        }
+        Update: {
+          accepted_evidence?: string
+          archived?: boolean
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          due_date?: string | null
+          id?: string
+          instructions?: string
+          kind?: string
+          node_id?: string | null
+          priority?: string
+          review_notes?: string
+          role_id?: string | null
+          source_date?: string | null
+          source_name?: string
+          source_url?: string
+          status?: string
+          title?: string
+          updated_at?: string
+          verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "eval_requirements_node_id_fkey"
+            columns: ["node_id"]
+            isOneToOne: false
+            referencedRelation: "eval_nodes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "eval_requirements_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "eval_roles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      eval_role_members: {
+        Row: {
+          id: string
+          name: string
+          role_id: string
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          name?: string
+          role_id: string
+          user_id: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          role_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "eval_role_members_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "eval_roles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      eval_roles: {
+        Row: {
+          can_review: boolean
+          created_at: string
+          id: string
+          name: string
+          sort: number
+        }
+        Insert: {
+          can_review?: boolean
+          created_at?: string
+          id?: string
+          name: string
+          sort?: number
+        }
+        Update: {
+          can_review?: boolean
+          created_at?: string
+          id?: string
+          name?: string
+          sort?: number
+        }
+        Relationships: []
+      }
       exam_records: {
         Row: {
           created_at: string
@@ -3190,6 +3520,17 @@ export type Database = {
       circular_sign: {
         Args: { _id: string; _save?: boolean; _signature: string }
         Returns: Json
+      }
+      eval_due_alerts: { Args: never; Returns: undefined }
+      eval_is_reviewer: { Args: never; Returns: boolean }
+      eval_log: {
+        Args: { _action: string; _note: string; _req: string }
+        Returns: undefined
+      }
+      eval_my_req_ids: { Args: never; Returns: string[] }
+      eval_set_status: {
+        Args: { _id: string; _note?: string; _status: string }
+        Returns: undefined
       }
       has_role: {
         Args: {
