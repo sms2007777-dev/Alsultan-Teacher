@@ -24,16 +24,16 @@ function ForgotPassword() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoading(true);
-    const email = String(new FormData(event.currentTarget).get("email") ?? "").trim();
+    const email = String(new FormData(event.currentTarget).get("email") ?? "").trim().toLowerCase();
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/reset-password`,
     });
-    setMessage(error ? "تعذر إرسال الرابط، تحقق من البريد وحاول مجددًا." : "تم إرسال رابط الاستعادة إلى بريدك الإلكتروني.");
+    setMessage(error ? (/rate|seconds/i.test(error.message) ? "طلبات كثيرة، انتظر دقيقة ثم حاول مجددًا." : "تعذر إرسال الرابط، تحقق من البريد وحاول مجددًا.") : "إذا كان البريد مسجلًا في المنصة فستصلك رسالة فيها رابط تغيير كلمة المرور (تحقق من البريد غير الهام أيضًا).");
     setLoading(false);
   }
 
   return (
-    <AuthShell title="استعادة كلمة المرور" subtitle="سنرسل رابطًا آمنًا إلى بريد المسؤول المسجل.">
+    <AuthShell title="استعادة كلمة المرور" subtitle="اكتب بريدك المسجل في المنصة وسنرسل إليه رابطًا آمنًا لتغيير كلمة المرور.">
       <form onSubmit={submit} className="space-y-5">
         <label className="block text-sm font-bold">البريد الإلكتروني</label>
         <div className="relative"><Mail className="absolute right-3 top-3 h-5 w-5 text-muted-foreground" /><Input name="email" type="email" required maxLength={255} dir="ltr" className="h-12 pr-11 text-left" /></div>
