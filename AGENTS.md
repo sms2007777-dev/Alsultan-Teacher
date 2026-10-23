@@ -42,3 +42,4 @@
 - Conduct uses `conduct_followups`: teacher_id or manual_* and items JSON, avoiding duplication.
 - Fit conduct A4 prints after fonts/images load to keep all text on one sheet.
 - Today uses dated absences, not assembly. Assembly derives absence from attendance without copying rows, preventing stale marks.
+- External evaluation uses eval_* tables: status changes only via eval_set_status() and audit/notifications via triggers, so the timeline cannot be forged from the UI; 'late' is derived from due_date, never stored.
