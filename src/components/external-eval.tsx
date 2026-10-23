@@ -1,0 +1,632 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { Archive, Bell, Check, ChevronDown, Eye, FileUp, History, Pencil, Plus, Printer, RefreshCw, Search, Trash2, Upload, X } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { PrintHeader } from "@/components/print-header";
+import { printPage } from "@/lib/print";
+import { reportPdfPages } from "@/lib/performance-reports";
+import { extractEvalRequirements } from "@/lib/external-eval.functions";
+
+type Role = { id: string; name: string; sort: number; can_review: boolean };
+type Member = { id: string; role_id: string; user_id: string; name: string };
+type Node = { id: string; parent_id: string | null; level: string; title: string; sort: number; archived: boolean };
+type Req = { id: string; node_id: string | null; role_id: string | null; title: string; description: string; instructions: string; accepted_evidence: string; review_notes: string; kind: string; source_name: string; source_url: string; source_date: string | null; verified_at: string | null; due_date: string | null; priority: string; status: string; archived: boolean; created_at: string; updated_at: string };
+type Asg = { id: string; req_id: string; user_id: string; name: string; is_primary: boolean };
+type Ev = { id: string; req_id: string; user_id: string; uploader_name: string; path: string; file_name: string; mime: string; size: number; description: string; replaces_id: string | null; superseded: boolean; created_at: string };
+type Person = { user_id: string; name: string; title: string };
+type Notif = { id: string; title: string; body: string; is_read: boolean; created_at: string; req_id: string | null };
+
+const STATUS: Record<string, string> = { not_started: "لم يبدأ", in_progress: "قيد التنفيذ", submitted: "مرفوع للمراجعة", needs_completion: "يحتاج إلى استكمال", completed: "مكتمل", late: "متأخر" };
+const STATUS_CLS: Record<string, string> = { not_started: "bg-muted text-muted-foreground", in_progress: "bg-primary/10 text-primary", submitted: "bg-gold/20 text-foreground", needs_completion: "bg-destructive/10 text-destructive", completed: "bg-primary text-primary-foreground", late: "bg-destructive text-destructive-foreground" };
+const PRIORITY: Record<string, string> = { high: "عالية", medium: "متوسطة", low: "منخفضة" };
+const LEVEL: Record<string, string> = { domain: "مجال", standard: "معيار", indicator: "مؤشر", section: "قسم فرعي" };
+const CHILD: Record<string, string> = { domain: "standard", standard: "indicator", indicator: "section", section: "section" };
+const today = () => new Date().toISOString().slice(0, 10);
+/** الحالة الظاهرة: المتأخر يُشتق من الموعد ولا يُخزَّن. */
+export const effStatus = (r: Pick<Req, "status" | "due_date">) => (r.status !== "completed" && r.due_date && r.due_date < today() ? "late" : r.status);
+const inp = "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm";
+const btn = "inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-sm hover:border-gold";
+const btnP = "inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50";
+
+function Badge({ s }: { s: string }) { return <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_CLS[s]}`}>{STATUS[s]}</span>; }
+function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-foreground/40 p-3 sm:p-8" onClick={onClose}>
+      <div className={`w-full ${wide ? "max-w-4xl" : "max-w-2xl"} rounded-2xl border border-border bg-card p-5 shadow-xl`} onClick={(e) => e.stopPropagation()} dir="rtl">
+        <div className="mb-4 flex items-center justify-between gap-3"><h3 className="font-display text-lg font-extrabold">{title}</h3><button onClick={onClose} aria-label="إغلاق" className="rounded-lg p-1.5 hover:bg-muted"><X className="h-5 w-5" /></button></div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: string }) {
+  const [roles, setRoles] = useState<Role[]>([]);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [nodes, setNodes] = useState<Node[]>([]);
+  const [reqs, setReqs] = useState<Req[]>([]);
+  const [asg, setAsg] = useState<Asg[]>([]);
+  const [evs, setEvs] = useState<Ev[]>([]);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [notifs, setNotifs] = useState<Notif[]>([]);
+  const [reviewer, setReviewer] = useState(isAdmin);
+  const [tab, setTab] = useState<string>("mine");
+  const [open, setOpen] = useState<string | null>(null);
+  const [edit, setEdit] = useState<Partial<Req> | null>(null);
+  const [notifOpen, setNotifOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    await supabase.rpc("eval_due_alerts");
+    const [r1, r2, r3, r4, r5, r6, r7, rv] = await Promise.all([
+      supabase.from("eval_roles").select("*").order("sort"),
+      supabase.from("eval_role_members").select("*"),
+      supabase.from("eval_nodes").select("*").order("sort").order("created_at"),
+      supabase.from("eval_requirements").select("*").order("created_at"),
+      supabase.from("eval_assignees").select("*"),
+      supabase.from("eval_evidence").select("*").order("created_at", { ascending: false }),
+      supabase.from("eval_notifications").select("*").order("created_at", { ascending: false }).limit(50),
+      supabase.rpc("eval_is_reviewer"),
+    ]);
+    setRoles((r1.data ?? []) as Role[]); setMembers((r2.data ?? []) as Member[]); setNodes((r3.data ?? []) as Node[]);
+    setReqs((r4.data ?? []) as Req[]); setAsg((r5.data ?? []) as Asg[]); setEvs((r6.data ?? []) as Ev[]); setNotifs((r7.data ?? []) as Notif[]);
+    const rev = Boolean(rv.data) || isAdmin; setReviewer(rev);
+    setTab((t) => (t === "mine" && rev ? "dash" : t));
+  }, [isAdmin]);
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!isAdmin) return;
+    void Promise.all([supabase.from("teachers").select("user_id,full_name,specialization"), supabase.from("staff").select("user_id,full_name,position,is_active")]).then(([t, s]) => {
+      const m = new Map<string, Person>();
+      for (const x of t.data ?? []) if (x.user_id) m.set(x.user_id, { user_id: x.user_id, name: x.full_name, title: "معلم" });
+      for (const x of s.data ?? []) if (x.user_id && x.is_active !== false) { const p = m.get(x.user_id); m.set(x.user_id, { user_id: x.user_id, name: x.full_name, title: p ? `${p.title} · ${x.position}` : x.position || "إداري" }); }
+      setPeople([...m.values()].sort((a, b) => a.name.localeCompare(b.name, "ar")));
+    });
+  }, [isAdmin]);
+
+  const active = reqs.filter((r) => !r.archived);
+  const mine = active.filter((r) => asg.some((a) => a.req_id === r.id && a.user_id === userId));
+  const unread = notifs.filter((n) => !n.is_read).length;
+  const readAll = async () => { const ids = notifs.filter((n) => !n.is_read).map((n) => n.id); if (ids.length) await supabase.from("eval_notifications").update({ is_read: true }).in("id", ids); setNotifs((x) => x.map((n) => ({ ...n, is_read: true }))); };
+
+  const tabs = [
+    ...(reviewer ? [["dash", "لوحة المتابعة"]] : []),
+    ["mine", "متطلباتي"],
+    ...(reviewer ? [["library", "مكتبة المتطلبات"]] : []),
+    ...(isAdmin ? [["roles", "الأدوار والمسؤوليات"]] : []),
+    ...(reviewer ? [["reports", "التقارير"]] : []),
+  ];
+  const ctx = { roles, members, nodes, reqs: active, allReqs: reqs, asg, evs, people, isAdmin, reviewer, userId, reload: load, openReq: setOpen, editReq: setEdit };
+
+  return (
+    <div>
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        {tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k!)} className={`rounded-full px-4 py-2 text-sm font-bold transition ${tab === k ? "bg-primary text-primary-foreground" : "border border-border bg-card hover:border-gold"}`}>{l}</button>)}
+        <div className="relative ms-auto">
+          <button onClick={() => { setNotifOpen((o) => !o); }} className={btn} aria-label="الإشعارات"><Bell className="h-4 w-4" />{unread > 0 && <span className="rounded-full bg-destructive px-1.5 text-xs text-destructive-foreground">{unread}</span>}</button>
+          {notifOpen && (
+            <div className="absolute end-0 top-11 z-30 w-80 max-w-[90vw] rounded-xl border border-border bg-card p-3 shadow-xl">
+              <div className="mb-2 flex justify-between text-sm font-bold"><span>الإشعارات</span><button onClick={readAll} className="text-xs text-primary">تعليم الكل كمقروء</button></div>
+              <div className="max-h-80 space-y-2 overflow-auto">
+                {notifs.length === 0 && <p className="text-xs text-muted-foreground">لا توجد إشعارات</p>}
+                {notifs.map((n) => <button key={n.id} onClick={() => { if (n.req_id) setOpen(n.req_id); setNotifOpen(false); }} className={`block w-full rounded-lg border p-2 text-start text-xs ${n.is_read ? "border-border" : "border-gold bg-gold/5"}`}><b>{n.title}</b><div className="text-muted-foreground">{n.body}</div><div className="mt-1 text-[10px] text-muted-foreground">{new Date(n.created_at).toLocaleString("ar-SA")}</div></button>)}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+      {tab === "dash" && <Dashboard {...ctx} />}
+      {tab === "mine" && <ReqList {...ctx} list={mine} empty="لا توجد متطلبات مسندة إليك حاليًا." />}
+      {tab === "library" && <Library {...ctx} />}
+      {tab === "roles" && <Roles {...ctx} />}
+      {tab === "reports" && <Reports {...ctx} />}
+      {open && <ReqDetail {...ctx} id={open} onClose={() => setOpen(null)} />}
+      {edit && <ReqEditor {...ctx} init={edit} onClose={() => setEdit(null)} />}
+    </div>
+  );
+}
+
+type Ctx = { roles: Role[]; members: Member[]; nodes: Node[]; reqs: Req[]; allReqs: Req[]; asg: Asg[]; evs: Ev[]; people: Person[]; isAdmin: boolean; reviewer: boolean; userId: string; reload: () => Promise<void>; openReq: (id: string) => void; editReq: (r: Partial<Req>) => void };
+
+/** مسار المتطلب في الشجرة: مجال › معيار › مؤشر */
+function nodePath(nodes: Node[], id: string | null) {
+  const out: Node[] = []; let cur = nodes.find((n) => n.id === id);
+  while (cur) { out.unshift(cur); cur = nodes.find((n) => n.id === cur!.parent_id); }
+  return out;
+}
+const pct = (list: Req[]) => (list.length ? Math.round((list.filter((r) => r.status === "completed").length / list.length) * 100) : 0);
+
+function Filters({ ctx, f, setF }: { ctx: Ctx; f: Record<string, string>; setF: (f: Record<string, string>) => void }) {
+  const domains = ctx.nodes.filter((n) => !n.parent_id && !n.archived);
+  const standards = ctx.nodes.filter((n) => n.level === "standard" && !n.archived && (!f["domain"] || n.parent_id === f["domain"]));
+  const names = [...new Map(ctx.asg.map((a) => [a.user_id, a.name])).entries()].sort((a, b) => a[1].localeCompare(b[1], "ar"));
+  const s = (k: string) => (e: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+  return (
+    <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+      <div className="relative col-span-2 sm:col-span-4 lg:col-span-1"><Search className="absolute end-3 top-2.5 h-4 w-4 text-muted-foreground" /><input className={inp} placeholder="بحث" value={f["q"] ?? ""} onChange={s("q")} /></div>
+      <select className={inp} value={f["user"] ?? ""} onChange={s("user")}><option value="">كل الموظفين</option>{names.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select>
+      <select className={inp} value={f["role"] ?? ""} onChange={s("role")}><option value="">كل الأدوار</option>{ctx.roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
+      <select className={inp} value={f["domain"] ?? ""} onChange={(e) => setF({ ...f, domain: e.target.value, standard: "" })}><option value="">كل المجالات</option>{domains.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}</select>
+      <select className={inp} value={f["standard"] ?? ""} onChange={s("standard")}><option value="">كل المعايير</option>{standards.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}</select>
+      <select className={inp} value={f["status"] ?? ""} onChange={s("status")}><option value="">كل الحالات</option>{Object.entries(STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+      <input type="date" className={inp} title="مستحق حتى" value={f["due"] ?? ""} onChange={s("due")} />
+    </div>
+  );
+}
+function applyFilters(ctx: Ctx, list: Req[], f: Record<string, string>) {
+  return list.filter((r) => {
+    const path = nodePath(ctx.nodes, r.node_id).map((n) => n.id);
+    if (f["q"] && !`${r.title} ${r.description}`.includes(f["q"])) return false;
+    if (f["user"] && !ctx.asg.some((a) => a.req_id === r.id && a.user_id === f["user"])) return false;
+    if (f["role"] && r.role_id !== f["role"]) return false;
+    if (f["domain"] && !path.includes(f["domain"])) return false;
+    if (f["standard"] && !path.includes(f["standard"])) return false;
+    if (f["status"] && effStatus(r) !== f["status"]) return false;
+    if (f["due"] && (!r.due_date || r.due_date > f["due"])) return false;
+    return true;
+  });
+}
+
+function Dashboard(ctx: Ctx) {
+  const [f, setF] = useState<Record<string, string>>({});
+  const list = applyFilters(ctx, ctx.reqs, f);
+  const c = (s: string) => list.filter((r) => effStatus(r) === s).length;
+  const cards = [["إجمالي المتطلبات", list.length], ["مكتملة", c("completed")], ["قيد التنفيذ", c("in_progress") + c("submitted")], ["تحتاج استكمال", c("needs_completion")], ["متأخرة", c("late")], ["نسبة الإنجاز", `${pct(list)}٪`]] as const;
+  const domains = ctx.nodes.filter((n) => !n.parent_id && !n.archived);
+  const under = (id: string) => list.filter((r) => nodePath(ctx.nodes, r.node_id).some((n) => n.id === id));
+  const people = [...new Map(ctx.asg.map((a) => [a.user_id, a.name])).entries()].map(([id, name]) => ({ id, name, l: list.filter((r) => ctx.asg.some((a) => a.req_id === r.id && a.user_id === id)) })).filter((p) => p.l.length).sort((a, b) => pct(a.l) - pct(b.l));
+  const soon = list.filter((r) => r.status !== "completed" && r.due_date && r.due_date >= today()).sort((a, b) => a.due_date!.localeCompare(b.due_date!)).slice(0, 8);
+  const latest = ctx.evs.filter((e) => !e.superseded && list.some((r) => r.id === e.req_id)).slice(0, 8);
+  const Bar = ({ v }: { v: number }) => <div className="h-2 w-full overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${v}%` }} /></div>;
+  return (
+    <div>
+      <Filters ctx={ctx} f={f} setF={setF} />
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        {cards.map(([l, v]) => <div key={l} className="rounded-xl border border-border bg-card p-4"><div className="text-xs text-muted-foreground">{l}</div><div className="mt-1 font-display text-2xl font-extrabold text-primary">{v}</div></div>)}
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="rounded-xl border border-border bg-card p-4">
+          <h3 className="mb-3 font-bold">الإنجاز حسب المجال والمعيار والمؤشر</h3>
+          {domains.length === 0 && <p className="text-sm text-muted-foreground">أضف المجالات من مكتبة المتطلبات.</p>}
+          <div className="space-y-3">
+            {domains.map((d) => { const l = under(d.id); return (
+              <details key={d.id} className="rounded-lg border border-border p-2">
+                <summary className="cursor-pointer text-sm"><div className="flex justify-between"><b>{d.title}</b><span>{pct(l)}٪ · {l.length}</span></div><Bar v={pct(l)} /></summary>
+                <div className="mt-2 space-y-2 ps-3">
+                  {ctx.nodes.filter((n) => n.parent_id === d.id && !n.archived).map((s) => { const ls = under(s.id); return (
+                    <div key={s.id} className="text-xs"><div className="flex justify-between"><span>{s.title}</span><span>{pct(ls)}٪</span></div><Bar v={pct(ls)} />
+                      {ctx.nodes.filter((n) => n.parent_id === s.id && !n.archived).map((i) => { const li = under(i.id); return <div key={i.id} className="mt-1 flex justify-between ps-3 text-muted-foreground"><span>{i.title}</span><span>{pct(li)}٪ ({li.length})</span></div>; })}
+                    </div>); })}
+                </div>
+              </details>); })}
+          </div>
+        </section>
+        <section className="rounded-xl border border-border bg-card p-4">
+          <h3 className="mb-3 font-bold">الإنجاز لكل موظف</h3>
+          {people.length === 0 && <p className="text-sm text-muted-foreground">لا يوجد إسناد بعد.</p>}
+          <div className="space-y-2">{people.map((p) => <div key={p.id} className="text-sm"><div className="flex justify-between"><span>{p.name}</span><span>{pct(p.l)}٪ · {p.l.length}</span></div><Bar v={pct(p.l)} /></div>)}</div>
+        </section>
+        <section className="rounded-xl border border-border bg-card p-4">
+          <h3 className="mb-3 font-bold">اقترب موعدها</h3>
+          {soon.length === 0 && <p className="text-sm text-muted-foreground">لا توجد مواعيد قادمة.</p>}
+          {soon.map((r) => <button key={r.id} onClick={() => ctx.openReq(r.id)} className="flex w-full justify-between border-b border-border py-2 text-start text-sm last:border-0"><span>{r.title}</span><span className="text-muted-foreground">{r.due_date}</span></button>)}
+        </section>
+        <section className="rounded-xl border border-border bg-card p-4">
+          <h3 className="mb-3 font-bold">أحدث الشواهد والملاحظات</h3>
+          {latest.length === 0 && <p className="text-sm text-muted-foreground">لم تُرفع شواهد بعد.</p>}
+          {latest.map((e) => { const r = ctx.reqs.find((x) => x.id === e.req_id); return <button key={e.id} onClick={() => ctx.openReq(e.req_id)} className="block w-full border-b border-border py-2 text-start text-sm last:border-0"><b>{e.file_name}</b> — {e.uploader_name}<div className="text-xs text-muted-foreground">{r?.title}{r?.review_notes ? ` · ملاحظة: ${r.review_notes}` : ""}</div></button>; })}
+        </section>
+      </div>
+      <h3 className="mb-3 mt-6 font-bold">المتطلبات</h3>
+      <ReqList {...ctx} list={list} empty="لا توجد متطلبات مطابقة." />
+    </div>
+  );
+}
+
+function ReqList(ctx: Ctx & { list: Req[]; empty: string }) {
+  if (!ctx.list.length) return <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">{ctx.empty}</p>;
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      {ctx.list.map((r) => {
+        const path = nodePath(ctx.nodes, r.node_id).map((n) => n.title).join(" › ");
+        const a = ctx.asg.filter((x) => x.req_id === r.id);
+        const n = ctx.evs.filter((e) => e.req_id === r.id && !e.superseded).length;
+        return (
+          <button key={r.id} onClick={() => ctx.openReq(r.id)} className="rounded-xl border border-border bg-card p-4 text-start transition hover:-translate-y-0.5 hover:border-gold">
+            <div className="flex items-start justify-between gap-2"><b className="leading-6">{r.title}</b><Badge s={effStatus(r)} /></div>
+            {path && <div className="mt-1 text-xs text-muted-foreground">{path}</div>}
+            <div className="mt-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
+              <span className={`rounded px-1.5 ${r.kind === "official" ? "bg-primary/10 text-primary" : "bg-muted"}`}>{r.kind === "official" ? "رسمي موثق" : "داخلي"}</span>
+              <span>الأولوية: {PRIORITY[r.priority]}</span>{r.due_date && <span>الاستحقاق: {r.due_date}</span>}<span>الشواهد: {n}</span>
+            </div>
+            {a.length > 0 && <div className="mt-1 text-xs">{a.map((x) => x.name + (x.is_primary ? " (أساسي)" : "")).join("، ")}</div>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
+  const r = ctx.allReqs.find((x) => x.id === ctx.id);
+  const [events, setEvents] = useState<{ id: string; action: string; note: string; actor_email: string; created_at: string }[]>([]);
+  const [desc, setDesc] = useState(""); const [busy, setBusy] = useState(false); const [note, setNote] = useState("");
+  const [replace, setReplace] = useState<string | null>(null); const [showOld, setShowOld] = useState(false);
+  const loadEv = useCallback(() => { void supabase.from("eval_events").select("*").eq("req_id", ctx.id).order("created_at", { ascending: false }).then(({ data }) => setEvents((data ?? []) as never)); }, [ctx.id]);
+  useEffect(loadEv, [loadEv]);
+  if (!r) return <Modal title="المتطلب" onClose={ctx.onClose}><p className="text-sm text-muted-foreground">المتطلب غير متاح.</p></Modal>;
+  const mine = ctx.asg.some((a) => a.req_id === r.id && a.user_id === ctx.userId);
+  const canUpload = (mine || ctx.isAdmin) && r.status !== "completed";
+  const files = ctx.evs.filter((e) => e.req_id === r.id && (showOld || !e.superseded));
+  const myName = ctx.asg.find((a) => a.user_id === ctx.userId)?.name || ctx.people.find((p) => p.user_id === ctx.userId)?.name || "";
+  const after = async () => { await ctx.reload(); loadEv(); };
+
+  const upload = async (list: FileList | null) => {
+    if (!list?.length) return; setBusy(true);
+    try {
+      for (const f of Array.from(list)) {
+        if (f.size > 100 * 1024 * 1024) { toast.error(`${f.name}: الحد الأعلى ١٠٠ ميجابايت`); continue; }
+        const ext = f.name.split(".").pop() || "bin";
+        const path = `${r.id}/${ctx.userId}/${crypto.randomUUID()}.${ext}`;
+        const up = await supabase.storage.from("external-eval").upload(path, f, { contentType: f.type || undefined });
+        if (up.error) throw new Error("تعذّر رفع الملف");
+        const { error } = await supabase.from("eval_evidence").insert({ req_id: r.id, user_id: ctx.userId, uploader_name: myName, path, file_name: f.name, mime: f.type, size: f.size, description: desc.trim(), replaces_id: replace });
+        if (error) throw new Error(error.message);
+        setReplace(null);
+      }
+      setDesc(""); toast.success("رُفع الشاهد"); await after();
+    } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+  };
+  const view = async (e: Ev, download = false) => {
+    const { data, error } = await supabase.storage.from("external-eval").createSignedUrl(e.path, 600, download ? { download: e.file_name } : undefined);
+    if (error || !data) { toast.error("تعذّر فتح الملف"); return; }
+    window.open(data.signedUrl, "_blank", "noopener");
+  };
+  const setStatus = async (s: string) => {
+    setBusy(true);
+    const { error } = await supabase.rpc("eval_set_status", { _id: r.id, _status: s, _note: note });
+    setBusy(false);
+    if (error) { toast.error(error.message); return; }
+    setNote(""); toast.success("تم تحديث الحالة"); await after();
+  };
+  const withdraw = async (e: Ev) => { if (!confirm("سحب هذا الشاهد؟ يبقى محفوظًا في السجل.")) return; const { error } = await supabase.from("eval_evidence").update({ superseded: true }).eq("id", e.id); if (error) toast.error(error.message); else await after(); };
+  const path = nodePath(ctx.nodes, r.node_id).map((n) => `${LEVEL[n.level]}: ${n.title}`).join(" › ");
+
+  return (
+    <Modal title={r.title} onClose={ctx.onClose} wide>
+      <div className="mb-3 flex flex-wrap items-center gap-2 text-xs"><Badge s={effStatus(r)} /><span className="rounded bg-muted px-2 py-0.5">{r.kind === "official" ? "رسمي موثق" : "تنظيمي داخلي"}</span><span>الأولوية: {PRIORITY[r.priority]}</span>{r.due_date && <span>الاستحقاق: {r.due_date}</span>}
+        {ctx.isAdmin && <button onClick={() => { ctx.editReq(r); ctx.onClose(); }} className={`${btn} ms-auto`}><Pencil className="h-4 w-4" />تعديل</button>}
+      </div>
+      {path && <p className="mb-2 text-xs text-muted-foreground">{path}</p>}
+      <div className="grid gap-3 text-sm sm:grid-cols-2">
+        {r.description && <div><b>الوصف</b><p className="whitespace-pre-wrap text-muted-foreground">{r.description}</p></div>}
+        {r.instructions && <div><b>تعليمات التنفيذ</b><p className="whitespace-pre-wrap text-muted-foreground">{r.instructions}</p></div>}
+        {r.accepted_evidence && <div><b>الشواهد المقبولة</b><p className="whitespace-pre-wrap text-muted-foreground">{r.accepted_evidence}</p></div>}
+        {r.kind === "official" && <div><b>المرجع الرسمي</b><p className="text-muted-foreground">{r.source_name}{r.source_date ? ` — إصدار ${r.source_date}` : ""}{r.verified_at ? ` — آخر تحقق ${r.verified_at}` : ""}</p>{r.source_url && <a className="text-primary underline" href={r.source_url} target="_blank" rel="noreferrer">فتح المرجع</a>}</div>}
+        <div><b>المسؤولون</b><p className="text-muted-foreground">{ctx.asg.filter((a) => a.req_id === r.id).map((a) => a.name + (a.is_primary ? " (أساسي)" : " (مساعد)")).join("، ") || "—"}</p></div>
+      </div>
+      {r.review_notes && <div className={`mt-3 rounded-lg p-3 text-sm ${r.status === "needs_completion" ? "bg-destructive/10" : "bg-muted"}`}><b>ملاحظات المراجعة: </b>{r.review_notes}</div>}
+
+      <h4 className="mb-2 mt-5 flex items-center gap-2 font-bold">الشواهد <label className="ms-auto flex items-center gap-1 text-xs font-normal"><input type="checkbox" checked={showOld} onChange={(e) => setShowOld(e.target.checked)} />عرض النسخ السابقة</label></h4>
+      <div className="space-y-2">
+        {files.length === 0 && <p className="text-sm text-muted-foreground">لا توجد شواهد مرفوعة.</p>}
+        {files.map((e) => (
+          <div key={e.id} className={`flex flex-wrap items-center gap-2 rounded-lg border border-border p-2 text-sm ${e.superseded ? "opacity-50" : ""}`}>
+            <div className="min-w-0 flex-1"><b className="break-all">{e.file_name}</b>{e.superseded && <span className="ms-2 text-xs">(نسخة سابقة/مسحوبة)</span>}<div className="text-xs text-muted-foreground">{e.uploader_name} · {new Date(e.created_at).toLocaleString("ar-SA")} · {(e.size / 1024 / 1024).toFixed(2)} م.ب{e.description ? ` · ${e.description}` : ""}</div></div>
+            <button onClick={() => view(e)} className={btn} aria-label="معاينة"><Eye className="h-4 w-4" /></button>
+            <button onClick={() => view(e, true)} className={btn}>تنزيل</button>
+            {!e.superseded && canUpload && (e.user_id === ctx.userId || ctx.isAdmin) && <><button onClick={() => setReplace(e.id)} className={btn} title="استبدال"><RefreshCw className="h-4 w-4" /></button><button onClick={() => withdraw(e)} className={btn} title="سحب"><Trash2 className="h-4 w-4" /></button></>}
+          </div>
+        ))}
+      </div>
+      {canUpload && (
+        <div className="mt-3 rounded-xl border border-dashed border-gold p-3">
+          {replace && <div className="mb-2 flex items-center gap-2 text-xs">استبدال: <b>{ctx.evs.find((e) => e.id === replace)?.file_name}</b><button onClick={() => setReplace(null)} className="text-destructive">إلغاء</button></div>}
+          <input className={inp} placeholder="وصف الشاهد (اختياري)" value={desc} onChange={(e) => setDesc(e.target.value)} />
+          <label className={`${btnP} mt-2 cursor-pointer`}><Upload className="h-4 w-4" />{busy ? "جارٍ الرفع…" : replace ? "اختر الملف البديل" : "رفع شواهد (PDF، Word، Excel، صور)"}<input type="file" hidden multiple={!replace} disabled={busy} accept=".pdf,.doc,.docx,.xls,.xlsx,image/*" onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} /></label>
+        </div>
+      )}
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {(mine || ctx.reviewer) && r.status === "not_started" && <button disabled={busy} onClick={() => setStatus("in_progress")} className={btn}>بدء التنفيذ</button>}
+        {(mine || ctx.reviewer) && ["not_started", "in_progress", "needs_completion"].includes(r.status) && <button disabled={busy} onClick={() => setStatus("submitted")} className={btnP}>إرسال للمراجعة</button>}
+        {ctx.reviewer && (
+          <div className="flex w-full flex-wrap gap-2 rounded-xl bg-muted/50 p-3">
+            <input className={`${inp} flex-1`} placeholder="ملاحظة المراجعة (إلزامية عند الإعادة)" value={note} onChange={(e) => setNote(e.target.value)} />
+            <button disabled={busy || r.status === "completed"} onClick={() => setStatus("completed")} className={btnP}><Check className="h-4 w-4" />اعتماد</button>
+            <button disabled={busy} onClick={() => setStatus("needs_completion")} className={btn}>إعادة للاستكمال</button>
+          </div>
+        )}
+      </div>
+
+      <h4 className="mb-2 mt-5 flex items-center gap-2 font-bold"><History className="h-4 w-4" />السجل الزمني</h4>
+      <ol className="max-h-60 space-y-1 overflow-auto border-s-2 border-gold ps-3 text-xs">
+        {events.map((e) => <li key={e.id}><b>{e.action}</b>{e.note ? ` — ${e.note}` : ""}<span className="text-muted-foreground"> · {e.actor_email} · {new Date(e.created_at).toLocaleString("ar-SA")}</span></li>)}
+      </ol>
+    </Modal>
+  );
+}
+
+function ReqEditor(ctx: Ctx & { init: Partial<Req>; onClose: () => void }) {
+  const [r, setR] = useState<Partial<Req>>({ kind: "internal", priority: "medium", ...ctx.init });
+  const cur = ctx.init.id ? ctx.asg.filter((a) => a.req_id === ctx.init.id) : [];
+  const [primary, setPrimary] = useState(cur.find((a) => a.is_primary)?.user_id ?? "");
+  const [helpers, setHelpers] = useState<string[]>(cur.filter((a) => !a.is_primary).map((a) => a.user_id));
+  const [q, setQ] = useState(""); const [busy, setBusy] = useState(false);
+  const s = (k: keyof Req) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setR({ ...r, [k]: e.target.value || (["due_date", "source_date", "verified_at", "node_id", "role_id"].includes(k) ? null : "") });
+  const pname = (id: string) => ctx.people.find((p) => p.user_id === id)?.name || cur.find((a) => a.user_id === id)?.name || "";
+  const people = ctx.people.length ? ctx.people : cur.map((a) => ({ user_id: a.user_id, name: a.name, title: "" }));
+  const nodeOpts = ctx.nodes.filter((n) => !n.archived).map((n) => ({ id: n.id, label: nodePath(ctx.nodes, n.id).map((x) => x.title).join(" › ") })).sort((a, b) => a.label.localeCompare(b.label, "ar"));
+  const fromRole = () => { const ids = ctx.members.filter((m) => m.role_id === r.role_id).map((m) => m.user_id); if (!ids.length) { toast.info("لا يوجد موظفون مرتبطون بهذا الدور"); return; } if (!primary) setPrimary(ids[0]!); setHelpers((h) => [...new Set([...h, ...ids.filter((i) => i !== (primary || ids[0]))])]); };
+
+  const save = async () => {
+    if (!r.title?.trim()) { toast.error("اكتب عنوان المتطلب"); return; }
+    if (r.kind === "official" && (!r.source_name?.trim() || !/^https?:\/\//.test(r.source_url ?? ""))) { toast.error("المتطلب الرسمي يحتاج اسم المصدر ورابطه"); return; }
+    setBusy(true);
+    const row = { node_id: r.node_id ?? null, role_id: r.role_id ?? null, title: r.title.trim(), description: r.description ?? "", instructions: r.instructions ?? "", accepted_evidence: r.accepted_evidence ?? "", kind: r.kind!, source_name: r.source_name ?? "", source_url: r.source_url ?? "", source_date: r.source_date ?? null, verified_at: r.verified_at ?? null, due_date: r.due_date ?? null, priority: r.priority! };
+    const res = r.id ? await supabase.from("eval_requirements").update(row).eq("id", r.id).select("id").single() : await supabase.from("eval_requirements").insert({ ...row, created_by: ctx.userId }).select("id").single();
+    if (res.error || !res.data) { setBusy(false); toast.error(res.error?.message ?? "تعذّر الحفظ"); return; }
+    const id = res.data.id;
+    const want = new Map<string, boolean>(); helpers.forEach((h) => want.set(h, false)); if (primary) want.set(primary, true);
+    const drop = cur.filter((a) => !want.has(a.user_id) || want.get(a.user_id) !== a.is_primary).map((a) => a.id);
+    if (drop.length) await supabase.from("eval_assignees").delete().in("id", drop);
+    const add = [...want.entries()].filter(([u, p]) => !cur.some((a) => a.user_id === u && a.is_primary === p)).map(([u, p]) => ({ req_id: id, user_id: u, name: pname(u), is_primary: p }));
+    if (add.length) { const { error } = await supabase.from("eval_assignees").insert(add); if (error) toast.error(error.message); }
+    setBusy(false); toast.success("حُفظ المتطلب"); await ctx.reload(); ctx.onClose();
+  };
+  const archive = async () => { if (!r.id || !confirm("أرشفة هذا المتطلب؟ تبقى شواهده وسجلاته محفوظة.")) return; await supabase.from("eval_requirements").update({ archived: true }).eq("id", r.id); await ctx.reload(); ctx.onClose(); };
+
+  return (
+    <Modal title={r.id ? "تعديل متطلب" : "متطلب جديد"} onClose={ctx.onClose} wide>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="sm:col-span-2 text-sm">عنوان المتطلب<input className={inp} value={r.title ?? ""} onChange={s("title")} /></label>
+        <label className="text-sm">الموقع في المكتبة<select className={inp} value={r.node_id ?? ""} onChange={s("node_id")}><option value="">— بدون —</option>{nodeOpts.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}</select></label>
+        <label className="text-sm">الدور الوظيفي المسؤول<select className={inp} value={r.role_id ?? ""} onChange={s("role_id")}><option value="">— بدون —</option>{ctx.roles.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+        <label className="text-sm">الوصف<textarea rows={3} className={inp} value={r.description ?? ""} onChange={s("description")} /></label>
+        <label className="text-sm">تعليمات التنفيذ<textarea rows={3} className={inp} value={r.instructions ?? ""} onChange={s("instructions")} /></label>
+        <label className="sm:col-span-2 text-sm">الشواهد المقبولة<textarea rows={2} className={inp} value={r.accepted_evidence ?? ""} onChange={s("accepted_evidence")} /></label>
+        <label className="text-sm">تاريخ الاستحقاق<input type="date" className={inp} value={r.due_date ?? ""} onChange={s("due_date")} /></label>
+        <label className="text-sm">الأولوية<select className={inp} value={r.priority} onChange={s("priority")}>{Object.entries(PRIORITY).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+        <label className="text-sm">نوع المتطلب<select className={inp} value={r.kind} onChange={s("kind")}><option value="internal">تنظيمي داخلي (مقترح من المدرسة)</option><option value="official">رسمي موثق بمرجع</option></select></label>
+        {r.kind === "official" && <>
+          <label className="text-sm">اسم المصدر الرسمي<input className={inp} value={r.source_name ?? ""} onChange={s("source_name")} placeholder="مثال: دليل التقويم المدرسي — هيئة تقويم التعليم والتدريب" /></label>
+          <label className="text-sm">رابط المرجع<input dir="ltr" className={inp} value={r.source_url ?? ""} onChange={s("source_url")} placeholder="https://" /></label>
+          <label className="text-sm">تاريخ الإصدار<input type="date" className={inp} value={r.source_date ?? ""} onChange={s("source_date")} /></label>
+          <label className="text-sm">آخر تاريخ تحقق<input type="date" className={inp} value={r.verified_at ?? ""} onChange={s("verified_at")} /></label>
+        </>}
+      </div>
+      <div className="mt-4 rounded-xl border border-border p-3">
+        <div className="mb-2 flex flex-wrap items-center gap-2"><b className="text-sm">الإسناد</b>{r.role_id && <button onClick={fromRole} className={`${btn} text-xs`}>إسناد لموظفي الدور</button>}</div>
+        <label className="text-sm">المسؤول الأساسي<select className={inp} value={primary} onChange={(e) => { setPrimary(e.target.value); setHelpers((h) => h.filter((x) => x !== e.target.value)); }}><option value="">— اختر —</option>{people.map((p) => <option key={p.user_id} value={p.user_id}>{p.name}{p.title ? ` — ${p.title}` : ""}</option>)}</select></label>
+        <div className="mt-2 text-sm">المسؤولون المساعدون</div>
+        <input className={`${inp} mt-1`} placeholder="بحث بالاسم" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="mt-2 grid max-h-44 grid-cols-1 gap-1 overflow-auto sm:grid-cols-2">
+          {people.filter((p) => p.user_id !== primary && p.name.includes(q)).map((p) => <label key={p.user_id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={helpers.includes(p.user_id)} onChange={(e) => setHelpers((h) => (e.target.checked ? [...h, p.user_id] : h.filter((x) => x !== p.user_id)))} />{p.name}<span className="text-xs text-muted-foreground">{p.title}</span></label>)}
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2"><button disabled={busy} onClick={save} className={btnP}>{busy ? "جارٍ الحفظ…" : "حفظ"}</button><button onClick={ctx.onClose} className={btn}>إلغاء</button>{r.id && <button onClick={archive} className={`${btn} ms-auto text-destructive`}><Archive className="h-4 w-4" />أرشفة</button>}</div>
+    </Modal>
+  );
+}
+
+function Library(ctx: Ctx) {
+  const [showArch, setShowArch] = useState(false); const [imp, setImp] = useState(false);
+  const roots = ctx.nodes.filter((n) => !n.parent_id && (showArch || !n.archived));
+  const addNode = async (parent: Node | null) => {
+    const level = parent ? CHILD[parent.level]! : "domain";
+    const title = prompt(`اسم ${LEVEL[level]} الجديد`)?.trim(); if (!title) return;
+    const { error } = await supabase.from("eval_nodes").insert({ parent_id: parent?.id ?? null, level, title, sort: ctx.nodes.filter((n) => n.parent_id === (parent?.id ?? null)).length });
+    if (error) toast.error(error.message); else await ctx.reload();
+  };
+  const rename = async (n: Node) => { const t = prompt("الاسم", n.title)?.trim(); if (!t) return; await supabase.from("eval_nodes").update({ title: t }).eq("id", n.id); await ctx.reload(); };
+  const archive = async (n: Node) => { if (!confirm(n.archived ? "استعادة؟" : "أرشفة هذا البند؟ لا تُحذف متطلباته ولا شواهده.")) return; await supabase.from("eval_nodes").update({ archived: !n.archived }).eq("id", n.id); await ctx.reload(); };
+  const Tree = ({ n, depth }: { n: Node; depth: number }) => {
+    const kids = ctx.nodes.filter((k) => k.parent_id === n.id && (showArch || !k.archived));
+    const rq = ctx.allReqs.filter((r) => r.node_id === n.id && (showArch || !r.archived));
+    return (
+      <details open={depth < 1} className={`rounded-lg border border-border ${depth ? "mt-2" : "bg-card"} ${n.archived ? "opacity-50" : ""} p-2`}>
+        <summary className="flex cursor-pointer flex-wrap items-center gap-2 text-sm"><ChevronDown className="h-4 w-4" /><span className="rounded bg-primary/10 px-1.5 text-xs text-primary">{LEVEL[n.level]}</span><b>{n.title}</b><span className="text-xs text-muted-foreground">({rq.length})</span>
+          {ctx.isAdmin && <span className="ms-auto flex gap-1">
+            <button onClick={(e) => { e.preventDefault(); void addNode(n); }} className="rounded border border-border px-2 text-xs">+ {LEVEL[CHILD[n.level]!]}</button>
+            <button onClick={(e) => { e.preventDefault(); ctx.editReq({ node_id: n.id }); }} className="rounded border border-border px-2 text-xs">+ متطلب</button>
+            <button onClick={(e) => { e.preventDefault(); void rename(n); }} aria-label="تعديل" className="rounded border border-border px-1.5"><Pencil className="h-3 w-3" /></button>
+            <button onClick={(e) => { e.preventDefault(); void archive(n); }} aria-label="أرشفة" className="rounded border border-border px-1.5"><Archive className="h-3 w-3" /></button>
+          </span>}
+        </summary>
+        <div className="ps-3">
+          {rq.map((r) => <button key={r.id} onClick={() => ctx.openReq(r.id)} className={`mt-1 flex w-full items-center justify-between gap-2 rounded-md bg-muted/40 px-2 py-1.5 text-start text-sm ${r.archived ? "opacity-50" : ""}`}><span>{r.title} <span className="text-xs text-muted-foreground">· {r.kind === "official" ? "رسمي" : "داخلي"}</span></span><Badge s={effStatus(r)} /></button>)}
+          {kids.map((k) => <Tree key={k.id} n={k} depth={depth + 1} />)}
+        </div>
+      </details>
+    );
+  };
+  const orphan = ctx.reqs.filter((r) => !r.node_id);
+  return (
+    <div>
+      <div className="mb-3 rounded-xl border border-gold/40 bg-gold/5 p-3 text-xs leading-6">المكتبة تُبنى يدويًا أو من ملف PDF لدليل رسمي. لا يتصل النظام بمصادر الهيئة تلقائيًا، ولا يُعتمد متطلب «رسمي» إلا باسم مصدر ورابط.</div>
+      {ctx.isAdmin && <div className="mb-4 flex flex-wrap gap-2"><button onClick={() => addNode(null)} className={btnP}><Plus className="h-4 w-4" />مجال جديد</button><button onClick={() => ctx.editReq({})} className={btn}><Plus className="h-4 w-4" />متطلب</button><button onClick={() => setImp(true)} className={btn}><FileUp className="h-4 w-4" />استيراد من PDF</button><label className="ms-auto flex items-center gap-1 text-xs"><input type="checkbox" checked={showArch} onChange={(e) => setShowArch(e.target.checked)} />عرض المؤرشف</label></div>}
+      <div className="space-y-3">{roots.map((n) => <Tree key={n.id} n={n} depth={0} />)}</div>
+      {roots.length === 0 && <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">المكتبة فارغة. ابدأ بإضافة مجال أو استيراد دليل PDF.</p>}
+      {orphan.length > 0 && <><h3 className="mb-2 mt-5 font-bold">متطلبات غير مصنفة</h3><ReqList {...ctx} list={orphan} empty="" /></>}
+      {imp && <ImportPdf {...ctx} onClose={() => setImp(false)} />}
+    </div>
+  );
+}
+
+type ImpRow = { domain: string; standard: string; indicator: string; title: string; evidence: string; on: boolean; exists: boolean };
+function ImportPdf(ctx: Ctx & { onClose: () => void }) {
+  const extract = useServerFn(extractEvalRequirements);
+  const [rows, setRows] = useState<ImpRow[]>([]); const [busy, setBusy] = useState(""); const [src, setSrc] = useState({ kind: "internal", name: "", url: "", date: "" });
+  const read = async (f: File | undefined) => {
+    if (!f) return; if (f.type !== "application/pdf") { toast.error("ارفع ملف PDF"); return; }
+    try {
+      setBusy("جارٍ تجهيز الصفحات…"); const pages = await reportPdfPages(f, 1.4); const out: ImpRow[] = [];
+      for (let i = 0; i < pages.length; i += 4) {
+        setBusy(`قراءة الصفحات ${i + 1}–${Math.min(i + 4, pages.length)} من ${pages.length}…`);
+        const r = await extract({ data: { images: pages.slice(i, i + 4) } });
+        if (r.error) toast.error(r.error);
+        if (r.source && !src.name) setSrc((s) => ({ ...s, name: r.source }));
+        for (const x of r.items) { const exists = ctx.allReqs.some((q) => q.title.trim() === x.title.trim()); out.push({ ...x, on: !exists, exists }); }
+      }
+      setRows(out); if (!out.length) toast.info("لم يُعثر على بنود");
+    } catch (e: any) { toast.error(e.message ?? "تعذّر قراءة الملف"); } finally { setBusy(""); }
+  };
+  const approve = async () => {
+    const pick = rows.filter((r) => r.on && r.title.trim()); if (!pick.length) return;
+    if (src.kind === "official" && (!src.name.trim() || !/^https?:\/\//.test(src.url))) { toast.error("أدخل اسم المصدر ورابطه لاعتماد البنود رسمية"); return; }
+    setBusy("جارٍ الاعتماد…");
+    const nodes = [...ctx.nodes];
+    const ensure = async (parent: string | null, level: string, title: string) => {
+      if (!title.trim()) return parent;
+      const f = nodes.find((n) => n.parent_id === parent && n.title.trim() === title.trim()); if (f) return f.id;
+      const { data } = await supabase.from("eval_nodes").insert({ parent_id: parent, level, title: title.trim(), sort: nodes.length }).select("*").single();
+      if (data) nodes.push(data as Node); return data?.id ?? parent;
+    };
+    let n = 0;
+    for (const r of pick) {
+      const d = await ensure(null, "domain", r.domain); const s = await ensure(d, d ? "standard" : "domain", r.standard); const i = await ensure(s, s ? "indicator" : "domain", r.indicator);
+      const { error } = await supabase.from("eval_requirements").insert({ node_id: i, title: r.title.trim(), accepted_evidence: r.evidence, kind: src.kind, source_name: src.name, source_url: src.url, source_date: src.date || null, verified_at: src.kind === "official" ? today() : null, created_by: ctx.userId });
+      if (!error) n++;
+    }
+    setBusy(""); toast.success(`اعتُمد ${n} متطلبًا جديدًا`); await ctx.reload(); ctx.onClose();
+  };
+  const set = (i: number, k: keyof ImpRow, v: string | boolean) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
+  return (
+    <Modal title="استيراد متطلبات من PDF" onClose={ctx.onClose} wide>
+      <p className="mb-3 text-xs text-muted-foreground">يُقرأ الملف (بما فيه الممسوح ضوئيًا) وتُعرض البنود للمراجعة. لا يُستبدل أي متطلب معتمد؛ البنود الموجودة مسبقًا تُعلَّم ولا تُضاف إلا باختيارك.</p>
+      <label className={`${btnP} cursor-pointer`}><FileUp className="h-4 w-4" />{busy || "اختر ملف PDF"}<input hidden type="file" accept="application/pdf" disabled={!!busy} onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ""; }} /></label>
+      {rows.length > 0 && <>
+        <div className="mt-3 grid gap-2 rounded-xl border border-border p-3 sm:grid-cols-4">
+          <select className={inp} value={src.kind} onChange={(e) => setSrc({ ...src, kind: e.target.value })}><option value="internal">اعتمادها داخلية</option><option value="official">اعتمادها رسمية موثقة</option></select>
+          <input className={inp} placeholder="اسم المصدر" value={src.name} onChange={(e) => setSrc({ ...src, name: e.target.value })} />
+          <input dir="ltr" className={inp} placeholder="https:// رابط المرجع" value={src.url} onChange={(e) => setSrc({ ...src, url: e.target.value })} />
+          <input type="date" className={inp} title="تاريخ الإصدار" value={src.date} onChange={(e) => setSrc({ ...src, date: e.target.value })} />
+        </div>
+        <div className="mt-3 max-h-[50vh] space-y-2 overflow-auto">
+          {rows.map((r, i) => (
+            <div key={i} className={`grid gap-1 rounded-lg border p-2 text-xs sm:grid-cols-[auto_1fr_1fr_1fr] ${r.exists ? "border-gold bg-gold/5" : "border-border"}`}>
+              <input type="checkbox" checked={r.on} onChange={(e) => set(i, "on", e.target.checked)} className="mt-2" />
+              <input className={inp} value={r.domain} onChange={(e) => set(i, "domain", e.target.value)} placeholder="المجال" />
+              <input className={inp} value={r.standard} onChange={(e) => set(i, "standard", e.target.value)} placeholder="المعيار" />
+              <input className={inp} value={r.indicator} onChange={(e) => set(i, "indicator", e.target.value)} placeholder="المؤشر" />
+              <span />
+              <textarea rows={2} className={`${inp} sm:col-span-2`} value={r.title} onChange={(e) => set(i, "title", e.target.value)} />
+              <textarea rows={2} className={inp} value={r.evidence} onChange={(e) => set(i, "evidence", e.target.value)} placeholder="الشواهد" />
+              {r.exists && <span className="sm:col-span-4 text-gold">موجود مسبقًا في المكتبة — لن يُعدَّل المعتمد</span>}
+            </div>
+          ))}
+        </div>
+        <button disabled={!!busy} onClick={approve} className={`${btnP} mt-3`}>اعتماد البنود المختارة ({rows.filter((r) => r.on).length})</button>
+      </>}
+    </Modal>
+  );
+}
+
+function Roles(ctx: Ctx) {
+  const [pick, setPick] = useState<Record<string, string>>({});
+  const add = async () => { const name = prompt("اسم الدور الوظيفي")?.trim(); if (!name) return; await supabase.from("eval_roles").insert({ name, sort: ctx.roles.length + 1 }); await ctx.reload(); };
+  const rename = async (r: Role) => { const name = prompt("اسم الدور", r.name)?.trim(); if (!name) return; await supabase.from("eval_roles").update({ name }).eq("id", r.id); await ctx.reload(); };
+  const del = async (r: Role) => { if (!confirm(`حذف دور «${r.name}»؟ تبقى المتطلبات والإسنادات كما هي.`)) return; await supabase.from("eval_roles").delete().eq("id", r.id); await ctx.reload(); };
+  const toggle = async (r: Role) => { await supabase.from("eval_roles").update({ can_review: !r.can_review }).eq("id", r.id); await ctx.reload(); };
+  const addM = async (r: Role) => { const u = pick[r.id]; if (!u) return; const p = ctx.people.find((x) => x.user_id === u); const { error } = await supabase.from("eval_role_members").insert({ role_id: r.id, user_id: u, name: p?.name ?? "" }); if (error) toast.error(error.code === "23505" ? "مرتبط مسبقًا" : error.message); setPick({ ...pick, [r.id]: "" }); await ctx.reload(); };
+  const delM = async (m: Member) => { await supabase.from("eval_role_members").delete().eq("id", m.id); await ctx.reload(); };
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap items-center gap-2"><button onClick={add} className={btnP}><Plus className="h-4 w-4" />دور جديد</button><span className="text-xs text-muted-foreground">«صلاحية المراجعة» تتيح لموظفي الدور متابعة جميع المتطلبات واعتمادها أو إعادتها.</span></div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {ctx.roles.map((r) => {
+          const ms = ctx.members.filter((m) => m.role_id === r.id); const n = ctx.reqs.filter((q) => q.role_id === r.id).length;
+          return (
+            <div key={r.id} className="rounded-xl border border-border bg-card p-4">
+              <div className="flex items-center gap-2"><b className="flex-1">{r.name}</b><span className="text-xs text-muted-foreground">{n} متطلب</span><button onClick={() => rename(r)} aria-label="تعديل"><Pencil className="h-4 w-4" /></button><button onClick={() => del(r)} aria-label="حذف" className="text-destructive"><Trash2 className="h-4 w-4" /></button></div>
+              <label className="mt-2 flex items-center gap-2 text-xs"><input type="checkbox" checked={r.can_review} onChange={() => toggle(r)} />صلاحية المراجعة والمتابعة</label>
+              <div className="mt-2 flex flex-wrap gap-1">{ms.map((m) => <span key={m.id} className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs">{m.name}<button onClick={() => delM(m)} aria-label="إزالة"><X className="h-3 w-3" /></button></span>)}</div>
+              <div className="mt-2 flex gap-2"><select className={inp} value={pick[r.id] ?? ""} onChange={(e) => setPick({ ...pick, [r.id]: e.target.value })}><option value="">ربط موظف…</option>{ctx.people.filter((p) => !ms.some((m) => m.user_id === p.user_id)).map((p) => <option key={p.user_id} value={p.user_id}>{p.name} — {p.title}</option>)}</select><button onClick={() => addM(r)} className={btn}>إضافة</button></div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+const REPORTS = [
+  ["general", "تقرير الاستعداد العام للتقويم الخارجي"],
+  ["domains", "تقرير الإنجاز حسب المجالات والمعايير والمؤشرات"],
+  ["employee", "تقرير موظف"],
+  ["leaders", "تقرير متطلبات المدير والوكيل"],
+  ["counsel", "تقرير متطلبات الموجه الطلابي ورائد النشاط"],
+  ["health", "تقرير الموجه الصحي"],
+  ["safety", "تقرير مسؤول الأمن والسلامة المدرسية"],
+  ["late", "تقرير المتطلبات المتأخرة والناقصة"],
+  ["needs", "تقرير الشواهد التي تحتاج إلى استكمال"],
+] as const;
+const ROLE_KEYS: Record<string, string[]> = { leaders: ["مدير", "وكيل"], counsel: ["موجه الطلاب", "الموجه الطلابي", "رائد"], health: ["صحي"], safety: ["أمن", "سلامة"] };
+
+function Reports(ctx: Ctx) {
+  const [kind, setKind] = useState<string>("general"); const [emp, setEmp] = useState(""); const [show, setShow] = useState(false);
+  const [school, setSchool] = useState("");
+  useEffect(() => { void supabase.from("school_profile").select("school_name").eq("id", 1).maybeSingle().then(({ data }) => setSchool(data?.school_name ?? "")); }, []);
+  useEffect(() => { const f = () => setShow(false); window.addEventListener("afterprint", f); return () => window.removeEventListener("afterprint", f); }, []);
+  const emps = [...new Map(ctx.asg.map((a) => [a.user_id, a.name])).entries()].sort((a, b) => a[1].localeCompare(b[1], "ar"));
+  const list = useMemo(() => {
+    const roleIds = (keys: string[]) => ctx.roles.filter((r) => keys.some((k) => r.name.includes(k))).map((r) => r.id);
+    const byRole = (keys: string[]) => { const ids = roleIds(keys); const us = ctx.members.filter((m) => ids.includes(m.role_id)).map((m) => m.user_id); return ctx.reqs.filter((r) => (r.role_id && ids.includes(r.role_id)) || ctx.asg.some((a) => a.req_id === r.id && us.includes(a.user_id))); };
+    if (ROLE_KEYS[kind]) return byRole(ROLE_KEYS[kind]!);
+    if (kind === "employee") return ctx.reqs.filter((r) => ctx.asg.some((a) => a.req_id === r.id && a.user_id === emp));
+    if (kind === "late") return ctx.reqs.filter((r) => r.status !== "completed" && (effStatus(r) === "late" || ctx.evs.filter((e) => e.req_id === r.id && !e.superseded).length === 0));
+    if (kind === "needs") return ctx.reqs.filter((r) => r.status === "needs_completion");
+    return ctx.reqs;
+  }, [kind, emp, ctx]);
+  const title = REPORTS.find((r) => r[0] === kind)![1] + (kind === "employee" && emp ? ` — ${emps.find((e) => e[0] === emp)?.[1]}` : "");
+  const groups = useMemo(() => {
+    const m = new Map<string, Req[]>();
+    for (const r of list) { const k = nodePath(ctx.nodes, r.node_id).map((n) => n.title).join(" › ") || "غير مصنف"; m.set(k, [...(m.get(k) ?? []), r]); }
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], "ar"));
+  }, [list, ctx.nodes]);
+  const c = (s: string) => list.filter((r) => effStatus(r) === s).length;
+
+  if (show) return (
+    <div className="ee-host ee-print fixed inset-0 z-[100] overflow-auto bg-white p-6 text-black" dir="rtl">
+      <style>{`@media print{@page{size:A4 portrait;margin:14mm 12mm 16mm;@bottom-left{content:"صفحة " counter(page) " من " counter(pages);font-size:9pt}}html,body{background:#fff!important}body>*:not(.ee-host){display:none!important}.no-print{display:none!important}.ee-print{position:static!important;padding:0!important;overflow:visible!important;inset:auto!important}}
+      .ee-print table{width:100%;border-collapse:collapse;font-size:11px}.ee-print th,.ee-print td{border:1px solid #555;padding:4px 6px;text-align:right;vertical-align:top}.ee-print th{background:#e8eef8}.ee-print tr{break-inside:avoid}.ee-print .pg{break-after:page}.ee-print h2{font-size:15px;font-weight:800;margin:14px 0 6px;color:#173c78}`}</style>
+      <div className="no-print mb-4 flex gap-2"><button onClick={() => setShow(false)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={() => printPage()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground"><Printer className="inline h-4 w-4" /> طباعة / حفظ PDF</button></div>
+      <div className="pg flex min-h-[250mm] flex-col">
+        <PrintHeader />
+        <div className="flex flex-1 flex-col items-center justify-center text-center">
+          <div className="text-sm text-[#c6a047]">التقويم المدرسي الخارجي</div>
+          <h1 className="mt-3 text-3xl font-extrabold text-[#173c78]">{title}</h1>
+          <div className="mt-6 text-lg">{school}</div>
+          <div className="mt-2 text-sm">العام الدراسي 1448هـ — تاريخ الإصدار {new Date().toLocaleDateString("ar-SA-u-ca-islamic")}</div>
+          <div className="mt-8 grid grid-cols-3 gap-4 text-sm"><div>الإجمالي<br /><b className="text-2xl">{list.length}</b></div><div>المكتمل<br /><b className="text-2xl">{c("completed")}</b></div><div>نسبة الإنجاز<br /><b className="text-2xl">{pct(list)}٪</b></div></div>
+        </div>
+      </div>
+      <div className="pg">
+        <h2>الفهرس</h2>
+        <table><thead><tr><th style={{ width: 40 }}>م</th><th>القسم</th><th style={{ width: 80 }}>المتطلبات</th><th style={{ width: 80 }}>الإنجاز</th></tr></thead>
+          <tbody><tr><td>١</td><td>ملخص الحالة</td><td>{list.length}</td><td>{pct(list)}٪</td></tr>{groups.map(([g, l], i) => <tr key={g}><td>{i + 2}</td><td>{g}</td><td>{l.length}</td><td>{pct(l)}٪</td></tr>)}</tbody></table>
+        <h2>ملخص الحالة</h2>
+        <table><thead><tr>{Object.values(STATUS).map((s) => <th key={s}>{s}</th>)}</tr></thead><tbody><tr>{Object.keys(STATUS).map((k) => <td key={k}>{c(k)}</td>)}</tr></tbody></table>
+      </div>
+      {groups.map(([g, l]) => (
+        <section key={g} style={{ breakInside: "auto" }}>
+          <h2>{g} — {pct(l)}٪</h2>
+          <table><thead><tr><th style={{ width: 28 }}>م</th><th>المتطلب</th><th>النوع</th><th>المسؤول</th><th>الاستحقاق</th><th>الشواهد</th><th>الحالة</th><th>ملاحظات</th></tr></thead>
+            <tbody>{l.map((r, i) => <tr key={r.id}><td>{i + 1}</td><td>{r.title}</td><td>{r.kind === "official" ? `رسمي${r.source_name ? ` (${r.source_name})` : ""}` : "داخلي"}</td><td>{ctx.asg.filter((a) => a.req_id === r.id).map((a) => a.name).join("، ")}</td><td>{r.due_date ?? "—"}</td><td>{ctx.evs.filter((e) => e.req_id === r.id && !e.superseded).length}</td><td>{STATUS[effStatus(r)]}</td><td>{r.review_notes}</td></tr>)}</tbody></table>
+        </section>
+      ))}
+      {list.length === 0 && <p>لا توجد متطلبات ضمن هذا التقرير.</p>}
+      <div className="mt-10 flex justify-between text-sm" style={{ breakInside: "avoid" }}><div>مسؤول المتابعة<br /><br />التوقيع: ..................</div><div>مدير المدرسة<br /><br />التوقيع: ..................</div></div>
+    </div>
+  );
+  return (
+    <div className="rounded-xl border border-border bg-card p-4">
+      <div className="grid gap-3 sm:grid-cols-[2fr_1fr_auto]">
+        <select className={inp} value={kind} onChange={(e) => setKind(e.target.value)}>{REPORTS.map(([k, l], i) => <option key={k} value={k}>{i + 1}. {l}</option>)}</select>
+        {kind === "employee" ? <select className={inp} value={emp} onChange={(e) => setEmp(e.target.value)}><option value="">اختر الموظف</option>{emps.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select> : <span />}
+        <button disabled={kind === "employee" && !emp} onClick={() => setShow(true)} className={btnP}><Printer className="h-4 w-4" />معاينة وطباعة</button>
+      </div>
+      <p className="mt-3 text-sm text-muted-foreground">يشمل التقرير {list.length} متطلبًا · نسبة الإنجاز {pct(list)}٪. يُطبع بغلاف وفهرس وترقيم صفحات على A4 عمودي، ويمكن حفظه PDF من نافذة الطباعة.</p>
+    </div>
+  );
+}
