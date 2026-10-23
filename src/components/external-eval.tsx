@@ -268,7 +268,7 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
         if (f.size > 100 * 1024 * 1024) { toast.error(`${f.name}: الحد الأعلى ١٠٠ ميجابايت`); continue; }
         const ext = f.name.split(".").pop() || "bin";
         const path = `${r.id}/${ctx.userId}/${crypto.randomUUID()}.${ext}`;
-        const up = await supabase.storage.from("external-eval").upload(path, f, { contentType: f.type || undefined });
+        const up = await supabase.storage.from("external-eval").upload(path, f, { contentType: f.type || "application/octet-stream" });
         if (up.error) throw new Error("تعذّر رفع الملف");
         const { error } = await supabase.from("eval_evidence").insert({ req_id: r.id, user_id: ctx.userId, uploader_name: myName, path, file_name: f.name, mime: f.type, size: f.size, description: desc.trim(), replaces_id: replace });
         if (error) throw new Error(error.message);
