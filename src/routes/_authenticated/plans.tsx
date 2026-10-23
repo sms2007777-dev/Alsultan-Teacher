@@ -313,7 +313,7 @@ function PlanEditor({ plan, multi, onBack, onSaved, onDeleted }: { plan: Plan; m
           if (r.progress != null) patch.progress = r.progress;
           const st = r.status ?? (r.progress == null ? null : r.progress >= 100 ? "done" : r.progress > 0 ? "progress" : "not");
           if (st) patch.status = st;
-          if (idx >= 0) { next[idx] = { ...next[idx], ...patch }; matched++; }
+          if (idx >= 0) { next[idx] = { ...next[idx]!, ...patch }; matched++; }
           else { next.push({ id: crypto.randomUUID(), text: r.text, status: null, ...patch }); added++; }
         }
         return next;
