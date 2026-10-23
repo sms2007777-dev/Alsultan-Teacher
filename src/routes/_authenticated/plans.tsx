@@ -2,7 +2,7 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { reportPdfPages } from "@/lib/performance-reports";
-import { extractReadyPlan } from "@/lib/result-improvement.functions";
+import { extractReadyPlan, extractFollowupForm } from "@/lib/result-improvement.functions";
 import { ArrowRight, Check, ClipboardList, Printer, ChevronLeft, Eye, FileUp, Loader2, Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -286,6 +286,42 @@ function PlanEditor({ plan, multi, onBack, onSaved, onDeleted }: { plan: Plan; m
     if (await deletePlanRow({ ...plan, items, file_path: file.path })) onDeleted(plan.id);
   };
   const [view, setView] = useState<"items" | "follow">("items");
+  const readForm = useServerFn(extractFollowupForm);
+  const [formBusy, setFormBusy] = useState(false);
+  const importForm = async (f: File) => {
+    if (f.type !== "application/pdf") { toast.error("ارفع ملف PDF فقط"); return; }
+    setFormBusy(true);
+    try {
+      const pages = await reportPdfPages(f, 1.4);
+      const rows: Awaited<ReturnType<typeof readForm>>["rows"] = [];
+      for (let i = 0; i < pages.length; i += 4) {
+        const r = await readForm({ data: { planId: plan.id, images: pages.slice(i, i + 4) } });
+        if (r.error) throw new Error(r.error);
+        rows.push(...r.rows);
+      }
+      if (!rows.length) { toast.error("لم تُستخرج صفوف من الاستمارة"); return; }
+      const norm = (t: string) => t.replace(/[\s\u064B-\u0652ـ.،,:؛\-]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي");
+      let matched = 0, added = 0;
+      setItems((list) => {
+        const next = [...list];
+        for (const r of rows) {
+          const k = norm(r.text);
+          const idx = next.findIndex((x) => { const a = norm(x.text); return a === k || (a.length > 8 && k.length > 8 && (a.includes(k) || k.includes(a))); });
+          const patch: Partial<Item> = {};
+          if (r.owner) patch.owner = r.owner; if (r.due) patch.due = r.due; if (r.indicator) patch.indicator = r.indicator;
+          if (r.evidence) patch.evidence = r.evidence; if (r.note) patch.note = r.note;
+          if (r.progress != null) patch.progress = r.progress;
+          const st = r.status ?? (r.progress == null ? null : r.progress >= 100 ? "done" : r.progress > 0 ? "progress" : "not");
+          if (st) patch.status = st;
+          if (idx >= 0) { next[idx] = { ...next[idx], ...patch }; matched++; }
+          else { next.push({ id: crypto.randomUUID(), text: r.text, status: null, ...patch }); added++; }
+        }
+        return next;
+      });
+      toast.success(`حُدّث ${ad(matched)} برنامج وأُضيف ${ad(added)} — راجعها ثم احفظ`);
+    } catch (e) { toast.error(e instanceof Error ? e.message : "تعذّر قراءة الاستمارة"); }
+    finally { setFormBusy(false); }
+  };
   const setF = (id: string, patch: Partial<Item>) => setItems((l) => l.map((x) => x.id === id ? { ...x, ...patch } : x));
   const hijri = (d?: string) => d ? new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d + "T12:00:00")) : "";
 
@@ -336,6 +372,10 @@ function PlanEditor({ plan, multi, onBack, onSaved, onDeleted }: { plan: Plan; m
       {(plan.category === "improvement" || plan.category === "operational") && <div className="mb-4 flex gap-2">
         <button onClick={() => setView("items")} className={`rounded-lg border px-3 py-1.5 text-sm ${view === "items" ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>بنود الخطة</button>
         <button onClick={() => setView("follow")} className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-sm ${view === "follow" ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}><ClipboardList className="h-4 w-4" />استمارة متابعة التنفيذ</button>
+        {view === "follow" && <label className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border border-gold/60 bg-gold/10 px-3 py-1.5 text-sm ${formBusy ? "pointer-events-none opacity-60" : ""}`}>
+          {formBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />}{formBusy ? "جارٍ قراءة الاستمارة…" : "رفع استمارة PDF"}
+          <input type="file" accept="application/pdf" className="hidden" disabled={formBusy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void importForm(f); e.target.value = ""; }} />
+        </label>}
       </div>}
 
       {view === "follow" ? (items.length ? <div className="space-y-3">

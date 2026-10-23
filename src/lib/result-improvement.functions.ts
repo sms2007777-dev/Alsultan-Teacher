@@ -7,7 +7,7 @@ const SYS = "أنت خبير جودة وتقويم مدرسي في المدار�
 
 async function assertPlan(supabase: any, planId: string) {
   const { data, error } = await supabase.from("school_plans").select("id,category").eq("id", planId).maybeSingle();
-  if (error || !data || data.category !== "improvement") throw new Error("غير مصرح بهذه الخطة");
+  if (error || !data || !["improvement", "operational"].includes(data.category)) throw new Error("غير مصرح بهذه الخطة");
 }
 
 export const extractResultCriteria = createServerFn({ method: "POST" })
@@ -70,5 +70,29 @@ export const extractReadyPlan = createServerFn({ method: "POST" })
       return { title: s(j.title, 200), programs, error: null as string | null };
     } catch (e: any) {
       return { title: "", programs: [], error: e?.message === "bad" ? "تعذّر قراءة الخطة، أعد المحاولة" : (e?.message ?? "تعذّر قراءة الخطة") };
+    }
+  });
+
+export const extractFollowupForm = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ planId: z.string().uuid(), images: z.array(z.string().startsWith("data:image/").max(8_000_000)).min(1).max(4) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertPlan(context.supabase, data.planId);
+    try {
+      const text = await callModel(SYS, [
+        { type: "text", text: 'هذه صفحات استمارة متابعة تنفيذ خطة (قد تكون ممسوحة ضوئيًا؛ استخدم القراءة البصرية). استخرج حرفيًا كل صف برنامج/إجراء مع ما يظهر أمامه فقط: المسؤول، الموعد، مؤشر التحقق، الحالة (done=منفذ/منجز، progress=جاري، not=لم ينفذ، null إن لم تظهر)، نسبة التنفيذ رقمًا أو null، الشاهد، الملاحظات. لا تختلق شيئًا. أعد JSON: {"rows":[{"text":"","owner":"","due":"","indicator":"","status":null,"progress":null,"evidence":"","note":""}]}' },
+        ...data.images.map((image) => ({ type: "image" as const, image: new URL(image) })),
+      ]);
+      const j = extractJson(text);
+      const s = (v: unknown, n: number) => String(v ?? "").slice(0, n);
+      const rows = (Array.isArray(j.rows) ? j.rows : []).map((x: any) => ({
+        text: s(x.text, 600), owner: s(x.owner, 150), due: s(x.due, 150), indicator: s(x.indicator, 400),
+        status: ["done", "progress", "not"].includes(x.status) ? x.status as "done" | "progress" | "not" : null,
+        progress: typeof x.progress === "number" ? Math.max(0, Math.min(100, Math.round(x.progress))) : null,
+        evidence: s(x.evidence, 400), note: s(x.note, 600),
+      })).filter((x: any) => x.text.trim());
+      return { rows, error: null as string | null };
+    } catch (e: any) {
+      return { rows: [], error: e?.message === "bad" ? "تعذّر قراءة الاستمارة، أعد المحاولة" : (e?.message ?? "تعذّر قراءة الاستمارة") };
     }
   });
