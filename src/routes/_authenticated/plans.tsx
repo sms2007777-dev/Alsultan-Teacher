@@ -34,7 +34,7 @@ export const Route = createFileRoute("/_authenticated/plans")({
 });
 
 type Status = "done" | "progress" | "not";
-type Item = { id: string; text: string; status: Status | null; owner?: string; due?: string; indicator?: string; done_on?: string; progress?: number; evidence?: string; note?: string };
+type Item = { id: string; text: string; status: Status | null; owner?: string; due?: string; indicator?: string; done_on?: string; progress?: number | undefined; evidence?: string; note?: string };
 type Plan = { id: string; category: string; title: string; file_path: string | null; file_name: string; items: Item[]; created_at: string; weekly_data?: unknown; result_data?: unknown };
 
 const CATS: { code: string; name: string; multi?: boolean; hint?: string }[] = [
@@ -106,7 +106,7 @@ function PlansPage() {
         const r = await readPlan({ data: { planId: p.id, images: pages.slice(i, i + 4) } });
         if (r.error) throw new Error(r.error);
         title ||= r.title;
-        items.push(...r.programs.map((x) => ({ id: crypto.randomUUID(), text: x.text, status: null, owner: x.owner, due: x.due, indicator: x.indicator })));
+        items.push(...r.programs.map((x: { text: string; owner: string; due: string; indicator: string }) => ({ id: crypto.randomUUID(), text: x.text, status: null, owner: x.owner, due: x.due, indicator: x.indicator })));
       }
       const row = { title: title || p.title, items, file_path: path, file_name: f.name };
       const { error } = await supabase.from("school_plans").update({ ...row, items: items as never, updated_at: new Date().toISOString() }).eq("id", p.id);
