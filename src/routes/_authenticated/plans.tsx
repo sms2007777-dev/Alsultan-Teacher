@@ -296,7 +296,7 @@ function PlanEditor({ plan, multi, onBack, onSaved, onDeleted }: { plan: Plan; m
       .plan-print table{width:100%;border-collapse:collapse;font-size:10pt}.plan-print th,.plan-print td{border:1px solid #777;padding:4px 6px;text-align:right}
       .plan-print th{background:#e8eef8!important;color:#173c78;-webkit-print-color-adjust:exact;print-color-adjust:exact}.plan-print tr{break-inside:avoid}.plan-print thead{display:table-header-group}}`}</style>
     {view === "follow" ? <section className="plan-print hidden" dir="rtl">
-      <PrintHeader title={`استمارة متابعة تنفيذ خطة التحسين`} sub={`${title || plan.title} · عدد البرامج: ${ad(items.length)} · نسبة الإنجاز: ${ad(pct(items))}٪`} />
+      <PrintHeader title={plan.category === "operational" ? "استمارة متابعة تنفيذ الخطة التشغيلية" : "استمارة متابعة تنفيذ خطة التحسين"} sub={`${title || plan.title} · عدد البرامج: ${ad(items.length)} · نسبة الإنجاز: ${ad(pct(items))}٪`} />
       <table><thead><tr><th style={{ width: "4%", textAlign: "center" }}>م</th><th style={{ width: "26%" }}>البرنامج / الإجراء</th><th style={{ width: "11%" }}>المسؤول</th><th style={{ width: "10%" }}>الموعد</th><th style={{ width: "11%" }}>تاريخ التنفيذ</th><th style={{ width: "9%", textAlign: "center" }}>الحالة</th><th style={{ width: "6%", textAlign: "center" }}>النسبة</th><th style={{ width: "11%" }}>الشاهد</th><th>ملاحظات</th></tr></thead>
         <tbody>{items.map((it, i) => <tr key={it.id}><td style={{ textAlign: "center" }}>{ad(i + 1)}</td><td>{it.text}{it.indicator ? <div style={{ fontSize: "8.5pt", color: "#555" }}>المؤشر: {it.indicator}</div> : null}</td><td>{it.owner}</td><td>{it.due}</td><td>{hijri(it.done_on)}</td><td style={{ textAlign: "center", fontWeight: 700 }}>{it.status ? ST[it.status].label : "—"}</td><td style={{ textAlign: "center" }}>{it.progress != null ? `${ad(it.progress)}٪` : ""}</td><td>{it.evidence}</td><td>{it.note}</td></tr>)}</tbody></table>
       <div style={{ display: "flex", justifyContent: "space-between", marginTop: "12mm", fontWeight: 700, color: "#173c78" }}><span>مسؤول المتابعة: ....................</span><span>مدير المدرسة: ....................</span></div>
@@ -333,7 +333,7 @@ function PlanEditor({ plan, multi, onBack, onSaved, onDeleted }: { plan: Plan; m
         </label>
       </div>
 
-      {plan.category === "improvement" && <div className="mb-4 flex gap-2">
+      {(plan.category === "improvement" || plan.category === "operational") && <div className="mb-4 flex gap-2">
         <button onClick={() => setView("items")} className={`rounded-lg border px-3 py-1.5 text-sm ${view === "items" ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>بنود الخطة</button>
         <button onClick={() => setView("follow")} className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-sm ${view === "follow" ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}><ClipboardList className="h-4 w-4" />استمارة متابعة التنفيذ</button>
       </div>}
