@@ -200,7 +200,7 @@ export function ResultsWizard({ initial, onSave, importFile }: {
   );
 
   /* ---- كتل العرض المشتركة بين الشاشة والطباعة ---- */
-  const Kpis = ({ st, title }: { st: ReturnType<typeof C.stats>; title?: string }) => (
+  const Kpis = ({ st, title }: { st: ReturnType<typeof C.stats>; title?: string | undefined }) => (
     <>{title && <h3 className="mb-2 mt-3 font-extrabold text-primary">{title}</h3>}
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-9">
         {[[st.total, "عدد الطلاب", ""], [st.n, "المختبرون", "inf"], [st.abs, "الغائبون", ""], [pc(st.rate), `نسبة النجاح (${st.pass})`, "ok"], [st.fail, "دون حد النجاح", "bad"], [fmt(st.mean), `المتوسط (${pc(st.meanP)})`, "inf"], [fmt(st.med), "الوسيط", ""], [`${fmt(st.max)} / ${fmt(st.min)}`, "أعلى / أدنى", ""], [fmt(st.sd), "الانحراف المعياري", ""]].map(([v, l, t], i) => (
