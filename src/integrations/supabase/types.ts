@@ -2694,6 +2694,7 @@ export type Database = {
           thresholds: Json
           title: string
           updated_at: string
+          wizard: Json | null
         }
         Insert: {
           ai?: Json | null
@@ -2713,6 +2714,7 @@ export type Database = {
           thresholds?: Json
           title?: string
           updated_at?: string
+          wizard?: Json | null
         }
         Update: {
           ai?: Json | null
@@ -2732,6 +2734,7 @@ export type Database = {
           thresholds?: Json
           title?: string
           updated_at?: string
+          wizard?: Json | null
         }
         Relationships: [
           {
@@ -2742,6 +2745,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      results_defaults: {
+        Row: {
+          id: number
+          info: Json
+          updated_at: string
+        }
+        Insert: {
+          id?: number
+          info?: Json
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          info?: Json
+          updated_at?: string
+        }
+        Relationships: []
       }
       school_calendar: {
         Row: {
