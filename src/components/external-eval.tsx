@@ -435,6 +435,39 @@ function Library(ctx: Ctx) {
   };
   const rename = async (n: Node) => { const t = prompt("الاسم", n.title)?.trim(); if (!t) return; await supabase.from("eval_nodes").update({ title: t }).eq("id", n.id); await ctx.reload(); };
   const archive = async (n: Node) => { if (!confirm(n.archived ? "استعادة؟" : "أرشفة هذا البند؟ لا تُحذف متطلباته ولا شواهده.")) return; await supabase.from("eval_nodes").update({ archived: !n.archived }).eq("id", n.id); await ctx.reload(); };
+  const delNode = async (n: Node) => {
+    const ids = new Set([n.id]); let grow = true;
+    while (grow) { grow = false; for (const k of ctx.nodes) if (k.parent_id && ids.has(k.parent_id) && !ids.has(k.id)) { ids.add(k.id); grow = true; } }
+    const rq = ctx.allReqs.filter((r) => r.node_id && ids.has(r.node_id));
+    if (!confirm(`حذف «${n.title}» نهائيًا مع ما تحته (${rq.length} متطلب وشواهدها)؟ لا يمكن التراجع.`)) return;
+    if (rq.length) { const { error } = await supabase.from("eval_requirements").delete().in("id", rq.map((r) => r.id)); if (error) { toast.error(error.message); return; } }
+    const { error } = await supabase.from("eval_nodes").delete().eq("id", n.id); if (error) toast.error(error.message); else { toast.success("تم الحذف"); await ctx.reload(); }
+  };
+  const delReq = async (r: Req) => { if (!confirm(`حذف «${r.title}» نهائيًا مع شواهده؟`)) return; const { error } = await supabase.from("eval_requirements").delete().eq("id", r.id); if (error) toast.error(error.message); else { toast.success("تم الحذف"); await ctx.reload(); } };
+  const [view, setView] = useState<"roles" | "tree">("roles");
+  const indOf = (r: Req) => { const p: Node[] = []; let c = ctx.nodes.find((n) => n.id === r.node_id); while (c) { p.unshift(c); c = ctx.nodes.find((n) => n.id === c!.parent_id); } return { ind: p.find((x) => x.level === "indicator")?.title ?? p[p.length - 1]?.title ?? "—", path: p.filter((x) => x.level !== "indicator").map((x) => x.title).join(" › ") }; };
+  const ByRole = () => {
+    const groups = [...ctx.roles.map((ro) => ({ id: ro.id, name: ro.name })), { id: "", name: "متطلبات بلا دور محدد" }];
+    return <div className="space-y-4">{groups.map((g) => {
+      const rq = ctx.allReqs.filter((r) => (r.role_id ?? "") === g.id && (showArch || !r.archived)).map((r) => ({ r, ...indOf(r) })).sort((a, b) => a.ind.localeCompare(b.ind, "ar", { numeric: true }));
+      if (!rq.length && !g.id) return null;
+      const holder = roleHolder(g.name, ctx.schoolInfo);
+      return <details key={g.id || "none"} open className="rounded-xl border border-border bg-card p-3">
+        <summary className="flex cursor-pointer flex-wrap items-center gap-2"><ChevronDown className="h-4 w-4" /><b className="text-primary">{g.name}</b>{holder && <span className="text-sm text-muted-foreground">/ {holder}</span>}<span className="text-xs text-muted-foreground">({rq.length})</span>
+          {ctx.isAdmin && g.id && <button onClick={(e) => { e.preventDefault(); ctx.editReq({ role_id: g.id }); }} className="ms-auto rounded border border-border px-2 text-xs">+ وثيقة</button>}</summary>
+        {rq.length === 0 ? <p className="mt-2 text-xs text-muted-foreground">لا توجد وثائق مطلوبة بعد.</p> :
+        <div className="mt-2 overflow-x-auto"><table className="w-full border-collapse text-sm">
+          <thead><tr className="bg-primary/10 text-primary"><th className="border border-border p-2 text-start">الوثيقة المطلوبة</th><th className="border border-border p-2 text-start">رقم المؤشر</th><th className="border border-border p-2 text-start">الشواهد المطلوبة</th><th className="border border-border p-2">الحالة</th>{ctx.isAdmin && <th className="border border-border p-2" />}</tr></thead>
+          <tbody>{rq.map(({ r, ind, path }) => <tr key={r.id} className={r.archived ? "opacity-50" : ""}>
+            <td className="border border-border p-2"><button onClick={() => ctx.openReq(r.id)} className="text-start font-medium hover:text-primary">{r.title}</button>{path && <div className="text-[11px] text-muted-foreground">{path}</div>}</td>
+            <td className="border border-border p-2 whitespace-nowrap font-bold">{ind}</td>
+            <td className="border border-border p-2 whitespace-pre-line text-xs">{r.accepted_evidence || "—"}</td>
+            <td className="border border-border p-2 text-center"><Badge s={effStatus(r)} /></td>
+            {ctx.isAdmin && <td className="border border-border p-2"><span className="flex gap-1"><button onClick={() => ctx.editReq(r)} aria-label="تعديل" className="rounded border border-border p-1"><Pencil className="h-3 w-3" /></button><button onClick={() => delReq(r)} aria-label="حذف" className="rounded border border-destructive/40 p-1 text-destructive"><Trash2 className="h-3 w-3" /></button></span></td>}
+          </tr>)}</tbody></table></div>}
+      </details>;
+    })}</div>;
+  };
   const Tree = ({ n, depth }: { n: Node; depth: number }) => {
     const kids = ctx.nodes.filter((k) => k.parent_id === n.id && (showArch || !k.archived));
     const rq = ctx.allReqs.filter((r) => r.node_id === n.id && (showArch || !r.archived));
@@ -446,10 +479,11 @@ function Library(ctx: Ctx) {
             <button onClick={(e) => { e.preventDefault(); ctx.editReq({ node_id: n.id }); }} className="rounded border border-border px-2 text-xs">+ متطلب</button>
             <button onClick={(e) => { e.preventDefault(); void rename(n); }} aria-label="تعديل" className="rounded border border-border px-1.5"><Pencil className="h-3 w-3" /></button>
             <button onClick={(e) => { e.preventDefault(); void archive(n); }} aria-label="أرشفة" className="rounded border border-border px-1.5"><Archive className="h-3 w-3" /></button>
+            <button onClick={(e) => { e.preventDefault(); void delNode(n); }} aria-label="حذف" className="rounded border border-destructive/40 px-1.5 text-destructive"><Trash2 className="h-3 w-3" /></button>
           </span>}
         </summary>
         <div className="ps-3">
-          {rq.map((r) => <button key={r.id} onClick={() => ctx.openReq(r.id)} className={`mt-1 flex w-full items-center justify-between gap-2 rounded-md bg-muted/40 px-2 py-1.5 text-start text-sm ${r.archived ? "opacity-50" : ""}`}><span>{r.title} <span className="text-xs text-muted-foreground">· {r.kind === "official" ? "رسمي" : "داخلي"}</span></span><Badge s={effStatus(r)} /></button>)}
+          {rq.map((r) => <div key={r.id} className={`mt-1 flex items-center gap-1 ${r.archived ? "opacity-50" : ""}`}><button onClick={() => ctx.openReq(r.id)} className="flex flex-1 items-center justify-between gap-2 rounded-md bg-muted/40 px-2 py-1.5 text-start text-sm"><span>{r.title} <span className="text-xs text-muted-foreground">· {r.kind === "official" ? "رسمي" : "داخلي"}</span></span><Badge s={effStatus(r)} /></button>{ctx.isAdmin && <button onClick={() => delReq(r)} aria-label="حذف" className="rounded border border-destructive/40 p-1.5 text-destructive"><Trash2 className="h-3 w-3" /></button>}</div>)}
           {kids.map((k) => <Tree key={k.id} n={k} depth={depth + 1} />)}
         </div>
       </details>
@@ -460,18 +494,21 @@ function Library(ctx: Ctx) {
     <div>
       <div className="mb-3 rounded-xl border border-gold/40 bg-gold/5 p-3 text-xs leading-6">المكتبة تُبنى يدويًا أو من ملف PDF لدليل رسمي. لا يتصل النظام بمصادر الهيئة تلقائيًا، ولا يُعتمد متطلب «رسمي» إلا باسم مصدر ورابط.</div>
       {ctx.isAdmin && <div className="mb-4 flex flex-wrap gap-2"><button onClick={() => addNode(null)} className={btnP}><Plus className="h-4 w-4" />مجال جديد</button><button onClick={() => ctx.editReq({})} className={btn}><Plus className="h-4 w-4" />متطلب</button><button onClick={() => setImp(true)} className={btn}><FileUp className="h-4 w-4" />استيراد من PDF</button><label className="ms-auto flex items-center gap-1 text-xs"><input type="checkbox" checked={showArch} onChange={(e) => setShowArch(e.target.checked)} />عرض المؤرشف</label></div>}
-      <div className="space-y-3">{roots.map((n) => <Tree key={n.id} n={n} depth={0} />)}</div>
-      {roots.length === 0 && <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">المكتبة فارغة. ابدأ بإضافة مجال أو استيراد دليل PDF.</p>}
-      {orphan.length > 0 && <><h3 className="mb-2 mt-5 font-bold">متطلبات غير مصنفة</h3><ReqList {...ctx} list={orphan} empty="" /></>}
+      <div className="mb-3 flex gap-2">{([["roles", "حسب الأدوار"], ["tree", "حسب المجالات والمعايير"]] as const).map(([k, l]) => <button key={k} onClick={() => setView(k)} className={`rounded-full px-3 py-1.5 text-xs font-bold ${view === k ? "bg-primary text-primary-foreground" : "border border-border"}`}>{l}</button>)}</div>
+      {view === "roles" ? <ByRole /> : <div className="space-y-3">{roots.map((n) => <Tree key={n.id} n={n} depth={0} />)}</div>}
+      {view === "tree" && roots.length === 0 && <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">المكتبة فارغة. ابدأ بإضافة مجال أو استيراد دليل PDF.</p>}
+      {view === "tree" && orphan.length > 0 && <><h3 className="mb-2 mt-5 font-bold">متطلبات غير مصنفة</h3><ReqList {...ctx} list={orphan} empty="" /></>}
       {imp && <ImportPdf {...ctx} onClose={() => setImp(false)} />}
     </div>
   );
 }
 
-type ImpRow = { domain: string; standard: string; indicator: string; title: string; evidence: string; on: boolean; exists: boolean };
+type ImpRow = { domain: string; standard: string; indicator: string; role: string; role_id: string; title: string; evidence: string; on: boolean; exists: boolean };
 function ImportPdf(ctx: Ctx & { onClose: () => void }) {
   const extract = useServerFn(extractEvalRequirements);
   const [rows, setRows] = useState<ImpRow[]>([]); const [busy, setBusy] = useState(""); const [src, setSrc] = useState({ kind: "internal", name: "", url: "", date: "" });
+  const norm = (t: string) => t.replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/\s+/g, " ").trim();
+  const matchRole = (t: string) => { const n = norm(t); if (!n) return ""; return ctx.roles.find((r) => norm(r.name) === n)?.id ?? ctx.roles.find((r) => n.includes(norm(r.name)) || norm(r.name).includes(n))?.id ?? ""; };
   const read = async (f: File | undefined) => {
     if (!f) return; if (f.type !== "application/pdf") { toast.error("ارفع ملف PDF"); return; }
     try {
@@ -481,7 +518,7 @@ function ImportPdf(ctx: Ctx & { onClose: () => void }) {
         const r = await extract({ data: { images: pages.slice(i, i + 4) } });
         if (r.error) toast.error(r.error);
         if (r.source && !src.name) setSrc((s) => ({ ...s, name: r.source }));
-        for (const x of r.items) { const exists = ctx.allReqs.some((q) => q.title.trim() === x.title.trim()); out.push({ ...x, on: !exists, exists }); }
+        for (const x of r.items as any[]) { const exists = ctx.allReqs.some((q) => q.title.trim() === x.title.trim()); out.push({ ...x, role_id: matchRole(x.role ?? ""), on: !exists, exists }); }
       }
       setRows(out); if (!out.length) toast.info("لم يُعثر على بنود");
     } catch (e: any) { toast.error(e.message ?? "تعذّر قراءة الملف"); } finally { setBusy(""); }
@@ -500,7 +537,7 @@ function ImportPdf(ctx: Ctx & { onClose: () => void }) {
     let n = 0;
     for (const r of pick) {
       const d = await ensure(null, "domain", r.domain); const s = await ensure(d, d ? "standard" : "domain", r.standard); const i = await ensure(s, s ? "indicator" : "domain", r.indicator);
-      const { error } = await supabase.from("eval_requirements").insert({ node_id: i, title: r.title.trim(), accepted_evidence: r.evidence, kind: src.kind, source_name: src.name, source_url: src.url, source_date: src.date || null, verified_at: src.kind === "official" ? today() : null, created_by: ctx.userId });
+      const { error } = await supabase.from("eval_requirements").insert({ node_id: i, title: r.title.trim(), role_id: r.role_id || null, accepted_evidence: r.evidence, kind: src.kind, source_name: src.name, source_url: src.url, source_date: src.date || null, verified_at: src.kind === "official" ? today() : null, created_by: ctx.userId });
       if (!error) n++;
     }
     setBusy(""); toast.success(`اعتُمد ${n} متطلبًا جديدًا`); await ctx.reload(); ctx.onClose();
@@ -524,7 +561,7 @@ function ImportPdf(ctx: Ctx & { onClose: () => void }) {
               <input className={inp} value={r.domain} onChange={(e) => set(i, "domain", e.target.value)} placeholder="المجال" />
               <input className={inp} value={r.standard} onChange={(e) => set(i, "standard", e.target.value)} placeholder="المعيار" />
               <input className={inp} value={r.indicator} onChange={(e) => set(i, "indicator", e.target.value)} placeholder="المؤشر" />
-              <span />
+              <select className={inp} value={r.role_id} onChange={(e) => set(i, "role_id", e.target.value)}><option value="">الدور{r.role ? `: ${r.role}` : ""}</option>{ctx.roles.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
               <textarea rows={2} className={`${inp} sm:col-span-2`} value={r.title} onChange={(e) => set(i, "title", e.target.value)} />
               <textarea rows={2} className={inp} value={r.evidence} onChange={(e) => set(i, "evidence", e.target.value)} placeholder="الشواهد" />
               {r.exists && <span className="sm:col-span-4 text-gold">موجود مسبقًا في المكتبة — لن يُعدَّل المعتمد</span>}
