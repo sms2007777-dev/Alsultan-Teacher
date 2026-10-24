@@ -69,11 +69,26 @@ async function readFile(file: File, extract: (p: { data: { images: string[]; tex
     const width = Math.max(0, ...rows.map((r) => r.length));
     let nameCol = -1, scoreCol = -1, best = 0, bestN = 0;
     for (let c = 0; c < width; c++) {
-      const vals = rows.map((r) => r[c]);
-      const txt = vals.filter((x) => typeof x === "string" && /[\u0600-\u06FFa-zA-Z]{2,}/.test(x) && x.trim().split(/\s+/).length >= 2).length;
-      const num = vals.filter((x) => typeof x === "number" || (typeof x === "string" && /^\s*\d+(\.\d+)?\s*$/.test(x))).length;
+      const txt = rows.map((r) => r[c]).filter((x) => typeof x === "string" && /[\u0600-\u06FFa-zA-Z]{2,}/.test(x) && x.trim().split(/\s+/).length >= 2).length;
       if (txt > best) { best = txt; nameCol = c; }
-      if (num > bestN && c !== nameCol) { bestN = num; scoreCol = c; }
+    }
+    const isNum = (x: unknown) => typeof x === "number" || (typeof x === "string" && /^\s*\d+(\.\d+)?\s*$/.test(x));
+    const nameRows = rows.filter((r) => typeof r[nameCol] === "string" && /[\u0600-\u06FFa-zA-Z]/.test(String(r[nameCol])));
+    // header hint: a column titled درجة/الدرجة/المجموع/score wins
+    const hdr = rows.slice(0, 10).flat();
+    let hinted = -1;
+    rows.slice(0, 10).forEach((r) => r.forEach((x, c) => { if (hinted < 0 && c !== nameCol && typeof x === "string" && /(درج|مجموع|الدرجة|score|total|النتيجة)/i.test(x)) hinted = c; }));
+    void hdr;
+    for (let c = 0; c < width; c++) {
+      if (c === nameCol) continue;
+      const nums = nameRows.map((r) => r[c]).filter(isNum).map(Number);
+      if (!nums.length) continue;
+      // skip serial-number columns (1,2,3,...) and ID-like columns
+      const serial = nums.length > 2 && nums.every((v, i) => i === 0 || v === nums[i - 1] + 1);
+      const idLike = nums.every((v) => v > 100000);
+      if (serial || idLike) continue;
+      const n = nums.length + (c === hinted ? 1000 : 0);
+      if (n > bestN) { bestN = n; scoreCol = c; }
     }
     if (nameCol >= 0 && scoreCol >= 0 && best >= 2) {
       const students = rows.map((r) => ({ name: String(r[nameCol] ?? "").trim(), raw: r[scoreCol] }))
