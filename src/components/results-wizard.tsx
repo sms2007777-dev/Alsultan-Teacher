@@ -66,6 +66,8 @@ function makeCalc(W: WState) {
 
 /* ======== المكوّن ======== */
 type Opt = { teacher: string; subject: string; grade: string; section: string };
+// Shared classes: several teachers are stored in one info.teacher string separated by "، ".
+const splitT = (s: string) => s.split("،").map((x) => x.trim()).filter(Boolean);
 export function ResultsWizard({ initial, onSave, importFile }: {
   initial: WState; onSave: (w: WState) => Promise<boolean>;
   importFile: (f: File) => Promise<{ name: string; score: number | null }[]>;
