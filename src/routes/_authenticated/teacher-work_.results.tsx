@@ -82,7 +82,7 @@ async function readFile(file: File, extract: (p: { data: { images: string[]; tex
       const nums = nameRows.map((r) => r[c]).filter(isNum).map(Number);
       if (!nums.length) continue;
       // skip serial-number columns (1,2,3,...) and ID-like columns
-      const serial = nums.length > 2 && nums.every((v, i) => i === 0 || v === nums[i - 1] + 1);
+      const serial = nums.length > 2 && nums.every((v, i) => i === 0 || v === (nums[i - 1] ?? 0) + 1);
       const idLike = nums.every((v) => v > 100000);
       if (serial || idLike) continue;
       const n = nums.length + (c === hinted ? 1000 : 0);
