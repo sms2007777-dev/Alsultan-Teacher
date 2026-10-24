@@ -129,6 +129,14 @@ export function ResultsWizard({ initial, onSave, importFile }: {
 
   const subjects = [...new Set(opts.filter((o) => !W.info.teacher || o.teacher === W.info.teacher).map((o) => o.subject).filter(Boolean))];
   const grades = [...new Set([...opts.filter((o) => (!W.info.teacher || o.teacher === W.info.teacher) && (!W.info.subject || o.subject === W.info.subject)).map((o) => o.grade), ...GRADES].filter(Boolean))];
+  const gradeOptions = (() => {
+    const out: string[] = [];
+    for (const g of grades) {
+      out.push(`${g} الكل`);
+      for (const s of [...new Set(opts.filter((o) => o.grade === g && o.section).map((o) => o.section))]) out.push(`${g} / ${s}`);
+    }
+    return [...new Set([...out, I.grade].filter(Boolean))];
+  })();
 
   const setCount = (n: number) => {
     if (n < W.classes.length && W.classes.slice(n).some((c) => c.st.length) && !confirm("الفصول المحذوفة تحتوي على درجات، هل تريد حذفها؟")) return;
@@ -287,8 +295,11 @@ export function ResultsWizard({ initial, onSave, importFile }: {
                 </select>{!subjects.length && <input className={inp} placeholder="أو اكتب المادة" value={I.subject} onChange={(e) => setInfo("subject", e.target.value)} />}</label>
               <label className={lab}>الصف
                 <select className={inp} value={I.grade} onChange={(e) => setInfo("grade", e.target.value)}>
-                  <option value="">— اختر الصف —</option>{[...new Set([...grades, I.grade].filter(Boolean))].map((t) => <option key={t}>{t}</option>)}
-                </select></label>
+                  <option value="">— اختر الصف —</option>
+                  {gradeOptions.map((t) => <option key={t}>{t}</option>)}
+                </select>
+                <input className={`${inp} mt-1`} placeholder="أو اكتب الصف" value={I.grade} onChange={(e) => setInfo("grade", e.target.value)} />
+              </label>
               <label className={lab}>نوع الاختبار
                 <select className={inp} value={I.testType} onChange={(e) => setInfo("testType", e.target.value)}>
                   <option value="">— اختر —</option>{[...new Set([...TEST_TYPES, I.testType].filter(Boolean))].map((t) => <option key={t}>{t}</option>)}
