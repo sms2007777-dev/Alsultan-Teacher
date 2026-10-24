@@ -75,10 +75,8 @@ async function readFile(file: File, extract: (p: { data: { images: string[]; tex
     const isNum = (x: unknown) => typeof x === "number" || (typeof x === "string" && /^\s*\d+(\.\d+)?\s*$/.test(x));
     const nameRows = rows.filter((r) => typeof r[nameCol] === "string" && /[\u0600-\u06FFa-zA-Z]/.test(String(r[nameCol])));
     // header hint: a column titled درجة/الدرجة/المجموع/score wins
-    const hdr = rows.slice(0, 10).flat();
     let hinted = -1;
     rows.slice(0, 10).forEach((r) => r.forEach((x, c) => { if (hinted < 0 && c !== nameCol && typeof x === "string" && /(درج|مجموع|الدرجة|score|total|النتيجة)/i.test(x)) hinted = c; }));
-    void hdr;
     for (let c = 0; c < width; c++) {
       if (c === nameCol) continue;
       const nums = nameRows.map((r) => r[c]).filter(isNum).map(Number);
