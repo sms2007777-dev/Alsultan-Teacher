@@ -194,7 +194,7 @@ export function ResultsWizard({ initial, onSave, importFile }: {
 
   const ScopeSel = () => (
     <div className="no-print mb-3 flex items-center gap-2 text-sm"><b>نطاق التحليل:</b>
-      <select className={`${inp} w-auto`} value={String(view)} onChange={(e) => setView(e.target.value === "all" ? "all" : +e.target.value)}>
+      <select className={`${inp} max-w-xs`} value={String(view)} onChange={(e) => setView(e.target.value === "all" ? "all" : +e.target.value)}>
         <option value="all">جميع الفصول</option>{W.classes.slice(0, W.set.count).map((c, i) => <option key={i} value={i}>{c.name}</option>)}
       </select></div>
   );
