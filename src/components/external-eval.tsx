@@ -547,13 +547,23 @@ function Roles(ctx: Ctx) {
   const delM = async (m: Member) => { await supabase.from("eval_role_members").delete().eq("id", m.id); await ctx.reload(); };
   return (
     <div>
+      <section className="mb-4 rounded-xl border border-gold/40 bg-gold/5 p-4">
+        <h3 className="mb-2 font-bold">فريق القيادة — من بيانات المنصة</h3>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {([["مدير المدرسة", ctx.schoolInfo.principal], ["وكيل الشؤون التعليمية", ctx.schoolInfo.edu], ["وكيل شؤون الطلاب", ctx.schoolInfo.students], ["وكيل الشؤون المدرسية", ctx.schoolInfo.schoolDep]] as const).map(([t, n]) => (
+            <div key={t} className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"><span className="text-muted-foreground">{t}</span><b>{n || "—"}</b></div>
+          ))}
+        </div>
+      </section>
       <div className="mb-4 flex flex-wrap items-center gap-2"><button onClick={add} className={btnP}><Plus className="h-4 w-4" />دور جديد</button><span className="text-xs text-muted-foreground">«صلاحية المراجعة» تتيح لموظفي الدور متابعة جميع المتطلبات واعتمادها أو إعادتها.</span></div>
       <div className="grid gap-3 sm:grid-cols-2">
         {ctx.roles.map((r) => {
           const ms = ctx.members.filter((m) => m.role_id === r.id); const n = ctx.reqs.filter((q) => q.role_id === r.id).length;
+          const holder = roleHolder(r.name, ctx.schoolInfo);
           return (
             <div key={r.id} className="rounded-xl border border-border bg-card p-4">
               <div className="flex items-center gap-2"><b className="flex-1">{r.name}</b><span className="text-xs text-muted-foreground">{n} متطلب</span><button onClick={() => rename(r)} aria-label="تعديل"><Pencil className="h-4 w-4" /></button><button onClick={() => del(r)} aria-label="حذف" className="text-destructive"><Trash2 className="h-4 w-4" /></button></div>
+              {holder && <div className="mt-1 text-xs text-primary">المسؤول من بيانات المنصة: {holder}</div>}
               <label className="mt-2 flex items-center gap-2 text-xs"><input type="checkbox" checked={r.can_review} onChange={() => toggle(r)} />صلاحية المراجعة والمتابعة</label>
               <div className="mt-2 flex flex-wrap gap-1">{ms.map((m) => <span key={m.id} className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs">{m.name}<button onClick={() => delM(m)} aria-label="إزالة"><X className="h-3 w-3" /></button></span>)}</div>
               <div className="mt-2 flex gap-2"><select className={inp} value={pick[r.id] ?? ""} onChange={(e) => setPick({ ...pick, [r.id]: e.target.value })}><option value="">ربط موظف…</option>{ctx.people.filter((p) => !ms.some((m) => m.user_id === p.user_id)).map((p) => <option key={p.user_id} value={p.user_id}>{p.name} — {p.title}</option>)}</select><button onClick={() => addM(r)} className={btn}>إضافة</button></div>
@@ -631,7 +641,7 @@ function Reports(ctx: Ctx) {
         </section>
       ))}
       {list.length === 0 && <p>لا توجد متطلبات ضمن هذا التقرير.</p>}
-      <div className="mt-10 flex justify-between text-sm" style={{ breakInside: "avoid" }}><div>مسؤول المتابعة<br /><br />التوقيع: ..................</div><div>مدير المدرسة<br /><br />التوقيع: ..................</div></div>
+      <div className="mt-10 flex justify-between text-sm" style={{ breakInside: "avoid" }}><div>مسؤول المتابعة<br /><br />التوقيع: ..................</div><div>مدير المدرسة<br />{ctx.schoolInfo.principal}<br />التوقيع: ..................</div></div>
     </div>
   );
   return (
