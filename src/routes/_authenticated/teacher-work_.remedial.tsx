@@ -149,7 +149,8 @@ function RemedialPage() {
     if (!file) return;
     setBusy("file");
     try {
-      const { students } = await extract({ data: await fileToInput(file) });
+      const local = /\.(xlsx|xls|csv)$/i.test(file.name) ? await parseExcelStudents(file) : [];
+      const { students } = local.length ? { students: local } : await extract({ data: await fileToInput(file) });
       const { data: u } = await supabase.auth.getUser();
       const rows = students.map((s: RemStudent) => ({
         student_name: s.name, grade: s.grade, subject: s.subject, teacher_name: teacher, plan_date: todayIso(), term: termNow(), created_by: u.user!.id,
