@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { ar, normName, pdfToImages } from "@/lib/schedule-utils";
+import { StrugglersReport } from "@/components/strugglers-report";
 import { ResultsWizard, blankWizard, type WState } from "@/components/results-wizard";
 import { analyzeResults, extractResults, type EnrichRow, type PlanRow, type ResultsAI } from "@/lib/results-ai.functions";
 
@@ -122,6 +123,7 @@ function ResultsPage() {
   const [cur, setCur] = useState<Analysis | null>(null);
   const [busy, setBusy] = useState("");
   const [showTh, setShowTh] = useState(false);
+  const [strug, setStrug] = useState(false);
   const extract = useServerFn(extractResults);
   const analyze = useServerFn(analyzeResults);
 
@@ -210,11 +212,11 @@ function ResultsPage() {
       </header>
 
       <main className="ra-print mx-auto max-w-6xl space-y-5 px-4 pb-16 pt-6 sm:px-8">
-        {!cur ? (
+        {strug && !cur ? <StrugglersReport list={list as any} onBack={() => setStrug(false)} /> : !cur ? (
           <>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div><h1 className="text-2xl font-extrabold text-primary">تحليل النتائج</h1><p className="text-sm text-muted-foreground">حوّل نتائج الطلاب إلى تشخيص وخطط علاجية وإثرائية قابلة للمتابعة.</p></div>
-              <button onClick={() => setCur(blank())} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 font-bold text-primary-foreground"><Plus className="h-4 w-4" /> تحليل جديد</button>
+              <div className="flex gap-2"><button onClick={() => setStrug(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">الطلاب المتعثرون حسب الصف</button><button onClick={() => setCur(blank())} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 font-bold text-primary-foreground"><Plus className="h-4 w-4" /> تحليل جديد</button></div>
             </div>
             {!list.length ? <p className={`${card} text-center text-sm text-muted-foreground`}>لا توجد تحليلات محفوظة بعد.</p> : (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
