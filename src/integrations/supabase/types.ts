@@ -2865,6 +2865,9 @@ export type Database = {
       }
       school_profile: {
         Row: {
+          deputy_education_name: string | null
+          deputy_school_name: string | null
+          deputy_students_name: string | null
           edu_dept: string
           id: number
           principal_name: string
@@ -2874,6 +2877,9 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          deputy_education_name?: string | null
+          deputy_school_name?: string | null
+          deputy_students_name?: string | null
           edu_dept?: string
           id?: number
           principal_name?: string
@@ -2883,6 +2889,9 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          deputy_education_name?: string | null
+          deputy_school_name?: string | null
+          deputy_students_name?: string | null
           edu_dept?: string
           id?: number
           principal_name?: string

@@ -16,6 +16,7 @@ type Asg = { id: string; req_id: string; user_id: string; name: string; is_prima
 type Ev = { id: string; req_id: string; user_id: string; uploader_name: string; path: string; file_name: string; mime: string; size: number; description: string; replaces_id: string | null; superseded: boolean; created_at: string };
 type Person = { user_id: string; name: string; title: string };
 type Notif = { id: string; title: string; body: string; is_read: boolean; created_at: string; req_id: string | null };
+type SchoolInfo = { school: string; principal: string; edu: string; students: string; schoolDep: string };
 
 const STATUS: Record<string, string> = { not_started: "لم يبدأ", in_progress: "قيد التنفيذ", submitted: "مرفوع للمراجعة", needs_completion: "يحتاج إلى استكمال", completed: "مكتمل", late: "متأخر" };
 const STATUS_CLS: Record<string, string> = { not_started: "bg-muted text-muted-foreground", in_progress: "bg-primary/10 text-primary", submitted: "bg-gold/20 text-foreground", needs_completion: "bg-destructive/10 text-destructive", completed: "bg-primary text-primary-foreground", late: "bg-destructive text-destructive-foreground" };
@@ -55,6 +56,7 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
   const [open, setOpen] = useState<string | null>(null);
   const [edit, setEdit] = useState<Partial<Req> | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [schoolInfo, setSchoolInfo] = useState<SchoolInfo>({ school: "", principal: "", edu: "", students: "", schoolDep: "" });
 
   const load = useCallback(async () => {
     await supabase.rpc("eval_due_alerts");
@@ -74,6 +76,7 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
     setTab((t) => (t === "mine" && rev ? "dash" : t));
   }, [isAdmin]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void supabase.from("school_profile").select("school_name,principal_name,deputy_education_name,deputy_students_name,deputy_school_name").eq("id", 1).maybeSingle().then(({ data }) => setSchoolInfo({ school: data?.school_name ?? "", principal: data?.principal_name ?? "", edu: data?.deputy_education_name ?? "", students: data?.deputy_students_name ?? "", schoolDep: data?.deputy_school_name ?? "" })); }, []);
   useEffect(() => {
     if (!isAdmin) return;
     void Promise.all([supabase.from("teachers").select("user_id,full_name,specialization"), supabase.from("staff").select("user_id,full_name,position,is_active")]).then(([t, s]) => {
@@ -96,7 +99,7 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
     ...(isAdmin ? [["roles", "الأدوار والمسؤوليات"]] : []),
     ...(reviewer ? [["reports", "التقارير"]] : []),
   ];
-  const ctx = { roles, members, nodes, reqs: active, allReqs: reqs, asg, evs, people, isAdmin, reviewer, userId, reload: load, openReq: setOpen, editReq: setEdit };
+  const ctx = { roles, members, nodes, reqs: active, allReqs: reqs, asg, evs, people, isAdmin, reviewer, userId, schoolInfo, reload: load, openReq: setOpen, editReq: setEdit };
 
   return (
     <div>
@@ -126,7 +129,19 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
   );
 }
 
-type Ctx = { roles: Role[]; members: Member[]; nodes: Node[]; reqs: Req[]; allReqs: Req[]; asg: Asg[]; evs: Ev[]; people: Person[]; isAdmin: boolean; reviewer: boolean; userId: string; reload: () => Promise<void>; openReq: (id: string) => void; editReq: (r: Partial<Req>) => void };
+type Ctx = { roles: Role[]; members: Member[]; nodes: Node[]; reqs: Req[]; allReqs: Req[]; asg: Asg[]; evs: Ev[]; people: Person[]; isAdmin: boolean; reviewer: boolean; userId: string; schoolInfo: SchoolInfo; reload: () => Promise<void>; openReq: (id: string) => void; editReq: (r: Partial<Req>) => void };
+
+/** اسم صاحب الدور الوظيفي من بيانات المنصة (مدير المدرسة والوكلاء). */
+function roleHolder(name: string, s: SchoolInfo): string {
+  if (name.includes("مدير")) return s.principal || "";
+  if (name.includes("وكيل")) {
+    if (name.includes("التعليمية")) return s.edu || "";
+    if (name.includes("الطلاب")) return s.students || "";
+    if (name.includes("المدرسية")) return s.schoolDep || "";
+    return [s.edu, s.students, s.schoolDep].filter(Boolean).join("، ");
+  }
+  return "";
+}
 
 /** مسار المتطلب في الشجرة: مجال › معيار › مؤشر */
 function nodePath(nodes: Node[], id: string | null) {
@@ -532,13 +547,23 @@ function Roles(ctx: Ctx) {
   const delM = async (m: Member) => { await supabase.from("eval_role_members").delete().eq("id", m.id); await ctx.reload(); };
   return (
     <div>
+      <section className="mb-4 rounded-xl border border-gold/40 bg-gold/5 p-4">
+        <h3 className="mb-2 font-bold">فريق القيادة — من بيانات المنصة</h3>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {([["مدير المدرسة", ctx.schoolInfo.principal], ["وكيل الشؤون التعليمية", ctx.schoolInfo.edu], ["وكيل شؤون الطلاب", ctx.schoolInfo.students], ["وكيل الشؤون المدرسية", ctx.schoolInfo.schoolDep]] as const).map(([t, n]) => (
+            <div key={t} className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"><span className="text-muted-foreground">{t}</span><b>{n || "—"}</b></div>
+          ))}
+        </div>
+      </section>
       <div className="mb-4 flex flex-wrap items-center gap-2"><button onClick={add} className={btnP}><Plus className="h-4 w-4" />دور جديد</button><span className="text-xs text-muted-foreground">«صلاحية المراجعة» تتيح لموظفي الدور متابعة جميع المتطلبات واعتمادها أو إعادتها.</span></div>
       <div className="grid gap-3 sm:grid-cols-2">
         {ctx.roles.map((r) => {
           const ms = ctx.members.filter((m) => m.role_id === r.id); const n = ctx.reqs.filter((q) => q.role_id === r.id).length;
+          const holder = roleHolder(r.name, ctx.schoolInfo);
           return (
             <div key={r.id} className="rounded-xl border border-border bg-card p-4">
               <div className="flex items-center gap-2"><b className="flex-1">{r.name}</b><span className="text-xs text-muted-foreground">{n} متطلب</span><button onClick={() => rename(r)} aria-label="تعديل"><Pencil className="h-4 w-4" /></button><button onClick={() => del(r)} aria-label="حذف" className="text-destructive"><Trash2 className="h-4 w-4" /></button></div>
+              {holder && <div className="mt-1 text-xs text-primary">المسؤول من بيانات المنصة: {holder}</div>}
               <label className="mt-2 flex items-center gap-2 text-xs"><input type="checkbox" checked={r.can_review} onChange={() => toggle(r)} />صلاحية المراجعة والمتابعة</label>
               <div className="mt-2 flex flex-wrap gap-1">{ms.map((m) => <span key={m.id} className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs">{m.name}<button onClick={() => delM(m)} aria-label="إزالة"><X className="h-3 w-3" /></button></span>)}</div>
               <div className="mt-2 flex gap-2"><select className={inp} value={pick[r.id] ?? ""} onChange={(e) => setPick({ ...pick, [r.id]: e.target.value })}><option value="">ربط موظف…</option>{ctx.people.filter((p) => !ms.some((m) => m.user_id === p.user_id)).map((p) => <option key={p.user_id} value={p.user_id}>{p.name} — {p.title}</option>)}</select><button onClick={() => addM(r)} className={btn}>إضافة</button></div>
@@ -616,7 +641,7 @@ function Reports(ctx: Ctx) {
         </section>
       ))}
       {list.length === 0 && <p>لا توجد متطلبات ضمن هذا التقرير.</p>}
-      <div className="mt-10 flex justify-between text-sm" style={{ breakInside: "avoid" }}><div>مسؤول المتابعة<br /><br />التوقيع: ..................</div><div>مدير المدرسة<br /><br />التوقيع: ..................</div></div>
+      <div className="mt-10 flex justify-between text-sm" style={{ breakInside: "avoid" }}><div>مسؤول المتابعة<br /><br />التوقيع: ..................</div><div>مدير المدرسة<br />{ctx.schoolInfo.principal}<br />التوقيع: ..................</div></div>
     </div>
   );
   return (
