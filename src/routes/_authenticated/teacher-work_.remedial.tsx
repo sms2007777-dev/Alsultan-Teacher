@@ -52,6 +52,31 @@ function improvement(d: Data) {
   return a > 0 ? Math.round(((b - a) / a) * 1000) / 10 : null;
 }
 
+// Reads student names/scores from Excel directly (no AI), so large class files never hit service limits.
+async function parseExcelStudents(file: File): Promise<RemStudent[]> {
+  const wb = XLSX.read(await file.arrayBuffer());
+  const toN = (v: unknown) => { const s = String(v ?? "").replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).trim(); return s !== "" && !isNaN(Number(s)) ? Number(s) : null; };
+  for (const sn of wb.SheetNames) {
+    const rows = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[sn]!, { header: 1, blankrows: false });
+    const hi = rows.findIndex((r) => r.some((c) => /اسم|الطالب/.test(String(c ?? ""))));
+    if (hi < 0) continue;
+    const h = rows[hi]!.map((c) => String(c ?? "").trim());
+    const nameC = h.findIndex((c) => /اسم|الطالب/.test(c));
+    let scoreC = h.findIndex((c) => /الدرجة|المجموع|النتيجة|الدرجه/.test(c) && !/العظمى|الكبرى/.test(c));
+    const body = rows.slice(hi + 1).filter((r) => String(r[nameC] ?? "").trim().length > 2 && /[\u0600-\u06FFa-z]/i.test(String(r[nameC])));
+    if (scoreC < 0) {
+      const skip = (c: string) => /^م$|تسلسل|رقم|هوية|سجل|الصف|الفصل/.test(c);
+      let last = -1;
+      h.forEach((c, i) => { if (i !== nameC && !skip(c) && body.filter((r) => toN(r[i]) != null).length >= body.length * 0.6) last = i; });
+      scoreC = last;
+    }
+    const maxC = h.findIndex((c) => /العظمى|الكبرى/.test(c));
+    const out = body.map((r) => ({ name: String(r[nameC]).trim(), grade: "", subject: "", score: scoreC >= 0 ? toN(r[scoreC]) : null, max: maxC >= 0 ? toN(r[maxC]) : null, weaknesses: [] as string[] }));
+    if (out.length) return out;
+  }
+  return [];
+}
+
 async function fileToInput(file: File) {
   if (/\.(xlsx|xls|csv)$/i.test(file.name)) {
     const wb = XLSX.read(await file.arrayBuffer());
@@ -149,7 +174,8 @@ function RemedialPage() {
     if (!file) return;
     setBusy("file");
     try {
-      const { students } = await extract({ data: await fileToInput(file) });
+      const local = /\.(xlsx|xls|csv)$/i.test(file.name) ? await parseExcelStudents(file) : [];
+      const { students } = local.length ? { students: local } : await extract({ data: await fileToInput(file) });
       const { data: u } = await supabase.auth.getUser();
       const rows = students.map((s: RemStudent) => ({
         student_name: s.name, grade: s.grade, subject: s.subject, teacher_name: teacher, plan_date: todayIso(), term: termNow(), created_by: u.user!.id,
