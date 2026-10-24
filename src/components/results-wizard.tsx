@@ -66,6 +66,8 @@ function makeCalc(W: WState) {
 
 /* ======== المكوّن ======== */
 type Opt = { teacher: string; subject: string; grade: string; section: string };
+// Shared classes: several teachers are stored in one info.teacher string separated by "، ".
+const splitT = (s: string) => s.split("،").map((x) => x.trim()).filter(Boolean);
 export function ResultsWizard({ initial, onSave, importFile }: {
   initial: WState; onSave: (w: WState) => Promise<boolean>;
   importFile: (f: File) => Promise<{ name: string; score: number | null }[]>;
@@ -137,8 +139,10 @@ export function ResultsWizard({ initial, onSave, importFile }: {
   const all: Flat[] = useMemo(() => W.classes.slice(0, W.set.count).flatMap((c) => c.st.map((s) => ({ ...s, c: c.name }))), [W]);
   const scope = view === "all" ? all : (W.classes[view]?.st ?? []).map((s) => ({ ...s, c: W.classes[view]!.name }));
 
-  const subjects = [...new Set(opts.filter((o) => !W.info.teacher || o.teacher === W.info.teacher).map((o) => o.subject).filter(Boolean))];
-  const grades = [...new Set([...opts.filter((o) => (!W.info.teacher || o.teacher === W.info.teacher) && (!W.info.subject || o.subject === W.info.subject)).map((o) => o.grade), ...GRADES].filter(Boolean))];
+  const selT = splitT(W.info.teacher);
+  const byT = (o: Opt) => !selT.length || selT.includes(o.teacher);
+  const subjects = [...new Set(opts.filter(byT).map((o) => o.subject).filter(Boolean))];
+  const grades = [...new Set([...opts.filter((o) => byT(o) && (!W.info.subject || o.subject === W.info.subject)).map((o) => o.grade), ...GRADES].filter(Boolean))];
   const gradeOptions = (() => {
     const out: string[] = [];
     for (const g of grades) {
@@ -295,10 +299,12 @@ export function ResultsWizard({ initial, onSave, importFile }: {
             <p className="mb-3 text-xs text-muted-foreground">الحقول المميزة بـ «ثابت» تُحفظ تلقائيًا وتظهر للجميع في كل تحليل جديد.</p>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {([["region", "المنطقة / الإدارة التعليمية"], ["office", "مكتب التعليم"], ["school", "اسم المدرسة"]] as const).map(([f, l]) => <label key={f} className={lab}><span>{l} <i className="not-italic text-gold">• ثابت</i></span><input className={inp} value={I[f]} onChange={(e) => setInfo(f, e.target.value)} /></label>)}
-              <label className={lab}>معلم/ة المادة
-                <select className={inp} value={I.teacher} onChange={(e) => setInfo("teacher", e.target.value)}>
-                  <option value="">— اختر المعلم —</option>{[...new Set([...teachers, I.teacher].filter(Boolean))].map((t) => <option key={t}>{t}</option>)}
-                </select></label>
+              <label className={lab}>معلم/ة المادة <span className="text-[11px] text-muted-foreground">(يمكن اختيار أكثر من معلم للفصول المشتركة)</span>
+                <select className={inp} value="" onChange={(e) => { const v = e.target.value; if (v && !splitT(I.teacher).includes(v)) setInfo("teacher", [...splitT(I.teacher), v].join("، ")); }}>
+                  <option value="">{splitT(I.teacher).length ? "+ إضافة معلم آخر" : "— اختر المعلم —"}</option>{teachers.filter((t) => !splitT(I.teacher).includes(t)).map((t) => <option key={t}>{t}</option>)}
+                </select>
+                {splitT(I.teacher).length > 0 && <div className="mt-1 flex flex-wrap gap-1">{splitT(I.teacher).map((t) => <span key={t} className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">{t}<button type="button" aria-label="إزالة" onClick={(e) => { e.preventDefault(); setInfo("teacher", splitT(I.teacher).filter((x) => x !== t).join("، ")); }}>×</button></span>)}</div>}
+              </label>
               <label className={lab}>المادة
                 <select className={inp} value={I.subject} onChange={(e) => setInfo("subject", e.target.value)}>
                   <option value="">— اختر المادة —</option>{[...new Set([...subjects, I.subject].filter(Boolean))].map((t) => <option key={t}>{t}</option>)}
@@ -428,8 +434,8 @@ export function ResultsWizard({ initial, onSave, importFile }: {
         </>}
         {W.notes && <><h3 className="mb-1 mt-3 font-extrabold text-primary">الملاحظات</h3><p className="whitespace-pre-wrap rounded border border-border p-2">{W.notes}</p></>}
         {W.recs && <><h3 className="mb-1 mt-3 font-extrabold text-primary">التوصيات</h3><p className="whitespace-pre-wrap rounded border border-border p-2">{W.recs}</p></>}
-        <div className="mt-8 grid grid-cols-2 gap-8 text-center" style={{ breakInside: "avoid" }}>
-          <div><b>معلم/ة المادة</b><p className="mt-2">{I.teacher}</p><p className="mt-4">التوقيع: ....................</p></div>
+        <div className="mt-8 grid gap-8 text-center" style={{ breakInside: "avoid", gridTemplateColumns: `repeat(${Math.min(splitT(I.teacher).length || 1, 3) + 1}, minmax(0,1fr))` }}>
+          {(splitT(I.teacher).length ? splitT(I.teacher) : [""]).map((t, i) => <div key={i}><b>معلم/ة المادة</b><p className="mt-2">{t}</p><p className="mt-4">التوقيع: ....................</p></div>)}
           <div><b>مدير/ة المدرسة</b><p className="mt-2">{I.principal}</p><p className="mt-4">التوقيع: ....................</p></div>
         </div>
       </div>
