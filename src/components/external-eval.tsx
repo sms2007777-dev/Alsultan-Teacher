@@ -144,6 +144,22 @@ function roleHolder(name: string, s: SchoolInfo): string {
 }
 
 /** مسار المتطلب في الشجرة: مجال › معيار › مؤشر */
+/** يسند كل متطلب مرتبط بدور إلى موظفي ذلك الدور تلقائيًا (لا يحذف إسنادًا قائمًا). */
+async function syncRoleAssignees(ctx: Ctx, roleIds?: string[]) {
+  const { data: reqs } = await supabase.from("eval_requirements").select("id,role_id").not("role_id", "is", null);
+  const { data: asg } = await supabase.from("eval_assignees").select("req_id,user_id,is_primary");
+  const { data: mem } = await supabase.from("eval_role_members").select("role_id,user_id,name");
+  const add: { req_id: string; user_id: string; name: string; is_primary: boolean }[] = [];
+  for (const r of reqs ?? []) {
+    if (roleIds && !roleIds.includes(r.role_id!)) continue;
+    const ms = (mem ?? []).filter((m) => m.role_id === r.role_id); const ex = (asg ?? []).filter((a) => a.req_id === r.id);
+    let hasP = ex.some((a) => a.is_primary);
+    for (const m of ms) if (!ex.some((a) => a.user_id === m.user_id)) { add.push({ req_id: r.id, user_id: m.user_id, name: m.name, is_primary: !hasP }); hasP = true; }
+  }
+  if (add.length) { const { error } = await supabase.from("eval_assignees").insert(add); if (error) toast.error(error.message); }
+  return add.length;
+}
+
 function nodePath(nodes: Node[], id: string | null) {
   const out: Node[] = []; let cur = nodes.find((n) => n.id === id);
   while (cur) { out.unshift(cur); cur = nodes.find((n) => n.id === cur!.parent_id); }
@@ -387,6 +403,7 @@ function ReqEditor(ctx: Ctx & { init: Partial<Req>; onClose: () => void }) {
     if (drop.length) await supabase.from("eval_assignees").delete().in("id", drop);
     const add = [...want.entries()].filter(([u, p]) => !cur.some((a) => a.user_id === u && a.is_primary === p)).map(([u, p]) => ({ req_id: id, user_id: u, name: pname(u), is_primary: p }));
     if (add.length) { const { error } = await supabase.from("eval_assignees").insert(add); if (error) toast.error(error.message); }
+    if (!want.size && r.role_id) await syncRoleAssignees(ctx as Ctx, [r.role_id]);
     setBusy(false); toast.success("حُفظ المتطلب"); await ctx.reload(); ctx.onClose();
   };
   const archive = async () => { if (!r.id || !confirm("أرشفة هذا المتطلب؟ تبقى شواهده وسجلاته محفوظة.")) return; await supabase.from("eval_requirements").update({ archived: true }).eq("id", r.id); await ctx.reload(); ctx.onClose(); };
@@ -444,17 +461,20 @@ function Library(ctx: Ctx) {
     const { error } = await supabase.from("eval_nodes").delete().eq("id", n.id); if (error) toast.error(error.message); else { toast.success("تم الحذف"); await ctx.reload(); }
   };
   const delReq = async (r: Req) => { if (!confirm(`حذف «${r.title}» نهائيًا مع شواهده؟`)) return; const { error } = await supabase.from("eval_requirements").delete().eq("id", r.id); if (error) toast.error(error.message); else { toast.success("تم الحذف"); await ctx.reload(); } };
+  const delNoRole = async (ids: string[]) => { if (!ids.length || !confirm(`حذف ${ids.length} متطلب بلا دور محدد نهائيًا مع شواهدها؟`)) return; const { error } = await supabase.from("eval_requirements").delete().in("id", ids); if (error) toast.error(error.message); else { toast.success("تم الحذف"); await ctx.reload(); } };
+  const addRole = async () => { const name = prompt("اسم الدور الجديد")?.trim(); if (!name) return; const { error } = await supabase.from("eval_roles").insert({ name, sort: ctx.roles.length + 1 }); if (error) toast.error(error.message); else { toast.success("أُضيف الدور"); await ctx.reload(); } };
   const [view, setView] = useState<"roles" | "tree">("roles");
   const indOf = (r: Req) => { const p: Node[] = []; let c = ctx.nodes.find((n) => n.id === r.node_id); while (c) { p.unshift(c); c = ctx.nodes.find((n) => n.id === c!.parent_id); } return { ind: p.find((x) => x.level === "indicator")?.title ?? p[p.length - 1]?.title ?? "—", path: p.filter((x) => x.level !== "indicator").map((x) => x.title).join(" › ") }; };
   const ByRole = () => {
     const groups = [...ctx.roles.map((ro) => ({ id: ro.id, name: ro.name })), { id: "", name: "متطلبات بلا دور محدد" }];
-    return <div className="space-y-4">{groups.map((g) => {
+    return <div className="space-y-4">{ctx.isAdmin && <button onClick={addRole} className={btn}><Plus className="h-4 w-4" />إضافة دور</button>}{groups.map((g) => {
       const rq = ctx.allReqs.filter((r) => (r.role_id ?? "") === g.id && (showArch || !r.archived)).map((r) => ({ r, ...indOf(r) })).sort((a, b) => a.ind.localeCompare(b.ind, "ar", { numeric: true }));
       if (!rq.length && !g.id) return null;
-      const holder = roleHolder(g.name, ctx.schoolInfo);
+      const holder = roleHolder(g.name, ctx.schoolInfo) || ctx.members.filter((m) => m.role_id === g.id).map((m) => m.name).join("، ");
       return <details key={g.id || "none"} open className="rounded-xl border border-border bg-card p-3">
         <summary className="flex cursor-pointer flex-wrap items-center gap-2"><ChevronDown className="h-4 w-4" /><b className="text-primary">{g.name}</b>{holder && <span className="text-sm text-muted-foreground">/ {holder}</span>}<span className="text-xs text-muted-foreground">({rq.length})</span>
-          {ctx.isAdmin && g.id && <button onClick={(e) => { e.preventDefault(); ctx.editReq({ role_id: g.id }); }} className="ms-auto rounded border border-border px-2 text-xs">+ وثيقة</button>}</summary>
+          {ctx.isAdmin && g.id && <button onClick={(e) => { e.preventDefault(); ctx.editReq({ role_id: g.id }); }} className="ms-auto rounded border border-border px-2 text-xs">+ وثيقة</button>}
+          {ctx.isAdmin && !g.id && <button onClick={(e) => { e.preventDefault(); void delNoRole(rq.map((x) => x.r.id)); }} className="ms-auto inline-flex items-center gap-1 rounded border border-destructive/40 px-2 text-xs text-destructive"><Trash2 className="h-3 w-3" />حذف الكل</button>}</summary>
         {rq.length === 0 ? <p className="mt-2 text-xs text-muted-foreground">لا توجد وثائق مطلوبة بعد.</p> :
         <div className="mt-2 overflow-x-auto"><table className="w-full border-collapse text-sm">
           <thead><tr className="bg-primary/10 text-primary"><th className="border border-border p-2 text-start">الوثيقة المطلوبة</th><th className="border border-border p-2 text-start">رقم المؤشر</th><th className="border border-border p-2 text-start">الشواهد المطلوبة</th><th className="border border-border p-2">الحالة</th>{ctx.isAdmin && <th className="border border-border p-2" />}</tr></thead>
@@ -580,7 +600,12 @@ function Roles(ctx: Ctx) {
   const rename = async (r: Role) => { const name = prompt("اسم الدور", r.name)?.trim(); if (!name) return; await supabase.from("eval_roles").update({ name }).eq("id", r.id); await ctx.reload(); };
   const del = async (r: Role) => { if (!confirm(`حذف دور «${r.name}»؟ تبقى المتطلبات والإسنادات كما هي.`)) return; await supabase.from("eval_roles").delete().eq("id", r.id); await ctx.reload(); };
   const toggle = async (r: Role) => { await supabase.from("eval_roles").update({ can_review: !r.can_review }).eq("id", r.id); await ctx.reload(); };
-  const addM = async (r: Role) => { const u = pick[r.id]; if (!u) return; const p = ctx.people.find((x) => x.user_id === u); const { error } = await supabase.from("eval_role_members").insert({ role_id: r.id, user_id: u, name: p?.name ?? "" }); if (error) toast.error(error.code === "23505" ? "مرتبط مسبقًا" : error.message); setPick({ ...pick, [r.id]: "" }); await ctx.reload(); };
+  const addM = async (r: Role) => { const u = pick[r.id]; if (!u) return; const p = ctx.people.find((x) => x.user_id === u); const { error } = await supabase.from("eval_role_members").insert({ role_id: r.id, user_id: u, name: p?.name ?? "" }); if (error) toast.error(error.code === "23505" ? "مرتبط مسبقًا" : error.message); else { const n = await syncRoleAssignees(ctx, [r.id]); if (n) toast.success(`أُسند ${n} متطلب إلى ${p?.name ?? "الموظف"}`); } setPick({ ...pick, [r.id]: "" }); await ctx.reload(); };
+  const [order, setOrder] = useState<Role[] | null>(null); const [drag, setDrag] = useState<number | null>(null);
+  const list = order ?? ctx.roles;
+  const move = (from: number, to: number) => { if (to < 0 || to >= list.length || from === to) return; const a = [...list]; const [x] = a.splice(from, 1); a.splice(to, 0, x!); setOrder(a); };
+  const saveOrder = async () => { if (!order) return; await Promise.all(order.map((r, i) => supabase.from("eval_roles").update({ sort: i + 1 }).eq("id", r.id))); setOrder(null); toast.success("ثُبّت الترتيب"); await ctx.reload(); };
+  const sync = async () => { const n = await syncRoleAssignees(ctx); toast.success(n ? `أُسند ${n} متطلب لموظفي الأدوار` : "كل المتطلبات مسندة لموظفي أدوارها"); await ctx.reload(); };
   const delM = async (m: Member) => { await supabase.from("eval_role_members").delete().eq("id", m.id); await ctx.reload(); };
   return (
     <div>
@@ -592,14 +617,14 @@ function Roles(ctx: Ctx) {
           ))}
         </div>
       </section>
-      <div className="mb-4 flex flex-wrap items-center gap-2"><button onClick={add} className={btnP}><Plus className="h-4 w-4" />دور جديد</button><span className="text-xs text-muted-foreground">«صلاحية المراجعة» تتيح لموظفي الدور متابعة جميع المتطلبات واعتمادها أو إعادتها.</span></div>
+      <div className="mb-4 flex flex-wrap items-center gap-2"><button onClick={add} className={btnP}><Plus className="h-4 w-4" />دور جديد</button><button onClick={sync} className={btn}>إسناد المتطلبات لموظفي الأدوار</button>{order && <><button onClick={saveOrder} className={btnP}>تثبيت الترتيب</button><button onClick={() => setOrder(null)} className={btn}>إلغاء</button></>}<span className="text-xs text-muted-foreground">«صلاحية المراجعة» تتيح لموظفي الدور متابعة جميع المتطلبات واعتمادها أو إعادتها.</span></div>
       <div className="grid gap-3 sm:grid-cols-2">
-        {ctx.roles.map((r) => {
+        {list.map((r, idx) => {
           const ms = ctx.members.filter((m) => m.role_id === r.id); const n = ctx.reqs.filter((q) => q.role_id === r.id).length;
           const holder = roleHolder(r.name, ctx.schoolInfo);
           return (
-            <div key={r.id} className="rounded-xl border border-border bg-card p-4">
-              <div className="flex items-center gap-2"><b className="flex-1">{r.name}</b><span className="text-xs text-muted-foreground">{n} متطلب</span><button onClick={() => rename(r)} aria-label="تعديل"><Pencil className="h-4 w-4" /></button><button onClick={() => del(r)} aria-label="حذف" className="text-destructive"><Trash2 className="h-4 w-4" /></button></div>
+            <div key={r.id} draggable onDragStart={() => setDrag(idx)} onDragOver={(e) => e.preventDefault()} onDrop={() => { if (drag !== null) move(drag, idx); setDrag(null); }} className={`rounded-xl border bg-card p-4 ${drag === idx ? "border-gold opacity-60" : "border-border"}`}>
+              <div className="flex items-center gap-2"><span className="cursor-grab select-none text-muted-foreground" title="اسحب لإعادة الترتيب">⋮⋮</span><button onClick={() => move(idx, idx - 1)} aria-label="أعلى" className="text-xs">▲</button><button onClick={() => move(idx, idx + 1)} aria-label="أسفل" className="text-xs">▼</button><b className="flex-1">{r.name}</b><span className="text-xs text-muted-foreground">{n} متطلب</span><button onClick={() => rename(r)} aria-label="تعديل"><Pencil className="h-4 w-4" /></button><button onClick={() => del(r)} aria-label="حذف" className="text-destructive"><Trash2 className="h-4 w-4" /></button></div>
               {holder && <div className="mt-1 text-xs text-primary">المسؤول من بيانات المنصة: {holder}</div>}
               <label className="mt-2 flex items-center gap-2 text-xs"><input type="checkbox" checked={r.can_review} onChange={() => toggle(r)} />صلاحية المراجعة والمتابعة</label>
               <div className="mt-2 flex flex-wrap gap-1">{ms.map((m) => <span key={m.id} className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs">{m.name}<button onClick={() => delM(m)} aria-label="إزالة"><X className="h-3 w-3" /></button></span>)}</div>
