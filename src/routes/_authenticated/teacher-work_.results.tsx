@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { ar, normName, pdfToImages } from "@/lib/schedule-utils";
+import { ResultsWizard, blankWizard, type WState } from "@/components/results-wizard";
 import { analyzeResults, extractResults, type EnrichRow, type PlanRow, type ResultsAI } from "@/lib/results-ai.functions";
 
 export const Route = createFileRoute("/_authenticated/teacher-work_/results")({
@@ -94,6 +95,13 @@ async function readFile(file: File, extract: (p: { data: { images: string[]; tex
     return extract({ data: { images: await pdfToImages(file, 8), text: "" } });
   }
   throw new Error("الصيغة غير مدعومة: ارفع Excel أو PDF");
+}
+
+function toWizard(a: Analysis): WState {
+  const w = (a as any).wizard as WState | null;
+  if (w?.classes) return { ...blankWizard(), ...w };
+  const b = blankWizard();
+  return { ...b, info: { ...b.info, subject: a.subject, grade: a.grade, testType: a.exam_type }, set: { ...b.set, max: a.max_score || 100, pass: Math.round(((a.thresholds?.struggling ?? 50) / 100) * (a.max_score || 100)) }, classes: [{ name: a.section || "الفصل 1", st: a.students.map((s) => ({ n: s.name, a: s.score, b: null })) }] };
 }
 
 function ResultsPage() {
@@ -210,123 +218,14 @@ function ResultsPage() {
             )}
           </>
         ) : (
-          <>
-            <div className="print-only"><PrintHeader title={cur.title || "تقرير تحليل النتائج"} sub={cur.plan_title} /></div>
-
-            <section className={card}>
-              <h2 className="mb-3 font-extrabold text-primary">بيانات التحليل</h2>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {([["title", "عنوان التحليل"], ["plan_title", "عنوان الخطة"], ["subject", "المادة"], ["exam_type", "نوع الاختبار"], ["grade", "الصف"], ["section", "الفصل"]] as const).map(([k, l]) => (
-                  <label key={k} className="text-xs font-bold text-muted-foreground">{l}<input className={inp} value={(cur as any)[k]} onChange={(e) => set({ [k]: e.target.value } as any)} /></label>
-                ))}
-                <label className="text-xs font-bold text-muted-foreground">تاريخ الاختبار<input type="date" className={inp} value={cur.exam_date ?? ""} onChange={(e) => set({ exam_date: e.target.value || null })} /></label>
-                <label className="text-xs font-bold text-muted-foreground">الدرجة الكلية (من كم)
-                  <div className="flex gap-1"><input type="number" min={1} className={inp} value={cur.max_score} onChange={(e) => set({ max_score: Number(e.target.value) || 0 })} />
-                    <span className="no-print flex gap-1">{[20, 30, 40, 100].map((m) => <button key={m} onClick={() => set({ max_score: m })} className={`h-10 rounded-lg border px-2 text-xs ${cur.max_score === m ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{ar(m)}</button>)}</span></div>
-                </label>
-                <label className="text-xs font-bold text-muted-foreground">مقارنة بتحليل سابق
-                  <select className={inp} value={cur.baseline_id ?? ""} onChange={(e) => set({ baseline_id: e.target.value || null })}>
-                    <option value="">— بدون —</option>
-                    {list.filter((x) => x.id !== cur.id).map((x) => <option key={x.id} value={x.id}>{x.title} {x.exam_date ? `(${x.exam_date})` : ""}</option>)}
-                  </select>
-                </label>
-              </div>
-              <div className="no-print mt-3">
-                <button onClick={() => setShowTh((v) => !v)} className="inline-flex items-center gap-1.5 text-sm font-bold text-primary"><Settings2 className="h-4 w-4" /> إعدادات التحليل (حدود المستويات)</button>
-                {showTh && (
-                  <div className="mt-2 grid gap-3 rounded-xl border border-border bg-muted/40 p-3 sm:grid-cols-4">
-                    {([["struggling", "حد المتعثر/النجاح ٪"], ["low", "حد منخفض التحصيل ٪"], ["mid", "حد التميز ٪"]] as const).map(([k, l]) => (
-                      <label key={k} className="text-xs font-bold">{l}<input type="number" className={inp} value={cur.thresholds[k]} onChange={(e) => set({ thresholds: { ...cur.thresholds, [k]: Number(e.target.value) || 0 } })} /></label>
-                    ))}
-                    <label className="text-xs font-bold">النسبة المستهدفة (الإتقان) ٪<input type="number" className={inp} value={cur.target_pct} onChange={(e) => set({ target_pct: Number(e.target.value) || 0 })} /></label>
-                  </div>
-                )}
-              </div>
-            </section>
-
-            <section className={`${card} no-print`}>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-extrabold text-primary">الطلاب والدرجات ({ar(cur.students.length)})</h2>
-                <div className="flex flex-wrap gap-2">
-                  <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-primary px-3 text-sm font-bold text-primary">
-                    {busy === "file" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />} رفع Excel أو PDF
-                    <input type="file" hidden accept=".xlsx,.xls,.csv,.pdf" onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ""; }} />
-                  </label>
-                  <button onClick={() => set({ students: [...cur.students, { name: "", score: null }] })} className="inline-flex h-10 items-center gap-1 rounded-lg border border-border px-3 text-sm"><Plus className="h-4 w-4" /> طالب</button>
-                </div>
-              </div>
-              {cur.students.some((s) => s.unclear) && <p className="mb-2 rounded-lg bg-amber-500/10 p-2 text-xs text-amber-700">راجع الصفوف المظللة: درجات غير واضحة أو مفقودة قبل اعتماد التحليل.</p>}
-              <div className="max-h-[420px] overflow-auto">
-                <table className="w-full text-sm">
-                  <thead className="sticky top-0 bg-card"><tr className="text-muted-foreground"><th className="w-10 p-1">#</th><th className="p-1 text-start">اسم الطالب</th><th className="w-28 p-1">الدرجة</th><th className="w-24 p-1">النسبة</th><th className="w-10" /></tr></thead>
-                  <tbody>{cur.students.map((s, i) => (
-                    <tr key={i} className={s.unclear || (s.score != null && s.score > cur.max_score) ? "bg-amber-500/10" : ""}>
-                      <td className="p-1 text-center">{ar(i + 1)}</td>
-                      <td className="p-1"><input className={inp} value={s.name} onChange={(e) => setStudent(i, { name: e.target.value })} /></td>
-                      <td className="p-1"><input type="number" className={inp} value={s.score ?? ""} onChange={(e) => setStudent(i, { score: e.target.value === "" ? null : Number(e.target.value) })} /></td>
-                      <td className="p-1 text-center">{s.score != null ? `${ar(r1(pct(s.score, cur.max_score)))}٪` : "—"}</td>
-                      <td className="p-1"><button onClick={() => set({ students: cur.students.filter((_, j) => j !== i) })} className="text-muted-foreground hover:text-destructive" aria-label="حذف"><X className="h-4 w-4" /></button></td>
-                    </tr>
-                  ))}</tbody>
-                </table>
-              </div>
-            </section>
-
-            {st && st.n > 0 && (
-              <>
-                <section className={card}>
-                  <h2 className="mb-3 font-extrabold text-primary">الإحصاءات</h2>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
-                    {[["عدد الطلاب", ar(st.n), "المدخلة درجاتهم"], ["أعلى درجة", ar(st.max), `من ${ar(cur.max_score)}`], ["أدنى درجة", ar(st.min), `من ${ar(cur.max_score)}`], ["المتوسط", ar(r1(st.avg)), `${ar(r1(st.avgPct))}٪`],
-                      ["نسبة النجاح", `${ar(r1(st.passPct))}٪`, `≥ ${ar(cur.thresholds.struggling)}٪`], ["نسبة الإتقان", `${ar(r1(st.masteryPct))}٪`, `≥ ${ar(cur.target_pct)}٪`], ["المستهدف", `${ar(cur.target_pct)}٪`, "متوسط الصف"], ["الفجوة", `${ar(r1(Math.abs(st.gap)))}٪`, st.gap > 0 ? "دون المستهدف" : "تجاوز المستهدف"]].map(([l, v, c]) => (
-                      <div key={l} className="rounded-xl border border-border bg-muted/40 p-2 text-center"><div className="text-[11px] text-muted-foreground">{l}</div><div className="text-lg font-extrabold text-primary">{v}</div><div className="text-[10px] text-muted-foreground">{c}</div></div>
-                    ))}
-                  </div>
-                  <div className="mt-4 flex h-6 overflow-hidden rounded-full border border-border">
-                    {LEVELS.map((l) => { const w = (st.groups[l.key].length / st.n) * 100; return w ? <div key={l.key} className={`${l.tone} grid place-items-center text-[10px] font-bold`} style={{ width: `${w}%` }}>{ar(Math.round(w))}٪</div> : null; })}
-                  </div>
-                </section>
-
-                <section className={card}>
-                  <h2 className="mb-3 font-extrabold text-primary">تصنيف الطلاب</h2>
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    {LEVELS.map((l) => (
-                      <div key={l.key} className={`rounded-xl border p-3 ${l.tone}`}>
-                        <div className="flex justify-between font-extrabold"><span>{l.label}</span><span>{ar(st.groups[l.key].length)}</span></div>
-                        <div className="mb-2 text-[11px] opacity-80">المعيار: {criteria(cur.thresholds)[l.key]}</div>
-                        <ul className="space-y-0.5 text-xs text-foreground">{st.groups[l.key].sort((a, b) => b.score - a.score).map((s) => <li key={s.name} className="flex justify-between"><span>{s.name}</span><b>{ar(s.score)}</b></li>)}</ul>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-
-                {cmp && (
-                  <section className={card}>
-                    <h2 className="mb-3 font-extrabold text-primary">المتابعة ومقارنة النتائج مع «{base?.title}»</h2>
-                    <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                      {[["المتوسط السابق", `${ar(r1(cmp.before))}٪`], ["المتوسط الحالي", `${ar(r1(cmp.after))}٪`], ["مقدار التحسن", `${cmp.delta >= 0 ? "+" : "−"}${ar(r1(Math.abs(cmp.delta)))}٪`], ["نجاح الخطة", `${ar(r1(cmp.success))}٪ تحسنوا`]].map(([l, v]) => (
-                        <div key={l} className="rounded-xl border border-border bg-muted/40 p-2 text-center"><div className="text-[11px] text-muted-foreground">{l}</div><div className="text-lg font-extrabold text-primary">{v}</div></div>
-                      ))}
-                    </div>
-                    <p className="mb-2 text-xs text-muted-foreground">المطابقة بأسماء الطلاب ({ar(cmp.rows.length)} طالبًا مشتركًا). ما زال بحاجة إلى تدخل: {cmp.need.map((r) => r.name).join("، ") || "لا أحد"}.</p>
-                    <table className="w-full text-sm"><thead><tr className="text-muted-foreground"><th className="p-1 text-start">الطالب</th><th>السابق</th><th>الحالي</th><th>الفرق</th></tr></thead>
-                      <tbody>{cmp.rows.map((r) => <tr key={r.name} className="border-t border-border"><td className="p-1">{r.name}</td><td className="text-center">{ar(r1(r.before))}٪</td><td className="text-center">{ar(r1(r.after))}٪</td><td className={`text-center font-bold ${r.diff > 0 ? "text-emerald-700" : r.diff < 0 ? "text-destructive" : ""}`}>{r.diff > 0 ? "+" : r.diff < 0 ? "−" : ""}{ar(r1(Math.abs(r.diff)))}</td></tr>)}</tbody></table>
-                  </section>
-                )}
-
-                <div className="no-print flex flex-wrap gap-2">
-                  <button onClick={runAI} disabled={busy === "ai"} className="inline-flex h-11 items-center gap-2 rounded-lg bg-gold px-4 font-bold text-primary">{busy === "ai" ? <Loader2 className="h-4 w-4 animate-spin" /> : <BrainCircuit className="h-4 w-4" />} {cur.ai ? "إعادة توليد التشخيص والخطط" : "توليد التشخيص والخطط الذكية"}</button>
-                </div>
-
-                {cur.ai && <AISections ai={cur.ai} onChange={(ai) => set({ ai })} card={card} />}
-              </>
-            )}
-
-            <div className="no-print sticky bottom-3 flex flex-wrap gap-2 rounded-2xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur">
-              <button onClick={save} disabled={busy === "save"} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 font-bold text-primary-foreground">{busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} حفظ</button>
-              <button onClick={() => printPage()} className="inline-flex h-11 items-center gap-2 rounded-lg border border-primary px-5 font-bold text-primary"><Printer className="h-4 w-4" /> طباعة التقرير / PDF</button>
-            </div>
-          </>
+          <ResultsWizard key={cur.id ?? "new"} initial={toWizard(cur)} importFile={async (f) => (await readFile(f, extract as any)).students} onSave={async (w) => {
+            const flat = w.classes.slice(0, w.set.count).flatMap((c) => c.st.map((s) => ({ name: s.n, score: w.set.mode === "compare" ? s.b : s.a })));
+            const row = { title: ("تحليل نتائج " + [w.info.subject, w.info.grade, w.info.testType].filter(Boolean).join(" - ")).trim(), subject: w.info.subject, grade: w.info.grade, section: w.classes.slice(0, w.set.count).map((c) => c.name).join("، "), exam_type: w.info.testType, max_score: w.set.max, thresholds: { struggling: w.set.max ? (w.set.pass / w.set.max) * 100 : 50, low: 70, mid: 90 }, students: flat, wizard: w };
+            const q = cur.id ? supabase.from("result_analyses").update(row as never).eq("id", cur.id).select().single() : supabase.from("result_analyses").insert(row as never).select().single();
+            const { data, error } = await q;
+            if (error) { toast.error("تعذّر الحفظ"); return false; }
+            setCur((c) => (c ? { ...c, id: (data as any).id } : c)); void load(); return true;
+          }} />
         )}
       </main>
     </div>
