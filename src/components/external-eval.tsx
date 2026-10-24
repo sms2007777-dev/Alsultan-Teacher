@@ -560,6 +560,7 @@ function ImportPdf(ctx: Ctx & { onClose: () => void }) {
       const { error } = await supabase.from("eval_requirements").insert({ node_id: i, title: r.title.trim(), role_id: r.role_id || null, accepted_evidence: r.evidence, kind: src.kind, source_name: src.name, source_url: src.url, source_date: src.date || null, verified_at: src.kind === "official" ? today() : null, created_by: ctx.userId });
       if (!error) n++;
     }
+    await syncRoleAssignees(ctx);
     setBusy(""); toast.success(`اعتُمد ${n} متطلبًا جديدًا`); await ctx.reload(); ctx.onClose();
   };
   const set = (i: number, k: keyof ImpRow, v: string | boolean) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
