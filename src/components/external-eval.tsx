@@ -16,6 +16,7 @@ type Asg = { id: string; req_id: string; user_id: string; name: string; is_prima
 type Ev = { id: string; req_id: string; user_id: string; uploader_name: string; path: string; file_name: string; mime: string; size: number; description: string; replaces_id: string | null; superseded: boolean; created_at: string };
 type Person = { user_id: string; name: string; title: string };
 type Notif = { id: string; title: string; body: string; is_read: boolean; created_at: string; req_id: string | null };
+type SchoolInfo = { school: string; principal: string; edu: string; students: string; schoolDep: string };
 
 const STATUS: Record<string, string> = { not_started: "لم يبدأ", in_progress: "قيد التنفيذ", submitted: "مرفوع للمراجعة", needs_completion: "يحتاج إلى استكمال", completed: "مكتمل", late: "متأخر" };
 const STATUS_CLS: Record<string, string> = { not_started: "bg-muted text-muted-foreground", in_progress: "bg-primary/10 text-primary", submitted: "bg-gold/20 text-foreground", needs_completion: "bg-destructive/10 text-destructive", completed: "bg-primary text-primary-foreground", late: "bg-destructive text-destructive-foreground" };
@@ -55,6 +56,7 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
   const [open, setOpen] = useState<string | null>(null);
   const [edit, setEdit] = useState<Partial<Req> | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [schoolInfo, setSchoolInfo] = useState<SchoolInfo>({ school: "", principal: "", edu: "", students: "", schoolDep: "" });
 
   const load = useCallback(async () => {
     await supabase.rpc("eval_due_alerts");
@@ -74,6 +76,7 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
     setTab((t) => (t === "mine" && rev ? "dash" : t));
   }, [isAdmin]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void supabase.from("school_profile").select("school_name,principal_name,deputy_education_name,deputy_students_name,deputy_school_name").eq("id", 1).maybeSingle().then(({ data }) => setSchoolInfo({ school: data?.school_name ?? "", principal: data?.principal_name ?? "", edu: data?.deputy_education_name ?? "", students: data?.deputy_students_name ?? "", schoolDep: data?.deputy_school_name ?? "" })); }, []);
   useEffect(() => {
     if (!isAdmin) return;
     void Promise.all([supabase.from("teachers").select("user_id,full_name,specialization"), supabase.from("staff").select("user_id,full_name,position,is_active")]).then(([t, s]) => {
@@ -96,7 +99,7 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
     ...(isAdmin ? [["roles", "الأدوار والمسؤوليات"]] : []),
     ...(reviewer ? [["reports", "التقارير"]] : []),
   ];
-  const ctx = { roles, members, nodes, reqs: active, allReqs: reqs, asg, evs, people, isAdmin, reviewer, userId, reload: load, openReq: setOpen, editReq: setEdit };
+  const ctx = { roles, members, nodes, reqs: active, allReqs: reqs, asg, evs, people, isAdmin, reviewer, userId, schoolInfo, reload: load, openReq: setOpen, editReq: setEdit };
 
   return (
     <div>
@@ -126,7 +129,19 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
   );
 }
 
-type Ctx = { roles: Role[]; members: Member[]; nodes: Node[]; reqs: Req[]; allReqs: Req[]; asg: Asg[]; evs: Ev[]; people: Person[]; isAdmin: boolean; reviewer: boolean; userId: string; reload: () => Promise<void>; openReq: (id: string) => void; editReq: (r: Partial<Req>) => void };
+type Ctx = { roles: Role[]; members: Member[]; nodes: Node[]; reqs: Req[]; allReqs: Req[]; asg: Asg[]; evs: Ev[]; people: Person[]; isAdmin: boolean; reviewer: boolean; userId: string; schoolInfo: SchoolInfo; reload: () => Promise<void>; openReq: (id: string) => void; editReq: (r: Partial<Req>) => void };
+
+/** اسم صاحب الدور الوظيفي من بيانات المنصة (مدير المدرسة والوكلاء). */
+function roleHolder(name: string, s: SchoolInfo): string {
+  if (name.includes("مدير")) return s.principal || "";
+  if (name.includes("وكيل")) {
+    if (name.includes("التعليمية")) return s.edu || "";
+    if (name.includes("الطلاب")) return s.students || "";
+    if (name.includes("المدرسية")) return s.schoolDep || "";
+    return [s.edu, s.students, s.schoolDep].filter(Boolean).join("، ");
+  }
+  return "";
+}
 
 /** مسار المتطلب في الشجرة: مجال › معيار › مؤشر */
 function nodePath(nodes: Node[], id: string | null) {
