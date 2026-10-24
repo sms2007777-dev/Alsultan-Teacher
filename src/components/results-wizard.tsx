@@ -108,7 +108,17 @@ export function ResultsWizard({ initial, onSave, importFile }: {
   }, []);
 
   const setInfo = (k: keyof WInfo, v: string) => {
-    setW((w) => ({ ...w, info: { ...w.info, [k]: v } }));
+    setW((w) => {
+      const next = { ...w, info: { ...w.info, [k]: v } };
+      if (k !== "grade" || w.classes.some((c) => c.st.length)) return next;
+      // Selecting "<grade> الكل" creates one class per section; a single section creates one class.
+      const all = v.match(/^(.*) الكل$/);
+      let names: string[] = [];
+      if (all) names = [...new Set(opts.filter((o) => o.grade === all[1] && o.section).map((o) => o.section))].map((s) => `${all[1]} / ${s}`);
+      else if (v.includes(" / ")) names = [v];
+      if (!names.length) return next;
+      return { ...next, classes: names.map((name) => ({ name, st: [] })), set: { ...w.set, count: Math.min(names.length, 12) } };
+    });
     if (SHARED.includes(k) && sharedReady.current) {
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => {
