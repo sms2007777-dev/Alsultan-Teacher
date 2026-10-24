@@ -300,7 +300,7 @@ export function ResultsWizard({ initial, onSave, importFile }: {
             <p className="mb-3 text-xs text-muted-foreground">الحقول المميزة بـ «ثابت» تُحفظ تلقائيًا وتظهر للجميع في كل تحليل جديد.</p>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {([["region", "المنطقة / الإدارة التعليمية"], ["office", "مكتب التعليم"], ["school", "اسم المدرسة"]] as const).map(([f, l]) => <label key={f} className={lab}><span>{l} <i className="not-italic text-gold">• ثابت</i></span><input className={inp} value={I[f]} onChange={(e) => setInfo(f, e.target.value)} /></label>)}
-              <label className={lab}>معلم/ة المادة <span className="text-[11px] text-muted-foreground">(يمكن اختيار أكثر من معلم للفصول المشتركة)</span>
+              <label className={lab}>معلم المادة <span className="text-[11px] text-muted-foreground">(يمكن اختيار أكثر من معلم للفصول المشتركة)</span>
                 <select className={inp} value="" onChange={(e) => { const v = e.target.value; if (v && !splitT(I.teacher).includes(v)) setInfo("teacher", [...splitT(I.teacher), v].join("، ")); }}>
                   <option value="">{splitT(I.teacher).length ? "+ إضافة معلم آخر" : "— اختر المعلم —"}</option>{teachers.filter((t) => !splitT(I.teacher).includes(t)).map((t) => <option key={t}>{t}</option>)}
                 </select>
@@ -324,7 +324,7 @@ export function ResultsWizard({ initial, onSave, importFile }: {
               <label className={lab}><span>الفصل الدراسي <i className="not-italic text-gold">• ثابت</i></span>
                 <select className={inp} value={I.term} onChange={(e) => setInfo("term", e.target.value)}><option value="">— اختر —</option>{["الأول", "الثاني", "الثالث"].map((t) => <option key={t}>{t}</option>)}</select></label>
               <label className={lab}><span>العام الدراسي <i className="not-italic text-gold">• ثابت</i></span><input className={inp} value={I.year} onChange={(e) => setInfo("year", e.target.value)} /></label>
-              <label className={lab}><span>مدير/ة المدرسة <i className="not-italic text-gold">• ثابت</i></span><input className={inp} value={I.principal} onChange={(e) => setInfo("principal", e.target.value)} /></label>
+              <label className={lab}><span>مدير المدرسة <i className="not-italic text-gold">• ثابت</i></span><input className={inp} value={I.principal} onChange={(e) => setInfo("principal", e.target.value)} /></label>
             </div>
           </section>
         )}
@@ -397,7 +397,7 @@ export function ResultsWizard({ initial, onSave, importFile }: {
         {step === 5 && (
           <section className={card}>
             <h2 className="mb-3 text-lg font-extrabold text-primary">🗒️ الملاحظات والتوصيات</h2>
-            <label className={lab}>ملاحظات المعلم/ة<textarea className="min-h-28 w-full rounded-lg border border-input bg-background p-3 text-sm" value={W.notes} onChange={(e) => setW({ ...W, notes: e.target.value })} placeholder="ملاحظات حول نتائج الاختبار وأداء الطلاب..." /></label>
+            <label className={lab}>ملاحظات المعلم<textarea className="min-h-28 w-full rounded-lg border border-input bg-background p-3 text-sm" value={W.notes} onChange={(e) => setW({ ...W, notes: e.target.value })} placeholder="ملاحظات حول نتائج الاختبار وأداء الطلاب..." /></label>
             <div className="mb-1 mt-3 flex items-center justify-between"><b className="text-sm text-muted-foreground">التوصيات</b><button onClick={genRecs} className={`${btn} bg-gold text-primary`}><Sparkles className="h-4 w-4" /> توليد توصيات تلقائية من النتائج</button></div>
             <textarea className="min-h-44 w-full rounded-lg border border-input bg-background p-3 text-sm" value={W.recs} onChange={(e) => setW({ ...W, recs: e.target.value })} placeholder="التوصيات والإجراءات العلاجية والإثرائية..." />
             <h3 className="mb-2 mt-4 font-extrabold text-primary">حفظ التقرير وإخراجه</h3>
@@ -422,7 +422,7 @@ export function ResultsWizard({ initial, onSave, importFile }: {
         <PrintHeader title={`تقرير تحليل نتائج ${I.testType || "الاختبار"}`} sub={[I.subject, I.grade].filter(Boolean).join(" — ")} />
         <table className={`${tbl} mb-3`}><tbody>
           <tr><td className="bg-muted font-bold">الإدارة التعليمية</td><td>{I.region}</td><td className="bg-muted font-bold">مكتب التعليم</td><td>{I.office}</td></tr>
-          <tr><td className="bg-muted font-bold">المدرسة</td><td>{I.school}</td><td className="bg-muted font-bold">معلم/ة المادة</td><td>{I.teacher}</td></tr>
+          <tr><td className="bg-muted font-bold">المدرسة</td><td>{I.school}</td><td className="bg-muted font-bold">معلم المادة</td><td>{I.teacher}</td></tr>
           <tr><td className="bg-muted font-bold">المادة</td><td>{I.subject}</td><td className="bg-muted font-bold">الصف</td><td>{I.grade}</td></tr>
           <tr><td className="bg-muted font-bold">نوع الاختبار</td><td>{I.testType}</td><td className="bg-muted font-bold">الفصل / العام</td><td>{[I.term, I.year].filter(Boolean).join(" — ")}</td></tr>
           <tr><td className="bg-muted font-bold">الدرجة العظمى</td><td>{W.set.max}</td><td className="bg-muted font-bold">حد النجاح</td><td>{W.set.pass}</td></tr>
@@ -436,8 +436,8 @@ export function ResultsWizard({ initial, onSave, importFile }: {
         {W.notes && <><h3 className="mb-1 mt-3 font-extrabold text-primary">الملاحظات</h3><p className="whitespace-pre-wrap rounded border border-border p-2">{W.notes}</p></>}
         {W.recs && <><h3 className="mb-1 mt-3 font-extrabold text-primary">التوصيات</h3><p className="whitespace-pre-wrap rounded border border-border p-2">{W.recs}</p></>}
         <div className="mt-8 grid gap-8 text-center" style={{ breakInside: "avoid", gridTemplateColumns: `repeat(${Math.min(splitT(I.teacher).length || 1, 3) + 1}, minmax(0,1fr))` }}>
-          {(splitT(I.teacher).length ? splitT(I.teacher) : [""]).map((t, i) => <div key={i}><b>معلم/ة المادة</b><p className="mt-2">{t}</p><p className="mt-4">التوقيع: ....................</p></div>)}
-          <div><b>مدير/ة المدرسة</b><p className="mt-2">{I.principal}</p><p className="mt-4">التوقيع: ....................</p></div>
+          {(splitT(I.teacher).length ? splitT(I.teacher) : [""]).map((t, i) => <div key={i}><b>معلم المادة</b><p className="mt-2">{t}</p><p className="mt-4">التوقيع: ....................</p></div>)}
+          <div><b>مدير المدرسة</b><p className="mt-2">{I.principal}</p><p className="mt-4">التوقيع: ....................</p></div>
         </div>
       </div>
     </div>
