@@ -135,7 +135,7 @@ export function ResultsWizard({ initial, onSave, importFile }: {
       out.push(`${g} الكل`);
       for (const s of [...new Set(opts.filter((o) => o.grade === g && o.section).map((o) => o.section))]) out.push(`${g} / ${s}`);
     }
-    return [...new Set([...out, I.grade].filter(Boolean))];
+    return [...new Set([...out, W.info.grade].filter(Boolean))];
   })();
 
   const setCount = (n: number) => {
