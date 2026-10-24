@@ -137,6 +137,7 @@ export function ResultsWizard({ initial, onSave, importFile }: {
 
   const C = useMemo(() => makeCalc(W), [W]);
   const all: Flat[] = useMemo(() => W.classes.slice(0, W.set.count).flatMap((c) => c.st.map((s) => ({ ...s, c: c.name }))), [W]);
+  const isAll = /الكل$/.test(String(W.info.grade ?? "").trim());
   const scope = view === "all" ? all : (W.classes[view]?.st ?? []).map((s) => ({ ...s, c: W.classes[view]!.name }));
 
   const selT = splitT(W.info.teacher);
@@ -197,7 +198,7 @@ export function ResultsWizard({ initial, onSave, importFile }: {
     if (Lv.abs.length) r.push(`• متابعة الغائبين (${Lv.abs.length}) وإتاحة اختبار بديل لهم وفق الأنظمة.`);
     if (X.sd > C.M * 0.2) r.push(`• تباين كبير في الدرجات (الانحراف المعياري ${fmt(X.sd)})، يُوصى بتنويع استراتيجيات التدريس ومراعاة الفروق الفردية.`);
     if (C.CMP) { const A = C.stats(all, "a"), d = X.mean - A.mean; r.push(d >= 0 ? `• تحسّن متوسط الأداء بمقدار (${fmt(d)}) درجة بين الاختبارين، يُوصى بالاستمرار في الإجراءات المتبعة.` : `• تراجع متوسط الأداء بمقدار (${fmt(-d)}) درجة، يُوصى بدراسة الأسباب ومعالجتها.`); if (Lv.down.length) r.push(`• متابعة الطلاب الذين تراجع أداؤهم وعددهم (${Lv.down.length}) بشكل فردي.`); }
-    if (W.set.count > 1) { const rows = classRows(); const b = rows[0], w = rows[rows.length - 1]; if (b && w && b !== w) r.push(`• الاستفادة من ممارسات ${b.name} (الأعلى أداءً) ونقلها إلى ${w.name} (الأدنى أداءً).`); }
+    if (W.set.count > 1 && !isAll) { const rows = classRows(); const b = rows[0], w = rows[rows.length - 1]; if (b && w && b !== w) r.push(`• الاستفادة من ممارسات ${b.name} (الأعلى أداءً) ونقلها إلى ${w.name} (الأدنى أداءً).`); }
     setW((x) => ({ ...x, recs: r.join("\n") })); toast.success("تم توليد التوصيات — يمكنك تعديلها");
   };
   const classRows = () => {
@@ -383,7 +384,7 @@ export function ResultsWizard({ initial, onSave, importFile }: {
           <div className="space-y-4">
             <section className={card}><h2 className="mb-3 text-lg font-extrabold text-primary">📈 لوحة النتائج</h2>
               {!all.length ? <p className="py-6 text-center text-sm text-muted-foreground">لا توجد درجات بعد. انتقل إلى خطوة «إدخال الدرجات».</p> : <><ScopeSel /><Dash list={scope} /></>}</section>
-            {all.length > 0 && W.set.count > 1 && <section className={card}><h2 className="mb-3 text-lg font-extrabold text-primary">🏫 مقارنة الفصول</h2><ClassTable /></section>}
+            {all.length > 0 && W.set.count > 1 && !isAll && <section className={card}><h2 className="mb-3 text-lg font-extrabold text-primary">🏫 مقارنة الفصول</h2><ClassTable /></section>}
             {all.length > 0 && <section className={card}><h2 className="mb-3 text-lg font-extrabold text-primary">🏆 أعلى 10 درجات</h2><Top list={scope} /></section>}
           </div>
         )}
@@ -428,7 +429,7 @@ export function ResultsWizard({ initial, onSave, importFile }: {
         </tbody></table>
         {all.length > 0 && <>
           <h3 className="mb-1 font-extrabold text-primary">أولًا: المؤشرات العامة</h3><Dash list={all} />
-          {W.set.count > 1 && <><h3 className="mb-1 mt-3 font-extrabold text-primary">ثانيًا: مقارنة الفصول</h3><ClassTable /></>}
+          {W.set.count > 1 && !isAll && <><h3 className="mb-1 mt-3 font-extrabold text-primary">ثانيًا: مقارنة الفصول</h3><ClassTable /></>}
           <h3 className="mb-1 mt-3 font-extrabold text-primary">أعلى 10 درجات</h3><Top list={all} />
           <h3 className="mb-1 mt-3 font-extrabold text-primary">تحديد المستويات</h3><Levels list={all} />
         </>}
