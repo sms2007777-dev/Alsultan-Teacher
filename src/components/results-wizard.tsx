@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, FileUp, Loader2, Plus, Printer, Save, Sparkles, 
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
+import { PlanDoc, ResultsPlans, type Plan } from "@/components/results-plans";
 
 /* ======== النموذج ======== */
 export type WStudent = { n: string; a: number | null; b: number | null };
@@ -12,7 +13,7 @@ export type WInfo = { region: string; office: string; school: string; subject: s
 export type WState = {
   info: WInfo;
   set: { mode: "single" | "compare"; max: number; pass: number; near: number; count: number; t1: string; t2: string };
-  classes: WClass[]; notes: string; recs: string;
+  classes: WClass[]; notes: string; recs: string; plans?: Plan[];
 };
 const SHARED: (keyof WInfo)[] = ["region", "office", "school", "term", "year", "principal"];
 export const blankWizard = (): WState => ({
@@ -21,7 +22,7 @@ export const blankWizard = (): WState => ({
   classes: [{ name: "الفصل 1", st: [] }], notes: "", recs: "",
 });
 
-const STEPS = ["بيانات التقرير", "الإعدادات", "إدخال الدرجات", "لوحة النتائج", "تحديد المستويات", "الملاحظات والحفظ"];
+const STEPS = ["بيانات التقرير", "الإعدادات", "إدخال الدرجات", "لوحة النتائج", "تحديد المستويات", "الملاحظات والحفظ", "الخطط العلاجية والإثرائية"];
 const BANDS = ["ممتاز", "جيد جدًا", "جيد", "مقبول", "دون حد النجاح"];
 const BCOL = ["#1b9e5a", "#2e86de", "#f0a500", "#8e6cd1", "#d64545"];
 const TEST_TYPES = ["اختبار تشخيصي", "اختبار قبلي", "اختبار بعدي", "اختبار فتري", "اختبار قصير", "اختبار نهاية الفصل", "اختبار نافس تجريبي", "اختبار محاكي"];
@@ -79,6 +80,8 @@ export function ResultsWizard({ initial, onSave, importFile }: {
   const [paste, setPaste] = useState("");
   const [impMode, setImpMode] = useState<"add" | "rep">("add");
   const [busy, setBusy] = useState("");
+  const [pp, setPp] = useState<Plan | null>(null);
+  const printPlan = (p: Plan) => { setPp(p); setTimeout(() => { printPage(); window.addEventListener("afterprint", () => setPp(null), { once: true }); setTimeout(() => setPp(null), 8000); }, 80); };
   const [teachers, setTeachers] = useState<string[]>([]);
   const [opts, setOpts] = useState<Opt[]>([]);
   const sharedReady = useRef(false);
@@ -285,7 +288,7 @@ export function ResultsWizard({ initial, onSave, importFile }: {
     <div className="space-y-4">
       <style>{`@media print{.rw-screen{display:none!important}.rw-print{display:block!important}}.rw-print{display:none}`}</style>
       {/* شريط الخطوات */}
-      <div className="rw-screen no-print grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="rw-screen no-print grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7">
         {STEPS.map((s, i) => (
           <button key={s} onClick={() => setStep(i)} className={`flex items-center gap-2 rounded-xl border p-2 text-sm font-bold transition ${step === i ? "border-primary bg-primary text-primary-foreground shadow" : "border-border bg-card text-primary hover:border-gold"}`}>
             <b className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${step === i ? "bg-gold text-primary" : "bg-muted"}`}>{i + 1}</b>{s}
@@ -408,17 +411,21 @@ export function ResultsWizard({ initial, onSave, importFile }: {
           </section>
         )}
 
+        {step === 6 && (!all.length ? <p className={`${card} text-center text-sm text-muted-foreground`}>أدخل الدرجات أولًا حتى تُبنى الخطط على نتائج التحليل.</p>
+          : <ResultsPlans plans={W.plans ?? []} onChange={(p) => setW((w) => ({ ...w, plans: p }))} students={all.map((s) => ({ n: s.n, c: s.c, score: isG(s[k]) ? (s[k] as number) : null }))} pass={C.P} near={+W.set.near || 10} max={C.M} subject={I.subject} onPrint={printPlan} />)}
+
         <div className="mt-4 flex items-center justify-between">
           {step > 0 ? <button onClick={() => setStep(step - 1)} className={`${btn} border border-border bg-card`}><ArrowRight className="h-4 w-4" /> السابق</button> : <span />}
           <div className="flex gap-2">
             <button onClick={save} disabled={busy === "save"} className={`${btn} border border-primary text-primary`}><Save className="h-4 w-4" /> حفظ</button>
-            {step < 5 && <button onClick={() => setStep(step + 1)} className={`${btn} bg-primary text-primary-foreground`}>التالي <ArrowLeft className="h-4 w-4" /></button>}
+            {step < 6 && <button onClick={() => setStep(step + 1)} className={`${btn} bg-primary text-primary-foreground`}>التالي <ArrowLeft className="h-4 w-4" /></button>}
           </div>
         </div>
       </div>
 
       {/* التقرير المطبوع */}
-      <div className="rw-print text-[12px]">
+      {pp ? <div className="rw-print text-[12px]"><PrintHeader title={`${pp.type === "rem" ? "خطة علاجية" : "خطة إثرائية"}`} sub={[I.subject, I.grade].filter(Boolean).join(" — ")} />
+        <PlanDoc p={pp} max={C.M} info={{ teacher: I.teacher, principal: I.principal, subject: I.subject, grade: I.grade }} students={all.map((s) => ({ n: s.n, c: s.c, score: isG(s[k]) ? (s[k] as number) : null }))} /></div> : <div className="rw-print text-[12px]">
         <PrintHeader title={`تقرير تحليل نتائج ${I.testType || "الاختبار"}`} sub={[I.subject, I.grade].filter(Boolean).join(" — ")} />
         <table className={`${tbl} mb-3`}><tbody>
           <tr><td className="bg-muted font-bold">الإدارة التعليمية</td><td>{I.region}</td><td className="bg-muted font-bold">مكتب التعليم</td><td>{I.office}</td></tr>
@@ -439,7 +446,7 @@ export function ResultsWizard({ initial, onSave, importFile }: {
           {(splitT(I.teacher).length ? splitT(I.teacher) : [""]).map((t, i) => <div key={i}><b>معلم المادة</b><p className="mt-2">{t}</p><p className="mt-4">التوقيع: ....................</p></div>)}
           <div><b>مدير المدرسة</b><p className="mt-2">{I.principal}</p><p className="mt-4">التوقيع: ....................</p></div>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

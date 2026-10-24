@@ -65,7 +65,6 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
   const nearL = graded.filter((s) => s.score! >= pass && s.score! < pass + nr).map((s) => s.n);
   const top = graded.filter((s) => (s.score! / max) * 100 >= 90).map((s) => s.n);
   const scoreOf = (n: string) => students.find((s) => s.n === n)?.score ?? null;
-  const clsOf = (n: string) => students.find((s) => s.n === n)?.c ?? "";
   const upd = (id: string, p: Partial<Plan>) => onChange(plans.map((x) => (x.id === id ? { ...x, ...p } : x)));
 
   const auto = () => {
@@ -194,7 +193,6 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
           </div>
         </div>
       )}
-      <p className="hidden">{clsOf("")}</p>
     </div>
   );
 }
