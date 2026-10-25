@@ -131,7 +131,8 @@ function ResultsPage() {
     const { data } = await supabase.from("result_analyses").select("*").order("created_at", { ascending: false }).limit(300);
     setList((data ?? []).map((d: any) => ({ ...d, max_score: Number(d.max_score), target_pct: Number(d.target_pct) })));
   };
-  useEffect(() => { void load(); }, []);
+  const [me, setMe] = useState<string | null>(null);
+  useEffect(() => { void load(); void supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null)); }, []);
 
   const st = useMemo(() => (cur ? stats(cur) : null), [cur]);
   const base = useMemo(() => (cur?.baseline_id ? list.find((x) => x.id === cur.baseline_id) ?? null : null), [cur, list]);
@@ -223,8 +224,9 @@ function ResultsPage() {
                 {list.map((a) => { const s = stats(a); return (
                   <div key={a.id} className={`${card} cursor-pointer transition hover:border-gold`} onClick={() => setCur(a)}>
                     <div className="flex items-start justify-between gap-2">
-                      <div><b className="text-primary">{a.title}</b><p className="text-xs text-muted-foreground">{a.subject} · {a.grade} {a.section} · {a.exam_type}</p></div>
-                      <button onClick={(e) => { e.stopPropagation(); void del(a.id!); }} className="text-muted-foreground hover:text-destructive" aria-label="حذف"><Trash2 className="h-4 w-4" /></button>
+                      <div><b className="text-primary">{a.title}</b><p className="text-xs text-muted-foreground">{a.subject} · {a.grade} {a.section} · {a.exam_type}</p>{(a as any).wizard?.info?.teacher ? <p className="mt-1 text-[11px] text-muted-foreground">المعلمون: {(a as any).wizard.info.teacher}</p> : null}</div>
+                      {me && (a as any).created_by === me ? <button onClick={(e) => { e.stopPropagation(); void del(a.id!); }} className="text-muted-foreground hover:text-destructive" aria-label="حذف"><Trash2 className="h-4 w-4" /></button>
+                        : <span className="shrink-0 rounded-full border border-gold/50 px-2 py-0.5 text-[10px] font-bold text-gold">مشترك معي</span>}
                     </div>
                     <div className="mt-3 flex gap-3 text-xs"><span>الطلاب {ar(s.n)}</span><span>المتوسط {ar(r1(s.avgPct))}٪</span><span>النجاح {ar(r1(s.passPct))}٪</span></div>
                   </div>
