@@ -2691,6 +2691,7 @@ export type Database = {
           students: Json
           subject: string
           target_pct: number
+          teacher_ids: string[]
           thresholds: Json
           title: string
           updated_at: string
@@ -2711,6 +2712,7 @@ export type Database = {
           students?: Json
           subject?: string
           target_pct?: number
+          teacher_ids?: string[]
           thresholds?: Json
           title?: string
           updated_at?: string
@@ -2731,6 +2733,7 @@ export type Database = {
           students?: Json
           subject?: string
           target_pct?: number
+          teacher_ids?: string[]
           thresholds?: Json
           title?: string
           updated_at?: string
@@ -3578,6 +3581,7 @@ export type Database = {
       my_plan_categories: { Args: never; Returns: string[] }
       my_staff_id: { Args: never; Returns: string }
       my_teacher_id: { Args: never; Returns: string }
+      my_teacher_ids: { Args: never; Returns: string[] }
       my_visit_plan_ids: { Args: never; Returns: string[] }
       permission_day_schedule: { Args: { _day: number }; Returns: Json }
       permission_directory: { Args: never; Returns: Json }
