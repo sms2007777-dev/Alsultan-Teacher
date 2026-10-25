@@ -316,7 +316,7 @@ function AnalysisPrintDoc({ a }: { a: Analysis }) {
         </table>
         <h3 className="mb-1 mt-3 font-extrabold text-primary">ثالثًا: قائمة الدرجات</h3>
         <table className={`${tbl} mb-3`}><thead><tr><th>م</th><th>اسم الطالب</th><th>الفصل</th><th>الدرجة</th><th>النسبة</th><th>المستوى</th></tr></thead>
-          <tbody>{st.map((x, i) => <tr key={i}><td className="text-center">{i + 1}</td><td>{x.n}</td><td className="text-center">{x.c}</td><td className="text-center">{isG(x.score) ? ar(x.score) : "غ"}</td><td className="text-center">{isG(x.score) ? `${ar(r1(pct(x.score, mx)))}٪` : "—"}</td><td className="text-center">{isG(x.score) ? LEVELS.find((l) => l.key === levelOf(pct(x.score, mx), a.thresholds))?.label : "—"}</td></tr>)}</tbody>
+          <tbody>{st.map((x, i) => { const sc = x.score; const lp = isG(sc) ? LEVELS.find((l) => l.key === levelOf(pct(sc, mx), a.thresholds))?.label : null; return <tr key={i}><td className="text-center">{i + 1}</td><td>{x.n}</td><td className="text-center">{x.c}</td><td className="text-center">{isG(sc) ? ar(sc) : "غ"}</td><td className="text-center">{isG(sc) ? `${ar(r1(pct(sc, mx)))}٪` : "—"}</td><td className="text-center">{lp ?? "—"}</td></tr>; })}</tbody>
         </table>
         {top.length > 0 && <><h3 className="mb-1 mt-3 font-extrabold text-primary">أعلى 10 درجات</h3>
           <p className="mb-3">{top.map((x) => `${x.n} (${ar(x.score as number)})`).join("، ")}</p></>}
