@@ -3,11 +3,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
-import { ArrowRight, BrainCircuit, Check, FileUp, Loader2, Plus, Printer, Save, Settings2, Trash2, X } from "lucide-react";
+import { ArrowRight, BrainCircuit, Check, ClipboardList, FileUp, Loader2, Plus, Printer, Save, Settings2, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { ar, normName, pdfToImages } from "@/lib/schedule-utils";
+import { PlanDoc, type Plan } from "@/components/results-plans";
 import { StrugglersReport } from "@/components/strugglers-report";
 import { ResultsWizard, blankWizard, type WState } from "@/components/results-wizard";
 import { analyzeResults, extractResults, type EnrichRow, type PlanRow, type ResultsAI } from "@/lib/results-ai.functions";
@@ -49,6 +50,16 @@ const pct = (s: number, max: number) => (max > 0 ? (s / max) * 100 : 0);
 function levelOf(p: number, t: Th): LevelKey { return p < t.struggling ? "struggling" : p < t.low ? "low" : p < t.mid ? "mid" : "high"; }
 function criteria(t: Th) {
   return { struggling: `أقل من ${ar(t.struggling)}٪`, low: `من ${ar(t.struggling)}٪ إلى أقل من ${ar(t.low)}٪`, mid: `من ${ar(t.low)}٪ إلى أقل من ${ar(t.mid)}٪`, high: `${ar(t.mid)}٪ فأعلى` } as Record<LevelKey, string>;
+}
+const isG = (v: unknown): v is number => typeof v === "number" && !isNaN(v);
+const splitT = (s: string) => String(s ?? "").split("،").map((x) => x.trim()).filter(Boolean);
+type WizStudent = { n: string; c: string; score: number | null };
+function wizOf(a: Analysis) { return ((a as any).wizard ?? {}) as any; }
+function wizInfo(a: Analysis) { return { ...blankWizard().info, ...(wizOf(a).info ?? {}) }; }
+function studentsOf(a: Analysis): WizStudent[] {
+  const w = wizOf(a);
+  const k = w?.set?.mode === "compare" ? "b" : "a";
+  return ((w?.classes ?? []) as any[]).flatMap((c) => ((c.st ?? []) as any[]).map((s) => ({ n: s.n, c: c.name, score: isG(s[k]) ? (s[k] as number) : null })));
 }
 function stats(a: Analysis) {
   const v = a.students.filter((s) => s.name.trim() && typeof s.score === "number") as { name: string; score: number }[];
@@ -124,6 +135,12 @@ function ResultsPage() {
   const [busy, setBusy] = useState("");
   const [showTh, setShowTh] = useState(false);
   const [strug, setStrug] = useState(false);
+  const [showPlans, setShowPlans] = useState(false);
+  const [pp, setPp] = useState<{ kind: "analysis"; a: Analysis } | { kind: "plan"; a: Analysis; p: Plan } | null>(null);
+  const doPrint = (t: NonNullable<typeof pp>) => {
+    setPp(t);
+    setTimeout(() => { printPage(); window.addEventListener("afterprint", () => setPp(null), { once: true }); setTimeout(() => setPp(null), 8000); }, 80);
+  };
   const extract = useServerFn(extractResults);
   const analyze = useServerFn(analyzeResults);
 
