@@ -3,11 +3,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
-import { ArrowRight, BrainCircuit, Check, FileUp, Loader2, Plus, Printer, Save, Settings2, Trash2, X } from "lucide-react";
+import { ArrowRight, BrainCircuit, Check, ClipboardList, FileUp, Loader2, Plus, Printer, Save, Settings2, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { ar, normName, pdfToImages } from "@/lib/schedule-utils";
+import { PlanDoc, type Plan } from "@/components/results-plans";
 import { StrugglersReport } from "@/components/strugglers-report";
 import { ResultsWizard, blankWizard, type WState } from "@/components/results-wizard";
 import { analyzeResults, extractResults, type EnrichRow, type PlanRow, type ResultsAI } from "@/lib/results-ai.functions";
@@ -49,6 +50,16 @@ const pct = (s: number, max: number) => (max > 0 ? (s / max) * 100 : 0);
 function levelOf(p: number, t: Th): LevelKey { return p < t.struggling ? "struggling" : p < t.low ? "low" : p < t.mid ? "mid" : "high"; }
 function criteria(t: Th) {
   return { struggling: `أقل من ${ar(t.struggling)}٪`, low: `من ${ar(t.struggling)}٪ إلى أقل من ${ar(t.low)}٪`, mid: `من ${ar(t.low)}٪ إلى أقل من ${ar(t.mid)}٪`, high: `${ar(t.mid)}٪ فأعلى` } as Record<LevelKey, string>;
+}
+const isG = (v: unknown): v is number => typeof v === "number" && !isNaN(v);
+const splitT = (s: string) => String(s ?? "").split("،").map((x) => x.trim()).filter(Boolean);
+type WizStudent = { n: string; c: string; score: number | null };
+function wizOf(a: Analysis) { return ((a as any).wizard ?? {}) as any; }
+function wizInfo(a: Analysis) { return { ...blankWizard().info, ...(wizOf(a).info ?? {}) }; }
+function studentsOf(a: Analysis): WizStudent[] {
+  const w = wizOf(a);
+  const k = w?.set?.mode === "compare" ? "b" : "a";
+  return ((w?.classes ?? []) as any[]).flatMap((c) => ((c.st ?? []) as any[]).map((s) => ({ n: s.n, c: c.name, score: isG(s[k]) ? (s[k] as number) : null })));
 }
 function stats(a: Analysis) {
   const v = a.students.filter((s) => s.name.trim() && typeof s.score === "number") as { name: string; score: number }[];
@@ -124,6 +135,12 @@ function ResultsPage() {
   const [busy, setBusy] = useState("");
   const [showTh, setShowTh] = useState(false);
   const [strug, setStrug] = useState(false);
+  const [showPlans, setShowPlans] = useState(false);
+  const [pp, setPp] = useState<{ kind: "analysis"; a: Analysis } | { kind: "plan"; a: Analysis; p: Plan } | null>(null);
+  const doPrint = (t: NonNullable<typeof pp>) => {
+    setPp(t);
+    setTimeout(() => { printPage(); window.addEventListener("afterprint", () => setPp(null), { once: true }); setTimeout(() => setPp(null), 8000); }, 80);
+  };
   const extract = useServerFn(extractResults);
   const analyze = useServerFn(analyzeResults);
 
@@ -137,6 +154,8 @@ function ResultsPage() {
 
   const st = useMemo(() => (cur ? stats(cur) : null), [cur]);
   const base = useMemo(() => (cur?.baseline_id ? list.find((x) => x.id === cur.baseline_id) ?? null : null), [cur, list]);
+  const planGroups = useMemo(() => list.map((a) => ({ a, plans: (wizOf(a).plans ?? []) as Plan[] })).filter((g) => g.plans.length), [list]);
+  const planTotal = planGroups.reduce((n, g) => n + g.plans.length, 0);
   const cmp = useMemo(() => {
     if (!cur || !base || !st) return null;
     const bs = stats(base);
@@ -204,7 +223,7 @@ function ResultsPage() {
 
   return (
     <div className="min-h-screen bg-background" dir="rtl">
-      <style>{`@media print{@page{size:A4 portrait;margin:10mm}body{-webkit-print-color-adjust:exact;print-color-adjust:exact;background:#fff!important}.no-print{display:none!important}.print-only{display:block!important}.ra-print{padding:0!important;max-width:none!important}.ra-print section{break-inside:avoid;box-shadow:none!important}table{font-size:10.5px}tr{break-inside:avoid}textarea,input{border:none!important;resize:none}}.print-only{display:none}`}</style>
+      <style>{`@media print{@page{size:A4 portrait;margin:10mm}body{-webkit-print-color-adjust:exact;print-color-adjust:exact;background:#fff!important}.no-print{display:none!important}.print-only{display:block!important}.ra-print{padding:0!important;max-width:none!important}.ra-print section{break-inside:avoid;box-shadow:none!important}table{font-size:10.5px}tr{break-inside:avoid}textarea,input{border:none!important;resize:none}}.print-only{display:none}@media print{.ra-screen{display:none!important}.ra-quick{display:block!important}}.ra-quick{display:none}`}</style>
       <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-8">
           {cur ? <button className={navBtn} onClick={() => setCur(null)} aria-label="رجوع"><ArrowRight className="h-5 w-5" /></button>
@@ -214,28 +233,7 @@ function ResultsPage() {
       </header>
 
       <main className="ra-print mx-auto max-w-6xl space-y-5 px-4 pb-16 pt-6 sm:px-8">
-        {strug && !cur ? <StrugglersReport list={list as any} onBack={() => setStrug(false)} /> : !cur ? (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div><h1 className="text-2xl font-extrabold text-primary">تحليل النتائج</h1><p className="text-sm text-muted-foreground">حوّل نتائج الطلاب إلى تشخيص وخطط علاجية وإثرائية قابلة للمتابعة.</p></div>
-              <div className="flex gap-2"><button onClick={() => setStrug(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">الطلاب المتعثرون حسب الصف</button><button onClick={() => setCur(blank())} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 font-bold text-primary-foreground"><Plus className="h-4 w-4" /> تحليل جديد</button></div>
-            </div>
-            {!list.length ? <p className={`${card} text-center text-sm text-muted-foreground`}>لا توجد تحليلات محفوظة بعد.</p> : (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {list.map((a) => { const s = stats(a); return (
-                  <div key={a.id} className={`${card} cursor-pointer transition hover:border-gold`} onClick={() => setCur(a)}>
-                    <div className="flex items-start justify-between gap-2">
-                      <div><b className="text-primary">{a.title}</b><p className="text-xs text-muted-foreground">{a.subject} · {a.grade} {a.section} · {a.exam_type}</p>{(a as any).wizard?.info?.teacher ? <p className="mt-1 text-[11px] text-muted-foreground">المعلمون: {(a as any).wizard.info.teacher}</p> : null}</div>
-                      {isAdmin || (me && (a as any).created_by === me) ? <button onClick={(e) => { e.stopPropagation(); void del(a.id!); }} className="text-muted-foreground hover:text-destructive" aria-label="حذف"><Trash2 className="h-4 w-4" /></button>
-                        : <span className="shrink-0 rounded-full border border-gold/50 px-2 py-0.5 text-[10px] font-bold text-gold">مشترك معي</span>}
-                    </div>
-                    <div className="mt-3 flex gap-3 text-xs"><span>الطلاب {ar(s.n)}</span><span>المتوسط {ar(r1(s.avgPct))}٪</span><span>النجاح {ar(r1(s.passPct))}٪</span></div>
-                  </div>
-                ); })}
-              </div>
-            )}
-          </>
-        ) : (
+        {cur ? (
           <ResultsWizard key={cur.id ?? "new"} initial={toWizard(cur)} importFile={async (f) => (await readFile(f, extract as any)).students} onSave={async (w) => {
             const flat = w.classes.slice(0, w.set.count).flatMap((c) => c.st.map((s) => ({ name: s.n, score: w.set.mode === "compare" ? s.b : s.a })));
             const row = { title: ("تحليل نتائج " + [w.info.subject, w.info.grade, w.info.testType].filter(Boolean).join(" - ")).trim(), subject: w.info.subject, grade: w.info.grade, section: w.classes.slice(0, w.set.count).map((c) => c.name).join("، "), exam_type: w.info.testType, max_score: w.set.max, thresholds: { struggling: w.set.max ? (w.set.pass / w.set.max) * 100 : 50, low: 70, mid: 90 }, students: flat, wizard: w };
@@ -244,8 +242,142 @@ function ResultsPage() {
             if (error) { toast.error("تعذّر الحفظ"); return false; }
             setCur((c) => (c ? { ...c, id: (data as any).id } : c)); void load(); return true;
           }} />
+        ) : strug ? (
+          <StrugglersReport list={list as any} onBack={() => setStrug(false)} />
+        ) : showPlans ? (
+          <div className="ra-screen"><PlansHub groups={planGroups} onBack={() => setShowPlans(false)} onPrint={(a, p) => doPrint({ kind: "plan", a, p })} onOpen={(a) => { setShowPlans(false); setCur(a); }} /></div>
+        ) : (
+          <div className="ra-screen">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div><h1 className="text-2xl font-extrabold text-primary">تحليل النتائج</h1><p className="text-sm text-muted-foreground">حوّل نتائج الطلاب إلى تشخيص وخطط علاجية وإثرائية قابلة للمتابعة.</p></div>
+              <div className="flex flex-wrap gap-2"><button onClick={() => setStrug(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">الطلاب المتعثرون حسب الصف</button><button onClick={() => setShowPlans(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold bg-gold/10 px-4 font-bold text-primary"><ClipboardList className="h-4 w-4" /> الخطط العلاجية والإثرائية{planTotal ? ` (${ar(planTotal)})` : ""}</button><button onClick={() => setCur(blank())} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 font-bold text-primary-foreground"><Plus className="h-4 w-4" /> تحليل جديد</button></div>
+            </div>
+            {!list.length ? <p className={`${card} text-center text-sm text-muted-foreground`}>لا توجد تحليلات محفوظة بعد.</p> : (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {list.map((a) => { const s = stats(a); return (
+                  <div key={a.id} className={`${card} cursor-pointer transition hover:border-gold`} onClick={() => setCur(a)}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div><b className="text-primary">{a.title}</b><p className="text-xs text-muted-foreground">{a.subject} · {a.grade} {a.section} · {a.exam_type}</p>{(a as any).wizard?.info?.teacher ? <p className="mt-1 text-[11px] text-muted-foreground">المعلمون: {(a as any).wizard.info.teacher}</p> : null}</div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button onClick={(e) => { e.stopPropagation(); doPrint({ kind: "analysis", a }); }} className="text-primary hover:text-gold" title="طباعة سريعة للتقرير" aria-label="طباعة سريعة"><Printer className="h-4 w-4" /></button>
+                        {isAdmin || (me && (a as any).created_by === me) ? <button onClick={(e) => { e.stopPropagation(); void del(a.id!); }} className="text-muted-foreground hover:text-destructive" aria-label="حذف"><Trash2 className="h-4 w-4" /></button>
+                          : <span className="shrink-0 rounded-full border border-gold/50 px-2 py-0.5 text-[10px] font-bold text-gold">مشترك معي</span>}
+                      </div>
+                    </div>
+                    <div className="mt-3 flex gap-3 text-xs"><span>الطلاب {ar(s.n)}</span><span>المتوسط {ar(r1(s.avgPct))}٪</span><span>النجاح {ar(r1(s.passPct))}٪</span></div>
+                  </div>
+                ); })}
+              </div>
+            )}
+          </div>
         )}
       </main>
+      <div className="ra-quick">{pp?.kind === "analysis" ? <AnalysisPrintDoc a={pp.a} /> : pp?.kind === "plan" ? <PlanQuickPrint a={pp.a} p={pp.p} /> : null}</div>
+    </div>
+  );
+}
+
+/** طباعة سريعة: تقرير التحليل من الشاشة الرئيسية */
+function AnalysisPrintDoc({ a }: { a: Analysis }) {
+  const I = wizInfo(a);
+  const w = wizOf(a);
+  const s = stats(a);
+  const c = criteria(a.thresholds);
+  const st = studentsOf(a);
+  const lv: Record<LevelKey, WizStudent[]> = { struggling: [], low: [], mid: [], high: [] };
+  st.forEach((x) => { if (isG(x.score)) lv[levelOf(pct(x.score, a.max_score), a.thresholds)].push(x); });
+  const top = st.filter((x) => isG(x.score)).sort((x, y) => (y.score as number) - (x.score as number)).slice(0, 10);
+  const teachers = splitT(I.teacher);
+  const tbl = "w-full border-collapse text-[11px] [&_td]:border [&_td]:border-border [&_td]:p-1.5 [&_th]:border [&_th]:border-border [&_th]:bg-primary [&_th]:p-1.5 [&_th]:text-primary-foreground";
+  const mx = +(w?.set?.max ?? 0) || a.max_score || 100;
+  const pass = +(w?.set?.pass ?? 0) || Math.round(((a.thresholds?.struggling ?? 50) / 100) * mx);
+  return (
+    <div className="text-[12px]">
+      <PrintHeader title={`تقرير تحليل نتائج ${I.testType || a.exam_type || "الاختبار"}`} sub={[I.subject || a.subject, I.grade || a.grade].filter(Boolean).join(" — ")} />
+      <table className={`${tbl} mb-3`}><tbody>
+        <tr><td className="bg-muted font-bold">الإدارة التعليمية</td><td>{I.region}</td><td className="bg-muted font-bold">مكتب التعليم</td><td>{I.office}</td></tr>
+        <tr><td className="bg-muted font-bold">المدرسة</td><td>{I.school}</td><td className="bg-muted font-bold">معلم المادة</td><td>{I.teacher}</td></tr>
+        <tr><td className="bg-muted font-bold">المادة</td><td>{I.subject || a.subject}</td><td className="bg-muted font-bold">الصف</td><td>{I.grade || a.grade}</td></tr>
+        <tr><td className="bg-muted font-bold">نوع الاختبار</td><td>{I.testType || a.exam_type}</td><td className="bg-muted font-bold">الفصل / العام</td><td>{[I.term, I.year].filter(Boolean).join(" — ")}</td></tr>
+        <tr><td className="bg-muted font-bold">الدرجة العظمى</td><td>{ar(mx)}</td><td className="bg-muted font-bold">حد النجاح</td><td>{ar(pass)}</td></tr>
+        <tr><td className="bg-muted font-bold">الفصول</td><td colSpan={3}>{a.section}</td></tr>
+      </tbody></table>
+      {st.length > 0 && <>
+        <h3 className="mb-1 font-extrabold text-primary">أولًا: المؤشرات العامة</h3>
+        <table className={`${tbl} mb-3`}><tbody>
+          <tr><td className="bg-muted font-bold">عدد الطلاب</td><td>{ar(s.n)}</td><td className="bg-muted font-bold">المتوسط</td><td>{ar(r1(s.avg))} ({ar(r1(s.avgPct))}٪)</td></tr>
+          <tr><td className="bg-muted font-bold">أعلى درجة</td><td>{ar(s.max)}</td><td className="bg-muted font-bold">أدنى درجة</td><td>{ar(s.min)}</td></tr>
+          <tr><td className="bg-muted font-bold">نسبة النجاح</td><td>{ar(r1(s.passPct))}٪</td><td className="bg-muted font-bold">نسبة الإتقان</td><td>{ar(r1(s.masteryPct))}٪</td></tr>
+          <tr><td className="bg-muted font-bold">الفجوة عن المستهدف</td><td colSpan={3}>{ar(r1(s.gap))} نقطة مئوية (المستهدف {ar(a.target_pct)}٪)</td></tr>
+        </tbody></table>
+        <h3 className="mb-1 mt-3 font-extrabold text-primary">ثانيًا: المستويات</h3>
+        <table className={`${tbl} mb-3`}><thead><tr><th>المستوى</th><th>المعيار</th><th>العدد</th><th>أسماء الطلاب</th></tr></thead>
+          <tbody>{LEVELS.map((l) => <tr key={l.key}><td className="font-bold">{l.label}</td><td className="text-center">{c[l.key]}</td><td className="text-center">{ar(lv[l.key].length)}</td><td>{lv[l.key].map((x) => x.n).join("، ") || "—"}</td></tr>)}</tbody>
+        </table>
+        <h3 className="mb-1 mt-3 font-extrabold text-primary">ثالثًا: قائمة الدرجات</h3>
+        <table className={`${tbl} mb-3`}><thead><tr><th>م</th><th>اسم الطالب</th><th>الفصل</th><th>الدرجة</th><th>النسبة</th><th>المستوى</th></tr></thead>
+          <tbody>{st.map((x, i) => { const sc = x.score; const lp = isG(sc) ? LEVELS.find((l) => l.key === levelOf(pct(sc, mx), a.thresholds))?.label : null; return <tr key={i}><td className="text-center">{i + 1}</td><td>{x.n}</td><td className="text-center">{x.c}</td><td className="text-center">{isG(sc) ? ar(sc) : "غ"}</td><td className="text-center">{isG(sc) ? `${ar(r1(pct(sc, mx)))}٪` : "—"}</td><td className="text-center">{lp ?? "—"}</td></tr>; })}</tbody>
+        </table>
+        {top.length > 0 && <><h3 className="mb-1 mt-3 font-extrabold text-primary">أعلى 10 درجات</h3>
+          <p className="mb-3">{top.map((x) => `${x.n} (${ar(x.score as number)})`).join("، ")}</p></>}
+      </>}
+      {(w?.notes || w?.recs) && <div className="mt-3 space-y-2">
+        {w?.notes ? <><h3 className="font-extrabold text-primary">الملاحظات</h3><p className="whitespace-pre-wrap rounded border border-border p-2">{w.notes}</p></> : null}
+        {w?.recs ? <><h3 className="font-extrabold text-primary">التوصيات</h3><p className="whitespace-pre-wrap rounded border border-border p-2">{w.recs}</p></> : null}
+      </div>}
+      <div className="mt-8 grid gap-8 text-center" style={{ breakInside: "avoid", gridTemplateColumns: `repeat(${Math.min(teachers.length || 1, 3) + 1}, minmax(0,1fr))` }}>
+        {(teachers.length ? teachers : [""]).map((t, i) => <div key={i}><b>معلم المادة</b><p className="mt-2">{t}</p><p className="mt-4">التوقيع: ....................</p></div>)}
+        <div><b>مدير المدرسة</b><p className="mt-2">{I.principal}</p><p className="mt-4">التوقيع: ....................</p></div>
+      </div>
+    </div>
+  );
+}
+
+/** طباعة سريعة: خطة علاجية / إثرائية / دعم مولدة من تحليل محفوظ */
+function PlanQuickPrint({ a, p }: { a: Analysis; p: Plan }) {
+  const w = wizOf(a);
+  const I = wizInfo(a);
+  const mx = +(w?.set?.max ?? 0) || a.max_score || 100;
+  return (
+    <div className="text-[12px]">
+      <PrintHeader title={p.type === "rem" ? "خطة علاجية" : "خطة إثرائية"} sub={[I.subject || a.subject, I.grade || a.grade].filter(Boolean).join(" — ")} />
+      <PlanDoc p={p} max={mx} info={{ teacher: I.teacher, principal: I.principal, subject: I.subject || a.subject, grade: I.grade || a.grade }} students={studentsOf(a)} />
+    </div>
+  );
+}
+
+/** شاشة الخطط العلاجية والإثرائية والدعم المولدة من كل التحليلات المحفوظة */
+function PlansHub({ groups, onBack, onPrint, onOpen }: { groups: { a: Analysis; plans: Plan[] }[]; onBack: () => void; onPrint: (a: Analysis, p: Plan) => void; onOpen: (a: Analysis) => void }) {
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h1 className="text-2xl font-extrabold text-primary">الخطط العلاجية والإثرائية والدعم</h1><p className="text-sm text-muted-foreground">جميع الخطط المولدة من تحليلات النتائج المحفوظة — اطبع أي خطة مباشرة.</p></div>
+        <button onClick={onBack} className="inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 font-bold text-primary"><ArrowRight className="h-4 w-4" /> رجوع</button>
+      </div>
+      {!groups.length ? <p className="rounded-2xl border border-border bg-card p-5 text-center text-sm text-muted-foreground">لم تُولَّد خطط بعد — افتح أي تحليل ثم انتقل إلى خطوة «الخطط العلاجية والإثرائية» وولّد الخطط.</p> : (
+        <div className="space-y-5">
+          {groups.map((g) => (
+            <section key={g.a.id} className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div><b className="text-primary">{g.a.title}</b><p className="text-xs text-muted-foreground">{g.a.subject} · {g.a.grade} {g.a.section}</p></div>
+                <button onClick={() => onOpen(g.a)} className="text-xs font-bold text-primary hover:underline">فتح التحليل</button>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {g.plans.map((p) => (
+                  <div key={p.id} className="flex flex-col justify-between rounded-xl border border-border bg-muted/30 p-3">
+                    <div>
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${p.type === "rem" ? "bg-destructive/10 text-destructive" : "bg-emerald-500/10 text-emerald-700"}`}>{p.type === "rem" ? "علاجية / دعم" : "إثرائية"}{p.students.length === 1 ? " — فردية" : " — جماعية"}</span>
+                      <b className="mt-2 block text-sm">{p.title}</b>
+                      <p className="mt-1 text-xs text-muted-foreground">الطلاب {ar(p.students.length)} · الجلسات {ar(p.sessions?.length ?? 0)}/{ar(p.sessionsPlanned)} · {p.start} — {p.end}</p>
+                    </div>
+                    <button onClick={() => onPrint(g.a, p)} className="mt-3 inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground"><Printer className="h-4 w-4" /> طباعة سريعة</button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
