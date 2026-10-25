@@ -154,6 +154,8 @@ function ResultsPage() {
 
   const st = useMemo(() => (cur ? stats(cur) : null), [cur]);
   const base = useMemo(() => (cur?.baseline_id ? list.find((x) => x.id === cur.baseline_id) ?? null : null), [cur, list]);
+  const planGroups = useMemo(() => list.map((a) => ({ a, plans: (wizOf(a).plans ?? []) as Plan[] })).filter((g) => g.plans.length), [list]);
+  const planTotal = planGroups.reduce((n, g) => n + g.plans.length, 0);
   const cmp = useMemo(() => {
     if (!cur || !base || !st) return null;
     const bs = stats(base);
@@ -221,7 +223,7 @@ function ResultsPage() {
 
   return (
     <div className="min-h-screen bg-background" dir="rtl">
-      <style>{`@media print{@page{size:A4 portrait;margin:10mm}body{-webkit-print-color-adjust:exact;print-color-adjust:exact;background:#fff!important}.no-print{display:none!important}.print-only{display:block!important}.ra-print{padding:0!important;max-width:none!important}.ra-print section{break-inside:avoid;box-shadow:none!important}table{font-size:10.5px}tr{break-inside:avoid}textarea,input{border:none!important;resize:none}}.print-only{display:none}`}</style>
+      <style>{`@media print{@page{size:A4 portrait;margin:10mm}body{-webkit-print-color-adjust:exact;print-color-adjust:exact;background:#fff!important}.no-print{display:none!important}.print-only{display:block!important}.ra-print{padding:0!important;max-width:none!important}.ra-print section{break-inside:avoid;box-shadow:none!important}table{font-size:10.5px}tr{break-inside:avoid}textarea,input{border:none!important;resize:none}}.print-only{display:none}@media print{.ra-screen{display:none!important}.ra-quick{display:block!important}}.ra-quick{display:none}`}</style>
       <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-8">
           {cur ? <button className={navBtn} onClick={() => setCur(null)} aria-label="رجوع"><ArrowRight className="h-5 w-5" /></button>
@@ -231,28 +233,7 @@ function ResultsPage() {
       </header>
 
       <main className="ra-print mx-auto max-w-6xl space-y-5 px-4 pb-16 pt-6 sm:px-8">
-        {strug && !cur ? <StrugglersReport list={list as any} onBack={() => setStrug(false)} /> : !cur ? (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div><h1 className="text-2xl font-extrabold text-primary">تحليل النتائج</h1><p className="text-sm text-muted-foreground">حوّل نتائج الطلاب إلى تشخيص وخطط علاجية وإثرائية قابلة للمتابعة.</p></div>
-              <div className="flex gap-2"><button onClick={() => setStrug(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">الطلاب المتعثرون حسب الصف</button><button onClick={() => setCur(blank())} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 font-bold text-primary-foreground"><Plus className="h-4 w-4" /> تحليل جديد</button></div>
-            </div>
-            {!list.length ? <p className={`${card} text-center text-sm text-muted-foreground`}>لا توجد تحليلات محفوظة بعد.</p> : (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {list.map((a) => { const s = stats(a); return (
-                  <div key={a.id} className={`${card} cursor-pointer transition hover:border-gold`} onClick={() => setCur(a)}>
-                    <div className="flex items-start justify-between gap-2">
-                      <div><b className="text-primary">{a.title}</b><p className="text-xs text-muted-foreground">{a.subject} · {a.grade} {a.section} · {a.exam_type}</p>{(a as any).wizard?.info?.teacher ? <p className="mt-1 text-[11px] text-muted-foreground">المعلمون: {(a as any).wizard.info.teacher}</p> : null}</div>
-                      {isAdmin || (me && (a as any).created_by === me) ? <button onClick={(e) => { e.stopPropagation(); void del(a.id!); }} className="text-muted-foreground hover:text-destructive" aria-label="حذف"><Trash2 className="h-4 w-4" /></button>
-                        : <span className="shrink-0 rounded-full border border-gold/50 px-2 py-0.5 text-[10px] font-bold text-gold">مشترك معي</span>}
-                    </div>
-                    <div className="mt-3 flex gap-3 text-xs"><span>الطلاب {ar(s.n)}</span><span>المتوسط {ar(r1(s.avgPct))}٪</span><span>النجاح {ar(r1(s.passPct))}٪</span></div>
-                  </div>
-                ); })}
-              </div>
-            )}
-          </>
-        ) : (
+        {cur ? (
           <ResultsWizard key={cur.id ?? "new"} initial={toWizard(cur)} importFile={async (f) => (await readFile(f, extract as any)).students} onSave={async (w) => {
             const flat = w.classes.slice(0, w.set.count).flatMap((c) => c.st.map((s) => ({ name: s.n, score: w.set.mode === "compare" ? s.b : s.a })));
             const row = { title: ("تحليل نتائج " + [w.info.subject, w.info.grade, w.info.testType].filter(Boolean).join(" - ")).trim(), subject: w.info.subject, grade: w.info.grade, section: w.classes.slice(0, w.set.count).map((c) => c.name).join("، "), exam_type: w.info.testType, max_score: w.set.max, thresholds: { struggling: w.set.max ? (w.set.pass / w.set.max) * 100 : 50, low: 70, mid: 90 }, students: flat, wizard: w };
@@ -261,8 +242,37 @@ function ResultsPage() {
             if (error) { toast.error("تعذّر الحفظ"); return false; }
             setCur((c) => (c ? { ...c, id: (data as any).id } : c)); void load(); return true;
           }} />
+        ) : strug ? (
+          <StrugglersReport list={list as any} onBack={() => setStrug(false)} />
+        ) : showPlans ? (
+          <div className="ra-screen"><PlansHub groups={planGroups} onBack={() => setShowPlans(false)} onPrint={(a, p) => doPrint({ kind: "plan", a, p })} onOpen={(a) => { setShowPlans(false); setCur(a); }} /></div>
+        ) : (
+          <div className="ra-screen">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div><h1 className="text-2xl font-extrabold text-primary">تحليل النتائج</h1><p className="text-sm text-muted-foreground">حوّل نتائج الطلاب إلى تشخيص وخطط علاجية وإثرائية قابلة للمتابعة.</p></div>
+              <div className="flex flex-wrap gap-2"><button onClick={() => setStrug(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">الطلاب المتعثرون حسب الصف</button><button onClick={() => setShowPlans(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold bg-gold/10 px-4 font-bold text-primary"><ClipboardList className="h-4 w-4" /> الخطط العلاجية والإثرائية{planTotal ? ` (${ar(planTotal)})` : ""}</button><button onClick={() => setCur(blank())} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 font-bold text-primary-foreground"><Plus className="h-4 w-4" /> تحليل جديد</button></div>
+            </div>
+            {!list.length ? <p className={`${card} text-center text-sm text-muted-foreground`}>لا توجد تحليلات محفوظة بعد.</p> : (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {list.map((a) => { const s = stats(a); return (
+                  <div key={a.id} className={`${card} cursor-pointer transition hover:border-gold`} onClick={() => setCur(a)}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div><b className="text-primary">{a.title}</b><p className="text-xs text-muted-foreground">{a.subject} · {a.grade} {a.section} · {a.exam_type}</p>{(a as any).wizard?.info?.teacher ? <p className="mt-1 text-[11px] text-muted-foreground">المعلمون: {(a as any).wizard.info.teacher}</p> : null}</div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button onClick={(e) => { e.stopPropagation(); doPrint({ kind: "analysis", a }); }} className="text-primary hover:text-gold" title="طباعة سريعة للتقرير" aria-label="طباعة سريعة"><Printer className="h-4 w-4" /></button>
+                        {isAdmin || (me && (a as any).created_by === me) ? <button onClick={(e) => { e.stopPropagation(); void del(a.id!); }} className="text-muted-foreground hover:text-destructive" aria-label="حذف"><Trash2 className="h-4 w-4" /></button>
+                          : <span className="shrink-0 rounded-full border border-gold/50 px-2 py-0.5 text-[10px] font-bold text-gold">مشترك معي</span>}
+                      </div>
+                    </div>
+                    <div className="mt-3 flex gap-3 text-xs"><span>الطلاب {ar(s.n)}</span><span>المتوسط {ar(r1(s.avgPct))}٪</span><span>النجاح {ar(r1(s.passPct))}٪</span></div>
+                  </div>
+                ); })}
+              </div>
+            )}
+          </div>
         )}
       </main>
+      <div className="ra-quick">{pp?.kind === "analysis" ? <AnalysisPrintDoc a={pp.a} /> : pp?.kind === "plan" ? <PlanQuickPrint a={pp.a} p={pp.p} /> : null}</div>
     </div>
   );
 }
