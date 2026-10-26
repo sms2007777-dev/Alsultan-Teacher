@@ -75,23 +75,39 @@ function CircularView() {
     toast.success("تم تسجيل توقيعك"); await load();
   }
 
+  async function getPdf(): Promise<Blob> {
+    if (!c) throw new Error("التعميم غير موجود");
+    const { data, error } = await supabase.storage.from("circulars").download(c.file_path);
+    if (error || !data) throw new Error("تعذر تحميل الملف");
+    const head = new Uint8Array(await data.slice(0, 5).arrayBuffer());
+    if (String.fromCharCode(...head) !== "%PDF-") throw new Error("الملف تالف أو ليس PDF");
+    return new Blob([data], { type: "application/pdf" });
+  }
+
   async function openFile() {
     if (!c) return;
     setBusy(true);
     try {
-      const { data, error } = await supabase.storage.from("circulars").download(c.file_path);
-      if (error || !data) throw new Error("تعذر تحميل الملف");
-      const head = new Uint8Array(await data.slice(0, 5).arrayBuffer());
-      if (String.fromCharCode(...head) !== "%PDF-") throw new Error("الملف تالف أو ليس PDF");
-      setPdf(URL.createObjectURL(new Blob([data], { type: "application/pdf" })));
-      const list: { url: string; name: string; mime: string }[] = [];
+      const blob = await getPdf();
+      setPdfBlob(blob);
+      setPdf(URL.createObjectURL(blob));
+      const list: { url: string; blob: Blob; name: string; mime: string }[] = [];
       for (const a of (((c as any).attachments ?? []) as { path: string; name: string; mime: string }[])) {
         const r = await supabase.storage.from("circulars").download(a.path);
-        if (r.data) list.push({ url: URL.createObjectURL(new Blob([r.data], { type: a.mime || r.data.type })), name: a.name, mime: a.mime || r.data.type });
+        if (r.data) { const b = new Blob([r.data], { type: a.mime || r.data.type }); list.push({ url: URL.createObjectURL(b), blob: b, name: a.name, mime: a.mime || r.data.type }); }
       }
       setAtts(list);
       if (me) { await supabase.rpc("circular_log", { _id: id, _event: "opened" }); await load(); }
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+  }
+
+  async function downloadPdf() {
+    if (!c) return;
+    try {
+      const blob = pdfBlob ?? (await getPdf());
+      await deliverFile(blob, c.file_name || `تعميم-${c.id.slice(0, 8)}.pdf`);
+      if (me) { await supabase.rpc("circular_log", { _id: id, _event: "opened" }); await load(); }
+    } catch (e) { toast.error((e as Error).message); }
   }
 
   if (!loaded) return <div dir="rtl" className="grid min-h-screen place-items-center text-muted-foreground">جارٍ التحميل…</div>;
