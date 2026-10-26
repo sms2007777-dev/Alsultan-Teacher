@@ -44,4 +44,4 @@
 - Today uses dated absences, not assembly. Assembly derives absence from attendance without copying rows, preventing stale marks.
 - External evaluation uses eval_* tables: status changes only via eval_set_status() and audit/notifications via triggers, so the timeline cannot be forged from the UI; 'late' is derived from due_date, never stored.
 
-- يُعتبر قرار التكليف مصدر صلاحيات الشخص: تكليفه يمنحه خطط ومتابعة ومتطلبات وتعاميم الدور تلقائيًا (my_assignment_titles وtrigger على assignments) — لتجنب الإسناد اليدوي المكرر.
+- Active assignment decisions drive per-person access: my_assignment_titles() feeds plan categories and follow-up codes, and an assignments trigger links matching external-eval roles/requirements, so no duplicate manual linking is needed.
