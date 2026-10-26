@@ -929,6 +929,11 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
             <thead><tr>{["الغياب بعذر", "الغياب بدون عذر", "إجمالي أيام الغياب"].map((h) => <th key={h} className="border border-foreground p-2">{h}</th>)}</tr></thead>
             <tbody><tr>{[absEx.size, absences.length - absEx.size, absences.length].map((n, i) => <td key={i} className="border border-foreground p-2 font-bold">{ar(n)}</td>)}</tr></tbody>
           </table>
+          {absences.length - absEx.size === 0 && (
+            <p style={{ marginTop: 10, fontSize: "10.5pt", fontWeight: 700, textAlign: "center", border: "1px solid #000", padding: "6px 10px" }}>
+              بيان: لا يوجد غياب بدون عذر{absences.length ? " خلال هذه الفترة — جميع أيام الغياب بعذر" : " مسجل لهذا المعلم"}.
+            </p>
+          )}
           <div style={{ display: "flex", justifyContent: "space-between", marginTop: 24, fontSize: "10pt" }}>
             <div>توقيع المعلم: ....................</div>
             <div>مدير المدرسة: ....................</div>
