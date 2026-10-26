@@ -1,3 +1,4 @@
+import { useAssignmentTasks } from "@/lib/assignment-tasks";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
@@ -261,7 +262,7 @@ function TeachersPage() {
                   <tr key={t.id} className={`border-t border-border transition-colors ${selected.has(t.id) ? "bg-primary/5" : "hover:bg-muted/30"}`}>
                     <td className="p-3 text-center"><input type="checkbox" aria-label={`تحديد ${t.full_name}`} checked={selected.has(t.id)} onChange={() => toggle(t.id)} className="h-4 w-4 accent-[var(--primary)]" /></td>
                     <td className="p-3 font-bold text-gold">{ar(i + 1)}</td>
-                    <td className="p-3 font-medium">{t.full_name}{staffIds.has(t.national_id) && <span className="mr-2 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-foreground">هيئة إدارية أيضًا</span>}<div className="text-xs text-muted-foreground" dir="ltr">{t.email ?? ""}</div></td>
+                    <td className="p-3 font-medium">{t.full_name}{staffIds.has(t.national_id) && <span className="mr-2 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-foreground">هيئة إدارية أيضًا</span>}{tasksOf(t.full_name).map((k) => <span key={k} className="mr-2 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">مكلف: {k}</span>)}<div className="text-xs text-muted-foreground" dir="ltr">{t.email ?? ""}</div></td>
                     <td className="p-3 tabular-nums" dir="ltr">{t.national_id}</td>
                     <td className="p-3">{t.specialization || "—"}</td>
                     <td className="w-[320px] max-w-[320px] p-3">

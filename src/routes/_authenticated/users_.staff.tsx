@@ -1,3 +1,4 @@
+import { useAssignmentTasks } from "@/lib/assignment-tasks";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
@@ -145,7 +146,7 @@ function StaffPage() {
                 : shown.map((s, i) => (
                   <tr key={s.id} className={`border-t border-border hover:bg-muted/30 ${s.is_active ? "" : "opacity-60"}`}>
                     <td className="p-3 font-bold text-gold">{ar(i + 1)}</td>
-                    <td className="p-3 font-medium">{s.full_name}{teacherIds.has(s.national_id) && <span className="mr-2 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-foreground">معلم أيضًا</span>}<div className="text-xs text-muted-foreground" dir="ltr">{s.email ?? ""}</div></td>
+                    <td className="p-3 font-medium">{s.full_name}{teacherIds.has(s.national_id) && <span className="mr-2 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-foreground">معلم أيضًا</span>}{tasksOf(s.full_name).map((k) => <span key={k} className="mr-2 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">مكلف: {k}</span>)}<div className="text-xs text-muted-foreground" dir="ltr">{s.email ?? ""}</div></td>
                     <td className="p-3"><span className="rounded-md bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">{s.position}</span></td>
                     <td className="p-3"><div className="flex max-w-[260px] flex-wrap gap-1">{s.permissions.map((p) => <span key={p} className="rounded-md bg-muted px-2 py-0.5 text-[11px]">{p}</span>)}</div></td>
                     <td className="p-3" dir="ltr">{s.phone || "—"}</td>
