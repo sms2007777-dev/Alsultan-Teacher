@@ -48,6 +48,7 @@ import { Route as AuthenticatedDisciplinePeriodsRouteImport } from './routes/_au
 import { Route as AuthenticatedDisciplinePermissionsRouteImport } from './routes/_authenticated/discipline_.permissions'
 import { Route as AuthenticatedDisciplineSupervisionRouteImport } from './routes/_authenticated/discipline_.supervision'
 import { Route as AuthenticatedDisciplineTodayRouteImport } from './routes/_authenticated/discipline_.today'
+import { Route as AuthenticatedGrowthWorkshopsRouteImport } from './routes/_authenticated/growth_.workshops'
 import { Route as AuthenticatedMadrasatiAnalysisRouteImport } from './routes/_authenticated/madrasati_.analysis'
 import { Route as AuthenticatedTeacherWorkCurriculumRouteImport } from './routes/_authenticated/teacher-work_.curriculum'
 import { Route as AuthenticatedTeacherWorkResultsRouteImport } from './routes/_authenticated/teacher-work_.results'
@@ -267,6 +268,12 @@ const AuthenticatedDisciplineTodayRoute =
     path: '/discipline/today',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedGrowthWorkshopsRoute =
+  AuthenticatedGrowthWorkshopsRouteImport.update({
+    id: '/growth_/workshops',
+    path: '/growth/workshops',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedMadrasatiAnalysisRoute =
   AuthenticatedMadrasatiAnalysisRouteImport.update({
     id: '/madrasati_/analysis',
@@ -348,6 +355,7 @@ export interface FileRoutesByFullPath {
   '/discipline/permissions': typeof AuthenticatedDisciplinePermissionsRoute
   '/discipline/supervision': typeof AuthenticatedDisciplineSupervisionRoute
   '/discipline/today': typeof AuthenticatedDisciplineTodayRoute
+  '/growth/workshops': typeof AuthenticatedGrowthWorkshopsRoute
   '/madrasati/analysis': typeof AuthenticatedMadrasatiAnalysisRoute
   '/teacher-work/curriculum': typeof AuthenticatedTeacherWorkCurriculumRoute
   '/teacher-work/results': typeof AuthenticatedTeacherWorkResultsRoute
@@ -395,6 +403,7 @@ export interface FileRoutesByTo {
   '/discipline/permissions': typeof AuthenticatedDisciplinePermissionsRoute
   '/discipline/supervision': typeof AuthenticatedDisciplineSupervisionRoute
   '/discipline/today': typeof AuthenticatedDisciplineTodayRoute
+  '/growth/workshops': typeof AuthenticatedGrowthWorkshopsRoute
   '/madrasati/analysis': typeof AuthenticatedMadrasatiAnalysisRoute
   '/teacher-work/curriculum': typeof AuthenticatedTeacherWorkCurriculumRoute
   '/teacher-work/results': typeof AuthenticatedTeacherWorkResultsRoute
@@ -444,6 +453,7 @@ export interface FileRoutesById {
   '/_authenticated/discipline_/permissions': typeof AuthenticatedDisciplinePermissionsRoute
   '/_authenticated/discipline_/supervision': typeof AuthenticatedDisciplineSupervisionRoute
   '/_authenticated/discipline_/today': typeof AuthenticatedDisciplineTodayRoute
+  '/_authenticated/growth_/workshops': typeof AuthenticatedGrowthWorkshopsRoute
   '/_authenticated/madrasati_/analysis': typeof AuthenticatedMadrasatiAnalysisRoute
   '/_authenticated/teacher-work_/curriculum': typeof AuthenticatedTeacherWorkCurriculumRoute
   '/_authenticated/teacher-work_/results': typeof AuthenticatedTeacherWorkResultsRoute
@@ -493,6 +503,7 @@ export interface FileRouteTypes {
     | '/discipline/permissions'
     | '/discipline/supervision'
     | '/discipline/today'
+    | '/growth/workshops'
     | '/madrasati/analysis'
     | '/teacher-work/curriculum'
     | '/teacher-work/results'
@@ -540,6 +551,7 @@ export interface FileRouteTypes {
     | '/discipline/permissions'
     | '/discipline/supervision'
     | '/discipline/today'
+    | '/growth/workshops'
     | '/madrasati/analysis'
     | '/teacher-work/curriculum'
     | '/teacher-work/results'
@@ -588,6 +600,7 @@ export interface FileRouteTypes {
     | '/_authenticated/discipline_/permissions'
     | '/_authenticated/discipline_/supervision'
     | '/_authenticated/discipline_/today'
+    | '/_authenticated/growth_/workshops'
     | '/_authenticated/madrasati_/analysis'
     | '/_authenticated/teacher-work_/curriculum'
     | '/_authenticated/teacher-work_/results'
@@ -885,6 +898,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDisciplineTodayRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/growth_/workshops': {
+      id: '/_authenticated/growth_/workshops'
+      path: '/growth/workshops'
+      fullPath: '/growth/workshops'
+      preLoaderRoute: typeof AuthenticatedGrowthWorkshopsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/madrasati_/analysis': {
       id: '/_authenticated/madrasati_/analysis'
       path: '/madrasati/analysis'
@@ -967,6 +987,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDisciplinePermissionsRoute: typeof AuthenticatedDisciplinePermissionsRoute
   AuthenticatedDisciplineSupervisionRoute: typeof AuthenticatedDisciplineSupervisionRoute
   AuthenticatedDisciplineTodayRoute: typeof AuthenticatedDisciplineTodayRoute
+  AuthenticatedGrowthWorkshopsRoute: typeof AuthenticatedGrowthWorkshopsRoute
   AuthenticatedMadrasatiAnalysisRoute: typeof AuthenticatedMadrasatiAnalysisRoute
   AuthenticatedTeacherWorkCurriculumRoute: typeof AuthenticatedTeacherWorkCurriculumRoute
   AuthenticatedTeacherWorkResultsRoute: typeof AuthenticatedTeacherWorkResultsRoute
@@ -1010,6 +1031,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDisciplineSupervisionRoute:
     AuthenticatedDisciplineSupervisionRoute,
   AuthenticatedDisciplineTodayRoute: AuthenticatedDisciplineTodayRoute,
+  AuthenticatedGrowthWorkshopsRoute: AuthenticatedGrowthWorkshopsRoute,
   AuthenticatedMadrasatiAnalysisRoute: AuthenticatedMadrasatiAnalysisRoute,
   AuthenticatedTeacherWorkCurriculumRoute:
     AuthenticatedTeacherWorkCurriculumRoute,
