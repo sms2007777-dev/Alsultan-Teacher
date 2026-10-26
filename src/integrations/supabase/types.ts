@@ -396,6 +396,7 @@ export type Database = {
           audience: string
           circular_date: string
           circular_no: number | null
+          circular_ref: string | null
           created_at: string
           created_by: string | null
           file_name: string
@@ -409,6 +410,7 @@ export type Database = {
           audience?: string
           circular_date?: string
           circular_no?: number | null
+          circular_ref?: string | null
           created_at?: string
           created_by?: string | null
           file_name?: string
@@ -422,6 +424,7 @@ export type Database = {
           audience?: string
           circular_date?: string
           circular_no?: number | null
+          circular_ref?: string | null
           created_at?: string
           created_by?: string | null
           file_name?: string
