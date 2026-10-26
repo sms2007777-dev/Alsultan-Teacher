@@ -170,6 +170,8 @@ function WorkshopsPage() {
 
 function PrintDoc({ w }: { w: W }) {
   const cell = "border border-foreground/60 p-2";
+  const [principal, setPrincipal] = useState("");
+  useEffect(() => { void supabase.from("school_profile").select("principal_name").eq("id", 1).maybeSingle().then(({ data }) => setPrincipal(data?.principal_name ?? "")); }, []);
   return (
     <div dir="rtl" className="ws-print mx-auto max-w-[210mm] bg-background p-6 text-foreground">
       <style>{`@media print{@page{size:A4 portrait;margin:10mm}html,body{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ws-print{padding:0!important;max-width:none!important}.ws-print tr{break-inside:avoid}}`}</style>
@@ -182,7 +184,7 @@ function PrintDoc({ w }: { w: W }) {
       </tbody></table>
       <table className="w-full border-collapse text-sm"><thead><tr className="bg-muted"><th className={`${cell} w-10`}>م</th><th className={cell}>الاسم</th><th className={cell}>المسمى الوظيفي</th><th className={`${cell} w-[28%]`}>التوقيع</th></tr></thead>
         <tbody>{w.attendees.map((a, i) => <tr key={a.id} className="h-10"><td className={`${cell} text-center`}>{ar(i + 1)}</td><td className={cell}>{a.name}</td><td className={cell}>{a.role}</td><td className={cell} /></tr>)}</tbody></table>
-      <div className="mt-12 flex justify-end"><div className="w-64 text-center font-bold"><div>مدير المدرسة / سلطان الخيبري</div><div className="mt-10 border-t border-dashed border-foreground/60 pt-1 text-xs font-normal">التوقيع</div></div></div>
+      <div className="mt-12 flex justify-end"><div className="w-64 text-center font-bold"><div>مدير المدرسة / {principal || "…"}{principal ? "" : ""}</div><div className="mt-10 border-t border-dashed border-foreground/60 pt-1 text-xs font-normal">التوقيع</div></div></div>
     </div>
   );
 }
