@@ -7,7 +7,7 @@ import { SignaturePad } from "@/components/signature-pad";
 import { PdfPages } from "@/components/pdf-pages";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
-import { type CEvent, type Circular, type Recipient, exportCsv, fmtDT, fmtNo, statusOf } from "@/lib/circulars";
+import { type CEvent, type Circular, type Recipient, deliverFile, exportCsv, fmtDT, fmtNo, statusOf } from "@/lib/circulars";
 
 export const Route = createFileRoute("/_authenticated/circulars_/$id")({
   head: () => ({
@@ -38,7 +38,8 @@ function CircularView() {
   const [save, setSave] = useState(true);
   const [busy, setBusy] = useState(false);
   const [pdf, setPdf] = useState<string | null>(null);
-  const [atts, setAtts] = useState<{ url: string; name: string; mime: string }[]>([]);
+  const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
+  const [atts, setAtts] = useState<{ url: string; blob: Blob; name: string; mime: string }[]>([]);
   const visited = useRef(false);
 
   async function load() {
@@ -74,23 +75,39 @@ function CircularView() {
     toast.success("تم تسجيل توقيعك"); await load();
   }
 
+  async function getPdf(): Promise<Blob> {
+    if (!c) throw new Error("التعميم غير موجود");
+    const { data, error } = await supabase.storage.from("circulars").download(c.file_path);
+    if (error || !data) throw new Error("تعذر تحميل الملف");
+    const head = new Uint8Array(await data.slice(0, 5).arrayBuffer());
+    if (String.fromCharCode(...head) !== "%PDF-") throw new Error("الملف تالف أو ليس PDF");
+    return new Blob([data], { type: "application/pdf" });
+  }
+
   async function openFile() {
     if (!c) return;
     setBusy(true);
     try {
-      const { data, error } = await supabase.storage.from("circulars").download(c.file_path);
-      if (error || !data) throw new Error("تعذر تحميل الملف");
-      const head = new Uint8Array(await data.slice(0, 5).arrayBuffer());
-      if (String.fromCharCode(...head) !== "%PDF-") throw new Error("الملف تالف أو ليس PDF");
-      setPdf(URL.createObjectURL(new Blob([data], { type: "application/pdf" })));
-      const list: { url: string; name: string; mime: string }[] = [];
+      const blob = await getPdf();
+      setPdfBlob(blob);
+      setPdf(URL.createObjectURL(blob));
+      const list: { url: string; blob: Blob; name: string; mime: string }[] = [];
       for (const a of (((c as any).attachments ?? []) as { path: string; name: string; mime: string }[])) {
         const r = await supabase.storage.from("circulars").download(a.path);
-        if (r.data) list.push({ url: URL.createObjectURL(new Blob([r.data], { type: a.mime || r.data.type })), name: a.name, mime: a.mime || r.data.type });
+        if (r.data) { const b = new Blob([r.data], { type: a.mime || r.data.type }); list.push({ url: URL.createObjectURL(b), blob: b, name: a.name, mime: a.mime || r.data.type }); }
       }
       setAtts(list);
       if (me) { await supabase.rpc("circular_log", { _id: id, _event: "opened" }); await load(); }
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+  }
+
+  async function downloadPdf() {
+    if (!c) return;
+    try {
+      const blob = pdfBlob ?? (await getPdf());
+      await deliverFile(blob, c.file_name || `تعميم-${c.id.slice(0, 8)}.pdf`);
+      if (me) { await supabase.rpc("circular_log", { _id: id, _event: "opened" }); await load(); }
+    } catch (e) { toast.error((e as Error).message); }
   }
 
   if (!loaded) return <div dir="rtl" className="grid min-h-screen place-items-center text-muted-foreground">جارٍ التحميل…</div>;
@@ -131,13 +148,16 @@ function CircularView() {
             </>) : (<>
               <SignStamp e={mine.signed} name={me.person_name} />
               <div className="mt-3 flex flex-wrap items-center gap-3 text-sm"><FileCheck2 className="h-5 w-5 text-primary" />وقّعت بتاريخ {fmtDT(mine.signed.created_at)}{mine.opened && <span className="text-muted-foreground">· أول اطلاع على الملف {fmtDT(mine.opened.created_at)}</span>}</div>
-              <button disabled={busy} onClick={() => void openFile()} className="mt-4 rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "جارٍ الفتح…" : "فتح ملف التعميم"}</button>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button disabled={busy} onClick={() => void openFile()} className="rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "جارٍ الفتح…" : "فتح ملف التعميم"}</button>
+                <button disabled={busy} onClick={() => void downloadPdf()} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-4 py-2.5 text-sm font-bold text-primary disabled:opacity-50"><Download className="h-4 w-4" />تحميل التعميم PDF</button>
+              </div>
             </>)}
           </section>
         )}
-        {!me && isAdmin && !pdf && <button disabled={busy} onClick={() => void openFile()} className="mt-4 rounded-lg border border-border px-4 py-2 text-sm font-bold">معاينة الملف (المشرف)</button>}
+        {!me && isAdmin && !pdf && <div className="mt-4 flex flex-wrap gap-2"><button disabled={busy} onClick={() => void openFile()} className="rounded-lg border border-border px-4 py-2 text-sm font-bold">معاينة الملف (المشرف)</button><button disabled={busy} onClick={() => void downloadPdf()} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-4 py-2 text-sm font-bold text-primary"><Download className="h-4 w-4" />تحميل التعميم PDF</button></div>}
         {pdf && <PdfPages url={pdf} title="ملف التعميم" />}
-        {pdf && atts.length > 0 && <div className="mt-6"><h3 className="mb-3 font-bold">المرفقات ({atts.length})</h3><div className="grid gap-4">{atts.map((a, i) => a.mime.startsWith("image/") ? <figure key={i} className="rounded-xl border border-border bg-card p-2"><img src={a.url} alt={a.name} className="mx-auto max-h-[80vh] rounded" /><figcaption className="mt-1 text-center text-xs text-muted-foreground">{a.name}</figcaption></figure> : a.mime === "application/pdf" ? <div key={i}><div className="mb-1 text-sm">{a.name}</div><PdfPages url={a.url} title={a.name} /></div> : <a key={i} href={a.url} download={a.name} className="rounded-lg border border-border p-3 text-sm text-primary underline">تحميل: {a.name}</a>)}</div></div>}
+        {pdf && atts.length > 0 && <div className="mt-6"><h3 className="mb-3 font-bold">المرفقات ({atts.length})</h3><div className="grid gap-4">{atts.map((a, i) => <div key={i}><div className="mb-1 flex items-center justify-between gap-2 text-sm"><span className="truncate font-medium">{a.name}</span><button type="button" onClick={() => void deliverFile(a.blob, a.name)} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs text-primary"><Download className="h-3.5 w-3.5" />تحميل</button></div>{a.mime.startsWith("image/") ? <figure className="rounded-xl border border-border bg-card p-2"><img src={a.url} alt={a.name} className="mx-auto max-h-[80vh] rounded" /></figure> : a.mime === "application/pdf" ? <PdfPages url={a.url} title={a.name} /> : null}</div>)}</div></div>}
 
         {isAdmin && (
           <section className="mt-8">
