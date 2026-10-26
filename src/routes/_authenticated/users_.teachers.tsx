@@ -62,6 +62,7 @@ function groupAssignments<T extends Assignment>(assignments: T[]) {
 
 function TeachersPage() {
   const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const tasksOf = useAssignmentTasks();
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [form, setForm] = useState<Form | null>(null);
