@@ -157,7 +157,7 @@ function CircularView() {
 
       {isAdmin && (
         <div className="hidden print:block circ-print" dir="rtl">
-          <PrintHeader title={`سجل الاطلاع على تعميم: ${c.title}`} />
+          <PrintHeader title={`سجل الاطلاع على تعميم: ${c.title}${fmtNo(c.circular_ref ?? c.circular_no) ? ` — رقم التعميم: ${fmtNo(c.circular_ref ?? c.circular_no)}` : ""}`} />
           <p className="my-2 text-sm">المستلمون: {recs.length} — وقّع واطّلع: {done} — المتبقي: {recs.length - done}</p>
           <Table rows={rows} />
         </div>
