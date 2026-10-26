@@ -119,8 +119,8 @@ function CircularsPage() {
       const k = r.person_kind || "";
       if (k.includes("وكيل")) out.add("deputy");
       if (k.includes("رائد")) out.add("activity");
-      if (k.includes("موجه") || k.includes("مرشد")) out.add("counselor");
-      if (k !== "معلم" && !k.includes("وكيل") && !k.includes("رائد") && !k.includes("موجه") && !k.includes("مرشد")) out.add("admin");
+      if (/(موجه|مرشد)(?!\s*(ال)?صحي)/.test(k)) out.add("counselor");
+      if (k !== "معلم" && !k.includes("وكيل") && !k.includes("رائد") && !/(موجه|مرشد)(?!\s*(ال)?صحي)/.test(k)) out.add("admin");
     }
     return out;
   };
