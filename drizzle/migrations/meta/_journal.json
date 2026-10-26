@@ -750,6 +750,13 @@
       "when": 1793015003986,
       "tag": "0106_circular_attachments",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1793015373006,
+      "tag": "0107_circular_ref_text",
+      "breakpoints": true
     }
   ]
 }

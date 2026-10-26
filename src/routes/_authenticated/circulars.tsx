@@ -83,7 +83,7 @@ function CircularsPage() {
       }
       const removed = ((edit as any).removedAtts ?? []) as string[];
       if (removed.length) await supabase.storage.from("circulars").remove(removed);
-      const row = { id, title: edit.title.trim(), circular_no: edit.circular_no ?? null, circular_date: edit.circular_date || new Date().toISOString().slice(0, 10), audience: edit.audience ?? "selected", file_path, file_name, attachments: atts };
+      const row = { id, title: edit.title.trim(), circular_ref: edit.circular_ref || null, circular_date: edit.circular_date || new Date().toISOString().slice(0, 10), audience: edit.audience ?? "selected", file_path, file_name, attachments: atts };
       const { error } = await supabase.from("circulars").upsert(row);
       if (error) throw error;
       const existing = recs.filter((r) => r.circular_id === id);
@@ -137,7 +137,7 @@ function CircularsPage() {
                 <FileText className="h-8 w-8 shrink-0 text-gold" />
                 <Link to="/circulars/$id" params={{ id: c.id }} className="min-w-0 flex-1">
                   <div className="font-bold">{c.title}</div>
-                  <div className="text-xs text-muted-foreground">{fmtNo(c.circular_no) && `رقم ${fmtNo(c.circular_no)} · `}{new Date(c.circular_date).toLocaleDateString("ar-SA")} {isAdmin && `· ${rs.length} مستلم`}</div>
+                  <div className="text-xs text-muted-foreground">{fmtNo(c.circular_ref ?? c.circular_no) && `رقم ${fmtNo(c.circular_ref ?? c.circular_no)} · `}{new Date(c.circular_date).toLocaleDateString("ar-SA")} {isAdmin && `· ${rs.length} مستلم`}</div>
                 </Link>
                 {isAdmin ? <>
                   <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">{done} / {rs.length} اطّلع</span>
@@ -160,7 +160,7 @@ function CircularsPage() {
             <div className="mb-4 flex items-center justify-between"><h2 className="font-display text-xl">{edit.id ? "تعديل التعميم" : "تعميم جديد"}</h2><button onClick={() => setEdit(null)}><X className="h-5 w-5" /></button></div>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm sm:col-span-2">العنوان<input value={edit.title ?? ""} onChange={(e) => setEdit({ ...edit, title: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
-              <label className="text-sm">رقم التعميم<input inputMode="numeric" value={edit.circular_no == null ? "" : String(edit.circular_no)} onChange={(e) => { const v = e.target.value.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\D/g, ""); setEdit({ ...edit, circular_no: v ? Number(v) : null }); }} placeholder="اكتب رقم التعميم" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
+              <label className="text-sm">رقم التعميم<input inputMode="numeric" value={edit.circular_ref ?? (edit.circular_no == null ? "" : String(edit.circular_no))} onChange={(e) => { const v = e.target.value.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\D/g, ""); setEdit({ ...edit, circular_ref: v || null, circular_no: null }); }} placeholder="اكتب رقم التعميم" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
               <label className="text-sm">التاريخ<input type="date" value={edit.circular_date ?? ""} onChange={(e) => setEdit({ ...edit, circular_date: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
               <label className="text-sm">ملف PDF {edit.file_name && <span className="text-xs text-muted-foreground">(الحالي: {edit.file_name})</span>}<input type="file" accept="application/pdf" onChange={(e) => setEdit({ ...edit, file: e.target.files?.[0] ?? null })} className="mt-1 w-full text-sm" /></label>
               <div className="text-sm sm:col-span-2">مرفقات إضافية (ملفات وصور متعددة)

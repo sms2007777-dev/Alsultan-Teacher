@@ -1,4 +1,4 @@
-export type Circular = { id: string; title: string; circular_no?: number | null; circular_date: string; file_path: string; file_name: string; audience: string; created_at: string };
+export type Circular = { id: string; title: string; circular_no?: number | null; circular_ref?: string | null; circular_date: string; file_path: string; file_name: string; audience: string; created_at: string };
 export type Recipient = { id: string; circular_id: string; user_id: string; person_name: string; person_kind: string };
 export type CEvent = { id: string; circular_id: string; user_id: string; actor_name: string; event: string; created_at: string; signature?: string | null; verify_code?: string | null };
 
@@ -6,7 +6,7 @@ export const shareUrl = (id: string) => `${typeof window === "undefined" ? "" : 
 export const whatsappUrl = (title: string, id: string) =>
   `https://wa.me/?text=${encodeURIComponent(`تعميم: ${title}\nيرجى الدخول والتوقيع بالاطلاع:\n${shareUrl(id)}`)}`;
 export const fmtDT = (s?: string | null) => (s ? new Date(s).toLocaleString("ar-SA", { dateStyle: "medium", timeStyle: "short" }) : "—");
-export const fmtNo = (n?: number | null) => (n == null ? "" : new Intl.NumberFormat("ar-SA").format(n));
+export const fmtNo = (n?: number | string | null) => (n == null || n === "" ? "" : String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)] ?? d));
 
 export function statusOf(evs: CEvent[], userId: string) {
   const mine = evs.filter((e) => e.user_id === userId);
