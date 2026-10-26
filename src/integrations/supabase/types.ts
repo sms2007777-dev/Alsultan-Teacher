@@ -3550,6 +3550,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      asg_match: { Args: { _a: string; _b: string }; Returns: boolean }
+      asg_norm: { Args: { _t: string }; Returns: string }
       can_access_plan_file: { Args: { _name: string }; Returns: boolean }
       circ_norm: { Args: { _t: string }; Returns: string }
       circular_log: {
@@ -3578,6 +3580,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      my_assignment_titles: { Args: never; Returns: string[] }
       my_committee_codes: { Args: never; Returns: string[] }
       my_curriculum_lesson_ids: { Args: never; Returns: string[] }
       my_curriculum_plan_ids: { Args: never; Returns: string[] }
