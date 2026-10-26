@@ -6,7 +6,7 @@ export const shareUrl = (id: string) => `${typeof window === "undefined" ? "" : 
 export const whatsappUrl = (title: string, id: string) =>
   `https://wa.me/?text=${encodeURIComponent(`تعميم: ${title}\nيرجى الدخول والتوقيع بالاطلاع:\n${shareUrl(id)}`)}`;
 export const fmtDT = (s?: string | null) => (s ? new Date(s).toLocaleString("ar-SA", { dateStyle: "medium", timeStyle: "short" }) : "—");
-export const fmtNo = (n?: number | string | null) => (n == null || n === "" ? "" : String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)]));
+export const fmtNo = (n?: number | string | null) => (n == null || n === "" ? "" : String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)] ?? d));
 
 export function statusOf(evs: CEvent[], userId: string) {
   const mine = evs.filter((e) => e.user_id === userId);
