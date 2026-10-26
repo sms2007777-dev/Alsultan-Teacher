@@ -47,10 +47,17 @@ function CircularsPage() {
     if (isAdmin) Promise.all([
       supabase.from("teachers").select("user_id, full_name").not("user_id", "is", null),
       supabase.from("staff").select("user_id, full_name, position").not("user_id", "is", null),
-    ]).then(([t, s]) => {
+      supabase.from("assignments").select("person_name, task, end_date"),
+    ]).then(([t, s, a]) => {
       const m = new Map<string, Person>();
       for (const x of t.data ?? []) m.set(x.user_id!, { user_id: x.user_id!, name: x.full_name, kind: "معلم" });
       for (const x of s.data ?? []) { const p = m.get(x.user_id!); m.set(x.user_id!, p ? { ...p, kind: `${p.kind} · ${x.position || "إداري"}` } : { user_id: x.user_id!, name: x.full_name, kind: x.position || "إداري" }); }
+      const today = new Date().toISOString().slice(0, 10);
+      for (const p of m.values()) {
+        const tasks = (a.data ?? []).filter((x) => x.person_name?.trim() === p.name.trim() && x.task && (!x.end_date || x.end_date >= today)).map((x) => x.task.trim());
+        const extra = [...new Set(tasks)].filter((k) => !p.kind.includes(k));
+        if (extra.length) p.kind = `${p.kind} · ${extra.join(" · ")}`;
+      }
       setPeople([...m.values()].sort((a, b) => a.name.localeCompare(b.name, "ar")));
     });
   }, [isAdmin]);
