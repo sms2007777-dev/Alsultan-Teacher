@@ -7,7 +7,7 @@ import { SignaturePad } from "@/components/signature-pad";
 import { PdfPages } from "@/components/pdf-pages";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
-import { type CEvent, type Circular, type Recipient, exportCsv, fmtDT, fmtNo, statusOf } from "@/lib/circulars";
+import { type CEvent, type Circular, type Recipient, deliverFile, exportCsv, fmtDT, fmtNo, statusOf } from "@/lib/circulars";
 
 export const Route = createFileRoute("/_authenticated/circulars_/$id")({
   head: () => ({
@@ -38,7 +38,8 @@ function CircularView() {
   const [save, setSave] = useState(true);
   const [busy, setBusy] = useState(false);
   const [pdf, setPdf] = useState<string | null>(null);
-  const [atts, setAtts] = useState<{ url: string; name: string; mime: string }[]>([]);
+  const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
+  const [atts, setAtts] = useState<{ url: string; blob: Blob; name: string; mime: string }[]>([]);
   const visited = useRef(false);
 
   async function load() {
