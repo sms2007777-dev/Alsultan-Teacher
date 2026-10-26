@@ -148,11 +148,14 @@ function CircularView() {
             </>) : (<>
               <SignStamp e={mine.signed} name={me.person_name} />
               <div className="mt-3 flex flex-wrap items-center gap-3 text-sm"><FileCheck2 className="h-5 w-5 text-primary" />وقّعت بتاريخ {fmtDT(mine.signed.created_at)}{mine.opened && <span className="text-muted-foreground">· أول اطلاع على الملف {fmtDT(mine.opened.created_at)}</span>}</div>
-              <button disabled={busy} onClick={() => void openFile()} className="mt-4 rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "جارٍ الفتح…" : "فتح ملف التعميم"}</button>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button disabled={busy} onClick={() => void openFile()} className="rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "جارٍ الفتح…" : "فتح ملف التعميم"}</button>
+                <button disabled={busy} onClick={() => void downloadPdf()} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-4 py-2.5 text-sm font-bold text-primary disabled:opacity-50"><Download className="h-4 w-4" />تحميل التعميم PDF</button>
+              </div>
             </>)}
           </section>
         )}
-        {!me && isAdmin && !pdf && <button disabled={busy} onClick={() => void openFile()} className="mt-4 rounded-lg border border-border px-4 py-2 text-sm font-bold">معاينة الملف (المشرف)</button>}
+        {!me && isAdmin && !pdf && <div className="mt-4 flex flex-wrap gap-2"><button disabled={busy} onClick={() => void openFile()} className="rounded-lg border border-border px-4 py-2 text-sm font-bold">معاينة الملف (المشرف)</button><button disabled={busy} onClick={() => void downloadPdf()} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-4 py-2 text-sm font-bold text-primary"><Download className="h-4 w-4" />تحميل التعميم PDF</button></div>}
         {pdf && <PdfPages url={pdf} title="ملف التعميم" />}
         {pdf && atts.length > 0 && <div className="mt-6"><h3 className="mb-3 font-bold">المرفقات ({atts.length})</h3><div className="grid gap-4">{atts.map((a, i) => a.mime.startsWith("image/") ? <figure key={i} className="rounded-xl border border-border bg-card p-2"><img src={a.url} alt={a.name} className="mx-auto max-h-[80vh] rounded" /><figcaption className="mt-1 text-center text-xs text-muted-foreground">{a.name}</figcaption></figure> : a.mime === "application/pdf" ? <div key={i}><div className="mb-1 text-sm">{a.name}</div><PdfPages url={a.url} title={a.name} /></div> : <a key={i} href={a.url} download={a.name} className="rounded-lg border border-border p-3 text-sm text-primary underline">تحميل: {a.name}</a>)}</div></div>}
 
