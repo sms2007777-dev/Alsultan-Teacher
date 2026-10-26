@@ -109,7 +109,7 @@ function CircularView() {
       </header>
       <main className="mx-auto max-w-5xl px-5 pb-16 pt-8 sm:px-8 print:hidden">
         <h1 className="font-display text-2xl sm:text-3xl">{c.title}</h1>
-        <p className="mt-1 text-sm font-bold text-gold">رقم التعميم: {fmtNo(c.circular_no) || "—"}</p>
+        <p className="mt-1 text-sm font-bold text-gold">رقم التعميم: {fmtNo(c.circular_ref ?? c.circular_no) || "—"}</p>
         <p className="mt-1 text-sm text-muted-foreground">تاريخ التعميم: {new Date(c.circular_date).toLocaleDateString("ar-SA")}</p>
 
         {me && (
