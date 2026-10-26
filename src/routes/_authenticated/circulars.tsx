@@ -114,17 +114,23 @@ function CircularsPage() {
 
   const catsOf = (c: Circular) => {
     const out = new Set<string>();
-    if (c.audience === "all") out.add("all");
+    if (c.audience === "all") return out.add("all"), out;
     for (const r of recs.filter((x) => x.circular_id === c.id)) {
       const k = r.person_kind || "";
       if (k.includes("وكيل")) out.add("deputy");
       if (k.includes("رائد")) out.add("activity");
       if (/(موجه|مرشد)(?!\s*(ال)?صحي)/.test(k)) out.add("counselor");
-      if (k !== "معلم" && !k.includes("وكيل") && !k.includes("رائد") && !/(موجه|مرشد)(?!\s*(ال)?صحي)/.test(k)) out.add("admin");
+      if (/موجه\s*(ال)?صحي/.test(k)) out.add("health");
+      if (/أمن\s*و?(ال)?سلامة/.test(k)) out.add("safety");
+      if (/نقل/.test(k)) out.add("transport");
+      if (/سفير/.test(k)) out.add("ambassador");
+      if (/وعي/.test(k)) out.add("awareness");
+      const general = k !== "معلم" && !k.includes("وكيل") && !k.includes("رائد") && !/(موجه|مرشد)(?!\s*(ال)?صحي)/.test(k) && !/موجه\s*(ال)?صحي/.test(k) && !/أمن\s*و?(ال)?سلامة/.test(k) && !/نقل/.test(k) && !/سفير/.test(k) && !/وعي/.test(k);
+      if (general) out.add("admin");
     }
     return out;
   };
-  const CATS = [["any", "كل التعاميم"], ["all", "التعاميم للكل"], ["deputy", "تعاميم الوكيل"], ["activity", "تعاميم رائد النشاط"], ["counselor", "تعاميم الموجه الطلابي"], ["admin", "تعاميم الإداريين"]] as const;
+  const CATS = [["any", "كل التعاميم"], ["all", "التعاميم للكل"], ["deputy", "تعاميم الوكيل"], ["activity", "تعاميم رائد النشاط"], ["counselor", "تعاميم الموجه الطلابي"], ["health", "تعاميم الموجه الصحي"], ["safety", "تعاميم الأمن والسلامة"], ["transport", "تعاميم النقل المدرسي"], ["ambassador", "تعاميم سفير الثقافة المؤسسية"], ["awareness", "تعاميم الوعي الفكري"], ["admin", "تعاميم الإداريين"]] as const;
   const [cat, setCat] = useState<string>("any");
   const shown = list.filter((c) => (!q || c.title.includes(q)) && (cat === "any" || catsOf(c).has(cat)));
   const filteredPeople = useMemo(() => people, [people]);
