@@ -1981,6 +1981,54 @@ export type Database = {
         }
         Relationships: []
       }
+      pd_workshops: {
+        Row: {
+          attendees: Json
+          created_at: string
+          created_by: string | null
+          end_time: string
+          exec_date: string
+          id: string
+          kind: string
+          place: string
+          presenter: string
+          presenter_role: string
+          start_time: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          attendees?: Json
+          created_at?: string
+          created_by?: string | null
+          end_time?: string
+          exec_date?: string
+          id?: string
+          kind?: string
+          place?: string
+          presenter?: string
+          presenter_role?: string
+          start_time?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          attendees?: Json
+          created_at?: string
+          created_by?: string | null
+          end_time?: string
+          exec_date?: string
+          id?: string
+          kind?: string
+          place?: string
+          presenter?: string
+          presenter_role?: string
+          start_time?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       perf_cv: {
         Row: {
           data: Json
