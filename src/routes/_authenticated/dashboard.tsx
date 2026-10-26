@@ -12,6 +12,8 @@ import { toast } from "sonner";
 import sultanLogo from "@/assets/sultan-platform-logo.png.asset.json";
 import { LivePeriods } from "@/components/live-periods";
 
+type MyTask = { id: string; task: string; start_date: string | null; end_date: string | null };
+
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
     meta: [
@@ -74,6 +76,7 @@ function Index() {
   const [newPasswordValue, setNewPasswordValue] = useState("");
   const [zoom, setZoom] = useState(1);
   const { isAdmin, isTeacher, isStaff } = Route.useRouteContext();
+  const [myTasks, setMyTasks] = useState<MyTask[]>([]);
   const [capacities, setCapacities] = useState<string[]>([]);
   const [notifs, setNotifs] = useState<{ id: string; title: string; body: string; created_at: string; is_read: boolean }[]>([]);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -129,7 +132,12 @@ function Index() {
           supabase.from("teachers").select("id").eq("user_id", data.user.id).maybeSingle(),
           supabase.from("staff").select("position").eq("user_id", data.user.id).maybeSingle(),
         ]);
-        setCapacities([...(t ? ["معلم"] : []), ...(st ? [st.position] : [])]);
+        const { data: asg } = await supabase.rpc("my_assignment_titles");
+        const { data: myAsg } = await supabase.from("assignments").select("id, task, start_date, end_date").order("start_date", { ascending: false });
+        const today = new Date().toISOString().slice(0, 10);
+        setMyTasks((myAsg ?? []).filter((a) => a.task && (!a.end_date || a.end_date >= today)) as MyTask[]);
+        const base = [...(t ? ["معلم"] : []), ...(st ? [st.position] : [])];
+        setCapacities([...new Set([...base, ...(((asg as string[] | null) ?? []).filter((x) => (myAsg ?? []).some((a) => a.task === x)))])]);
       }
     });
   }, []);
@@ -329,6 +337,16 @@ function Index() {
               </dl>
             </div>
           </section>
+
+          {!isAdmin && myTasks.length > 0 && (
+            <section className="ds-card mt-6 rounded-2xl border border-gold/40 bg-card p-5">
+              <h2 className="font-display text-lg font-extrabold">تكاليفي</h2>
+              <p className="mt-1 text-xs text-muted-foreground">تظهر لك خطط ومتابعة ومتطلبات وتعاميم كل تكليف تلقائيًا في أقسام المنصة.</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {myTasks.map((a) => <span key={a.id} className="rounded-full bg-primary/10 px-3 py-1 text-sm font-bold text-primary">{a.task}{a.start_date ? <span className="mr-2 text-[11px] font-normal text-muted-foreground">منذ {a.start_date}</span> : null}</span>)}
+              </div>
+            </section>
+          )}
 
           {(isAdmin || isTeacher || isStaff) && (
             <section className="mt-6">

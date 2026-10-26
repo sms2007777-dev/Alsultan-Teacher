@@ -43,6 +43,7 @@ function randomPassword() {
 }
 
 function StaffPage() {
+  const tasksOf = useAssignmentTasks();
   const [rows, setRows] = useState<Staff[]>([]);
   const [q, setQ] = useState("");
   const [posF, setPosF] = useState("all");
