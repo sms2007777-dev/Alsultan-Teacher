@@ -73,7 +73,17 @@ function CircularsPage() {
         if (file_path) await supabase.storage.from("circulars").remove([file_path]);
         file_path = path; file_name = edit.file.name;
       }
-      const row = { id, title: edit.title.trim(), circular_no: edit.circular_no ?? null, circular_date: edit.circular_date || new Date().toISOString().slice(0, 10), audience: edit.audience ?? "selected", file_path, file_name };
+      const atts = [...((edit as any).attachments ?? []) as { path: string; name: string; mime: string }[]];
+      for (const f of ((edit as any).newFiles ?? []) as File[]) {
+        const ext = (f.name.split(".").pop() || "bin").replace(/[^a-z0-9]/gi, "");
+        const path = `${id}/att-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        const { error } = await supabase.storage.from("circulars").upload(path, f, { contentType: f.type || undefined });
+        if (error) throw error;
+        atts.push({ path, name: f.name, mime: f.type });
+      }
+      const removed = ((edit as any).removedAtts ?? []) as string[];
+      if (removed.length) await supabase.storage.from("circulars").remove(removed);
+      const row = { id, title: edit.title.trim(), circular_no: edit.circular_no ?? null, circular_date: edit.circular_date || new Date().toISOString().slice(0, 10), audience: edit.audience ?? "selected", file_path, file_name, attachments: atts };
       const { error } = await supabase.from("circulars").upsert(row);
       if (error) throw error;
       const existing = recs.filter((r) => r.circular_id === id);
@@ -91,7 +101,7 @@ function CircularsPage() {
     if (!confirm(`حذف التعميم «${c.title}»؟ سيبقى سجل التوقيعات محفوظًا.`)) return;
     const { error } = await supabase.from("circulars").delete().eq("id", c.id);
     if (error) { toast.error("تعذر الحذف"); return; }
-    if (c.file_path) await supabase.storage.from("circulars").remove([c.file_path]);
+    { const ps = [c.file_path, ...(((c as any).attachments ?? []) as { path: string }[]).map((a) => a.path)].filter(Boolean); if (ps.length) await supabase.storage.from("circulars").remove(ps); }
     toast.success("تم الحذف"); void load();
   }
 
@@ -153,6 +163,13 @@ function CircularsPage() {
               <label className="text-sm">رقم التعميم<input inputMode="numeric" value={edit.circular_no == null ? "" : String(edit.circular_no)} onChange={(e) => { const v = e.target.value.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\D/g, ""); setEdit({ ...edit, circular_no: v ? Number(v) : null }); }} placeholder="اكتب رقم التعميم" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
               <label className="text-sm">التاريخ<input type="date" value={edit.circular_date ?? ""} onChange={(e) => setEdit({ ...edit, circular_date: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
               <label className="text-sm">ملف PDF {edit.file_name && <span className="text-xs text-muted-foreground">(الحالي: {edit.file_name})</span>}<input type="file" accept="application/pdf" onChange={(e) => setEdit({ ...edit, file: e.target.files?.[0] ?? null })} className="mt-1 w-full text-sm" /></label>
+              <div className="text-sm sm:col-span-2">مرفقات إضافية (ملفات وصور متعددة)
+                <input type="file" multiple accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onChange={(e) => { const fs = Array.from(e.target.files ?? []); e.target.value = ""; setEdit({ ...edit, newFiles: [...((edit as any).newFiles ?? []), ...fs] } as any); }} className="mt-1 w-full text-sm" />
+                <ul className="mt-2 grid gap-1">
+                  {(((edit as any).attachments ?? []) as { path: string; name: string }[]).map((a) => <li key={a.path} className="flex items-center justify-between rounded border border-border px-2 py-1 text-xs"><span>{a.name}</span><button type="button" className="text-destructive" onClick={() => setEdit({ ...edit, attachments: ((edit as any).attachments as { path: string }[]).filter((x) => x.path !== a.path), removedAtts: [...((edit as any).removedAtts ?? []), a.path] } as any)}>حذف</button></li>)}
+                  {(((edit as any).newFiles ?? []) as File[]).map((f, i) => <li key={i} className="flex items-center justify-between rounded border border-dashed border-border px-2 py-1 text-xs"><span>{f.name} (جديد)</span><button type="button" className="text-destructive" onClick={() => setEdit({ ...edit, newFiles: ((edit as any).newFiles as File[]).filter((_, j) => j !== i) } as any)}>إزالة</button></li>)}
+                </ul>
+              </div>
             </div>
             <div className="mt-4 flex gap-4 text-sm">
               <label className="flex items-center gap-2"><input type="radio" checked={edit.audience === "all"} onChange={() => setEdit({ ...edit, audience: "all" })} />الجميع ({people.length})</label>
