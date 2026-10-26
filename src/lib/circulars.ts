@@ -16,6 +16,21 @@ export function statusOf(evs: CEvent[], userId: string) {
   return { signed, opened, visit, done: Boolean(signed && opened) };
 }
 
+/** تحميل ملف على الجهاز؛ وعلى الجوال يعرض مشاركة/حفظ في الملفات. */
+export async function deliverFile(blob: Blob, filename: string) {
+  const file = new File([blob], filename, { type: blob.type });
+  const touch = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
+  if (touch && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: filename }); return; }
+    catch (e) { if ((e as DOMException).name === "AbortError") return; }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
 export function exportCsv(name: string, rows: string[][]) {
   const csv = "\uFEFF" + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
   const a = document.createElement("a");
