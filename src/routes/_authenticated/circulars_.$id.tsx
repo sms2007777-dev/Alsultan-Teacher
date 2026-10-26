@@ -4,6 +4,7 @@ import { ArrowRight, Download, FileCheck2, Lock, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SignaturePad } from "@/components/signature-pad";
+import { PdfPages } from "@/components/pdf-pages";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { type CEvent, type Circular, type Recipient, exportCsv, fmtDT, fmtNo, statusOf } from "@/lib/circulars";
@@ -135,8 +136,8 @@ function CircularView() {
           </section>
         )}
         {!me && isAdmin && !pdf && <button disabled={busy} onClick={() => void openFile()} className="mt-4 rounded-lg border border-border px-4 py-2 text-sm font-bold">معاينة الملف (المشرف)</button>}
-        {pdf && <iframe title="ملف التعميم" src={pdf} className="mt-4 h-[80vh] w-full rounded-xl border border-border bg-card" />}
-        {pdf && atts.length > 0 && <div className="mt-6"><h3 className="mb-3 font-bold">المرفقات ({atts.length})</h3><div className="grid gap-4">{atts.map((a, i) => a.mime.startsWith("image/") ? <figure key={i} className="rounded-xl border border-border bg-card p-2"><img src={a.url} alt={a.name} className="mx-auto max-h-[80vh] rounded" /><figcaption className="mt-1 text-center text-xs text-muted-foreground">{a.name}</figcaption></figure> : a.mime === "application/pdf" ? <div key={i}><div className="mb-1 text-sm">{a.name}</div><iframe title={a.name} src={a.url} className="h-[80vh] w-full rounded-xl border border-border bg-card" /></div> : <a key={i} href={a.url} download={a.name} className="rounded-lg border border-border p-3 text-sm text-primary underline">تحميل: {a.name}</a>)}</div></div>}
+        {pdf && <PdfPages url={pdf} title="ملف التعميم" />}
+        {pdf && atts.length > 0 && <div className="mt-6"><h3 className="mb-3 font-bold">المرفقات ({atts.length})</h3><div className="grid gap-4">{atts.map((a, i) => a.mime.startsWith("image/") ? <figure key={i} className="rounded-xl border border-border bg-card p-2"><img src={a.url} alt={a.name} className="mx-auto max-h-[80vh] rounded" /><figcaption className="mt-1 text-center text-xs text-muted-foreground">{a.name}</figcaption></figure> : a.mime === "application/pdf" ? <div key={i}><div className="mb-1 text-sm">{a.name}</div><PdfPages url={a.url} title={a.name} /></div> : <a key={i} href={a.url} download={a.name} className="rounded-lg border border-border p-3 text-sm text-primary underline">تحميل: {a.name}</a>)}</div></div>}
 
         {isAdmin && (
           <section className="mt-8">
