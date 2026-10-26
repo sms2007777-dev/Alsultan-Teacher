@@ -333,6 +333,7 @@ function GrowthPage() {
           {tabBtn("license", "الرخص المهنية", BadgeCheck)}
           {tabBtn("mandatory", "الدورات الإلزامية", ShieldCheck)}
         </nav>
+        <Link to="/growth/workshops" className="ds-card mb-5 flex items-center gap-3 p-4 hover:border-gold"><Users className="h-6 w-6 text-gold" /><b>الورش والدورات التدريبية</b><span className="text-xs text-muted-foreground">سجلات الحضور والطباعة الرسمية</span></Link>
 
         {tab === "surveys" && (
           <div className="space-y-5">
