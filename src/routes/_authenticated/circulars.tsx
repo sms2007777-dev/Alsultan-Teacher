@@ -77,7 +77,7 @@ function CircularsPage() {
       for (const f of ((edit as any).newFiles ?? []) as File[]) {
         const ext = (f.name.split(".").pop() || "bin").replace(/[^a-z0-9]/gi, "");
         const path = `${id}/att-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-        const { error } = await supabase.storage.from("circulars").upload(path, f, { contentType: f.type || undefined });
+        const { error } = await supabase.storage.from("circulars").upload(path, f, { contentType: f.type || "application/octet-stream" });
         if (error) throw error;
         atts.push({ path, name: f.name, mime: f.type });
       }
