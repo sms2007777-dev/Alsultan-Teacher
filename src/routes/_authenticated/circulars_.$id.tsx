@@ -37,6 +37,7 @@ function CircularView() {
   const [save, setSave] = useState(true);
   const [busy, setBusy] = useState(false);
   const [pdf, setPdf] = useState<string | null>(null);
+  const [atts, setAtts] = useState<{ url: string; name: string; mime: string }[]>([]);
   const visited = useRef(false);
 
   async function load() {
@@ -81,6 +82,12 @@ function CircularView() {
       const head = new Uint8Array(await data.slice(0, 5).arrayBuffer());
       if (String.fromCharCode(...head) !== "%PDF-") throw new Error("الملف تالف أو ليس PDF");
       setPdf(URL.createObjectURL(new Blob([data], { type: "application/pdf" })));
+      const list: { url: string; name: string; mime: string }[] = [];
+      for (const a of (((c as any).attachments ?? []) as { path: string; name: string; mime: string }[])) {
+        const r = await supabase.storage.from("circulars").download(a.path);
+        if (r.data) list.push({ url: URL.createObjectURL(new Blob([r.data], { type: a.mime || r.data.type })), name: a.name, mime: a.mime || r.data.type });
+      }
+      setAtts(list);
       if (me) { await supabase.rpc("circular_log", { _id: id, _event: "opened" }); await load(); }
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   }
@@ -129,6 +136,7 @@ function CircularView() {
         )}
         {!me && isAdmin && !pdf && <button disabled={busy} onClick={() => void openFile()} className="mt-4 rounded-lg border border-border px-4 py-2 text-sm font-bold">معاينة الملف (المشرف)</button>}
         {pdf && <iframe title="ملف التعميم" src={pdf} className="mt-4 h-[80vh] w-full rounded-xl border border-border bg-card" />}
+        {pdf && atts.length > 0 && <div className="mt-6"><h3 className="mb-3 font-bold">المرفقات ({atts.length})</h3><div className="grid gap-4">{atts.map((a, i) => a.mime.startsWith("image/") ? <figure key={i} className="rounded-xl border border-border bg-card p-2"><img src={a.url} alt={a.name} className="mx-auto max-h-[80vh] rounded" /><figcaption className="mt-1 text-center text-xs text-muted-foreground">{a.name}</figcaption></figure> : a.mime === "application/pdf" ? <div key={i}><div className="mb-1 text-sm">{a.name}</div><iframe title={a.name} src={a.url} className="h-[80vh] w-full rounded-xl border border-border bg-card" /></div> : <a key={i} href={a.url} download={a.name} className="rounded-lg border border-border p-3 text-sm text-primary underline">تحميل: {a.name}</a>)}</div></div>}
 
         {isAdmin && (
           <section className="mt-8">

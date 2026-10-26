@@ -392,6 +392,7 @@ export type Database = {
       }
       circulars: {
         Row: {
+          attachments: Json
           audience: string
           circular_date: string
           circular_no: number | null
@@ -404,6 +405,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          attachments?: Json
           audience?: string
           circular_date?: string
           circular_no?: number | null
@@ -416,6 +418,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          attachments?: Json
           audience?: string
           circular_date?: string
           circular_no?: number | null
