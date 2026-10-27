@@ -51,6 +51,9 @@ const inputCls = "h-11 w-full rounded-lg border border-border bg-background px-3
 
 type Teacher = { id: string; full_name: string; specialization: string; staff?: boolean };
 const byName = (a: { full_name: string }, b: { full_name: string }) => a.full_name.localeCompare(b.full_name, "ar");
+const FIX_TAG = "تثبيت حضور";
+const isFixed = (r: { excused: boolean; note?: string | null }) => r.excused && (r.note ?? "").startsWith(FIX_TAG);
+
 async function loadPeople(): Promise<Teacher[]> {
   const [t, s] = await Promise.all([
     supabase.from("teachers").select("id, full_name, specialization").order("full_name"),
@@ -446,6 +449,22 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
     if (error) return alert("تعذّر تحديث العذر");
     load();
   }
+  async function fixAttendance(r: Late) {
+    const tbl = teachers.find((t) => t.id === r.teacher_id)?.staff ? "staff_lateness" : "teacher_lateness";
+    if (isFixed(r)) {
+      if (!confirm("إلغاء تثبيت الحضور وإعادة احتساب التأخر؟")) return;
+      const { error } = await supabase.from(tbl).update({ excused: false, note: "" }).eq("id", r.id);
+      if (error) return alert("تعذّر التحديث"); return load();
+    }
+    const t = prompt("وقت الحضور الفعلي (مثال 6:45)", "");
+    if (t === null) return;
+    const why = prompt("السبب: نسيان التسجيل / خلل تقني في التطبيق / غير ذلك", "نسيان التسجيل");
+    if (why === null) return;
+    const note = `${FIX_TAG}${t.trim() ? ` — حضر ${t.trim()}` : ""}${why.trim() ? ` — ${why.trim()}` : ""}`;
+    const { error } = await supabase.from(tbl).update({ excused: true, note }).eq("id", r.id);
+    if (error) return alert("تعذّر التثبيت");
+    load();
+  }
   async function remove(id: string) {
     if (!confirm("حذف هذا السجل؟")) return;
     const tbl = teachers.find((t) => t.id === rows.find((r) => r.id === id)?.teacher_id)?.staff ? "staff_lateness" : "teacher_lateness";
@@ -522,8 +541,8 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
                   <td className="px-3 py-3 sm:px-4 font-medium">{names[r.teacher_id] ?? "—"}</td>
                   <td className="whitespace-nowrap px-3 py-3 sm:px-4">{KINDS[r.kind].label}{KINDS[r.kind].group === "هدر" && <span className="mr-1 text-[10px] text-gold">هدر</span>}</td>
                   <td className="px-3 py-3 sm:px-4">{ar(r.minutes)}{r.event_time && <div className="whitespace-nowrap text-[11px] text-muted-foreground">{r.kind === "morning" ? "حضر" : "خرج"} {fmtTime(r.event_time)}{r.shift_time && ` · الدوام ${fmtTime(r.shift_time)}`}</div>}</td>
-                  <td className="px-3 py-3 sm:px-4">{r.excused ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">بعذر</span> : <span className="text-xs text-muted-foreground">بدون عذر</span>}{r.note && <div className="text-[11px] text-muted-foreground">{r.note}</div>}</td>
-                  <td className="px-3 py-3 sm:px-4"><button onClick={() => toggleExcuse(r)} title="تعديل يدوي" className="whitespace-nowrap rounded-md border border-border px-2 py-1 text-xs transition hover:border-primary hover:text-primary">{r.excused ? "إلغاء العذر" : "تحويل إلى عذر"}</button></td>
+                  <td className="px-3 py-3 sm:px-4">{isFixed(r) ? <span className="rounded-full bg-gold/15 px-2 py-0.5 text-xs text-gold">حضور مثبّت</span> : r.excused ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">بعذر</span> : <span className="text-xs text-muted-foreground">بدون عذر</span>}{r.note && <div className="text-[11px] text-muted-foreground">{r.note}</div>}</td>
+                  <td className="px-3 py-3 sm:px-4"><button onClick={() => toggleExcuse(r)} title="تعديل يدوي" className="whitespace-nowrap rounded-md border border-border px-2 py-1 text-xs transition hover:border-primary hover:text-primary">{r.excused ? "إلغاء العذر" : "تحويل إلى عذر"}</button>{(isFixed(r) || !r.excused) && <button onClick={() => fixAttendance(r)} title="حضر في وقته لكن نسي التسجيل أو تعطل التطبيق" className="mt-1 block whitespace-nowrap rounded-md border border-gold/50 px-2 py-1 text-xs text-gold transition hover:bg-gold/10">{isFixed(r) ? "إلغاء التثبيت" : "تثبيت الحضور"}</button>}</td>
                   <td className="px-3 py-3 sm:px-4"><div className="flex items-center gap-3"><button onClick={() => openEdit(r)} aria-label="تعديل السجل" title="تعديل السجل" className="text-muted-foreground hover:text-primary"><Pencil className="h-4 w-4" /></button><button onClick={() => remove(r.id)} aria-label="حذف" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button></div></td>
                 </tr>
               ))}
