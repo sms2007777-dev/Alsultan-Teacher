@@ -168,6 +168,7 @@ function PerformancePage() {
             <p className="mt-2 text-sm text-muted-foreground">السيرة الذاتية ← اختيار الشاهد ← البنود ← رفع الشواهد ← مراجعة</p>
             <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <Button variant="ghost" className="section-nav-card ds-rise h-auto whitespace-normal text-right" onClick={() => { setViewing(null); setOpen("reports"); }}><span className="section-nav-glyph"><FileText className="h-7 w-7" /></span><span className="font-display text-lg font-extrabold">التقارير</span></Button>
+              <Link to="/performance/impact" className="section-nav-card section-nav-featured ds-rise text-right"><span className="section-nav-glyph"><FileText className="h-7 w-7" /></span><span className="font-display text-lg font-extrabold">أداة قياس الأثر</span></Link>
               {CATS.map((c) => {
                 const mine = myCats.includes(c.key);
                 const allowed = isAdmin || mine;

@@ -1486,6 +1486,33 @@ export type Database = {
         }
         Relationships: []
       }
+      impact_measurements: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          data: Json
+          id: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          data?: Json
+          id?: string
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          data?: Json
+          id?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       job_descriptions: {
         Row: {
           code: string
