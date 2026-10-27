@@ -75,6 +75,13 @@ function CircularView() {
     toast.success("تم تسجيل توقيعك"); await load();
   }
 
+  async function toggleSigned(r: Recipient, on: boolean) {
+    if (!window.confirm(on ? `تسجيل «وقّع» لـ ${r.person_name} (توقيع يدوي ورقي)؟` : `إلغاء التوقيع اليدوي لـ ${r.person_name}؟`)) return;
+    const { error } = await supabase.rpc("circular_mark_signed" as never, { _id: id, _user: r.user_id, _on: on } as never);
+    if (error) { toast.error(error.message); return; }
+    toast.success(on ? "تم تسجيل التوقيع" : "أُلغي التوقيع اليدوي"); await load();
+  }
+
   async function getPdf(): Promise<Blob> {
     if (!c) throw new Error("التعميم غير موجود");
     const { data, error } = await supabase.storage.from("circulars").download(c.file_path);
@@ -163,7 +170,12 @@ function CircularView() {
               <span className="rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-bold text-destructive">{rows.filter((x) => !x.s.done).length}</span>
             </div>
             <div className="flex flex-wrap gap-2">
-              {rows.filter((x) => !x.s.done).map(({ r }) => <div key={r.id} className="rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium">{shortName(r.person_name)}</div>)}
+              {rows.filter((x) => !x.s.done).map(({ r }) => isAdmin
+                ? <button key={r.id} type="button" title="اضغط لتسجيل توقيع يدوي ورقي" onClick={() => void toggleSigned(r, true)} className="rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium transition hover:border-gold hover:bg-gold/10">{shortName(r.person_name)}</button>
+                : <div key={r.id} className="rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium">{shortName(r.person_name)}</div>)}
+            </div>
+            {isAdmin && <p className="mt-2 text-xs text-muted-foreground">للتوقيع اليدوي بعد الطباعة: اضغط على الاسم ليُسجَّل «وقّع».</p>}
+            <div>
             </div>
           </section>
         )}
@@ -179,7 +191,7 @@ function CircularView() {
                 <div key={l} className="rounded-xl border border-border bg-card p-4 text-center"><div className="text-2xl font-extrabold text-primary">{v}</div><div className="text-xs text-muted-foreground">{l}</div></div>
               ))}
             </div>
-            <Table rows={rows} />
+            <Table rows={rows} onToggle={(r, on) => void toggleSigned(r, on)} />
           </section>
         )}
       </main>
