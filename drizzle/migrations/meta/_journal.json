@@ -778,6 +778,13 @@
       "when": 1793090049576,
       "tag": "0110_circular_manual_sign",
       "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1793098760245,
+      "tag": "0111_recognition_certificates",
+      "breakpoints": true
     }
   ]
 }

@@ -2592,6 +2592,48 @@ export type Database = {
           },
         ]
       }
+      recognition_certificates: {
+        Row: {
+          body: string
+          cert_date: string
+          created_at: string
+          created_by: string | null
+          design: string
+          id: string
+          recipient_name: string
+          serial: number
+          signers: Json
+          teacher_id: string | null
+          title: string
+        }
+        Insert: {
+          body?: string
+          cert_date?: string
+          created_at?: string
+          created_by?: string | null
+          design?: string
+          id?: string
+          recipient_name: string
+          serial?: never
+          signers?: Json
+          teacher_id?: string | null
+          title?: string
+        }
+        Update: {
+          body?: string
+          cert_date?: string
+          created_at?: string
+          created_by?: string | null
+          design?: string
+          id?: string
+          recipient_name?: string
+          serial?: never
+          signers?: Json
+          teacher_id?: string | null
+          title?: string
+        }
+        Relationships: []
+      }
       recognition_settings: {
         Row: {
           cooldown_days: number
