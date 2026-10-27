@@ -115,7 +115,7 @@ function ImpactPage() {
     const title = d.info.title.trim() || "قياس أثر بدون عنوان";
     const payload = { title, data: d as never, updated_at: new Date().toISOString() };
     const r = id ? await supabase.from("impact_measurements").update(payload).eq("id", id).select("id").single() : await supabase.from("impact_measurements").insert(payload).select("id").single();
-    if (r.error) return toast.error("تعذّر الحفظ");
+    if (r.error) { toast.error("تعذّر الحفظ"); return; }
     setId(r.data.id); toast.success("تم حفظ القياس"); void load();
   }
   async function open(x: string) {
