@@ -102,7 +102,7 @@ function ImpactPage() {
 
   const load = async () => { const { data } = await supabase.from("impact_measurements").select("id,title,updated_at").order("updated_at", { ascending: false }); setList(data ?? []); };
   useEffect(() => { void load(); }, []);
-  useEffect(() => { if (!printing) return; const t = setTimeout(() => { printPage(); }, 300); const done = () => setPrinting(false); window.addEventListener("afterprint", done, { once: true }); return () => clearTimeout(t); }, [printing]);
+  useEffect(() => { if (!printing) return undefined; const t = setTimeout(() => { printPage(); }, 300); const done = () => setPrinting(false); window.addEventListener("afterprint", done, { once: true }); return () => clearTimeout(t); }, [printing]);
 
   const set = (patch: Partial<Doc>) => setD((x) => ({ ...x, ...patch }));
   const setInfo = (k: keyof Doc["info"], v: string) => setD((x) => ({ ...x, info: { ...x.info, [k]: v } }));
