@@ -3606,6 +3606,10 @@ export type Database = {
         Args: { _event: string; _id: string; _typed_name?: string }
         Returns: string
       }
+      circular_mark_signed: {
+        Args: { _id: string; _on?: boolean; _user: string }
+        Returns: undefined
+      }
       circular_sign: {
         Args: { _id: string; _save?: boolean; _signature: string }
         Returns: Json

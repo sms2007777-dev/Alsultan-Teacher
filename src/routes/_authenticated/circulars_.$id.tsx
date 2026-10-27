@@ -75,6 +75,13 @@ function CircularView() {
     toast.success("تم تسجيل توقيعك"); await load();
   }
 
+  async function toggleSigned(r: Recipient, on: boolean) {
+    if (!window.confirm(on ? `تسجيل «وقّع» لـ ${r.person_name} (توقيع يدوي ورقي)؟` : `إلغاء التوقيع اليدوي لـ ${r.person_name}؟`)) return;
+    const { error } = await supabase.rpc("circular_mark_signed" as never, { _id: id, _user: r.user_id, _on: on } as never);
+    if (error) { toast.error(error.message); return; }
+    toast.success(on ? "تم تسجيل التوقيع" : "أُلغي التوقيع اليدوي"); await load();
+  }
+
   async function getPdf(): Promise<Blob> {
     if (!c) throw new Error("التعميم غير موجود");
     const { data, error } = await supabase.storage.from("circulars").download(c.file_path);
@@ -163,7 +170,12 @@ function CircularView() {
               <span className="rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-bold text-destructive">{rows.filter((x) => !x.s.done).length}</span>
             </div>
             <div className="flex flex-wrap gap-2">
-              {rows.filter((x) => !x.s.done).map(({ r }) => <div key={r.id} className="rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium">{shortName(r.person_name)}</div>)}
+              {rows.filter((x) => !x.s.done).map(({ r }) => isAdmin
+                ? <button key={r.id} type="button" title="اضغط لتسجيل توقيع يدوي ورقي" onClick={() => void toggleSigned(r, true)} className="rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium transition hover:border-gold hover:bg-gold/10">{shortName(r.person_name)}</button>
+                : <div key={r.id} className="rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium">{shortName(r.person_name)}</div>)}
+            </div>
+            {isAdmin && <p className="mt-2 text-xs text-muted-foreground">للتوقيع اليدوي بعد الطباعة: اضغط على الاسم ليُسجَّل «وقّع».</p>}
+            <div>
             </div>
           </section>
         )}
@@ -179,7 +191,7 @@ function CircularView() {
                 <div key={l} className="rounded-xl border border-border bg-card p-4 text-center"><div className="text-2xl font-extrabold text-primary">{v}</div><div className="text-xs text-muted-foreground">{l}</div></div>
               ))}
             </div>
-            <Table rows={rows} />
+            <Table rows={rows} onToggle={(r, on) => void toggleSigned(r, on)} />
           </section>
         )}
       </main>
@@ -196,21 +208,25 @@ function CircularView() {
   );
 }
 
-function Table({ rows }: { rows: { r: Recipient; s: ReturnType<typeof statusOf> }[] }) {
+function Table({ rows, onToggle }: { rows: { r: Recipient; s: ReturnType<typeof statusOf> }[]; onToggle?: (r: Recipient, on: boolean) => void }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-border">
       <table className="w-full border-collapse text-sm">
         <thead className="bg-muted"><tr>{["م", "الاسم", "الصفة", "الحالة", "التوقيع", "وقت التوقيع"].map((h) => <th key={h} className="border border-border px-2 py-2 text-right">{h}</th>)}</tr></thead>
-        <tbody>{rows.map(({ r, s }, i) => (
+        <tbody>{rows.map(({ r, s }, i) => {
+          const paper = s.signed?.verify_code === "PAPER";
+          return (
           <tr key={r.id}>
             <td className="border border-border px-2 py-1.5">{i + 1}</td>
             <td className="border border-border px-2 py-1.5 font-bold">{r.person_name}</td>
             <td className="border border-border px-2 py-1.5">{r.person_kind}</td>
-            <td className={`border border-border px-2 py-1.5 font-bold ${s.done ? "text-primary" : "text-destructive"}`}>{s.done ? "وقّع" : "لم يوقّع"}</td>
-            <td className="border border-border px-2 py-1">{s.signed?.signature ? <img src={s.signed.signature} alt={`توقيع ${r.person_name}`} className="h-10 max-w-[120px] object-contain" /> : "—"}{s.signed?.verify_code && <div className="text-[10px] text-muted-foreground">ت-{s.signed.verify_code}</div>}</td>
+            <td className={`border border-border px-2 py-1.5 font-bold ${s.done ? "text-primary" : "text-destructive"}`}>
+              {onToggle && (!s.done || paper) ? <button type="button" onClick={() => onToggle(r, !s.done)} className="underline decoration-dotted print:no-underline">{s.done ? "وقّع" : "لم يوقّع"}</button> : s.done ? "وقّع" : "لم يوقّع"}
+            </td>
+            <td className="border border-border px-2 py-1">{paper ? <span className="text-xs font-bold">توقيع يدوي ورقي</span> : s.signed?.signature ? <img src={s.signed.signature} alt={`توقيع ${r.person_name}`} className="h-10 max-w-[120px] object-contain" /> : "—"}{s.signed?.verify_code && !paper && <div className="text-[10px] text-muted-foreground">ت-{s.signed.verify_code}</div>}</td>
             <td className="border border-border px-2 py-1.5">{fmtDT(s.signed?.created_at)}</td>
           </tr>
-        ))}</tbody>
+        ); })}</tbody>
       </table>
     </div>
   );
