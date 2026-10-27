@@ -4,17 +4,20 @@ export type CEvent = { id: string; circular_id: string; user_id: string; actor_n
 
 export const shareUrl = (id: string) => `${typeof window === "undefined" ? "" : window.location.origin}/c/${id}`;
 export const whatsappUrl = (title: string, id: string) =>
-  `https://wa.me/?text=${encodeURIComponent(`تعميم: ${title}\nيرجى الدخول والتوقيع بالاطلاع:\n${shareUrl(id)}`)}`;
+  `https://wa.me/?text=${encodeURIComponent(`تعميم: ${title}\nيرجى الدخول والتوقيع:\n${shareUrl(id)}`)}`;
 export const fmtDT = (s?: string | null) => (s ? new Date(s).toLocaleString("ar-SA", { dateStyle: "medium", timeStyle: "short" }) : "—");
 export const fmtNo = (n?: number | string | null) => (n == null || n === "" ? "" : String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)] ?? d));
 
 export function statusOf(evs: CEvent[], userId: string) {
-  const mine = evs.filter((e) => e.user_id === userId);
-  const signed = mine.find((e) => e.event === "signed");
-  const opened = mine.filter((e) => e.event === "opened").sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
-  const visit = mine.filter((e) => e.event === "link_visit").sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
-  return { signed, opened, visit, done: Boolean(signed && opened) };
+  const signed = evs.find((e) => e.user_id === userId && e.event === "signed");
+  return { signed, done: Boolean(signed) };
 }
+
+/** الاسم الأول والأخير فقط للعرض المختصر. */
+export const shortName = (full: string) => {
+  const p = full.trim().split(/\s+/);
+  return p.length <= 2 ? full.trim() : `${p[0]} ${p[p.length - 1]}`;
+};
 
 /** تحميل ملف على الجهاز؛ وعلى الجوال يعرض مشاركة/حفظ في الملفات. */
 export async function deliverFile(blob: Blob, filename: string) {

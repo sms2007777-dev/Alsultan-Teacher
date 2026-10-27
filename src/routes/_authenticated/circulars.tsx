@@ -11,9 +11,9 @@ export const Route = createFileRoute("/_authenticated/circulars")({
   head: () => ({
     meta: [
       { title: "التعاميم | منصة السلطان الذكية" },
-      { name: "description", content: "إدارة التعاميم والاطلاع الإلزامي بالتوقيع الإلكتروني ومتابعة المستلمين." },
+      { name: "description", content: "إدارة التعاميم والتوقيع الإلكتروني ومتابعة المستلمين." },
       { property: "og:title", content: "التعاميم | منصة السلطان الذكية" },
-      { property: "og:description", content: "تعاميم بتوقيع إلزامي وسجل اطلاع محمي." },
+      { property: "og:description", content: "تعاميم بتوقيع إلكتروني وسجل متابعة محمي." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -38,7 +38,7 @@ function CircularsPage() {
     const [c, r, e] = await Promise.all([
       supabase.from("circulars").select("*").order("circular_date", { ascending: false }),
       supabase.from("circular_recipients").select("*").limit(10000),
-      supabase.from("circular_events").select("id,circular_id,user_id,actor_name,event,created_at").in("event", ["signed", "opened"]).limit(20000),
+      supabase.from("circular_events").select("id,circular_id,user_id,actor_name,event,created_at").eq("event", "signed").limit(20000),
     ]);
     setList((c.data ?? []) as Circular[]); setRecs((r.data ?? []) as Recipient[]); setEvs((e.data ?? []) as CEvent[]);
   }
@@ -146,7 +146,7 @@ function CircularsPage() {
       <main className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8">
         <div className="mb-8 flex flex-wrap items-center gap-4">
           <div className="ds-glyph"><IconEvidence className="h-6 w-6" /></div>
-          <div className="flex-1"><h1 className="font-display text-3xl">التعاميم</h1><p className="mt-1 text-sm text-muted-foreground">{isAdmin ? "رفع التعاميم وتحديد المستلمين ومتابعة الاطلاع" : "التعاميم الموجهة إليك — وقّع للاطلاع"}</p></div>
+          <div className="flex-1"><h1 className="font-display text-3xl">التعاميم</h1><p className="mt-1 text-sm text-muted-foreground">{isAdmin ? "رفع التعاميم وتحديد المستلمين ومتابعة التوقيع" : "التعاميم الموجهة إليك — قم بالتوقيع"}</p></div>
           {isAdmin && <button onClick={() => setEdit({ audience: "all", circular_date: new Date().toISOString().slice(0, 10), selected: [] })} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground hover:opacity-90"><Plus className="h-4 w-4" />تعميم جديد</button>}
         </div>
         {isAdmin && <div className="mb-5 inline-flex rounded-xl border border-border bg-card p-1 text-sm">{([["circ", "التعاميم"], ["letters", "الخطابات"]] as const).map(([k, t]) => <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-5 py-2 font-bold ${tab === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{t}</button>)}</div>}
@@ -168,12 +168,12 @@ function CircularsPage() {
                   <div className="text-xs text-muted-foreground">{fmtNo(c.circular_ref ?? c.circular_no) && `رقم ${fmtNo(c.circular_ref ?? c.circular_no)} · `}{new Date(c.circular_date).toLocaleDateString("ar-SA")} {isAdmin && `· ${rs.length} مستلم`}</div>
                 </Link>
                 {isAdmin ? <>
-                  <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">{done} / {rs.length} اطّلع</span>
+                  <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">{done} / {rs.length} وقّع</span>
                   <button title="نسخ الرابط" onClick={() => { void navigator.clipboard.writeText(shareUrl(c.id)); toast.success("تم نسخ الرابط"); }} className="rounded-lg border border-border p-2 hover:border-gold"><Copy className="h-4 w-4" /></button>
                   <a title="واتساب" href={whatsappUrl(c.title, c.id)} target="_blank" rel="noreferrer" className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-bold hover:border-gold">واتساب</a>
                   <button title="تعديل" onClick={() => setEdit({ ...c, selected: rs.map((r) => r.user_id) })} className="rounded-lg border border-border p-2 hover:border-gold"><Pencil className="h-4 w-4" /></button>
                   <button title="حذف" onClick={() => void del(c)} className="rounded-lg border border-border p-2 text-destructive hover:border-destructive"><Trash2 className="h-4 w-4" /></button>
-                </> : <span className={`rounded-full px-3 py-1 text-xs font-bold ${mine.signed ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>{mine.signed ? "وقّع واطّلع" : "لم يطّلع"}</span>}
+                </> : <span className={`rounded-full px-3 py-1 text-xs font-bold ${mine.signed ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>{mine.signed ? "وقّع" : "لم يوقّع"}</span>}
               </div>
             );
           })}
