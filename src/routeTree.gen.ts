@@ -50,6 +50,7 @@ import { Route as AuthenticatedDisciplineSupervisionRouteImport } from './routes
 import { Route as AuthenticatedDisciplineTodayRouteImport } from './routes/_authenticated/discipline_.today'
 import { Route as AuthenticatedGrowthWorkshopsRouteImport } from './routes/_authenticated/growth_.workshops'
 import { Route as AuthenticatedMadrasatiAnalysisRouteImport } from './routes/_authenticated/madrasati_.analysis'
+import { Route as AuthenticatedPerformanceImpactRouteImport } from './routes/_authenticated/performance_.impact'
 import { Route as AuthenticatedRecognitionCertificatesRouteImport } from './routes/_authenticated/recognition_.certificates'
 import { Route as AuthenticatedTeacherWorkCurriculumRouteImport } from './routes/_authenticated/teacher-work_.curriculum'
 import { Route as AuthenticatedTeacherWorkResultsRouteImport } from './routes/_authenticated/teacher-work_.results'
@@ -281,6 +282,12 @@ const AuthenticatedMadrasatiAnalysisRoute =
     path: '/madrasati/analysis',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedPerformanceImpactRoute =
+  AuthenticatedPerformanceImpactRouteImport.update({
+    id: '/performance_/impact',
+    path: '/performance/impact',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedRecognitionCertificatesRoute =
   AuthenticatedRecognitionCertificatesRouteImport.update({
     id: '/recognition_/certificates',
@@ -364,6 +371,7 @@ export interface FileRoutesByFullPath {
   '/discipline/today': typeof AuthenticatedDisciplineTodayRoute
   '/growth/workshops': typeof AuthenticatedGrowthWorkshopsRoute
   '/madrasati/analysis': typeof AuthenticatedMadrasatiAnalysisRoute
+  '/performance/impact': typeof AuthenticatedPerformanceImpactRoute
   '/recognition/certificates': typeof AuthenticatedRecognitionCertificatesRoute
   '/teacher-work/curriculum': typeof AuthenticatedTeacherWorkCurriculumRoute
   '/teacher-work/results': typeof AuthenticatedTeacherWorkResultsRoute
@@ -413,6 +421,7 @@ export interface FileRoutesByTo {
   '/discipline/today': typeof AuthenticatedDisciplineTodayRoute
   '/growth/workshops': typeof AuthenticatedGrowthWorkshopsRoute
   '/madrasati/analysis': typeof AuthenticatedMadrasatiAnalysisRoute
+  '/performance/impact': typeof AuthenticatedPerformanceImpactRoute
   '/recognition/certificates': typeof AuthenticatedRecognitionCertificatesRoute
   '/teacher-work/curriculum': typeof AuthenticatedTeacherWorkCurriculumRoute
   '/teacher-work/results': typeof AuthenticatedTeacherWorkResultsRoute
@@ -464,6 +473,7 @@ export interface FileRoutesById {
   '/_authenticated/discipline_/today': typeof AuthenticatedDisciplineTodayRoute
   '/_authenticated/growth_/workshops': typeof AuthenticatedGrowthWorkshopsRoute
   '/_authenticated/madrasati_/analysis': typeof AuthenticatedMadrasatiAnalysisRoute
+  '/_authenticated/performance_/impact': typeof AuthenticatedPerformanceImpactRoute
   '/_authenticated/recognition_/certificates': typeof AuthenticatedRecognitionCertificatesRoute
   '/_authenticated/teacher-work_/curriculum': typeof AuthenticatedTeacherWorkCurriculumRoute
   '/_authenticated/teacher-work_/results': typeof AuthenticatedTeacherWorkResultsRoute
@@ -515,6 +525,7 @@ export interface FileRouteTypes {
     | '/discipline/today'
     | '/growth/workshops'
     | '/madrasati/analysis'
+    | '/performance/impact'
     | '/recognition/certificates'
     | '/teacher-work/curriculum'
     | '/teacher-work/results'
@@ -564,6 +575,7 @@ export interface FileRouteTypes {
     | '/discipline/today'
     | '/growth/workshops'
     | '/madrasati/analysis'
+    | '/performance/impact'
     | '/recognition/certificates'
     | '/teacher-work/curriculum'
     | '/teacher-work/results'
@@ -614,6 +626,7 @@ export interface FileRouteTypes {
     | '/_authenticated/discipline_/today'
     | '/_authenticated/growth_/workshops'
     | '/_authenticated/madrasati_/analysis'
+    | '/_authenticated/performance_/impact'
     | '/_authenticated/recognition_/certificates'
     | '/_authenticated/teacher-work_/curriculum'
     | '/_authenticated/teacher-work_/results'
@@ -925,6 +938,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMadrasatiAnalysisRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/performance_/impact': {
+      id: '/_authenticated/performance_/impact'
+      path: '/performance/impact'
+      fullPath: '/performance/impact'
+      preLoaderRoute: typeof AuthenticatedPerformanceImpactRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/recognition_/certificates': {
       id: '/_authenticated/recognition_/certificates'
       path: '/recognition/certificates'
@@ -1009,6 +1029,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDisciplineTodayRoute: typeof AuthenticatedDisciplineTodayRoute
   AuthenticatedGrowthWorkshopsRoute: typeof AuthenticatedGrowthWorkshopsRoute
   AuthenticatedMadrasatiAnalysisRoute: typeof AuthenticatedMadrasatiAnalysisRoute
+  AuthenticatedPerformanceImpactRoute: typeof AuthenticatedPerformanceImpactRoute
   AuthenticatedRecognitionCertificatesRoute: typeof AuthenticatedRecognitionCertificatesRoute
   AuthenticatedTeacherWorkCurriculumRoute: typeof AuthenticatedTeacherWorkCurriculumRoute
   AuthenticatedTeacherWorkResultsRoute: typeof AuthenticatedTeacherWorkResultsRoute
@@ -1054,6 +1075,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDisciplineTodayRoute: AuthenticatedDisciplineTodayRoute,
   AuthenticatedGrowthWorkshopsRoute: AuthenticatedGrowthWorkshopsRoute,
   AuthenticatedMadrasatiAnalysisRoute: AuthenticatedMadrasatiAnalysisRoute,
+  AuthenticatedPerformanceImpactRoute: AuthenticatedPerformanceImpactRoute,
   AuthenticatedRecognitionCertificatesRoute:
     AuthenticatedRecognitionCertificatesRoute,
   AuthenticatedTeacherWorkCurriculumRoute:
