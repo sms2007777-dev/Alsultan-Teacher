@@ -98,7 +98,12 @@ function CircularView() {
       }
       setAtts(list);
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
-...
+  }
+
+  async function downloadPdf() {
+    if (!c) return;
+    try {
+      const blob = pdfBlob ?? (await getPdf());
       await deliverFile(blob, c.file_name || `تعميم-${c.id.slice(0, 8)}.pdf`);
     } catch (e) { toast.error((e as Error).message); }
   }
