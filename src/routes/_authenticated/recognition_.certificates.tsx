@@ -182,7 +182,7 @@ function CertificatesPage() {
 
           <section className="rounded-2xl border border-border bg-card p-4">
             <h2 className="mb-3 font-display text-base">معاينة</h2>
-            <div className="overflow-hidden rounded-lg border border-border"><div style={{ aspectRatio: "297/210" }} className="relative w-full"><div className="absolute inset-0 origin-top-right" style={{ width: "1123px", height: "794px", transform: "scale(var(--s))", ["--s" as string]: "0.55" }}><Certificate c={preview} school={school.name} /></div></div></div>
+            <div className="overflow-x-auto"><div className="mx-auto overflow-hidden rounded-lg border border-border" style={{ width: 618, height: 437 }}><div style={{ width: 1123, height: 794, transform: "scale(0.55)", transformOrigin: "top right" }}><Certificate c={preview} school={school.name} /></div></div></div>
             <button onClick={issue} disabled={saving} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-60">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}إصدار وطباعة {num(recipients.length || 0)} شهادة</button>
           </section>
         </div>) : (

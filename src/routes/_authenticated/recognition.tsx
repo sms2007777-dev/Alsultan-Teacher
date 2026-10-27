@@ -129,6 +129,7 @@ function RecognitionPage() {
           <Link to="/dashboard" className="grid h-10 w-10 place-items-center rounded-lg border border-border hover:bg-muted" aria-label="رجوع"><ArrowRight className="h-5 w-5" /></Link>
           <Award className="h-6 w-6 text-accent" />
           <h1 className="font-display text-lg sm:text-xl">التحفيز والتكريم</h1>
+          <Link to="/recognition/certificates" className="ms-auto flex items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-sm font-medium text-accent-foreground shadow transition hover:-translate-y-0.5"><Award className="h-4 w-4" />شهادات الشكر والتقدير</Link>
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8">
