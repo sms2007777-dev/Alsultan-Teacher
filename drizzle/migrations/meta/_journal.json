@@ -771,6 +771,13 @@
       "when": 1793040748437,
       "tag": "0109_pd_workshops",
       "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1793090049576,
+      "tag": "0110_circular_manual_sign",
+      "breakpoints": true
     }
   ]
 }
