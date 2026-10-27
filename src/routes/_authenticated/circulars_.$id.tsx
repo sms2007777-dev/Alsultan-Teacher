@@ -7,15 +7,15 @@ import { SignaturePad } from "@/components/signature-pad";
 import { PdfPages } from "@/components/pdf-pages";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
-import { type CEvent, type Circular, type Recipient, deliverFile, exportCsv, fmtDT, fmtNo, statusOf } from "@/lib/circulars";
+import { type CEvent, type Circular, type Recipient, deliverFile, exportCsv, fmtDT, fmtNo, shortName, statusOf } from "@/lib/circulars";
 
 export const Route = createFileRoute("/_authenticated/circulars_/$id")({
   head: () => ({
     meta: [
-      { title: "اطلاع على تعميم | منصة السلطان الذكية" },
-      { name: "description", content: "الإقرار والتوقيع الإلكتروني قبل فتح ملف التعميم ومتابعة الاطلاع." },
-      { property: "og:title", content: "اطلاع على تعميم | منصة السلطان الذكية" },
-      { property: "og:description", content: "وقّع إلكترونيًا للاطلاع على التعميم." },
+      { title: "تعميم | منصة السلطان الذكية" },
+      { name: "description", content: "الإقرار والتوقيع الإلكتروني قبل فتح ملف التعميم." },
+      { property: "og:title", content: "تعميم | منصة السلطان الذكية" },
+      { property: "og:description", content: "وقّع إلكترونيًا على التعميم." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -97,7 +97,6 @@ function CircularView() {
         if (r.data) { const b = new Blob([r.data], { type: a.mime || r.data.type }); list.push({ url: URL.createObjectURL(b), blob: b, name: a.name, mime: a.mime || r.data.type }); }
       }
       setAtts(list);
-      if (me) { await supabase.rpc("circular_log", { _id: id, _event: "opened" }); await load(); }
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   }
 
@@ -106,7 +105,6 @@ function CircularView() {
     try {
       const blob = pdfBlob ?? (await getPdf());
       await deliverFile(blob, c.file_name || `تعميم-${c.id.slice(0, 8)}.pdf`);
-      if (me) { await supabase.rpc("circular_log", { _id: id, _event: "opened" }); await load(); }
     } catch (e) { toast.error((e as Error).message); }
   }
 
@@ -115,7 +113,6 @@ function CircularView() {
 
   const rows = recs.map((r) => ({ r, s: statusOf(evs, r.user_id) }));
   const done = rows.filter((x) => x.s.done).length;
-  const signedOnly = rows.filter((x) => x.s.signed && !x.s.opened).length;
 
   return (
     <div dir="rtl" className="min-h-screen bg-background font-sans text-foreground">
@@ -147,7 +144,7 @@ function CircularView() {
               <button disabled={busy || !agree || !(useSaved ? saved : sig)} onClick={() => void sign()} className="mt-4 rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50">اعتماد التوقيع والإقرار</button>
             </>) : (<>
               <SignStamp e={mine.signed} name={me.person_name} />
-              <div className="mt-3 flex flex-wrap items-center gap-3 text-sm"><FileCheck2 className="h-5 w-5 text-primary" />وقّعت بتاريخ {fmtDT(mine.signed.created_at)}{mine.opened && <span className="text-muted-foreground">· أول اطلاع على الملف {fmtDT(mine.opened.created_at)}</span>}</div>
+              <div className="mt-3 flex flex-wrap items-center gap-3 text-sm"><FileCheck2 className="h-5 w-5 text-primary" />وقّعت بتاريخ {fmtDT(mine.signed.created_at)}</div>
               <div className="mt-4 flex flex-wrap gap-2">
                 <button disabled={busy} onClick={() => void openFile()} className="rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "جارٍ الفتح…" : "فتح ملف التعميم"}</button>
                 <button disabled={busy} onClick={() => void downloadPdf()} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-4 py-2.5 text-sm font-bold text-primary disabled:opacity-50"><Download className="h-4 w-4" />تحميل التعميم PDF</button>
@@ -159,15 +156,26 @@ function CircularView() {
         {pdf && <PdfPages url={pdf} title="ملف التعميم" />}
         {pdf && atts.length > 0 && <div className="mt-6"><h3 className="mb-3 font-bold">المرفقات ({atts.length})</h3><div className="grid gap-4">{atts.map((a, i) => <div key={i}><div className="mb-1 flex items-center justify-between gap-2 text-sm"><span className="truncate font-medium">{a.name}</span><button type="button" onClick={() => void deliverFile(a.blob, a.name)} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs text-primary"><Download className="h-3.5 w-3.5" />تحميل</button></div>{a.mime.startsWith("image/") ? <figure className="rounded-xl border border-border bg-card p-2"><img src={a.url} alt={a.name} className="mx-auto max-h-[80vh] rounded" /></figure> : a.mime === "application/pdf" ? <PdfPages url={a.url} title={a.name} /> : null}</div>)}</div></div>}
 
+        {rows.some((x) => !x.s.done) && (
+          <section className="mt-8">
+            <div className="mb-3 flex items-center gap-2">
+              <h2 className="font-display text-lg">لم يوقّعوا بعد</h2>
+              <span className="rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-bold text-destructive">{rows.filter((x) => !x.s.done).length}</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {rows.filter((x) => !x.s.done).map(({ r }) => <div key={r.id} className="rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium">{shortName(r.person_name)}</div>)}
+            </div>
+          </section>
+        )}
         {isAdmin && (
           <section className="mt-8">
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <h2 className="flex-1 font-display text-xl">سجل المتابعة</h2>
               <button onClick={() => printPage()} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm"><Printer className="h-4 w-4" />طباعة</button>
-              <button onClick={() => exportCsv(`متابعة-${c.title}`, [["الاسم", "الصفة", "الحالة", "وقت التوقيع", "وقت فتح الملف"], ...rows.map(({ r, s }) => [r.person_name, r.person_kind, s.done ? "وقّع واطّلع" : s.signed ? "وقّع ولم يفتح الملف" : "لم يطّلع", fmtDT(s.signed?.created_at), fmtDT(s.opened?.created_at)])])} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm"><Download className="h-4 w-4" />تصدير Excel</button>
+              <button onClick={() => exportCsv(`متابعة-${c.title}`, [["الاسم", "الصفة", "الحالة", "وقت التوقيع"], ...rows.map(({ r, s }) => [r.person_name, r.person_kind, s.done ? "وقّع" : "لم يوقّع", fmtDT(s.signed?.created_at)])])} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm"><Download className="h-4 w-4" />تصدير Excel</button>
             </div>
-            <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {[["المستلمون", recs.length], ["وقّع واطّلع", done], ["وقّع ولم يفتح", signedOnly], ["المتبقي", recs.length - done]].map(([l, v]) => (
+            <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {[["المستلمون", recs.length], ["وقّع", done], ["لم يوقّع", recs.length - done]].map(([l, v]) => (
                 <div key={l} className="rounded-xl border border-border bg-card p-4 text-center"><div className="text-2xl font-extrabold text-primary">{v}</div><div className="text-xs text-muted-foreground">{l}</div></div>
               ))}
             </div>
@@ -178,8 +186,8 @@ function CircularView() {
 
       {isAdmin && (
         <div className="hidden print:block circ-print" dir="rtl">
-          <PrintHeader title={`سجل الاطلاع على تعميم: ${c.title}${fmtNo(c.circular_ref ?? c.circular_no) ? ` — رقم التعميم: ${fmtNo(c.circular_ref ?? c.circular_no)}` : ""}`} />
-          <p className="my-2 text-sm">المستلمون: {recs.length} — وقّع واطّلع: {done} — المتبقي: {recs.length - done}</p>
+          <PrintHeader title={`سجل توقيعات تعميم: ${c.title}${fmtNo(c.circular_ref ?? c.circular_no) ? ` — رقم التعميم: ${fmtNo(c.circular_ref ?? c.circular_no)}` : ""}`} />
+          <p className="my-2 text-sm">المستلمون: {recs.length} — وقّع: {done} — لم يوقّع: {recs.length - done}</p>
           <Table rows={rows} />
         </div>
       )}
@@ -192,16 +200,15 @@ function Table({ rows }: { rows: { r: Recipient; s: ReturnType<typeof statusOf> 
   return (
     <div className="overflow-x-auto rounded-xl border border-border">
       <table className="w-full border-collapse text-sm">
-        <thead className="bg-muted"><tr>{["م", "الاسم", "الصفة", "الحالة", "التوقيع", "وقت التوقيع", "فتح الملف"].map((h) => <th key={h} className="border border-border px-2 py-2 text-right">{h}</th>)}</tr></thead>
+        <thead className="bg-muted"><tr>{["م", "الاسم", "الصفة", "الحالة", "التوقيع", "وقت التوقيع"].map((h) => <th key={h} className="border border-border px-2 py-2 text-right">{h}</th>)}</tr></thead>
         <tbody>{rows.map(({ r, s }, i) => (
           <tr key={r.id}>
             <td className="border border-border px-2 py-1.5">{i + 1}</td>
             <td className="border border-border px-2 py-1.5 font-bold">{r.person_name}</td>
             <td className="border border-border px-2 py-1.5">{r.person_kind}</td>
-            <td className={`border border-border px-2 py-1.5 font-bold ${s.done ? "text-primary" : "text-destructive"}`}>{s.done ? "وقّع واطّلع" : s.signed ? "وقّع ولم يفتح" : "لم يطّلع"}</td>
+            <td className={`border border-border px-2 py-1.5 font-bold ${s.done ? "text-primary" : "text-destructive"}`}>{s.done ? "وقّع" : "لم يوقّع"}</td>
             <td className="border border-border px-2 py-1">{s.signed?.signature ? <img src={s.signed.signature} alt={`توقيع ${r.person_name}`} className="h-10 max-w-[120px] object-contain" /> : "—"}{s.signed?.verify_code && <div className="text-[10px] text-muted-foreground">ت-{s.signed.verify_code}</div>}</td>
             <td className="border border-border px-2 py-1.5">{fmtDT(s.signed?.created_at)}</td>
-            <td className="border border-border px-2 py-1.5">{fmtDT(s.opened?.created_at)}</td>
           </tr>
         ))}</tbody>
       </table>
@@ -214,7 +221,7 @@ function SignStamp({ e, name }: { e: CEvent; name: string }) {
   return (
     <div className="inline-flex items-center gap-4 rounded-xl border-2 border-gold bg-background px-4 py-3">
       {e.signature && <img src={e.signature} alt="توقيعي" className="h-16 max-w-[160px] object-contain" />}
-      <div className="text-xs leading-6"><div className="font-bold text-primary">ختم الاطلاع</div><div>{name}</div><div className="text-muted-foreground">{hijri}</div>{e.verify_code && <div className="font-mono">ت-{e.verify_code}</div>}</div>
+      <div className="text-xs leading-6"><div className="font-bold text-primary">ختم التوقيع</div><div>{name}</div><div className="text-muted-foreground">{hijri}</div>{e.verify_code && <div className="font-mono">ت-{e.verify_code}</div>}</div>
     </div>
   );
 }
