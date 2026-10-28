@@ -1574,14 +1574,15 @@ function SubsNotifs() {
   );
 }
 
-type FRow = { tbl: "teacher_absences" | "staff_absences"; id: string; teacher_id: string; absence_date: string; excused: boolean; accountability_done: boolean; leave_uploaded: boolean };
+type FRow = { tbl: "teacher_absences" | "staff_absences"; id: string; teacher_id: string; absence_date: string; excused: boolean; excuse_note: string | null; accountability_done: boolean; leave_uploaded: boolean };
+const LEAVE_TYPES = ["إجازة مرضية", "إجازة اضطرارية"];
 function AbsenceFollowup({ teachers }: { teachers: Teacher[] }) {
   const [rows, setRows] = useState<FRow[]>([]);
   const [q, setQ] = useState("");
   const [loading, setLoading] = useState(true);
   const names = useMemo(() => Object.fromEntries(teachers.map((t) => [t.id, t.full_name])), [teachers]);
   useEffect(() => {
-    const cols = "id, teacher_id, absence_date, excused, accountability_done, leave_uploaded";
+    const cols = "id, teacher_id, absence_date, excused, excuse_note, accountability_done, leave_uploaded";
     Promise.all([
       supabase.from("teacher_absences").select(cols).gte("absence_date", yStart(CUR_YEAR)).lte("absence_date", yEnd(CUR_YEAR)).limit(5000),
       supabase.from("staff_absences").select(cols).gte("absence_date", yStart(CUR_YEAR)).lte("absence_date", yEnd(CUR_YEAR)).limit(5000),
@@ -1591,12 +1592,20 @@ function AbsenceFollowup({ teachers }: { teachers: Teacher[] }) {
       setRows(all); setLoading(false);
     });
   }, []);
+  const [manual, setManual] = useState<Record<string, string>>({});
+  const save = async (r: FRow, patch: Partial<FRow>) => {
+    setRows((rs) => rs.map((x) => (x.id === r.id ? { ...x, ...patch } : x)));
+    const { tbl: _t, id: _i, ...upd } = patch as FRow;
+    const { error } = await supabase.from(r.tbl).update(upd as never).eq("id", r.id);
+    if (error) { alert("تعذّر الحفظ"); setRows((rs) => rs.map((x) => (x.id === r.id ? r : x))); }
+  };
   const toggle = async (r: FRow, k: "accountability_done" | "leave_uploaded") => {
     const v = !r[k];
-    setRows((rs) => rs.map((x) => (x.id === r.id ? { ...x, [k]: v } : x)));
-    const { error } = await supabase.from(r.tbl).update((k === "accountability_done" ? { accountability_done: v } : { leave_uploaded: v })).eq("id", r.id);
-    if (error) { alert("تعذّر الحفظ"); setRows((rs) => rs.map((x) => (x.id === r.id ? { ...x, [k]: !v } : x))); }
+    if (k === "accountability_done") return save(r, { accountability_done: v });
+    // رفع الإجازة يحوّل الغياب إلى «بعذر» في سجل الدوام، والإلغاء يعيده بدون عذر
+    return save(r, v ? { leave_uploaded: true, excused: true } : { leave_uploaded: false, excused: false, excuse_note: null });
   };
+  const setType = (r: FRow, note: string | null) => save(r, { excuse_note: note });
   const list = rows.filter((r) => !q || (names[r.teacher_id] ?? "").includes(q));
   const dayName = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ar-SA", { weekday: "long" });
   const hijri = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" });
@@ -1614,13 +1623,24 @@ function AbsenceFollowup({ teachers }: { teachers: Teacher[] }) {
           {list.map((r, i) => (
             <div key={r.id} className="grid gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[1fr_auto_auto] sm:items-center">
               <div className="min-w-0">
-                <div className="flex items-center gap-2"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary">{(i + 1).toLocaleString("ar-SA", { useGrouping: false })}</span><span className="truncate font-semibold">{names[r.teacher_id] ?? "—"}</span>{r.excused && <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[11px] text-gold">بعذر</span>}</div>
+                <div className="flex items-center gap-2"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary">{(i + 1).toLocaleString("ar-SA", { useGrouping: false })}</span><span className="truncate font-semibold">{names[r.teacher_id] ?? "—"}</span>{r.excused && <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[11px] text-gold">بعذر{r.excuse_note ? `: ${r.excuse_note}` : ""}</span>}</div>
                 <div className="mt-1 text-xs text-muted-foreground">{dayName(r.absence_date)} — {hijri(r.absence_date)} — {r.absence_date}</div>
               </div>
               {r.leave_uploaded && !r.accountability_done
                 ? <button disabled title="رُفعت الإجازة فلا تلزم المساءلة" className="cursor-not-allowed rounded-xl border border-border bg-muted px-4 py-2 text-sm font-medium text-muted-foreground line-through opacity-60">عمل المساءلة — لا تلزم</button>
                 : <button onClick={() => toggle(r, "accountability_done")} className={`rounded-xl px-4 py-2 text-sm font-medium transition ${r.accountability_done ? "bg-primary text-primary-foreground" : "border border-destructive/40 bg-destructive/5 text-destructive"}`}>{r.accountability_done ? "✓ تم عمل المساءلة" : "عمل المساءلة"}</button>}
               <button onClick={() => toggle(r, "leave_uploaded")} className={`rounded-xl px-4 py-2 text-sm font-medium transition ${r.leave_uploaded ? "bg-primary text-primary-foreground" : "border border-gold/50 bg-gold/10 text-gold"}`}>{r.leave_uploaded ? "✓ تم رفع الإجازة" : "لم يتم رفع الإجازة"}</button>
+              {r.leave_uploaded && (() => {
+                const isManual = r.id in manual || (!!r.excuse_note && !LEAVE_TYPES.includes(r.excuse_note));
+                return (
+                  <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3 sm:col-span-3">
+                    <span className="text-xs text-muted-foreground">نوع العذر:</span>
+                    {LEAVE_TYPES.map((t) => <button key={t} onClick={() => { setManual(({ [r.id]: _, ...m }) => m); setType(r, t); }} className={`rounded-full border px-3 py-1 text-xs transition ${r.excuse_note === t ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary hover:text-primary"}`}>{t.replace("إجازة ", "")}</button>)}
+                    <button onClick={() => setManual((m) => ({ ...m, [r.id]: isManual ? (r.excuse_note ?? "") : "" }))} className={`rounded-full border px-3 py-1 text-xs transition ${isManual ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary hover:text-primary"}`}>كتابة يدوية</button>
+                    {isManual && <input value={manual[r.id] ?? r.excuse_note ?? ""} onChange={(e) => setManual((m) => ({ ...m, [r.id]: e.target.value }))} onBlur={(e) => setType(r, e.target.value.trim() || null)} placeholder="اكتب سبب العذر" className="h-8 min-w-48 flex-1 rounded-lg border border-border bg-background px-2 text-xs" />}
+                  </div>
+                );
+              })()}
             </div>
           ))}
         </div>
