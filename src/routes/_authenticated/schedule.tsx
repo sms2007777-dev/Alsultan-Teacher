@@ -1068,6 +1068,9 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
                             })}
                           </optgroup>
                         </select>
+                        {cur?.substitute_teacher_id && busyAt(cur.substitute_teacher_id, n.period) && (
+                          <span className="no-print mt-1 inline-flex rounded-full border border-destructive/40 bg-destructive/5 px-2 py-0.5 text-[10px] font-bold text-destructive">لديه حصة في هذا الوقت</span>
+                        )}
                         {staffSel.length > 0 && (
                           <select value={cur?.substitute_staff_id ?? ""} onChange={(e) => setStaffSub(n, e.target.value)} className={`no-print ${inputCls} mt-1`}>
                             <option value="">— أو سند إلى إداري —</option>
