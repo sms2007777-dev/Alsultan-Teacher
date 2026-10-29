@@ -3,6 +3,7 @@ import { ArrowRight, Printer } from "lucide-react";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { ar, normName } from "@/lib/schedule-utils";
+import { gradeRank } from "@/lib/grade-order";
 
 type Row = { id?: string; subject: string; grade: string; section: string; exam_type: string; max_score: number; thresholds: any; students: { name: string; score: number | null }[]; wizard?: any; created_at?: string };
 type Hit = { subject: string; score: number; max: number; near: boolean };
@@ -33,11 +34,11 @@ export function collectStrugglers(rows: Row[], withNear: boolean, nearPct = 10) 
       map.set(k, e);
     }
   }
-  return [...map.values()].sort((a, b) => b.hits.length - a.hits.length || a.cls.localeCompare(b.cls, "ar") || a.name.localeCompare(b.name, "ar"));
+  return [...map.values()].sort((a, b) => b.hits.length - a.hits.length || a.cls.localeCompare(b.cls, "ar", { numeric: true }) || a.name.localeCompare(b.name, "ar"));
 }
 
 export function StrugglersReport({ list, onBack }: { list: Row[]; onBack: () => void }) {
-  const grades = useMemo(() => [...new Set(list.map((r) => baseGrade(r.grade)).filter(Boolean))], [list]);
+  const grades = useMemo(() => [...new Set(list.map((r) => baseGrade(r.grade)).filter(Boolean))].sort((a, b) => gradeRank(a) - gradeRank(b)), [list]);
   const [grade, setGrade] = useState(grades[0] ?? "");
   const types = useMemo(() => [...new Set(list.filter((r) => baseGrade(r.grade) === grade).map((r) => r.exam_type).filter(Boolean))], [list, grade]);
   const [type, setType] = useState("");

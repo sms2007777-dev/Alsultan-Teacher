@@ -3,13 +3,14 @@ import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
-import { ArrowRight, BrainCircuit, Check, ClipboardList, FileUp, Loader2, Plus, Printer, Save, Settings2, Trash2, X } from "lucide-react";
+import { ArrowRight, BrainCircuit, Check, ClipboardList, FileUp, Loader2, Plus, Printer, Save, Search, Settings2, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { byGrade } from "@/lib/grade-order";
 import { ar, normName, pdfToImages } from "@/lib/schedule-utils";
 import { PlanDoc, type Plan } from "@/components/results-plans";
+import { ResultsInsights } from "@/components/results-insights";
 import { StrugglersReport } from "@/components/strugglers-report";
 import { ResultsWizard, blankWizard, type WState } from "@/components/results-wizard";
 import { analyzeResults, extractResults, type EnrichRow, type PlanRow, type ResultsAI } from "@/lib/results-ai.functions";
@@ -156,6 +157,10 @@ function ResultsPage() {
   const st = useMemo(() => (cur ? stats(cur) : null), [cur]);
   const base = useMemo(() => (cur?.baseline_id ? list.find((x) => x.id === cur.baseline_id) ?? null : null), [cur, list]);
   const planGroups = useMemo(() => list.map((a) => ({ a, plans: (wizOf(a).plans ?? []) as Plan[] })).filter((g) => g.plans.length), [list]);
+  const [q, setQ] = useState("");
+  const [pq, setPq] = useState("");
+  const [insight, setInsight] = useState<null | "student" | "teacher">(null);
+  const shown = useMemo(() => list.filter((a) => match(a, q)), [list, q]);
   const planTotal = planGroups.reduce((n, g) => n + g.plans.length, 0);
   const cmp = useMemo(() => {
     if (!cur || !base || !st) return null;
@@ -243,19 +248,23 @@ function ResultsPage() {
             if (error) { toast.error("تعذّر الحفظ"); return false; }
             setCur((c) => (c ? { ...c, id: (data as any).id } : c)); void load(); return true;
           }} />
+        ) : insight ? (
+          <ResultsInsights list={list as any} initial={insight} onBack={() => setInsight(null)} />
         ) : strug ? (
           <StrugglersReport list={list as any} onBack={() => setStrug(false)} />
         ) : showPlans ? (
-          <div className="ra-screen"><PlansHub groups={planGroups} onBack={() => setShowPlans(false)} onPrint={(a, p) => doPrint({ kind: "plan", a, p })} onOpen={(a) => { setShowPlans(false); setCur(a); }} /></div>
+          <div className="ra-screen"><PlansHub groups={planGroups.filter((g) => match(g.a, pq) || g.plans.some((p: any) => JSON.stringify(p).includes(pq.trim())))} q={pq} setQ={setPq} onBack={() => setShowPlans(false)} onPrint={(a, p) => doPrint({ kind: "plan", a, p })} onOpen={(a) => { setShowPlans(false); setCur(a); }} /></div>
         ) : (
           <div className="ra-screen">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div><h1 className="text-2xl font-extrabold text-primary">تحليل النتائج</h1><p className="text-sm text-muted-foreground">حوّل نتائج الطلاب إلى تشخيص وخطط علاجية وإثرائية قابلة للمتابعة.</p></div>
-              <div className="flex flex-wrap gap-2"><button onClick={() => setStrug(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">الطلاب المتعثرون حسب الصف</button><button onClick={() => setShowPlans(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold bg-gold/10 px-4 font-bold text-primary"><ClipboardList className="h-4 w-4" /> الخطط العلاجية والإثرائية{planTotal ? ` (${ar(planTotal)})` : ""}</button><button onClick={() => setCur(blank())} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 font-bold text-primary-foreground"><Plus className="h-4 w-4" /> تحليل جديد</button></div>
+              <div className="flex flex-wrap gap-2"><button onClick={() => setInsight("student")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">تقرير الطالب المتعثر</button><button onClick={() => setInsight("teacher")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">تقرير المعلم</button><button onClick={() => setStrug(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">الطلاب المتعثرون حسب الصف</button><button onClick={() => setShowPlans(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold bg-gold/10 px-4 font-bold text-primary"><ClipboardList className="h-4 w-4" /> الخطط العلاجية والإثرائية{planTotal ? ` (${ar(planTotal)})` : ""}</button><button onClick={() => setCur(blank())} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 font-bold text-primary-foreground"><Plus className="h-4 w-4" /> تحليل جديد</button></div>
             </div>
+            <div className="mt-4"><SearchBox q={q} setQ={setQ} ph="ابحث عن تحليل بالعنوان أو المادة أو الصف أو المعلم أو نوع الاختبار" /></div>
+            {list.length && !shown.length ? <p className={`${card} mt-3 text-center text-sm text-muted-foreground`}>لا توجد نتائج مطابقة للبحث.</p> : null}
             {!list.length ? <p className={`${card} text-center text-sm text-muted-foreground`}>لا توجد تحليلات محفوظة بعد.</p> : (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {list.map((a) => { const s = stats(a); return (
+                {shown.map((a) => { const s = stats(a); return (
                   <div key={a.id} className={`${card} cursor-pointer transition hover:border-gold`} onClick={() => setCur(a)}>
                     <div className="flex items-start justify-between gap-2">
                       <div><b className="text-primary">{a.title}</b><p className="text-xs text-muted-foreground">{a.subject} · {a.grade} {a.section} · {a.exam_type}</p>{(a as any).wizard?.info?.teacher ? <p className="mt-1 text-[11px] text-muted-foreground">المعلمون: {(a as any).wizard.info.teacher}</p> : null}</div>
@@ -348,13 +357,14 @@ function PlanQuickPrint({ a, p }: { a: Analysis; p: Plan }) {
 }
 
 /** شاشة الخطط العلاجية والإثرائية والدعم المولدة من كل التحليلات المحفوظة */
-function PlansHub({ groups, onBack, onPrint, onOpen }: { groups: { a: Analysis; plans: Plan[] }[]; onBack: () => void; onPrint: (a: Analysis, p: Plan) => void; onOpen: (a: Analysis) => void }) {
+function PlansHub({ groups, onBack, onPrint, onOpen, q, setQ }: { q: string; setQ: (v: string) => void; groups: { a: Analysis; plans: Plan[] }[]; onBack: () => void; onPrint: (a: Analysis, p: Plan) => void; onOpen: (a: Analysis) => void }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h1 className="text-2xl font-extrabold text-primary">الخطط العلاجية والإثرائية والدعم</h1><p className="text-sm text-muted-foreground">جميع الخطط المولدة من تحليلات النتائج المحفوظة — اطبع أي خطة مباشرة.</p></div>
         <button onClick={onBack} className="inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 font-bold text-primary"><ArrowRight className="h-4 w-4" /> رجوع</button>
       </div>
+      <SearchBox q={q} setQ={setQ} ph="ابحث عن خطة بالمادة أو الصف أو المعلم أو محتوى الخطة" />
       {!groups.length ? <p className="rounded-2xl border border-border bg-card p-5 text-center text-sm text-muted-foreground">لم تُولَّد خطط بعد — افتح أي تحليل ثم انتقل إلى خطوة «الخطط العلاجية والإثرائية» وولّد الخطط.</p> : (
         <div className="space-y-5">
           {groups.map((g) => (
@@ -446,5 +456,20 @@ function AISections({ ai, onChange, card }: { ai: ResultsAI; onChange: (a: Resul
         <button className="no-print mt-2 text-xs font-bold text-primary" onClick={() => onChange({ ...ai, suggestions: [...sugg, { text: "", kind: "" }] })}>+ إضافة اقتراح</button>
       </section>
     </>
+  );
+}
+
+function match(a: Analysis, q: string) {
+  const t = q.trim(); if (!t) return true;
+  const w = (a as any).wizard?.info ?? {};
+  return [a.title, a.subject, a.grade, a.section, a.exam_type, w.teacher, w.term, w.year].filter(Boolean).join(" ").includes(t);
+}
+function SearchBox({ q, setQ, ph }: { q: string; setQ: (v: string) => void; ph: string }) {
+  return (
+    <div className="relative no-print">
+      <Search className="absolute right-3 top-3 h-4 w-4 text-muted-foreground" />
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={ph} className="h-10 w-full rounded-lg border border-input bg-background pr-9 pl-9 text-sm" />
+      {q ? <button onClick={() => setQ("")} className="absolute left-3 top-3 text-muted-foreground" aria-label="مسح"><X className="h-4 w-4" /></button> : null}
+    </div>
   );
 }
