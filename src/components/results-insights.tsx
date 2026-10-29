@@ -251,7 +251,8 @@ function StudentReport({ all, inp, isAdmin }: { all: Res[]; inp: string; isAdmin
             <StudentDoc cur={cur} subj={subj} ai={ai} />
           </div>
         )}
-      </section>
+        </section>
+      </div>
       {batch ? (
         <div className="ri-batch" aria-hidden>
           {batch.map((s) => (
@@ -259,7 +260,7 @@ function StudentReport({ all, inp, isAdmin }: { all: Res[]; inp: string; isAdmin
           ))}
         </div>
       ) : null}
-    </div>
+    </>
   );
 }
 
