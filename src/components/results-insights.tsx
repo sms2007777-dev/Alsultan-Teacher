@@ -306,11 +306,11 @@ function TeacherReport({ all, inp }: { all: Res[]; inp: string }) {
     if (!t || !subjects.length) return;
     setBusyAI(true);
     try {
-      const r = await diag({
+      const r = await diag({ data: {
         name: t, avg, passPct, struggling: strug.filter((s) => s.subs.some((x) => x.fail)).length, count: n,
         classes: subjects.map((s) => ({ subject: s.subject, grade: s.grade, cls: s.cls, n: s.n, fail: s.fail, avg: s.avg, passPct: s.passPct })),
         strugglers: strug.slice(0, 40).map((s) => ({ name: s.name, grade: s.grade, cls: s.cls, subs: s.subs.map((x) => ({ subject: x.subject, score: x.score, max: x.max, status: status(x) })) })),
-      });
+      } });
       setAi(r);
       toast.success("ولّد التشخيص والتوصيات — راجعه وحرّره قبل الطباعة");
     } catch (e: any) { toast.error(e?.message ?? "تعذّر التوليد"); }
