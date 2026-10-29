@@ -56,14 +56,28 @@ export async function callModel(system: string, content: any[]) {
     headers: { "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
     fetch: runIdFetch.fetch,
   });
+  // تخزين مؤقت: الطلب المطابق تمامًا (نفس البيانات والتعليمات) يُعاد من الحفظ دون استهلاك رصيد
+  let cacheKey: string | null = null;
+  let admin: any = null;
+  try {
+    const raw = JSON.stringify([system, content]);
+    if (raw.length < 400_000) {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+      cacheKey = [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      admin = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+      const { data } = await admin.from("ai_cache").select("response,created_at").eq("key", cacheKey).maybeSingle();
+      if (data?.response && Date.now() - new Date(data.created_at).getTime() < 30 * 864e5) return data.response as string;
+    }
+  } catch { cacheKey = null; }
   try {
     const r = await generateText({
       model: provider.responses("openai/gpt-6-astra"),
-      system,
+      system: `${system}\n\nقواعد إلزامية: اعتمد فقط على الأرقام والبيانات المعطاة والإحصاءات المحسوبة فيها، لا تخترع أرقامًا أو أسبابًا، ولا تكرر الفكرة نفسها بصيغ مختلفة، وكن موجزًا.`,
       messages: [{ role: "user", content }],
       providerOptions: { openai: { store: false, reasoningEffort: "low" } },
     });
     if (!r.text.trim()) throw Object.assign(new Error("empty"), { empty: true });
+    if (cacheKey && admin) await admin.from("ai_cache").upsert({ key: cacheKey, response: r.text, created_at: new Date().toISOString() }).then(() => {}, () => {});
     return r.text;
   } catch (e: any) {
     if (e?.empty) throw new Error("لم يصل رد من التحليل، أعد المحاولة");
