@@ -158,6 +158,16 @@ function PlansPage() {
       {loading ? <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
         : !cat ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {!mine && (
+              <Link to="/plans/delivery" className="section-nav-card group min-h-0 p-4 text-right">
+                <div className="section-nav-glyph h-10 w-10"><ClipboardList className="h-5 w-5" /></div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-lg font-extrabold leading-7">متابعة الإنجاز والتسليم</h3>
+                  <p className="text-xs text-muted-foreground">حالة جميع المستخدمين لكل بند ونسبة الإنجاز</p>
+                </div>
+                <ChevronLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </Link>
+            )}
             {visibleCats.map((c) => {
               const list = plans.filter((p) => p.category === c.code);
               const items = list.flatMap((p) => p.items);
