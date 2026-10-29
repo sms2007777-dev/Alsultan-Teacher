@@ -2,8 +2,12 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { APICallError, NoObjectGeneratedError, Output, streamText } from "ai";
 import { z } from "zod";
 import { createLovableAiGatewayRunIdFetch } from "./run-id.server.ts";
+import { cachedAi } from "./cache.server.ts";
 
 export async function proposeWeeklyWork(apiKey: string, role: "academic" | "school", context: string) {
+  return cachedAi(["weekly", role, context], () => proposeWeeklyWorkRaw(apiKey, role, context), (r) => !!r.days);
+}
+async function proposeWeeklyWorkRaw(apiKey: string, role: "academic" | "school", context: string): Promise<{ error: string | null; days: string[][] | null }> {
   const gateway = createLovableAiGatewayRunIdFetch();
   const provider = createOpenAI({
     baseURL: "https://ai.gateway.lovable.dev/v1", apiKey,

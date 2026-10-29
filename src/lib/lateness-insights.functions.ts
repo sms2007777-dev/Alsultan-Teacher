@@ -109,6 +109,8 @@ export const analyzeLateness = createServerFn({ method: "POST" })
 
     let text = "";
     try {
+      const { cachedAi } = await import("./ai/cache.server.ts");
+      text = await cachedAi(["lateness", system, prompt], async () => {
       const result = streamText({
         model: provider.responses("openai/gpt-6-astra"),
         system,
@@ -123,7 +125,8 @@ export const analyzeLateness = createServerFn({ method: "POST" })
           },
         },
       });
-      text = await result.text;
+      return await result.text;
+    }, (t) => !!t.trim());
     } catch (e: any) {
       const status = e?.statusCode ?? e?.status;
       if (status === 402) throw new Error("رصيد الذكاء الاصطناعي غير كافٍ. أضف رصيدًا من إعدادات مساحة العمل ثم أعد المحاولة.");

@@ -36,6 +36,8 @@ export const extractSchedule = createServerFn({ method: "POST" })
     ].join("\n");
     const hint = data.teacherHint ? `هذا الملف لجدول المعلم: ${data.teacherHint}. ضع اسمه في كل عنصر.` : "قد يحتوي الملف جداول عدة معلمين.";
 
+    const { cachedAi } = await import("./ai/cache.server.ts");
+    const text: string = await cachedAi(["schedule", system, hint, data.images], async () => {
     const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
@@ -52,7 +54,8 @@ export const extractSchedule = createServerFn({ method: "POST" })
     if (res.status === 402) throw new Error("نفد رصيد الذكاء الاصطناعي في مساحة العمل");
     if (!res.ok) throw new Error("تعذّر قراءة الملف");
     const json: any = await res.json();
-    const text: string = json.choices?.[0]?.message?.content ?? "";
+    return (json.choices?.[0]?.message?.content ?? "") as string;
+    }, (t) => t.includes("{"));
     const s = text.indexOf("{"), e = text.lastIndexOf("}");
     if (s < 0) throw new Error("لم يتم التعرف على جدول في الملف");
     const parsed = JSON.parse(text.slice(s, e + 1));
