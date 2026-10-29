@@ -1056,9 +1056,21 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
                         ) : null}
                         <select value={cur?.substitute_teacher_id ?? ""} onChange={(e) => setSub(n, e.target.value)} className={`no-print ${inputCls} ${cur?.substitute_teacher_id || cur?.substitute_staff_id ? "" : "border-destructive/50"}`}>
                           <option value="">— اختر معلمًا —</option>
-                          {cands.map((t) => <option key={t.id} value={t.id}>{t.full_name} ({ar(monthCount.get(t.id) ?? 0)} هذا الشهر)</option>)}
-                          {cur?.substitute_teacher_id && !cands.some((c) => c.id === cur.substitute_teacher_id) && <option value={cur.substitute_teacher_id}>{name(cur.substitute_teacher_id)}</option>}
+                          <optgroup label="متاحون (بدون حصة)">
+                            {cands.map((t) => <option key={t.id} value={t.id}>{t.full_name} ({ar(monthCount.get(t.id) ?? 0)} هذا الشهر)</option>)}
+                          </optgroup>
+                          <optgroup label="اختيار يدوي — بقية المعلمين">
+                            {teachers.filter((t) => !absent.includes(t.id) && !cands.some((c) => c.id === t.id)).map((t) => {
+                              const busy = busyAt(t.id, n.period);
+                              const dup = subs.some((s) => s.period === n.period && s.substitute_teacher_id === t.id && s.absent_teacher_id !== n.teacher_id);
+                              const tags = [busy && "⚠ لديه حصة", dup && "مُسند لانتظار آخر", t.no_substitution && "مستثنى"].filter(Boolean).join(" · ");
+                              return <option key={t.id} value={t.id}>{t.full_name} ({ar(monthCount.get(t.id) ?? 0)} هذا الشهر){tags ? ` — ${tags}` : ""}</option>;
+                            })}
+                          </optgroup>
                         </select>
+                        {cur?.substitute_teacher_id && busyAt(cur.substitute_teacher_id, n.period) && (
+                          <span className="no-print mt-1 inline-flex rounded-full border border-destructive/40 bg-destructive/5 px-2 py-0.5 text-[10px] font-bold text-destructive">لديه حصة في هذا الوقت</span>
+                        )}
                         {staffSel.length > 0 && (
                           <select value={cur?.substitute_staff_id ?? ""} onChange={(e) => setStaffSub(n, e.target.value)} className={`no-print ${inputCls} mt-1`}>
                             <option value="">— أو سند إلى إداري —</option>
