@@ -2,7 +2,7 @@ import { createOpenAI } from '@ai-sdk/openai';
 import { APICallError, Output, streamText } from 'ai';
 import { z } from 'zod';
 import { createLovableAiGatewayRunIdFetch } from './run-id.server.ts';
-import { cachedAi } from './cache.server';
+import { cachedAi } from './cache.server.ts';
 
 export async function readReportOutline(apiKey: string, images: string[], previousTitle: string) {
   return cachedAi(['outline', images, previousTitle], () => readReportOutlineRaw(apiKey, images, previousTitle), (r) => !r.error && r.items.length > 0);

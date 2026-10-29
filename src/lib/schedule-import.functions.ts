@@ -36,7 +36,7 @@ export const extractSchedule = createServerFn({ method: "POST" })
     ].join("\n");
     const hint = data.teacherHint ? `هذا الملف لجدول المعلم: ${data.teacherHint}. ضع اسمه في كل عنصر.` : "قد يحتوي الملف جداول عدة معلمين.";
 
-    const { cachedAi } = await import("./ai/cache.server");
+    const { cachedAi } = await import("./ai/cache.server.ts");
     const text: string = await cachedAi(["schedule", system, hint, data.images], async () => {
     const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",

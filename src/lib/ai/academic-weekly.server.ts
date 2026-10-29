@@ -2,7 +2,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { APICallError, NoObjectGeneratedError, Output, streamText } from "ai";
 import { z } from "zod";
 import { createLovableAiGatewayRunIdFetch } from "./run-id.server.ts";
-import { cachedAi } from "./cache.server";
+import { cachedAi } from "./cache.server.ts";
 
 export async function proposeWeeklyWork(apiKey: string, role: "academic" | "school", context: string) {
   return cachedAi(["weekly", role, context], () => proposeWeeklyWorkRaw(apiKey, role, context), (r) => !!r.days);

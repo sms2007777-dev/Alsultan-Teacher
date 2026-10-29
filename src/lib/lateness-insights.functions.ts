@@ -109,7 +109,7 @@ export const analyzeLateness = createServerFn({ method: "POST" })
 
     let text = "";
     try {
-      const { cachedAi } = await import("./ai/cache.server");
+      const { cachedAi } = await import("./ai/cache.server.ts");
       text = await cachedAi(["lateness", system, prompt], async () => {
       const result = streamText({
         model: provider.responses("openai/gpt-6-astra"),
