@@ -154,6 +154,7 @@ function ResultsPage() {
   const [me, setMe] = useState<string | null>(null);
   useEffect(() => { void load(); void supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null)); }, []);
 
+
   const st = useMemo(() => (cur ? stats(cur) : null), [cur]);
   const base = useMemo(() => (cur?.baseline_id ? list.find((x) => x.id === cur.baseline_id) ?? null : null), [cur, list]);
   const planGroups = useMemo(() => list.map((a) => ({ a, plans: (wizOf(a).plans ?? []) as Plan[] })).filter((g) => g.plans.length), [list]);
@@ -249,7 +250,7 @@ function ResultsPage() {
             setCur((c) => (c ? { ...c, id: (data as any).id } : c)); void load(); return true;
           }} />
         ) : insight ? (
-          <ResultsInsights list={list as any} initial={insight} onBack={() => setInsight(null)} />
+          <ResultsInsights list={list as any} initial={insight} isAdmin={isAdmin} onBack={() => setInsight(null)} />
         ) : strug ? (
           <StrugglersReport list={list as any} onBack={() => setStrug(false)} />
         ) : showPlans ? (
