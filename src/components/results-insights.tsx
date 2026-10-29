@@ -166,12 +166,12 @@ function StudentReport({ all, inp, isAdmin }: { all: Res[]; inp: string; isAdmin
     if (!cur || !subj.length) return;
     setBusyAI(true);
     try {
-      const r = await diag({
+      const r = await diag({ data: {
         name: cur.name, grade: cur.grade, cls: cur.cls,
         avg: subj.reduce((n, s) => n + s.last.pct, 0) / subj.length,
         failing: subj.filter((s) => s.last.fail).map((s) => s.subject),
         subjects: subj.map((s) => ({ subject: s.subject, teacher: s.teachers.join("، "), type: s.last.type, pct: s.last.pct, trend: s.trend, status: status(s.last) })),
-      });
+      } });
       setAiMap((m) => ({ ...m, [cur.key]: r }));
       toast.success("ولّد التشخيص والتوصيات — راجعه وحرّره قبل الطباعة");
     } catch (e: any) { toast.error(e?.message ?? "تعذّر التوليد"); }
