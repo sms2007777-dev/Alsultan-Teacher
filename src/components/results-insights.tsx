@@ -6,7 +6,7 @@ import { ar, normName } from "@/lib/schedule-utils";
 import { byGrade } from "@/lib/grade-order";
 
 type Row = { id?: string; title?: string; subject: string; grade: string; section: string; exam_type: string; max_score: number; thresholds: any; students: { name: string; score: number | null }[]; wizard?: any; created_at?: string };
-type Res = { id?: string; subject: string; grade: string; cls: string; type: string; date: string; name: string; score: number; max: number; pass: number; pct: number; fail: boolean; near: boolean; teachers: string[] };
+type Res = { id?: string | undefined; subject: string; grade: string; cls: string; type: string; date: string; name: string; score: number; max: number; pass: number; pct: number; fail: boolean; near: boolean; teachers: string[] };
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const split = (s: unknown) => String(s ?? "").split(/[،,]/).map((x) => x.trim()).filter(Boolean);
