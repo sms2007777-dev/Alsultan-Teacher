@@ -36,7 +36,7 @@ const ST: Record<St, { label: string; cls: string }> = {
 const ad = (n: number | string) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩".charAt(Number(d)));
 const today = () => new Date().toISOString().slice(0, 10);
 const hijri = (d: string) => { try { return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d + "T12:00:00")); } catch { return d; } };
-export function deliveryStats(entries: { status: St }[]) {
+function deliveryStats(entries: { status: St }[]) {
   const total = entries.length;
   const finished = entries.filter((e) => e.status === "finished").length;
   const delivered = entries.filter((e) => e.status === "delivered").length;
