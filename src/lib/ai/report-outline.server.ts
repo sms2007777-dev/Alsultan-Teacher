@@ -2,8 +2,12 @@ import { createOpenAI } from '@ai-sdk/openai';
 import { APICallError, Output, streamText } from 'ai';
 import { z } from 'zod';
 import { createLovableAiGatewayRunIdFetch } from './run-id.server.ts';
+import { cachedAi } from './cache.server';
 
 export async function readReportOutline(apiKey: string, images: string[], previousTitle: string) {
+  return cachedAi(['outline', images, previousTitle], () => readReportOutlineRaw(apiKey, images, previousTitle), (r) => !r.error && r.items.length > 0);
+}
+async function readReportOutlineRaw(apiKey: string, images: string[], previousTitle: string) {
   const gateway = createLovableAiGatewayRunIdFetch();
   const provider = createOpenAI({ baseURL: 'https://ai.gateway.lovable.dev/v1', apiKey,
     headers: { 'Lovable-API-Key': apiKey, 'X-Lovable-AIG-SDK': 'vercel-ai-sdk' }, fetch: gateway.fetch });
@@ -24,6 +28,9 @@ export async function readReportOutline(apiKey: string, images: string[], previo
   }
 }
 export async function writeReportGoals(apiKey: string, title: string, idea: string) {
+  return cachedAi(['goals', title, idea], () => writeReportGoalsRaw(apiKey, title, idea), (t) => !!t);
+}
+async function writeReportGoalsRaw(apiKey: string, title: string, idea: string) {
   const gateway = createLovableAiGatewayRunIdFetch();
   const provider = createOpenAI({ baseURL: 'https://ai.gateway.lovable.dev/v1', apiKey,
     headers: { 'Lovable-API-Key': apiKey, 'X-Lovable-AIG-SDK': 'vercel-ai-sdk' }, fetch: gateway.fetch });
