@@ -76,7 +76,6 @@ export function ResultsInsights({ list, onBack, initial = "student", isAdmin = f
       <div className="ri-screen">
         {tab === "student" ? <StudentReport all={all} inp={inp} isAdmin={isAdmin} /> : tab === "teacher" ? <TeacherReport all={all} inp={inp} /> : <CompareView all={all} />}
       </div>
-      {tab === "student" ? <BatchPrintSlot /> : null}
     </div>
   );
 }
@@ -214,8 +213,9 @@ function StudentReport({ all, inp, isAdmin }: { all: Res[]; inp: string; isAdmin
   };
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
-      <aside className="no-print space-y-3 rounded-2xl border border-border bg-card p-3">
+    <>
+      <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
+        <aside className="no-print space-y-3 rounded-2xl border border-border bg-card p-3">
         <div className="relative"><Search className="absolute right-3 top-3 h-4 w-4 text-muted-foreground" /><input className={`${inp} w-full pr-9`} placeholder="ابحث باسم الطالب أو الفصل" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={onlyFail} onChange={(e) => setOnlyFail(e.target.checked)} /> المتعثرون فقط ({ar(students.filter((s) => s.fails).length)})</label>
         <button onClick={doBatch} className="flex w-full items-center justify-center gap-2 rounded-lg border border-gold bg-gold/10 px-3 py-2 text-xs font-bold text-primary"><Printer className="h-4 w-4" /> طباعة جماعية لتقارير المتعثرين</button>
