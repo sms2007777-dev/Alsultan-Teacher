@@ -1054,6 +1054,39 @@ export type Database = {
         }
         Relationships: []
       }
+      delivery_followups: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          entries: Json
+          followup_date: string
+          id: string
+          notes: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          entries?: Json
+          followup_date?: string
+          id?: string
+          notes?: string
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          entries?: Json
+          followup_date?: string
+          id?: string
+          notes?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       duty_reports: {
         Row: {
           checks: Json
