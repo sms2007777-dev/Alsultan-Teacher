@@ -264,9 +264,6 @@ function StudentReport({ all, inp, isAdmin }: { all: Res[]; inp: string; isAdmin
   );
 }
 
-/** حاوية الطباعة الجماعية تُعرض عند إعداد الدفعة داخل نفس المكوّن */
-function BatchPrintSlot() { return null; }
-
 /* ============ تقرير المعلم ============ */
 
 function TeacherReport({ all, inp }: { all: Res[]; inp: string }) {
