@@ -196,6 +196,24 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_cache: {
+        Row: {
+          created_at: string
+          key: string
+          response: string
+        }
+        Insert: {
+          created_at?: string
+          key: string
+          response: string
+        }
+        Update: {
+          created_at?: string
+          key?: string
+          response?: string
+        }
+        Relationships: []
+      }
       assignments: {
         Row: {
           body: string
