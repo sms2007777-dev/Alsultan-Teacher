@@ -250,7 +250,7 @@ function ResultsPage() {
             setCur((c) => (c ? { ...c, id: (data as any).id } : c)); void load(); return true;
           }} />
         ) : insight ? (
-          <ResultsInsights list={list as any} initial={insight} onBack={() => setInsight(null)} />
+          <ResultsInsights list={list as any} initial={insight} isAdmin={isAdmin} onBack={() => setInsight(null)} />
         ) : strug ? (
           <StrugglersReport list={list as any} onBack={() => setStrug(false)} />
         ) : showPlans ? (
