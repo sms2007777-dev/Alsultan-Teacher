@@ -278,7 +278,9 @@ function TeacherReport({ all, inp }: { all: Res[]; inp: string }) {
   const teachers = useMemo(() => {
     const seen = new Set<string>();
     const out: string[] = [];
-    for (const n of [...dirNames, ...analysisNames]) { const k = normName(n); if (k && !seen.has(k)) { seen.add(k); out.push(n); } }
+    for (const n of dirNames) { const k = normName(n); if (k && !seen.has(k)) { seen.add(k); out.push(n); } }
+    // أسماء التحليلات تُضاف فقط إن لم تطابق أي معلم في الدليل (مطابقة مرنة) — يمنع تكرار المعلم باسمين
+    if (dirNames.length) for (const n of analysisNames) { const k = normName(n); if (k && !seen.has(k) && !out.some((d) => matchT(d, n))) { seen.add(k); out.push(n); } }
     return out.sort((a, b) => a.localeCompare(b, "ar"));
   }, [dirNames, analysisNames]);
   const [t, setT] = useState("");
