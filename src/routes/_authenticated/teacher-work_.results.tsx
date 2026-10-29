@@ -7,6 +7,7 @@ import { ArrowRight, BrainCircuit, Check, ClipboardList, FileUp, Loader2, Plus, 
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
+import { byGrade } from "@/lib/grade-order";
 import { ar, normName, pdfToImages } from "@/lib/schedule-utils";
 import { PlanDoc, type Plan } from "@/components/results-plans";
 import { StrugglersReport } from "@/components/strugglers-report";
@@ -146,7 +147,7 @@ function ResultsPage() {
 
   const load = async () => {
     const { data } = await supabase.from("result_analyses").select("*").order("created_at", { ascending: false }).limit(300);
-    setList((data ?? []).map((d: any) => ({ ...d, max_score: Number(d.max_score), target_pct: Number(d.target_pct) })));
+    setList((data ?? []).map((d: any) => ({ ...d, max_score: Number(d.max_score), target_pct: Number(d.target_pct), wizard: d.wizard?.classes ? { ...d.wizard, classes: [...d.wizard.classes.slice(0, d.wizard.set?.count ?? d.wizard.classes.length).sort(byGrade((c: any) => c.name, (c: any) => c.name)), ...d.wizard.classes.slice(d.wizard.set?.count ?? d.wizard.classes.length)] } : d.wizard })).sort(byGrade((d: any) => d.grade, (d: any) => d.section)));
   };
   const { isAdmin } = Route.useRouteContext() as any;
   const [me, setMe] = useState<string | null>(null);
