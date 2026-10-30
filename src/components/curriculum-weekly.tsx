@@ -1,0 +1,260 @@
+import { useMemo, useState } from "react";
+import * as XLSX from "xlsx";
+import { toast } from "sonner";
+import { AlertTriangle, CheckCheck, ChevronLeft, ChevronRight, FileSpreadsheet, Lock, Printer, Save, Unlock } from "lucide-react";
+import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { supabase } from "@/integrations/supabase/client";
+import { PrintHeader } from "@/components/print-header";
+import { printPage } from "@/lib/print";
+import { ar, classLabel } from "@/lib/schedule-utils";
+import { cumulative, isDone, teacherWeek, type Dated, type WExec, type WStatus } from "@/lib/curriculum-weekly";
+
+type Plan = { id: string; academic_year: string; semester: number; teacher_id: string; subject: string; grade: string; section: string; is_approved: boolean };
+type Lesson = { id: string; plan_id: string; seq: number; week_no: number | null; lesson_date: string | null; unit: string; title: string; pages: string; periods: number };
+type Exec = WExec & { id: string };
+type Just = { lesson_id: string; teacher_id: string; kind: string; body: string; created_at: string };
+type Teacher = { id: string; full_name: string };
+type Sch = { window: (p: any, l: any) => { from: string; to: string } | null; currentWeek: (d: string) => { number: number | null; start: string } | null; weeks: { number: number | null; start: string }[] };
+export type Action = { id: string; teacher_id: string; academic_year: string; semester: number; week_no: number | null; issue: string; action: string; status: "open" | "in_progress" | "resolved"; followup: string; updated_at: string };
+
+const OPTS: [WStatus, string][] = [["full", "منفذ بالكامل"], ["partial", "منفذ جزئيًا"], ["not", "لم ينفذ"], ["postponed", "مؤجل"], ["ahead", "مقدم عن موعده"]];
+const STATE = { complete: ["أكمل التنفيذ", "bg-status/15 text-status"], partial: ["نفذ جزئيًا", "bg-gold/15 text-gold"], none: ["لم يحدّث", "bg-destructive/10 text-destructive"], empty: ["لا دروس هذا الأسبوع", "bg-muted text-muted-foreground"], noplan: ["لا يوجد توزيع معتمد", "bg-muted text-muted-foreground"] } as const;
+const ACT = { open: "مفتوح", in_progress: "قيد المعالجة", resolved: "تمت المعالجة" } as const;
+const inp = "h-10 rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary";
+const btn = "inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-bold hover:border-primary hover:text-primary disabled:opacity-50";
+const btnP = "inline-flex h-10 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground disabled:opacity-50";
+const card = "rounded-xl border border-border bg-card p-4";
+const tbl = "w-full border-collapse text-xs [&_td]:border [&_td]:border-border [&_td]:p-1.5 [&_th]:border [&_th]:border-border [&_th]:bg-primary [&_th]:p-1.5 [&_th]:text-primary-foreground";
+const fmt = (s: string | null) => (s ? new Date(s).toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "short" }) : "—");
+const xlsx = (name: string, rows: Record<string, unknown>[]) => { const ws = XLSX.utils.json_to_sheet(rows); const wb = XLSX.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] } as any; XLSX.utils.book_append_sheet(wb, ws, "تقرير"); XLSX.writeFile(wb, `${name}.xlsx`); };
+
+export function useCurriculumWeeks({ plans, lessons, sch, now }: { plans: Plan[]; lessons: Lesson[]; sch: Sch; now: string }) {
+  return useMemo(() => {
+    const pm = new Map(plans.map((p) => [p.id, p]));
+    const dated = new Map<string, Dated & { l: Lesson; p: Plan }>();
+    for (const l of lessons) { const p = pm.get(l.plan_id); if (!p || !p.is_approved) continue; const w = sch.window(p, l); dated.set(l.id, { lesson: l, l, p, week: w ? sch.currentWeek(w.from)?.number ?? null : null }); }
+    const nums = [...new Set([...dated.values()].map((d) => d.week).filter((x): x is number => x != null))].sort((a, b) => a - b);
+    const weeks = nums.map((n) => { const s = sch.weeks.find((w) => w.number === n)?.start ?? ""; const e = new Date(s); e.setDate(e.getDate() + 6); return { number: n, start: s, end: s ? e.toISOString().slice(0, 10) : "" }; });
+    const curWeek = sch.currentWeek(now)?.number ?? nums.at(-1) ?? 1;
+    return { dated, weeks, curWeek };
+  }, [plans, lessons, sch, now]);
+}
+
+type Common = { teachers: Teacher[]; plans: Plan[]; lessons: Lesson[]; execMap: Map<string, Exec>; justs: Just[]; sch: Sch; now: string; isAdmin: boolean; myId: string | null; onChanged: () => Promise<void> };
+
+function useScope(p: Common) {
+  const [year, setYear] = useState("1448");
+  const [sem, setSem] = useState(1);
+  const plans = p.plans.filter((x) => x.academic_year === year && x.semester === sem);
+  const W = useCurriculumWeeks({ plans, lessons: p.lessons, sch: p.sch, now: p.now });
+  const teachers = p.isAdmin ? p.teachers : p.teachers.filter((t) => t.id === p.myId);
+  const itemsOf = (tid: string, f?: (x: Plan) => boolean) => [...W.dated.values()].filter((d) => d.p.teacher_id === tid && (!f || f(d.p)));
+  const ui = (
+    <>
+      <select className={inp} value={year} onChange={(e) => setYear(e.target.value)}>{["1447", "1448", "1449"].map((y) => <option key={y} value={y}>{y}هـ</option>)}</select>
+      <select className={inp} value={sem} onChange={(e) => setSem(+e.target.value)}>{[1, 2, 3].map((s) => <option key={s} value={s}>الفصل الدراسي {ar(s)}</option>)}</select>
+    </>
+  );
+  return { year, sem, plans, W, teachers, itemsOf, ui };
+}
+
+/* ================= المتابعة الأسبوعية + لوحة المدير الموحدة ================= */
+export function WeeklyPanel(p: Common) {
+  const S = useScope(p);
+  const [week, setWeek] = useState<number | null>(null);
+  const wk = week ?? (S.W.weeks.find((w) => w.number >= S.W.curWeek)?.number ?? S.W.weeks.at(-1)?.number ?? 1);
+  const idx = S.W.weeks.findIndex((w) => w.number === wk);
+  const [open, setOpen] = useState<string | null>(p.isAdmin ? null : p.myId);
+  const [stateF, setStateF] = useState("");
+  const reasons = (tid: string) => p.justs.filter((j) => j.teacher_id === tid && j.kind === "behind").slice(0, 2).map((j) => j.body);
+  const rows = S.teachers.map((t) => {
+    const items = S.itemsOf(t.id);
+    const tw = teacherWeek(items, p.execMap, wk);
+    const remaining = items.filter((d) => !isDone(p.execMap.get(d.l.id))).length;
+    const totalPct = items.length ? Math.round((items.reduce((n, d) => n + (isDone(p.execMap.get(d.l.id)) ? 1 : p.execMap.get(d.l.id)?.status === "partial" ? 0.5 : 0), 0) / items.length) * 100) : 0;
+    return { t, items, tw, remaining, totalPct, st: (items.length ? tw.state : "noplan") as keyof typeof STATE };
+  });
+  const shown = rows.filter((r) => !stateF || r.st === stateF);
+  const count = (k: string) => rows.filter((r) => r.st === k).length;
+  return (
+    <div className="space-y-4">
+      <div className="no-print flex flex-wrap items-center gap-2">
+        {S.ui}
+        <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-1">
+          <button className="grid h-8 w-8 place-items-center rounded hover:bg-muted disabled:opacity-40" disabled={idx <= 0} onClick={() => setWeek(S.W.weeks[idx - 1]!.number)} aria-label="الأسبوع السابق"><ChevronRight className="h-4 w-4" /></button>
+          <select className="h-8 bg-transparent px-1 text-sm font-bold" value={wk} onChange={(e) => setWeek(+e.target.value)}>{S.W.weeks.map((w) => <option key={w.number} value={w.number}>الأسبوع {ar(w.number)}{w.number === S.W.curWeek ? " (الحالي)" : ""}</option>)}</select>
+          <button className="grid h-8 w-8 place-items-center rounded hover:bg-muted disabled:opacity-40" disabled={idx < 0 || idx >= S.W.weeks.length - 1} onClick={() => setWeek(S.W.weeks[idx + 1]!.number)} aria-label="الأسبوع التالي"><ChevronLeft className="h-4 w-4" /></button>
+        </div>
+        <select className={inp} value={stateF} onChange={(e) => setStateF(e.target.value)}><option value="">كل الحالات</option>{(["complete", "partial", "none", "empty", "noplan"] as const).map((k) => <option key={k} value={k}>{STATE[k][0]} ({ar(count(k))})</option>)}</select>
+        <div className="ms-auto flex gap-2">
+          <button className={btn} onClick={() => xlsx(`المتابعة الأسبوعية - الأسبوع ${wk}`, shown.map((r) => ({ المعلم: r.t.full_name, الحالة: STATE[r.st][0], "دروس الأسبوع": r.tw.due, "المرصود": r.tw.recorded, "المنفذ": r.tw.done, "إنجاز الأسبوع ٪": r.tw.pct, "متأخر من أسابيع سابقة": r.tw.carried, "الإنجاز التراكمي ٪": r.totalPct, "الدروس المتبقية": r.remaining, "أسباب التأخر": reasons(r.t.id).join(" | "), "آخر تحديث": fmt(r.tw.lastUpdate) })))}><FileSpreadsheet className="h-4 w-4" /> Excel</button>
+          <button className={btnP} onClick={() => setTimeout(printPage, 50)}><Printer className="h-4 w-4" /> طباعة / PDF</button>
+        </div>
+      </div>
+      {p.isAdmin && <div className="no-print grid grid-cols-2 gap-2 sm:grid-cols-4">{(["complete", "partial", "none", "noplan"] as const).map((k) => <button key={k} onClick={() => setStateF(stateF === k ? "" : k)} className={`${card} text-center ${stateF === k ? "ring-2 ring-primary" : ""}`}><div className="text-xs text-muted-foreground">{STATE[k][0]}</div><div className="text-2xl font-extrabold">{ar(count(k))}</div></button>)}</div>}
+      <div className="print-only hidden print:block"><PrintHeader title={`المتابعة الأسبوعية لتنفيذ المنهج — الأسبوع ${ar(wk)}`} sub={`${S.year}هـ — الفصل الدراسي ${ar(S.sem)}`} /></div>
+      <div className="overflow-x-auto"><table className={tbl}>
+        <thead><tr><th>م</th><th>المعلم</th><th>الحالة</th><th>دروس الأسبوع</th><th>المنفذ</th><th>إنجاز الأسبوع</th><th>متأخر سابق</th><th>التراكمي</th><th>المتبقي</th><th>أسباب التأخر</th><th>آخر تحديث</th></tr></thead>
+        <tbody>{shown.map((r, i) => (
+          <tr key={r.t.id} className={p.isAdmin && r.items.length ? "cursor-pointer hover:bg-muted/50" : ""} onClick={() => r.items.length && setOpen(open === r.t.id ? null : r.t.id)}>
+            <td className="text-center">{ar(i + 1)}</td><td className="font-bold text-primary">{r.t.full_name}</td>
+            <td className="text-center"><span className={`rounded-full px-2 py-0.5 font-bold ${STATE[r.st][1]}`}>{STATE[r.st][0]}</span></td>
+            <td className="text-center">{ar(r.tw.due)}</td><td className="text-center">{ar(r.tw.done)}{r.tw.partial ? ` + ${ar(r.tw.partial)} جزئي` : ""}</td>
+            <td className="text-center">{r.tw.due ? `${ar(r.tw.pct)}٪` : "—"}</td><td className={`text-center ${r.tw.carried ? "font-bold text-destructive" : ""}`}>{ar(r.tw.carried)}</td>
+            <td className="text-center">{r.items.length ? `${ar(r.totalPct)}٪` : "—"}</td><td className="text-center">{ar(r.remaining)}</td>
+            <td className="max-w-48 text-[11px]">{reasons(r.t.id).join(" • ") || "—"}</td><td className="text-center">{fmt(r.tw.lastUpdate)}</td>
+          </tr>))}</tbody>
+      </table></div>
+      {open && <WeekEditor key={`${open}-${wk}`} teacher={S.teachers.find((t) => t.id === open)!} items={S.itemsOf(open)} week={wk} curWeek={S.W.curWeek} {...p} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+/** رصد سريع لأسبوع: دروس الأسبوع + المتأخر من الأسابيع السابقة، قفل للأسابيع الماضية المرصودة */
+function WeekEditor({ teacher, items, week, curWeek, execMap, isAdmin, now, onChanged, onClose }: Common & { teacher: Teacher; items: (Dated & { l: Lesson; p: Plan })[]; week: number; curWeek: number; onClose: () => void }) {
+  const list = items.filter((d) => d.week === week || (d.week != null && d.week < week && !isDone(execMap.get(d.l.id)))).sort((a, b) => (a.week ?? 0) - (b.week ?? 0) || a.l.seq - b.l.seq);
+  const [draft, setDraft] = useState<Record<string, WStatus | "">>({});
+  const [unlocked, setUnlocked] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const locked = (id: string) => week < curWeek && execMap.has(id) && !unlocked.has(id);
+  const val = (id: string) => (id in draft ? draft[id] : execMap.get(id)?.status ?? "");
+  const groups = [...new Set(list.map((d) => d.p.id))].map((pid) => ({ p: list.find((d) => d.p.id === pid)!.p, ls: list.filter((d) => d.p.id === pid) }));
+  const bulk = (st: WStatus, ls = list) => setDraft((d) => { const n = { ...d }; ls.forEach((x) => { if (!locked(x.l.id) && !(x.week! < week && isDone(execMap.get(x.l.id)))) n[x.l.id] = st; }); return n; });
+  const changes = Object.entries(draft).filter(([id, s]) => s && s !== execMap.get(id)?.status) as [string, WStatus][];
+  const save = async () => {
+    if (!changes.length) return;
+    setBusy(true);
+    const { data: u } = await supabase.auth.getUser();
+    // upsert على lesson_id الفريد: لا تكرار، والسجل التاريخي يحفظه المشغّل تلقائيًا
+    const { error } = await supabase.from("curriculum_executions").upsert(changes.map(([lesson_id, status]) => ({ lesson_id, status, exec_date: now, recorded_by: u.user?.id ?? null })), { onConflict: "lesson_id" });
+    setBusy(false);
+    if (error) { toast.error("تعذّر الحفظ"); return; }
+    toast.success(`حُفظ رصد ${ar(changes.length)} درس`); setDraft({}); setUnlocked(new Set()); await onChanged();
+  };
+  return (
+    <div className={`${card} no-print space-y-3 border-gold`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <b className="text-primary">رصد الأسبوع {ar(week)} — {teacher.full_name}</b>
+        {isAdmin && <div className="ms-auto flex flex-wrap gap-2">
+          <button className={btn} onClick={() => bulk("full")}><CheckCheck className="h-4 w-4" /> الكل منفذ</button>
+          <button className={btn} onClick={() => bulk("not")}>الكل لم ينفذ</button>
+          <button className={btnP} disabled={busy || !changes.length} onClick={save}><Save className="h-4 w-4" /> حفظ ({ar(changes.length)})</button>
+          <button className={btn} onClick={onClose}>إغلاق</button>
+        </div>}
+      </div>
+      {!isAdmin && <p className="text-xs text-muted-foreground">يرصد التنفيذَ مديرُ المدرسة؛ هذه حالة دروسك للأسبوع.</p>}
+      {!list.length && <p className="text-sm text-muted-foreground">لا دروس مجدولة في هذا الأسبوع.</p>}
+      {groups.map((g) => (
+        <div key={g.p.id} className="rounded-lg border border-border">
+          <div className="flex items-center justify-between bg-muted/50 px-3 py-2 text-sm font-bold"><span>{g.p.subject} · {classLabel(g.p.grade, g.p.section)}</span>{isAdmin && <button className="text-xs text-primary" onClick={() => bulk("full", g.ls)}>تحديد الكل منفذ</button>}</div>
+          {g.ls.map((d) => { const lk = locked(d.l.id); const carried = d.week! < week; return (
+            <div key={d.l.id} className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2 text-sm">
+              <span className="flex-1">{d.l.title}{d.l.unit ? <span className="text-xs text-muted-foreground"> — {d.l.unit}</span> : null}{carried && <span className="ms-2 rounded bg-destructive/10 px-1.5 text-[10px] font-bold text-destructive">متأخر من الأسبوع {ar(d.week!)}</span>}</span>
+              {isAdmin ? <>
+                <select disabled={lk} className={`${inp} h-9 w-40 ${id(d.l.id, draft) ? "border-gold" : ""}`} value={val(d.l.id)} onChange={(e) => setDraft({ ...draft, [d.l.id]: e.target.value as WStatus })}><option value="">— غير مرصود —</option>{OPTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                {week < curWeek && execMap.has(d.l.id) && <button title={lk ? "مقفل: أسبوع سابق مرصود — اضغط للتعديل" : "قفل"} onClick={() => setUnlocked((s) => { const n = new Set(s); n.has(d.l.id) ? n.delete(d.l.id) : (confirm("هذا رصد أسبوع سابق. تعديله سيُحفظ في السجل التاريخي. متابعة؟") && n.add(d.l.id)); return n; })} className="text-muted-foreground">{lk ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4 text-gold" />}</button>}
+              </> : <span className="text-xs font-bold">{OPTS.find((o) => o[0] === val(d.l.id))?.[1] ?? "غير مرصود"}</span>}
+            </div>); })}
+        </div>
+      ))}
+    </div>
+  );
+}
+const id = (k: string, d: Record<string, unknown>) => k in d;
+
+/* ================= المتابعة التراكمية والتقارير ================= */
+export function CumulativePanel(p: Common) {
+  const S = useScope(p);
+  const [tid, setTid] = useState(p.isAdmin ? "" : p.myId ?? "");
+  const [subject, setSubject] = useState("");
+  const [cls, setCls] = useState("");
+  const f = (x: Plan) => (!subject || x.subject === subject) && (!cls || classLabel(x.grade, x.section) === cls);
+  const items = [...S.W.dated.values()].filter((d) => (!tid || d.p.teacher_id === tid) && f(d.p));
+  const rows = cumulative(items, p.execMap, S.W.weeks, S.W.curWeek);
+  const last = rows.at(-1);
+  const lateWeeks = rows.filter((r) => r.late).length;
+  const perTeacher = S.teachers.map((t) => { const it = S.itemsOf(t.id, f); const r = cumulative(it, p.execMap, S.W.weeks, S.W.curWeek).at(-1); return { t, n: it.length, r }; }).filter((x) => x.n);
+  const subjects = [...new Set(S.plans.map((x) => x.subject))];
+  const classes = [...new Set(S.plans.map((x) => classLabel(x.grade, x.section)))];
+  return (
+    <div className="space-y-4">
+      <div className="no-print flex flex-wrap items-center gap-2">
+        {S.ui}
+        {p.isAdmin && <select className={inp} value={tid} onChange={(e) => setTid(e.target.value)}><option value="">كل المعلمين (تقرير جماعي)</option>{S.teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select>}
+        <select className={inp} value={subject} onChange={(e) => setSubject(e.target.value)}><option value="">كل المواد</option>{subjects.map((s) => <option key={s}>{s}</option>)}</select>
+        <select className={inp} value={cls} onChange={(e) => setCls(e.target.value)}><option value="">كل الصفوف والفصول</option>{classes.map((s) => <option key={s}>{s}</option>)}</select>
+        <div className="ms-auto flex gap-2">
+          <button className={btn} onClick={() => xlsx("المتابعة التراكمية", rows.map((r) => ({ الأسبوع: r.week, "المخطط تراكميًا": r.planned, "المنفذ تراكميًا": r.executed, "المخطط ٪": r.plannedPct, "المنفذ ٪": r.executedPct, "التأخر المتراكم (درس)": r.lag, "إنجاز الأسبوع ٪": r.weekPct })))}><FileSpreadsheet className="h-4 w-4" /> Excel</button>
+          <button className={btnP} onClick={() => setTimeout(printPage, 50)}><Printer className="h-4 w-4" /> طباعة / PDF</button>
+        </div>
+      </div>
+      <div className="print-only hidden print:block"><PrintHeader title="المتابعة التراكمية لتنفيذ المنهج" sub={[tid && S.teachers.find((t) => t.id === tid)?.full_name, subject, cls, `${S.year}هـ — الفصل ${ar(S.sem)}`].filter(Boolean).join(" — ")} /></div>
+      {!items.length ? <p className={`${card} text-center text-sm text-muted-foreground`}>لا توجد دروس معتمدة بمواعيد لهذا النطاق.</p> : <>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          {[["الإنجاز التراكمي", `${ar(last?.executedPct ?? 0)}٪`], ["المخطط حتى الآن", `${ar(last?.plannedPct ?? 0)}٪`], ["المنفذ / المخطط", `${ar(last?.executed ?? 0)} / ${ar(last?.planned ?? 0)}`], ["التأخر المتراكم", `${ar(last?.lag ?? 0)} درس`], ["الأسابيع المتأخرة", ar(lateWeeks)]].map(([l, v]) => <div key={l} className={card}><div className="text-xs text-muted-foreground">{l}</div><div className="text-xl font-extrabold">{v}</div></div>)}
+        </div>
+        <div className="grid gap-3 lg:grid-cols-2">
+          <div className={card}><b className="mb-2 block text-primary">المخطط مقابل المنفذ (تراكمي ٪)</b><div className="h-64" dir="ltr"><ResponsiveContainer><LineChart data={rows.map((r) => ({ name: `أ${r.week}`, المخطط: r.plannedPct, المنفذ: r.executedPct }))}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="name" /><YAxis domain={[0, 100]} /><Tooltip /><Legend /><Line dataKey="المخطط" stroke="hsl(var(--gold, 43 52% 53%))" strokeWidth={2} /><Line dataKey="المنفذ" stroke="hsl(var(--primary))" strokeWidth={3} /></LineChart></ResponsiveContainer></div></div>
+          <div className={card}><b className="mb-2 block text-primary">مقارنة الأداء بين الأسابيع (إنجاز كل أسبوع ٪)</b><div className="h-64" dir="ltr"><ResponsiveContainer><BarChart data={rows.map((r) => ({ name: `أ${r.week}`, الإنجاز: r.weekPct, التأخر: r.lag }))}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="name" /><YAxis /><Tooltip /><Legend /><Bar dataKey="الإنجاز" fill="hsl(var(--primary))" /><Bar dataKey="التأخر" fill="hsl(var(--destructive))" /></BarChart></ResponsiveContainer></div></div>
+        </div>
+        <table className={tbl}><thead><tr><th>الأسبوع</th><th>المخطط تراكميًا</th><th>المنفذ تراكميًا</th><th>المخطط ٪</th><th>المنفذ ٪</th><th>إنجاز الأسبوع</th><th>التأخر المتراكم</th></tr></thead>
+          <tbody>{rows.map((r) => <tr key={r.week} className={r.late ? "bg-destructive/5" : ""}><td className="text-center font-bold">{ar(r.week)}</td><td className="text-center">{ar(r.planned)}</td><td className="text-center">{ar(r.executed)}</td><td className="text-center">{ar(r.plannedPct)}٪</td><td className="text-center">{ar(r.executedPct)}٪</td><td className="text-center">{ar(r.weekPct)}٪</td><td className={`text-center ${r.late ? "font-bold text-destructive" : ""}`}>{ar(r.lag)}</td></tr>)}</tbody></table>
+        {p.isAdmin && !tid && <><b className="block text-primary">ترتيب المعلمين حسب التأخر المتراكم</b><table className={tbl}><thead><tr><th>المعلم</th><th>الدروس</th><th>المخطط ٪</th><th>المنفذ ٪</th><th>التأخر المتراكم</th></tr></thead>
+          <tbody>{perTeacher.sort((a, b) => (b.r?.lag ?? 0) - (a.r?.lag ?? 0)).map((x) => <tr key={x.t.id}><td className="cursor-pointer font-bold text-primary" onClick={() => setTid(x.t.id)}>{x.t.full_name}</td><td className="text-center">{ar(x.n)}</td><td className="text-center">{ar(x.r?.plannedPct ?? 0)}٪</td><td className="text-center">{ar(x.r?.executedPct ?? 0)}٪</td><td className={`text-center ${x.r?.lag ? "font-bold text-destructive" : ""}`}>{ar(x.r?.lag ?? 0)}</td></tr>)}</tbody></table></>}
+      </>}
+    </div>
+  );
+}
+
+/* ================= التنبيهات والإجراءات التصحيحية ================= */
+export function AlertsPanel(p: Common & { actions: Action[] }) {
+  const S = useScope(p);
+  const wk = S.W.curWeek;
+  const [form, setForm] = useState<{ tid: string; issue: string; action: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const alerts = S.teachers.flatMap((t) => {
+    const it = S.itemsOf(t.id); if (!it.length) return [];
+    const tw = teacherWeek(it, p.execMap, wk);
+    const prev = S.W.weeks.filter((w) => w.number < wk).at(-1)?.number;
+    const pw = prev != null ? teacherWeek(it, p.execMap, prev) : null;
+    const out: { t: Teacher; issue: string; sev: number }[] = [];
+    if (pw && pw.state === "none") out.push({ t, issue: `لم يحدّث بيانات الأسبوع ${ar(prev!)}`, sev: 2 });
+    if (tw.carried) out.push({ t, issue: `لديه ${ar(tw.carried)} درس متأخر حتى الأسبوع ${ar(wk)}`, sev: tw.carried >= 3 ? 3 : 1 });
+    return out;
+  }).sort((a, b) => b.sev - a.sev);
+  const acts = p.actions.filter((a) => a.academic_year === S.year && a.semester === S.sem && (p.isAdmin || a.teacher_id === p.myId));
+  const tName = new Map(p.teachers.map((t) => [t.id, t.full_name]));
+  const add = async () => {
+    if (!form?.action.trim()) { toast.error("اكتب الإجراء التصحيحي"); return; }
+    setBusy(true);
+    const { error } = await supabase.from("curriculum_actions").insert({ teacher_id: form.tid, academic_year: S.year, semester: S.sem, week_no: wk, issue: form.issue, action: form.action.trim() });
+    setBusy(false);
+    if (error) { toast.error("تعذّر الحفظ"); return; }
+    toast.success("سُجّل الإجراء التصحيحي"); setForm(null); await p.onChanged();
+  };
+  const upd = async (a: Action, patch: Partial<Action>) => {
+    const { error } = await supabase.from("curriculum_actions").update({ ...patch, ...(patch.status === "resolved" ? { resolved_at: new Date().toISOString() } : {}) }).eq("id", a.id);
+    if (error) toast.error("تعذّر التحديث"); else await p.onChanged();
+  };
+  return (
+    <div className="space-y-4">
+      <div className="no-print flex flex-wrap items-center gap-2">{S.ui}<span className="text-sm text-muted-foreground">الأسبوع الحالي {ar(wk)}</span>
+        <div className="ms-auto flex gap-2"><button className={btn} onClick={() => xlsx("تنبيهات تنفيذ المنهج", [...alerts.map((a) => ({ النوع: "تنبيه", المعلم: a.t.full_name, البيان: a.issue })), ...acts.map((a) => ({ النوع: "إجراء تصحيحي", المعلم: tName.get(a.teacher_id), البيان: a.issue, الإجراء: a.action, الحالة: ACT[a.status], المتابعة: a.followup }))])}><FileSpreadsheet className="h-4 w-4" /> Excel</button><button className={btnP} onClick={() => setTimeout(printPage, 50)}><Printer className="h-4 w-4" /> طباعة / PDF</button></div></div>
+      <div className="print-only hidden print:block"><PrintHeader title="تنبيهات تنفيذ المنهج والإجراءات التصحيحية" sub={`${S.year}هـ — الفصل ${ar(S.sem)} — الأسبوع ${ar(wk)}`} /></div>
+      <div className={card}><b className="mb-2 flex items-center gap-1.5 text-primary"><AlertTriangle className="h-4 w-4 text-gold" /> التنبيهات ({ar(alerts.length)})</b>
+        {!alerts.length ? <p className="text-sm text-muted-foreground">لا توجد تنبيهات — جميع المعلمين محدّثون ولا دروس متأخرة.</p> : <ul className="space-y-1.5">{alerts.map((a, i) => (
+          <li key={i} className={`flex flex-wrap items-center gap-2 rounded-lg border p-2 text-sm ${a.sev >= 2 ? "border-destructive/40 bg-destructive/5" : "border-gold/40 bg-gold/5"}`}><b>{a.t.full_name}</b><span>{a.issue}</span>
+            {p.isAdmin && <button className="no-print ms-auto text-xs font-bold text-primary" onClick={() => setForm({ tid: a.t.id, issue: a.issue, action: "" })}>+ تسجيل إجراء تصحيحي</button>}</li>))}</ul>}
+        {form && <div className="no-print mt-3 space-y-2 rounded-lg border border-gold p-3"><p className="text-sm"><b>{tName.get(form.tid)}</b> — {form.issue}</p>
+          <textarea rows={2} className="w-full rounded-lg border border-border bg-background p-2 text-sm" placeholder="الإجراء التصحيحي (مثال: حصة تعويضية يوم الأحد، تنبيه شفهي، خطة تعويض…)" value={form.action} onChange={(e) => setForm({ ...form, action: e.target.value })} />
+          <div className="flex gap-2"><button className={btnP} disabled={busy} onClick={add}><Save className="h-4 w-4" /> حفظ</button><button className={btn} onClick={() => setForm(null)}>إلغاء</button></div></div>}
+      </div>
+      <div className={card}><b className="mb-2 block text-primary">الإجراءات التصحيحية ومتابعة المعالجة ({ar(acts.length)})</b>
+        {!acts.length ? <p className="text-sm text-muted-foreground">لم تُسجَّل إجراءات بعد.</p> : <table className={tbl}><thead><tr><th>المعلم</th><th>الأسبوع</th><th>الملاحظة</th><th>الإجراء</th><th>الحالة</th><th>المتابعة</th></tr></thead>
+          <tbody>{acts.map((a) => <tr key={a.id}><td className="font-bold">{tName.get(a.teacher_id)}</td><td className="text-center">{a.week_no ? ar(a.week_no) : "—"}</td><td>{a.issue}</td><td>{a.action}</td>
+            <td className="text-center">{p.isAdmin ? <select className="no-print h-8 rounded border border-border bg-background text-xs" value={a.status} onChange={(e) => upd(a, { status: e.target.value as Action["status"] })}>{Object.entries(ACT).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select> : null}<span className={p.isAdmin ? "hidden print:inline" : ""}>{ACT[a.status]}</span></td>
+            <td>{p.isAdmin ? <input className="h-8 w-full rounded border border-border bg-background px-1 text-xs" defaultValue={a.followup} placeholder="نتيجة المتابعة" onBlur={(e) => e.target.value !== a.followup && upd(a, { followup: e.target.value })} /> : a.followup}</td></tr>)}</tbody></table>}
+      </div>
+    </div>
+  );
+}
