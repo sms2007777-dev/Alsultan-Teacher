@@ -35,11 +35,11 @@ type Item = { id: string; path: string; kind: "image" | "pdf"; name: string; cap
 type Gallery = { id: string; title: string; items: Item[] };
 type Manual = { label: string; value: string };
 type Rep = {
-  id: string; owner_id?: string; title: string; category: Category; report_type: string; template: string;
+  id: string; owner_id?: string | undefined; title: string; category: Category; report_type: string; template: string;
   academic_year: string; semester: string; date_from: string | null; date_to: string | null;
   responsible: string; audience: string; purpose: string; sources: SourceKey[]; targets: string[];
   manual_rows: Manual[]; galleries: Gallery[]; recommendations: string; conclusion: string;
-  status: string; shared: boolean; snapshot: { blocks: Block[]; analysis: Analysis } | null; updated_at?: string; created_at?: string;
+  status: string; shared: boolean; snapshot: { blocks: Block[]; analysis: Analysis } | null; updated_at?: string | undefined; created_at?: string | undefined;
 };
 type Teacher = { id: string; full_name: string };
 
