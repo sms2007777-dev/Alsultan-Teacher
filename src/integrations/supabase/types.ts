@@ -3155,6 +3155,7 @@ export type Database = {
           responsible: string
           semester: string
           shared: boolean
+          snapshot: Json | null
           sources: string[]
           status: string
           targets: Json
@@ -3181,6 +3182,7 @@ export type Database = {
           responsible?: string
           semester?: string
           shared?: boolean
+          snapshot?: Json | null
           sources?: string[]
           status?: string
           targets?: Json
@@ -3207,6 +3209,7 @@ export type Database = {
           responsible?: string
           semester?: string
           shared?: boolean
+          snapshot?: Json | null
           sources?: string[]
           status?: string
           targets?: Json

@@ -1,0 +1,1 @@
+ALTER TABLE public.school_reports ADD COLUMN snapshot jsonb;
