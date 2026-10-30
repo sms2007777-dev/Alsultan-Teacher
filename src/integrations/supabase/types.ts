@@ -3135,6 +3135,90 @@ export type Database = {
         }
         Relationships: []
       }
+      school_reports: {
+        Row: {
+          academic_year: string
+          approved_at: string | null
+          audience: string
+          category: string
+          conclusion: string
+          created_at: string
+          date_from: string | null
+          date_to: string | null
+          galleries: Json
+          id: string
+          manual_rows: Json
+          owner_id: string
+          purpose: string
+          recommendations: string
+          report_type: string
+          responsible: string
+          semester: string
+          shared: boolean
+          snapshot: Json | null
+          sources: string[]
+          status: string
+          targets: Json
+          template: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          academic_year?: string
+          approved_at?: string | null
+          audience?: string
+          category?: string
+          conclusion?: string
+          created_at?: string
+          date_from?: string | null
+          date_to?: string | null
+          galleries?: Json
+          id?: string
+          manual_rows?: Json
+          owner_id?: string
+          purpose?: string
+          recommendations?: string
+          report_type?: string
+          responsible?: string
+          semester?: string
+          shared?: boolean
+          snapshot?: Json | null
+          sources?: string[]
+          status?: string
+          targets?: Json
+          template?: string
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          academic_year?: string
+          approved_at?: string | null
+          audience?: string
+          category?: string
+          conclusion?: string
+          created_at?: string
+          date_from?: string | null
+          date_to?: string | null
+          galleries?: Json
+          id?: string
+          manual_rows?: Json
+          owner_id?: string
+          purpose?: string
+          recommendations?: string
+          report_type?: string
+          responsible?: string
+          semester?: string
+          shared?: boolean
+          snapshot?: Json | null
+          sources?: string[]
+          status?: string
+          targets?: Json
+          template?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       staff: {
         Row: {
           created_at: string

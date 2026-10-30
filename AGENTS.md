@@ -45,3 +45,4 @@
 - External evaluation uses eval_* tables: status changes only via eval_set_status() and audit/notifications via triggers, so the timeline cannot be forged from the UI; 'late' is derived from due_date, never stored.
 
 - Active assignment decisions drive per-person access: my_assignment_titles() feeds plan categories and follow-up codes, and an assignments trigger links matching external-eval roles/requirements, so no duplicate manual linking is needed.
+- School reports center (school_reports) stores report config, galleries and an approval snapshot only; statistics are computed live from existing module tables via src/lib/school-reports-data.ts, so no source data is duplicated.
