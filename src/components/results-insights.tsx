@@ -343,7 +343,7 @@ function TeacherReport({ all, inp }: { all: Res[]; inp: string }) {
             <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3">
               <b className="mb-2 flex items-center gap-1.5 text-sm text-destructive"><TrendingDown className="h-4 w-4" /> المواد/الفصول الأكثر ضعفًا</b>
               <div className="grid gap-2 sm:grid-cols-3">{weakest.map((s, i) => (
-                <div key={i} className="rounded-lg border border-border bg-background p-2 text-sm"><b className="text-primary">{s.subject}</b><p className="text-[11px] text-muted-foreground">{s.grade} {s.cls}</p><div className="mt-1 flex items-center gap-2"><span className="text-xs font-bold">{ar(r1(s.avg))}٪</span><Bar v={s.avg} danger /></div></div>
+                <div key={i} className="rounded-lg border border-border bg-background p-2 text-sm"><b className="text-primary">{s.subject}</b><p className="text-[11px] text-muted-foreground">{gradeSectionLabel(s.grade, s.cls)}</p><div className="mt-1 flex items-center gap-2"><span className="text-xs font-bold">{ar(r1(s.avg))}٪</span><Bar v={s.avg} danger /></div></div>
               ))}</div>
             </div>
           ) : null}
