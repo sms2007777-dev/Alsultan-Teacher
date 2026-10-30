@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowRight, BarChart3, CheckCircle2, Copy, FileText, GripVertical, ImagePlus, Loader2, Plus, Printer,
+  ArrowRight, BarChart3, CheckCircle2, ClipboardCheck, Copy, FileText, GripVertical, ImagePlus, Loader2, Plus, Printer,
   RefreshCw, Save, Search, Share2, Sparkles, Trash2, Upload,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -127,6 +127,11 @@ function Page() {
           </button>
         ))}
       </div>
+
+      <Link to="/reports-center/execution" className="section-nav-card mb-4 flex items-center gap-3 rounded-2xl border border-gold/60 bg-card p-4 transition hover:-translate-y-0.5 hover:border-primary">
+        <div className="section-nav-glyph h-11 w-11"><ClipboardCheck className="h-6 w-6" /></div>
+        <div className="min-w-0 flex-1"><div className="font-extrabold">تقارير التنفيذ</div><div className="text-xs text-muted-foreground">تقارير تنفيذ الورش والدورات والبرامج والمبادرات والأنشطة موثقة بالصور خلال دقائق</div></div>
+      </Link>
 
       <div className="mb-4 flex flex-wrap gap-2 rounded-xl border border-border bg-card p-3">
         <div className="relative min-w-48 flex-1"><Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" />
