@@ -838,6 +838,62 @@ export type Database = {
         }
         Relationships: []
       }
+      curriculum_actions: {
+        Row: {
+          academic_year: string
+          action: string
+          created_at: string
+          created_by: string | null
+          followup: string
+          id: string
+          issue: string
+          resolved_at: string | null
+          semester: number
+          status: string
+          teacher_id: string
+          updated_at: string
+          week_no: number | null
+        }
+        Insert: {
+          academic_year?: string
+          action: string
+          created_at?: string
+          created_by?: string | null
+          followup?: string
+          id?: string
+          issue?: string
+          resolved_at?: string | null
+          semester?: number
+          status?: string
+          teacher_id: string
+          updated_at?: string
+          week_no?: number | null
+        }
+        Update: {
+          academic_year?: string
+          action?: string
+          created_at?: string
+          created_by?: string | null
+          followup?: string
+          id?: string
+          issue?: string
+          resolved_at?: string | null
+          semester?: number
+          status?: string
+          teacher_id?: string
+          updated_at?: string
+          week_no?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "curriculum_actions_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       curriculum_executions: {
         Row: {
           created_at: string

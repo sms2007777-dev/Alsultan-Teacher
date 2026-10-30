@@ -9,6 +9,7 @@ import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { ar, classLabel, normName, normSection, loadPdfjs, pdfToImages, shortGrade } from "@/lib/schedule-utils";
 import { buildWeeks, dayOffMap, DEFAULT_CALENDAR, isoDate, parseDate, type Holiday, type SchoolCalendar } from "@/lib/school-weeks";
+import { WeeklyPanel, CumulativePanel, AlertsPanel, type Action } from "@/components/curriculum-weekly";
 import { extractCurriculum, type DraftLesson } from "@/lib/curriculum-ai.functions";
 
 export const Route = createFileRoute("/_authenticated/teacher-work_/curriculum")({
@@ -73,7 +74,7 @@ function useSchedule(cal: SchoolCalendar) {
       return s ? { from: s, to: addDays(s, 4) } : null;
     };
     const currentWeek = (d: string) => weeks.find((w) => d >= w.start && d <= addDays(w.start, 6)) ?? null;
-    return { window, off, currentWeek, weekStart };
+    return { window, off, currentWeek, weekStart, weeks };
   }, [cal]);
 }
 
@@ -175,12 +176,13 @@ function CurriculumPage() {
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [execs, setExecs] = useState<Exec[]>([]);
   const [justs, setJusts] = useState<Just[]>([]);
+  const [actions, setActions] = useState<Action[]>([]);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [assigns, setAssigns] = useState<{ teacher_id: string; subject: string; grade: string; section: string }[]>([]);
   const [periods, setPeriods] = useState<Period[]>([]);
   const [season, setSeason] = useState("winter");
   const [cal, setCal] = useState<SchoolCalendar>(DEFAULT_CALENDAR);
-  const [tab, setTab] = useState<"today" | "board" | "plans">(isAdmin ? "board" : "today");
+  const [tab, setTab] = useState<"today" | "board" | "plans" | "weekly" | "cum" | "alerts">(isAdmin ? "weekly" : "today");
   const [openPlan, setOpenPlan] = useState<string | null>(null);
   const [editPlan, setEditPlan] = useState<Plan | "new" | null>(null);
   const [preset, setPreset] = useState<{ teacher: string; year: string; sem: number } | null>(null);
@@ -192,7 +194,7 @@ function CurriculumPage() {
       for (let f = 0; ; f += 1000) { const { data } = await q(f); out.push(...(data ?? [])); if (!data || data.length < 1000) break; }
       return out;
     };
-    const [me, t, p, l, e, j, s, a, per, att, c] = await Promise.all([
+    const [me, t, p, l, e, j, s, a, per, att, c, acts] = await Promise.all([
       isAdmin ? Promise.resolve({ data: null }) : supabase.rpc("my_teacher_id"),
       supabase.from("teachers").select("id, full_name").order("full_name"),
       supabase.from("curriculum_plans").select("*").order("updated_at", { ascending: false }),
@@ -204,7 +206,9 @@ function CurriculumPage() {
       supabase.from("school_periods").select("period_no, start_time, end_time, season").order("period_no"),
       supabase.from("attendance_settings").select("active_season, summer_from, winter_from").maybeSingle(),
       supabase.from("school_calendar").select("first_week_start,total_weeks,holidays,second_semester_start,week_overrides").eq("id", 1).maybeSingle(),
+      supabase.from("curriculum_actions").select("*").order("created_at", { ascending: false }),
     ]);
+    setActions((acts.data ?? []) as Action[]);
     setMyId((me.data as string | null) ?? null);
     setTeachers(t.data ?? []);
     setPlans((p.data ?? []) as Plan[]);
@@ -233,8 +237,8 @@ function CurriculumPage() {
 
   const plan = openPlan ? plans.find((p) => p.id === openPlan) ?? null : null;
   const tabs: { k: typeof tab; label: string }[] = isAdmin
-    ? [{ k: "board", label: "لوحة المتابعة" }, { k: "plans", label: "توزيعات المنهج" }, { k: "today", label: "درس الحصة" }]
-    : [{ k: "today", label: "درس الحصة" }, { k: "plans", label: "توزيعاتي" }];
+    ? [{ k: "weekly", label: "المتابعة الأسبوعية" }, { k: "cum", label: "المتابعة التراكمية والتقارير" }, { k: "alerts", label: "التنبيهات والإجراءات" }, { k: "board", label: "لوحة المتابعة" }, { k: "plans", label: "توزيعات المنهج" }, { k: "today", label: "درس الحصة" }]
+    : [{ k: "today", label: "درس الحصة" }, { k: "weekly", label: "أسبوعي" }, { k: "cum", label: "إنجازي التراكمي" }, { k: "alerts", label: "التنبيهات" }, { k: "plans", label: "توزيعاتي" }];
 
   return (
     <div className="min-h-screen bg-background" dir="rtl">
@@ -246,8 +250,8 @@ function CurriculumPage() {
         </div>
       </header>
 
-      <main className="print:hidden mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8">
-        <div className="mb-5 flex items-center gap-3">
+      <main className={`${!plan && ["weekly", "cum", "alerts"].includes(tab) ? "" : "print:hidden"} mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8`}>
+        <div className="mb-5 flex items-center gap-3 print:hidden">
           <div className="grid h-12 w-12 place-items-center rounded-xl bg-primary/10 text-primary"><BookOpenCheck className="h-6 w-6" /></div>
           <div>
             <h1 className="text-xl font-extrabold text-foreground sm:text-2xl">متابعة تنفيذ المنهج</h1>
@@ -255,7 +259,7 @@ function CurriculumPage() {
           </div>
         </div>
         {!plan && (
-          <div className="mb-5 flex flex-wrap gap-2">
+          <div className="mb-5 flex flex-wrap gap-2 print:hidden">
             {tabs.map((t) => <button key={t.k} onClick={() => setTab(t.k)} className={`h-10 rounded-lg border px-4 text-sm font-bold ${tab === t.k ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:border-primary"}`}>{t.label}</button>)}
           </div>
         )}
@@ -264,6 +268,8 @@ function CurriculumPage() {
           <PlanDetail plan={plan} lessons={byPlan.get(plan.id) ?? []} execMap={execMap} justs={justs} isAdmin={isAdmin} myId={myId} teacherName={tName.get(plan.teacher_id) ?? "—"}
             stat={stats.get(plan.id)!} weekly={weekly(plan)} sch={sch} now={now}
             onBack={() => setOpenPlan(null)} onChanged={load} onEdit={() => setEditPlan(plan)} onPrint={() => { setPrintMode("plan"); setTimeout(printPage, 80); }} />
+        ) : ["weekly", "cum", "alerts"].includes(tab) ? (
+          (() => { const cp = { teachers, plans, lessons, execMap: execMap as any, justs, sch: sch as any, now, isAdmin, myId, onChanged: load }; return tab === "weekly" ? <WeeklyPanel {...cp} /> : tab === "cum" ? <CumulativePanel {...cp} /> : <AlertsPanel {...cp} actions={actions} />; })()
         ) : tab === "today" ? (
           <TodayPanel isAdmin={isAdmin} myId={myId} teachers={teachers} slots={slots} periods={periods} season={season} plans={plans} byPlan={byPlan} execMap={execMap} sch={sch} now={now} onOpen={setOpenPlan} />
         ) : tab === "board" ? (
