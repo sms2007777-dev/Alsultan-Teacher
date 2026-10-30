@@ -497,11 +497,13 @@ function ReportDoc({ r, blocks, analysis, urls, school, teachers }: {
         .rep-sign{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:24px;font-size:10.5pt;text-align:center;break-inside:avoid}
         .rep-foot{position:absolute;bottom:8mm;left:15mm;right:15mm;display:flex;justify-content:space-between;font-size:8pt;color:#5a6b7d;border-top:1px solid ${th.b};padding-top:3px}
         @media print{
-          @page{size:A4 portrait;margin:0}
+          @page{size:A4 portrait;margin:0 0 9mm 0;@bottom-center{content:"صفحة " counter(page);font-size:8pt;color:#5a6b7d}}
           body *{visibility:hidden}
           .rep-doc,.rep-doc *{visibility:visible}
           .rep-doc{position:absolute;inset:0 auto auto 0;width:100%}
-          .rep-page{box-shadow:none;margin:0;page-break-after:always}
+          .rep-page{box-shadow:none;margin:0;page-break-after:always;min-height:auto}
+          .rep-cover{min-height:286mm}
+          .rep-foot{position:static;margin-top:16px}
         }
       `}</style>
 

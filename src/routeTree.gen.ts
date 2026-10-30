@@ -27,6 +27,7 @@ import { Route as AuthenticatedMadrasatiRouteImport } from './routes/_authentica
 import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenticated/performance'
 import { Route as AuthenticatedPlansRouteImport } from './routes/_authenticated/plans'
 import { Route as AuthenticatedRecognitionRouteImport } from './routes/_authenticated/recognition'
+import { Route as AuthenticatedReportsCenterRouteImport } from './routes/_authenticated/reports-center'
 import { Route as AuthenticatedScheduleRouteImport } from './routes/_authenticated/schedule'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedSurveysRouteImport } from './routes/_authenticated/surveys'
@@ -152,6 +153,12 @@ const AuthenticatedRecognitionRoute =
   AuthenticatedRecognitionRouteImport.update({
     id: '/recognition',
     path: '/recognition',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedReportsCenterRoute =
+  AuthenticatedReportsCenterRouteImport.update({
+    id: '/reports-center',
+    path: '/reports-center',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedScheduleRoute = AuthenticatedScheduleRouteImport.update({
@@ -355,6 +362,7 @@ export interface FileRoutesByFullPath {
   '/performance': typeof AuthenticatedPerformanceRoute
   '/plans': typeof AuthenticatedPlansRoute
   '/recognition': typeof AuthenticatedRecognitionRoute
+  '/reports-center': typeof AuthenticatedReportsCenterRoute
   '/schedule': typeof AuthenticatedScheduleRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/surveys': typeof AuthenticatedSurveysRoute
@@ -406,6 +414,7 @@ export interface FileRoutesByTo {
   '/performance': typeof AuthenticatedPerformanceRoute
   '/plans': typeof AuthenticatedPlansRoute
   '/recognition': typeof AuthenticatedRecognitionRoute
+  '/reports-center': typeof AuthenticatedReportsCenterRoute
   '/schedule': typeof AuthenticatedScheduleRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/surveys': typeof AuthenticatedSurveysRoute
@@ -459,6 +468,7 @@ export interface FileRoutesById {
   '/_authenticated/performance': typeof AuthenticatedPerformanceRoute
   '/_authenticated/plans': typeof AuthenticatedPlansRoute
   '/_authenticated/recognition': typeof AuthenticatedRecognitionRoute
+  '/_authenticated/reports-center': typeof AuthenticatedReportsCenterRoute
   '/_authenticated/schedule': typeof AuthenticatedScheduleRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/surveys': typeof AuthenticatedSurveysRoute
@@ -512,6 +522,7 @@ export interface FileRouteTypes {
     | '/performance'
     | '/plans'
     | '/recognition'
+    | '/reports-center'
     | '/schedule'
     | '/settings'
     | '/surveys'
@@ -563,6 +574,7 @@ export interface FileRouteTypes {
     | '/performance'
     | '/plans'
     | '/recognition'
+    | '/reports-center'
     | '/schedule'
     | '/settings'
     | '/surveys'
@@ -615,6 +627,7 @@ export interface FileRouteTypes {
     | '/_authenticated/performance'
     | '/_authenticated/plans'
     | '/_authenticated/recognition'
+    | '/_authenticated/reports-center'
     | '/_authenticated/schedule'
     | '/_authenticated/settings'
     | '/_authenticated/surveys'
@@ -788,6 +801,13 @@ declare module '@tanstack/react-router' {
       path: '/recognition'
       fullPath: '/recognition'
       preLoaderRoute: typeof AuthenticatedRecognitionRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/reports-center': {
+      id: '/_authenticated/reports-center'
+      path: '/reports-center'
+      fullPath: '/reports-center'
+      preLoaderRoute: typeof AuthenticatedReportsCenterRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/schedule': {
@@ -1030,6 +1050,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPerformanceRoute: typeof AuthenticatedPerformanceRoute
   AuthenticatedPlansRoute: typeof AuthenticatedPlansRoute
   AuthenticatedRecognitionRoute: typeof AuthenticatedRecognitionRoute
+  AuthenticatedReportsCenterRoute: typeof AuthenticatedReportsCenterRoute
   AuthenticatedScheduleRoute: typeof AuthenticatedScheduleRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedSurveysRoute: typeof AuthenticatedSurveysRoute
@@ -1073,6 +1094,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPerformanceRoute: AuthenticatedPerformanceRoute,
   AuthenticatedPlansRoute: AuthenticatedPlansRoute,
   AuthenticatedRecognitionRoute: AuthenticatedRecognitionRoute,
+  AuthenticatedReportsCenterRoute: AuthenticatedReportsCenterRoute,
   AuthenticatedScheduleRoute: AuthenticatedScheduleRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedSurveysRoute: AuthenticatedSurveysRoute,
