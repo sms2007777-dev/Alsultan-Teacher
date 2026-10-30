@@ -1593,6 +1593,96 @@ export type Database = {
         }
         Relationships: []
       }
+      execution_report_types: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      execution_reports: {
+        Row: {
+          academic_year: string
+          audience: string
+          beneficiaries: number | null
+          created_at: string
+          exec_date: string | null
+          executor: string
+          id: string
+          intro: string
+          items: Json
+          objectives: string
+          owner_id: string
+          participants: Json
+          place: string
+          procedure: string
+          recommendations: string
+          report_type: string
+          results: string
+          semester: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          academic_year?: string
+          audience?: string
+          beneficiaries?: number | null
+          created_at?: string
+          exec_date?: string | null
+          executor?: string
+          id?: string
+          intro?: string
+          items?: Json
+          objectives?: string
+          owner_id?: string
+          participants?: Json
+          place?: string
+          procedure?: string
+          recommendations?: string
+          report_type?: string
+          results?: string
+          semester?: string
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          academic_year?: string
+          audience?: string
+          beneficiaries?: number | null
+          created_at?: string
+          exec_date?: string | null
+          executor?: string
+          id?: string
+          intro?: string
+          items?: Json
+          objectives?: string
+          owner_id?: string
+          participants?: Json
+          place?: string
+          procedure?: string
+          recommendations?: string
+          report_type?: string
+          results?: string
+          semester?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       impact_measurements: {
         Row: {
           created_at: string
