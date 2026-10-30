@@ -46,3 +46,4 @@
 
 - Active assignment decisions drive per-person access: my_assignment_titles() feeds plan categories and follow-up codes, and an assignments trigger links matching external-eval roles/requirements, so no duplicate manual linking is needed.
 - School reports center (school_reports) stores report config, galleries and an approval snapshot only; statistics are computed live from existing module tables via src/lib/school-reports-data.ts, so no source data is duplicated.
+- Execution reports live in execution_reports (owner/admin RLS) with shared custom types in execution_report_types and files in the school-reports bucket under {uid}/exec, so they stay independent from school_reports.
