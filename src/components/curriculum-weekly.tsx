@@ -78,7 +78,7 @@ export function WeeklyPanel(p: Common) {
   const count = (k: string) => rows.filter((r) => r.st === k).length;
   return (
     <div className="space-y-4">
-      <div className="no-print flex flex-wrap items-center gap-2">
+      <div className="no-print print:hidden flex flex-wrap items-center gap-2">
         {S.ui}
         <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-1">
           <button className="grid h-8 w-8 place-items-center rounded hover:bg-muted disabled:opacity-40" disabled={idx <= 0} onClick={() => setWeek(S.W.weeks[idx - 1]!.number)} aria-label="الأسبوع السابق"><ChevronRight className="h-4 w-4" /></button>
@@ -91,7 +91,7 @@ export function WeeklyPanel(p: Common) {
           <button className={btnP} onClick={() => setTimeout(printPage, 50)}><Printer className="h-4 w-4" /> طباعة / PDF</button>
         </div>
       </div>
-      {p.isAdmin && <div className="no-print grid grid-cols-2 gap-2 sm:grid-cols-4">{(["complete", "partial", "none", "noplan"] as const).map((k) => <button key={k} onClick={() => setStateF(stateF === k ? "" : k)} className={`${card} text-center ${stateF === k ? "ring-2 ring-primary" : ""}`}><div className="text-xs text-muted-foreground">{STATE[k][0]}</div><div className="text-2xl font-extrabold">{ar(count(k))}</div></button>)}</div>}
+      {p.isAdmin && <div className="no-print print:hidden grid grid-cols-2 gap-2 sm:grid-cols-4">{(["complete", "partial", "none", "noplan"] as const).map((k) => <button key={k} onClick={() => setStateF(stateF === k ? "" : k)} className={`${card} text-center ${stateF === k ? "ring-2 ring-primary" : ""}`}><div className="text-xs text-muted-foreground">{STATE[k][0]}</div><div className="text-2xl font-extrabold">{ar(count(k))}</div></button>)}</div>}
       <div className="print-only hidden print:block"><PrintHeader title={`المتابعة الأسبوعية لتنفيذ المنهج — الأسبوع ${ar(wk)}`} sub={`${S.year}هـ — الفصل الدراسي ${ar(S.sem)}`} /></div>
       <div className="overflow-x-auto"><table className={tbl}>
         <thead><tr><th>م</th><th>المعلم</th><th>الحالة</th><th>دروس الأسبوع</th><th>المنفذ</th><th>إنجاز الأسبوع</th><th>متأخر سابق</th><th>التراكمي</th><th>المتبقي</th><th>أسباب التأخر</th><th>آخر تحديث</th></tr></thead>
@@ -132,7 +132,7 @@ function WeekEditor({ teacher, items, week, curWeek, execMap, isAdmin, now, onCh
     toast.success(`حُفظ رصد ${ar(changes.length)} درس`); setDraft({}); setUnlocked(new Set()); await onChanged();
   };
   return (
-    <div className={`${card} no-print space-y-3 border-gold`}>
+    <div className={`${card} no-print print:hidden space-y-3 border-gold`}>
       <div className="flex flex-wrap items-center gap-2">
         <b className="text-primary">رصد الأسبوع {ar(week)} — {teacher.full_name}</b>
         {isAdmin && <div className="ms-auto flex flex-wrap gap-2">
@@ -178,7 +178,7 @@ export function CumulativePanel(p: Common) {
   const classes = [...new Set(S.plans.map((x) => classLabel(x.grade, x.section)))];
   return (
     <div className="space-y-4">
-      <div className="no-print flex flex-wrap items-center gap-2">
+      <div className="no-print print:hidden flex flex-wrap items-center gap-2">
         {S.ui}
         {p.isAdmin && <select className={inp} value={tid} onChange={(e) => setTid(e.target.value)}><option value="">كل المعلمين (تقرير جماعي)</option>{S.teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select>}
         <select className={inp} value={subject} onChange={(e) => setSubject(e.target.value)}><option value="">كل المواد</option>{subjects.map((s) => <option key={s}>{s}</option>)}</select>
@@ -238,21 +238,21 @@ export function AlertsPanel(p: Common & { actions: Action[] }) {
   };
   return (
     <div className="space-y-4">
-      <div className="no-print flex flex-wrap items-center gap-2">{S.ui}<span className="text-sm text-muted-foreground">الأسبوع الحالي {ar(wk)}</span>
+      <div className="no-print print:hidden flex flex-wrap items-center gap-2">{S.ui}<span className="text-sm text-muted-foreground">الأسبوع الحالي {ar(wk)}</span>
         <div className="ms-auto flex gap-2"><button className={btn} onClick={() => xlsx("تنبيهات تنفيذ المنهج", [...alerts.map((a) => ({ النوع: "تنبيه", المعلم: a.t.full_name, البيان: a.issue })), ...acts.map((a) => ({ النوع: "إجراء تصحيحي", المعلم: tName.get(a.teacher_id), البيان: a.issue, الإجراء: a.action, الحالة: ACT[a.status], المتابعة: a.followup }))])}><FileSpreadsheet className="h-4 w-4" /> Excel</button><button className={btnP} onClick={() => setTimeout(printPage, 50)}><Printer className="h-4 w-4" /> طباعة / PDF</button></div></div>
       <div className="print-only hidden print:block"><PrintHeader title="تنبيهات تنفيذ المنهج والإجراءات التصحيحية" sub={`${S.year}هـ — الفصل ${ar(S.sem)} — الأسبوع ${ar(wk)}`} /></div>
       <div className={card}><b className="mb-2 flex items-center gap-1.5 text-primary"><AlertTriangle className="h-4 w-4 text-gold" /> التنبيهات ({ar(alerts.length)})</b>
         {!alerts.length ? <p className="text-sm text-muted-foreground">لا توجد تنبيهات — جميع المعلمين محدّثون ولا دروس متأخرة.</p> : <ul className="space-y-1.5">{alerts.map((a, i) => (
           <li key={i} className={`flex flex-wrap items-center gap-2 rounded-lg border p-2 text-sm ${a.sev >= 2 ? "border-destructive/40 bg-destructive/5" : "border-gold/40 bg-gold/5"}`}><b>{a.t.full_name}</b><span>{a.issue}</span>
-            {p.isAdmin && <button className="no-print ms-auto text-xs font-bold text-primary" onClick={() => setForm({ tid: a.t.id, issue: a.issue, action: "" })}>+ تسجيل إجراء تصحيحي</button>}</li>))}</ul>}
-        {form && <div className="no-print mt-3 space-y-2 rounded-lg border border-gold p-3"><p className="text-sm"><b>{tName.get(form.tid)}</b> — {form.issue}</p>
+            {p.isAdmin && <button className="no-print print:hidden ms-auto text-xs font-bold text-primary" onClick={() => setForm({ tid: a.t.id, issue: a.issue, action: "" })}>+ تسجيل إجراء تصحيحي</button>}</li>))}</ul>}
+        {form && <div className="no-print print:hidden mt-3 space-y-2 rounded-lg border border-gold p-3"><p className="text-sm"><b>{tName.get(form.tid)}</b> — {form.issue}</p>
           <textarea rows={2} className="w-full rounded-lg border border-border bg-background p-2 text-sm" placeholder="الإجراء التصحيحي (مثال: حصة تعويضية يوم الأحد، تنبيه شفهي، خطة تعويض…)" value={form.action} onChange={(e) => setForm({ ...form, action: e.target.value })} />
           <div className="flex gap-2"><button className={btnP} disabled={busy} onClick={add}><Save className="h-4 w-4" /> حفظ</button><button className={btn} onClick={() => setForm(null)}>إلغاء</button></div></div>}
       </div>
       <div className={card}><b className="mb-2 block text-primary">الإجراءات التصحيحية ومتابعة المعالجة ({ar(acts.length)})</b>
         {!acts.length ? <p className="text-sm text-muted-foreground">لم تُسجَّل إجراءات بعد.</p> : <table className={tbl}><thead><tr><th>المعلم</th><th>الأسبوع</th><th>الملاحظة</th><th>الإجراء</th><th>الحالة</th><th>المتابعة</th></tr></thead>
           <tbody>{acts.map((a) => <tr key={a.id}><td className="font-bold">{tName.get(a.teacher_id)}</td><td className="text-center">{a.week_no ? ar(a.week_no) : "—"}</td><td>{a.issue}</td><td>{a.action}</td>
-            <td className="text-center">{p.isAdmin ? <select className="no-print h-8 rounded border border-border bg-background text-xs" value={a.status} onChange={(e) => upd(a, { status: e.target.value as Action["status"] })}>{Object.entries(ACT).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select> : null}<span className={p.isAdmin ? "hidden print:inline" : ""}>{ACT[a.status]}</span></td>
+            <td className="text-center">{p.isAdmin ? <select className="no-print print:hidden h-8 rounded border border-border bg-background text-xs" value={a.status} onChange={(e) => upd(a, { status: e.target.value as Action["status"] })}>{Object.entries(ACT).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select> : null}<span className={p.isAdmin ? "hidden print:inline" : ""}>{ACT[a.status]}</span></td>
             <td>{p.isAdmin ? <input className="h-8 w-full rounded border border-border bg-background px-1 text-xs" defaultValue={a.followup} placeholder="نتيجة المتابعة" onBlur={(e) => e.target.value !== a.followup && upd(a, { followup: e.target.value })} /> : a.followup}</td></tr>)}</tbody></table>}
       </div>
     </div>
