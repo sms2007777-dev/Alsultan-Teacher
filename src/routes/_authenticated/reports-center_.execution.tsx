@@ -221,7 +221,7 @@ function Editor({ init, userId, types, custom, isAdmin, addType, delType, lists,
   };
   const useSug = (k: keyof ExecDraft) => { if (sug) { set(k, sug[k]); setSug({ ...sug, [k]: "" }); } };
 
-  const doc = <ExecDoc r={r} urls={urls} school={school} />;
+  const doc = <ExecDoc r={r} urls={urls} school={school} interactive={!printing} />;
   if (printing) return doc;
   const doPrint = () => { setPrinting(true); setTimeout(() => { printPage(); setTimeout(() => setPrinting(false), 1200); }, 1200); };
   const inp = "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm";
@@ -415,15 +415,20 @@ function ExecDoc({ r, urls, school, interactive = true }: { r: Rep; urls: Record
         .exec-compact ul{line-height:1.6 !important;font-size:10pt !important}
         .exec-compact .exec-imgs img{height:48mm}
         .exec-compact .exec-gallery{break-inside:avoid}
+        .exec-fit-bar{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid ${b};border-radius:999px;padding:6px 12px;box-shadow:0 6px 20px rgba(23,60,120,.18);font-size:12px;font-weight:700;color:${a}}
+        .exec-fit-bar button{border:1px solid #c9d3dd;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:700;background:#f6f8fb;color:${a}}
+        .exec-fit-bar button:disabled{opacity:.5}
         @media print{
           @page{size:A4 portrait;margin:0}
+          .exec-fit-bar{display:none!important}
           body *{visibility:hidden}
           .exec-doc,.exec-doc *{visibility:visible}
           .exec-doc{position:absolute;inset:0 auto auto 0;width:100%}
           .exec-page{min-height:auto}
         }
       `}</style>
-      <section className="exec-page">
+      <section ref={pageRef} className="exec-page">
+        <div className="exec-body" style={bodyStyle}>
         <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", borderBottom: `2px solid ${b}`, paddingBottom: 6, fontSize: "9.5pt" }}>
           <div style={{ lineHeight: 1.6 }}><div>المملكة العربية السعودية</div><div>وزارة التعليم</div><div style={{ fontWeight: 700 }}>{school.name}</div></div>
           <img src={moeLogo} alt="وزارة التعليم" style={{ height: 62 }} />
@@ -446,7 +451,16 @@ function ExecDoc({ r, urls, school, interactive = true }: { r: Rep; urls: Record
           <div><p>المنفذ</p><p style={{ fontWeight: 800, marginTop: 6 }}>{r.executor || "................"}</p><p style={{ marginTop: 16 }}>التوقيع: ................</p></div>
           <div><p>مدير المدرسة</p><p style={{ fontWeight: 800, marginTop: 6 }}>{school.principal || "................"}</p><p style={{ marginTop: 16 }}>التوقيع: ................</p></div>
         </div>
+        </div>
       </section>
+      {interactive && pdfs.length === 0 && (
+        <div className="exec-fit-bar" dir="rtl">
+          <span>مقاس الطباعة {ad(String(Math.round(effZ * 100)))}٪</span>
+          <button type="button" onClick={() => setMode(clampZ(effZ - 0.06))} disabled={!zoomState}>تصغير</button>
+          <button type="button" onClick={() => setMode(clampZ(effZ + 0.06))} disabled={!zoomState}>تكبير</button>
+          <button type="button" onClick={() => { setZoomState(null); setMode("auto"); }}>تلقائي</button>
+        </div>
+      )}
     </div>
   );
 }
