@@ -510,7 +510,7 @@ function ReportDoc({ r, blocks, analysis, urls, school, teachers }: {
       <section className="rep-page rep-cover">
         <div style={{ display: "flex", width: "100%", justifyContent: "space-between", alignItems: "center" }}>
           <img src={moeLogo} alt="وزارة التعليم" style={{ height: 80 }} />
-          <img src={sultanLogo.url} alt="منصة السلطان الذكية" style={{ height: 70 }} />
+          <img src={sultanLogo.url} alt="منصة السلطان الذكية" style={{ height: 95 }} />
         </div>
         <div>
           <div style={{ fontSize: "14pt", fontWeight: 700, color: th.a }}>{school.name}</div>
