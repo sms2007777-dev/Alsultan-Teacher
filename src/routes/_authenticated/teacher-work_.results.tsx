@@ -7,7 +7,7 @@ import { ArrowRight, BrainCircuit, Check, ClipboardList, FileUp, Loader2, Plus, 
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
-import { byGrade } from "@/lib/grade-order";
+import { byGrade, gradeDisplay, gradeSectionLabel, cleanSections } from "@/lib/grade-order";
 import { ar, normName, pdfToImages } from "@/lib/schedule-utils";
 import { PlanDoc, type Plan } from "@/components/results-plans";
 import { ResultsInsights } from "@/components/results-insights";
@@ -193,7 +193,7 @@ function ResultsPage() {
     if (!cur || !st || !st.n) { toast.error("أدخل الدرجات أولًا"); return; }
     const c = criteria(cur.thresholds);
     const lines = [
-      `المادة: ${cur.subject || "—"}، الصف: ${cur.grade} ${cur.section}، نوع الاختبار: ${cur.exam_type || "—"}، الدرجة الكلية: ${cur.max_score}، النسبة المستهدفة: ${cur.target_pct}%`,
+      `المادة: ${cur.subject || "—"}، الصف: ${gradeSectionLabel(cur.grade, cur.section)}، نوع الاختبار: ${cur.exam_type || "—"}، الدرجة الكلية: ${cur.max_score}، النسبة المستهدفة: ${cur.target_pct}%`,
       `عدد الطلاب ${st.n}، المتوسط ${r1(st.avg)} (${r1(st.avgPct)}%)، أعلى ${st.max}، أدنى ${st.min}، نسبة النجاح ${r1(st.passPct)}%، نسبة الإتقان ${r1(st.masteryPct)}%، الفجوة عن المستهدف ${r1(st.gap)} نقطة مئوية.`,
       ...LEVELS.map((l) => `${l.label} (${c[l.key]}): ${st.groups[l.key].length}`),
       cmp ? `مقارنة بالتحليل السابق: المتوسط من ${r1(cmp.before)}% إلى ${r1(cmp.after)}%، تحسن ${cmp.improved.length} من ${cmp.rows.length}.` : "",
@@ -268,7 +268,7 @@ function ResultsPage() {
                 {shown.map((a) => { const s = stats(a); return (
                   <div key={a.id} className={`${card} cursor-pointer transition hover:border-gold`} onClick={() => setCur(a)}>
                     <div className="flex items-start justify-between gap-2">
-                      <div><b className="text-primary">{a.title}</b><p className="text-xs text-muted-foreground">{a.subject} · {a.grade} {a.section} · {a.exam_type}</p>{(a as any).wizard?.info?.teacher ? <p className="mt-1 text-[11px] text-muted-foreground">المعلمون: {(a as any).wizard.info.teacher}</p> : null}</div>
+                      <div><b className="text-primary">{a.title}</b><p className="text-xs text-muted-foreground">{a.subject} · {gradeSectionLabel(a.grade, a.section)} · {a.exam_type}</p>{(a as any).wizard?.info?.teacher ? <p className="mt-1 text-[11px] text-muted-foreground">المعلمون: {(a as any).wizard.info.teacher}</p> : null}</div>
                       <div className="flex shrink-0 items-center gap-1">
                         <button onClick={(e) => { e.stopPropagation(); doPrint({ kind: "analysis", a }); }} className="text-primary hover:text-gold" title="طباعة سريعة للتقرير" aria-label="طباعة سريعة"><Printer className="h-4 w-4" /></button>
                         {isAdmin || (me && (a as any).created_by === me) ? <button onClick={(e) => { e.stopPropagation(); void del(a.id!); }} className="text-muted-foreground hover:text-destructive" aria-label="حذف"><Trash2 className="h-4 w-4" /></button>
@@ -308,10 +308,10 @@ function AnalysisPrintDoc({ a }: { a: Analysis }) {
       <table className={`${tbl} mb-3`}><tbody>
         <tr><td className="bg-muted font-bold">الإدارة التعليمية</td><td>{I.region}</td><td className="bg-muted font-bold">مكتب التعليم</td><td>{I.office}</td></tr>
         <tr><td className="bg-muted font-bold">المدرسة</td><td>{I.school}</td><td className="bg-muted font-bold">معلم المادة</td><td>{I.teacher}</td></tr>
-        <tr><td className="bg-muted font-bold">المادة</td><td>{I.subject || a.subject}</td><td className="bg-muted font-bold">الصف</td><td>{I.grade || a.grade}</td></tr>
+        <tr><td className="bg-muted font-bold">المادة</td><td>{I.subject || a.subject}</td><td className="bg-muted font-bold">الصف</td><td>{gradeDisplay(I.grade || a.grade)}</td></tr>
         <tr><td className="bg-muted font-bold">نوع الاختبار</td><td>{I.testType || a.exam_type}</td><td className="bg-muted font-bold">الفصل / العام</td><td>{[I.term, I.year].filter(Boolean).join(" — ")}</td></tr>
         <tr><td className="bg-muted font-bold">الدرجة العظمى</td><td>{ar(mx)}</td><td className="bg-muted font-bold">حد النجاح</td><td>{ar(pass)}</td></tr>
-        <tr><td className="bg-muted font-bold">الفصول</td><td colSpan={3}>{a.section}</td></tr>
+        <tr><td className="bg-muted font-bold">الفصول</td><td colSpan={3}>{cleanSections(I.grade || a.grade, a.section).join("، ") || "الكل"}</td></tr>
       </tbody></table>
       {st.length > 0 && <>
         <h3 className="mb-1 font-extrabold text-primary">أولًا: المؤشرات العامة</h3>
@@ -351,8 +351,8 @@ function PlanQuickPrint({ a, p }: { a: Analysis; p: Plan }) {
   const mx = +(w?.set?.max ?? 0) || a.max_score || 100;
   return (
     <div className="text-[12px]">
-      <PrintHeader title={p.type === "rem" ? "خطة علاجية" : "خطة إثرائية"} sub={[I.subject || a.subject, I.grade || a.grade].filter(Boolean).join(" — ")} />
-      <PlanDoc p={p} max={mx} info={{ teacher: I.teacher, principal: I.principal, subject: I.subject || a.subject, grade: I.grade || a.grade }} students={studentsOf(a)} />
+      <PrintHeader title={p.type === "rem" ? "خطة علاجية" : "خطة إثرائية"} sub={[I.subject || a.subject, gradeDisplay(I.grade || a.grade)].filter(Boolean).join(" — ")} />
+      <PlanDoc p={p} max={mx} info={{ teacher: I.teacher, principal: I.principal, subject: I.subject || a.subject, grade: gradeDisplay(I.grade || a.grade) }} students={studentsOf(a)} />
     </div>
   );
 }
@@ -371,7 +371,7 @@ function PlansHub({ groups, onBack, onPrint, onOpen, q, setQ }: { q: string; set
           {groups.map((g) => (
             <section key={g.a.id} className="rounded-2xl border border-border bg-card p-4 sm:p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div><b className="text-primary">{g.a.title}</b><p className="text-xs text-muted-foreground">{g.a.subject} · {g.a.grade} {g.a.section}</p></div>
+                <div><b className="text-primary">{g.a.title}</b><p className="text-xs text-muted-foreground">{g.a.subject} · {gradeSectionLabel(g.a.grade, g.a.section)}</p></div>
                 <button onClick={() => onOpen(g.a)} className="text-xs font-bold text-primary hover:underline">فتح التحليل</button>
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

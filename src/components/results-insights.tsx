@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { ar, normName } from "@/lib/schedule-utils";
-import { byGrade } from "@/lib/grade-order";
+import { byGrade, gradeSectionLabel } from "@/lib/grade-order";
 import { diagnoseStudent, diagnoseTeacher, teacherDirectory, type DiagAI } from "@/lib/results-ai.functions";
 
 type Row = { id?: string; title?: string; subject: string; grade: string; section: string; exam_type: string; max_score: number; thresholds: any; students: { name: string; score: number | null }[]; wizard?: any; created_at?: string };
@@ -91,7 +91,7 @@ function StudentDoc({ cur, subj, ai }: { cur: StudentAgg; subj: SubjView[]; ai?:
       <div className="print-only"><PrintHeader /></div>
       <h2 className="text-center text-lg font-extrabold text-primary">التقرير التفصيلي للطالب</h2>
       <table className="w-full border-collapse text-sm"><tbody>
-        <tr><td className="w-28 border border-border bg-muted p-2 font-bold">اسم الطالب</td><td className="border border-border p-2 font-bold">{cur.name}</td><td className="w-24 border border-border bg-muted p-2 font-bold">الصف/الفصل</td><td className="border border-border p-2">{cur.grade} {cur.cls}</td></tr>
+        <tr><td className="w-28 border border-border bg-muted p-2 font-bold">اسم الطالب</td><td className="border border-border p-2 font-bold">{cur.name}</td><td className="w-24 border border-border bg-muted p-2 font-bold">الصف/الفصل</td><td className="border border-border p-2">{gradeSectionLabel(cur.grade, cur.cls)}</td></tr>
       </tbody></table>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Kpi label="المواد المحللة" value={ar(subj.length)} />
@@ -183,7 +183,7 @@ function StudentReport({ all, inp, isAdmin }: { all: Res[]; inp: string; isAdmin
     const failing = subj.filter((s) => s.last.fail);
     setSending(true);
     const body = [
-      `الطالب: ${cur.name} — ${cur.grade} ${cur.cls}`,
+      `الطالب: ${cur.name} — ${gradeSectionLabel(cur.grade, cur.cls)}`,
       `متوسط النسبة: ${ar(r1(subj.reduce((n, s) => n + s.last.pct, 0) / subj.length))}٪`,
       failing.length ? `مواد التعثر:\n${failing.map((s) => `- ${s.subject}: ${ar(s.last.score)}/${ar(s.last.max)} (${ar(r1(s.last.pct))}٪)`).join("\n")}` : "لا توجد مواد تعثر حالية",
       "المصدر: تقرير الطالب المتعثر في تحليل النتائج.",
@@ -221,7 +221,7 @@ function StudentReport({ all, inp, isAdmin }: { all: Res[]; inp: string; isAdmin
         <button onClick={doBatch} className="flex w-full items-center justify-center gap-2 rounded-lg border border-gold bg-gold/10 px-3 py-2 text-xs font-bold text-primary"><Printer className="h-4 w-4" /> طباعة جماعية لتقارير المتعثرين</button>
         <ul className="max-h-[50vh] space-y-1 overflow-y-auto">{shown.slice(0, 400).map((s) => (
           <li key={s.key}><button onClick={() => setSel(s.key)} className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-start text-sm ${sel === s.key ? "border-gold bg-gold/10" : "border-transparent hover:bg-muted"}`}>
-            <span><b className="block text-primary">{s.name}</b><span className="text-[11px] text-muted-foreground">{s.grade} {s.cls}</span></span>
+            <span><b className="block text-primary">{s.name}</b><span className="text-[11px] text-muted-foreground">{gradeSectionLabel(s.grade, s.cls)}</span></span>
             <span className="flex shrink-0 flex-col items-end gap-1">
               {s.fails ? <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-bold text-destructive">{ar(s.fails)} مادة</span> : null}
               {sent.has(s.key) ? <span className="text-[10px] font-bold text-emerald-700">أُحيل للموجه ✓</span> : null}
@@ -343,14 +343,14 @@ function TeacherReport({ all, inp }: { all: Res[]; inp: string }) {
             <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3">
               <b className="mb-2 flex items-center gap-1.5 text-sm text-destructive"><TrendingDown className="h-4 w-4" /> المواد/الفصول الأكثر ضعفًا</b>
               <div className="grid gap-2 sm:grid-cols-3">{weakest.map((s, i) => (
-                <div key={i} className="rounded-lg border border-border bg-background p-2 text-sm"><b className="text-primary">{s.subject}</b><p className="text-[11px] text-muted-foreground">{s.grade} {s.cls}</p><div className="mt-1 flex items-center gap-2"><span className="text-xs font-bold">{ar(r1(s.avg))}٪</span><Bar v={s.avg} danger /></div></div>
+                <div key={i} className="rounded-lg border border-border bg-background p-2 text-sm"><b className="text-primary">{s.subject}</b><p className="text-[11px] text-muted-foreground">{gradeSectionLabel(s.grade, s.cls)}</p><div className="mt-1 flex items-center gap-2"><span className="text-xs font-bold">{ar(r1(s.avg))}٪</span><Bar v={s.avg} danger /></div></div>
               ))}</div>
             </div>
           ) : null}
           <table className="w-full border-collapse text-sm">
             <thead><tr className="bg-primary text-primary-foreground">{["المادة", "الصف/الفصل", "الطلاب", "المتعثرون", "المتوسط", "النجاح"].map((h) => <th key={h} className="border border-border p-2">{h}</th>)}</tr></thead>
             <tbody>{subjects.map((s, i) => (
-              <tr key={i}><td className="border border-border p-2 font-bold">{s.subject}</td><td className="border border-border p-2 text-center">{s.grade} {s.cls}</td><td className="border border-border p-2 text-center">{ar(s.n)}</td><td className="border border-border p-2 text-center font-bold text-destructive">{ar(s.fail)}</td>
+              <tr key={i}><td className="border border-border p-2 font-bold">{s.subject}</td><td className="border border-border p-2 text-center">{gradeSectionLabel(s.grade, s.cls)}</td><td className="border border-border p-2 text-center">{ar(s.n)}</td><td className="border border-border p-2 text-center font-bold text-destructive">{ar(s.fail)}</td>
                 <td className="border border-border p-2"><div className="flex items-center gap-2"><span className="w-10 text-xs">{ar(r1(s.avg))}٪</span><Bar v={s.avg} danger={s.avg < 60} gold={s.avg >= 60 && s.avg < 80} /></div></td><td className="border border-border p-2 text-center">{ar(r1(s.passPct))}٪</td></tr>
             ))}</tbody>
           </table>
@@ -359,7 +359,7 @@ function TeacherReport({ all, inp }: { all: Res[]; inp: string }) {
             <table className="w-full border-collapse text-sm">
               <thead><tr className="bg-muted">{["م", "الطالب", "الصف/الفصل", "المادة والدرجة"].map((h) => <th key={h} className="border border-border p-2">{h}</th>)}</tr></thead>
               <tbody>{strug.map((s, i) => (
-                <tr key={i}><td className="border border-border p-2 text-center">{ar(i + 1)}</td><td className="border border-border p-2 font-bold">{s.name}</td><td className="border border-border p-2 text-center">{s.grade} {s.cls}</td>
+                <tr key={i}><td className="border border-border p-2 text-center">{ar(i + 1)}</td><td className="border border-border p-2 font-bold">{s.name}</td><td className="border border-border p-2 text-center">{gradeSectionLabel(s.grade, s.cls)}</td>
                   <td className="border border-border p-2 text-xs">{s.subs.map((x, j) => <span key={j} className={`me-3 inline-block font-bold ${tone(x)}`}>{x.subject}: {ar(x.score)}/{ar(x.max)} ({status(x)})</span>)}</td></tr>
               ))}</tbody>
             </table>
@@ -373,7 +373,7 @@ function TeacherReport({ all, inp }: { all: Res[]; inp: string }) {
               </>
             ) : (
               <ul className="list-disc space-y-1 ps-5">
-                {weakest[0] ? <li>التركيز في الخطة العلاجية على {weakest[0].subject} ({weakest[0].grade} {weakest[0].cls}) بمتوسط {ar(r1(weakest[0].avg))}٪.</li> : null}
+                {weakest[0] ? <li>التركيز في الخطة العلاجية على {weakest[0].subject} ({gradeSectionLabel(weakest[0].grade, weakest[0].cls)}) بمتوسط {ar(r1(weakest[0].avg))}٪.</li> : null}
                 {strug.length ? <li>تنفيذ برنامج دعم فردي لـ {ar(strug.length)} طالبًا مع متابعة أسبوعية وإعادة قياس.</li> : null}
                 <li>تبادل الخبرات مع زملاء المادة في الفصول الأعلى أداءً وتنويع استراتيجيات التدريس.</li>
               </ul>
@@ -405,7 +405,7 @@ function CompareView({ all }: { all: Res[] }) {
   const byClass = useMemo(() => {
     const m = new Map<string, Res[]>();
     all.forEach((r) => { const k = `${r.grade}|${r.cls}`; m.set(k, [...(m.get(k) ?? []), r]); });
-    return [...m.entries()].map(([k, rs]) => ({ label: rs[0]!.grade ? `${rs[0]!.grade} ${rs[0]!.cls}` : rs[0]!.cls, n: rs.length, fail: rs.filter((x) => x.fail).length, avg: rs.reduce((s, x) => s + x.pct, 0) / rs.length, passPct: (rs.filter((x) => !x.fail).length / rs.length) * 100 }))
+    return [...m.entries()].map(([k, rs]) => ({ label: gradeSectionLabel(rs[0]!.grade, rs[0]!.cls), n: rs.length, fail: rs.filter((x) => x.fail).length, avg: rs.reduce((s, x) => s + x.pct, 0) / rs.length, passPct: (rs.filter((x) => !x.fail).length / rs.length) * 100 }))
       .sort(byGrade((s) => s.label, () => ""));
   }, [all]);
   const bySubject = useMemo(() => {

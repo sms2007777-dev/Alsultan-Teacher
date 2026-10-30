@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { PlanDoc, ResultsPlans, type Plan } from "@/components/results-plans";
+import { gradeDisplay } from "@/lib/grade-order";
 
 /* ======== النموذج ======== */
 export type WStudent = { n: string; a: number | null; b: number | null };
@@ -424,13 +425,13 @@ export function ResultsWizard({ initial, onSave, importFile }: {
       </div>
 
       {/* التقرير المطبوع */}
-      {pp ? <div className="rw-print text-[12px]"><PrintHeader title={`${pp.type === "rem" ? "خطة علاجية" : "خطة إثرائية"}`} sub={[I.subject, I.grade].filter(Boolean).join(" — ")} />
-        <PlanDoc p={pp} max={C.M} info={{ teacher: I.teacher, principal: I.principal, subject: I.subject, grade: I.grade }} students={all.map((s) => ({ n: s.n, c: s.c, score: isG(s[k]) ? (s[k] as number) : null }))} /></div> : <div className="rw-print text-[12px]">
-        <PrintHeader title={`تقرير تحليل نتائج ${I.testType || "الاختبار"}`} sub={[I.subject, I.grade].filter(Boolean).join(" — ")} />
+      {pp ? <div className="rw-print text-[12px]"><PrintHeader title={`${pp.type === "rem" ? "خطة علاجية" : "خطة إثرائية"}`} sub={[I.subject, gradeDisplay(I.grade)].filter(Boolean).join(" — ")} />
+        <PlanDoc p={pp} max={C.M} info={{ teacher: I.teacher, principal: I.principal, subject: I.subject, grade: gradeDisplay(I.grade) }} students={all.map((s) => ({ n: s.n, c: s.c, score: isG(s[k]) ? (s[k] as number) : null }))} /></div> : <div className="rw-print text-[12px]">
+        <PrintHeader title={`تقرير تحليل نتائج ${I.testType || "الاختبار"}`} sub={[I.subject, gradeDisplay(I.grade)].filter(Boolean).join(" — ")} />
         <table className={`${tbl} mb-3`}><tbody>
           <tr><td className="bg-muted font-bold">الإدارة التعليمية</td><td>{I.region}</td><td className="bg-muted font-bold">مكتب التعليم</td><td>{I.office}</td></tr>
           <tr><td className="bg-muted font-bold">المدرسة</td><td>{I.school}</td><td className="bg-muted font-bold">معلم المادة</td><td>{I.teacher}</td></tr>
-          <tr><td className="bg-muted font-bold">المادة</td><td>{I.subject}</td><td className="bg-muted font-bold">الصف</td><td>{I.grade}</td></tr>
+          <tr><td className="bg-muted font-bold">المادة</td><td>{I.subject}</td><td className="bg-muted font-bold">الصف</td><td>{gradeDisplay(I.grade)}</td></tr>
           <tr><td className="bg-muted font-bold">نوع الاختبار</td><td>{I.testType}</td><td className="bg-muted font-bold">الفصل / العام</td><td>{[I.term, I.year].filter(Boolean).join(" — ")}</td></tr>
           <tr><td className="bg-muted font-bold">الدرجة العظمى</td><td>{W.set.max}</td><td className="bg-muted font-bold">حد النجاح</td><td>{W.set.pass}</td></tr>
         </tbody></table>
