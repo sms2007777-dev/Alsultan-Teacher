@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, ClipboardCheck, Eye, ImagePlus, Loader2, Pencil, Plus, Printer, Save, Search, Sparkles, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -221,7 +221,7 @@ function Editor({ init, userId, types, custom, isAdmin, addType, delType, lists,
   };
   const useSug = (k: keyof ExecDraft) => { if (sug) { set(k, sug[k]); setSug({ ...sug, [k]: "" }); } };
 
-  const doc = <ExecDoc r={r} urls={urls} school={school} />;
+  const doc = <ExecDoc r={r} urls={urls} school={school} interactive={!printing} />;
   if (printing) return doc;
   const doPrint = () => { setPrinting(true); setTimeout(() => { printPage(); setTimeout(() => setPrinting(false), 1200); }, 1200); };
   const inp = "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm";
@@ -349,9 +349,46 @@ function Editor({ init, userId, types, custom, isAdmin, addType, delType, lists,
   );
 }
 
-function ExecDoc({ r, urls, school }: { r: Rep; urls: Record<string, string>; school: { name: string; principal: string } }) {
+function ExecDoc({ r, urls, school, interactive = true }: { r: Rep; urls: Record<string, string>; school: { name: string; principal: string }; interactive?: boolean }) {
   const a = "#173c78", b = "#c6a047";
   const imgs = r.items.filter((i) => i.kind === "image"); const pdfs = r.items.filter((i) => i.kind === "pdf");
+  const pageRef = useRef<HTMLElement>(null);
+  const [zoomState, setZoomState] = useState<{ z: number; w: number } | null>(null);
+  const [mode, setMode] = useState<"auto" | number>("auto");
+  const sig = useMemo(() => JSON.stringify(r).length + r.items.length * 7 + r.participants.length, [r]);
+  const urlSig = r.items.map((i) => (urls[i.path] ? "1" : "0")).join("");
+  const effZ = mode === "auto" ? (zoomState?.z ?? 1) : mode;
+  const bodyStyle = zoomState && effZ < 0.999 ? { zoom: effZ, width: `${(zoomState.w / effZ).toFixed(2)}px` } : undefined;
+  const clampZ = (z: number) => Math.min(1, Math.max(0.4, Number(z.toFixed(3))));
+  useEffect(() => { setZoomState(null); setMode("auto"); }, [sig, urlSig]);
+  useEffect(() => {
+    if (mode !== "auto" || zoomState !== null || pdfs.length > 0) return;
+    let alive = true;
+    void (async () => {
+      const el = pageRef.current; const body = el?.querySelector<HTMLElement>(".exec-body");
+      if (!el || !body) return;
+      try { await document.fonts.ready; } catch { /* ignore */ }
+      const imgs2 = Array.from(el.querySelectorAll("img"));
+      await Promise.all(imgs2.map((im) => im.complete ? Promise.resolve() : new Promise<void>((res) => {
+        im.addEventListener("load", () => res(), { once: true }); im.addEventListener("error", () => res(), { once: true });
+      })));
+      if (!alive) return;
+      const cs = getComputedStyle(el);
+      const cw = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const usable = 1120;
+      el.style.minHeight = "0"; body.style.width = ""; body.style.zoom = "";
+      let z = 1;
+      for (let i = 0; i < 8; i++) {
+        const total = el.scrollHeight;
+        if (total <= usable) break;
+        z = Math.max(0.4, z * Math.min(0.97, usable / total));
+        body.style.zoom = String(z); body.style.width = `${cw / z}px`;
+      }
+      body.style.width = ""; body.style.zoom = ""; el.style.minHeight = "";
+      if (alive) setZoomState({ z: clampZ(z), w: cw });
+    })();
+    return () => { alive = false; };
+  }, [mode, zoomState, sig, urlSig]);
   const byKind = (k: Kind) => r.participants.filter((p) => p.kind === k).map((p) => p.name);
   const List = ({ t }: { t: string }) => <ul style={{ paddingRight: 18, listStyle: "disc", fontSize: "10.5pt", lineHeight: 1.9 }}>{toLines(t).map((x, i) => <li key={i}>{x}</li>)}</ul>;
   const rows: [string, string][] = [
@@ -378,15 +415,20 @@ function ExecDoc({ r, urls, school }: { r: Rep; urls: Record<string, string>; sc
         .exec-compact ul{line-height:1.6 !important;font-size:10pt !important}
         .exec-compact .exec-imgs img{height:48mm}
         .exec-compact .exec-gallery{break-inside:avoid}
+        .exec-fit-bar{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid ${b};border-radius:999px;padding:6px 12px;box-shadow:0 6px 20px rgba(23,60,120,.18);font-size:12px;font-weight:700;color:${a}}
+        .exec-fit-bar button{border:1px solid #c9d3dd;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:700;background:#f6f8fb;color:${a}}
+        .exec-fit-bar button:disabled{opacity:.5}
         @media print{
           @page{size:A4 portrait;margin:0}
+          .exec-fit-bar{display:none!important}
           body *{visibility:hidden}
           .exec-doc,.exec-doc *{visibility:visible}
           .exec-doc{position:absolute;inset:0 auto auto 0;width:100%}
           .exec-page{min-height:auto}
         }
       `}</style>
-      <section className="exec-page">
+      <section ref={pageRef} className="exec-page">
+        <div className="exec-body" style={bodyStyle}>
         <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", borderBottom: `2px solid ${b}`, paddingBottom: 6, fontSize: "9.5pt" }}>
           <div style={{ lineHeight: 1.6 }}><div>المملكة العربية السعودية</div><div>وزارة التعليم</div><div style={{ fontWeight: 700 }}>{school.name}</div></div>
           <img src={moeLogo} alt="وزارة التعليم" style={{ height: 62 }} />
@@ -409,7 +451,16 @@ function ExecDoc({ r, urls, school }: { r: Rep; urls: Record<string, string>; sc
           <div><p>المنفذ</p><p style={{ fontWeight: 800, marginTop: 6 }}>{r.executor || "................"}</p><p style={{ marginTop: 16 }}>التوقيع: ................</p></div>
           <div><p>مدير المدرسة</p><p style={{ fontWeight: 800, marginTop: 6 }}>{school.principal || "................"}</p><p style={{ marginTop: 16 }}>التوقيع: ................</p></div>
         </div>
+        </div>
       </section>
+      {interactive && pdfs.length === 0 && (
+        <div className="exec-fit-bar" dir="rtl">
+          <span>مقاس الطباعة {ad(String(Math.round(effZ * 100)))}٪</span>
+          <button type="button" onClick={() => setMode(clampZ(effZ - 0.06))} disabled={!zoomState}>تصغير</button>
+          <button type="button" onClick={() => setMode(clampZ(effZ + 0.06))} disabled={!zoomState}>تكبير</button>
+          <button type="button" onClick={() => { setZoomState(null); setMode("auto"); }}>تلقائي</button>
+        </div>
+      )}
     </div>
   );
 }
