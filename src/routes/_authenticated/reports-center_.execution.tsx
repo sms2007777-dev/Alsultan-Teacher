@@ -359,7 +359,7 @@ function ExecDoc({ r, urls, school }: { r: Rep; urls: Record<string, string>; sc
     ["المكان", r.place], ["الفئة المستهدفة", r.audience], ["عدد المستفيدين", r.beneficiaries == null ? "" : ad(r.beneficiaries)],
   ];
   return (
-    <div className="exec-doc" dir="rtl">
+    <div className={`exec-doc${imgs.length > 0 && imgs.length <= 2 ? " exec-compact" : ""}`} dir="rtl">
       <style>{`
         .exec-doc{color:#1a2433;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
         .exec-page{width:210mm;min-height:297mm;padding:12mm 14mm 16mm;margin:0 auto;background:#fff;box-sizing:border-box}
@@ -371,6 +371,13 @@ function ExecDoc({ r, urls, school }: { r: Rep; urls: Record<string, string>; sc
         .exec-imgs figure{break-inside:avoid;margin:0;text-align:center}
         .exec-imgs img{width:100%;height:62mm;object-fit:cover;border:1px solid #d6dde4;border-radius:4px}
         .exec-imgs figcaption{font-size:8.5pt;color:#44556a}
+        .exec-compact .exec-page{padding:9mm 12mm 10mm}
+        .exec-compact .exec-h2{font-size:11.5pt;margin:7px 0 4px}
+        .exec-compact table{font-size:9.5pt}
+        .exec-compact th,.exec-compact td{padding:3px 5px}
+        .exec-compact ul{line-height:1.6 !important;font-size:10pt !important}
+        .exec-compact .exec-imgs img{height:48mm}
+        .exec-compact .exec-gallery{break-inside:avoid}
         @media print{
           @page{size:A4 portrait;margin:0}
           body *{visibility:hidden}
@@ -395,8 +402,8 @@ function ExecDoc({ r, urls, school }: { r: Rep; urls: Record<string, string>; sc
           <table><tbody>{(Object.keys(KLabel) as Kind[]).map((k) => byKind(k).length ? <tr key={k}><th>{k === "manual" ? "آخرون" : k === "class" ? "الصفوف" : k === "teacher" ? "المعلمون" : "الطلاب"} ({ad(byKind(k).length)})</th><td>{byKind(k).join("، ")}</td></tr> : null)}</tbody></table></>}
         {r.results.trim() && <><h2 className="exec-h2">النتائج المتحققة</h2><List t={r.results} /></>}
         {r.recommendations.trim() && <><h2 className="exec-h2">التوصيات</h2><List t={r.recommendations} /></>}
-        {imgs.length > 0 && <><h2 className="exec-h2">الصور والشواهد</h2>
-          <div className="exec-imgs">{imgs.map((it) => <figure key={it.id}>{urls[it.path] && <img src={urls[it.path]} alt={it.caption || it.name} />}{it.caption && <figcaption>{it.caption}</figcaption>}</figure>)}</div></>}
+        {imgs.length > 0 && <div className="exec-gallery"><h2 className="exec-h2">الصور والشواهد</h2>
+          <div className="exec-imgs">{imgs.map((it) => <figure key={it.id}>{urls[it.path] && <img src={urls[it.path]} alt={it.caption || it.name} />}{it.caption && <figcaption>{it.caption}</figcaption>}</figure>)}</div></div>}
         {pdfs.map((it) => <div key={it.id} style={{ breakBefore: "page" }}><h2 className="exec-h2">{it.caption || it.name}</h2>{urls[it.path] && <PdfPages url={urls[it.path]!} title={it.caption || it.name} />}</div>)}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginTop: 26, fontSize: "10.5pt", textAlign: "center", breakInside: "avoid" }}>
           <div><p>المنفذ</p><p style={{ fontWeight: 800, marginTop: 6 }}>{r.executor || "................"}</p><p style={{ marginTop: 16 }}>التوقيع: ................</p></div>
