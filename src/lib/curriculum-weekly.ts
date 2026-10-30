@@ -30,7 +30,8 @@ export function cumulative(items: Dated[], execs: Map<string, WExec>, weeks: { n
   const total = items.length || 1;
   return weeks.filter((w) => w.number <= upTo).map((w) => {
     const planned = items.filter((d) => d.week != null && d.week <= w.number).length;
-    const executed = items.reduce((n, d) => { const e = execs.get(d.lesson.id); return n + (e && e.exec_date <= w.end ? credit(e) : 0); }, 0);
+    // دروس الأسابيع حتى w بحسب رصدها + الدروس المقدَّمة (موعدها لاحق ونُفذت قبل نهاية الأسبوع)
+    const executed = items.reduce((n, d) => { const e = execs.get(d.lesson.id); if (!e) return n; if (d.week != null && d.week <= w.number) return n + credit(e); return n + (e.exec_date <= w.end && isDone(e) ? 1 : 0); }, 0);
     const wk = items.filter((d) => d.week === w.number);
     const weekPct = wk.length ? Math.round((wk.reduce((n, d) => n + credit(execs.get(d.lesson.id)), 0) / wk.length) * 100) : 0;
     const lag = Math.max(0, planned - executed);
