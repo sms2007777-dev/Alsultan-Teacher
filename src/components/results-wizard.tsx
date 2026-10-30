@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { PlanDoc, ResultsPlans, type Plan } from "@/components/results-plans";
+import { gradeDisplay } from "@/lib/grade-order";
 
 /* ======== النموذج ======== */
 export type WStudent = { n: string; a: number | null; b: number | null };
