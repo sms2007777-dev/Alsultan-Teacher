@@ -11,6 +11,7 @@ import { byGrade, gradeDisplay, gradeSectionLabel, cleanSections } from "@/lib/g
 import { ar, normName, pdfToImages } from "@/lib/schedule-utils";
 import { PlanDoc, type Plan } from "@/components/results-plans";
 import { ResultsInsights } from "@/components/results-insights";
+import { ResultsProgress } from "@/components/results-progress";
 import { StrugglersReport } from "@/components/strugglers-report";
 import { ResultsWizard, blankWizard, type WState } from "@/components/results-wizard";
 import { analyzeResults, extractResults, type EnrichRow, type PlanRow, type ResultsAI } from "@/lib/results-ai.functions";
@@ -138,6 +139,7 @@ function ResultsPage() {
   const [showTh, setShowTh] = useState(false);
   const [strug, setStrug] = useState(false);
   const [showPlans, setShowPlans] = useState(false);
+  const [prog, setProg] = useState(false);
   const [pp, setPp] = useState<{ kind: "analysis"; a: Analysis } | { kind: "plan"; a: Analysis; p: Plan } | null>(null);
   const doPrint = (t: NonNullable<typeof pp>) => {
     setPp(t);
@@ -251,6 +253,8 @@ function ResultsPage() {
           }} />
         ) : insight ? (
           <ResultsInsights list={list as any} initial={insight} isAdmin={isAdmin} onBack={() => setInsight(null)} />
+        ) : prog ? (
+          <ResultsProgress list={list as any} onBack={() => setProg(false)} />
         ) : strug ? (
           <StrugglersReport list={list as any} onBack={() => setStrug(false)} />
         ) : showPlans ? (
@@ -259,7 +263,7 @@ function ResultsPage() {
           <div className="ra-screen">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div><h1 className="text-2xl font-extrabold text-primary">تحليل النتائج</h1><p className="text-sm text-muted-foreground">حوّل نتائج الطلاب إلى تشخيص وخطط علاجية وإثرائية قابلة للمتابعة.</p></div>
-              <div className="flex flex-wrap gap-2"><button onClick={() => setInsight("student")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">تقرير الطالب المتعثر</button><button onClick={() => setInsight("teacher")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">تقرير المعلم</button><button onClick={() => setStrug(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">الطلاب المتعثرون حسب الصف</button><button onClick={() => setShowPlans(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold bg-gold/10 px-4 font-bold text-primary"><ClipboardList className="h-4 w-4" /> الخطط العلاجية والإثرائية{planTotal ? ` (${ar(planTotal)})` : ""}</button><button onClick={() => setCur(blank())} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 font-bold text-primary-foreground"><Plus className="h-4 w-4" /> تحليل جديد</button></div>
+              <div className="flex flex-wrap gap-2"><button onClick={() => setProg(true)} className="inline-flex h-11 items-center gap-2 rounded-lg bg-gold px-4 font-bold text-primary">التحليل الشامل والمتابعة</button><button onClick={() => setInsight("student")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">تقرير الطالب المتعثر</button><button onClick={() => setInsight("teacher")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">تقرير المعلم</button><button onClick={() => setStrug(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">الطلاب المتعثرون حسب الصف</button><button onClick={() => setShowPlans(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold bg-gold/10 px-4 font-bold text-primary"><ClipboardList className="h-4 w-4" /> الخطط العلاجية والإثرائية{planTotal ? ` (${ar(planTotal)})` : ""}</button><button onClick={() => setCur(blank())} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 font-bold text-primary-foreground"><Plus className="h-4 w-4" /> تحليل جديد</button></div>
             </div>
             <div className="mt-4"><SearchBox q={q} setQ={setQ} ph="ابحث عن تحليل بالعنوان أو المادة أو الصف أو المعلم أو نوع الاختبار" /></div>
             {list.length && !shown.length ? <p className={`${card} mt-3 text-center text-sm text-muted-foreground`}>لا توجد نتائج مطابقة للبحث.</p> : null}
