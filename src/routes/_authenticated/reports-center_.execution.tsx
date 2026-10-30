@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, ClipboardCheck, Eye, ImagePlus, Loader2, Pencil, Plus, Printer, Save, Search, Sparkles, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -349,9 +349,46 @@ function Editor({ init, userId, types, custom, isAdmin, addType, delType, lists,
   );
 }
 
-function ExecDoc({ r, urls, school }: { r: Rep; urls: Record<string, string>; school: { name: string; principal: string } }) {
+function ExecDoc({ r, urls, school, interactive = true }: { r: Rep; urls: Record<string, string>; school: { name: string; principal: string }; interactive?: boolean }) {
   const a = "#173c78", b = "#c6a047";
   const imgs = r.items.filter((i) => i.kind === "image"); const pdfs = r.items.filter((i) => i.kind === "pdf");
+  const pageRef = useRef<HTMLElement>(null);
+  const [zoomState, setZoomState] = useState<{ z: number; w: number } | null>(null);
+  const [mode, setMode] = useState<"auto" | number>("auto");
+  const sig = useMemo(() => JSON.stringify(r).length + r.items.length * 7 + r.participants.length, [r]);
+  const urlSig = r.items.map((i) => (urls[i.path] ? "1" : "0")).join("");
+  const effZ = mode === "auto" ? (zoomState?.z ?? 1) : mode;
+  const bodyStyle = zoomState && effZ < 0.999 ? { zoom: effZ, width: `${(zoomState.w / effZ).toFixed(2)}px` } : undefined;
+  const clampZ = (z: number) => Math.min(1, Math.max(0.4, Number(z.toFixed(3))));
+  useEffect(() => { setZoomState(null); setMode("auto"); }, [sig, urlSig]);
+  useEffect(() => {
+    if (mode !== "auto" || zoomState !== null || pdfs.length > 0) return;
+    let alive = true;
+    void (async () => {
+      const el = pageRef.current; const body = el?.querySelector<HTMLElement>(".exec-body");
+      if (!el || !body) return;
+      try { await document.fonts.ready; } catch { /* ignore */ }
+      const imgs2 = Array.from(el.querySelectorAll("img"));
+      await Promise.all(imgs2.map((im) => im.complete ? Promise.resolve() : new Promise<void>((res) => {
+        im.addEventListener("load", () => res(), { once: true }); im.addEventListener("error", () => res(), { once: true });
+      })));
+      if (!alive) return;
+      const cs = getComputedStyle(el);
+      const cw = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const usable = 1120;
+      el.style.minHeight = "0"; body.style.width = ""; body.style.zoom = "";
+      let z = 1;
+      for (let i = 0; i < 8; i++) {
+        const total = el.scrollHeight;
+        if (total <= usable) break;
+        z = Math.max(0.4, z * Math.min(0.97, usable / total));
+        body.style.zoom = String(z); body.style.width = `${cw / z}px`;
+      }
+      body.style.width = ""; body.style.zoom = ""; el.style.minHeight = "";
+      if (alive) setZoomState({ z: clampZ(z), w: cw });
+    })();
+    return () => { alive = false; };
+  }, [mode, zoomState, sig, urlSig]);
   const byKind = (k: Kind) => r.participants.filter((p) => p.kind === k).map((p) => p.name);
   const List = ({ t }: { t: string }) => <ul style={{ paddingRight: 18, listStyle: "disc", fontSize: "10.5pt", lineHeight: 1.9 }}>{toLines(t).map((x, i) => <li key={i}>{x}</li>)}</ul>;
   const rows: [string, string][] = [
