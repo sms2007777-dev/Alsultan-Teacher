@@ -121,7 +121,7 @@ function WeekEditor({ teacher, items, week, curWeek, execMap, isAdmin, now, onCh
   const [busy, setBusy] = useState(false);
   const em = (id: string) => (execMap.get(id) as (Exec & { edit_mode?: string }) | undefined)?.edit_mode;
   const locked = (id: string) => week < curWeek && execMap.has(id) && !unlocked.has(id);
-  const val = (id: string) => (id in draft ? draft[id].s : execMap.get(id)?.status ?? "");
+  const val = (id: string) => (id in draft ? draft[id]!.s : execMap.get(id)?.status ?? "");
   const groups = groupClasses<It>(list);
   const modes = Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, v.m]));
   const applyGroup = (ds: It[], st: WStatus) => setDraft((d) => { const n = { ...d }; groupTargets(ds, execMap as any, scope, modes).forEach((x) => { if (!locked(x.l.id)) n[x.l.id] = { s: st, m: "group" }; }); return n; });
