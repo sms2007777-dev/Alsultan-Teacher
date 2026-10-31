@@ -897,6 +897,7 @@ export type Database = {
       curriculum_executions: {
         Row: {
           created_at: string
+          edit_mode: string
           exec_date: string
           history: Json
           id: string
@@ -908,6 +909,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          edit_mode?: string
           exec_date?: string
           history?: Json
           id?: string
@@ -919,6 +921,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          edit_mode?: string
           exec_date?: string
           history?: Json
           id?: string

@@ -1,0 +1,2 @@
+ALTER TABLE public.curriculum_executions ADD COLUMN IF NOT EXISTS edit_mode text NOT NULL DEFAULT 'group';
+COMMENT ON COLUMN public.curriculum_executions.edit_mode IS 'group = applied via class-group entry; individual = edited for this class only';
