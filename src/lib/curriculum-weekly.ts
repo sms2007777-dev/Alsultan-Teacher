@@ -38,3 +38,32 @@ export function cumulative(items: Dated[], execs: Map<string, WExec>, weeks: { n
     return { week: w.number, planned, executed, plannedPct: Math.round((planned / total) * 100), executedPct: Math.round((executed / total) * 100), lag, weekPct, late: lag > 0 };
   });
 }
+
+/* ===== التجميع حسب المعلم والمادة والصف ===== */
+export type GPlan = { id: string; teacher_id: string; subject: string; grade: string; section: string };
+export type GItem<P extends GPlan = GPlan> = Dated & { p: P; l: { id: string; seq: number; title: string; pages: string } };
+export type ClassGroup<T extends GItem> = { key: string; teacherId: string; subject: string; grade: string; plans: T["p"][]; rows: { seq: number; title: string; pages: string; week: number | null; items: T[] }[] };
+const gnorm = (s: string) => String(s ?? "").replace(/\s+/g, " ").replace(/\s*الكل$/u, "").trim();
+
+/** يجمع دروس المعلم حسب (المعلم، المادة، الصف): كل مجموعة تضم فصول المعلم المسندة إليه فقط، والدروس تُحاذى بترتيبها */
+export function groupClasses<T extends GItem>(list: T[]): ClassGroup<T>[] {
+  const m = new Map<string, ClassGroup<T>>();
+  for (const d of list) {
+    const key = `${d.p.teacher_id}|${gnorm(d.p.subject)}|${gnorm(d.p.grade)}`;
+    let g = m.get(key);
+    if (!g) { g = { key, teacherId: d.p.teacher_id, subject: d.p.subject, grade: gnorm(d.p.grade), plans: [], rows: [] }; m.set(key, g); }
+    if (!g.plans.some((p) => p.id === d.p.id)) g.plans.push(d.p);
+    let r = g.rows.find((x) => x.seq === d.l.seq);
+    if (!r) { r = { seq: d.l.seq, title: d.l.title, pages: d.l.pages, week: d.week, items: [] }; g.rows.push(r); }
+    r.items.push(d);
+    if (d.week != null && (r.week == null || d.week < r.week)) r.week = d.week;
+  }
+  for (const g of m.values()) { g.rows.sort((a, b) => a.seq - b.seq); g.plans.sort((a, b) => String(a.section).localeCompare(String(b.section), "ar", { numeric: true })); }
+  return [...m.values()];
+}
+
+/** تطبيق جماعي: الكل، أو الفصول غير المعدلة فرديًا فقط */
+export function groupTargets<T extends GItem>(items: T[], execs: Map<string, WExec & { edit_mode?: string }>, scope: "all" | "untouched", draftModes: Record<string, string> = {}): T[] {
+  if (scope === "all") return items;
+  return items.filter((d) => (draftModes[d.l.id] ?? execs.get(d.l.id)?.edit_mode) !== "individual");
+}

@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { ar, classLabel } from "@/lib/schedule-utils";
-import { cumulative, isDone, teacherWeek, type Dated, type WExec, type WStatus } from "@/lib/curriculum-weekly";
+import { credit, cumulative, groupClasses, groupTargets, isDone, teacherWeek, type Dated, type WExec, type WStatus } from "@/lib/curriculum-weekly";
 
 type Plan = { id: string; academic_year: string; semester: number; teacher_id: string; subject: string; grade: string; section: string; is_approved: boolean };
 type Lesson = { id: string; plan_id: string; seq: number; week_no: number | null; lesson_date: string | null; unit: string; title: string; pages: string; periods: number };
@@ -87,17 +87,17 @@ export function WeeklyPanel(p: Common) {
         </div>
         <select className={inp} value={stateF} onChange={(e) => setStateF(e.target.value)}><option value="">كل الحالات</option>{(["complete", "partial", "none", "empty", "noplan"] as const).map((k) => <option key={k} value={k}>{STATE[k][0]} ({ar(count(k))})</option>)}</select>
         <div className="ms-auto flex gap-2">
-          <button className={btn} onClick={() => xlsx(`المتابعة الأسبوعية - الأسبوع ${wk}`, shown.map((r) => ({ المعلم: r.t.full_name, الحالة: STATE[r.st][0], "دروس الأسبوع": r.tw.due, "المرصود": r.tw.recorded, "المنفذ": r.tw.done, "إنجاز الأسبوع ٪": r.tw.pct, "متأخر من أسابيع سابقة": r.tw.carried, "الإنجاز التراكمي ٪": r.totalPct, "الدروس المتبقية": r.remaining, "أسباب التأخر": reasons(r.t.id).join(" | "), "آخر تحديث": fmt(r.tw.lastUpdate) })))}><FileSpreadsheet className="h-4 w-4" /> Excel</button>
+          <button className={btn} onClick={() => xlsx(`المتابعة الأسبوعية - الأسبوع ${wk}`, shown.map((r) => ({ المعلم: r.t.full_name, "مجموعات الفصول": groupClasses(r.items).map((g) => `${g.grade} - ${g.subject} (${g.plans.length})`).join("، "), الحالة: STATE[r.st][0], "دروس الأسبوع": r.tw.due, "المرصود": r.tw.recorded, "المنفذ": r.tw.done, "إنجاز الأسبوع ٪": r.tw.pct, "متأخر من أسابيع سابقة": r.tw.carried, "الإنجاز التراكمي ٪": r.totalPct, "الدروس المتبقية": r.remaining, "أسباب التأخر": reasons(r.t.id).join(" | "), "آخر تحديث": fmt(r.tw.lastUpdate) })))}><FileSpreadsheet className="h-4 w-4" /> Excel</button>
           <button className={btnP} onClick={() => setTimeout(printPage, 50)}><Printer className="h-4 w-4" /> طباعة / PDF</button>
         </div>
       </div>
       {p.isAdmin && <div className="no-print print:hidden grid grid-cols-2 gap-2 sm:grid-cols-4">{(["complete", "partial", "none", "noplan"] as const).map((k) => <button key={k} onClick={() => setStateF(stateF === k ? "" : k)} className={`${card} text-center ${stateF === k ? "ring-2 ring-primary" : ""}`}><div className="text-xs text-muted-foreground">{STATE[k][0]}</div><div className="text-2xl font-extrabold">{ar(count(k))}</div></button>)}</div>}
       <div className="print-only hidden print:block"><PrintHeader title={`المتابعة الأسبوعية لتنفيذ المنهج — الأسبوع ${ar(wk)}`} sub={`${S.year}هـ — الفصل الدراسي ${ar(S.sem)}`} /></div>
       <div className="overflow-x-auto"><table className={tbl}>
-        <thead><tr><th>م</th><th>المعلم</th><th>الحالة</th><th>دروس الأسبوع</th><th>المنفذ</th><th>إنجاز الأسبوع</th><th>متأخر سابق</th><th>التراكمي</th><th>المتبقي</th><th>أسباب التأخر</th><th>آخر تحديث</th></tr></thead>
+        <thead><tr><th>م</th><th>المعلم</th><th>مجموعات الفصول</th><th>الحالة</th><th>دروس الأسبوع</th><th>المنفذ</th><th>إنجاز الأسبوع</th><th>متأخر سابق</th><th>التراكمي</th><th>المتبقي</th><th>أسباب التأخر</th><th>آخر تحديث</th></tr></thead>
         <tbody>{shown.map((r, i) => (
           <tr key={r.t.id} className={p.isAdmin && r.items.length ? "cursor-pointer hover:bg-muted/50" : ""} onClick={() => r.items.length && setOpen(open === r.t.id ? null : r.t.id)}>
-            <td className="text-center">{ar(i + 1)}</td><td className="font-bold text-primary">{r.t.full_name}</td>
+            <td className="text-center">{ar(i + 1)}</td><td className="font-bold text-primary">{r.t.full_name}</td><td className="text-[11px]">{groupClasses(r.items).map((g) => `${g.grade} (${ar(g.plans.length)})`).join("، ") || "—"}</td>
             <td className="text-center"><span className={`rounded-full px-2 py-0.5 font-bold ${STATE[r.st][1]}`}>{STATE[r.st][0]}</span></td>
             <td className="text-center">{ar(r.tw.due)}</td><td className="text-center">{ar(r.tw.done)}{r.tw.partial ? ` + ${ar(r.tw.partial)} جزئي` : ""}</td>
             <td className="text-center">{r.tw.due ? `${ar(r.tw.pct)}٪` : "—"}</td><td className={`text-center ${r.tw.carried ? "font-bold text-destructive" : ""}`}>{ar(r.tw.carried)}</td>
@@ -110,57 +110,80 @@ export function WeeklyPanel(p: Common) {
   );
 }
 
-/** رصد سريع لأسبوع: دروس الأسبوع + المتأخر من الأسابيع السابقة، قفل للأسابيع الماضية المرصودة */
+/** رصد أسبوع مجمّع: مجموعة لكل (معلم، مادة، صف) تضم فصوله المسندة فقط، مع تفصيل وتعديل فردي لكل فصل */
 function WeekEditor({ teacher, items, week, curWeek, execMap, isAdmin, now, onChanged, onClose }: Common & { teacher: Teacher; items: (Dated & { l: Lesson; p: Plan })[]; week: number; curWeek: number; onClose: () => void }) {
+  type It = Dated & { l: Lesson; p: Plan };
   const list = items.filter((d) => d.week === week || (d.week != null && d.week < week && !isDone(execMap.get(d.l.id)))).sort((a, b) => (a.week ?? 0) - (b.week ?? 0) || a.l.seq - b.l.seq);
-  const [draft, setDraft] = useState<Record<string, WStatus | "">>({});
+  const [draft, setDraft] = useState<Record<string, { s: WStatus | ""; m: "group" | "individual" }>>({});
   const [unlocked, setUnlocked] = useState<Set<string>>(new Set());
+  const [openG, setOpenG] = useState<Set<string>>(new Set());
+  const [scope, setScope] = useState<"all" | "untouched">("untouched");
   const [busy, setBusy] = useState(false);
+  const em = (id: string) => (execMap.get(id) as (Exec & { edit_mode?: string }) | undefined)?.edit_mode;
   const locked = (id: string) => week < curWeek && execMap.has(id) && !unlocked.has(id);
-  const val = (id: string) => (id in draft ? draft[id] : execMap.get(id)?.status ?? "");
-  const groups = [...new Set(list.map((d) => d.p.id))].map((pid) => ({ p: list.find((d) => d.p.id === pid)!.p, ls: list.filter((d) => d.p.id === pid) }));
-  const bulk = (st: WStatus, ls = list) => setDraft((d) => { const n = { ...d }; ls.forEach((x) => { if (!locked(x.l.id) && !(x.week! < week && isDone(execMap.get(x.l.id)))) n[x.l.id] = st; }); return n; });
-  const changes = Object.entries(draft).filter(([id, s]) => s && s !== execMap.get(id)?.status) as [string, WStatus][];
+  const val = (id: string) => (id in draft ? draft[id]!.s : execMap.get(id)?.status ?? "");
+  const groups = groupClasses<It>(list);
+  const modes = Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, v.m]));
+  const applyGroup = (ds: It[], st: WStatus) => setDraft((d) => { const n = { ...d }; groupTargets(ds, execMap as any, scope, modes).forEach((x) => { if (!locked(x.l.id)) n[x.l.id] = { s: st, m: "group" }; }); return n; });
+  const setOne = (id: string, st: WStatus) => setDraft((d) => ({ ...d, [id]: { s: st, m: "individual" } }));
+  const changes = Object.entries(draft).filter(([id, v]) => v.s && (v.s !== execMap.get(id)?.status || v.m !== (em(id) ?? "group")));
+  const classState = (ds: It[]) => { const cur = ds.filter((d) => d.week === week); const late = ds.some((d) => d.week! < week && !isDone(execMap.get(d.l.id))); if (late) return ["متأخر", "bg-destructive/10 text-destructive"]; if (cur.length && cur.every((d) => isDone(execMap.get(d.l.id)))) return ["مكتمل", "bg-status/15 text-status"]; if (cur.some((d) => execMap.has(d.l.id))) return ["يحتاج متابعة", "bg-gold/15 text-gold"]; return ["غير مرصود", "bg-muted text-muted-foreground"]; };
+  const rowVal = (ds: It[]): string => { const v = [...new Set(ds.map((d) => val(d.l.id)))]; return v.length === 1 ? (v[0] ?? "") : "mixed"; };
   const save = async () => {
     if (!changes.length) return;
     setBusy(true);
     const { data: u } = await supabase.auth.getUser();
-    // upsert على lesson_id الفريد: لا تكرار، والسجل التاريخي يحفظه المشغّل تلقائيًا
-    const { error } = await supabase.from("curriculum_executions").upsert(changes.map(([lesson_id, status]) => ({ lesson_id, status, exec_date: now, recorded_by: u.user?.id ?? null })), { onConflict: "lesson_id" });
+    // upsert على lesson_id الفريد: سجل مستقل لكل فصل، والسجل التاريخي يحفظه المشغّل تلقائيًا
+    const { error } = await supabase.from("curriculum_executions").upsert(changes.map(([lesson_id, v]) => ({ lesson_id, status: v.s as string, edit_mode: v.m, exec_date: now, recorded_by: u.user?.id ?? null })), { onConflict: "lesson_id" });
     setBusy(false);
     if (error) { toast.error("تعذّر الحفظ"); return; }
     toast.success(`حُفظ رصد ${ar(changes.length)} درس`); setDraft({}); setUnlocked(new Set()); await onChanged();
   };
+  const lockBtn = (lid: string) => week < curWeek && execMap.has(lid) ? <button title={locked(lid) ? "مقفل: أسبوع سابق مرصود — اضغط للتعديل" : "قفل"} onClick={() => setUnlocked((s) => { const n = new Set(s); n.has(lid) ? n.delete(lid) : (confirm("هذا رصد أسبوع سابق. تعديله سيُحفظ في السجل التاريخي. متابعة؟") && n.add(lid)); return n; })} className="text-muted-foreground">{locked(lid) ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4 text-gold" />}</button> : null;
+  const sel = (v: string, on: (s: WStatus) => void, dis = false, mixed = false, hl = false) => <select disabled={dis} className={`${inp} h-9 w-40 ${hl ? "border-gold" : ""}`} value={mixed ? "mixed" : v} onChange={(e) => e.target.value && e.target.value !== "mixed" && on(e.target.value as WStatus)}><option value="">— غير مرصود —</option>{mixed && <option value="mixed">مختلف بين الفصول</option>}{OPTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>;
   return (
     <div className={`${card} no-print print:hidden space-y-3 border-gold`}>
       <div className="flex flex-wrap items-center gap-2">
         <b className="text-primary">رصد الأسبوع {ar(week)} — {teacher.full_name}</b>
-        {isAdmin && <div className="ms-auto flex flex-wrap gap-2">
-          <button className={btn} onClick={() => bulk("full")}><CheckCheck className="h-4 w-4" /> الكل منفذ</button>
-          <button className={btn} onClick={() => bulk("not")}>الكل لم ينفذ</button>
+        {isAdmin && <div className="ms-auto flex flex-wrap items-center gap-2">
+          <select className={inp} value={scope} onChange={(e) => setScope(e.target.value as any)} title="نطاق التطبيق الجماعي"><option value="untouched">تطبيق على الفصول غير المعدلة فرديًا</option><option value="all">تطبيق على جميع الفصول</option></select>
+          <button className={btn} onClick={() => applyGroup(list, "full")}><CheckCheck className="h-4 w-4" /> الكل منفذ</button>
+          <button className={btn} onClick={() => applyGroup(list, "not")}>الكل لم ينفذ</button>
           <button className={btnP} disabled={busy || !changes.length} onClick={save}><Save className="h-4 w-4" /> حفظ ({ar(changes.length)})</button>
           <button className={btn} onClick={onClose}>إغلاق</button>
         </div>}
       </div>
       {!isAdmin && <p className="text-xs text-muted-foreground">يرصد التنفيذَ مديرُ المدرسة؛ هذه حالة دروسك للأسبوع.</p>}
       {!list.length && <p className="text-sm text-muted-foreground">لا دروس مجدولة في هذا الأسبوع.</p>}
-      {groups.map((g) => (
-        <div key={g.p.id} className="rounded-lg border border-border">
-          <div className="flex items-center justify-between bg-muted/50 px-3 py-2 text-sm font-bold"><span>{g.p.subject} · {classLabel(g.p.grade, g.p.section)}</span>{isAdmin && <button className="text-xs text-primary" onClick={() => bulk("full", g.ls)}>تحديد الكل منفذ</button>}</div>
-          {g.ls.map((d) => { const lk = locked(d.l.id); const carried = d.week! < week; return (
-            <div key={d.l.id} className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2 text-sm">
-              <span className="flex-1">{d.l.title}{d.l.unit ? <span className="text-xs text-muted-foreground"> — {d.l.unit}</span> : null}{carried && <span className="ms-2 rounded bg-destructive/10 px-1.5 text-[10px] font-bold text-destructive">متأخر من الأسبوع {ar(d.week!)}</span>}</span>
-              {isAdmin ? <>
-                <select disabled={lk} className={`${inp} h-9 w-40 ${id(d.l.id, draft) ? "border-gold" : ""}`} value={val(d.l.id)} onChange={(e) => setDraft({ ...draft, [d.l.id]: e.target.value as WStatus })}><option value="">— غير مرصود —</option>{OPTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-                {week < curWeek && execMap.has(d.l.id) && <button title={lk ? "مقفل: أسبوع سابق مرصود — اضغط للتعديل" : "قفل"} onClick={() => setUnlocked((s) => { const n = new Set(s); n.has(d.l.id) ? n.delete(d.l.id) : (confirm("هذا رصد أسبوع سابق. تعديله سيُحفظ في السجل التاريخي. متابعة؟") && n.add(d.l.id)); return n; })} className="text-muted-foreground">{lk ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4 text-gold" />}</button>}
-              </> : <span className="text-xs font-bold">{OPTS.find((o) => o[0] === val(d.l.id))?.[1] ?? "غير مرصود"}</span>}
+      {groups.map((g) => {
+        const all = g.rows.flatMap((r) => r.items); const cur = all.filter((d) => d.week === week);
+        const pct = cur.length ? Math.round((cur.reduce((n, d) => n + credit(execMap.get(d.l.id)), 0) / cur.length) * 100) : 0;
+        const isOpen = openG.has(g.key);
+        return (
+        <div key={g.key} className="rounded-lg border border-border">
+          <div className="flex flex-wrap items-center gap-2 bg-muted/50 px-3 py-2 text-sm">
+            <b className="text-primary">{g.grade}</b><span>· {g.subject}</span>
+            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">{ar(g.plans.length)} {g.plans.length === 1 ? "فصل" : "فصول"}</span>
+            <span className="text-xs text-muted-foreground">إنجاز الأسبوع {ar(pct)}٪</span>
+            <button className="ms-auto text-xs font-bold text-primary" onClick={() => setOpenG((s) => { const n = new Set(s); n.has(g.key) ? n.delete(g.key) : n.add(g.key); return n; })}>{isOpen ? "إخفاء تفاصيل الفصول" : "تفاصيل الفصول والتعديل الفردي"}</button>
+          </div>
+          <div className="flex flex-wrap gap-1.5 border-t border-border px-3 py-2">{g.plans.map((p) => { const st = classState(all.filter((d) => d.p.id === p.id)); return <span key={p.id} className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${st[1]}`}>{classLabel(p.grade, p.section)}: {st[0]}</span>; })}</div>
+          {g.rows.map((r) => { const carried = r.week != null && r.week < week; const rv = rowVal(r.items); const indiv = r.items.filter((d) => (draft[d.l.id]?.m ?? em(d.l.id)) === "individual").length; return (
+            <div key={r.seq} className="border-t border-border px-3 py-2 text-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="flex-1">{r.title}{r.pages ? <span className="text-xs text-muted-foreground"> — ص {r.pages}</span> : null}{carried && <span className="ms-2 rounded bg-destructive/10 px-1.5 text-[10px] font-bold text-destructive">متأخر من الأسبوع {ar(r.week!)}</span>}{indiv > 0 && <span className="ms-2 rounded bg-gold/15 px-1.5 text-[10px] font-bold text-gold">{ar(indiv)} معدل فرديًا</span>}{r.items.length < g.plans.length && <span className="ms-2 text-[10px] text-muted-foreground">({ar(r.items.length)} من {ar(g.plans.length)} فصول)</span>}</span>
+                {isAdmin ? sel(rv === "mixed" ? "" : rv, (s) => applyGroup(r.items, s), r.items.every((d) => locked(d.l.id)), rv === "mixed", r.items.some((d) => draft[d.l.id]?.m === "group")) : <span className="text-xs font-bold">{rv === "mixed" ? "مختلف بين الفصول" : OPTS.find((o) => o[0] === rv)?.[1] ?? "غير مرصود"}</span>}
+              </div>
+              {isOpen && <div className="mt-2 space-y-1 rounded-lg bg-muted/30 p-2">{r.items.map((d) => (
+                <div key={d.l.id} className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="flex-1 font-bold">{classLabel(d.p.grade, d.p.section)}{(draft[d.l.id]?.m ?? em(d.l.id)) === "individual" && <span className="ms-1 text-gold">• فردي</span>}</span>
+                  {isAdmin ? <>{sel(val(d.l.id), (s) => setOne(d.l.id, s), locked(d.l.id), false, draft[d.l.id]?.m === "individual")}{lockBtn(d.l.id)}</> : <span>{OPTS.find((o) => o[0] === val(d.l.id))?.[1] ?? "غير مرصود"}</span>}
+                </div>))}</div>}
             </div>); })}
-        </div>
-      ))}
+        </div>); })}
     </div>
   );
 }
-const id = (k: string, d: Record<string, unknown>) => k in d;
 
 /* ================= المتابعة التراكمية والتقارير ================= */
 export function CumulativePanel(p: Common) {

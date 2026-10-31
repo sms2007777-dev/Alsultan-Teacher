@@ -834,6 +834,13 @@
       "when": 1793374410044,
       "tag": "0118_execution_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1793470914503,
+      "tag": "0119_curriculum_exec_edit_mode",
+      "breakpoints": true
     }
   ]
 }
