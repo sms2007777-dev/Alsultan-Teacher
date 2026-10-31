@@ -763,7 +763,14 @@ function PlanDetail({ plan, lessons, siblings, execMap, justs, isAdmin, myId, te
           <ul className="list-disc space-y-1 pr-5">{comp.map((c) => <li key={c}>{c}</li>)}</ul>
         </div>
       )}
-      {isAdmin && <BulkWeeks lessons={lessons} execMap={execMap} now={now} onChanged={onChanged} />}
+      {isAdmin && siblings.length > 0 && (
+        <label className="mb-3 flex cursor-pointer flex-wrap items-center gap-2 rounded-xl border border-gold/50 bg-gold/10 p-3 text-sm font-bold">
+          <input type="checkbox" className="h-4 w-4" checked={all} onChange={(e) => setAll(e.target.checked)} />
+          رصد جماعي: تطبيق الرصد على جميع فصول المعلم في هذا الصف ({[plan, ...siblings.map((s) => s.plan)].map((p) => classLabel(p.grade, p.section)).join("، ")})
+          <span className="text-xs font-normal text-muted-foreground">— ألغِ التحديد لتعديل هذا الفصل فرديًا؛ الفصول المعدلة فرديًا لا تتأثر.</span>
+        </label>
+      )}
+      {isAdmin && <BulkWeeks lessons={lessons} siblings={siblings} all={groupOn} execMap={execMap} now={now} onChanged={onChanged} />}
       <div className="space-y-2">
         {lessons.map((l, i) => {
           const e = execMap.get(l.id);
