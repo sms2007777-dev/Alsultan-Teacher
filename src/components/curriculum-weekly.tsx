@@ -128,7 +128,7 @@ function WeekEditor({ teacher, items, week, curWeek, execMap, isAdmin, now, onCh
   const setOne = (id: string, st: WStatus) => setDraft((d) => ({ ...d, [id]: { s: st, m: "individual" } }));
   const changes = Object.entries(draft).filter(([id, v]) => v.s && (v.s !== execMap.get(id)?.status || v.m !== (em(id) ?? "group")));
   const classState = (ds: It[]) => { const cur = ds.filter((d) => d.week === week); const late = ds.some((d) => d.week! < week && !isDone(execMap.get(d.l.id))); if (late) return ["متأخر", "bg-destructive/10 text-destructive"]; if (cur.length && cur.every((d) => isDone(execMap.get(d.l.id)))) return ["مكتمل", "bg-status/15 text-status"]; if (cur.some((d) => execMap.has(d.l.id))) return ["يحتاج متابعة", "bg-gold/15 text-gold"]; return ["غير مرصود", "bg-muted text-muted-foreground"]; };
-  const rowVal = (ds: It[]) => { const v = [...new Set(ds.map((d) => val(d.l.id)))]; return v.length === 1 ? v[0] : "mixed"; };
+  const rowVal = (ds: It[]): string => { const v = [...new Set(ds.map((d) => val(d.l.id)))]; return v.length === 1 ? (v[0] ?? "") : "mixed"; };
   const save = async () => {
     if (!changes.length) return;
     setBusy(true);

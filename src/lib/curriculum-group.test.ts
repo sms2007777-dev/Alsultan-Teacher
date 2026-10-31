@@ -4,7 +4,7 @@ const mk = (pid: string, t: string, grade: string, sec: string, seq: number) => 
 describe("تجميع الفصول", () => {
   it("يجمع فصول الصف نفسه لمعلم واحد في مجموعة واحدة", () => {
     const g = groupClasses([mk("a", "T1", "الخامس", "1", 1), mk("b", "T1", "الخامس", "2", 1), mk("a", "T1", "الخامس", "1", 2)]);
-    expect(g).toHaveLength(1); expect(g[0].plans).toHaveLength(2); expect(g[0].rows[0].items).toHaveLength(2);
+    expect(g).toHaveLength(1); expect(g[0]!.plans).toHaveLength(2); expect(g[0]!.rows[0]!.items).toHaveLength(2);
   });
   it("معلمان في الصف نفسه لكل منهما مجموعة مستقلة", () => {
     expect(groupClasses([mk("a", "T1", "الخامس", "1", 1), mk("b", "T2", "الخامس", "2", 1)])).toHaveLength(2);
