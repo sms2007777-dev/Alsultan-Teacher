@@ -265,7 +265,7 @@ function CurriculumPage() {
         )}
 
         {plan ? (
-          <PlanDetail plan={plan} lessons={byPlan.get(plan.id) ?? []} execMap={execMap} justs={justs} isAdmin={isAdmin} myId={myId} teacherName={tName.get(plan.teacher_id) ?? "—"}
+          <PlanDetail plan={plan} lessons={byPlan.get(plan.id) ?? []} siblings={plans.filter((x) => x.id !== plan.id && x.teacher_id === plan.teacher_id && x.academic_year === plan.academic_year && x.semester === plan.semester && gKey(x.subject) === gKey(plan.subject) && gKey(x.grade) === gKey(plan.grade)).map((x) => ({ plan: x, lessons: byPlan.get(x.id) ?? [] }))} execMap={execMap} justs={justs} isAdmin={isAdmin} myId={myId} teacherName={tName.get(plan.teacher_id) ?? "—"}
             stat={stats.get(plan.id)!} weekly={weekly(plan)} sch={sch} now={now}
             onBack={() => setOpenPlan(null)} onChanged={load} onEdit={() => setEditPlan(plan)} onPrint={() => { setPrintMode("plan"); setTimeout(printPage, 80); }} />
         ) : ["weekly", "cum", "alerts"].includes(tab) ? (
@@ -664,30 +664,31 @@ function PlanEditor({ initial, lessons, execMap, teachers, assigns, slots, prese
   );
 }
 
-/* ---------- رصد سريع بالأسابيع ---------- */
-function BulkWeeks({ lessons, execMap, now, onChanged }: { lessons: Lesson[]; execMap: Map<string, Exec>; now: string; onChanged: () => Promise<void> }) {
+/* ---------- رصد جماعي: يطبق الرصد على الدرس نفسه (بالترتيب) في جميع فصول المعلم المسندة بنفس الصف والمادة ---------- */
+const gKey = (s: string) => String(s ?? "").replace(/\s+/g, " ").replace(/\s*الكل$/u, "").trim();
+type Sib = { plan: Plan; lessons: Lesson[] };
+const mirrorsOf = (l: Lesson, sibs: Sib[]) => sibs.map((s) => s.lessons.find((x) => x.seq === l.seq)).filter((x): x is Lesson => !!x);
+async function recordMany(list: { lesson: Lesson; mode: "group" | "individual" }[], status: Status, now: string) {
+  const { data: u } = await supabase.auth.getUser();
+  const rows = list.map(({ lesson, mode }) => ({ lesson_id: lesson.id, status, edit_mode: mode, exec_date: now, recorded_by: u.user?.id ?? null }));
+  return rows.length ? supabase.from("curriculum_executions").upsert(rows as any, { onConflict: "lesson_id" }) : { error: null };
+}
+
+function BulkWeeks({ lessons, siblings, all, execMap, now, onChanged }: { lessons: Lesson[]; siblings: Sib[]; all: boolean; execMap: Map<string, Exec>; now: string; onChanged: () => Promise<void> }) {
   const weeks = [...new Set(lessons.map((l) => l.week_no).filter((w): w is number => w != null))].sort((a, b) => a - b);
   const [from, setFrom] = useState<number>(weeks[0] ?? 1);
   const [to, setTo] = useState<number>(weeks[Math.min(3, weeks.length - 1)] ?? 1);
   const [status, setStatus] = useState<Status>("full");
   const [busy, setBusy] = useState(false);
   if (!weeks.length) return null;
-  const target = lessons.filter((l) => l.week_no != null && l.week_no >= Math.min(from, to) && l.week_no <= Math.max(from, to));
+  const own = lessons.filter((l) => l.week_no != null && l.week_no >= Math.min(from, to) && l.week_no <= Math.max(from, to));
+  const target = [...own.map((l) => ({ lesson: l, mode: (all ? "group" : "individual") as "group" | "individual" })), ...(all ? own.flatMap((l) => mirrorsOf(l, siblings)).filter((m) => (execMap.get(m.id) as any)?.edit_mode !== "individual").map((m) => ({ lesson: m, mode: "group" as const })) : [])];
   const run = async () => {
     if (!target.length) return;
-    if (!confirm(`رصد ${ar(target.length)} درسًا من الأسبوع ${ar(Math.min(from, to))} إلى ${ar(Math.max(from, to))} بحالة «${STATUS[status].label}»؟`)) return;
+    if (!confirm(`رصد ${ar(target.length)} درسًا${all && siblings.length ? ` في ${ar(siblings.length + 1)} فصول` : ""} من الأسبوع ${ar(Math.min(from, to))} إلى ${ar(Math.max(from, to))} بحالة «${STATUS[status].label}»؟`)) return;
     setBusy(true);
-    const { data: u } = await supabase.auth.getUser();
-    const uid = u.user?.id ?? null;
-    let failed = 0;
-    for (const l of target) {
-      const e = execMap.get(l.id);
-      if (e?.status === status) continue;
-      const { error } = e ? await supabase.from("curriculum_executions").update({ status, exec_date: now, recorded_by: uid }).eq("id", e.id)
-        : await supabase.from("curriculum_executions").insert({ lesson_id: l.id, status, exec_date: now, recorded_by: uid });
-      if (error) failed++;
-    }
-    if (failed) toast.error(`تعذّر رصد ${ar(failed)} درس`); else toast.success(`تم رصد ${ar(target.length)} درسًا: ${STATUS[status].label}`);
+    const { error } = await recordMany(target, status, now);
+    if (error) toast.error("تعذّر الرصد"); else toast.success(`تم رصد ${ar(target.length)} درسًا: ${STATUS[status].label}`);
     await onChanged();
     setBusy(false);
   };
@@ -708,23 +709,23 @@ function BulkWeeks({ lessons, execMap, now, onChanged }: { lessons: Lesson[]; ex
 }
 
 /* ---------- تفاصيل التوزيع ---------- */
-function PlanDetail({ plan, lessons, execMap, justs, isAdmin, myId, teacherName, stat, weekly, sch, now, onBack, onChanged, onEdit, onPrint }: {
-  plan: Plan; lessons: Lesson[]; execMap: Map<string, Exec>; justs: Just[]; isAdmin: boolean; myId: string | null; teacherName: string; stat: Stat; weekly: number;
+function PlanDetail({ plan, lessons, siblings, execMap, justs, isAdmin, myId, teacherName, stat, weekly, sch, now, onBack, onChanged, onEdit, onPrint }: {
+  plan: Plan; lessons: Lesson[]; siblings: Sib[]; execMap: Map<string, Exec>; justs: Just[]; isAdmin: boolean; myId: string | null; teacherName: string; stat: Stat; weekly: number;
   sch: ReturnType<typeof useSchedule>; now: string; onBack: () => void; onChanged: () => Promise<void>; onEdit: () => void; onPrint: () => void;
 }) {
   const [busy, setBusy] = useState("");
+  const [all, setAll] = useState(true);
   const [draft, setDraft] = useState<Record<string, { kind: Just["kind"]; body: string; id?: string }>>({});
   const comp = compensation(stat, weekly);
+  const groupOn = all && siblings.length > 0;
 
   const setStatus = async (l: Lesson, status: Status | null) => {
     setBusy(l.id);
-    const e = execMap.get(l.id);
-    const { data: u } = await supabase.auth.getUser();
+    const mirrors = groupOn ? mirrorsOf(l, siblings).filter((m) => (execMap.get(m.id) as any)?.edit_mode !== "individual") : [];
     const { error } = status == null
-      ? await supabase.from("curriculum_executions").delete().eq("lesson_id", l.id)
-      : e ? await supabase.from("curriculum_executions").update({ status, exec_date: now, recorded_by: u.user?.id ?? null }).eq("id", e.id)
-      : await supabase.from("curriculum_executions").insert({ lesson_id: l.id, status, exec_date: now, recorded_by: u.user?.id ?? null });
-    if (error) toast.error("تعذّر حفظ الحالة"); else { toast.success(status ? `تم الرصد: ${STATUS[status].label}` : "أُلغي الرصد"); await onChanged(); }
+      ? await supabase.from("curriculum_executions").delete().in("lesson_id", [l.id, ...mirrors.map((m) => m.id)])
+      : await recordMany([{ lesson: l, mode: groupOn ? "group" : "individual" }, ...mirrors.map((m) => ({ lesson: m, mode: "group" as const }))], status, now);
+    if (error) toast.error("تعذّر حفظ الحالة"); else { toast.success(status ? `تم الرصد: ${STATUS[status].label}${mirrors.length ? ` في ${ar(mirrors.length + 1)} فصول` : ""}` : "أُلغي الرصد"); await onChanged(); }
     setBusy("");
   };
   const saveJust = async (l: Lesson) => {
@@ -762,7 +763,14 @@ function PlanDetail({ plan, lessons, execMap, justs, isAdmin, myId, teacherName,
           <ul className="list-disc space-y-1 pr-5">{comp.map((c) => <li key={c}>{c}</li>)}</ul>
         </div>
       )}
-      {isAdmin && <BulkWeeks lessons={lessons} execMap={execMap} now={now} onChanged={onChanged} />}
+      {isAdmin && siblings.length > 0 && (
+        <label className="mb-3 flex cursor-pointer flex-wrap items-center gap-2 rounded-xl border border-gold/50 bg-gold/10 p-3 text-sm font-bold">
+          <input type="checkbox" className="h-4 w-4" checked={all} onChange={(e) => setAll(e.target.checked)} />
+          رصد جماعي: تطبيق الرصد على جميع فصول المعلم في هذا الصف ({[plan, ...siblings.map((s) => s.plan)].map((p) => classLabel(p.grade, p.section)).join("، ")})
+          <span className="text-xs font-normal text-muted-foreground">— ألغِ التحديد لتعديل هذا الفصل فرديًا؛ الفصول المعدلة فرديًا لا تتأثر.</span>
+        </label>
+      )}
+      {isAdmin && <BulkWeeks lessons={lessons} siblings={siblings} all={groupOn} execMap={execMap} now={now} onChanged={onChanged} />}
       <div className="space-y-2">
         {lessons.map((l, i) => {
           const e = execMap.get(l.id);
