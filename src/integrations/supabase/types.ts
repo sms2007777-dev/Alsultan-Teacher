@@ -3055,6 +3055,7 @@ export type Database = {
           analysis_id: string
           approved_at: string
           plan_id: string
+          signature: string | null
           snapshot: Json
           teacher_name: string
           teacher_user_id: string
@@ -3063,6 +3064,7 @@ export type Database = {
           analysis_id: string
           approved_at?: string
           plan_id: string
+          signature?: string | null
           snapshot: Json
           teacher_name: string
           teacher_user_id: string
@@ -3071,6 +3073,7 @@ export type Database = {
           analysis_id?: string
           approved_at?: string
           plan_id?: string
+          signature?: string | null
           snapshot?: Json
           teacher_name?: string
           teacher_user_id?: string
@@ -4141,15 +4144,26 @@ export type Database = {
         }[]
       }
       remedial_plan_snapshot: { Args: { p: Json }; Returns: Json }
-      save_remedial_steps: {
-        Args: {
-          _analysis_id: string
-          _approve?: boolean
-          _official: Json
-          _plan_id: string
-        }
-        Returns: Json
-      }
+      save_remedial_steps:
+        | {
+            Args: {
+              _analysis_id: string
+              _approve?: boolean
+              _official: Json
+              _plan_id: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _analysis_id: string
+              _approve: boolean
+              _official: Json
+              _plan_id: string
+              _signature: string
+            }
+            Returns: Json
+          }
       staff_school_schedule: {
         Args: { _date: string; _day: number }
         Returns: Json
