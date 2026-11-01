@@ -11,7 +11,7 @@ import { SignaturePad } from "@/components/signature-pad";
 type Info = { subject: string; grade?: string; school?: string; teacher?: string };
 export function ParentCards({ plan, students, max, info, analysisId, onClose, onSave }: {
   plan: Plan; students: PStudent[]; max: number; info: Info; onClose: () => void;
-  analysisId?: string;
+  analysisId?: string | undefined;
   onSave: (name: string, draft: ParentCardDraft) => Promise<void> | void;
 }) {
   const names = [...new Set(plan.students)];

@@ -59,7 +59,7 @@ export function planGain(p: Plan, scoreOf: (n: string) => number | null, max: nu
 
 export function ResultsPlans({ plans, onChange, students, pass, near, max, subject, onPrint, info, onSaveCards, analysisId }: {
   plans: Plan[]; onChange: (p: Plan[]) => void; students: PStudent[]; pass: number; near: number; max: number; subject: string; onPrint: (p: Plan) => void;
-  analysisId?: string;
+  analysisId?: string | undefined;
   info?: { grade: string; school: string; teacher: string }; onSaveCards: (plans: Plan[]) => Promise<boolean>;
 }) {
   const [edit, setEdit] = useState<Plan | null>(null);
