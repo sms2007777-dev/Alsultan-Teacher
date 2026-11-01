@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { supabase } from '@/integrations/supabase/client';
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Check, Copy, Download, FileText, HeartHandshake, MessageCircle, Save, Share2, Sparkles, X } from "lucide-react";
@@ -7,7 +8,7 @@ import type { Plan, PStudent } from "@/components/results-plans";
 import { parentMessage, proposedCard, studentMeasurement, cardSnapshot, mayShareParentCard, type CardApproval, type ParentCardDraft } from "@/lib/parent-cards";
 import { getCardApproval, approveParentCard } from "@/lib/parent-card-approval.functions";
 import { SignaturePad } from "@/components/signature-pad";
-import { MOTIVATION, excellenceCard } from "@/lib/parent-cards";
+import { MOTIVATION, excellenceCard, singleCardTeacher } from "@/lib/parent-cards";
 import { gradeSectionLabel } from "@/lib/grade-order";
 
 type Info = { subject: string; grade?: string; school?: string; teacher?: string };
@@ -30,6 +31,12 @@ export function ParentCards({ plan, students, max, info, analysisId, onClose, on
   const measured = studentMeasurement(students, name, plan.post ?? {}, max);
   const messageText = message ?? parentMessage(name, info.subject, draft);
   const excellence = draft.kind === "excellence";
+  const [teacherOptions, setTeacherOptions] = useState<string[]>(() => (info.teacher ?? '').split(/[،,]/).map(v => v.trim()).filter(Boolean));
+  const teacherName = excellence ? singleCardTeacher(draft.teacherName ?? info.teacher ?? '') : info.teacher;
+  useEffect(() => {
+    if (plan.type !== 'enr') return;
+    void supabase.from('teachers').select('full_name').order('full_name').then(({ data }) => setTeacherOptions(old => [...new Set([...old, ...(data ?? []).map(t => t.full_name)])]));
+  }, [plan.type]);
   const snapshot = cardSnapshot(plan, name, draft, measured, max, info);
   const approved = mayShareParentCard(draft.kind, approval, snapshot) && message === null;
   useEffect(() => {
@@ -77,6 +84,7 @@ export function ParentCards({ plan, students, max, info, analysisId, onClose, on
         <div className="space-y-4">
           <label className="block space-y-1 text-sm font-bold">الطالب<select className="h-10 w-full rounded-md border border-input bg-background px-2" value={name} onChange={(e) => choose(e.target.value)}>{names.map((n) => <option key={n}>{n}</option>)}</select></label>
           {measured.ambiguous && <p className="text-sm text-destructive">الاسم مكرر في أكثر من فصل؛ لا تُعرض درجاته حتى تتم مراجعة الهوية في التحليل.</p>}
+          {excellence && <label className="block space-y-1 text-sm font-bold">معلم البطاقة<select aria-label="معلم البطاقة" className="h-10 w-full rounded-md border border-input bg-background px-2" value={teacherName} onChange={e => update({ ...draft, teacherName: singleCardTeacher(e.target.value) })}><option value="">بدون اسم معلم</option>{[...new Set([...teacherOptions, ...(teacherName ? [teacherName] : [])])].map(n => <option key={n}>{n}</option>)}</select></label>}
           <label className="block space-y-1 text-sm font-bold">هدف هذا الأسبوع<textarea rows={2} maxLength={240} className="w-full rounded-md border border-input bg-background p-2" value={draft.goal} onChange={(e) => update({ ...draft, goal: e.target.value })} /></label>
           <h3 className="flex items-center gap-2 font-bold text-primary"><Sparkles /> التحدّي الأسبوعي</h3>
           <p className="text-xs text-muted-foreground">أنشطة مقترحة؛ راجع ملاءمتها للطالب وتدريبات الخطة قبل المشاركة.</p>
@@ -112,7 +120,7 @@ export function ParentCards({ plan, students, max, info, analysisId, onClose, on
               <div className="border-y border-border py-3"><b className="text-primary">{excellence ? "نتيجتي في الاختبار المختار" : "رحلة تقدّمي"}</b><div className="mt-3 grid grid-cols-2 gap-2 text-center"><div><p className="text-xs text-muted-foreground">{excellence ? "درجتي" : "قبل الخطة"}</p><b className="text-lg">{measured.before === null ? "غير متاح" : `${measured.before} / ${max}`}</b></div><div><p className="text-xs text-muted-foreground">إعادة القياس</p><b className="text-lg">{measured.after === null ? "لم يُرصد بعد" : `${measured.after} / ${max}`}</b></div></div>{measured.delta !== null && <p className="mt-2 text-center font-bold text-primary">{measured.delta > 0 ? `تحسّن ${measured.delta}` : measured.delta < 0 ? `تغير ${measured.delta}` : "دون تغير: 0"} نقطة مئوية</p>}</div>
               <p className="whitespace-pre-wrap font-bold text-primary">{draft.encouragement}</p>
               {approved && approval && <div className="border-t border-border pt-3 text-center"><p className="text-xs font-bold text-primary">اعتماد معلم المادة: {approval.teacher_name}</p><img src={approval.signature} alt="توقيع معلم المادة" className="mx-auto h-16 max-w-full object-contain" /></div>}
-              <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">{draft.followup && <span>المتابعة: {draft.followup}</span>}{info.teacher && <span>معلم المادة: {info.teacher}</span>}</div>
+              <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">{draft.followup && <span>المتابعة: {draft.followup}</span>}{teacherName && <span>معلم المادة: {teacherName}</span>}</div>
             </div>
           </div>
           <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy || !approved} onClick={() => void exportCard("image")}><Download /> صورة</Button><Button variant="outline" disabled={busy || !approved} onClick={() => void exportCard("pdf")}><FileText /> PDF</Button><Button disabled={busy || !approved} onClick={() => void exportCard("share")}><Share2 /> مشاركة الصورة</Button></div>

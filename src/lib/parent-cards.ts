@@ -1,4 +1,5 @@
-export type ParentCardDraft = { goal: string; tasks: string[]; completed: boolean[]; encouragement: string; followup: string; kind?: "excellence" };
+export type ParentCardDraft = { goal: string; tasks: string[]; completed: boolean[]; encouragement: string; followup: string; kind?: "excellence"; teacherName?: string };
+export function singleCardTeacher(value: string): string { return value.split(/[،,;؛\n]/).map(v => v.trim()).find(Boolean) ?? ''; }
 export const MOTIVATION = ["تفوقك ثمرة اجتهادك؛ حافظ على شغفك بالتعلّم، فالقمة تتجدد بخطواتك.", "نعتز بإتقانك ونثق بقدرتك على مواصلة التميّز؛ اجعل المراجعة عادة والفضول رفيقًا.", "إنجازك يبهجنا؛ واصل بثقة، وشارك ما تعلمته، واحتفِ بكل خطوة تتقدم بها."];
 export function excellenceCard(): ParentCardDraft { return { kind: "excellence", goal: "المحافظة على الإتقان والتقدم المستمر في الأداء", tasks: ["مراجعة ذكية: استرجع أهم أفكار الدرس دون النظر للكتاب ثم تحقق من إجابتك.", "سؤال مبدع: اقترح سؤالًا جديدًا حول ما تعلمته وناقشه مع معلمك.", "شارك نجاحك: اشرح فكرة أتقنتها لأسرتك بأسلوبك."], completed: [false, false, false], encouragement: MOTIVATION[0] ?? "", followup: "" }; }
 export type CardApproval = { teacher_name: string; signature: string; approved_at: string; snapshot_key: string };
