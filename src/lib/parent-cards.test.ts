@@ -20,6 +20,11 @@ describe("individual family cards", () => {
     const result = automaticCardMeasurement([testAnalysis("a", 8), testAnalysis("b", 20)], "b", "أحمد", undefined, true);
     expect(result.before).toBe(8); expect(result.after).toBe(20); expect(result.delta).toBe(60);
   });
+  it("journey total is the actual sum of scores over the assumed total of the same tests", () => {
+    const result = automaticCardMeasurement([testAnalysis("a", 8), testAnalysis("b", 70, 100)], "a", "أحمد", undefined, true);
+    expect(result.total).toBe(78); expect(result.totalMax).toBe(120); expect(result.testCount).toBe(2);
+    expect(automaticCardMeasurement([testAnalysis("a", null)], "a", "أحمد", undefined, true).total).toBeNull();
+  });
   it("does not use earlier tests as progress after a remedial anchor", () => {
     expect(automaticCardMeasurement([testAnalysis("a", 8), testAnalysis("b", 20)], "b", "أحمد").delta).toBeNull();
   });
