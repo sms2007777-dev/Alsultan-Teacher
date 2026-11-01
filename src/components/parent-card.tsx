@@ -7,6 +7,7 @@ import type { Plan, PStudent } from "@/components/results-plans";
 import { parentMessage, proposedCard, studentMeasurement, cardSnapshot, canShareCard, type CardApproval, type ParentCardDraft } from "@/lib/parent-cards";
 import { getCardApproval, approveParentCard } from "@/lib/parent-card-approval.functions";
 import { SignaturePad } from "@/components/signature-pad";
+import { MOTIVATION } from "@/lib/parent-cards";
 
 type Info = { subject: string; grade?: string; school?: string; teacher?: string };
 export function ParentCards({ plan, students, max, info, analysisId, onClose, onSave }: {
@@ -27,6 +28,7 @@ export function ParentCards({ plan, students, max, info, analysisId, onClose, on
   const ref = useRef<HTMLDivElement>(null);
   const measured = studentMeasurement(students, name, plan.post ?? {}, max);
   const messageText = message ?? parentMessage(name, info.subject, draft);
+  const excellence = draft.kind === "excellence";
   const snapshot = cardSnapshot(plan, name, draft, measured, max, info);
   const approved = canShareCard(approval, snapshot) && message === null;
   useEffect(() => {
@@ -79,6 +81,7 @@ export function ParentCards({ plan, students, max, info, analysisId, onClose, on
           <p className="text-xs text-muted-foreground">أنشطة مقترحة؛ راجع ملاءمتها للطالب وتدريبات الخطة قبل المشاركة.</p>
           {draft.tasks.map((task, i) => <div key={i} className="flex items-start gap-2"><label className="flex-1 text-xs font-bold">المهمة {i + 1}<textarea rows={2} maxLength={260} className="mt-1 w-full rounded-md border border-input bg-background p-2 text-sm font-normal" value={task} onChange={(e) => update({ ...draft, tasks: draft.tasks.map((t, j) => i === j ? e.target.value : t) })} /></label><label className="mt-6 flex shrink-0 items-center gap-1 text-xs"><input type="checkbox" checked={draft.completed[i] ?? false} onChange={(e) => update({ ...draft, completed: draft.tasks.map((_, j) => j === i ? e.target.checked : draft.completed[j] ?? false) })} /> أُنجزت</label></div>)}
           <label className="block space-y-1 text-sm font-bold">رسالة التشجيع<textarea rows={2} maxLength={220} className="w-full rounded-md border border-input bg-background p-2" value={draft.encouragement} onChange={(e) => update({ ...draft, encouragement: e.target.value })} /></label>
+          {excellence && <select aria-label="عبارات تحفيزية" className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm" value="" onChange={(e) => { if (e.target.value) update({ ...draft, encouragement: e.target.value }); }}><option value="">اختر عبارة تحفيزية</option>{MOTIVATION.map((v) => <option key={v}>{v}</option>)}</select>}
           <label className="block space-y-1 text-sm font-bold">موعد المتابعة<input type="date" className="h-10 w-full rounded-md border border-input bg-background px-2" value={draft.followup} onChange={(e) => update({ ...draft, followup: e.target.value })} /></label>
           <Button disabled={busy} onClick={async () => { setBusy(true); try { await onSave(name, draft); } catch { toast.error("تعذّر حفظ البطاقة"); } finally { setBusy(false); } }}><Save /> حفظ البطاقة</Button>
           <div className="space-y-3 border-t border-border pt-4">
@@ -100,7 +103,7 @@ export function ParentCards({ plan, students, max, info, analysisId, onClose, on
         </div>
         <div className="space-y-3">
           <div ref={ref} data-parent-card className="overflow-hidden rounded-lg border border-gold bg-card text-card-foreground">
-            <div className="border-b-4 border-gold bg-primary p-5 text-primary-foreground"><p className="text-xs">{info.school || "منصة السلطان الذكية"}</p><h3 className="mt-2 text-xl font-extrabold">معًا نحو خطوة أجمل</h3><p className="mt-1 text-sm">بطاقة دعم التعلّم · {info.subject}</p></div>
+            <div className="border-b-4 border-gold bg-primary p-5 text-primary-foreground"><p className="text-xs">{info.school || "منصة السلطان الذكية"}</p><h3 className="mt-2 text-xl font-extrabold">{excellence ? "تميّزك يضيء المستقبل" : "معًا نحو خطوة أجمل"}</h3><p className="mt-1 text-sm">{excellence ? "بطاقة تحفيز وتميّز" : "بطاقة دعم التعلّم"} · {info.subject}</p></div>
             <div className="space-y-5 p-5 text-sm [overflow-wrap:anywhere]">
               <div><p className="text-xs text-muted-foreground">نجم هذا الأسبوع</p><h4 className="mt-1 text-xl font-extrabold text-primary">{name}</h4><p className="mt-1 text-xs text-muted-foreground">{[info.grade, measured.section].filter(Boolean).join(" · ")}</p></div>
               <div className="border-s-4 border-gold ps-3"><b className="text-primary">هدفي</b><p className="mt-1 whitespace-pre-wrap">{draft.goal || "لم يحدد الهدف بعد"}</p></div>

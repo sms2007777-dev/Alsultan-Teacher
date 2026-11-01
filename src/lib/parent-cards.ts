@@ -1,6 +1,9 @@
-export type ParentCardDraft = { goal: string; tasks: string[]; completed: boolean[]; encouragement: string; followup: string };
+export type ParentCardDraft = { goal: string; tasks: string[]; completed: boolean[]; encouragement: string; followup: string; kind?: "excellence" };
+export const MOTIVATION = ["تفوقك ثمرة اجتهادك؛ حافظ على شغفك بالتعلّم، فالقمة تتجدد بخطواتك.", "نعتز بإتقانك ونثق بقدرتك على مواصلة التميّز؛ اجعل المراجعة عادة والفضول رفيقًا.", "إنجازك يبهجنا؛ واصل بثقة، وشارك ما تعلمته، واحتفِ بكل خطوة تتقدم بها."];
+export function excellenceCard(): ParentCardDraft { return { kind: "excellence", goal: "المحافظة على الإتقان والتقدم المستمر في الأداء", tasks: ["مراجعة ذكية: استرجع أهم أفكار الدرس دون النظر للكتاب ثم تحقق من إجابتك.", "سؤال مبدع: اقترح سؤالًا جديدًا حول ما تعلمته وناقشه مع معلمك.", "شارك نجاحك: اشرح فكرة أتقنتها لأسرتك بأسلوبك."], completed: [false, false, false], encouragement: MOTIVATION[0] ?? "", followup: "" }; }
 export type CardApproval = { teacher_name: string; signature: string; approved_at: string; snapshot_key: string };
 export function cardSnapshot(plan: { id: string; skills: string; end: string }, name: string, draft: ParentCardDraft, measurement: ReturnType<typeof studentMeasurement>, max: number, info: { subject: string; grade?: string; school?: string; teacher?: string }) {
+  if (draft.kind === "excellence") return JSON.stringify({ kind: draft.kind, base: cardSnapshot(plan, name, { goal: draft.goal, tasks: draft.tasks, completed: draft.completed, encouragement: draft.encouragement, followup: draft.followup }, measurement, max, info) });
   return JSON.stringify({ plan: plan.id, skills: plan.skills, end: plan.end, name, goal: draft.goal, tasks: draft.tasks, completed: draft.completed, encouragement: draft.encouragement, followup: draft.followup, measurement, max, subject: info.subject, grade: info.grade ?? "", school: info.school ?? "", teacher: info.teacher ?? "" });
 }
 export function canShareCard(approval: CardApproval | null, snapshot: string) { return Boolean(approval?.signature && approval.snapshot_key === snapshot); }
@@ -21,5 +24,5 @@ export function studentMeasurement(students: { n: string; c: string; score: numb
     delta: before !== null && after !== null ? Math.round((after - before) / max * 1000) / 10 : null };
 }
 export function parentMessage(name: string, subject: string, draft: ParentCardDraft) {
-  return [`ولي أمر الطالب ${name}، السلام عليكم ورحمة الله وبركاته.`, `بطاقة دعم التعلّم${subject ? ` في ${subject}` : ""}.`, `هدفنا: ${draft.goal}`, "تحدّي هذا الأسبوع:", ...draft.tasks.filter((t) => t.trim()).map((t, i) => `${i + 1}. ${t}`), draft.followup ? `موعد المتابعة: ${draft.followup}` : "", draft.encouragement, "شكرًا لشراكتكم في دعم تعلّم ابنكم."].filter(Boolean).join("\n");
+  return [`ولي أمر الطالب ${name}، السلام عليكم ورحمة الله وبركاته.`, `بطاقة ${draft.kind === "excellence" ? "تحفيز وتميّز" : "دعم التعلّم"}${subject ? ` في ${subject}` : ""}.`, `هدفنا: ${draft.goal}`, "تحدّي هذا الأسبوع:", ...draft.tasks.filter((t) => t.trim()).map((t, i) => `${i + 1}. ${t}`), draft.followup ? `موعد المتابعة: ${draft.followup}` : "", draft.encouragement, "شكرًا لشراكتكم في دعم تعلّم ابنكم."].filter(Boolean).join("\n");
 }
