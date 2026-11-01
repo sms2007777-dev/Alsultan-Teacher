@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import type { Plan } from '@/components/results-plans';
-import { canApproveSteps, officialOf, planApprovalSnapshot, sameSnapshot, type RemedialOfficial } from '@/lib/remedial-official';
+import { canApproveSteps, officialOf, planApprovalSnapshot, sameSnapshot, subjectGoalReview, type RemedialOfficial } from '@/lib/remedial-official';
 
 export type PlanApproval = { teacher_name: string; approved_at: string };
 export function usePlanApproval(analysisId: string | undefined, plan: Plan) {
@@ -29,6 +29,9 @@ export function RemedialOfficialEditor({ analysisId, plan, onClose, onSaved }: {
   const [o, setO] = useState<RemedialOfficial>(() => officialOf(plan));
   const [busy, setBusy] = useState(false);
   const [canApprove, setCanApprove] = useState(false);
+  const [subject,setSubject]=useState('');
+  useEffect(()=>{if(!analysisId)return;void supabase.from('result_analyses').select('subject').eq('id',analysisId).single().then(({data})=>setSubject(data?.subject??''));},[analysisId]);
+  const review=subjectGoalReview(o,subject);
   useEffect(() => { void supabase.auth.getUser().then(async ({ data }) => {
     if (!data.user || !analysisId) return;
     const [{ data: teacher }, { data: a }, { data: role }] = await Promise.all([
@@ -41,6 +44,7 @@ export function RemedialOfficialEditor({ analysisId, plan, onClose, onSaved }: {
   const save = async (approve: boolean) => {
     if (!analysisId) { toast.error('احفظ التحليل والخطة أولًا'); return; }
     if (approve && !canApproveSteps(o)) { toast.error('أضف خطوة علاجية واحدة على الأقل'); return; }
+    if (approve && (!review.reviewed || !review.goals || review.incomplete)) { toast.error('أكمل المهارات ومستوياتها الحالية والمستهدفة، وراجع ارتباطها بالمادة قبل الاعتماد'); return; }
     setBusy(true);
     const { data, error } = await supabase.rpc('save_remedial_steps', { _analysis_id: analysisId, _plan_id: plan.id, _official: JSON.parse(JSON.stringify(o)), _approve: approve });
     setBusy(false);
@@ -60,8 +64,10 @@ export function RemedialOfficialEditor({ analysisId, plan, onClose, onSaved }: {
       <div className="flex flex-wrap gap-4">{['اختبار تشخيصي', 'أعمال فصلية', 'ملاحظة المعلم', 'أخرى'].map(s => <label key={s} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={o.sources.includes(s)} onChange={e => setO({ ...o, sources: e.target.checked ? [...o.sources, s] : o.sources.filter(v => v !== s) })} />{s}</label>)}</div>
       {text('diagnosis', 'الملاحظات التشخيصية والمهارات غير المتقنة')}{text('causes', 'أسباب الضعف بعد التحقق')}{text('baseline', 'نتيجة التقويم القبلي')}
       {rows('goals', 'ثالثًا: الأهداف العلاجية القابلة للقياس', [['skill','المهارة المستهدفة'],['current','المستوى الحالي'],['target','المستوى المستهدف']], { skill: '', current: '', target: '' })}
+      <div className="border-s-4 border-gold ps-3"><h3 className="font-bold text-primary">مراجعة المهارات والأهداف · {subject||'لم تُحدد المادة'}</h3><p className="mt-2 text-sm">المهارات المحددة: {review.goals} · أهداف تحتاج تحديد المستوى الحالي أو المستهدف: {review.incomplete}</p><p className="mt-1 text-xs text-muted-foreground">الدرجة الإجمالية لا تشخّص مهارة بعينها؛ يعتمد التشخيص على أسئلة الاختبار أو ملاحظات المعلم الموثقة.</p><label className="mt-3 flex items-start gap-2 text-sm"><input type="checkbox" checked={review.reviewed} disabled={!subject} onChange={e=>setO({...o,subjectReviewed:e.target.checked?subject:''})}/>راجعت ارتباط المهارات والأهداف بمادة {subject} وبالأدلة الفعلية</label></div>
       {rows('steps', 'رابعًا: الخطوات العلاجية والمسؤوليات', [['action','الخطوة / الإجراء'],['owner','المسؤول'],['duration','المدة']], { action: '', owner: '', duration: '' })}
-      {rows('weekly', 'خامسًا: سجل المتابعة الأسبوعية', [['week','الأسبوع'],['work','ما نُفّذ من إجراءات'],['notes','مؤشر التقدم / الملاحظات']], { week: '', work: '', notes: '' })}
+      {rows('weekly', 'خامسًا: سجل المتابعة الأسبوعية', [['week','الأسبوع'],['date','التاريخ'],['work','ما نُفّذ من إجراءات'],['notes','مؤشر التقدم / الملاحظات']], { week: '', work: '', notes: '', date:'', status:'' })}
+      {o.weekly.map((r,i)=><label key={i} className="flex flex-wrap items-center gap-2 text-sm">حالة التنفيذ · {r.week||`الأسبوع ${i+1}`}<select className={field} value={r.status??''} onChange={e=>setO({...o,weekly:o.weekly.map((v,j)=>j===i?{...v,status:e.target.value}:v)})}><option value="">لم يُحدد</option><option>نُفذ</option><option>لم يُنفذ</option><option>يحتاج متابعة</option></select></label>)}
       {rows('evaluations', 'سادسًا: التقييم البعدي والقرار', [['indicator','المؤشر'],['before','قبل الخطة'],['after','بعد الخطة']], { indicator: '', before: '', after: '' })}
       <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs font-bold">القرار<select className={field} value={o.decision} onChange={e => setO({ ...o, decision: e.target.value })}><option value="">لم يُحدد</option>{['تحققت الأهداف','تحققت جزئيًا','لم تتحقق'].map(v => <option key={v}>{v}</option>)}</select></label><label className="text-xs font-bold">الإجراء التالي<select className={field} value={o.next} onChange={e => setO({ ...o, next: e.target.value })}><option value="">لم يُحدد</option>{['إنهاء مع متابعة','تمديد الخطة','إحالة للدعم المناسب'].map(v => <option key={v}>{v}</option>)}</select></label></div>
       {text('recommendations','التوصيات')}<h3 className="font-bold text-primary">سابعًا: التوثيق والاعتماد</h3>{text('counselor','الموجه الطلابي')}{text('evaluationDate','تاريخ التقييم')}

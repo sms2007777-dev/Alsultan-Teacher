@@ -1,0 +1,9 @@
+import { describe,it,expect } from 'vitest';
+import { validShare,followupMessage,type ParentFollowup } from './parent-followup';
+import { officialOf,subjectGoalReview } from './remedial-official';
+import { proposedCard,automaticCardMeasurement } from './parent-cards';
+describe('private parent follow-up',()=>{
+ it('expires and revokes access',()=>{expect(validShare('2026-12-01',null,Date.parse('2026-11-01'))).toBe(true);expect(validShare('2026-12-01','2026-11-02',Date.parse('2026-11-01'))).toBe(false);expect(validShare('2026-10-01',null,Date.parse('2026-11-01'))).toBe(false);});
+ it('keeps subject review specific and does not infer mastery from totals',()=>{const o=officialOf({activities:'',skills:'',notes:''});expect(subjectGoalReview(o,'رياضيات').goals).toBe(0);expect(subjectGoalReview({...o,subjectReviewed:'علوم'},'رياضيات').reviewed).toBe(false);expect(subjectGoalReview({...o,subjectReviewed:'رياضيات'},'رياضيات').reviewed).toBe(true);});
+ it('shares one student with the exact private link and no invented progress',()=>{const s:ParentFollowup={student:'أحمد',subject:'رياضيات',grade:'الخامس',school:'المدرسة',title:'خطة',official:officialOf({activities:'',skills:'',notes:''}),draft:proposedCard('الضرب',''),measurement:automaticCardMeasurement([],'','أحمد'),approval:{teacher_name:'معلم',signature:'',approved_at:'2026-11-01'},issuedAt:'2026-11-01'};const message=followupMessage(s,'https://example.test/parent-followup/token');expect(message).toContain('https://example.test/parent-followup/token');expect(message).toContain('بانتظار اختبار آخر');expect(message).not.toContain('خالد');});
+});

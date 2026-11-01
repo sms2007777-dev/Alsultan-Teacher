@@ -2067,6 +2067,56 @@ export type Database = {
           },
         ]
       }
+      parent_followup_links: {
+        Row: {
+          analysis_id: string
+          approval_key: string
+          created_at: string
+          created_by: string
+          expires_at: string
+          id: string
+          plan_id: string
+          revoked_at: string | null
+          snapshot: Json
+          student_name: string
+          token_hash: string
+        }
+        Insert: {
+          analysis_id: string
+          approval_key: string
+          created_at?: string
+          created_by: string
+          expires_at?: string
+          id?: string
+          plan_id: string
+          revoked_at?: string | null
+          snapshot: Json
+          student_name: string
+          token_hash: string
+        }
+        Update: {
+          analysis_id?: string
+          approval_key?: string
+          created_at?: string
+          created_by?: string
+          expires_at?: string
+          id?: string
+          plan_id?: string
+          revoked_at?: string | null
+          snapshot?: Json
+          student_name?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parent_followup_links_analysis_id_fkey"
+            columns: ["analysis_id"]
+            isOneToOne: false
+            referencedRelation: "result_analyses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pd_plan_items: {
         Row: {
           activity_type: string
