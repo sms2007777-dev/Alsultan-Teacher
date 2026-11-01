@@ -33,3 +33,14 @@ export function excellenceRows(tracks: SuccessTrack[], analysisIds: string[], de
   }).sort((a, b) => a.missing - b.missing || b.pct - a.pct || a.name.localeCompare(b.name, "ar"));
   return typeof count === "number" ? rows.slice(0, Math.max(0, Math.floor(count))) : rows;
 }
+export function quickExcellenceRows(tracks: SuccessTrack[], mode: 'latest' | 'period' | 'total', period: string, deficit = 5, count?: number) {
+  const rows = tracks.flatMap(t => {
+    const available = mode === 'period' ? t.points.filter(p => p.label === period) : t.points;
+    const points = mode === 'total' ? available : available.slice(-1);
+    if (t.ambiguous || !points.length) return [];
+    const score = points.reduce((n,p) => n+p.score,0), max = points.reduce((n,p) => n+p.max,0);
+    const missing = Math.round((max-score)*1000)/1000;
+    return missing <= deficit ? [{ ...t, points, score, max, missing, pct: score/max*100 }] : [];
+  }).sort((a,b) => a.missing-b.missing || b.pct-a.pct || a.name.localeCompare(b.name,'ar'));
+  return count === undefined ? rows : rows.slice(0,Math.max(0,Math.floor(count)));
+}
