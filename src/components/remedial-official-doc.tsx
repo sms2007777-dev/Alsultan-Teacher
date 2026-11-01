@@ -7,7 +7,7 @@ export function RemedialOfficialDoc({ p, students, max, info, analysisId }: { p:
   const o = officialOf(p);
   const a = usePlanApproval(analysisId, p);
   const tbl = 'w-full table-fixed border-collapse text-[11px] [&_td]:border [&_td]:border-border [&_td]:p-2 [&_td]:whitespace-pre-wrap [&_td]:break-words [&_th]:border [&_th]:border-border [&_th]:bg-primary [&_th]:p-2 [&_th]:text-primary-foreground [&_tr]:break-inside-avoid';
-  const heading = (n: string, t: string) => <h3 className="mb-2 mt-4 flex items-center gap-2 border-b border-gold pb-1 font-extrabold text-primary"><span className="rounded bg-primary px-2 py-1 text-xs text-primary-foreground">{n}</span>{t}</h3>;
+  const heading = (n: string, t: string) => <h3 className="mb-2 mt-4 flex break-after-avoid items-center gap-2 border-b border-gold pb-1 font-extrabold text-primary"><span className="rounded bg-primary px-2 py-1 text-xs text-primary-foreground">{n}</span>{t}</h3>;
   const table = (headers: string[], rows: string[][]) => <table className={tbl}><thead><tr>{headers.map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{(rows.length ? rows : [headers.map(() => '—')]).map((r,i) => <tr key={i} className="even:bg-muted/40">{r.map((c,j) => <td key={j}>{c || '—'}</td>)}</tr>)}</tbody></table>;
   return <div dir="rtl" className="text-right text-[12px]">
     {heading('أولًا','البيانات الأولية')}{table(['اسم الطالب','الصف / الفصل','المادة'],p.students.map(n => [n,gradeSectionLabel(info.grade,students.find(s => s.n===n)?.c ?? ''),info.subject]))}

@@ -10,6 +10,7 @@ import { getCardApproval, approveParentCard } from "@/lib/parent-card-approval.f
 import { SignaturePad } from "@/components/signature-pad";
 import { MOTIVATION, excellenceCard, singleCardTeacher } from "@/lib/parent-cards";
 import { gradeSectionLabel } from "@/lib/grade-order";
+import { successGrade, successSection } from '@/lib/student-success';
 
 type Info = { subject: string; grade?: string; school?: string; teacher?: string };
 export function ParentCards({ plan, students, max, info, analysisId, onClose, onSave }: {
@@ -114,7 +115,7 @@ export function ParentCards({ plan, students, max, info, analysisId, onClose, on
           <div ref={ref} data-parent-card className="overflow-hidden rounded-lg border border-gold bg-card text-card-foreground">
             <div className="border-b-4 border-gold bg-primary p-5 text-primary-foreground"><p className="text-xs">{info.school || "منصة السلطان الذكية"}</p><h3 className="mt-2 text-xl font-extrabold">{excellence ? "تميّزك يضيء المستقبل" : "معًا نحو خطوة أجمل"}</h3><p className="mt-1 text-sm">{excellence ? "بطاقة تحفيز وتميّز" : "بطاقة دعم التعلّم"} · {info.subject}</p></div>
             <div className="space-y-5 p-5 text-sm [overflow-wrap:anywhere]">
-              <div><p className="text-xs text-muted-foreground">نجم هذا الأسبوع</p><h4 className="mt-1 text-xl font-extrabold text-primary">{name}</h4><p className="mt-1 text-xs text-muted-foreground">{gradeSectionLabel(info.grade ?? "", measured.section)}</p></div>
+              <div><p className="text-xs text-muted-foreground">نجم هذا الأسبوع</p><h4 className="mt-1 text-xl font-extrabold text-primary">{name}</h4><p className="mt-1 text-xs text-muted-foreground">{excellence ? gradeSectionLabel(successGrade(info.grade ?? ''),successSection(measured.section)) : gradeSectionLabel(info.grade ?? "", measured.section)}</p></div>
               <div className="border-s-4 border-gold ps-3"><b className="text-primary">هدفي</b><p className="mt-1 whitespace-pre-wrap">{draft.goal || "لم يحدد الهدف بعد"}</p></div>
               <div><b className="text-primary">تحدّي الأسبوع</b><ol className="mt-3 space-y-3">{draft.tasks.map((t, i) => <li key={i} className="flex gap-2"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gold-soft font-bold text-primary">{draft.completed[i] ? <Check className="h-4 w-4" /> : i + 1}</span><span className="whitespace-pre-wrap">{t}</span></li>)}</ol></div>
               <div className="border-y border-border py-3"><b className="text-primary">{excellence ? "نتيجتي في الاختبار المختار" : "رحلة تقدّمي"}</b><div className="mt-3 grid grid-cols-2 gap-2 text-center"><div><p className="text-xs text-muted-foreground">{excellence ? "درجتي" : "قبل الخطة"}</p><b className="text-lg">{measured.before === null ? "غير متاح" : `${measured.before} / ${max}`}</b></div><div><p className="text-xs text-muted-foreground">إعادة القياس</p><b className="text-lg">{measured.after === null ? "لم يُرصد بعد" : `${measured.after} / ${max}`}</b></div></div>{measured.delta !== null && <p className="mt-2 text-center font-bold text-primary">{measured.delta > 0 ? `تحسّن ${measured.delta}` : measured.delta < 0 ? `تغير ${measured.delta}` : "دون تغير: 0"} نقطة مئوية</p>}</div>
