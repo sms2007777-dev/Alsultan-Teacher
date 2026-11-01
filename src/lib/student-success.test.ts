@@ -41,4 +41,12 @@ describe("student excellence and follow-up", () => {
     const w3 = { ...w, info: { ...w.info, term: "الثاني" } };
     expect(successTracks([{ ...a("a", 90), wizard: w }, { ...a("b", 90), wizard: w2 }, { ...a("c", 90), wizard: w3 }])).toHaveLength(3);
   });
+});import { wholeStudentExcellence as W } from './student-success';
+describe('whole-student excellence', () => {
+  const tr = (name: string, subject: string, score: number) => ({ key: name+subject, name, subject, grade: 'الرابع', section: '1', year: '1448هـ', term: '', ambiguous: false, points: [{ aid: subject, label: 'ف1', date: '', dated: false, score, max: 20, pct: score*5, slot: subject }] });
+  it('sums deficit across all subjects and requires every subject', () => {
+    const r = W([tr('أ','رياضيات',20), tr('أ','علوم',17), tr('ب','رياضيات',19), tr('ب','علوم',19), tr('ج','رياضيات',20)], 'latest', '', 2);
+    expect(r.map(x => x.name)).toEqual(['ب']);
+    expect(r[0].missing).toBe(2);
+  });
 });
