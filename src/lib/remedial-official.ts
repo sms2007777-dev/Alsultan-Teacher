@@ -14,3 +14,11 @@ export function planApprovalSnapshot(p: Record<string, unknown>) {
   const { sessions, post, parentCards, status, ...snapshot } = p;
   return snapshot;
 }
+export function sameSnapshot(a: unknown, b: unknown): boolean {
+  const canonical = (v: unknown): string => {
+    if (Array.isArray(v)) return '[' + v.map(canonical).join(',') + ']';
+    if (v && typeof v === 'object') return '{' + Object.entries(v).sort(([a], [b]) => a.localeCompare(b)).map(([k,x]) => JSON.stringify(k) + ':' + canonical(x)).join(',') + '}';
+    return JSON.stringify(v) ?? 'null';
+  };
+  return canonical(a) === canonical(b);
+}

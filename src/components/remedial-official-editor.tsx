@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import type { Plan } from '@/components/results-plans';
-import { canApproveSteps, officialOf, type RemedialOfficial } from '@/lib/remedial-official';
+import { canApproveSteps, officialOf, planApprovalSnapshot, sameSnapshot, type RemedialOfficial } from '@/lib/remedial-official';
 
 export type PlanApproval = { teacher_name: string; approved_at: string };
 export function usePlanApproval(analysisId: string | undefined, plan: Plan) {
@@ -13,7 +13,7 @@ export function usePlanApproval(analysisId: string | undefined, plan: Plan) {
     let active = true;
     if (!analysisId) { setApproval(null); return; }
     void supabase.from('remedial_plan_approvals').select('teacher_name,approved_at,snapshot').eq('analysis_id', analysisId).eq('plan_id', plan.id).maybeSingle().then(({ data }) => {
-      if (active) setApproval(data ? data : null);
+      if (active) setApproval(data && sameSnapshot(data.snapshot, planApprovalSnapshot(plan)) ? data : null);
     });
     return () => { active = false; };
   }, [analysisId, plan]);

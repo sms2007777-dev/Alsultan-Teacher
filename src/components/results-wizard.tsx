@@ -427,7 +427,7 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId }: {
 
       {/* التقرير المطبوع */}
       {pp ? <div className="rw-print text-[12px]"><PrintHeader title={`${pp.type === "rem" ? "خطة علاجية" : "خطة إثرائية"}`} sub={[I.subject, gradeDisplay(I.grade)].filter(Boolean).join(" — ")} />
-        <PlanDoc p={pp} max={C.M} info={{ teacher: I.teacher, principal: I.principal, subject: I.subject, grade: gradeDisplay(I.grade) }} students={all.map((s) => ({ n: s.n, c: s.c, score: isG(s[k]) ? (s[k] as number) : null }))} /></div> : <div className="rw-print text-[12px]">
+        <PlanDoc analysisId={analysisId} p={pp} max={C.M} info={{ teacher: I.teacher, principal: I.principal, subject: I.subject, grade: gradeDisplay(I.grade) }} students={all.map((s) => ({ n: s.n, c: s.c, score: isG(s[k]) ? (s[k] as number) : null }))} /></div> : <div className="rw-print text-[12px]">
         <PrintHeader title={`تقرير تحليل نتائج ${I.testType || "الاختبار"}`} sub={[I.subject, gradeDisplay(I.grade)].filter(Boolean).join(" — ")} />
         <table className={`${tbl} mb-3`}><tbody>
           <tr><td className="bg-muted font-bold">الإدارة التعليمية</td><td>{I.region}</td><td className="bg-muted font-bold">مكتب التعليم</td><td>{I.office}</td></tr>
