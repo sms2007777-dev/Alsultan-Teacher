@@ -4,6 +4,7 @@ import { Pencil, Plus, Printer, RotateCcw, Trash2, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ParentCards } from "@/components/parent-card";
 import type { ParentCardDraft } from "@/lib/parent-cards";
+import type { SuccessAnalysis } from "@/lib/student-success";
 import type { RemedialOfficial } from "@/lib/remedial-official";
 import { RemedialOfficialEditor, PlanApprovalLabel } from "@/components/remedial-official-editor";
 import { RemedialOfficialDoc } from "@/components/remedial-official-doc";
@@ -61,9 +62,10 @@ export function planGain(p: Plan, scoreOf: (n: string) => number | null, max: nu
   return d.length ? d.reduce((x, y) => x + y, 0) / d.length : null;
 }
 
-export function ResultsPlans({ plans, onChange, students, pass, near, max, subject, onPrint, info, onSaveCards, analysisId }: {
+export function ResultsPlans({ plans, onChange, students, pass, near, max, subject, onPrint, info, onSaveCards, analysisId, analyses }: {
   plans: Plan[]; onChange: (p: Plan[]) => void; students: PStudent[]; pass: number; near: number; max: number; subject: string; onPrint: (p: Plan) => void;
   analysisId?: string | undefined;
+  analyses?: SuccessAnalysis[];
   info?: { grade: string; school: string; teacher: string }; onSaveCards: (plans: Plan[]) => Promise<boolean>;
 }) {
   const [edit, setEdit] = useState<Plan | null>(null);
@@ -175,7 +177,7 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
         </div>
       )}
 
-      {parentPlan && <ParentCards analysisId={analysisId} plan={parentPlan} students={students} max={max} info={{ ...info, subject }} onClose={() => setParentId(null)} onSave={async (name, draft) => {
+      {parentPlan && <ParentCards analysisId={analysisId} analyses={analyses} plan={parentPlan} students={students} max={max} info={{ ...info, subject }} onClose={() => setParentId(null)} onSave={async (name, draft) => {
         const next = plans.map((p) => p.id === parentPlan.id ? { ...p, parentCards: { ...p.parentCards, [name]: draft } } : p);
         if (!await onSaveCards(next)) throw new Error("save failed");
         onChange(next); toast.success("حُفظت البطاقة والخطة");
