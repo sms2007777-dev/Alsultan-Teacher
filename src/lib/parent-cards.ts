@@ -1,4 +1,9 @@
 export type ParentCardDraft = { goal: string; tasks: string[]; completed: boolean[]; encouragement: string; followup: string };
+export type CardApproval = { teacher_name: string; signature: string; approved_at: string; snapshot_key: string };
+export function cardSnapshot(plan: { id: string; skills: string; end: string }, name: string, draft: ParentCardDraft, measurement: ReturnType<typeof studentMeasurement>, max: number, info: { subject: string; grade?: string; school?: string; teacher?: string }) {
+  return JSON.stringify({ plan: plan.id, skills: plan.skills, end: plan.end, name, goal: draft.goal, tasks: draft.tasks, completed: draft.completed, encouragement: draft.encouragement, followup: draft.followup, measurement, max, subject: info.subject, grade: info.grade ?? "", school: info.school ?? "", teacher: info.teacher ?? "" });
+}
+export function canShareCard(approval: CardApproval | null, snapshot: string) { return Boolean(approval?.signature && approval.snapshot_key === snapshot); }
 export function proposedCard(skills: string, followup: string): ParentCardDraft {
   return { goal: skills, followup, tasks: [
     `محقق الفكرة: راجع مثالًا من تدريبات المعلم حول «${skills || "المهارة المستهدفة"}» وحدّد الفكرة الأساسية.`,
