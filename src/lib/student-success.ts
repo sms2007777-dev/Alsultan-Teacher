@@ -57,7 +57,7 @@ export function wholeStudentExcellence(tracks: SuccessTrack[], mode: 'latest' | 
   }
   const out: WholeStar[] = [];
   for (const [sk, list] of students) {
-    const t0 = list[0]; const expected = [...(classSubjects.get(classKey(t0)) ?? [])].sort((a, b) => a.localeCompare(b, 'ar'));
+    const t0 = list[0]; if (!t0) continue; const expected = [...(classSubjects.get(classKey(t0)) ?? [])].sort((a, b) => a.localeCompare(b, 'ar'));
     if (list.some(t => t.ambiguous)) continue;
     const subjects: WholeSubject[] = [];
     for (const t of list) {
@@ -71,7 +71,7 @@ export function wholeStudentExcellence(tracks: SuccessTrack[], mode: 'latest' | 
     const score = subjects.reduce((n, s) => n + s.score, 0), max = subjects.reduce((n, s) => n + s.max, 0);
     const missing = Math.round((max - score) * 1000) / 1000;
     if (max <= 0 || missing > deficit) continue;
-    out.push({ key: sk, name: t0.name, grade: t0.grade, section: t0.section, year: t0.year, term: t0.term, subjects: subjects.sort((a, b) => a.subject.localeCompare(b.subject, 'ar')), expected, score, max, missing, pct: score / max * 100, aid: subjects[0].aid });
+    out.push({ key: sk, name: t0.name, grade: t0.grade, section: t0.section, year: t0.year, term: t0.term, subjects: subjects.sort((a, b) => a.subject.localeCompare(b.subject, 'ar')), expected, score, max, missing, pct: score / max * 100, aid: subjects[0]?.aid ?? "" });
   }
   return out.sort((a, b) => a.missing - b.missing || b.pct - a.pct || a.name.localeCompare(b.name, 'ar'));
 }

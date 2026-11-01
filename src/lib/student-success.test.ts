@@ -47,6 +47,6 @@ describe('whole-student excellence', () => {
   it('sums deficit across all subjects and requires every subject', () => {
     const r = W([tr('أ','رياضيات',20), tr('أ','علوم',17), tr('ب','رياضيات',19), tr('ب','علوم',19), tr('ج','رياضيات',20)], 'latest', '', 2);
     expect(r.map(x => x.name)).toEqual(['ب']);
-    expect(r[0].missing).toBe(2);
+    expect(r[0]?.missing).toBe(2);
   });
 });
