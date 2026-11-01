@@ -1,13 +1,17 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Check, Copy, Download, FileText, HeartHandshake, MessageCircle, Save, Share2, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Plan, PStudent } from "@/components/results-plans";
-import { parentMessage, proposedCard, studentMeasurement, type ParentCardDraft } from "@/lib/parent-cards";
+import { parentMessage, proposedCard, studentMeasurement, cardSnapshot, canShareCard, type CardApproval, type ParentCardDraft } from "@/lib/parent-cards";
+import { getCardApproval, approveParentCard } from "@/lib/parent-card-approval.functions";
+import { SignaturePad } from "@/components/signature-pad";
 
 type Info = { subject: string; grade?: string; school?: string; teacher?: string };
-export function ParentCards({ plan, students, max, info, onClose, onSave }: {
+export function ParentCards({ plan, students, max, info, analysisId, onClose, onSave }: {
   plan: Plan; students: PStudent[]; max: number; info: Info; onClose: () => void;
+  analysisId?: string;
   onSave: (name: string, draft: ParentCardDraft) => Promise<void> | void;
 }) {
   const names = [...new Set(plan.students)];
@@ -15,9 +19,23 @@ export function ParentCards({ plan, students, max, info, onClose, onSave }: {
   const [draft, setDraft] = useState<ParentCardDraft>(() => plan.parentCards?.[names[0] ?? ""] ?? proposedCard(plan.skills, plan.end));
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [approval, setApproval] = useState<CardApproval | null>(null);
+  const [signature, setSignature] = useState<string | null>(null);
+  const [reviewed, setReviewed] = useState(false);
+  const readApproval = useServerFn(getCardApproval);
+  const approve = useServerFn(approveParentCard);
   const ref = useRef<HTMLDivElement>(null);
   const measured = studentMeasurement(students, name, plan.post ?? {}, max);
   const messageText = message ?? parentMessage(name, info.subject, draft);
+  const snapshot = cardSnapshot(plan, name, draft, measured, max, info);
+  const approved = canShareCard(approval, snapshot) && message === null;
+  useEffect(() => {
+    setApproval(null); setSignature(null); setReviewed(false);
+    if (!analysisId || !name) return;
+    let active = true;
+    void readApproval({ data: { analysisId, planId: plan.id, student: name } }).then((value) => { if (active) setApproval(value); }).catch(() => {});
+    return () => { active = false; };
+  }, [analysisId, plan.id, name]);
   const choose = (value: string) => { setName(value); setDraft(plan.parentCards?.[value] ?? proposedCard(plan.skills, plan.end)); setMessage(null); };
   const update = (next: ParentCardDraft) => { setDraft(next); setMessage(null); };
   const download = (blob: Blob, extension: string) => {
@@ -25,7 +43,7 @@ export function ParentCards({ plan, students, max, info, onClose, onSave }: {
     a.href = url; a.download = `بطاقة-${name.replace(/[\\/:*?"<>|]/g, "-")}.${extension}`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30_000);
   };
   const exportCard = async (mode: "image" | "pdf" | "share") => {
-    if (!ref.current || !name) return;
+    if (!ref.current || !name || !approved) return;
     setBusy(true);
     try {
       await document.fonts.ready;
@@ -63,6 +81,22 @@ export function ParentCards({ plan, students, max, info, onClose, onSave }: {
           <label className="block space-y-1 text-sm font-bold">رسالة التشجيع<textarea rows={2} maxLength={220} className="w-full rounded-md border border-input bg-background p-2" value={draft.encouragement} onChange={(e) => update({ ...draft, encouragement: e.target.value })} /></label>
           <label className="block space-y-1 text-sm font-bold">موعد المتابعة<input type="date" className="h-10 w-full rounded-md border border-input bg-background px-2" value={draft.followup} onChange={(e) => update({ ...draft, followup: e.target.value })} /></label>
           <Button disabled={busy} onClick={async () => { setBusy(true); try { await onSave(name, draft); } catch { toast.error("تعذّر حفظ البطاقة"); } finally { setBusy(false); } }}><Save /> حفظ البطاقة</Button>
+          <div className="space-y-3 border-t border-border pt-4">
+            <h3 className="font-bold text-primary">اعتماد معلم المادة</h3>
+            {approved ? <p className="text-sm font-bold text-success">معتمدة وموقّعة بواسطة {approval?.teacher_name}</p> : <>
+              <p className="text-xs text-muted-foreground">المشاركة متاحة بعد مراجعة المعلم وتوقيعه؛ تعديل البطاقة يتطلب اعتمادًا جديدًا.</p>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} /> راجعت الأنشطة وملاءمتها للطالب وأعتمد البطاقة</label>
+              <SignaturePad key={`${name}-${approved}`} onChange={setSignature} />
+              <Button disabled={busy || !reviewed || !signature || !analysisId} onClick={async () => {
+                if (!analysisId || !signature) return;
+                setBusy(true);
+                try { await onSave(name, draft); setMessage(null); const result = await approve({ data: { analysisId, planId: plan.id, student: name, signature, snapshot } }); setApproval(result); toast.success("اعتمد المعلم البطاقة وأصبحت جاهزة للمشاركة"); }
+                catch (e) { toast.error(e instanceof Error ? e.message : "تعذّر الاعتماد"); }
+                finally { setBusy(false); }
+              }}><Check /> اعتماد وتوقيع البطاقة</Button>
+              {!analysisId && <p className="text-xs text-muted-foreground">احفظ التحليل أولًا ثم افتح البطاقة لاعتمادها.</p>}
+            </>}
+          </div>
         </div>
         <div className="space-y-3">
           <div ref={ref} data-parent-card className="overflow-hidden rounded-lg border border-gold bg-card text-card-foreground">
@@ -73,13 +107,14 @@ export function ParentCards({ plan, students, max, info, onClose, onSave }: {
               <div><b className="text-primary">تحدّي الأسبوع</b><ol className="mt-3 space-y-3">{draft.tasks.map((t, i) => <li key={i} className="flex gap-2"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gold-soft font-bold text-primary">{draft.completed[i] ? <Check className="h-4 w-4" /> : i + 1}</span><span className="whitespace-pre-wrap">{t}</span></li>)}</ol></div>
               <div className="border-y border-border py-3"><b className="text-primary">رحلة تقدّمي</b><div className="mt-3 grid grid-cols-2 gap-2 text-center"><div><p className="text-xs text-muted-foreground">قبل الخطة</p><b className="text-lg">{measured.before === null ? "غير متاح" : `${measured.before} / ${max}`}</b></div><div><p className="text-xs text-muted-foreground">إعادة القياس</p><b className="text-lg">{measured.after === null ? "لم يُرصد بعد" : `${measured.after} / ${max}`}</b></div></div>{measured.delta !== null && <p className="mt-2 text-center font-bold text-primary">{measured.delta > 0 ? `تحسّن ${measured.delta}` : measured.delta < 0 ? `تغير ${measured.delta}` : "دون تغير: 0"} نقطة مئوية</p>}</div>
               <p className="whitespace-pre-wrap font-bold text-primary">{draft.encouragement}</p>
+              {approved && approval && <div className="border-t border-border pt-3 text-center"><p className="text-xs font-bold text-primary">اعتماد معلم المادة: {approval.teacher_name}</p><img src={approval.signature} alt="توقيع معلم المادة" className="mx-auto h-16 max-w-full object-contain" /></div>}
               <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">{draft.followup && <span>المتابعة: {draft.followup}</span>}{info.teacher && <span>معلم المادة: {info.teacher}</span>}</div>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy} onClick={() => void exportCard("image")}><Download /> صورة</Button><Button variant="outline" disabled={busy} onClick={() => void exportCard("pdf")}><FileText /> PDF</Button><Button disabled={busy} onClick={() => void exportCard("share")}><Share2 /> مشاركة الصورة</Button></div>
+          <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy || !approved} onClick={() => void exportCard("image")}><Download /> صورة</Button><Button variant="outline" disabled={busy || !approved} onClick={() => void exportCard("pdf")}><FileText /> PDF</Button><Button disabled={busy || !approved} onClick={() => void exportCard("share")}><Share2 /> مشاركة الصورة</Button></div>
         </div>
       </div>
-      <div className="mt-6 border-t border-border pt-4"><h3 className="mb-2 font-bold text-primary">رسالة ولي الأمر</h3><textarea aria-label="رسالة ولي الأمر" rows={5} className="w-full rounded-md border border-input bg-background p-3 text-sm" value={messageText} onChange={(e) => setMessage(e.target.value)} /><div className="mt-2 flex flex-wrap gap-2"><Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(messageText); toast.success("نُسخت الرسالة"); } catch { toast.error("تعذّر النسخ؛ يمكنك تحديد النص ونسخه."); } }}><Copy /> نسخ الرسالة</Button><Button onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(messageText)}`, "_blank", "noopener,noreferrer")}><MessageCircle /> فتح واتساب</Button></div><p className="mt-2 text-xs text-muted-foreground">اختر ولي الأمر الصحيح قبل الإرسال؛ لا تُرسل المنصة الرسائل تلقائيًا.</p></div>
+      <div className="mt-6 border-t border-border pt-4"><h3 className="mb-2 font-bold text-primary">رسالة ولي الأمر</h3><textarea aria-label="رسالة ولي الأمر" readOnly rows={5} className="w-full rounded-md border border-input bg-background p-3 text-sm" value={messageText} /><div className="mt-2 flex flex-wrap gap-2"><Button variant="outline" disabled={!approved} onClick={async () => { try { await navigator.clipboard.writeText(messageText); toast.success("نُسخت الرسالة"); } catch { toast.error("تعذّر النسخ؛ يمكنك تحديد النص ونسخه."); } }}><Copy /> نسخ الرسالة</Button><Button disabled={!approved} onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(messageText)}`, "_blank", "noopener,noreferrer")}><MessageCircle /> فتح واتساب</Button></div><p className="mt-2 text-xs text-muted-foreground">اختر ولي الأمر الصحيح قبل الإرسال؛ لا تُرسل المنصة الرسائل تلقائيًا.</p></div>
       </>}
     </div>
   </div>;

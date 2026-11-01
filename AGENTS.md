@@ -10,16 +10,16 @@
 <!-- LOVABLE:END -->
 
 - Use Cloud email auth and an admin-protected dashboard; separate profiles and roles for security.
-- Use the shared CDN Sultan logo in login/dashboard for branding.
-- Print only dedicated wrappers: schedules A4 landscape; reports/letters A4 portrait, excluding app chrome.
+- Use the shared CDN Sultan logo in login/dashboard.
+- Print dedicated wrappers only: schedules A4 landscape; reports/letters portrait, no app chrome.
 - Admin staff lateness/assembly live in `staff_lateness`/`staff_assembly` (column `teacher_id` = staff id) — teacher tables FK to teachers, so separate tables avoid breaking schema changes.
-- Store each job description's organizational link, objective, qualifications, tasks, and assigned names together so editing and printing always use one saved source.
+- Job descriptions keep org link, objective, qualifications, tasks and assignees together for one saved edit/print source.
 - Store permission requests in one record with a JSON list of secured periods; this keeps approval, review, and printing consistent.
 - Store classroom visit plans by academic year and semester, with child entry rows; this keeps each semester independently editable and printable.
 - Recognition indicators live in one registry (src/lib/recognition.ts INDICATORS); add new platform indicators there only so scoring, settings and alerts pick them up automatically.
 - Continuing PD programs are stored one row per program with a stored calendar year (from start date or chosen manually), so annual totals never mix years.
-- Project portfolios from CV/templates/evidence. Reports use owner writes, admin reads, stable IDs/private files, reviewed all-page OCR and shared A4 captures for preview/print/PDF to prevent drift.
-- Keep portfolio cover choices as a single typed registry with optional CDN backgrounds, so saved selections and previews stay synchronized.
+- Portfolios use CV/templates/evidence, owner writes/admin reads, private files, stable IDs, reviewed OCR and shared A4 captures to prevent drift.
+- Portfolio covers use one typed registry with optional CDN backgrounds to synchronize selections/previews.
 - Store the performance-only display name inside the CV data and keep it independent from directory identity, so manual choices never alter names elsewhere.
 - Render portfolio evidence immediately after the index, grouped by item into four equal tiles per A4 page, so each bold item heading stays with its evidence.
 - Print portfolio experience on one adaptive full-width A4 page and keep courses on one adaptive page, so content stays readable without clipping.
@@ -49,3 +49,4 @@
 - Execution reports live in execution_reports (owner/admin RLS) with shared custom types in execution_report_types and files in the school-reports bucket under {uid}/exec, independent of school_reports.
 - Curriculum weekly entry groups by teacher+subject+grade; one execution row per class lesson with edit_mode, so group edits can skip individual ones.
 - PDF previews draw embedded glyph outlines (`disableFontFace: true`, `useSystemFonts: false`) to avoid Arabic font corruption.
+- Family cards stay in plan JSON; single-student sharing requires a server-verified teacher signature bound to a snapshot in parent_card_approvals.
