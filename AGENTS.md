@@ -9,9 +9,9 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 
-- Use Cloud email auth and an admin-protected dashboard; separate profiles and roles for security.
-- Use the shared CDN Sultan logo in login/dashboard.
-- Print dedicated wrappers only: schedules A4 landscape; reports/letters portrait, no app chrome.
+- Use Cloud email auth and admin dashboard; separate profiles and roles for security.
+- Use CDN Sultan logo in login/dashboard.
+- Print dedicated wrappers: schedules landscape; reports portrait, no app chrome.
 - Admin staff lateness/assembly live in `staff_lateness`/`staff_assembly` (column `teacher_id` = staff id) — teacher tables FK to teachers, so separate tables avoid breaking schema changes.
 - Job descriptions keep org link, objective, qualifications, tasks and assignees together for one saved edit/print source.
 - Store permission requests in one record with a JSON list of secured periods; this keeps approval, review, and printing consistent.
@@ -49,4 +49,4 @@
 - Execution reports live in execution_reports (owner/admin RLS) with shared custom types in execution_report_types and files in the school-reports bucket under {uid}/exec, independent of school_reports.
 - Curriculum weekly entry groups by teacher+subject+grade; one execution row per class lesson with edit_mode, so group edits can skip individual ones.
 - PDF previews draw embedded glyph outlines (`disableFontFace: true`, `useSystemFonts: false`) to avoid Arabic font corruption.
-- Family cards stay in plan JSON; remedial sharing requires teacher-signed snapshots in parent_card_approvals; excellence cards bypass approval.
+- Family cards use plan JSON and signed snapshots; excellence bypasses approval. Remedial official steps use teacher-verified atomic RPC approval; triggers invalidate changed plan snapshots.

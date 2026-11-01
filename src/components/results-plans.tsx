@@ -4,6 +4,9 @@ import { Pencil, Plus, Printer, RotateCcw, Trash2, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ParentCards } from "@/components/parent-card";
 import type { ParentCardDraft } from "@/lib/parent-cards";
+import type { RemedialOfficial } from "@/lib/remedial-official";
+import { RemedialOfficialEditor, PlanApprovalLabel } from "@/components/remedial-official-editor";
+import { RemedialOfficialDoc } from "@/components/remedial-official-doc";
 
 /* بنك الاستراتيجيات وأدوات التقويم */
 export const BANK = {
@@ -36,6 +39,7 @@ export type Plan = {
   weeks: number; sessionsPlanned: number; start: string; end: string; status: "active" | "done"; notes: string;
   sessions: Session[]; post: Record<string, number | null>;
   parentCards?: Record<string, ParentCardDraft>;
+  official?: RemedialOfficial;
 };
 export type PStudent = { n: string; c: string; score: number | null };
 
@@ -63,6 +67,7 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
   info?: { grade: string; school: string; teacher: string }; onSaveCards: (plans: Plan[]) => Promise<boolean>;
 }) {
   const [edit, setEdit] = useState<Plan | null>(null);
+  const [officialPlan, setOfficialPlan] = useState<Plan | null>(null);
   const [parentId, setParentId] = useState<string | null>(null);
   const parentPlan = plans.find((p) => p.id === parentId);
   const [follow, setFollow] = useState<string | null>(null);
@@ -117,6 +122,7 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
                 <span className="rounded-full bg-muted px-2 py-0.5">{p.students.length === 1 ? "فردية" : "جماعية"}</span>
               </div>
               <h3 className="mt-2 font-extrabold text-primary">{p.title}</h3>
+              {p.type === 'rem' && <PlanApprovalLabel analysisId={analysisId} plan={p} />}
               <p className="text-xs text-muted-foreground">📅 {p.start} ← {p.end} · {p.weeks} أسابيع · 🧠 {p.strategy}</p>
               <p className="mt-1 text-xs">👥 {p.students.length} طالب: {p.students.slice(0, 4).join("، ")}{p.students.length > 4 ? " ..." : ""}</p>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${pr}%` }} /></div>
@@ -127,6 +133,11 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
                 <button onClick={() => setEdit({ ...p })} className={`${btn} border border-border`} aria-label="تعديل"><Pencil className="h-3.5 w-3.5" /></button>
                 <button onClick={() => onPrint(p)} className={`${btn} border border-border`} aria-label="طباعة"><Printer className="h-3.5 w-3.5" /></button>
                 {p.type === "rem" && <Button size="sm" variant="outline" onClick={() => setParentId(p.id)}>بطاقات ولي الأمر</Button>}
+                {p.type === "rem" && <Button size="sm" variant="outline" onClick={async () => {
+                  if (!analysisId) { toast.error('احفظ التحليل والخطة أولًا'); return; }
+                  if (!await onSaveCards(plans)) return;
+                  setOfficialPlan(p);
+                }}>خطوات الخطة واعتمادها</Button>}
                 <button onClick={() => upd(p.id, { status: p.status === "done" ? "active" : "done" })} className={`${btn} border border-border`}>{p.status === "done" ? "إعادة فتح" : "✔ إغلاق"}</button>
                 <button onClick={() => { if (confirm("حذف هذه الخطة؟")) onChange(plans.filter((x) => x.id !== p.id)); }} className={`${btn} text-destructive`} aria-label="حذف"><Trash2 className="h-3.5 w-3.5" /></button>
               </div>
@@ -169,6 +180,7 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
         if (!await onSaveCards(next)) throw new Error("save failed");
         onChange(next); toast.success("حُفظت البطاقة والخطة");
       }} />}
+      {officialPlan && <RemedialOfficialEditor analysisId={analysisId} plan={officialPlan} onClose={() => setOfficialPlan(null)} onSaved={p => onChange(plans.map(x => x.id === p.id ? p : x))} />}
       {edit && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-3" onClick={() => setEdit(null)}>
           <div className="max-h-[92vh] w-full max-w-2xl space-y-3 overflow-auto rounded-2xl bg-card p-4" onClick={(e) => e.stopPropagation()}>
@@ -212,15 +224,16 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
 }
 
 /** نموذج طباعة خطة واحدة A4 */
-export function PlanDoc({ p, students, max, info }: { p: Plan; students: PStudent[]; max: number; info: { teacher: string; principal: string; subject: string; grade: string } }) {
+export function PlanDoc({ p, students, max, info, analysisId }: { p: Plan; students: PStudent[]; max: number; info: { teacher: string; principal: string; subject: string; grade: string }; analysisId?: string | undefined }) {
   const sc = (n: string) => students.find((s) => s.n === n);
   const tbl = "w-full border-collapse text-[11px] [&_td]:border [&_td]:border-border [&_td]:p-1.5 [&_th]:border [&_th]:border-border [&_th]:bg-primary [&_th]:p-1.5 [&_th]:text-primary-foreground";
   const g = planGain(p, (n) => sc(n)?.score ?? null, max);
+  if (p.type === 'rem') return <RemedialOfficialDoc p={p} students={students} max={max} info={info} analysisId={analysisId} />;
   return (
     <div className="space-y-3">
       <table className={tbl}><tbody>
         <tr><td className="bg-muted font-bold">عنوان الخطة</td><td colSpan={3}>{p.title}</td></tr>
-        <tr><td className="bg-muted font-bold">نوع الخطة</td><td>{p.type === "rem" ? "علاجية" : "إثرائية"} — {p.students.length === 1 ? "فردية" : "جماعية"}</td><td className="bg-muted font-bold">المادة / الصف</td><td>{[info.subject, info.grade].filter(Boolean).join(" — ")}</td></tr>
+        <tr><td className="bg-muted font-bold">نوع الخطة</td><td>{"إثرائية"} — {p.students.length === 1 ? "فردية" : "جماعية"}</td><td className="bg-muted font-bold">المادة / الصف</td><td>{[info.subject, info.grade].filter(Boolean).join(" — ")}</td></tr>
         <tr><td className="bg-muted font-bold">المهارات المستهدفة</td><td colSpan={3}>{p.skills}</td></tr>
         <tr><td className="bg-muted font-bold">الاستراتيجية</td><td>{p.strategy}</td><td className="bg-muted font-bold">أداة التقويم</td><td>{p.tool}</td></tr>
         <tr><td className="bg-muted font-bold">المدة</td><td>{p.weeks} أسابيع ({p.start} — {p.end})</td><td className="bg-muted font-bold">الجلسات</td><td>المنفذة {p.sessions.length} من {p.sessionsPlanned}</td></tr>

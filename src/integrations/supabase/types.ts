@@ -3000,6 +3000,41 @@ export type Database = {
         }
         Relationships: []
       }
+      remedial_plan_approvals: {
+        Row: {
+          analysis_id: string
+          approved_at: string
+          plan_id: string
+          snapshot: Json
+          teacher_name: string
+          teacher_user_id: string
+        }
+        Insert: {
+          analysis_id: string
+          approved_at?: string
+          plan_id: string
+          snapshot: Json
+          teacher_name: string
+          teacher_user_id: string
+        }
+        Update: {
+          analysis_id?: string
+          approved_at?: string
+          plan_id?: string
+          snapshot?: Json
+          teacher_name?: string
+          teacher_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "remedial_plan_approvals_analysis_id_fkey"
+            columns: ["analysis_id"]
+            isOneToOne: false
+            referencedRelation: "result_analyses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       remedial_plans: {
         Row: {
           created_at: string
@@ -4054,6 +4089,16 @@ export type Database = {
           rec_date: string
           teacher_name: string
         }[]
+      }
+      remedial_plan_snapshot: { Args: { p: Json }; Returns: Json }
+      save_remedial_steps: {
+        Args: {
+          _analysis_id: string
+          _approve?: boolean
+          _official: Json
+          _plan_id: string
+        }
+        Returns: Json
       }
       staff_school_schedule: {
         Args: { _date: string; _day: number }

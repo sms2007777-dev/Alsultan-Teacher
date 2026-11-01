@@ -1,5 +1,7 @@
 import type { WState } from "@/components/results-wizard";
-import { baseGrade } from "@/lib/grade-order";
+import { baseGrade, gradeRank } from "@/lib/grade-order";
+export function successGrade(g: string) { const rank=gradeRank(g); const stage=/متوسط/.test(g)?'المتوسط':/ثانوي/.test(g)?'الثانوي':'الابتدائي'; const words=['الأول','الثاني','الثالث','الرابع','الخامس','السادس']; return rank<=6 ? `${words[rank-1]} ${stage}` : baseGrade(g); }
+export function successSection(s: string) { const parts=s.split('/').map(v=>v.trim()); const last=parts.at(-1) ?? ''; return !last || last==='الفصل' ? 'الكل' : last; }
 export type SuccessAnalysis = { id?: string; title?: string; subject: string; grade: string; section: string; max_score: number; exam_type: string; exam_date?: string | null; created_at?: string; students: { name: string; score: number | null; unclear?: boolean }[]; wizard?: WState };
 export type SuccessPoint = { aid: string; label: string; date: string; dated: boolean; score: number; max: number; pct: number; slot: string };
 export type SuccessTrack = { key: string; name: string; subject: string; grade: string; section: string; year: string; term: string; points: SuccessPoint[]; ambiguous: boolean };
@@ -32,4 +34,15 @@ export function excellenceRows(tracks: SuccessTrack[], analysisIds: string[], de
     return missing <= deficit ? [{ ...t, score, max, missing, pct: score / max * 100 }] : [];
   }).sort((a, b) => a.missing - b.missing || b.pct - a.pct || a.name.localeCompare(b.name, "ar"));
   return typeof count === "number" ? rows.slice(0, Math.max(0, Math.floor(count))) : rows;
+}
+export function quickExcellenceRows(tracks: SuccessTrack[], mode: 'latest' | 'period' | 'total', period: string, deficit = 5, count?: number) {
+  const rows = tracks.flatMap(t => {
+    const available = mode === 'period' ? t.points.filter(p => p.label === period) : t.points;
+    const points = mode === 'total' ? available : available.slice(-1);
+    if (t.ambiguous || !points.length) return [];
+    const score = points.reduce((n,p) => n+p.score,0), max = points.reduce((n,p) => n+p.max,0);
+    const missing = Math.round((max-score)*1000)/1000;
+    return missing <= deficit ? [{ ...t, points, score, max, missing, pct: score/max*100 }] : [];
+  }).sort((a,b) => a.missing-b.missing || b.pct-a.pct || a.name.localeCompare(b.name,'ar'));
+  return count === undefined ? rows : rows.slice(0,Math.max(0,Math.floor(count)));
 }
