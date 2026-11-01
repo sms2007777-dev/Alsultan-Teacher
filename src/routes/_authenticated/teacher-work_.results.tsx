@@ -407,7 +407,7 @@ function PlansHub({ groups, onBack, onPrint, onOpen, onParent, onSteps, q, setQ 
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {g.plans.map((p) => (
-                  <div key={p.id} className="flex flex-col justify-between rounded-xl border border-border bg-muted/30 p-3">
+                  <div key={p.id} data-plan-id={p.id} data-analysis-id={g.a.id} className="flex flex-col justify-between rounded-xl border border-border bg-muted/30 p-3">
                     <div>
                       <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${p.type === "rem" ? "bg-destructive/10 text-destructive" : "bg-emerald-500/10 text-emerald-700"}`}>{p.type === "rem" ? "علاجية / دعم" : "إثرائية"}{p.students.length === 1 ? " — فردية" : " — جماعية"}</span>
                       <b className="mt-2 block text-sm">{p.title}</b>
