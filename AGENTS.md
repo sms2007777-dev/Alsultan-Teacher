@@ -10,8 +10,8 @@
 <!-- LOVABLE:END -->
 
 - Use Cloud email auth and an admin-protected dashboard; separate profiles and roles for security.
-- Use the official shared CDN Sultan logo in login and dashboard for consistent branding.
-- Keep printable documents scoped to dedicated print wrappers: schedules use A4 landscape, while reports and official letters use A4 portrait, preventing app chrome and wide layouts from leaking into print.
+- Use the shared CDN Sultan logo in login/dashboard for branding.
+- Print only dedicated wrappers: schedules A4 landscape; reports/letters A4 portrait, excluding app chrome.
 - Admin staff lateness/assembly live in `staff_lateness`/`staff_assembly` (column `teacher_id` = staff id) — teacher tables FK to teachers, so separate tables avoid breaking schema changes.
 - Store each job description's organizational link, objective, qualifications, tasks, and assigned names together so editing and printing always use one saved source.
 - Store permission requests in one record with a JSON list of secured periods; this keeps approval, review, and printing consistent.
@@ -48,3 +48,4 @@
 - School reports center (school_reports) stores report config, galleries and an approval snapshot only; statistics are computed live from existing module tables via src/lib/school-reports-data.ts, so no source data is duplicated.
 - Execution reports live in execution_reports (owner/admin RLS) with shared custom types in execution_report_types and files in the school-reports bucket under {uid}/exec, independent of school_reports.
 - Curriculum weekly entry groups by teacher+subject+grade; one execution row per class lesson with edit_mode, so group edits can skip individual ones.
+- PDF previews draw embedded glyph outlines (`disableFontFace: true`, `useSystemFonts: false`) to avoid Arabic font corruption.
