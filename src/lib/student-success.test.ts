@@ -1,8 +1,22 @@
 import { describe, it, expect } from "vitest";
-import { successTracks, excellenceRows, type SuccessAnalysis } from "./student-success";
+import { successTracks, excellenceRows, quickExcellenceRows, type SuccessAnalysis } from "./student-success";
 import { blankWizard } from "@/components/results-wizard";
 const a = (id: string, score: number | null, section = "1", max = 100): SuccessAnalysis => ({ id, subject: "رياضيات", grade: "الخامس", section, max_score: max, exam_type: "اختبار", created_at: id === "a" ? "2026-10-01" : "2026-11-01", students: [{ name: "أحمد", score }] });
 describe("student excellence and follow-up", () => {
+  it('latest results include eligible students from independent class analyses', () => {
+    const rows = quickExcellenceRows(successTracks([a('a',100,'1'),a('b',95,'2')]),'latest','');
+    expect(rows.map(r=>r.section).sort()).toEqual(['1','2']);
+  });
+  it('latest mode uses newest score while total keeps aggregate five-point rule', () => {
+    const tracks=successTracks([a('a',97),a('b',97)]);
+    expect(quickExcellenceRows(tracks,'latest','')[0]?.missing).toBe(3);
+    expect(quickExcellenceRows(tracks,'total','')).toHaveLength(0);
+  });
+  it('period chooses actual matching period', () => {
+    const tracks=successTracks([{...a('a',100),exam_type:'الفترة الأولى'},{...a('b',94),exam_type:'النهائي'}]);
+    expect(quickExcellenceRows(tracks,'period','الفترة الأولى')[0]?.score).toBe(100);
+    expect(quickExcellenceRows(tracks,'period','النهائي')).toHaveLength(0);
+  });
   it("includes full marks and exactly five missing points but excludes six", () => {
     expect(excellenceRows(successTracks([a("a", 100)]), ["a"])).toHaveLength(1);
     expect(excellenceRows(successTracks([a("a", 95)]), ["a"])).toHaveLength(1);

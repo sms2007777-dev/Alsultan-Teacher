@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { parentMessage, proposedCard, studentMeasurement, cardSnapshot, canShareCard, mayShareParentCard } from "./parent-cards";
+import { parentMessage, proposedCard, studentMeasurement, cardSnapshot, canShareCard, mayShareParentCard, singleCardTeacher } from "./parent-cards";
 describe("individual family cards", () => {
+  it('card teacher is exactly one name',()=>{
+    expect(singleCardTeacher('أحمد، خالد')).toBe('أحمد');
+    expect(singleCardTeacher('خالد')).toBe('خالد');
+    expect(singleCardTeacher('')).toBe('');
+  });
   it("allows excellence cards without approval while remedial cards remain gated", () => {
     expect(mayShareParentCard("excellence", null, "card")).toBe(true);
     expect(mayShareParentCard(undefined, null, "card")).toBe(false);
