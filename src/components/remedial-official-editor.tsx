@@ -44,6 +44,7 @@ export function RemedialOfficialEditor({ analysisId, plan, onClose, onSaved }: {
   const save = async (approve: boolean) => {
     if (!analysisId) { toast.error('احفظ التحليل والخطة أولًا'); return; }
     if (approve && !canApproveSteps(o)) { toast.error('أضف خطوة علاجية واحدة على الأقل'); return; }
+    if (approve && (!review.reviewed || !review.goals || review.incomplete)) { toast.error('أكمل المهارات ومستوياتها الحالية والمستهدفة، وراجع ارتباطها بالمادة قبل الاعتماد'); return; }
     setBusy(true);
     const { data, error } = await supabase.rpc('save_remedial_steps', { _analysis_id: analysisId, _plan_id: plan.id, _official: JSON.parse(JSON.stringify(o)), _approve: approve });
     setBusy(false);
