@@ -6,12 +6,21 @@ export function PdfPages({ url, title }: { url: string; title: string }) {
   const [state, setState] = useState<"loading" | "ok" | "error">("loading");
   useEffect(() => {
     let cancelled = false;
+    let loadingTask: import("pdfjs-dist/legacy/build/pdf.mjs").PDFDocumentLoadingTask | undefined;
+    const abort = new AbortController();
+    setState("loading");
     (async () => {
       try {
         const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
         pdfjs.GlobalWorkerOptions.workerSrc = (await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url")).default;
-        const data = await (await fetch(url)).arrayBuffer();
-        const doc = await pdfjs.getDocument({ data }).promise;
+        const response = await fetch(url, { signal: abort.signal });
+        if (!response.ok) throw new Error("تعذر تحميل الملف");
+        const data = await response.arrayBuffer();
+        if (cancelled) return;
+        // Draw embedded glyph outlines directly: browser font conversion can
+        // corrupt Arabic glyphs in official PDFs even when native viewers work.
+        loadingTask = pdfjs.getDocument({ data, disableFontFace: true, useSystemFonts: false });
+        const doc = await loadingTask.promise;
         const el = box.current;
         if (!el || cancelled) return;
         el.innerHTML = "";
@@ -26,12 +35,14 @@ export function PdfPages({ url, title }: { url: string; title: string }) {
           c.width = vp.width; c.height = vp.height;
           c.style.width = "100%"; c.className = "mb-3 rounded-lg border border-border bg-card";
           el.appendChild(c);
-          await page.render({ canvasContext: c.getContext("2d")!, viewport: vp, canvas: c } as never).promise;
+          const context = c.getContext("2d");
+          if (!context) throw new Error("تعذر عرض الصفحة");
+          await page.render({ canvasContext: context, viewport: vp, canvas: c }).promise;
         }
         if (!cancelled) setState("ok");
       } catch { if (!cancelled) setState("error"); }
     })();
-    return () => { cancelled = true; };
+    return () => { cancelled = true; abort.abort(); void loadingTask?.destroy(); };
   }, [url]);
   return (
     <div className="mt-4">
