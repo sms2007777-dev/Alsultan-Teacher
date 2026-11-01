@@ -10,6 +10,7 @@ import { printPage } from "@/lib/print";
 import { byGrade, gradeDisplay, gradeSectionLabel, cleanSections } from "@/lib/grade-order";
 import { ar, normName, pdfToImages } from "@/lib/schedule-utils";
 import { PlanDoc, type Plan } from "@/components/results-plans";
+import { RemedialOfficialEditor, PlanApprovalLabel } from "@/components/remedial-official-editor";
 import { ParentCards } from "@/components/parent-card";
 import { Button } from "@/components/ui/button";
 import { ResultsInsights } from "@/components/results-insights";
@@ -144,6 +145,7 @@ function ResultsPage() {
   const [strug, setStrug] = useState(false);
   const [showPlans, setShowPlans] = useState(false);
   const [parent, setParent] = useState<{ a: Analysis; p: Plan } | null>(null);
+  const [steps, setSteps] = useState<{ a: Analysis; p: Plan } | null>(null);
   const [prog, setProg] = useState(false);
   const [success, setSuccess] = useState(false);
   const [pp, setPp] = useState<{ kind: "analysis"; a: Analysis } | { kind: "plan"; a: Analysis; p: Plan } | null>(null);
@@ -271,7 +273,7 @@ function ResultsPage() {
         ) : strug ? (
           <StrugglersReport list={list as any} onBack={() => setStrug(false)} />
         ) : showPlans ? (
-          <div className="ra-screen"><PlansHub groups={planGroups.filter((g) => match(g.a, pq) || g.plans.some((p: any) => JSON.stringify(p).includes(pq.trim())))} q={pq} setQ={setPq} onBack={() => setShowPlans(false)} onPrint={(a, p) => doPrint({ kind: "plan", a, p })} onParent={(a, p) => setParent({ a, p })} onOpen={(a) => { setShowPlans(false); setCur(a); }} /></div>
+          <div className="ra-screen"><PlansHub groups={planGroups.filter((g) => match(g.a, pq) || g.plans.some((p: any) => JSON.stringify(p).includes(pq.trim())))} q={pq} setQ={setPq} onBack={() => setShowPlans(false)} onPrint={(a, p) => doPrint({ kind: "plan", a, p })} onParent={(a, p) => setParent({ a, p })} onSteps={(a,p) => setSteps({a,p})} onOpen={(a) => { setShowPlans(false); setCur(a); }} /></div>
         ) : (
           <div className="ra-screen">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -302,6 +304,7 @@ function ResultsPage() {
         )}
       </main>
       <div className="ra-quick">{pp?.kind === "analysis" ? <AnalysisPrintDoc a={pp.a} /> : pp?.kind === "plan" ? <PlanQuickPrint a={pp.a} p={pp.p} /> : null}</div>
+      {steps && <RemedialOfficialEditor analysisId={steps.a.id} plan={steps.p} onClose={() => setSteps(null)} onSaved={() => { void load(); }} />}
       {parent && <ParentCards analysisId={parent.a.id} key={`${parent.a.id}-${parent.p.id}`} plan={parent.p} students={studentsOf(parent.a)} max={Number(wizOf(parent.a).set?.max) || parent.a.max_score} info={{ subject: parent.a.subject, grade: gradeDisplay(parent.a.grade), school: wizInfo(parent.a).school, teacher: wizInfo(parent.a).teacher }} onClose={() => setParent(null)} onSave={async (name, draft) => {
         if (!parent.a.id) throw new Error("missing analysis");
         const wizard = wizOf(parent.a);
@@ -380,13 +383,13 @@ function PlanQuickPrint({ a, p }: { a: Analysis; p: Plan }) {
   return (
     <div className="text-[12px]">
       <PrintHeader title={p.type === "rem" ? "خطة علاجية" : "خطة إثرائية"} sub={[I.subject || a.subject, gradeDisplay(I.grade || a.grade)].filter(Boolean).join(" — ")} />
-      <PlanDoc p={p} max={mx} info={{ teacher: I.teacher, principal: I.principal, subject: I.subject || a.subject, grade: gradeDisplay(I.grade || a.grade) }} students={studentsOf(a)} />
+      <PlanDoc analysisId={a.id} p={p} max={mx} info={{ teacher: I.teacher, principal: I.principal, subject: I.subject || a.subject, grade: gradeDisplay(I.grade || a.grade) }} students={studentsOf(a)} />
     </div>
   );
 }
 
 /** شاشة الخطط العلاجية والإثرائية والدعم المولدة من كل التحليلات المحفوظة */
-function PlansHub({ groups, onBack, onPrint, onOpen, onParent, q, setQ }: { q: string; setQ: (v: string) => void; groups: { a: Analysis; plans: Plan[] }[]; onBack: () => void; onPrint: (a: Analysis, p: Plan) => void; onOpen: (a: Analysis) => void; onParent: (a: Analysis, p: Plan) => void }) {
+function PlansHub({ groups, onBack, onPrint, onOpen, onParent, onSteps, q, setQ }: { q: string; setQ: (v: string) => void; groups: { a: Analysis; plans: Plan[] }[]; onBack: () => void; onPrint: (a: Analysis, p: Plan) => void; onOpen: (a: Analysis) => void; onParent: (a: Analysis, p: Plan) => void; onSteps: (a: Analysis, p: Plan) => void }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -408,10 +411,12 @@ function PlansHub({ groups, onBack, onPrint, onOpen, onParent, q, setQ }: { q: s
                     <div>
                       <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${p.type === "rem" ? "bg-destructive/10 text-destructive" : "bg-emerald-500/10 text-emerald-700"}`}>{p.type === "rem" ? "علاجية / دعم" : "إثرائية"}{p.students.length === 1 ? " — فردية" : " — جماعية"}</span>
                       <b className="mt-2 block text-sm">{p.title}</b>
+                      {p.type === 'rem' && <PlanApprovalLabel analysisId={g.a.id} plan={p} />}
                       <p className="mt-1 text-xs text-muted-foreground">الطلاب {ar(p.students.length)} · الجلسات {ar(p.sessions?.length ?? 0)}/{ar(p.sessionsPlanned)} · {p.start} — {p.end}</p>
                     </div>
                     <button onClick={() => onPrint(g.a, p)} className="mt-3 inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground"><Printer className="h-4 w-4" /> طباعة سريعة</button>
                     {p.type === "rem" && <Button variant="outline" size="sm" className="mt-2" onClick={() => onParent(g.a, p)}>بطاقات ولي الأمر</Button>}
+                    {p.type === "rem" && <Button variant="outline" size="sm" className="mt-2" onClick={() => onSteps(g.a,p)}>خطوات الخطة واعتمادها</Button>}
                   </div>
                 ))}
               </div>

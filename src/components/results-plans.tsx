@@ -180,6 +180,7 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
         if (!await onSaveCards(next)) throw new Error("save failed");
         onChange(next); toast.success("حُفظت البطاقة والخطة");
       }} />}
+      {officialPlan && <RemedialOfficialEditor analysisId={analysisId} plan={officialPlan} onClose={() => setOfficialPlan(null)} onSaved={p => onChange(plans.map(x => x.id === p.id ? p : x))} />}
       {edit && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-3" onClick={() => setEdit(null)}>
           <div className="max-h-[92vh] w-full max-w-2xl space-y-3 overflow-auto rounded-2xl bg-card p-4" onClick={(e) => e.stopPropagation()}>
@@ -223,10 +224,11 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
 }
 
 /** نموذج طباعة خطة واحدة A4 */
-export function PlanDoc({ p, students, max, info }: { p: Plan; students: PStudent[]; max: number; info: { teacher: string; principal: string; subject: string; grade: string } }) {
+export function PlanDoc({ p, students, max, info, analysisId }: { p: Plan; students: PStudent[]; max: number; info: { teacher: string; principal: string; subject: string; grade: string }; analysisId?: string }) {
   const sc = (n: string) => students.find((s) => s.n === n);
   const tbl = "w-full border-collapse text-[11px] [&_td]:border [&_td]:border-border [&_td]:p-1.5 [&_th]:border [&_th]:border-border [&_th]:bg-primary [&_th]:p-1.5 [&_th]:text-primary-foreground";
   const g = planGain(p, (n) => sc(n)?.score ?? null, max);
+  if (p.type === 'rem') return <RemedialOfficialDoc p={p} students={students} max={max} info={info} analysisId={analysisId} />;
   return (
     <div className="space-y-3">
       <table className={tbl}><tbody>
