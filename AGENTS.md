@@ -9,7 +9,7 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 
-- Use Cloud email auth and an admin-protected dashboard; separate profiles and roles for security.
+- Use Cloud email auth and admin dashboard; separate profiles and roles for security.
 - Use CDN Sultan logo in login/dashboard.
 - Print dedicated wrappers: schedules landscape; reports portrait, no app chrome.
 - Admin staff lateness/assembly live in `staff_lateness`/`staff_assembly` (column `teacher_id` = staff id) — teacher tables FK to teachers, so separate tables avoid breaking schema changes.
