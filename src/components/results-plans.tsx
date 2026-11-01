@@ -4,6 +4,9 @@ import { Pencil, Plus, Printer, RotateCcw, Trash2, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ParentCards } from "@/components/parent-card";
 import type { ParentCardDraft } from "@/lib/parent-cards";
+import type { RemedialOfficial } from "@/lib/remedial-official";
+import { RemedialOfficialEditor, PlanApprovalLabel } from "@/components/remedial-official-editor";
+import { RemedialOfficialDoc } from "@/components/remedial-official-doc";
 
 /* بنك الاستراتيجيات وأدوات التقويم */
 export const BANK = {
@@ -36,6 +39,7 @@ export type Plan = {
   weeks: number; sessionsPlanned: number; start: string; end: string; status: "active" | "done"; notes: string;
   sessions: Session[]; post: Record<string, number | null>;
   parentCards?: Record<string, ParentCardDraft>;
+  official?: RemedialOfficial;
 };
 export type PStudent = { n: string; c: string; score: number | null };
 
@@ -63,6 +67,7 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
   info?: { grade: string; school: string; teacher: string }; onSaveCards: (plans: Plan[]) => Promise<boolean>;
 }) {
   const [edit, setEdit] = useState<Plan | null>(null);
+  const [officialPlan, setOfficialPlan] = useState<Plan | null>(null);
   const [parentId, setParentId] = useState<string | null>(null);
   const parentPlan = plans.find((p) => p.id === parentId);
   const [follow, setFollow] = useState<string | null>(null);
@@ -117,6 +122,7 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
                 <span className="rounded-full bg-muted px-2 py-0.5">{p.students.length === 1 ? "فردية" : "جماعية"}</span>
               </div>
               <h3 className="mt-2 font-extrabold text-primary">{p.title}</h3>
+              {p.type === 'rem' && <PlanApprovalLabel analysisId={analysisId} plan={p} />}
               <p className="text-xs text-muted-foreground">📅 {p.start} ← {p.end} · {p.weeks} أسابيع · 🧠 {p.strategy}</p>
               <p className="mt-1 text-xs">👥 {p.students.length} طالب: {p.students.slice(0, 4).join("، ")}{p.students.length > 4 ? " ..." : ""}</p>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${pr}%` }} /></div>
@@ -127,6 +133,11 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
                 <button onClick={() => setEdit({ ...p })} className={`${btn} border border-border`} aria-label="تعديل"><Pencil className="h-3.5 w-3.5" /></button>
                 <button onClick={() => onPrint(p)} className={`${btn} border border-border`} aria-label="طباعة"><Printer className="h-3.5 w-3.5" /></button>
                 {p.type === "rem" && <Button size="sm" variant="outline" onClick={() => setParentId(p.id)}>بطاقات ولي الأمر</Button>}
+                {p.type === "rem" && <Button size="sm" variant="outline" onClick={async () => {
+                  if (!analysisId) { toast.error('احفظ التحليل والخطة أولًا'); return; }
+                  if (!await onSaveCards(plans)) return;
+                  setOfficialPlan(p);
+                }}>خطوات الخطة واعتمادها</Button>}
                 <button onClick={() => upd(p.id, { status: p.status === "done" ? "active" : "done" })} className={`${btn} border border-border`}>{p.status === "done" ? "إعادة فتح" : "✔ إغلاق"}</button>
                 <button onClick={() => { if (confirm("حذف هذه الخطة؟")) onChange(plans.filter((x) => x.id !== p.id)); }} className={`${btn} text-destructive`} aria-label="حذف"><Trash2 className="h-3.5 w-3.5" /></button>
               </div>
