@@ -2,6 +2,7 @@ import type { Plan, PStudent } from '@/components/results-plans';
 import { officialOf } from '@/lib/remedial-official';
 import { usePlanApproval } from '@/components/remedial-official-editor';
 import { gradeSectionLabel } from '@/lib/grade-order';
+import { successGrade, successSection } from '@/lib/student-success';
 
 export function RemedialOfficialDoc({ p, students, max, info, analysisId }: { p: Plan; students: PStudent[]; max: number; info: { teacher: string; principal: string; subject: string; grade: string }; analysisId?: string | undefined }) {
   const o = officialOf(p);
@@ -10,13 +11,13 @@ export function RemedialOfficialDoc({ p, students, max, info, analysisId }: { p:
   const heading = (n: string, t: string) => <h3 className="mb-2 mt-4 flex break-after-avoid items-center gap-2 border-b border-gold pb-1 font-extrabold text-primary"><span className="rounded bg-primary px-2 py-1 text-xs text-primary-foreground">{n}</span>{t}</h3>;
   const table = (headers: string[], rows: string[][]) => <table className={tbl}><thead><tr>{headers.map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{(rows.length ? rows : [headers.map(() => '—')]).map((r,i) => <tr key={i} className="even:bg-muted/40">{r.map((c,j) => <td key={j}>{c || '—'}</td>)}</tr>)}</tbody></table>;
   return <div dir="rtl" className="text-right text-[12px]">
-    {heading('أولًا','البيانات الأولية')}{table(['اسم الطالب','الصف / الفصل','المادة'],p.students.map(n => [n,gradeSectionLabel(info.grade,students.find(s => s.n===n)?.c ?? ''),info.subject]))}
+    {heading('أولًا','البيانات الأولية')}{table(['اسم الطالب','الصف / الفصل','المادة'],p.students.map(n => [n,gradeSectionLabel(successGrade(info.grade),successSection(students.find(s => s.n===n)?.c ?? '')),info.subject]))}
     {heading('ثانيًا','تشخيص مستوى التحصيل وأسباب الضعف')}{table(['مصادر التشخيص','المهارات أو الموضوعات غير المتقنة'],[[o.sources.join('، '),o.diagnosis || p.skills]])}
     <p className="mt-2 rounded border border-border bg-muted/40 p-2"><b>نتيجة التقويم القبلي: </b>{o.baseline || 'لم تُدخل'}<br/><b>الأسباب بعد التحقق: </b>{o.causes || 'لم تُحدد'}</p>
     {heading('ثالثًا','الأهداف العلاجية القابلة للقياس')}{table(['المهارة المستهدفة','المستوى الحالي','المستوى المستهدف'],o.goals.map(g => [g.skill,g.current,g.target]))}
     {heading('رابعًا','الإجراءات العلاجية والمسؤوليات')}{table(['م','الإجراء','المسؤول','المدة'],o.steps.map((s,i) => [String(i+1),s.action,s.owner,s.duration]))}
     {!o.steps.length && <p className="mt-2 whitespace-pre-wrap">{p.activities}</p>}
-    {heading('خامسًا','سجل المتابعة الأسبوعية')}{table(['الأسبوع','ما نُفّذ من إجراءات','مؤشر التقدم / الملاحظات'],o.weekly.map(w => [w.week,w.work,w.notes]))}
+    <div className="break-inside-avoid">{heading('خامسًا','سجل المتابعة الأسبوعية')}{table(['الأسبوع','ما نُفّذ من إجراءات','مؤشر التقدم / الملاحظات'],o.weekly.map(w => [w.week,w.work,w.notes]))}</div>
     {p.sessions.length>0 && table(['التاريخ','الجلسة المنفذة','الحضور'],p.sessions.map(s => [s.date,s.topic,`${p.students.length-s.absent.length} / ${p.students.length}`]))}
     {heading('سادسًا','التقييم البعدي والقرار')}{table(['المؤشر','قبل الخطة','بعد الخطة'],o.evaluations.map(e => [e.indicator,e.before,e.after]))}
     {table(['اسم الطالب',`الدرجة قبل (من ${max})`,'إعادة القياس'],p.students.map(n => [n,String(students.find(s => s.n===n)?.score ?? '—'),String(p.post[n] ?? '—')]))}
