@@ -14,7 +14,7 @@ export function successTracks(list: SuccessAnalysis[]): SuccessTrack[] {
     const seen = new Set<string>();
     for (const row of rows) {
       const name = row.name.trim().replace(/\s+/g, " "); if (!name) continue;
-      const context = { name, subject: a.subject, grade: baseGrade(a.grade), section: row.section.trim(), year: w?.info.year ?? "", term: w?.info.term ?? "" };
+      const context = { name, subject: a.subject, grade: successGrade(a.grade), section: successSection(row.section.trim()), year: w?.info.year ?? "", term: w?.info.term ?? "" };
       const key = JSON.stringify(context); const t = tracks.get(key) ?? { ...context, key, points: [], ambiguous: false };
       if (seen.has(key)) t.ambiguous = true; seen.add(key);
       row.scores.forEach((score, i) => {

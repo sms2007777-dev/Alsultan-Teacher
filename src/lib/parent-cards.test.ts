@@ -1,6 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { parentMessage, proposedCard, studentMeasurement, cardSnapshot, canShareCard, mayShareParentCard, singleCardTeacher } from "./parent-cards";
+import { parentMessage, proposedCard, studentMeasurement, automaticCardMeasurement, cardSnapshot, canShareCard, mayShareParentCard, singleCardTeacher } from "./parent-cards";
+import type { SuccessAnalysis } from "./student-success";
+const testAnalysis = (id: string, score: number | null, max = 20, section = "1"): SuccessAnalysis => ({ id, subject: "رياضيات", grade: "الخامس", section, max_score: max, exam_type: id, created_at: id === "a" ? "2026-10-01" : "2026-11-01", students: [{ name: "أحمد", score }] });
 describe("individual family cards", () => {
+  it("automatically reflects actual test scores and normalizes different maximum marks", () => {
+    const result = automaticCardMeasurement([testAnalysis("a", 8), testAnalysis("b", 70, 100)], "a", "أحمد");
+    expect(result.before).toBe(8); expect(result.after).toBe(70); expect(result.delta).toBe(30);
+    expect(automaticCardMeasurement([testAnalysis("a", 8), testAnalysis("b", 20)], "a", "أحمد").delta).toBe(60);
+  });
+  it("does not invent automatic progress from a single or missing score", () => {
+    const result = automaticCardMeasurement([testAnalysis("a", 8), testAnalysis("b", null)], "a", "أحمد");
+    expect(result.after).toBeNull(); expect(result.delta).toBeNull();
+  });
+  it("keeps automatic progress in the same class and subject", () => {
+    const result = automaticCardMeasurement([testAnalysis("a", 8), testAnalysis("b", 20, 20, "2"), { ...testAnalysis("c", 20), subject: "علوم" }], "a", "أحمد");
+    expect(result.after).toBeNull();
+  });
+  it("shows excellence progress across actual earlier and latest tests", () => {
+    const result = automaticCardMeasurement([testAnalysis("a", 8), testAnalysis("b", 20)], "b", "أحمد", undefined, true);
+    expect(result.before).toBe(8); expect(result.after).toBe(20); expect(result.delta).toBe(60);
+  });
+  it("does not use earlier tests as progress after a remedial anchor", () => {
+    expect(automaticCardMeasurement([testAnalysis("a", 8), testAnalysis("b", 20)], "b", "أحمد").delta).toBeNull();
+  });
   it('card teacher is exactly one name',()=>{
     expect(singleCardTeacher('أحمد، خالد')).toBe('أحمد');
     expect(singleCardTeacher('خالد')).toBe('خالد');

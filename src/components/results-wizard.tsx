@@ -6,6 +6,7 @@ import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { PlanDoc, ResultsPlans, type Plan } from "@/components/results-plans";
 import { gradeDisplay } from "@/lib/grade-order";
+import type { SuccessAnalysis } from "@/lib/student-success";
 
 /* ======== النموذج ======== */
 export type WStudent = { n: string; a: number | null; b: number | null };
@@ -70,8 +71,9 @@ function makeCalc(W: WState) {
 type Opt = { teacher: string; subject: string; grade: string; section: string };
 // Shared classes: several teachers are stored in one info.teacher string separated by "، ".
 const splitT = (s: string) => s.split("،").map((x) => x.trim()).filter(Boolean);
-export function ResultsWizard({ initial, onSave, importFile, analysisId }: {
+export function ResultsWizard({ initial, onSave, importFile, analysisId, analyses }: {
   analysisId?: string | undefined;
+  analyses?: SuccessAnalysis[];
   initial: WState; onSave: (w: WState) => Promise<boolean>;
   importFile: (f: File) => Promise<{ name: string; score: number | null }[]>;
 }) {
@@ -414,7 +416,7 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId }: {
         )}
 
         {step === 6 && (!all.length ? <p className={`${card} text-center text-sm text-muted-foreground`}>أدخل الدرجات أولًا حتى تُبنى الخطط على نتائج التحليل.</p>
-          : <ResultsPlans analysisId={analysisId} plans={W.plans ?? []} onChange={(p) => setW((w) => ({ ...w, plans: p }))} students={all.map((s) => ({ n: s.n, c: s.c, score: isG(s[k]) ? (s[k] as number) : null }))} pass={C.P} near={+W.set.near || 10} max={C.M} subject={I.subject} info={{ grade: gradeDisplay(I.grade), school: I.school, teacher: I.teacher }} onPrint={printPlan} onSaveCards={(plans) => onSave({ ...W, plans })} />)}
+          : <ResultsPlans analysisId={analysisId} analyses={analyses} plans={W.plans ?? []} onChange={(p) => setW((w) => ({ ...w, plans: p }))} students={all.map((s) => ({ n: s.n, c: s.c, score: isG(s[k]) ? (s[k] as number) : null }))} pass={C.P} near={+W.set.near || 10} max={C.M} subject={I.subject} info={{ grade: gradeDisplay(I.grade), school: I.school, teacher: I.teacher }} onPrint={printPlan} onSaveCards={(plans) => onSave({ ...W, plans })} />)}
 
         <div className="mt-4 flex items-center justify-between">
           {step > 0 ? <button onClick={() => setStep(step - 1)} className={`${btn} border border-border bg-card`}><ArrowRight className="h-4 w-4" /> السابق</button> : <span />}

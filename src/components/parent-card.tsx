@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import { Check, Copy, Download, FileText, HeartHandshake, MessageCircle, Save, Share2, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Plan, PStudent } from "@/components/results-plans";
-import { parentMessage, proposedCard, studentMeasurement, cardSnapshot, mayShareParentCard, type CardApproval, type ParentCardDraft } from "@/lib/parent-cards";
+import { parentMessage, proposedCard, studentMeasurement, automaticCardMeasurement, cardSnapshot, mayShareParentCard, type CardApproval, type ParentCardDraft } from "@/lib/parent-cards";
+import type { SuccessAnalysis } from "@/lib/student-success";
 import { getCardApproval, approveParentCard } from "@/lib/parent-card-approval.functions";
 import { SignaturePad } from "@/components/signature-pad";
 import { MOTIVATION, excellenceCard, singleCardTeacher } from "@/lib/parent-cards";
@@ -13,9 +14,10 @@ import { gradeSectionLabel } from "@/lib/grade-order";
 import { successGrade, successSection } from '@/lib/student-success';
 
 type Info = { subject: string; grade?: string; school?: string; teacher?: string };
-export function ParentCards({ plan, students, max, info, analysisId, onClose, onSave }: {
+export function ParentCards({ plan, students, max, info, analysisId, analyses = [], studentSection, onClose, onSave }: {
   plan: Plan; students: PStudent[]; max: number; info: Info; onClose: () => void;
   analysisId?: string | undefined;
+  analyses?: SuccessAnalysis[] | undefined; studentSection?: string;
   onSave: (name: string, draft: ParentCardDraft) => Promise<void> | void;
 }) {
   const names = [...new Set(plan.students)];
@@ -29,8 +31,9 @@ export function ParentCards({ plan, students, max, info, analysisId, onClose, on
   const readApproval = useServerFn(getCardApproval);
   const approve = useServerFn(approveParentCard);
   const ref = useRef<HTMLDivElement>(null);
-  const measured = studentMeasurement(students, name, plan.post ?? {}, max);
-  const messageText = message ?? parentMessage(name, info.subject, draft);
+  const measured = automaticCardMeasurement(analyses, analysisId ?? "", name, studentSection, draft.kind === "excellence");
+  const progressText = measured.before === null ? "لا توجد درجة اختبار موثقة للطالب." : measured.after === null ? `الاختبار المتاح: ${measured.before} من ${measured.beforeMax}؛ بانتظار اختبار آخر لقياس التقدم.` : `تقدم الاختبارات: ${measured.before} من ${measured.beforeMax} ← ${measured.after} من ${measured.afterMax}؛ ${measured.delta === 0 ? "ثبات" : (measured.delta ?? 0) > 0 ? "تحسّن" : "تراجع"} ${Math.abs(measured.delta ?? 0)} نقطة مئوية.`;
+  const messageText = message ?? `${parentMessage(name, info.subject, draft)}\n${progressText}`;
   const excellence = draft.kind === "excellence";
   const [teacherOptions, setTeacherOptions] = useState<string[]>(() => (info.teacher ?? '').split(/[،,]/).map(v => v.trim()).filter(Boolean));
   const teacherName = excellence ? singleCardTeacher(draft.teacherName ?? info.teacher ?? '') : info.teacher;
@@ -38,8 +41,9 @@ export function ParentCards({ plan, students, max, info, analysisId, onClose, on
     if (plan.type !== 'enr') return;
     void supabase.from('teachers').select('full_name').order('full_name').then(({ data }) => setTeacherOptions(old => [...new Set([...old, ...(data ?? []).map(t => t.full_name)])]));
   }, [plan.type]);
-  const snapshot = cardSnapshot(plan, name, draft, measured, max, info);
-  const approved = mayShareParentCard(draft.kind, approval, snapshot) && message === null;
+  const snapshot = cardSnapshot(plan, name, draft, studentMeasurement(students, name, plan.post ?? {}, max), max, info);
+  const approvalSnapshot = JSON.stringify({ card: snapshot, tests: measured });
+  const approved = mayShareParentCard(draft.kind, approval, approvalSnapshot) && message === null;
   useEffect(() => {
     setApproval(null); setSignature(null); setReviewed(false);
     if (!analysisId || !name || plan.type === "enr") return;
@@ -103,7 +107,7 @@ export function ParentCards({ plan, students, max, info, analysisId, onClose, on
               <Button disabled={busy || !reviewed || !signature || !analysisId} onClick={async () => {
                 if (!analysisId || !signature) return;
                 setBusy(true);
-                try { await onSave(name, draft); setMessage(null); const result = await approve({ data: { analysisId, planId: plan.id, student: name, signature, snapshot } }); setApproval(result); toast.success("اعتمد المعلم البطاقة وأصبحت جاهزة للمشاركة"); }
+                try { await onSave(name, draft); setMessage(null); const result = await approve({ data: { analysisId, planId: plan.id, student: name, signature, snapshot: approvalSnapshot } }); setApproval(result); toast.success("اعتمد المعلم البطاقة وأصبحت جاهزة للمشاركة"); }
                 catch (e) { toast.error(e instanceof Error ? e.message : "تعذّر الاعتماد"); }
                 finally { setBusy(false); }
               }}><Check /> اعتماد وتوقيع البطاقة</Button>
@@ -118,7 +122,7 @@ export function ParentCards({ plan, students, max, info, analysisId, onClose, on
               <div><p className="text-xs text-muted-foreground">نجم هذا الأسبوع</p><h4 className="mt-1 text-xl font-extrabold text-primary">{name}</h4><p className="mt-1 text-xs text-muted-foreground">{excellence ? gradeSectionLabel(successGrade(info.grade ?? ''),successSection(measured.section)) : gradeSectionLabel(info.grade ?? "", measured.section)}</p></div>
               <div className="border-s-4 border-gold ps-3"><b className="text-primary">هدفي</b><p className="mt-1 whitespace-pre-wrap">{draft.goal || "لم يحدد الهدف بعد"}</p></div>
               <div><b className="text-primary">تحدّي الأسبوع</b><ol className="mt-3 space-y-3">{draft.tasks.map((t, i) => <li key={i} className="flex gap-2"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gold-soft font-bold text-primary">{draft.completed[i] ? <Check className="h-4 w-4" /> : i + 1}</span><span className="whitespace-pre-wrap">{t}</span></li>)}</ol></div>
-              <div className="border-y border-border py-3"><b className="text-primary">{excellence ? "نتيجتي في الاختبار المختار" : "رحلة تقدّمي"}</b><div className="mt-3 grid grid-cols-2 gap-2 text-center"><div><p className="text-xs text-muted-foreground">{excellence ? "درجتي" : "قبل الخطة"}</p><b className="text-lg">{measured.before === null ? "غير متاح" : `${measured.before} / ${max}`}</b></div><div><p className="text-xs text-muted-foreground">إعادة القياس</p><b className="text-lg">{measured.after === null ? "لم يُرصد بعد" : `${measured.after} / ${max}`}</b></div></div>{measured.delta !== null && <p className="mt-2 text-center font-bold text-primary">{measured.delta > 0 ? `تحسّن ${measured.delta}` : measured.delta < 0 ? `تغير ${measured.delta}` : "دون تغير: 0"} نقطة مئوية</p>}</div>
+              <div className="border-y border-border py-3"><b className="text-primary">رحلة تقدّمي في الاختبارات</b><div className="mt-3 grid grid-cols-2 gap-2 text-center"><div><p className="text-xs text-muted-foreground">الاختبار الأول</p><b className="text-lg">{measured.before === null ? "غير متاح" : `${measured.before} / ${measured.beforeMax}`}</b><p className="mt-1 text-xs text-muted-foreground">{measured.beforeLabel} {measured.beforeDate}</p></div><div><p className="text-xs text-muted-foreground">أحدث اختبار</p><b className="text-lg">{measured.after === null ? "بانتظار اختبار آخر" : `${measured.after} / ${measured.afterMax}`}</b><p className="mt-1 text-xs text-muted-foreground">{measured.afterLabel} {measured.afterDate}</p></div></div>{measured.delta !== null && <p className={`mt-2 text-center font-bold ${measured.delta < 0 ? "text-destructive" : "text-primary"}`}>{measured.delta > 0 ? `تحسّن ${measured.delta}` : measured.delta < 0 ? `تراجع ${Math.abs(measured.delta)}` : "ثبات: 0"} نقطة مئوية</p>}</div>
               <p className="whitespace-pre-wrap font-bold text-primary">{draft.encouragement}</p>
               {approved && approval && <div className="border-t border-border pt-3 text-center"><p className="text-xs font-bold text-primary">اعتماد معلم المادة: {approval.teacher_name}</p><img src={approval.signature} alt="توقيع معلم المادة" className="mx-auto h-16 max-w-full object-contain" /></div>}
               <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">{draft.followup && <span>المتابعة: {draft.followup}</span>}{teacherName && <span>معلم المادة: {teacherName}</span>}</div>
