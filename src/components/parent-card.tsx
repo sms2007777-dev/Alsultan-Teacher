@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Check, Copy, Download, FileText, HeartHandshake, MessageCircle, Save, Share2, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Plan, PStudent } from "@/components/results-plans";
-import { parentMessage, proposedCard, studentMeasurement, cardSnapshot, canShareCard, type CardApproval, type ParentCardDraft } from "@/lib/parent-cards";
+import { parentMessage, proposedCard, studentMeasurement, cardSnapshot, mayShareParentCard, type CardApproval, type ParentCardDraft } from "@/lib/parent-cards";
 import { getCardApproval, approveParentCard } from "@/lib/parent-card-approval.functions";
 import { SignaturePad } from "@/components/signature-pad";
 import { MOTIVATION, excellenceCard } from "@/lib/parent-cards";
@@ -30,7 +30,7 @@ export function ParentCards({ plan, students, max, info, analysisId, onClose, on
   const messageText = message ?? parentMessage(name, info.subject, draft);
   const excellence = draft.kind === "excellence";
   const snapshot = cardSnapshot(plan, name, draft, measured, max, info);
-  const approved = excellence || (canShareCard(approval, snapshot) && message === null);
+  const approved = mayShareParentCard(draft.kind, approval, snapshot) && message === null;
   useEffect(() => {
     setApproval(null); setSignature(null); setReviewed(false);
     if (!analysisId || !name || plan.type === "enr") return;
@@ -108,7 +108,7 @@ export function ParentCards({ plan, students, max, info, analysisId, onClose, on
               <div><p className="text-xs text-muted-foreground">نجم هذا الأسبوع</p><h4 className="mt-1 text-xl font-extrabold text-primary">{name}</h4><p className="mt-1 text-xs text-muted-foreground">{[info.grade, measured.section].filter(Boolean).join(" · ")}</p></div>
               <div className="border-s-4 border-gold ps-3"><b className="text-primary">هدفي</b><p className="mt-1 whitespace-pre-wrap">{draft.goal || "لم يحدد الهدف بعد"}</p></div>
               <div><b className="text-primary">تحدّي الأسبوع</b><ol className="mt-3 space-y-3">{draft.tasks.map((t, i) => <li key={i} className="flex gap-2"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gold-soft font-bold text-primary">{draft.completed[i] ? <Check className="h-4 w-4" /> : i + 1}</span><span className="whitespace-pre-wrap">{t}</span></li>)}</ol></div>
-              <div className="border-y border-border py-3"><b className="text-primary">رحلة تقدّمي</b><div className="mt-3 grid grid-cols-2 gap-2 text-center"><div><p className="text-xs text-muted-foreground">قبل الخطة</p><b className="text-lg">{measured.before === null ? "غير متاح" : `${measured.before} / ${max}`}</b></div><div><p className="text-xs text-muted-foreground">إعادة القياس</p><b className="text-lg">{measured.after === null ? "لم يُرصد بعد" : `${measured.after} / ${max}`}</b></div></div>{measured.delta !== null && <p className="mt-2 text-center font-bold text-primary">{measured.delta > 0 ? `تحسّن ${measured.delta}` : measured.delta < 0 ? `تغير ${measured.delta}` : "دون تغير: 0"} نقطة مئوية</p>}</div>
+              <div className="border-y border-border py-3"><b className="text-primary">{excellence ? "نتيجتي في الاختبار المختار" : "رحلة تقدّمي"}</b><div className="mt-3 grid grid-cols-2 gap-2 text-center"><div><p className="text-xs text-muted-foreground">{excellence ? "درجتي" : "قبل الخطة"}</p><b className="text-lg">{measured.before === null ? "غير متاح" : `${measured.before} / ${max}`}</b></div><div><p className="text-xs text-muted-foreground">إعادة القياس</p><b className="text-lg">{measured.after === null ? "لم يُرصد بعد" : `${measured.after} / ${max}`}</b></div></div>{measured.delta !== null && <p className="mt-2 text-center font-bold text-primary">{measured.delta > 0 ? `تحسّن ${measured.delta}` : measured.delta < 0 ? `تغير ${measured.delta}` : "دون تغير: 0"} نقطة مئوية</p>}</div>
               <p className="whitespace-pre-wrap font-bold text-primary">{draft.encouragement}</p>
               {approved && approval && <div className="border-t border-border pt-3 text-center"><p className="text-xs font-bold text-primary">اعتماد معلم المادة: {approval.teacher_name}</p><img src={approval.signature} alt="توقيع معلم المادة" className="mx-auto h-16 max-w-full object-contain" /></div>}
               <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">{draft.followup && <span>المتابعة: {draft.followup}</span>}{info.teacher && <span>معلم المادة: {info.teacher}</span>}</div>
