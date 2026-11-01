@@ -31,7 +31,7 @@ export function automaticCardMeasurement(analyses: SuccessAnalysis[], analysisId
   const normalizedName = name.trim().replace(/\s+/g, " ");
   const candidates = successTracks(analyses).filter(t => t.name === normalizedName && (section === undefined || t.section === section) && t.points.some(p => p.aid === analysisId));
   const track = candidates.length === 1 ? candidates[0] : undefined;
-  const empty = { section: section ?? "", ambiguous: candidates.length > 1 || Boolean(track?.ambiguous), before: null, after: null, delta: null, beforeMax: null, afterMax: null, beforeLabel: "", afterLabel: "", beforeDate: "", afterDate: "", testCount: 0 };
+  const empty = { section: section ?? "", ambiguous: candidates.length > 1 || Boolean(track?.ambiguous), before: null, after: null, delta: null, beforeMax: null, afterMax: null, beforeLabel: "", afterLabel: "", beforeDate: "", afterDate: "", testCount: 0, total: null as number | null, totalMax: null as number | null };
   if (!track || track.ambiguous) return empty;
   const anchorIndex = track.points.findIndex(p => p.aid === analysisId);
   const points = excellence ? track.points : track.points.slice(anchorIndex);
@@ -40,7 +40,8 @@ export function automaticCardMeasurement(analyses: SuccessAnalysis[], analysisId
   return { section: track.section, ambiguous: false, before: first.score, after: last?.score ?? null,
     delta: last ? Math.round((last.pct - first.pct) * 10) / 10 : null,
     beforeMax: first.max, afterMax: last?.max ?? null, beforeLabel: first.label, afterLabel: last?.label ?? "",
-    beforeDate: first.date.slice(0, 10), afterDate: last?.date.slice(0, 10) ?? "", testCount: points.length };
+    beforeDate: first.date.slice(0, 10), afterDate: last?.date.slice(0, 10) ?? "", testCount: points.length,
+    total: Math.round(points.reduce((n, p) => n + p.score, 0) * 1000) / 1000, totalMax: Math.round(points.reduce((n, p) => n + p.max, 0) * 1000) / 1000 };
 }
 export function parentMessage(name: string, subject: string, draft: ParentCardDraft) {
   return [`ولي أمر الطالب ${name}، السلام عليكم ورحمة الله وبركاته.`, `بطاقة ${draft.kind === "excellence" ? "تحفيز وتميّز" : "دعم التعلّم"}${subject ? ` في ${subject}` : ""}.`, `هدفنا: ${draft.goal}`, "تحدّي هذا الأسبوع:", ...draft.tasks.filter((t) => t.trim()).map((t, i) => `${i + 1}. ${t}`), draft.followup ? `موعد المتابعة: ${draft.followup}` : "", draft.encouragement, "شكرًا لشراكتكم في دعم تعلّم ابنكم."].filter(Boolean).join("\n");
