@@ -2,17 +2,18 @@ import { useEffect, useState } from 'react';
 import { Plus, Trash2, CheckCircle, Save, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { SignaturePad } from '@/components/signature-pad';
 import { supabase } from '@/integrations/supabase/client';
 import type { Plan } from '@/components/results-plans';
 import { canApproveSteps, officialOf, planApprovalSnapshot, sameSnapshot, subjectGoalReview, type RemedialOfficial } from '@/lib/remedial-official';
 
-export type PlanApproval = { teacher_name: string; approved_at: string };
+export type PlanApproval = { teacher_name: string; approved_at: string; signature?: string | null };
 export function usePlanApproval(analysisId: string | undefined, plan: Plan) {
   const [approval, setApproval] = useState<PlanApproval | null>(null);
   useEffect(() => {
     let active = true;
     if (!analysisId) { setApproval(null); return; }
-    void supabase.from('remedial_plan_approvals').select('teacher_name,approved_at,snapshot').eq('analysis_id', analysisId).eq('plan_id', plan.id).maybeSingle().then(({ data }) => {
+    void supabase.from('remedial_plan_approvals').select('teacher_name,approved_at,snapshot,signature').eq('analysis_id', analysisId).eq('plan_id', plan.id).maybeSingle().then(({ data }) => {
       if (active) setApproval(data && sameSnapshot(data.snapshot, planApprovalSnapshot(plan)) ? data : null);
     });
     return () => { active = false; };
@@ -29,24 +30,28 @@ export function RemedialOfficialEditor({ analysisId, plan, onClose, onSaved }: {
   const [o, setO] = useState<RemedialOfficial>(() => officialOf(plan));
   const [busy, setBusy] = useState(false);
   const [canApprove, setCanApprove] = useState(false);
+  const [myName, setMyName] = useState('');
+  const [picked, setPicked] = useState(false);
+  const [sig, setSig] = useState<string | null>(null);
   const [subject,setSubject]=useState('');
   useEffect(()=>{if(!analysisId)return;void supabase.from('result_analyses').select('subject').eq('id',analysisId).single().then(({data})=>setSubject(data?.subject??''));},[analysisId]);
   const review=subjectGoalReview(o,subject);
   useEffect(() => { void supabase.auth.getUser().then(async ({ data }) => {
     if (!data.user || !analysisId) return;
     const [{ data: teacher }, { data: a }, { data: role }] = await Promise.all([
-      supabase.from('teachers').select('id').eq('user_id', data.user.id).maybeSingle(),
+      supabase.from('teachers').select('id,full_name').eq('user_id', data.user.id).maybeSingle(),
       supabase.from('result_analyses').select('teacher_ids').eq('id', analysisId).single(),
       supabase.rpc('has_role', { _user_id: data.user.id, _role: 'teacher' }),
     ]);
-    setCanApprove(Boolean(role && teacher && a?.teacher_ids.includes(teacher.id)));
+    const ok = Boolean(role && teacher && a?.teacher_ids.includes(teacher.id)); setCanApprove(ok); if (ok) setMyName(teacher?.full_name ?? '');
   }); }, [analysisId]);
   const save = async (approve: boolean) => {
     if (!analysisId) { toast.error('احفظ التحليل والخطة أولًا'); return; }
     if (approve && !canApproveSteps(o)) { toast.error('أضف خطوة علاجية واحدة على الأقل'); return; }
     if (approve && (!review.reviewed || !review.goals || review.incomplete)) { toast.error('أكمل المهارات ومستوياتها الحالية والمستهدفة، وراجع ارتباطها بالمادة قبل الاعتماد'); return; }
+    if (approve && (!picked || !sig)) { toast.error('اختر اسمك ووقّع يدويًا قبل الاعتماد'); return; }
     setBusy(true);
-    const { data, error } = await supabase.rpc('save_remedial_steps', { _analysis_id: analysisId, _plan_id: plan.id, _official: JSON.parse(JSON.stringify(o)), _approve: approve });
+    const { data, error } = await supabase.rpc('save_remedial_steps', { _analysis_id: analysisId, _plan_id: plan.id, _official: JSON.parse(JSON.stringify(o)), _approve: approve, _signature: approve ? sig! : '' });
     setBusy(false);
     if (error) { toast.error(error.message); return; }
     onSaved(data as unknown as Plan); toast.success(approve ? 'اعتمدت الخطة وأصبحت متاحة للمشرف' : 'حُفظت خطوات الخطة'); onClose();
@@ -71,6 +76,7 @@ export function RemedialOfficialEditor({ analysisId, plan, onClose, onSaved }: {
       {rows('evaluations', 'سادسًا: التقييم البعدي والقرار', [['indicator','المؤشر'],['before','قبل الخطة'],['after','بعد الخطة']], { indicator: '', before: '', after: '' })}
       <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs font-bold">القرار<select className={field} value={o.decision} onChange={e => setO({ ...o, decision: e.target.value })}><option value="">لم يُحدد</option>{['تحققت الأهداف','تحققت جزئيًا','لم تتحقق'].map(v => <option key={v}>{v}</option>)}</select></label><label className="text-xs font-bold">الإجراء التالي<select className={field} value={o.next} onChange={e => setO({ ...o, next: e.target.value })}><option value="">لم يُحدد</option>{['إنهاء مع متابعة','تمديد الخطة','إحالة للدعم المناسب'].map(v => <option key={v}>{v}</option>)}</select></label></div>
       {text('recommendations','التوصيات')}<h3 className="font-bold text-primary">سابعًا: التوثيق والاعتماد</h3>{text('counselor','الموجه الطلابي')}{text('evaluationDate','تاريخ التقييم')}
-    </div><div className="sticky bottom-0 mt-4 flex flex-wrap justify-end gap-2 border-t border-border bg-card py-3"><Button variant="outline" disabled={busy} onClick={() => void save(false)}><Save className="size-4" />حفظ الخطوات</Button>{canApprove && <Button disabled={busy || !canApproveSteps(o)} onClick={() => void save(true)}><CheckCircle className="size-4" />اعتماد وإظهار للمشرف</Button>}</div>
+      {canApprove && <div className="space-y-3 rounded-lg border-2 border-gold p-3"><h3 className="font-bold text-primary">اعتماد معلم المادة</h3><label className="grid gap-1 text-xs font-bold text-muted-foreground">اسم المعلم المعِد للخطة<select className={field} value={picked ? 'me' : ''} onChange={e => setPicked(e.target.value === 'me')}><option value="">اختر اسمك</option><option value="me">{myName}</option></select></label>{picked && <div><p className="mb-1 text-xs font-bold text-muted-foreground">التوقيع اليدوي</p><SignaturePad onChange={setSig} /></div>}</div>}
+    </div><div className="sticky bottom-0 mt-4 flex flex-wrap justify-end gap-2 border-t border-border bg-card py-3"><Button variant="outline" disabled={busy} onClick={() => void save(false)}><Save className="size-4" />حفظ الخطوات</Button>{canApprove && <Button disabled={busy || !canApproveSteps(o) || !picked || !sig} onClick={() => void save(true)}><CheckCircle className="size-4" />اعتماد وإظهار للمشرف</Button>}</div>
   </div></div>;
 }
