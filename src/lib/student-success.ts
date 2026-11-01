@@ -1,5 +1,7 @@
 import type { WState } from "@/components/results-wizard";
-import { baseGrade } from "@/lib/grade-order";
+import { baseGrade, gradeRank } from "@/lib/grade-order";
+export function successGrade(g: string) { const rank=gradeRank(g); const stage=/متوسط/.test(g)?'المتوسط':/ثانوي/.test(g)?'الثانوي':'الابتدائي'; const words=['الأول','الثاني','الثالث','الرابع','الخامس','السادس']; return rank<=6 ? `${words[rank-1]} ${stage}` : baseGrade(g); }
+export function successSection(s: string) { const parts=s.split('/').map(v=>v.trim()); const last=parts.at(-1) ?? ''; return !last || last==='الفصل' ? 'الكل' : last; }
 export type SuccessAnalysis = { id?: string; title?: string; subject: string; grade: string; section: string; max_score: number; exam_type: string; exam_date?: string | null; created_at?: string; students: { name: string; score: number | null; unclear?: boolean }[]; wizard?: WState };
 export type SuccessPoint = { aid: string; label: string; date: string; dated: boolean; score: number; max: number; pct: number; slot: string };
 export type SuccessTrack = { key: string; name: string; subject: string; grade: string; section: string; year: string; term: string; points: SuccessPoint[]; ambiguous: boolean };
