@@ -2,7 +2,7 @@ import type { Plan, PStudent } from '@/components/results-plans';
 import { officialOf } from '@/lib/remedial-official';
 import { usePlanApproval } from '@/components/remedial-official-editor';
 
-export function RemedialOfficialDoc({ p, students, max, info, analysisId }: { p: Plan; students: PStudent[]; max: number; info: { teacher: string; principal: string; subject: string; grade: string }; analysisId?: string }) {
+export function RemedialOfficialDoc({ p, students, max, info, analysisId }: { p: Plan; students: PStudent[]; max: number; info: { teacher: string; principal: string; subject: string; grade: string }; analysisId?: string | undefined }) {
   const o = officialOf(p);
   const a = usePlanApproval(analysisId, p);
   const tbl = 'w-full table-fixed border-collapse text-[11px] [&_td]:border [&_td]:border-border [&_td]:p-2 [&_td]:whitespace-pre-wrap [&_td]:break-words [&_th]:border [&_th]:border-border [&_th]:bg-primary [&_th]:p-2 [&_th]:text-primary-foreground [&_tr]:break-inside-avoid';

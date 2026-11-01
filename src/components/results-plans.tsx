@@ -224,7 +224,7 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
 }
 
 /** نموذج طباعة خطة واحدة A4 */
-export function PlanDoc({ p, students, max, info, analysisId }: { p: Plan; students: PStudent[]; max: number; info: { teacher: string; principal: string; subject: string; grade: string }; analysisId?: string }) {
+export function PlanDoc({ p, students, max, info, analysisId }: { p: Plan; students: PStudent[]; max: number; info: { teacher: string; principal: string; subject: string; grade: string }; analysisId?: string | undefined }) {
   const sc = (n: string) => students.find((s) => s.n === n);
   const tbl = "w-full border-collapse text-[11px] [&_td]:border [&_td]:border-border [&_td]:p-1.5 [&_th]:border [&_th]:border-border [&_th]:bg-primary [&_th]:p-1.5 [&_th]:text-primary-foreground";
   const g = planGain(p, (n) => sc(n)?.score ?? null, max);
@@ -233,7 +233,7 @@ export function PlanDoc({ p, students, max, info, analysisId }: { p: Plan; stude
     <div className="space-y-3">
       <table className={tbl}><tbody>
         <tr><td className="bg-muted font-bold">عنوان الخطة</td><td colSpan={3}>{p.title}</td></tr>
-        <tr><td className="bg-muted font-bold">نوع الخطة</td><td>{p.type === "rem" ? "علاجية" : "إثرائية"} — {p.students.length === 1 ? "فردية" : "جماعية"}</td><td className="bg-muted font-bold">المادة / الصف</td><td>{[info.subject, info.grade].filter(Boolean).join(" — ")}</td></tr>
+        <tr><td className="bg-muted font-bold">نوع الخطة</td><td>{"إثرائية"} — {p.students.length === 1 ? "فردية" : "جماعية"}</td><td className="bg-muted font-bold">المادة / الصف</td><td>{[info.subject, info.grade].filter(Boolean).join(" — ")}</td></tr>
         <tr><td className="bg-muted font-bold">المهارات المستهدفة</td><td colSpan={3}>{p.skills}</td></tr>
         <tr><td className="bg-muted font-bold">الاستراتيجية</td><td>{p.strategy}</td><td className="bg-muted font-bold">أداة التقويم</td><td>{p.tool}</td></tr>
         <tr><td className="bg-muted font-bold">المدة</td><td>{p.weeks} أسابيع ({p.start} — {p.end})</td><td className="bg-muted font-bold">الجلسات</td><td>المنفذة {p.sessions.length} من {p.sessionsPlanned}</td></tr>

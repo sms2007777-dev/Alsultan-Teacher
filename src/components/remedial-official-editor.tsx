@@ -19,13 +19,13 @@ export function usePlanApproval(analysisId: string | undefined, plan: Plan) {
   }, [analysisId, plan]);
   return approval;
 }
-export function PlanApprovalLabel({ analysisId, plan }: { analysisId?: string; plan: Plan }) {
+export function PlanApprovalLabel({ analysisId, plan }: { analysisId?: string | undefined; plan: Plan }) {
   const a = usePlanApproval(analysisId, plan);
   return <p className="mt-2 text-xs font-bold text-primary">{a ? `✓ معتمدة من ${a.teacher_name} · ${new Date(a.approved_at).toLocaleDateString('ar-SA')}` : 'بانتظار إعداد واعتماد المعلم'}</p>;
 }
 
 const field = 'w-full rounded-lg border border-input bg-background p-2 text-sm text-foreground';
-export function RemedialOfficialEditor({ analysisId, plan, onClose, onSaved }: { analysisId?: string; plan: Plan; onClose: () => void; onSaved: (p: Plan) => void }) {
+export function RemedialOfficialEditor({ analysisId, plan, onClose, onSaved }: { analysisId?: string | undefined; plan: Plan; onClose: () => void; onSaved: (p: Plan) => void }) {
   const [o, setO] = useState<RemedialOfficial>(() => officialOf(plan));
   const [busy, setBusy] = useState(false);
   const [canApprove, setCanApprove] = useState(false);
