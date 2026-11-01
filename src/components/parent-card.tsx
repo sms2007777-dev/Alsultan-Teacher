@@ -17,7 +17,7 @@ type Info = { subject: string; grade?: string; school?: string; teacher?: string
 export function ParentCards({ plan, students, max, info, analysisId, analyses = [], studentSection, onClose, onSave }: {
   plan: Plan; students: PStudent[]; max: number; info: Info; onClose: () => void;
   analysisId?: string | undefined;
-  analyses?: SuccessAnalysis[]; studentSection?: string;
+  analyses?: SuccessAnalysis[] | undefined; studentSection?: string;
   onSave: (name: string, draft: ParentCardDraft) => Promise<void> | void;
 }) {
   const names = [...new Set(plan.students)];
