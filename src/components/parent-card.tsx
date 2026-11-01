@@ -4,9 +4,11 @@ import { toast } from "sonner";
 import { Check, Copy, Download, FileText, HeartHandshake, MessageCircle, Save, Share2, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Plan, PStudent } from "@/components/results-plans";
-import { parentMessage, proposedCard, studentMeasurement, cardSnapshot, canShareCard, type CardApproval, type ParentCardDraft } from "@/lib/parent-cards";
+import { parentMessage, proposedCard, studentMeasurement, cardSnapshot, mayShareParentCard, type CardApproval, type ParentCardDraft } from "@/lib/parent-cards";
 import { getCardApproval, approveParentCard } from "@/lib/parent-card-approval.functions";
 import { SignaturePad } from "@/components/signature-pad";
+import { MOTIVATION, excellenceCard } from "@/lib/parent-cards";
+import { gradeSectionLabel } from "@/lib/grade-order";
 
 type Info = { subject: string; grade?: string; school?: string; teacher?: string };
 export function ParentCards({ plan, students, max, info, analysisId, onClose, onSave }: {
@@ -16,7 +18,7 @@ export function ParentCards({ plan, students, max, info, analysisId, onClose, on
 }) {
   const names = [...new Set(plan.students)];
   const [name, setName] = useState(names[0] ?? "");
-  const [draft, setDraft] = useState<ParentCardDraft>(() => plan.parentCards?.[names[0] ?? ""] ?? proposedCard(plan.skills, plan.end));
+  const [draft, setDraft] = useState<ParentCardDraft>(() => plan.parentCards?.[names[0] ?? ""] ?? (plan.type === "enr" ? excellenceCard() : proposedCard(plan.skills, plan.end)));
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [approval, setApproval] = useState<CardApproval | null>(null);
@@ -27,16 +29,17 @@ export function ParentCards({ plan, students, max, info, analysisId, onClose, on
   const ref = useRef<HTMLDivElement>(null);
   const measured = studentMeasurement(students, name, plan.post ?? {}, max);
   const messageText = message ?? parentMessage(name, info.subject, draft);
+  const excellence = draft.kind === "excellence";
   const snapshot = cardSnapshot(plan, name, draft, measured, max, info);
-  const approved = canShareCard(approval, snapshot) && message === null;
+  const approved = mayShareParentCard(draft.kind, approval, snapshot) && message === null;
   useEffect(() => {
     setApproval(null); setSignature(null); setReviewed(false);
-    if (!analysisId || !name) return;
+    if (!analysisId || !name || plan.type === "enr") return;
     let active = true;
     void readApproval({ data: { analysisId, planId: plan.id, student: name } }).then((value) => { if (active) setApproval(value); }).catch(() => {});
     return () => { active = false; };
   }, [analysisId, plan.id, name]);
-  const choose = (value: string) => { setName(value); setDraft(plan.parentCards?.[value] ?? proposedCard(plan.skills, plan.end)); setMessage(null); };
+  const choose = (value: string) => { setName(value); setDraft(plan.parentCards?.[value] ?? (plan.type === "enr" ? excellenceCard() : proposedCard(plan.skills, plan.end))); setMessage(null); };
   const update = (next: ParentCardDraft) => { setDraft(next); setMessage(null); };
   const download = (blob: Blob, extension: string) => {
     const url = URL.createObjectURL(blob); const a = document.createElement("a");
@@ -79,9 +82,10 @@ export function ParentCards({ plan, students, max, info, analysisId, onClose, on
           <p className="text-xs text-muted-foreground">أنشطة مقترحة؛ راجع ملاءمتها للطالب وتدريبات الخطة قبل المشاركة.</p>
           {draft.tasks.map((task, i) => <div key={i} className="flex items-start gap-2"><label className="flex-1 text-xs font-bold">المهمة {i + 1}<textarea rows={2} maxLength={260} className="mt-1 w-full rounded-md border border-input bg-background p-2 text-sm font-normal" value={task} onChange={(e) => update({ ...draft, tasks: draft.tasks.map((t, j) => i === j ? e.target.value : t) })} /></label><label className="mt-6 flex shrink-0 items-center gap-1 text-xs"><input type="checkbox" checked={draft.completed[i] ?? false} onChange={(e) => update({ ...draft, completed: draft.tasks.map((_, j) => j === i ? e.target.checked : draft.completed[j] ?? false) })} /> أُنجزت</label></div>)}
           <label className="block space-y-1 text-sm font-bold">رسالة التشجيع<textarea rows={2} maxLength={220} className="w-full rounded-md border border-input bg-background p-2" value={draft.encouragement} onChange={(e) => update({ ...draft, encouragement: e.target.value })} /></label>
+          {excellence && <select aria-label="عبارات تحفيزية" className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm" value="" onChange={(e) => { if (e.target.value) update({ ...draft, encouragement: e.target.value }); }}><option value="">اختر عبارة تحفيزية</option>{MOTIVATION.map((v) => <option key={v}>{v}</option>)}</select>}
           <label className="block space-y-1 text-sm font-bold">موعد المتابعة<input type="date" className="h-10 w-full rounded-md border border-input bg-background px-2" value={draft.followup} onChange={(e) => update({ ...draft, followup: e.target.value })} /></label>
           <Button disabled={busy} onClick={async () => { setBusy(true); try { await onSave(name, draft); } catch { toast.error("تعذّر حفظ البطاقة"); } finally { setBusy(false); } }}><Save /> حفظ البطاقة</Button>
-          <div className="space-y-3 border-t border-border pt-4">
+          {!excellence && <div className="space-y-3 border-t border-border pt-4">
             <h3 className="font-bold text-primary">اعتماد معلم المادة</h3>
             {approved ? <p className="text-sm font-bold text-success">معتمدة وموقّعة بواسطة {approval?.teacher_name}</p> : <>
               <p className="text-xs text-muted-foreground">المشاركة متاحة بعد مراجعة المعلم وتوقيعه؛ تعديل البطاقة يتطلب اعتمادًا جديدًا.</p>
@@ -96,16 +100,16 @@ export function ParentCards({ plan, students, max, info, analysisId, onClose, on
               }}><Check /> اعتماد وتوقيع البطاقة</Button>
               {!analysisId && <p className="text-xs text-muted-foreground">احفظ التحليل أولًا ثم افتح البطاقة لاعتمادها.</p>}
             </>}
-          </div>
+          </div>}
         </div>
         <div className="space-y-3">
           <div ref={ref} data-parent-card className="overflow-hidden rounded-lg border border-gold bg-card text-card-foreground">
-            <div className="border-b-4 border-gold bg-primary p-5 text-primary-foreground"><p className="text-xs">{info.school || "منصة السلطان الذكية"}</p><h3 className="mt-2 text-xl font-extrabold">معًا نحو خطوة أجمل</h3><p className="mt-1 text-sm">بطاقة دعم التعلّم · {info.subject}</p></div>
+            <div className="border-b-4 border-gold bg-primary p-5 text-primary-foreground"><p className="text-xs">{info.school || "منصة السلطان الذكية"}</p><h3 className="mt-2 text-xl font-extrabold">{excellence ? "تميّزك يضيء المستقبل" : "معًا نحو خطوة أجمل"}</h3><p className="mt-1 text-sm">{excellence ? "بطاقة تحفيز وتميّز" : "بطاقة دعم التعلّم"} · {info.subject}</p></div>
             <div className="space-y-5 p-5 text-sm [overflow-wrap:anywhere]">
-              <div><p className="text-xs text-muted-foreground">نجم هذا الأسبوع</p><h4 className="mt-1 text-xl font-extrabold text-primary">{name}</h4><p className="mt-1 text-xs text-muted-foreground">{[info.grade, measured.section].filter(Boolean).join(" · ")}</p></div>
+              <div><p className="text-xs text-muted-foreground">نجم هذا الأسبوع</p><h4 className="mt-1 text-xl font-extrabold text-primary">{name}</h4><p className="mt-1 text-xs text-muted-foreground">{gradeSectionLabel(info.grade ?? "", measured.section)}</p></div>
               <div className="border-s-4 border-gold ps-3"><b className="text-primary">هدفي</b><p className="mt-1 whitespace-pre-wrap">{draft.goal || "لم يحدد الهدف بعد"}</p></div>
               <div><b className="text-primary">تحدّي الأسبوع</b><ol className="mt-3 space-y-3">{draft.tasks.map((t, i) => <li key={i} className="flex gap-2"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gold-soft font-bold text-primary">{draft.completed[i] ? <Check className="h-4 w-4" /> : i + 1}</span><span className="whitespace-pre-wrap">{t}</span></li>)}</ol></div>
-              <div className="border-y border-border py-3"><b className="text-primary">رحلة تقدّمي</b><div className="mt-3 grid grid-cols-2 gap-2 text-center"><div><p className="text-xs text-muted-foreground">قبل الخطة</p><b className="text-lg">{measured.before === null ? "غير متاح" : `${measured.before} / ${max}`}</b></div><div><p className="text-xs text-muted-foreground">إعادة القياس</p><b className="text-lg">{measured.after === null ? "لم يُرصد بعد" : `${measured.after} / ${max}`}</b></div></div>{measured.delta !== null && <p className="mt-2 text-center font-bold text-primary">{measured.delta > 0 ? `تحسّن ${measured.delta}` : measured.delta < 0 ? `تغير ${measured.delta}` : "دون تغير: 0"} نقطة مئوية</p>}</div>
+              <div className="border-y border-border py-3"><b className="text-primary">{excellence ? "نتيجتي في الاختبار المختار" : "رحلة تقدّمي"}</b><div className="mt-3 grid grid-cols-2 gap-2 text-center"><div><p className="text-xs text-muted-foreground">{excellence ? "درجتي" : "قبل الخطة"}</p><b className="text-lg">{measured.before === null ? "غير متاح" : `${measured.before} / ${max}`}</b></div><div><p className="text-xs text-muted-foreground">إعادة القياس</p><b className="text-lg">{measured.after === null ? "لم يُرصد بعد" : `${measured.after} / ${max}`}</b></div></div>{measured.delta !== null && <p className="mt-2 text-center font-bold text-primary">{measured.delta > 0 ? `تحسّن ${measured.delta}` : measured.delta < 0 ? `تغير ${measured.delta}` : "دون تغير: 0"} نقطة مئوية</p>}</div>
               <p className="whitespace-pre-wrap font-bold text-primary">{draft.encouragement}</p>
               {approved && approval && <div className="border-t border-border pt-3 text-center"><p className="text-xs font-bold text-primary">اعتماد معلم المادة: {approval.teacher_name}</p><img src={approval.signature} alt="توقيع معلم المادة" className="mx-auto h-16 max-w-full object-contain" /></div>}
               <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">{draft.followup && <span>المتابعة: {draft.followup}</span>}{info.teacher && <span>معلم المادة: {info.teacher}</span>}</div>

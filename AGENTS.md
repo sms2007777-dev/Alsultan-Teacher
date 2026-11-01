@@ -49,4 +49,4 @@
 - Execution reports live in execution_reports (owner/admin RLS) with shared custom types in execution_report_types and files in the school-reports bucket under {uid}/exec, independent of school_reports.
 - Curriculum weekly entry groups by teacher+subject+grade; one execution row per class lesson with edit_mode, so group edits can skip individual ones.
 - PDF previews draw embedded glyph outlines (`disableFontFace: true`, `useSystemFonts: false`) to avoid Arabic font corruption.
-- Family cards stay in plan JSON; single-student sharing requires a server-verified teacher signature bound to a snapshot in parent_card_approvals.
+- Family cards stay in plan JSON; remedial sharing requires teacher-signed snapshots in parent_card_approvals; excellence cards bypass approval.
