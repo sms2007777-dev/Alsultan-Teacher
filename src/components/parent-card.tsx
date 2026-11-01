@@ -12,6 +12,9 @@ import { SignaturePad } from "@/components/signature-pad";
 import { MOTIVATION, excellenceCard, singleCardTeacher } from "@/lib/parent-cards";
 import { gradeSectionLabel } from "@/lib/grade-order";
 import { successGrade, successSection } from '@/lib/student-success';
+import { createParentFollowup } from '@/lib/parent-followup.functions';
+import { followupMessage, type ParentFollowup } from '@/lib/parent-followup';
+import { ParentFollowupDoc } from '@/components/parent-followup-doc';
 
 type Info = { subject: string; grade?: string; school?: string; teacher?: string };
 export function ParentCards({ plan, students, max, info, analysisId, analyses = [], studentSection, onClose, onSave }: {
@@ -30,10 +33,13 @@ export function ParentCards({ plan, students, max, info, analysisId, analyses = 
   const [reviewed, setReviewed] = useState(false);
   const readApproval = useServerFn(getCardApproval);
   const approve = useServerFn(approveParentCard);
+  const createLink = useServerFn(createParentFollowup);
+  const [shared,setShared] = useState<{url:string;id:string;qr:string;value:ParentFollowup;expires:string}|null>(null);
+  const [showFollowup,setShowFollowup] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const measured = automaticCardMeasurement(analyses, analysisId ?? "", name, studentSection, draft.kind === "excellence");
   const progressText = measured.before === null ? "لا توجد درجة اختبار موثقة للطالب." : measured.after === null ? `الاختبار المتاح: ${measured.before} من ${measured.beforeMax}؛ بانتظار اختبار آخر لقياس التقدم.` : `تقدم الاختبارات: ${measured.before} من ${measured.beforeMax} ← ${measured.after} من ${measured.afterMax}؛ ${measured.delta === 0 ? "ثبات" : (measured.delta ?? 0) > 0 ? "تحسّن" : "تراجع"} ${Math.abs(measured.delta ?? 0)} نقطة مئوية.`;
-  const messageText = message ?? `${parentMessage(name, info.subject, draft)}\n${progressText}`;
+  const messageText = shared ? followupMessage(shared.value,shared.url) : message ?? `${parentMessage(name, info.subject, draft)}\n${progressText}`;
   const excellence = draft.kind === "excellence";
   const [teacherOptions, setTeacherOptions] = useState<string[]>(() => (info.teacher ?? '').split(/[،,]/).map(v => v.trim()).filter(Boolean));
   const teacherName = excellence ? singleCardTeacher(draft.teacherName ?? info.teacher ?? '') : info.teacher;
@@ -45,6 +51,7 @@ export function ParentCards({ plan, students, max, info, analysisId, analyses = 
   const approvalSnapshot = JSON.stringify({ card: snapshot, tests: measured });
   const approved = mayShareParentCard(draft.kind, approval, approvalSnapshot) && message === null;
   useEffect(() => {
+    setShared(null);setShowFollowup(false);
     setApproval(null); setSignature(null); setReviewed(false);
     if (!analysisId || !name || plan.type === "enr") return;
     let active = true;
@@ -52,7 +59,7 @@ export function ParentCards({ plan, students, max, info, analysisId, analyses = 
     return () => { active = false; };
   }, [analysisId, plan.id, name]);
   const choose = (value: string) => { setName(value); setDraft(plan.parentCards?.[value] ?? (plan.type === "enr" ? excellenceCard() : proposedCard(plan.skills, plan.end))); setMessage(null); };
-  const update = (next: ParentCardDraft) => { setDraft(next); setMessage(null); };
+  const update = (next: ParentCardDraft) => { setDraft(next); setMessage(null); setShared(null); };
   const download = (blob: Blob, extension: string) => {
     const url = URL.createObjectURL(blob); const a = document.createElement("a");
     a.href = url; a.download = `بطاقة-${name.replace(/[\\/:*?"<>|]/g, "-")}.${extension}`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30_000);
@@ -116,6 +123,9 @@ export function ParentCards({ plan, students, max, info, analysisId, analyses = 
           </div>}
         </div>
         <div className="space-y-3">
+          {!excellence && <div className="flex flex-wrap gap-2"><Button disabled={busy||!approved||!analysisId} onClick={async()=>{if(!analysisId)return;setBusy(true);try{const link=await createLink({data:{analysisId,planId:plan.id,student:name}});const url=`${window.location.origin}/parent-followup/${link.token}`;const q=await import('qrcode');const qr=await q.toDataURL(url,{width:180,margin:1});setShared({url,id:link.id,qr,value:link.snapshot,expires:link.expiresAt});setShowFollowup(true);toast.success('أُنشئ رابط خاص بالطالب صالح لمدة ٣٠ يومًا');}catch(e){toast.error(e instanceof Error?e.message:'تعذّر إنشاء الرابط');}finally{setBusy(false);}}}><Share2/>إنشاء رابط المتابعة ورمز QR</Button>{shared&&<Button variant="outline" onClick={()=>setShowFollowup(v=>!v)}><FileText/>معاينة المتابعة</Button>}</div>}
+          {shared&&<div className="flex flex-wrap items-center gap-3 border-y border-border py-3"><img src={shared.qr} alt="رمز QR لرابط متابعة الخطة" className="size-24"/><div className="min-w-0 flex-1"><a href={shared.url} target="_blank" rel="noopener noreferrer" className="break-all text-sm text-primary underline">رابط متابعة {name}</a><p className="mt-1 text-xs text-muted-foreground">صالح حتى {new Date(shared.expires).toLocaleDateString('ar-SA')}</p><Button size="sm" variant="ghost" onClick={async()=>{const {error}=await supabase.from('parent_followup_links').update({revoked_at:new Date().toISOString()}).eq('id',shared.id);if(error){toast.error('تعذّر إلغاء الرابط');return;}setShared(null);setShowFollowup(false);toast.success('أُلغي الرابط');}}>إلغاء الرابط</Button></div></div>}
+          {showFollowup&&shared&&<ParentFollowupDoc value={shared.value} qr={shared.qr}/>}
           <div ref={ref} data-parent-card className="overflow-hidden rounded-lg border border-gold bg-card text-card-foreground">
             <div className="border-b-4 border-gold bg-primary p-5 text-primary-foreground"><p className="text-xs">{info.school || "منصة السلطان الذكية"}</p><h3 className="mt-2 text-xl font-extrabold">{excellence ? "تميّزك يضيء المستقبل" : "معًا نحو خطوة أجمل"}</h3><p className="mt-1 text-sm">{excellence ? "بطاقة تحفيز وتميّز" : "بطاقة دعم التعلّم"} · {info.subject}</p></div>
             <div className="space-y-5 p-5 text-sm [overflow-wrap:anywhere]">

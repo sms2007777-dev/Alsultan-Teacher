@@ -35,6 +35,7 @@ import { Route as AuthenticatedTeacherWorkRouteImport } from './routes/_authenti
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
 import { Route as AuthenticatedVisitsRouteImport } from './routes/_authenticated/visits'
 import { Route as CIdRouteImport } from './routes/c.$id'
+import { Route as ParentFollowupTokenRouteImport } from './routes/parent-followup.$token'
 import { Route as QTokenRouteImport } from './routes/q.$token'
 import { Route as SurveyTokenRouteImport } from './routes/survey.$token'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
@@ -196,6 +197,11 @@ const AuthenticatedVisitsRoute = AuthenticatedVisitsRouteImport.update({
 const CIdRoute = CIdRouteImport.update({
   id: '/c/$id',
   path: '/c/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ParentFollowupTokenRoute = ParentFollowupTokenRouteImport.update({
+  id: '/parent-followup/$token',
+  path: '/parent-followup/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const QTokenRoute = QTokenRouteImport.update({
@@ -377,6 +383,7 @@ export interface FileRoutesByFullPath {
   '/users': typeof AuthenticatedUsersRoute
   '/visits': typeof AuthenticatedVisitsRoute
   '/c/$id': typeof CIdRoute
+  '/parent-followup/$token': typeof ParentFollowupTokenRoute
   '/q/$token': typeof QTokenRoute
   '/survey/$token': typeof SurveyTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -430,6 +437,7 @@ export interface FileRoutesByTo {
   '/users': typeof AuthenticatedUsersRoute
   '/visits': typeof AuthenticatedVisitsRoute
   '/c/$id': typeof CIdRoute
+  '/parent-followup/$token': typeof ParentFollowupTokenRoute
   '/q/$token': typeof QTokenRoute
   '/survey/$token': typeof SurveyTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -485,6 +493,7 @@ export interface FileRoutesById {
   '/_authenticated/users': typeof AuthenticatedUsersRoute
   '/_authenticated/visits': typeof AuthenticatedVisitsRoute
   '/c/$id': typeof CIdRoute
+  '/parent-followup/$token': typeof ParentFollowupTokenRoute
   '/q/$token': typeof QTokenRoute
   '/survey/$token': typeof SurveyTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -540,6 +549,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/visits'
     | '/c/$id'
+    | '/parent-followup/$token'
     | '/q/$token'
     | '/survey/$token'
     | '/.lovable/oauth/consent'
@@ -593,6 +603,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/visits'
     | '/c/$id'
+    | '/parent-followup/$token'
     | '/q/$token'
     | '/survey/$token'
     | '/.lovable/oauth/consent'
@@ -647,6 +658,7 @@ export interface FileRouteTypes {
     | '/_authenticated/users'
     | '/_authenticated/visits'
     | '/c/$id'
+    | '/parent-followup/$token'
     | '/q/$token'
     | '/survey/$token'
     | '/.lovable/oauth/consent'
@@ -683,6 +695,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   ReturnRoute: typeof ReturnRoute
   CIdRoute: typeof CIdRoute
+  ParentFollowupTokenRoute: typeof ParentFollowupTokenRoute
   QTokenRoute: typeof QTokenRoute
   SurveyTokenRoute: typeof SurveyTokenRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
@@ -870,6 +883,13 @@ declare module '@tanstack/react-router' {
       path: '/c/$id'
       fullPath: '/c/$id'
       preLoaderRoute: typeof CIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/parent-followup/$token': {
+      id: '/parent-followup/$token'
+      path: '/parent-followup/$token'
+      fullPath: '/parent-followup/$token'
+      preLoaderRoute: typeof ParentFollowupTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/q/$token': {
@@ -1165,6 +1185,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   ReturnRoute: ReturnRoute,
   CIdRoute: CIdRoute,
+  ParentFollowupTokenRoute: ParentFollowupTokenRoute,
   QTokenRoute: QTokenRoute,
   SurveyTokenRoute: SurveyTokenRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,

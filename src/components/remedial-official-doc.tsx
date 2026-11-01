@@ -17,7 +17,7 @@ export function RemedialOfficialDoc({ p, students, max, info, analysisId }: { p:
     {heading('ثالثًا','الأهداف العلاجية القابلة للقياس')}{table(['المهارة المستهدفة','المستوى الحالي','المستوى المستهدف'],o.goals.map(g => [g.skill,g.current,g.target]))}
     {heading('رابعًا','الإجراءات العلاجية والمسؤوليات')}{table(['م','الإجراء','المسؤول','المدة'],o.steps.map((s,i) => [String(i+1),s.action,s.owner,s.duration]))}
     {!o.steps.length && <p className="mt-2 whitespace-pre-wrap">{p.activities}</p>}
-    <div className="break-inside-avoid">{heading('خامسًا','سجل المتابعة الأسبوعية')}{table(['الأسبوع','ما نُفّذ من إجراءات','مؤشر التقدم / الملاحظات'],o.weekly.map(w => [w.week,w.work,w.notes]))}</div>
+    <div className="break-inside-avoid">{heading('خامسًا','سجل المتابعة الأسبوعية')}{table(['الأسبوع / التاريخ','ما نُفّذ من إجراءات','الحالة','مؤشر التقدم / الملاحظات'],o.weekly.map(w => [[w.week,w.date].filter(Boolean).join(' · '),w.work,w.status||'لم يُحدد',w.notes]))}</div>
     {p.sessions.length>0 && table(['التاريخ','الجلسة المنفذة','الحضور'],p.sessions.map(s => [s.date,s.topic,`${p.students.length-s.absent.length} / ${p.students.length}`]))}
     {heading('سادسًا','التقييم البعدي والقرار')}{table(['المؤشر','قبل الخطة','بعد الخطة'],o.evaluations.map(e => [e.indicator,e.before,e.after]))}
     {table(['اسم الطالب',`الدرجة قبل (من ${max})`,'إعادة القياس'],p.students.map(n => [n,String(students.find(s => s.n===n)?.score ?? '—'),String(p.post[n] ?? '—')]))}
