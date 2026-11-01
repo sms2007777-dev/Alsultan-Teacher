@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { parentMessage, proposedCard, studentMeasurement } from "./parent-cards";
+import { parentMessage, proposedCard, studentMeasurement, cardSnapshot, canShareCard } from "./parent-cards";
 describe("individual family cards", () => {
+  it("blocks sharing without a teacher signature and approval", () => {
+    expect(canShareCard(null, "card")).toBe(false);
+    expect(canShareCard({ teacher_name: "معلم", signature: "", approved_at: "date", snapshot_key: "card" }, "card")).toBe(false);
+  });
+  it("invalidates approval when the saved card changes", () => {
+    const plan = { id: "plan1", skills: "الضرب", end: "" }; const draft = proposedCard("الضرب", "");
+    const m = studentMeasurement([], "أحمد", {}, 20);
+    const snapshot = cardSnapshot(plan, "أحمد", draft, m, 20, { subject: "رياضيات" });
+    const approval = { teacher_name: "معلم", signature: "data:image/png;base64,abc", approved_at: "date", snapshot_key: snapshot };
+    expect(canShareCard(approval, snapshot)).toBe(true);
+    expect(canShareCard(approval, cardSnapshot(plan, "أحمد", { ...draft, goal: "القسمة" }, m, 20, { subject: "رياضيات" }))).toBe(false);
+  });
   it("provides three proposed weekly challenges without claimed completion", () => {
     const card = proposedCard("الضرب", "2026-11-08");
     expect(card.tasks).toHaveLength(3); expect(card.completed).toEqual([false, false, false]); expect(card.goal).toBe("الضرب");
