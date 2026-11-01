@@ -413,7 +413,7 @@ export function ResultsWizard({ initial, onSave, importFile }: {
         )}
 
         {step === 6 && (!all.length ? <p className={`${card} text-center text-sm text-muted-foreground`}>أدخل الدرجات أولًا حتى تُبنى الخطط على نتائج التحليل.</p>
-          : <ResultsPlans plans={W.plans ?? []} onChange={(p) => setW((w) => ({ ...w, plans: p }))} students={all.map((s) => ({ n: s.n, c: s.c, score: isG(s[k]) ? (s[k] as number) : null }))} pass={C.P} near={+W.set.near || 10} max={C.M} subject={I.subject} onPrint={printPlan} />)}
+          : <ResultsPlans plans={W.plans ?? []} onChange={(p) => setW((w) => ({ ...w, plans: p }))} students={all.map((s) => ({ n: s.n, c: s.c, score: isG(s[k]) ? (s[k] as number) : null }))} pass={C.P} near={+W.set.near || 10} max={C.M} subject={I.subject} info={{ grade: gradeDisplay(I.grade), school: I.school, teacher: I.teacher }} onPrint={printPlan} onSaveCards={(plans) => onSave({ ...W, plans })} />)}
 
         <div className="mt-4 flex items-center justify-between">
           {step > 0 ? <button onClick={() => setStep(step - 1)} className={`${btn} border border-border bg-card`}><ArrowRight className="h-4 w-4" /> السابق</button> : <span />}

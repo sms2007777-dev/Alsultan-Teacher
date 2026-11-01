@@ -10,6 +10,8 @@ import { printPage } from "@/lib/print";
 import { byGrade, gradeDisplay, gradeSectionLabel, cleanSections } from "@/lib/grade-order";
 import { ar, normName, pdfToImages } from "@/lib/schedule-utils";
 import { PlanDoc, type Plan } from "@/components/results-plans";
+import { ParentCards } from "@/components/parent-card";
+import { Button } from "@/components/ui/button";
 import { ResultsInsights } from "@/components/results-insights";
 import { ResultsProgress } from "@/components/results-progress";
 import { StrugglersReport } from "@/components/strugglers-report";
@@ -139,6 +141,7 @@ function ResultsPage() {
   const [showTh, setShowTh] = useState(false);
   const [strug, setStrug] = useState(false);
   const [showPlans, setShowPlans] = useState(false);
+  const [parent, setParent] = useState<{ a: Analysis; p: Plan } | null>(null);
   const [prog, setProg] = useState(false);
   const [pp, setPp] = useState<{ kind: "analysis"; a: Analysis } | { kind: "plan"; a: Analysis; p: Plan } | null>(null);
   const doPrint = (t: NonNullable<typeof pp>) => {
@@ -258,7 +261,7 @@ function ResultsPage() {
         ) : strug ? (
           <StrugglersReport list={list as any} onBack={() => setStrug(false)} />
         ) : showPlans ? (
-          <div className="ra-screen"><PlansHub groups={planGroups.filter((g) => match(g.a, pq) || g.plans.some((p: any) => JSON.stringify(p).includes(pq.trim())))} q={pq} setQ={setPq} onBack={() => setShowPlans(false)} onPrint={(a, p) => doPrint({ kind: "plan", a, p })} onOpen={(a) => { setShowPlans(false); setCur(a); }} /></div>
+          <div className="ra-screen"><PlansHub groups={planGroups.filter((g) => match(g.a, pq) || g.plans.some((p: any) => JSON.stringify(p).includes(pq.trim())))} q={pq} setQ={setPq} onBack={() => setShowPlans(false)} onPrint={(a, p) => doPrint({ kind: "plan", a, p })} onParent={(a, p) => setParent({ a, p })} onOpen={(a) => { setShowPlans(false); setCur(a); }} /></div>
         ) : (
           <div className="ra-screen">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -288,6 +291,15 @@ function ResultsPage() {
         )}
       </main>
       <div className="ra-quick">{pp?.kind === "analysis" ? <AnalysisPrintDoc a={pp.a} /> : pp?.kind === "plan" ? <PlanQuickPrint a={pp.a} p={pp.p} /> : null}</div>
+      {parent && <ParentCards key={`${parent.a.id}-${parent.p.id}`} plan={parent.p} students={studentsOf(parent.a)} max={Number(wizOf(parent.a).set?.max) || parent.a.max_score} info={{ subject: parent.a.subject, grade: gradeDisplay(parent.a.grade), school: wizInfo(parent.a).school, teacher: wizInfo(parent.a).teacher }} onClose={() => setParent(null)} onSave={async (name, draft) => {
+        if (!parent.a.id) throw new Error("missing analysis");
+        const wizard = wizOf(parent.a);
+        const p = { ...parent.p, parentCards: { ...parent.p.parentCards, [name]: draft } };
+        const updated = { ...wizard, plans: (wizard.plans as Plan[]).map((x) => x.id === p.id ? p : x) };
+        const { error } = await supabase.from("result_analyses").update({ wizard: updated } as never).eq("id", parent.a.id);
+        if (error) throw error;
+        setParent({ a: { ...parent.a, wizard: updated } as Analysis, p }); void load(); toast.success("حُفظت البطاقة");
+      }} />}
     </div>
   );
 }
@@ -362,7 +374,7 @@ function PlanQuickPrint({ a, p }: { a: Analysis; p: Plan }) {
 }
 
 /** شاشة الخطط العلاجية والإثرائية والدعم المولدة من كل التحليلات المحفوظة */
-function PlansHub({ groups, onBack, onPrint, onOpen, q, setQ }: { q: string; setQ: (v: string) => void; groups: { a: Analysis; plans: Plan[] }[]; onBack: () => void; onPrint: (a: Analysis, p: Plan) => void; onOpen: (a: Analysis) => void }) {
+function PlansHub({ groups, onBack, onPrint, onOpen, onParent, q, setQ }: { q: string; setQ: (v: string) => void; groups: { a: Analysis; plans: Plan[] }[]; onBack: () => void; onPrint: (a: Analysis, p: Plan) => void; onOpen: (a: Analysis) => void; onParent: (a: Analysis, p: Plan) => void }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -387,6 +399,7 @@ function PlansHub({ groups, onBack, onPrint, onOpen, q, setQ }: { q: string; set
                       <p className="mt-1 text-xs text-muted-foreground">الطلاب {ar(p.students.length)} · الجلسات {ar(p.sessions?.length ?? 0)}/{ar(p.sessionsPlanned)} · {p.start} — {p.end}</p>
                     </div>
                     <button onClick={() => onPrint(g.a, p)} className="mt-3 inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground"><Printer className="h-4 w-4" /> طباعة سريعة</button>
+                    {p.type === "rem" && <Button variant="outline" size="sm" className="mt-2" onClick={() => onParent(g.a, p)}>بطاقات ولي الأمر</Button>}
                   </div>
                 ))}
               </div>
