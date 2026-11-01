@@ -841,6 +841,13 @@
       "when": 1793470914503,
       "tag": "0119_curriculum_exec_edit_mode",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1793558678376,
+      "tag": "0120_parent_card_teacher_approvals",
+      "breakpoints": true
     }
   ]
 }

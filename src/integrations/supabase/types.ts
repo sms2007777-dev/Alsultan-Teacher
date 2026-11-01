@@ -2023,6 +2023,50 @@ export type Database = {
           },
         ]
       }
+      parent_card_approvals: {
+        Row: {
+          analysis_id: string
+          approved_at: string
+          id: string
+          plan_id: string
+          signature: string
+          snapshot_key: string
+          student_name: string
+          teacher_name: string
+          teacher_user_id: string
+        }
+        Insert: {
+          analysis_id: string
+          approved_at?: string
+          id?: string
+          plan_id: string
+          signature: string
+          snapshot_key: string
+          student_name: string
+          teacher_name: string
+          teacher_user_id: string
+        }
+        Update: {
+          analysis_id?: string
+          approved_at?: string
+          id?: string
+          plan_id?: string
+          signature?: string
+          snapshot_key?: string
+          student_name?: string
+          teacher_name?: string
+          teacher_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parent_card_approvals_analysis_id_fkey"
+            columns: ["analysis_id"]
+            isOneToOne: false
+            referencedRelation: "result_analyses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pd_plan_items: {
         Row: {
           activity_type: string

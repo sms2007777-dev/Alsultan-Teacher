@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Pencil, Plus, Printer, RotateCcw, Trash2, Zap } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ParentCards } from "@/components/parent-card";
+import type { ParentCardDraft } from "@/lib/parent-cards";
 
 /* بنك الاستراتيجيات وأدوات التقويم */
 export const BANK = {
@@ -32,6 +35,7 @@ export type Plan = {
   id: string; type: "rem" | "enr"; title: string; students: string[]; skills: string; strategy: string; activities: string; tool: string;
   weeks: number; sessionsPlanned: number; start: string; end: string; status: "active" | "done"; notes: string;
   sessions: Session[]; post: Record<string, number | null>;
+  parentCards?: Record<string, ParentCardDraft>;
 };
 export type PStudent = { n: string; c: string; score: number | null };
 
@@ -53,10 +57,14 @@ export function planGain(p: Plan, scoreOf: (n: string) => number | null, max: nu
   return d.length ? d.reduce((x, y) => x + y, 0) / d.length : null;
 }
 
-export function ResultsPlans({ plans, onChange, students, pass, near, max, subject, onPrint }: {
+export function ResultsPlans({ plans, onChange, students, pass, near, max, subject, onPrint, info, onSaveCards, analysisId }: {
   plans: Plan[]; onChange: (p: Plan[]) => void; students: PStudent[]; pass: number; near: number; max: number; subject: string; onPrint: (p: Plan) => void;
+  analysisId?: string | undefined;
+  info?: { grade: string; school: string; teacher: string }; onSaveCards: (plans: Plan[]) => Promise<boolean>;
 }) {
   const [edit, setEdit] = useState<Plan | null>(null);
+  const [parentId, setParentId] = useState<string | null>(null);
+  const parentPlan = plans.find((p) => p.id === parentId);
   const [follow, setFollow] = useState<string | null>(null);
   const [measure, setMeasure] = useState<string | null>(null);
   const graded = students.filter((s) => isG(s.score));
@@ -118,6 +126,7 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
                 <button onClick={() => setMeasure(measure === p.id ? null : p.id)} className={`${btn} border border-border`}><RotateCcw className="h-3.5 w-3.5" /> إعادة القياس</button>
                 <button onClick={() => setEdit({ ...p })} className={`${btn} border border-border`} aria-label="تعديل"><Pencil className="h-3.5 w-3.5" /></button>
                 <button onClick={() => onPrint(p)} className={`${btn} border border-border`} aria-label="طباعة"><Printer className="h-3.5 w-3.5" /></button>
+                {p.type === "rem" && <Button size="sm" variant="outline" onClick={() => setParentId(p.id)}>بطاقات ولي الأمر</Button>}
                 <button onClick={() => upd(p.id, { status: p.status === "done" ? "active" : "done" })} className={`${btn} border border-border`}>{p.status === "done" ? "إعادة فتح" : "✔ إغلاق"}</button>
                 <button onClick={() => { if (confirm("حذف هذه الخطة؟")) onChange(plans.filter((x) => x.id !== p.id)); }} className={`${btn} text-destructive`} aria-label="حذف"><Trash2 className="h-3.5 w-3.5" /></button>
               </div>
@@ -155,6 +164,11 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
         </div>
       )}
 
+      {parentPlan && <ParentCards analysisId={analysisId} plan={parentPlan} students={students} max={max} info={{ ...info, subject }} onClose={() => setParentId(null)} onSave={async (name, draft) => {
+        const next = plans.map((p) => p.id === parentPlan.id ? { ...p, parentCards: { ...p.parentCards, [name]: draft } } : p);
+        if (!await onSaveCards(next)) throw new Error("save failed");
+        onChange(next); toast.success("حُفظت البطاقة والخطة");
+      }} />}
       {edit && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-3" onClick={() => setEdit(null)}>
           <div className="max-h-[92vh] w-full max-w-2xl space-y-3 overflow-auto rounded-2xl bg-card p-4" onClick={(e) => e.stopPropagation()}>
