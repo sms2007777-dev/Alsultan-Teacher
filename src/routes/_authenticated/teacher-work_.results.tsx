@@ -14,6 +14,8 @@ import { ParentCards } from "@/components/parent-card";
 import { Button } from "@/components/ui/button";
 import { ResultsInsights } from "@/components/results-insights";
 import { ResultsProgress } from "@/components/results-progress";
+import { StudentSuccess } from "@/components/student-success";
+import { excellenceCard } from "@/lib/parent-cards";
 import { StrugglersReport } from "@/components/strugglers-report";
 import { ResultsWizard, blankWizard, type WState } from "@/components/results-wizard";
 import { analyzeResults, extractResults, type EnrichRow, type PlanRow, type ResultsAI } from "@/lib/results-ai.functions";
@@ -143,6 +145,7 @@ function ResultsPage() {
   const [showPlans, setShowPlans] = useState(false);
   const [parent, setParent] = useState<{ a: Analysis; p: Plan } | null>(null);
   const [prog, setProg] = useState(false);
+  const [success, setSuccess] = useState(false);
   const [pp, setPp] = useState<{ kind: "analysis"; a: Analysis } | { kind: "plan"; a: Analysis; p: Plan } | null>(null);
   const doPrint = (t: NonNullable<typeof pp>) => {
     setPp(t);
@@ -254,6 +257,13 @@ function ResultsPage() {
             if (error) { toast.error("تعذّر الحفظ"); return false; }
             setCur((c) => (c ? { ...c, id: (data as any).id } : c)); void load(); return true;
           }} />
+        ) : success ? (
+          <StudentSuccess list={list} onBack={() => setSuccess(false)} onCard={async (aid, name) => {
+            const a = list.find((a) => a.id === aid); if (!a) return;
+            const existing = ((wizOf(a).plans ?? []) as Plan[]).find((p) => p.id === `excellence-${name}`);
+            const p: Plan = existing ?? { id: `excellence-${name}`, type: "enr", title: `بطاقة تحفيز ${name}`, students: [name], skills: "المحافظة على التميّز", strategy: "تحفيز ودعم الأسرة", activities: "", tool: "درجات الاختبارات", weeks: 1, sessionsPlanned: 0, start: "", end: "", status: "active", notes: "", sessions: [], post: {}, parentCards: { [name]: excellenceCard() } };
+            setParent({ a, p });
+          }} />
         ) : insight ? (
           <ResultsInsights list={list as any} initial={insight} isAdmin={isAdmin} onBack={() => setInsight(null)} />
         ) : prog ? (
@@ -266,6 +276,7 @@ function ResultsPage() {
           <div className="ra-screen">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div><h1 className="text-2xl font-extrabold text-primary">تحليل النتائج</h1><p className="text-sm text-muted-foreground">حوّل نتائج الطلاب إلى تشخيص وخطط علاجية وإثرائية قابلة للمتابعة.</p></div>
+              <Button variant="outline" onClick={() => setSuccess(true)}>تميّز الطلاب ومتابعة التقدم</Button>
               <div className="flex flex-wrap gap-2"><button onClick={() => setProg(true)} className="inline-flex h-11 items-center gap-2 rounded-lg bg-gold px-4 font-bold text-primary">التحليل الشامل والمتابعة</button><button onClick={() => setInsight("student")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">تقرير الطالب المتعثر</button><button onClick={() => setInsight("teacher")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">تقرير المعلم</button><button onClick={() => setStrug(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">الطلاب المتعثرون حسب الصف</button><button onClick={() => setShowPlans(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold bg-gold/10 px-4 font-bold text-primary"><ClipboardList className="h-4 w-4" /> الخطط العلاجية والإثرائية{planTotal ? ` (${ar(planTotal)})` : ""}</button><button onClick={() => setCur(blank())} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 font-bold text-primary-foreground"><Plus className="h-4 w-4" /> تحليل جديد</button></div>
             </div>
             <div className="mt-4"><SearchBox q={q} setQ={setQ} ph="ابحث عن تحليل بالعنوان أو المادة أو الصف أو المعلم أو نوع الاختبار" /></div>
@@ -295,7 +306,8 @@ function ResultsPage() {
         if (!parent.a.id) throw new Error("missing analysis");
         const wizard = wizOf(parent.a);
         const p = { ...parent.p, parentCards: { ...parent.p.parentCards, [name]: draft } };
-        const updated = { ...wizard, plans: (wizard.plans as Plan[]).map((x) => x.id === p.id ? p : x) };
+        const plans = (wizard.plans ?? []) as Plan[];
+        const updated = { ...wizard, plans: plans.some((x) => x.id === p.id) ? plans.map((x) => x.id === p.id ? p : x) : [...plans, p] };
         const { error } = await supabase.from("result_analyses").update({ wizard: updated } as never).eq("id", parent.a.id);
         if (error) throw error;
         setParent({ a: { ...parent.a, wizard: updated } as Analysis, p }); void load(); toast.success("حُفظت البطاقة");

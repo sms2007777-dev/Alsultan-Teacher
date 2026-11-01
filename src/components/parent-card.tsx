@@ -7,7 +7,7 @@ import type { Plan, PStudent } from "@/components/results-plans";
 import { parentMessage, proposedCard, studentMeasurement, cardSnapshot, canShareCard, type CardApproval, type ParentCardDraft } from "@/lib/parent-cards";
 import { getCardApproval, approveParentCard } from "@/lib/parent-card-approval.functions";
 import { SignaturePad } from "@/components/signature-pad";
-import { MOTIVATION } from "@/lib/parent-cards";
+import { MOTIVATION, excellenceCard } from "@/lib/parent-cards";
 
 type Info = { subject: string; grade?: string; school?: string; teacher?: string };
 export function ParentCards({ plan, students, max, info, analysisId, onClose, onSave }: {
@@ -17,7 +17,7 @@ export function ParentCards({ plan, students, max, info, analysisId, onClose, on
 }) {
   const names = [...new Set(plan.students)];
   const [name, setName] = useState(names[0] ?? "");
-  const [draft, setDraft] = useState<ParentCardDraft>(() => plan.parentCards?.[names[0] ?? ""] ?? proposedCard(plan.skills, plan.end));
+  const [draft, setDraft] = useState<ParentCardDraft>(() => plan.parentCards?.[names[0] ?? ""] ?? (plan.type === "enr" ? excellenceCard() : proposedCard(plan.skills, plan.end)));
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [approval, setApproval] = useState<CardApproval | null>(null);
@@ -30,15 +30,15 @@ export function ParentCards({ plan, students, max, info, analysisId, onClose, on
   const messageText = message ?? parentMessage(name, info.subject, draft);
   const excellence = draft.kind === "excellence";
   const snapshot = cardSnapshot(plan, name, draft, measured, max, info);
-  const approved = canShareCard(approval, snapshot) && message === null;
+  const approved = excellence || (canShareCard(approval, snapshot) && message === null);
   useEffect(() => {
     setApproval(null); setSignature(null); setReviewed(false);
-    if (!analysisId || !name) return;
+    if (!analysisId || !name || plan.type === "enr") return;
     let active = true;
     void readApproval({ data: { analysisId, planId: plan.id, student: name } }).then((value) => { if (active) setApproval(value); }).catch(() => {});
     return () => { active = false; };
   }, [analysisId, plan.id, name]);
-  const choose = (value: string) => { setName(value); setDraft(plan.parentCards?.[value] ?? proposedCard(plan.skills, plan.end)); setMessage(null); };
+  const choose = (value: string) => { setName(value); setDraft(plan.parentCards?.[value] ?? (plan.type === "enr" ? excellenceCard() : proposedCard(plan.skills, plan.end))); setMessage(null); };
   const update = (next: ParentCardDraft) => { setDraft(next); setMessage(null); };
   const download = (blob: Blob, extension: string) => {
     const url = URL.createObjectURL(blob); const a = document.createElement("a");
@@ -84,7 +84,7 @@ export function ParentCards({ plan, students, max, info, analysisId, onClose, on
           {excellence && <select aria-label="عبارات تحفيزية" className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm" value="" onChange={(e) => { if (e.target.value) update({ ...draft, encouragement: e.target.value }); }}><option value="">اختر عبارة تحفيزية</option>{MOTIVATION.map((v) => <option key={v}>{v}</option>)}</select>}
           <label className="block space-y-1 text-sm font-bold">موعد المتابعة<input type="date" className="h-10 w-full rounded-md border border-input bg-background px-2" value={draft.followup} onChange={(e) => update({ ...draft, followup: e.target.value })} /></label>
           <Button disabled={busy} onClick={async () => { setBusy(true); try { await onSave(name, draft); } catch { toast.error("تعذّر حفظ البطاقة"); } finally { setBusy(false); } }}><Save /> حفظ البطاقة</Button>
-          <div className="space-y-3 border-t border-border pt-4">
+          {!excellence && <div className="space-y-3 border-t border-border pt-4">
             <h3 className="font-bold text-primary">اعتماد معلم المادة</h3>
             {approved ? <p className="text-sm font-bold text-success">معتمدة وموقّعة بواسطة {approval?.teacher_name}</p> : <>
               <p className="text-xs text-muted-foreground">المشاركة متاحة بعد مراجعة المعلم وتوقيعه؛ تعديل البطاقة يتطلب اعتمادًا جديدًا.</p>
@@ -99,7 +99,7 @@ export function ParentCards({ plan, students, max, info, analysisId, onClose, on
               }}><Check /> اعتماد وتوقيع البطاقة</Button>
               {!analysisId && <p className="text-xs text-muted-foreground">احفظ التحليل أولًا ثم افتح البطاقة لاعتمادها.</p>}
             </>}
-          </div>
+          </div>}
         </div>
         <div className="space-y-3">
           <div ref={ref} data-parent-card className="overflow-hidden rounded-lg border border-gold bg-card text-card-foreground">
