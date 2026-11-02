@@ -144,7 +144,7 @@ function ResultsPage() {
   const [showTh, setShowTh] = useState(false);
   const [strug, setStrug] = useState(false);
   const [showPlans, setShowPlans] = useState(false);
-  const [parent, setParent] = useState<{ a: Analysis; p: Plan } | null>(null);
+  const [parent, setParent] = useState<{ a: Analysis; p: Plan; whole?: { score: number; max: number } | undefined } | null>(null);
   const [steps, setSteps] = useState<{ a: Analysis; p: Plan } | null>(null);
   const [prog, setProg] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -260,11 +260,11 @@ function ResultsPage() {
             setCur((c) => (c ? { ...c, id: (data as any).id } : c)); void load(); return true;
           }} />
         ) : success ? (
-          <StudentSuccess list={list} onBack={() => setSuccess(false)} onCard={async (aid, name) => {
+          <StudentSuccess list={list} onBack={() => setSuccess(false)} onCard={async (aid, name, whole) => {
             const a = list.find((a) => a.id === aid); if (!a) return;
             const existing = ((wizOf(a).plans ?? []) as Plan[]).find((p) => p.id === `excellence-${name}`);
             const p: Plan = existing ?? { id: `excellence-${name}`, type: "enr", title: `بطاقة تحفيز ${name}`, students: [name], skills: "المحافظة على التميّز", strategy: "تحفيز ودعم الأسرة", activities: "", tool: "درجات الاختبارات", weeks: 1, sessionsPlanned: 0, start: "", end: "", status: "active", notes: "", sessions: [], post: {}, parentCards: { [name]: excellenceCard() } };
-            setParent({ a, p });
+            setParent({ a, p, whole });
           }} />
         ) : insight ? (
           <ResultsInsights list={list as any} initial={insight} isAdmin={isAdmin} onBack={() => setInsight(null)} />
@@ -305,7 +305,7 @@ function ResultsPage() {
       </main>
       <div className="ra-quick">{pp?.kind === "analysis" ? <AnalysisPrintDoc a={pp.a} /> : pp?.kind === "plan" ? <PlanQuickPrint a={pp.a} p={pp.p} /> : null}</div>
       {steps && <RemedialOfficialEditor analysisId={steps.a.id} plan={steps.p} onClose={() => setSteps(null)} onSaved={() => { void load(); }} />}
-      {parent && <ParentCards analysisId={parent.a.id} analyses={list} key={`${parent.a.id}-${parent.p.id}`} plan={parent.p} students={studentsOf(parent.a)} max={Number(wizOf(parent.a).set?.max) || parent.a.max_score} info={{ subject: parent.a.subject, grade: gradeDisplay(parent.a.grade), school: wizInfo(parent.a).school, teacher: wizInfo(parent.a).teacher }} onClose={() => setParent(null)} onSave={async (name, draft) => {
+      {parent && <ParentCards analysisId={parent.a.id} analyses={list} key={`${parent.a.id}-${parent.p.id}`} plan={parent.p} students={studentsOf(parent.a)} max={Number(wizOf(parent.a).set?.max) || parent.a.max_score} info={{ subject: parent.a.subject, grade: gradeDisplay(parent.a.grade), school: wizInfo(parent.a).school, teacher: wizInfo(parent.a).teacher, whole: parent.whole }} onClose={() => setParent(null)} onSave={async (name, draft) => {
         if (!parent.a.id) throw new Error("missing analysis");
         const wizard = wizOf(parent.a);
         const p = { ...parent.p, parentCards: { ...parent.p.parentCards, [name]: draft } };

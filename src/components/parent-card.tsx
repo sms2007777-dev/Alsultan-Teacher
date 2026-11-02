@@ -16,7 +16,7 @@ import { createParentFollowup } from '@/lib/parent-followup.functions';
 import { followupMessage, type ParentFollowup } from '@/lib/parent-followup';
 import { ParentFollowupDoc } from '@/components/parent-followup-doc';
 
-type Info = { subject: string; grade?: string; school?: string; teacher?: string };
+type Info = { subject: string; grade?: string; school?: string; teacher?: string; whole?: { score: number; max: number } | undefined };
 export function ParentCards({ plan, students, max, info, analysisId, analyses = [], studentSection, onClose, onSave }: {
   plan: Plan; students: PStudent[]; max: number; info: Info; onClose: () => void;
   analysisId?: string | undefined;
@@ -42,7 +42,7 @@ export function ParentCards({ plan, students, max, info, analysisId, analyses = 
   const excellence = draft.kind === "excellence";
   const messageText = shared ? followupMessage(shared.value,shared.url) : message ?? (excellence ? excellenceMessage(name, info.school ?? "", draft.encouragement) : `${parentMessage(name, info.subject, draft)}\n${progressText}`);
   const [teacherOptions, setTeacherOptions] = useState<string[]>(() => (info.teacher ?? '').split(/[،,]/).map(v => v.trim()).filter(Boolean));
-  const teacherName = excellence ? singleCardTeacher(draft.teacherName ?? info.teacher ?? '') : info.teacher;
+  const teacherName = excellence ? '' : info.teacher;
   useEffect(() => {
     if (plan.type !== 'enr') return;
     void supabase.from('teachers').select('full_name').order('full_name').then(({ data }) => setTeacherOptions(old => [...new Set([...old, ...(data ?? []).map(t => t.full_name)])]));
@@ -96,7 +96,7 @@ export function ParentCards({ plan, students, max, info, analysisId, analyses = 
         <div className="space-y-4">
           <label className="block space-y-1 text-sm font-bold">الطالب<select className="h-10 w-full rounded-md border border-input bg-background px-2" value={name} onChange={(e) => choose(e.target.value)}>{names.map((n) => <option key={n}>{n}</option>)}</select></label>
           {measured.ambiguous && <p className="text-sm text-destructive">الاسم مكرر في أكثر من فصل؛ لا تُعرض درجاته حتى تتم مراجعة الهوية في التحليل.</p>}
-          {excellence && <label className="block space-y-1 text-sm font-bold">معلم البطاقة<select aria-label="معلم البطاقة" className="h-10 w-full rounded-md border border-input bg-background px-2" value={teacherName} onChange={e => update({ ...draft, teacherName: singleCardTeacher(e.target.value) })}><option value="">بدون اسم معلم</option>{[...new Set([...teacherOptions, ...(teacherName ? [teacherName] : [])])].map(n => <option key={n}>{n}</option>)}</select></label>}
+          
           {!excellence && <>
           <label className="block space-y-1 text-sm font-bold">هدف هذا الأسبوع<textarea rows={2} maxLength={240} className="w-full rounded-md border border-input bg-background p-2" value={draft.goal} onChange={(e) => update({ ...draft, goal: e.target.value })} /></label>
           <h3 className="flex items-center gap-2 font-bold text-primary"><Sparkles /> التحدّي الأسبوعي</h3>
@@ -139,10 +139,10 @@ export function ParentCards({ plan, students, max, info, analysisId, analyses = 
               <div className="mx-auto my-4 h-px w-32 bg-gold" />
               <h4 className="text-3xl font-extrabold text-gold [overflow-wrap:anywhere]">{name}</h4>
               <p className="mt-1 text-xs opacity-80">{gradeSectionLabel(successGrade(info.grade ?? ''), successSection(measured.section))}</p>
-              {measured.total !== null && measured.totalMax ? <div className="mx-auto mt-5 inline-flex items-center gap-2 rounded-full border border-gold bg-primary-foreground/10 px-5 py-2"><span className="text-xs">مجموع درجاته</span><b className="text-xl text-gold">{measured.total} / {measured.totalMax}</b></div> : null}
+              {(info.whole ?? (measured.total !== null && measured.totalMax ? { score: measured.total, max: measured.totalMax } : null)) ? <div className="mx-auto mt-5 inline-flex items-center gap-2 rounded-full border border-gold bg-primary-foreground/10 px-5 py-2"><span className="text-xs">مجموعه في جميع المواد</span><b className="text-xl text-gold">{info.whole?.score ?? measured.total} من {info.whole?.max ?? measured.totalMax}</b></div> : null}
               <p className="mx-auto mt-5 max-w-xs whitespace-pre-wrap text-lg font-bold leading-relaxed">«{draft.encouragement}»</p>
               <p className="mt-4 text-sm text-gold">⭐ ⭐ ⭐ ⭐ ⭐</p>
-              <div className="mt-5 flex justify-between gap-2 border-t border-gold/50 pt-3 text-xs opacity-90"><span>وكيل المدرسة</span>{teacherName && <span>معلم المادة: {teacherName}</span>}</div>
+              <div className="mt-5 flex justify-between gap-2 border-t border-gold/50 pt-3 text-xs opacity-90"><span className="w-full text-center font-bold">وكيل المدرسة / سلطان الخيبري</span></div>
             </div>
           </div> :           <div ref={ref} data-parent-card className="overflow-hidden rounded-lg border border-gold bg-card text-card-foreground">
             <div className="border-b-4 border-gold bg-primary p-5 text-primary-foreground"><p className="text-xs">{info.school || "منصة السلطان الذكية"}</p><h3 className="mt-2 text-xl font-extrabold">{excellence ? "تميّزك يضيء المستقبل" : "معًا نحو خطوة أجمل"}</h3><p className="mt-1 text-sm">{excellence ? "بطاقة تحفيز وتميّز" : "بطاقة دعم التعلّم"} · {info.subject}</p></div>
