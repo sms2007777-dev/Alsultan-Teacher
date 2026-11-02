@@ -50,6 +50,7 @@ import { Route as AuthenticatedDisciplinePeriodsRouteImport } from './routes/_au
 import { Route as AuthenticatedDisciplinePermissionsRouteImport } from './routes/_authenticated/discipline_.permissions'
 import { Route as AuthenticatedDisciplineSupervisionRouteImport } from './routes/_authenticated/discipline_.supervision'
 import { Route as AuthenticatedDisciplineTodayRouteImport } from './routes/_authenticated/discipline_.today'
+import { Route as AuthenticatedGrowthVolunteeringRouteImport } from './routes/_authenticated/growth_.volunteering'
 import { Route as AuthenticatedGrowthWorkshopsRouteImport } from './routes/_authenticated/growth_.workshops'
 import { Route as AuthenticatedMadrasatiAnalysisRouteImport } from './routes/_authenticated/madrasati_.analysis'
 import { Route as AuthenticatedPerformanceImpactRouteImport } from './routes/_authenticated/performance_.impact'
@@ -285,6 +286,12 @@ const AuthenticatedDisciplineTodayRoute =
     path: '/discipline/today',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedGrowthVolunteeringRoute =
+  AuthenticatedGrowthVolunteeringRouteImport.update({
+    id: '/growth_/volunteering',
+    path: '/growth/volunteering',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedGrowthWorkshopsRoute =
   AuthenticatedGrowthWorkshopsRouteImport.update({
     id: '/growth_/workshops',
@@ -398,6 +405,7 @@ export interface FileRoutesByFullPath {
   '/discipline/permissions': typeof AuthenticatedDisciplinePermissionsRoute
   '/discipline/supervision': typeof AuthenticatedDisciplineSupervisionRoute
   '/discipline/today': typeof AuthenticatedDisciplineTodayRoute
+  '/growth/volunteering': typeof AuthenticatedGrowthVolunteeringRoute
   '/growth/workshops': typeof AuthenticatedGrowthWorkshopsRoute
   '/madrasati/analysis': typeof AuthenticatedMadrasatiAnalysisRoute
   '/performance/impact': typeof AuthenticatedPerformanceImpactRoute
@@ -452,6 +460,7 @@ export interface FileRoutesByTo {
   '/discipline/permissions': typeof AuthenticatedDisciplinePermissionsRoute
   '/discipline/supervision': typeof AuthenticatedDisciplineSupervisionRoute
   '/discipline/today': typeof AuthenticatedDisciplineTodayRoute
+  '/growth/volunteering': typeof AuthenticatedGrowthVolunteeringRoute
   '/growth/workshops': typeof AuthenticatedGrowthWorkshopsRoute
   '/madrasati/analysis': typeof AuthenticatedMadrasatiAnalysisRoute
   '/performance/impact': typeof AuthenticatedPerformanceImpactRoute
@@ -508,6 +517,7 @@ export interface FileRoutesById {
   '/_authenticated/discipline_/permissions': typeof AuthenticatedDisciplinePermissionsRoute
   '/_authenticated/discipline_/supervision': typeof AuthenticatedDisciplineSupervisionRoute
   '/_authenticated/discipline_/today': typeof AuthenticatedDisciplineTodayRoute
+  '/_authenticated/growth_/volunteering': typeof AuthenticatedGrowthVolunteeringRoute
   '/_authenticated/growth_/workshops': typeof AuthenticatedGrowthWorkshopsRoute
   '/_authenticated/madrasati_/analysis': typeof AuthenticatedMadrasatiAnalysisRoute
   '/_authenticated/performance_/impact': typeof AuthenticatedPerformanceImpactRoute
@@ -564,6 +574,7 @@ export interface FileRouteTypes {
     | '/discipline/permissions'
     | '/discipline/supervision'
     | '/discipline/today'
+    | '/growth/volunteering'
     | '/growth/workshops'
     | '/madrasati/analysis'
     | '/performance/impact'
@@ -618,6 +629,7 @@ export interface FileRouteTypes {
     | '/discipline/permissions'
     | '/discipline/supervision'
     | '/discipline/today'
+    | '/growth/volunteering'
     | '/growth/workshops'
     | '/madrasati/analysis'
     | '/performance/impact'
@@ -673,6 +685,7 @@ export interface FileRouteTypes {
     | '/_authenticated/discipline_/permissions'
     | '/_authenticated/discipline_/supervision'
     | '/_authenticated/discipline_/today'
+    | '/_authenticated/growth_/volunteering'
     | '/_authenticated/growth_/workshops'
     | '/_authenticated/madrasati_/analysis'
     | '/_authenticated/performance_/impact'
@@ -990,6 +1003,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDisciplineTodayRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/growth_/volunteering': {
+      id: '/_authenticated/growth_/volunteering'
+      path: '/growth/volunteering'
+      fullPath: '/growth/volunteering'
+      preLoaderRoute: typeof AuthenticatedGrowthVolunteeringRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/growth_/workshops': {
       id: '/_authenticated/growth_/workshops'
       path: '/growth/workshops'
@@ -1108,6 +1128,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDisciplinePermissionsRoute: typeof AuthenticatedDisciplinePermissionsRoute
   AuthenticatedDisciplineSupervisionRoute: typeof AuthenticatedDisciplineSupervisionRoute
   AuthenticatedDisciplineTodayRoute: typeof AuthenticatedDisciplineTodayRoute
+  AuthenticatedGrowthVolunteeringRoute: typeof AuthenticatedGrowthVolunteeringRoute
   AuthenticatedGrowthWorkshopsRoute: typeof AuthenticatedGrowthWorkshopsRoute
   AuthenticatedMadrasatiAnalysisRoute: typeof AuthenticatedMadrasatiAnalysisRoute
   AuthenticatedPerformanceImpactRoute: typeof AuthenticatedPerformanceImpactRoute
@@ -1157,6 +1178,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDisciplineSupervisionRoute:
     AuthenticatedDisciplineSupervisionRoute,
   AuthenticatedDisciplineTodayRoute: AuthenticatedDisciplineTodayRoute,
+  AuthenticatedGrowthVolunteeringRoute: AuthenticatedGrowthVolunteeringRoute,
   AuthenticatedGrowthWorkshopsRoute: AuthenticatedGrowthWorkshopsRoute,
   AuthenticatedMadrasatiAnalysisRoute: AuthenticatedMadrasatiAnalysisRoute,
   AuthenticatedPerformanceImpactRoute: AuthenticatedPerformanceImpactRoute,
