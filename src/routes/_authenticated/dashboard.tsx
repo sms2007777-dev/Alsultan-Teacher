@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import sultanLogo from "@/assets/sultan-platform-logo.png.asset.json";
 import { LivePeriods } from "@/components/live-periods";
+import { DashboardPerfWidget } from "@/components/perf-celebrate";
 
 type MyTask = { id: string; task: string; start_date: string | null; end_date: string | null };
 
@@ -76,7 +77,7 @@ function Index() {
   const [showNew, setShowNew] = useState(false);
   const [newPasswordValue, setNewPasswordValue] = useState("");
   const [zoom, setZoom] = useState(1);
-  const { isAdmin, isTeacher, isStaff } = Route.useRouteContext();
+  const { isAdmin, isTeacher, isStaff, user } = Route.useRouteContext();
   const [myTasks, setMyTasks] = useState<MyTask[]>([]);
   const [capacities, setCapacities] = useState<string[]>([]);
   const [notifs, setNotifs] = useState<{ id: string; title: string; body: string; created_at: string; is_read: boolean }[]>([]);
@@ -338,6 +339,7 @@ function Index() {
               </dl>
             </div>
           </section>
+          <DashboardPerfWidget uid={user.id} />
 
           {!isAdmin && myTasks.length > 0 && (
             <section className="ds-card mt-6 rounded-2xl border border-gold/40 bg-card p-5">
