@@ -1,6 +1,6 @@
 import { successTracks, type SuccessAnalysis } from "@/lib/student-success";
 
-export type ParentCardDraft = { goal: string; tasks: string[]; completed: boolean[]; encouragement: string; followup: string; kind?: "excellence"; teacherName?: string };
+export type ParentCardDraft = { goal: string; tasks: string[]; completed: boolean[]; encouragement: string; followup: string; kind?: "excellence"; teacherName?: string; parentPhone?: string };
 export function singleCardTeacher(value: string): string { return value.split(/[،,;؛\n]/).map(v => v.trim()).find(Boolean) ?? ''; }
 export const MOTIVATION = ["تميّزك اليوم بداية لقممٍ أعلى غدًا.", "فخورون بك… واصل تألّقك.", "نجمٌ لامع، ومستقبلٌ أجمل ينتظرك.", "إتقانك يستحق الاحتفاء… والقادم أروع.", "اجتهادك صنع تميّزك، فاستمر على القمة."];
 export function excellenceCard(): ParentCardDraft { return { kind: "excellence", goal: "المحافظة على الإتقان والتقدم المستمر في الأداء", tasks: ["مراجعة ذكية: استرجع أهم أفكار الدرس دون النظر للكتاب ثم تحقق من إجابتك.", "سؤال مبدع: اقترح سؤالًا جديدًا حول ما تعلمته وناقشه مع معلمك.", "شارك نجاحك: اشرح فكرة أتقنتها لأسرتك بأسلوبك."], completed: [false, false, false], encouragement: MOTIVATION[0] ?? "", followup: "" }; }
@@ -48,3 +48,6 @@ export function parentMessage(name: string, subject: string, draft: ParentCardDr
   return [`ولي أمر الطالب ${name}، السلام عليكم ورحمة الله وبركاته.`, `بطاقة ${draft.kind === "excellence" ? "تحفيز وتميّز" : "دعم التعلّم"}${subject ? ` في ${subject}` : ""}.`, `هدفنا: ${draft.goal}`, "تحدّي هذا الأسبوع:", ...draft.tasks.filter((t) => t.trim()).map((t, i) => `${i + 1}. ${t}`), draft.followup ? `موعد المتابعة: ${draft.followup}` : "", draft.encouragement, "شكرًا لشراكتكم في دعم تعلّم ابنكم."].filter(Boolean).join("\n");
 }
 export function mayShareParentCard(kind: ParentCardDraft["kind"], approval: CardApproval | null, snapshot: string) { return kind === "excellence" || canShareCard(approval, snapshot); }
+
+/** Normalizes a Saudi/international mobile to wa.me digits (e.g. 0551234567 → 966551234567). */
+export function waPhone(raw: string): string | null { let d = raw.replace(/[٠-٩]/g, c => String("٠١٢٣٤٥٦٧٨٩".indexOf(c))).replace(/\D/g, ""); if (d.startsWith("00")) d = d.slice(2); if (d.startsWith("05") && d.length === 10) d = "966" + d.slice(1); if (d.startsWith("5") && d.length === 9) d = "966" + d; return d.length >= 11 && d.length <= 15 ? d : null; }

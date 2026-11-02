@@ -72,3 +72,9 @@ describe("individual family cards", () => {
     expect(message).toContain("أحمد"); expect(message).not.toContain("خالد");
   });
 });
+import { waPhone } from "./parent-cards";
+describe("waPhone", () => {
+  it("converts Saudi local mobile", () => { expect(waPhone("0551234567")).toBe("966551234567"); });
+  it("converts Arabic digits", () => { expect(waPhone("٠٥٥١٢٣٤٥٦٧")).toBe("966551234567"); });
+  it("rejects short numbers", () => { expect(waPhone("1234")).toBeNull(); });
+});
