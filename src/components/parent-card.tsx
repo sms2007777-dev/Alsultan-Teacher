@@ -42,7 +42,7 @@ export function ParentCards({ plan, students, max, info, analysisId, analyses = 
   const excellence = draft.kind === "excellence";
   const messageText = shared ? followupMessage(shared.value,shared.url) : message ?? (excellence ? excellenceMessage(name, info.school ?? "", draft.encouragement) : `${parentMessage(name, info.subject, draft)}\n${progressText}`);
   const [teacherOptions, setTeacherOptions] = useState<string[]>(() => (info.teacher ?? '').split(/[،,]/).map(v => v.trim()).filter(Boolean));
-  const teacherName = excellence ? singleCardTeacher(draft.teacherName ?? info.teacher ?? '') : info.teacher;
+  const teacherName = excellence ? '' : info.teacher;
   useEffect(() => {
     if (plan.type !== 'enr') return;
     void supabase.from('teachers').select('full_name').order('full_name').then(({ data }) => setTeacherOptions(old => [...new Set([...old, ...(data ?? []).map(t => t.full_name)])]));
