@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { strugglingMessage, waPhone } from "@/lib/parent-cards";
 import * as XLSX from "xlsx";
 import { ArrowRight, BarChart3, FileSpreadsheet, GitCompareArrows, GraduationCap, HeartPulse, Printer, TrendingDown, TrendingUp, Users, X } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -6,7 +7,7 @@ import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { ar, normName } from "@/lib/schedule-utils";
 import { byGrade, gradeSectionLabel, gradeDisplay } from "@/lib/grade-order";
-import { buildPlans, buildResults, buildTracks, periodLabel, PERIODS, responseOf, type AnalysisLike, type PeriodKey, type Track } from "@/lib/results-progress";
+import { buildPlans, buildResults, buildTracks, periodLabel, PERIODS, responseOf, type AnalysisLike, type PeriodKey, type PRes, type Track } from "@/lib/results-progress";
 
 type Tab = "link" | "strug" | "teacher" | "charts" | "rem";
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -130,6 +131,7 @@ function StrugTab({ rows, cur, SName, card, onPrint }: any) {
       <div className="overflow-x-auto"><table className={tbl}><thead><tr><th>م</th><th>الطالب</th><th>المادة</th><th>الصف / الفصل</th><th>المعلم</th><th>الفترة</th><th>الدرجة</th><th>النسبة</th><th>التغير</th></tr></thead>
         <tbody>{list.map((t, i) => { const c = cur(t); return <tr key={t.key + t.subject}><td className="text-center">{ar(i + 1)}</td><td><SName t={t} />{t.repeatedFail ? <span className="ms-1 rounded bg-destructive/10 px-1 text-[10px] text-destructive">متكرر</span> : null}</td><td>{t.subject}</td><td className="text-center">{gradeSectionLabel(t.grade, t.cls)}</td><td>{t.teachers.join("، ") || "—"}</td><td className="text-center">{periodLabel(c.period)}</td><td className="text-center">{ar(c.score)} / {ar(c.max)}</td><td className="text-center font-bold text-destructive">{pc(c.pct)}</td><td className="text-center"><Trend v={t.change} /></td></tr>; })}</tbody></table></div>
       {!list.length && <p className="mt-2 text-center text-sm text-muted-foreground">لا توجد حالات متعثرة وفق التصفية الحالية.</p>}
+      {list.length > 0 && <ParentNotices list={list} cur={cur} />}
     </div>
   );
 }
@@ -229,4 +231,22 @@ function StudentModal({ name, tracks, plans, tracksAll, onClose }: { name: strin
       </div>
     </div>
   );
+}
+
+function ParentNotices({ list, cur }: { list: Track[]; cur: (t: Track) => PRes }) {
+  const groups = [...new Map(list.map((t) => [t.key, list.filter((x) => x.key === t.key)])).values()];
+  const [phones, setPhones] = useState<Record<string, string>>({});
+  useEffect(() => { try { setPhones(JSON.parse(localStorage.getItem("strug-phones") ?? "{}")); } catch { /* ignore */ } }, []);
+  const setPhone = (k: string, v: string) => { const n = { ...phones, [k]: v }; setPhones(n); localStorage.setItem("strug-phones", JSON.stringify(n)); };
+  return <div className="mt-4 rounded-xl border border-gold/40 bg-gold-soft/30 p-3">
+    <b className="text-primary">💌 رسائل أولياء الأمور (طالب واحد = رسالة واحدة بكل مواده)</b>
+    <p className="mt-1 text-xs text-muted-foreground">الرسالة تطمئن ولي الأمر، توضح المواد ونسبها الفعلية، وتؤكد استمرار التحسّن مع توصيات للمتابعة. اكتب الجوال واضغط إرسال.</p>
+    <div className="mt-3 grid gap-2 md:grid-cols-2">{groups.map((g) => { const t = g[0]!; const ph = waPhone(phones[t.key] ?? ""); const msg = strugglingMessage(t.name, "", g.map((x) => ({ subject: x.subject, pct: cur(x).pct, change: x.change }))); return <div key={t.key} className="rounded-lg border border-border bg-card p-2 text-sm">
+      <div className="flex items-center justify-between gap-2"><b>{t.name}</b><span className="text-xs text-muted-foreground">{gradeSectionLabel(t.grade, t.cls)}</span></div>
+      <p className="mt-1 text-xs text-destructive">{g.map((x) => `${x.subject} ${pc(cur(x).pct)}`).join(" · ")}</p>
+      <div className="mt-2 flex gap-2"><input dir="ltr" inputMode="tel" placeholder="05xxxxxxxx" aria-label={`جوال ولي أمر ${t.name}`} className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-end" value={phones[t.key] ?? ""} onChange={(e) => setPhone(t.key, e.target.value)} />
+        <button type="button" disabled={!ph} onClick={() => window.open(`https://wa.me/${ph}?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer")} className="rounded-md bg-primary px-3 text-xs font-bold text-primary-foreground disabled:opacity-40">إرسال واتساب</button>
+        <button type="button" onClick={() => navigator.clipboard.writeText(msg)} className="rounded-md border border-border px-2 text-xs">نسخ</button></div>
+    </div>; })}</div>
+  </div>;
 }
