@@ -127,10 +127,10 @@ function PerformancePage() {
         ...(s.data ?? []).map((r) => r.full_name),
         ...(p.data ?? []).map((r) => r.display_name),
       ].filter((value): value is string => Boolean(value?.trim())))].sort((a, b) => a.localeCompare(b, "ar")));
-      for (const r of t.data ?? []) if (r.user_id && r.user_id !== user.id) map.set(r.user_id, { uid: r.user_id, name: r.full_name, role: "معلم", cat: "teacher", spec: r.specialization ?? "", count: cnt.get(r.user_id)?.size ?? 0, pct: pctOf(r.user_id, "teacher") });
+      for (const r of t.data ?? []) if (r.user_id && r.user_id !== user.id) map.set(r.user_id, { uid: r.user_id, name: r.full_name, role: "معلم", cat: "teacher", spec: r.specialization ?? "", count: cnt.get(r.user_id)?.size ?? 0, pct: Math.max(...CATS.map((x) => pctOf(r.user_id, x.key))) });
       for (const r of s.data ?? []) if (r.user_id && r.user_id !== user.id) {
         const c = detectCat(r.position ?? "") ?? "teacher"; const prev = map.get(r.user_id); const role = r.position || "إداري";
-        const staffPct = pctOf(r.user_id, c); const usePrev = !!prev && (prev.pct ?? 0) > staffPct;
+        const staffPct = Math.max(...CATS.map((x) => pctOf(r.user_id, x.key))); const usePrev = !!prev && (prev.pct ?? 0) > staffPct;
         map.set(r.user_id, { uid: r.user_id, name: r.full_name, role: prev ? `${role} · ${prev.role}` : role, cat: usePrev ? prev!.cat : c, spec: prev?.spec ?? "", count: cnt.get(r.user_id)?.size ?? 0, pct: usePrev ? (prev!.pct ?? 0) : staffPct });
       }
       setPeople([...map.values()].sort((a, b) => a.name.localeCompare(b.name, "ar")));
@@ -206,7 +206,7 @@ function PerformancePage() {
                   ))}
                 </div>
                 {people.length === 0 && <p className="mt-4 text-sm text-muted-foreground">لا توجد حسابات مفعّلة للمنسوبين بعد.</p>}
-                <Leaderboard rows={people.map((p) => ({ uid: p.uid, name: p.name, role: p.role, pct: p.pct ?? 0 }))} onOpen={(uid) => { const p = people.find((x) => x.uid === uid); if (p) { setViewing(p); setOpen(p.cat); setTab("ev"); } }} />
+                <Leaderboard rows={people.map((p) => ({ uid: p.uid, name: p.name, role: p.role, pct: p.pct ?? 0, count: p.count }))} onOpen={(uid) => { const p = people.find((x) => x.uid === uid); if (p) { setViewing(p); setOpen(p.cat); setTab("ev"); } }} />
               </section>
             )}
             {myCat === null && !isAdmin && <p className="mt-6 text-sm text-muted-foreground">لم تُحدَّد فئتك بعد من بياناتك في المنصة. تواصل مع مدير المنصة.</p>}
