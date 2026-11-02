@@ -144,7 +144,7 @@ function ResultsPage() {
   const [showTh, setShowTh] = useState(false);
   const [strug, setStrug] = useState(false);
   const [showPlans, setShowPlans] = useState(false);
-  const [parent, setParent] = useState<{ a: Analysis; p: Plan; whole?: { score: number; max: number } } | null>(null);
+  const [parent, setParent] = useState<{ a: Analysis; p: Plan; whole?: { score: number; max: number } | undefined } | null>(null);
   const [steps, setSteps] = useState<{ a: Analysis; p: Plan } | null>(null);
   const [prog, setProg] = useState(false);
   const [success, setSuccess] = useState(false);
