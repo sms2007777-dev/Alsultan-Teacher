@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { PdfPages } from '@/components/pdf-pages';
-import { NAFES_GRADES, groupNafesEvidence, validNafesGrade, type NafesEntry } from '@/lib/nafes-evidence';
+import { NAFES_GRADES, canAddNafesEvidence, groupNafesEvidence, validNafesGrade, type NafesEntry } from '@/lib/nafes-evidence';
 const options = (uid: string, isAdmin: boolean) => queryOptions({ queryKey: ['nafes-evidence', uid, isAdmin], queryFn: async () => {
   let request = supabase.from('perf_evidence').select('id,user_id,item_no,name,path,mime,created_at').eq('category', 'nafes').order('created_at', { ascending: false });
   if (!isAdmin) request = request.eq('user_id', uid);
@@ -50,7 +50,7 @@ function NafesPage() {
     const existing = data.entries.filter(e => e.user_id === user.id && e.item_no === uploadGrade).length;
     try {
       for (const file of Array.from(files)) {
-        if (existing + completed >= 10) { toast.error('الحد الأعلى ١٠ شواهد لكل صف في ملفك'); break; }
+        if (!canAddNafesEvidence(existing + completed)) { toast.error('الحد الأعلى ١٠ شواهد لكل صف في ملفك'); break; }
         if (!(file.type === 'application/pdf' || ['image/jpeg', 'image/png', 'image/webp'].includes(file.type))) { toast.error(`الملف «${file.name}»: اختر PDF أو صورة PNG أو JPEG أو WebP`); continue; }
         if (file.size > 25 * 1024 * 1024) { toast.error(`الملف «${file.name}» يتجاوز ٢٥ ميجابايت`); continue; }
         const ext = file.type === 'application/pdf' ? 'pdf' : file.type.split('/')[1];
