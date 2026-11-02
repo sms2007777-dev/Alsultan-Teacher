@@ -96,7 +96,7 @@ export function ParentCards({ plan, students, max, info, analysisId, analyses = 
         <div className="space-y-4">
           <label className="block space-y-1 text-sm font-bold">الطالب<select className="h-10 w-full rounded-md border border-input bg-background px-2" value={name} onChange={(e) => choose(e.target.value)}>{names.map((n) => <option key={n}>{n}</option>)}</select></label>
           {measured.ambiguous && <p className="text-sm text-destructive">الاسم مكرر في أكثر من فصل؛ لا تُعرض درجاته حتى تتم مراجعة الهوية في التحليل.</p>}
-          {excellence && <label className="block space-y-1 text-sm font-bold">معلم البطاقة<select aria-label="معلم البطاقة" className="h-10 w-full rounded-md border border-input bg-background px-2" value={teacherName} onChange={e => update({ ...draft, teacherName: singleCardTeacher(e.target.value) })}><option value="">بدون اسم معلم</option>{[...new Set([...teacherOptions, ...(teacherName ? [teacherName] : [])])].map(n => <option key={n}>{n}</option>)}</select></label>}
+          
           {!excellence && <>
           <label className="block space-y-1 text-sm font-bold">هدف هذا الأسبوع<textarea rows={2} maxLength={240} className="w-full rounded-md border border-input bg-background p-2" value={draft.goal} onChange={(e) => update({ ...draft, goal: e.target.value })} /></label>
           <h3 className="flex items-center gap-2 font-bold text-primary"><Sparkles /> التحدّي الأسبوعي</h3>
