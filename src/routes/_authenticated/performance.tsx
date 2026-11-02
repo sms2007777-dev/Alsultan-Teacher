@@ -10,6 +10,8 @@ import { extractPerfItems, generateVision, type PerfItem } from "@/lib/performan
 import { PerformancePortfolio } from "@/components/performance-portfolio";
 import { PerformanceReports } from "@/components/performance-reports";
 import { Button } from "@/components/ui/button";
+import { Celebration, GoldRing, Leaderboard, LevelCard } from "@/components/perf-celebrate";
+import { type CelebrationKind, celebrationFor, computeProgress, lineFor, levelFor, nearestItem } from "@/lib/perf-progress";
 
 export const Route = createFileRoute("/_authenticated/performance")({
   head: () => ({
@@ -42,7 +44,7 @@ type Course = { name: string; provider: string; date: string; hours: string };
 type CV = { display_name: string; school_name: string; national_id: string; qualification: string; specialization: string; subjects: string[]; hire_date: string; show_service: boolean; rank: string; vision: string; experience: string; courses: Course[] };
 const EMPTY_CV: CV = { display_name: "", school_name: "", national_id: "", qualification: "", specialization: "", subjects: [], hire_date: "", show_service: true, rank: "", vision: "", experience: "", courses: [] };
 const SUBJECTS = ["القرآن الكريم", "الدراسات الإسلامية", "اللغة العربية", "الرياضيات", "العلوم", "اللغة الإنجليزية", "الدراسات الاجتماعية", "المهارات الرقمية", "التربية الفنية", "التربية البدنية", "المهارات الحياتية", "التفكير الناقد"];
-type Person = { uid: string; name: string; role: string; cat: Cat; spec: string; count: number };
+type Person = { uid: string; name: string; role: string; cat: Cat; spec: string; count: number; pct?: number };
 type Ev = { id: string; item_no: string; path: string; name: string; mime: string };
 
 function detectCat(position: string): Cat | null {
@@ -114,6 +116,9 @@ function PerformancePage() {
         supabase.from("profiles").select("display_name"),
         supabase.from("perf_evidence").select("user_id, item_no, category").in("category", CATS.map(c => c.key)),
       ]);
+      const tpls = await supabase.from("perf_templates").select("category, items").in("category", CATS.map(c => c.key));
+      const tplItems = new Map((tpls.data ?? []).map((t) => [t.category, ((t.items as { no: string }[] | null) ?? []).map((i) => i.no)]));
+      const pctOf = (uid: string, c: Cat) => computeProgress(tplItems.get(c) ?? [], (e.data ?? []).filter((r) => r.user_id === uid && r.category === c).map((r) => r.item_no)).pct;
       const cnt = new Map<string, Set<string>>();
       for (const r of e.data ?? []) { const k = r.user_id; if (!cnt.has(k)) cnt.set(k, new Set()); cnt.get(k)!.add(`${r.category}/${r.item_no}`); }
       const map = new Map<string, Person>();
@@ -122,8 +127,8 @@ function PerformancePage() {
         ...(s.data ?? []).map((r) => r.full_name),
         ...(p.data ?? []).map((r) => r.display_name),
       ].filter((value): value is string => Boolean(value?.trim())))].sort((a, b) => a.localeCompare(b, "ar")));
-      for (const r of t.data ?? []) if (r.user_id && r.user_id !== user.id) map.set(r.user_id, { uid: r.user_id, name: r.full_name, role: "معلم", cat: "teacher", spec: r.specialization ?? "", count: cnt.get(r.user_id)?.size ?? 0 });
-      for (const r of s.data ?? []) if (r.user_id && r.user_id !== user.id) { const c = detectCat(r.position ?? ""); const prev = map.get(r.user_id); const role = r.position || "إداري"; map.set(r.user_id, { uid: r.user_id, name: r.full_name, role: prev ? `${role} · ${prev.role}` : role, cat: c ?? "teacher", spec: prev?.spec ?? "", count: cnt.get(r.user_id)?.size ?? 0 }); }
+      for (const r of t.data ?? []) if (r.user_id && r.user_id !== user.id) map.set(r.user_id, { uid: r.user_id, name: r.full_name, role: "معلم", cat: "teacher", spec: r.specialization ?? "", count: cnt.get(r.user_id)?.size ?? 0, pct: pctOf(r.user_id, "teacher") });
+      for (const r of s.data ?? []) if (r.user_id && r.user_id !== user.id) { const c = detectCat(r.position ?? ""); const prev = map.get(r.user_id); const role = r.position || "إداري"; map.set(r.user_id, { uid: r.user_id, name: r.full_name, role: prev ? `${role} · ${prev.role}` : role, cat: c ?? "teacher", spec: prev?.spec ?? "", count: cnt.get(r.user_id)?.size ?? 0, pct: pctOf(r.user_id, c ?? "teacher") }); }
       setPeople([...map.values()].sort((a, b) => a.name.localeCompare(b.name, "ar")));
     })();
   }, [isAdmin, user.id]);
@@ -197,6 +202,7 @@ function PerformancePage() {
                   ))}
                 </div>
                 {people.length === 0 && <p className="mt-4 text-sm text-muted-foreground">لا توجد حسابات مفعّلة للمنسوبين بعد.</p>}
+                <Leaderboard rows={people.map((p) => ({ uid: p.uid, name: p.name, role: p.role, pct: p.pct ?? 0 }))} onOpen={(uid) => { const p = people.find((x) => x.uid === uid); if (p) { setViewing(p); setOpen(p.cat); setTab("ev"); } }} />
               </section>
             )}
             {myCat === null && !isAdmin && <p className="mt-6 text-sm text-muted-foreground">لم تُحدَّد فئتك بعد من بياناتك في المنصة. تواصل مع مدير المنصة.</p>}
@@ -218,7 +224,7 @@ function PerformancePage() {
             </div>
             <div className="mt-6">
               {tab === "cv" ? <CvPanel key={viewing?.uid ?? "me"} readOnly={!!viewing} uid={viewing?.uid ?? user.id} name={viewing?.name ?? name} nameOptions={nameOptions} onNameChange={viewing ? undefined : setPerformanceName} baseSpec={viewing?.spec ?? baseSpec} role={CATS.find((c) => c.key === open)!.label.replace("شواهد أداء ", "")} hidden={hidden} setHidden={setHidden} isAdmin={isAdmin} />
-                : tab === "ev" ? <EvidencePanel key={viewing?.uid ?? "me"} readOnly={!!viewing} cat={open} uid={viewing?.uid ?? user.id} isAdmin={isAdmin} />
+                : tab === "ev" ? <EvidencePanel key={viewing?.uid ?? "me"} ownerName={viewing?.name ?? (performanceName || name)} roleLabel={CATS.find((c) => c.key === open)!.label.replace("شواهد أداء ", "")} readOnly={!!viewing} cat={open} uid={viewing?.uid ?? user.id} isAdmin={isAdmin} />
                   : tab === "reports" ? <PerformanceReports key={viewing?.uid ?? user.id} uid={viewing?.uid ?? user.id} name={viewing?.name ?? performanceName} readOnly={!!viewing} />
                   : <PerformancePortfolio key={`${viewing?.uid ?? "me"}-${open}`} uid={viewing?.uid ?? user.id} name={viewing?.name ?? performanceName} role={CATS.find((c) => c.key === open)!.label.replace("شواهد أداء ", "")} cat={open} hidden={hidden} />}
             </div>
@@ -349,7 +355,7 @@ function CvPanel({ uid, name, nameOptions, onNameChange, baseSpec, role, hidden,
   );
 }
 
-function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly }: { readOnly?: boolean; cat: Cat; uid: string; isAdmin: boolean }) {
+function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly, ownerName = "", roleLabel = "" }: { ownerName?: string; roleLabel?: string; readOnly?: boolean; cat: Cat; uid: string; isAdmin: boolean }) {
   const isAdmin = isAdminProp && !readOnly;
   const [items, setItems] = useState<PerfItem[] | null>(null);
   const [evs, setEvs] = useState<Ev[]>([]);
@@ -371,6 +377,8 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly }: { readOnly?
   }
   const closeViewer = () => { if (viewer) URL.revokeObjectURL(viewer.url); setViewer(null); };
   const fileRef = useRef<HTMLInputElement>(null);
+  const [party, setParty] = useState<{ kind: CelebrationKind; text: string } | null>(null);
+  const [card, setCard] = useState(false);
 
   const load = async () => {
     const [t, e] = await Promise.all([
@@ -378,6 +386,7 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly }: { readOnly?
       supabase.from("perf_evidence").select("id, item_no, path, name, mime").eq("user_id", uid).eq("category", cat).order("created_at"),
     ]);
     setItems((t.data?.items as PerfItem[]) ?? []); setEvs(e.data ?? []);
+    return e.data ?? [];
   };
   useEffect(() => { void load(); }, [cat, uid]);
 
@@ -407,6 +416,8 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly }: { readOnly?
     const room = MAX - have;
     if (room <= 0) { toast.error(`الحد الأقصى ${MAX} شواهد للبند`); return; }
     setBusy(p.no);
+    const nos = (items ?? []).map((i) => i.no);
+    const before = computeProgress(nos, evs.map((x) => x.item_no));
     try {
       if (p.replace) await remove(p.replace, true);
       for (const f of files.slice(0, room)) {
@@ -421,7 +432,14 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly }: { readOnly?
         log("upload", `${cat}/${p.no}/${f.name}`);
       }
       if (files.length > room) toast.message(`رُفع ${room} فقط (الحد ${MAX})`);
-      await load();
+      const fresh = await load();
+      const after = computeProgress(nos, fresh.map((x) => x.item_no));
+      const kind = p.replace ? null : celebrationFor(before, after);
+      if (kind) {
+        const text = kind === "level" ? `ارتقيت للمستوى ${levelFor(after.pct).name}! 🎖️` : lineFor(kind, fresh.length);
+        setParty({ kind, text });
+        if (kind === "level" || kind === "all") setTimeout(() => setCard(true), 2600);
+      }
     } finally { setBusy(null); pick.current = null; }
   }
   async function remove(ev: Ev, silent = false) {
@@ -503,9 +521,17 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly }: { readOnly?
       )}
       {items.length === 0 ? <p className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">لم تُضف بنود هذا الشاهد بعد{isAdmin ? " — ارفع ملف PDF المرجعي." : "."}</p> : (
         <>
-          <div className="rounded-2xl border border-border bg-card p-4">
-            <div className="flex justify-between text-sm"><span>اكتمال الملف</span><b className="text-primary">{pct.toLocaleString("ar-SA", { useGrouping: false })}٪ — {done.toLocaleString("ar-SA", { useGrouping: false })} من {items.length.toLocaleString("ar-SA", { useGrouping: false })}</b></div>
-            <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-gold transition-all" style={{ width: `${pct}%` }} /></div>
+          {party && <Celebration kind={party.kind} text={party.text} onDone={() => setParty(null)} />}
+          {card && <LevelCard pct={pct} name={ownerName} role={roleLabel} onClose={() => setCard(false)} />}
+          <div className="flex flex-wrap items-center gap-5 rounded-2xl border border-gold/40 bg-card p-4">
+            <GoldRing pct={pct} />
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-bold text-gold">مؤشر الإنجاز — المستوى {levelFor(pct).name}</div>
+              <div className="mt-1 font-display text-lg font-extrabold">{levelFor(pct).title}</div>
+              <div className="text-sm text-muted-foreground">{done.toLocaleString("ar-SA", { useGrouping: false })} من {items.length.toLocaleString("ar-SA", { useGrouping: false })} بنود مكتملة · {levelFor(pct).message}</div>
+              {(() => { const n = nearestItem(items.map((i) => i.no), Object.fromEntries(items.map((i) => [i.no, byItem.get(i.no)?.length ?? 0]))); return n && !readOnly ? <div className="mt-2 rounded-lg bg-gold/10 px-3 py-1.5 text-xs text-foreground">💡 البند {n.no} ينتظرك — {n.left === 1 ? "شاهد واحد فقط" : `${n.left.toLocaleString("ar-SA")} شواهد`} ويكتمل!</div> : null; })()}
+              <button onClick={() => setCard(true)} className="mt-3 rounded-lg bg-primary px-3 py-1.5 text-xs text-primary-foreground">بطاقة إنجازي</button>
+            </div>
           </div>
           {items.map((it) => {
             const list = byItem.get(it.no) ?? [];
