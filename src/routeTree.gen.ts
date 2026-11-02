@@ -54,6 +54,7 @@ import { Route as AuthenticatedGrowthVolunteeringRouteImport } from './routes/_a
 import { Route as AuthenticatedGrowthWorkshopsRouteImport } from './routes/_authenticated/growth_.workshops'
 import { Route as AuthenticatedMadrasatiAnalysisRouteImport } from './routes/_authenticated/madrasati_.analysis'
 import { Route as AuthenticatedPerformanceImpactRouteImport } from './routes/_authenticated/performance_.impact'
+import { Route as AuthenticatedPerformanceNafesRouteImport } from './routes/_authenticated/performance_.nafes'
 import { Route as AuthenticatedPlansDeliveryRouteImport } from './routes/_authenticated/plans_.delivery'
 import { Route as AuthenticatedRecognitionCertificatesRouteImport } from './routes/_authenticated/recognition_.certificates'
 import { Route as AuthenticatedReportsCenterExecutionRouteImport } from './routes/_authenticated/reports-center_.execution'
@@ -310,6 +311,12 @@ const AuthenticatedPerformanceImpactRoute =
     path: '/performance/impact',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedPerformanceNafesRoute =
+  AuthenticatedPerformanceNafesRouteImport.update({
+    id: '/performance_/nafes',
+    path: '/performance/nafes',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedPlansDeliveryRoute =
   AuthenticatedPlansDeliveryRouteImport.update({
     id: '/plans_/delivery',
@@ -409,6 +416,7 @@ export interface FileRoutesByFullPath {
   '/growth/workshops': typeof AuthenticatedGrowthWorkshopsRoute
   '/madrasati/analysis': typeof AuthenticatedMadrasatiAnalysisRoute
   '/performance/impact': typeof AuthenticatedPerformanceImpactRoute
+  '/performance/nafes': typeof AuthenticatedPerformanceNafesRoute
   '/plans/delivery': typeof AuthenticatedPlansDeliveryRoute
   '/recognition/certificates': typeof AuthenticatedRecognitionCertificatesRoute
   '/reports-center/execution': typeof AuthenticatedReportsCenterExecutionRoute
@@ -464,6 +472,7 @@ export interface FileRoutesByTo {
   '/growth/workshops': typeof AuthenticatedGrowthWorkshopsRoute
   '/madrasati/analysis': typeof AuthenticatedMadrasatiAnalysisRoute
   '/performance/impact': typeof AuthenticatedPerformanceImpactRoute
+  '/performance/nafes': typeof AuthenticatedPerformanceNafesRoute
   '/plans/delivery': typeof AuthenticatedPlansDeliveryRoute
   '/recognition/certificates': typeof AuthenticatedRecognitionCertificatesRoute
   '/reports-center/execution': typeof AuthenticatedReportsCenterExecutionRoute
@@ -521,6 +530,7 @@ export interface FileRoutesById {
   '/_authenticated/growth_/workshops': typeof AuthenticatedGrowthWorkshopsRoute
   '/_authenticated/madrasati_/analysis': typeof AuthenticatedMadrasatiAnalysisRoute
   '/_authenticated/performance_/impact': typeof AuthenticatedPerformanceImpactRoute
+  '/_authenticated/performance_/nafes': typeof AuthenticatedPerformanceNafesRoute
   '/_authenticated/plans_/delivery': typeof AuthenticatedPlansDeliveryRoute
   '/_authenticated/recognition_/certificates': typeof AuthenticatedRecognitionCertificatesRoute
   '/_authenticated/reports-center_/execution': typeof AuthenticatedReportsCenterExecutionRoute
@@ -578,6 +588,7 @@ export interface FileRouteTypes {
     | '/growth/workshops'
     | '/madrasati/analysis'
     | '/performance/impact'
+    | '/performance/nafes'
     | '/plans/delivery'
     | '/recognition/certificates'
     | '/reports-center/execution'
@@ -633,6 +644,7 @@ export interface FileRouteTypes {
     | '/growth/workshops'
     | '/madrasati/analysis'
     | '/performance/impact'
+    | '/performance/nafes'
     | '/plans/delivery'
     | '/recognition/certificates'
     | '/reports-center/execution'
@@ -689,6 +701,7 @@ export interface FileRouteTypes {
     | '/_authenticated/growth_/workshops'
     | '/_authenticated/madrasati_/analysis'
     | '/_authenticated/performance_/impact'
+    | '/_authenticated/performance_/nafes'
     | '/_authenticated/plans_/delivery'
     | '/_authenticated/recognition_/certificates'
     | '/_authenticated/reports-center_/execution'
@@ -1031,6 +1044,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPerformanceImpactRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/performance_/nafes': {
+      id: '/_authenticated/performance_/nafes'
+      path: '/performance/nafes'
+      fullPath: '/performance/nafes'
+      preLoaderRoute: typeof AuthenticatedPerformanceNafesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/plans_/delivery': {
       id: '/_authenticated/plans_/delivery'
       path: '/plans/delivery'
@@ -1132,6 +1152,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedGrowthWorkshopsRoute: typeof AuthenticatedGrowthWorkshopsRoute
   AuthenticatedMadrasatiAnalysisRoute: typeof AuthenticatedMadrasatiAnalysisRoute
   AuthenticatedPerformanceImpactRoute: typeof AuthenticatedPerformanceImpactRoute
+  AuthenticatedPerformanceNafesRoute: typeof AuthenticatedPerformanceNafesRoute
   AuthenticatedPlansDeliveryRoute: typeof AuthenticatedPlansDeliveryRoute
   AuthenticatedRecognitionCertificatesRoute: typeof AuthenticatedRecognitionCertificatesRoute
   AuthenticatedReportsCenterExecutionRoute: typeof AuthenticatedReportsCenterExecutionRoute
@@ -1182,6 +1203,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedGrowthWorkshopsRoute: AuthenticatedGrowthWorkshopsRoute,
   AuthenticatedMadrasatiAnalysisRoute: AuthenticatedMadrasatiAnalysisRoute,
   AuthenticatedPerformanceImpactRoute: AuthenticatedPerformanceImpactRoute,
+  AuthenticatedPerformanceNafesRoute: AuthenticatedPerformanceNafesRoute,
   AuthenticatedPlansDeliveryRoute: AuthenticatedPlansDeliveryRoute,
   AuthenticatedRecognitionCertificatesRoute:
     AuthenticatedRecognitionCertificatesRoute,
