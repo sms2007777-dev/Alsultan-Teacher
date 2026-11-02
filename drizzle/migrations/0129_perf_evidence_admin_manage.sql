@@ -1,0 +1,3 @@
+CREATE POLICY "perf_evidence admin update" ON public.perf_evidence FOR UPDATE TO authenticated USING (public.has_role(auth.uid(),'admin')) WITH CHECK (public.has_role(auth.uid(),'admin'));
+CREATE POLICY "perf_evidence admin delete" ON public.perf_evidence FOR DELETE TO authenticated USING (public.has_role(auth.uid(),'admin'));
+CREATE POLICY "perf files admin delete" ON storage.objects FOR DELETE TO authenticated USING (bucket_id = 'perf-evidence' AND public.has_role(auth.uid(),'admin'));
