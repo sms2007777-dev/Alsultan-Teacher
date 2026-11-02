@@ -13,12 +13,22 @@ import { printPage } from '@/lib/print';
 import { validVolunteerHours, volunteerSummary, type VolunteerEntry } from '@/lib/volunteering';
 
 const options = queryOptions({ queryKey: ['teacher-volunteering'], queryFn: async () => {
-  const [teachers, entries] = await Promise.all([
+  const [teachers, entries, staff, staffEntries] = await Promise.all([
     supabase.from('teachers').select('id, full_name').order('full_name'),
     supabase.from('teacher_volunteering').select('*').order('created_at', { ascending: false }),
+    supabase.from('staff').select('id, full_name, is_active').order('full_name'),
+    supabase.from('staff_volunteering').select('*').order('created_at', { ascending: false }),
   ]);
-  if (teachers.error || entries.error) throw new Error('تعذر تحميل سجل العمل التطوعي');
-  return { teachers: teachers.data ?? [], entries: (entries.data ?? []) as VolunteerEntry[] };
+  if (teachers.error || entries.error || staff.error || staffEntries.error) throw new Error('تعذر تحميل سجل العمل التطوعي');
+  const people = [
+    ...(teachers.data ?? []).map(t => ({ id: `t:${t.id}`, full_name: t.full_name, kind: 'معلم' })),
+    ...(staff.data ?? []).filter(s => s.is_active).map(s => ({ id: `s:${s.id}`, full_name: s.full_name, kind: 'إداري' })),
+  ];
+  const all = [
+    ...(entries.data ?? []).map(e => ({ ...e, teacher_id: `t:${e.teacher_id}` })),
+    ...(staffEntries.data ?? []).map(e => ({ ...e, teacher_id: `s:${e.teacher_id}` })),
+  ] as VolunteerEntry[];
+  return { teachers: people, entries: all };
 } });
 export const Route = createFileRoute('/_authenticated/growth_/volunteering')({
   beforeLoad: ({ context }) => { if (!context.isAdmin) throw redirect({ to: '/growth' }); },
@@ -51,18 +61,20 @@ function VolunteerPage() {
   function add(teacher_id = '') { setForm({ teacher_id, academic_year: year, activity_name: '', organization: '', activity_date: '', hours: '', notes: '' }); }
   async function save() {
     if (!form || busy) return;
-    if (!form.teacher_id || !form.academic_year.trim() || !validVolunteerHours(Number(form.hours))) { toast.error('اختر المعلم والعام واكتب ساعات صحيحة أكبر من صفر، حتى منزلتين عشريتين'); return; }
+    if (!form.teacher_id || !form.academic_year.trim() || !validVolunteerHours(Number(form.hours))) { toast.error('اختر المنسوب والعام واكتب ساعات صحيحة أكبر من صفر، حتى منزلتين عشريتين'); return; }
     setBusy(true);
     const row = { ...form, academic_year: form.academic_year.trim(), hours: Number(form.hours), activity_date: form.activity_date || null };
     const { id, ...values } = row;
-    const result = id ? await supabase.from('teacher_volunteering').update(values).eq('id', id).select('id').single() : await supabase.from('teacher_volunteering').insert(values).select('id').single();
+    const table = values.teacher_id.startsWith('s:') ? 'staff_volunteering' : 'teacher_volunteering';
+    const payload = { ...values, teacher_id: values.teacher_id.slice(2) };
+    const result = id ? await supabase.from(table).update(payload).eq('id', id).select('id').single() : await supabase.from(table).insert(payload).select('id').single();
     if (result.error) toast.error('تعذر حفظ الساعات');
     else { await qc.invalidateQueries({ queryKey: options.queryKey }); setForm(null); toast.success('حُفظت ساعات العمل التطوعي'); }
     setBusy(false);
   }
   async function remove(entry: VolunteerEntry) {
     if (!confirm('حذف هذا السجل من ساعات المعلم؟')) return;
-    const { error } = await supabase.from('teacher_volunteering').delete().eq('id', entry.id);
+    const { error } = await supabase.from(entry.teacher_id.startsWith('s:') ? 'staff_volunteering' : 'teacher_volunteering').delete().eq('id', entry.id);
     if (error) toast.error('تعذر الحذف'); else { await qc.invalidateQueries({ queryKey: options.queryKey }); toast.success('حُذف السجل'); }
   }
   async function excel() {
@@ -93,7 +105,7 @@ function VolunteerPage() {
       {!shown.length && <p className="py-8 text-center text-muted-foreground">لا يوجد معلمون مطابقون للبحث.</p>}
     </main>
     <Dialog open={!!form} onOpenChange={open => { if (!open && !busy) setForm(null); }}><DialogContent dir="rtl" className="max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>{form?.id ? 'تعديل الساعات' : 'تسجيل ساعات العمل التطوعي'}</DialogTitle></DialogHeader>{form && <form className="space-y-4" onSubmit={e => { e.preventDefault(); void save(); }}>
-      <label className="block space-y-1 text-sm"><span>المعلم</span><select className="h-10 w-full rounded-md border border-input bg-background px-3" required value={form.teacher_id} onChange={e => setForm({ ...form, teacher_id: e.target.value })}><option value="">اختر المعلم</option>{data.teachers.map(t => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select></label>
+      <label className="block space-y-1 text-sm"><span>المنسوب (معلم أو إداري)</span><select className="h-10 w-full rounded-md border border-input bg-background px-3" required value={form.teacher_id} onChange={e => setForm({ ...form, teacher_id: e.target.value })}><option value="">اختر المنسوب</option><optgroup label="المعلمون">{data.teachers.filter(t => t.kind === 'معلم').map(t => <option key={t.id} value={t.id}>{t.full_name}</option>)}</optgroup><optgroup label="الإداريون">{data.teachers.filter(t => t.kind === 'إداري').map(t => <option key={t.id} value={t.id}>{t.full_name}</option>)}</optgroup></select></label>
       <div className="grid grid-cols-2 gap-3"><label className="space-y-1 text-sm"><span>عدد الساعات</span><Input type="number" min="0.01" step="0.01" required value={form.hours} onChange={e => setForm({ ...form, hours: e.target.value })} /></label><label className="space-y-1 text-sm"><span>العام الدراسي</span><Input required value={form.academic_year} onChange={e => setForm({ ...form, academic_year: e.target.value })} /></label></div>
       <label className="block space-y-1 text-sm"><span>العمل التطوعي (اختياري)</span><Input value={form.activity_name} onChange={e => setForm({ ...form, activity_name: e.target.value })} /></label><label className="block space-y-1 text-sm"><span>الجهة (اختياري)</span><Input value={form.organization} onChange={e => setForm({ ...form, organization: e.target.value })} /></label><label className="block space-y-1 text-sm"><span>تاريخ العمل (اختياري)</span><Input type="date" value={form.activity_date} onChange={e => setForm({ ...form, activity_date: e.target.value })} /></label><label className="block space-y-1 text-sm"><span>ملاحظات</span><Textarea value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} /></label><Button disabled={busy} type="submit"><Save />{busy ? 'جارٍ الحفظ' : 'حفظ الساعات'}</Button>
     </form>}</DialogContent></Dialog>
