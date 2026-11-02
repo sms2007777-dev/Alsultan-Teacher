@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { strugglingMessage, waPhone } from "@/lib/parent-cards";
 import * as XLSX from "xlsx";
 import { ArrowRight, BarChart3, FileSpreadsheet, GitCompareArrows, GraduationCap, HeartPulse, Printer, TrendingDown, TrendingUp, Users, X } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -6,7 +7,7 @@ import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { ar, normName } from "@/lib/schedule-utils";
 import { byGrade, gradeSectionLabel, gradeDisplay } from "@/lib/grade-order";
-import { buildPlans, buildResults, buildTracks, periodLabel, PERIODS, responseOf, type AnalysisLike, type PeriodKey, type Track } from "@/lib/results-progress";
+import { buildPlans, buildResults, buildTracks, periodLabel, PERIODS, responseOf, type AnalysisLike, type PeriodKey, type PRes, type Track } from "@/lib/results-progress";
 
 type Tab = "link" | "strug" | "teacher" | "charts" | "rem";
 const r1 = (n: number) => Math.round(n * 10) / 10;
