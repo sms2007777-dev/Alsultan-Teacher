@@ -44,9 +44,11 @@
 - Today uses dated absences, not assembly. Assembly derives absence from attendance without copying rows, preventing stale marks.
 - External evaluation uses eval_* tables: status changes only via eval_set_status() and audit/notifications via triggers, so the timeline cannot be forged from the UI; 'late' is derived from due_date, never stored.
 
-- Active assignment decisions drive per-person access: my_assignment_titles() feeds plan categories and follow-up codes, and an assignments trigger links matching external-eval roles/requirements, so no duplicate manual linking is needed.
-- School reports center (school_reports) stores report config, galleries and an approval snapshot only; statistics are computed live from existing module tables via src/lib/school-reports-data.ts, so no source data is duplicated.
-- Execution reports live in execution_reports (owner/admin RLS) with shared custom types in execution_report_types and files in the school-reports bucket under {uid}/exec, independent of school_reports.
+- Active assignments drive access via my_assignment_titles(); the assignments trigger links eval roles/requirements without duplicate linking.
+- school_reports stores config, galleries and approval snapshots; school-reports-data.ts computes live statistics without source duplication.
+- execution_reports uses owner/admin RLS, execution_report_types and private school-reports/{uid}/exec files, independent of school_reports.
 - Curriculum weekly entry groups by teacher+subject+grade; one execution row per class lesson with edit_mode, so group edits can skip individual ones.
 - PDF previews draw embedded glyph outlines (`disableFontFace: true`, `useSystemFonts: false`) to avoid Arabic font corruption.
 - Family cards use signed test snapshots; excellence bypasses approval. Parent links use hashed expiring tokens. Remedial steps use teacher-verified RPC approval to prevent forgery.
+- Volunteering stores teacher activity/year entries; derived totals keep years separate.
+- Nafes uses perf_evidence category nafes and grade item_no with private owner files, preserving professional scores.

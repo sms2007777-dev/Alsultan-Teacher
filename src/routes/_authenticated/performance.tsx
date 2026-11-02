@@ -112,7 +112,7 @@ function PerformancePage() {
         supabase.from("teachers").select("full_name, specialization, user_id"),
         supabase.from("staff").select("full_name, position, user_id"),
         supabase.from("profiles").select("display_name"),
-        supabase.from("perf_evidence").select("user_id, item_no, category"),
+        supabase.from("perf_evidence").select("user_id, item_no, category").in("category", CATS.map(c => c.key)),
       ]);
       const cnt = new Map<string, Set<string>>();
       for (const r of e.data ?? []) { const k = r.user_id; if (!cnt.has(k)) cnt.set(k, new Set()); cnt.get(k)!.add(`${r.category}/${r.item_no}`); }
@@ -169,6 +169,7 @@ function PerformancePage() {
             <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <Button variant="ghost" className="section-nav-card ds-rise h-auto whitespace-normal text-right" onClick={() => { setViewing(null); setOpen("reports"); }}><span className="section-nav-glyph"><FileText className="h-7 w-7" /></span><span className="font-display text-lg font-extrabold">التقارير</span></Button>
               <Link to="/performance/impact" className="section-nav-card section-nav-featured ds-rise text-right"><span className="section-nav-glyph"><FileText className="h-7 w-7" /></span><span className="font-display text-lg font-extrabold">أداة قياس الأثر</span></Link>
+              <Link to="/performance/nafes" className="section-nav-card ds-rise text-right"><span className="section-nav-glyph"><FileText className="h-7 w-7" /></span><span className="font-display text-lg font-extrabold">شواهد نافس</span></Link>
               {CATS.map((c) => {
                 const mine = myCats.includes(c.key);
                 const allowed = isAdmin || mine;

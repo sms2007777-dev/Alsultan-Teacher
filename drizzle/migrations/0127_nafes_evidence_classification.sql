@@ -1,0 +1,1 @@
+ALTER TABLE public.perf_evidence ADD CONSTRAINT nafes_evidence_grade_path CHECK (category <> 'nafes' OR (item_no IN ('1','2','3','4','5','6') AND split_part(path, '/', 1) = user_id::text AND split_part(path, '/', 2) = 'nafes'));

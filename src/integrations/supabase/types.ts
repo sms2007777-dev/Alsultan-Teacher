@@ -3914,6 +3914,53 @@ export type Database = {
           },
         ]
       }
+      teacher_volunteering: {
+        Row: {
+          academic_year: string
+          activity_date: string | null
+          activity_name: string
+          created_at: string
+          created_by: string
+          hours: number
+          id: string
+          notes: string
+          organization: string
+          teacher_id: string
+        }
+        Insert: {
+          academic_year?: string
+          activity_date?: string | null
+          activity_name?: string
+          created_at?: string
+          created_by?: string
+          hours: number
+          id?: string
+          notes?: string
+          organization?: string
+          teacher_id: string
+        }
+        Update: {
+          academic_year?: string
+          activity_date?: string | null
+          activity_name?: string
+          created_at?: string
+          created_by?: string
+          hours?: number
+          id?: string
+          notes?: string
+          organization?: string
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teacher_volunteering_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       teacher_work_records: {
         Row: {
           id: string

@@ -50,9 +50,11 @@ import { Route as AuthenticatedDisciplinePeriodsRouteImport } from './routes/_au
 import { Route as AuthenticatedDisciplinePermissionsRouteImport } from './routes/_authenticated/discipline_.permissions'
 import { Route as AuthenticatedDisciplineSupervisionRouteImport } from './routes/_authenticated/discipline_.supervision'
 import { Route as AuthenticatedDisciplineTodayRouteImport } from './routes/_authenticated/discipline_.today'
+import { Route as AuthenticatedGrowthVolunteeringRouteImport } from './routes/_authenticated/growth_.volunteering'
 import { Route as AuthenticatedGrowthWorkshopsRouteImport } from './routes/_authenticated/growth_.workshops'
 import { Route as AuthenticatedMadrasatiAnalysisRouteImport } from './routes/_authenticated/madrasati_.analysis'
 import { Route as AuthenticatedPerformanceImpactRouteImport } from './routes/_authenticated/performance_.impact'
+import { Route as AuthenticatedPerformanceNafesRouteImport } from './routes/_authenticated/performance_.nafes'
 import { Route as AuthenticatedPlansDeliveryRouteImport } from './routes/_authenticated/plans_.delivery'
 import { Route as AuthenticatedRecognitionCertificatesRouteImport } from './routes/_authenticated/recognition_.certificates'
 import { Route as AuthenticatedReportsCenterExecutionRouteImport } from './routes/_authenticated/reports-center_.execution'
@@ -285,6 +287,12 @@ const AuthenticatedDisciplineTodayRoute =
     path: '/discipline/today',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedGrowthVolunteeringRoute =
+  AuthenticatedGrowthVolunteeringRouteImport.update({
+    id: '/growth_/volunteering',
+    path: '/growth/volunteering',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedGrowthWorkshopsRoute =
   AuthenticatedGrowthWorkshopsRouteImport.update({
     id: '/growth_/workshops',
@@ -301,6 +309,12 @@ const AuthenticatedPerformanceImpactRoute =
   AuthenticatedPerformanceImpactRouteImport.update({
     id: '/performance_/impact',
     path: '/performance/impact',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedPerformanceNafesRoute =
+  AuthenticatedPerformanceNafesRouteImport.update({
+    id: '/performance_/nafes',
+    path: '/performance/nafes',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedPlansDeliveryRoute =
@@ -398,9 +412,11 @@ export interface FileRoutesByFullPath {
   '/discipline/permissions': typeof AuthenticatedDisciplinePermissionsRoute
   '/discipline/supervision': typeof AuthenticatedDisciplineSupervisionRoute
   '/discipline/today': typeof AuthenticatedDisciplineTodayRoute
+  '/growth/volunteering': typeof AuthenticatedGrowthVolunteeringRoute
   '/growth/workshops': typeof AuthenticatedGrowthWorkshopsRoute
   '/madrasati/analysis': typeof AuthenticatedMadrasatiAnalysisRoute
   '/performance/impact': typeof AuthenticatedPerformanceImpactRoute
+  '/performance/nafes': typeof AuthenticatedPerformanceNafesRoute
   '/plans/delivery': typeof AuthenticatedPlansDeliveryRoute
   '/recognition/certificates': typeof AuthenticatedRecognitionCertificatesRoute
   '/reports-center/execution': typeof AuthenticatedReportsCenterExecutionRoute
@@ -452,9 +468,11 @@ export interface FileRoutesByTo {
   '/discipline/permissions': typeof AuthenticatedDisciplinePermissionsRoute
   '/discipline/supervision': typeof AuthenticatedDisciplineSupervisionRoute
   '/discipline/today': typeof AuthenticatedDisciplineTodayRoute
+  '/growth/volunteering': typeof AuthenticatedGrowthVolunteeringRoute
   '/growth/workshops': typeof AuthenticatedGrowthWorkshopsRoute
   '/madrasati/analysis': typeof AuthenticatedMadrasatiAnalysisRoute
   '/performance/impact': typeof AuthenticatedPerformanceImpactRoute
+  '/performance/nafes': typeof AuthenticatedPerformanceNafesRoute
   '/plans/delivery': typeof AuthenticatedPlansDeliveryRoute
   '/recognition/certificates': typeof AuthenticatedRecognitionCertificatesRoute
   '/reports-center/execution': typeof AuthenticatedReportsCenterExecutionRoute
@@ -508,9 +526,11 @@ export interface FileRoutesById {
   '/_authenticated/discipline_/permissions': typeof AuthenticatedDisciplinePermissionsRoute
   '/_authenticated/discipline_/supervision': typeof AuthenticatedDisciplineSupervisionRoute
   '/_authenticated/discipline_/today': typeof AuthenticatedDisciplineTodayRoute
+  '/_authenticated/growth_/volunteering': typeof AuthenticatedGrowthVolunteeringRoute
   '/_authenticated/growth_/workshops': typeof AuthenticatedGrowthWorkshopsRoute
   '/_authenticated/madrasati_/analysis': typeof AuthenticatedMadrasatiAnalysisRoute
   '/_authenticated/performance_/impact': typeof AuthenticatedPerformanceImpactRoute
+  '/_authenticated/performance_/nafes': typeof AuthenticatedPerformanceNafesRoute
   '/_authenticated/plans_/delivery': typeof AuthenticatedPlansDeliveryRoute
   '/_authenticated/recognition_/certificates': typeof AuthenticatedRecognitionCertificatesRoute
   '/_authenticated/reports-center_/execution': typeof AuthenticatedReportsCenterExecutionRoute
@@ -564,9 +584,11 @@ export interface FileRouteTypes {
     | '/discipline/permissions'
     | '/discipline/supervision'
     | '/discipline/today'
+    | '/growth/volunteering'
     | '/growth/workshops'
     | '/madrasati/analysis'
     | '/performance/impact'
+    | '/performance/nafes'
     | '/plans/delivery'
     | '/recognition/certificates'
     | '/reports-center/execution'
@@ -618,9 +640,11 @@ export interface FileRouteTypes {
     | '/discipline/permissions'
     | '/discipline/supervision'
     | '/discipline/today'
+    | '/growth/volunteering'
     | '/growth/workshops'
     | '/madrasati/analysis'
     | '/performance/impact'
+    | '/performance/nafes'
     | '/plans/delivery'
     | '/recognition/certificates'
     | '/reports-center/execution'
@@ -673,9 +697,11 @@ export interface FileRouteTypes {
     | '/_authenticated/discipline_/permissions'
     | '/_authenticated/discipline_/supervision'
     | '/_authenticated/discipline_/today'
+    | '/_authenticated/growth_/volunteering'
     | '/_authenticated/growth_/workshops'
     | '/_authenticated/madrasati_/analysis'
     | '/_authenticated/performance_/impact'
+    | '/_authenticated/performance_/nafes'
     | '/_authenticated/plans_/delivery'
     | '/_authenticated/recognition_/certificates'
     | '/_authenticated/reports-center_/execution'
@@ -990,6 +1016,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDisciplineTodayRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/growth_/volunteering': {
+      id: '/_authenticated/growth_/volunteering'
+      path: '/growth/volunteering'
+      fullPath: '/growth/volunteering'
+      preLoaderRoute: typeof AuthenticatedGrowthVolunteeringRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/growth_/workshops': {
       id: '/_authenticated/growth_/workshops'
       path: '/growth/workshops'
@@ -1009,6 +1042,13 @@ declare module '@tanstack/react-router' {
       path: '/performance/impact'
       fullPath: '/performance/impact'
       preLoaderRoute: typeof AuthenticatedPerformanceImpactRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/performance_/nafes': {
+      id: '/_authenticated/performance_/nafes'
+      path: '/performance/nafes'
+      fullPath: '/performance/nafes'
+      preLoaderRoute: typeof AuthenticatedPerformanceNafesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/plans_/delivery': {
@@ -1108,9 +1148,11 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDisciplinePermissionsRoute: typeof AuthenticatedDisciplinePermissionsRoute
   AuthenticatedDisciplineSupervisionRoute: typeof AuthenticatedDisciplineSupervisionRoute
   AuthenticatedDisciplineTodayRoute: typeof AuthenticatedDisciplineTodayRoute
+  AuthenticatedGrowthVolunteeringRoute: typeof AuthenticatedGrowthVolunteeringRoute
   AuthenticatedGrowthWorkshopsRoute: typeof AuthenticatedGrowthWorkshopsRoute
   AuthenticatedMadrasatiAnalysisRoute: typeof AuthenticatedMadrasatiAnalysisRoute
   AuthenticatedPerformanceImpactRoute: typeof AuthenticatedPerformanceImpactRoute
+  AuthenticatedPerformanceNafesRoute: typeof AuthenticatedPerformanceNafesRoute
   AuthenticatedPlansDeliveryRoute: typeof AuthenticatedPlansDeliveryRoute
   AuthenticatedRecognitionCertificatesRoute: typeof AuthenticatedRecognitionCertificatesRoute
   AuthenticatedReportsCenterExecutionRoute: typeof AuthenticatedReportsCenterExecutionRoute
@@ -1157,9 +1199,11 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDisciplineSupervisionRoute:
     AuthenticatedDisciplineSupervisionRoute,
   AuthenticatedDisciplineTodayRoute: AuthenticatedDisciplineTodayRoute,
+  AuthenticatedGrowthVolunteeringRoute: AuthenticatedGrowthVolunteeringRoute,
   AuthenticatedGrowthWorkshopsRoute: AuthenticatedGrowthWorkshopsRoute,
   AuthenticatedMadrasatiAnalysisRoute: AuthenticatedMadrasatiAnalysisRoute,
   AuthenticatedPerformanceImpactRoute: AuthenticatedPerformanceImpactRoute,
+  AuthenticatedPerformanceNafesRoute: AuthenticatedPerformanceNafesRoute,
   AuthenticatedPlansDeliveryRoute: AuthenticatedPlansDeliveryRoute,
   AuthenticatedRecognitionCertificatesRoute:
     AuthenticatedRecognitionCertificatesRoute,
