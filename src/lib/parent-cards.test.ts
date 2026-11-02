@@ -78,3 +78,13 @@ describe("waPhone", () => {
   it("converts Arabic digits", () => { expect(waPhone("٠٥٥١٢٣٤٥٦٧")).toBe("966551234567"); });
   it("rejects short numbers", () => { expect(waPhone("1234")).toBeNull(); });
 });
+
+import { strugglingMessage } from "./parent-cards";
+describe("strugglingMessage", () => {
+  it("lists every subject with its measured percent", () => {
+    const m = strugglingMessage("أحمد", "مدرسة", [{ subject: "رياضيات", pct: 40, change: 5 }, { subject: "علوم", pct: 35.25, change: null }]);
+    expect(m).toContain("رياضيات: 40٪ (تحسّن 5");
+    expect(m).toContain("علوم: 35.3٪");
+    expect(m).toContain("التحسّن مستمر");
+  });
+});

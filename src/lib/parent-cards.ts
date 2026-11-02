@@ -51,3 +51,11 @@ export function mayShareParentCard(kind: ParentCardDraft["kind"], approval: Card
 
 /** Normalizes a Saudi/international mobile to wa.me digits (e.g. 0551234567 → 966551234567). */
 export function waPhone(raw: string): string | null { let d = raw.replace(/[٠-٩]/g, c => String("٠١٢٣٤٥٦٧٨٩".indexOf(c))).replace(/\D/g, ""); if (d.startsWith("00")) d = d.slice(2); if (d.startsWith("05") && d.length === 10) d = "966" + d.slice(1); if (d.startsWith("5") && d.length === 9) d = "966" + d; return d.length >= 11 && d.length <= 15 ? d : null; }
+
+/** Supportive parent message for a student struggling in one or more subjects (uses measured percentages only). */
+export function strugglingMessage(name: string, school: string, subjects: { subject: string; pct: number; change: number | null }[]): string {
+  const r = (n: number) => Math.round(n * 10) / 10;
+  const lines = subjects.map((s) => `• ${s.subject}: ${r(s.pct)}٪${s.change == null ? "" : s.change > 0 ? ` (تحسّن ${r(s.change)} 👏)` : s.change < 0 ? ` (تراجع ${r(-s.change)})` : ""}`);
+  const improving = subjects.some((s) => (s.change ?? 0) > 0);
+  return [`ولي أمر الطالب ${name} المحترم،`, `نطمئنكم أن ابنكم محل اهتمامنا في ${school || "المدرسة"} 🤝، ونودّ مشاركتكم مستواه الحالي في المواد التالية التي يحتاج فيها إلى دعم إضافي:`, ...lines, improving ? "بدأت بوادر التحسّن تظهر، والتحسّن مستمر بإذن الله 🌱" : "الفرصة ما زالت كبيرة، والتحسّن مستمر بإذن الله 🌱", "نوصي بـ: متابعة يومية قصيرة للواجبات، مراجعة ١٥ دقيقة للمادة، تشجيعه على كل تقدم صغير، والتواصل مع معلم المادة.", "معًا نصنع الفرق ✨", "وكيل المدرسة"].join("\n");
+}
