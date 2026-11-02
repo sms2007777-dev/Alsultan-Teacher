@@ -91,7 +91,7 @@ export function LevelCard({ pct, name, role, onClose }: { pct: number; name: str
   );
 }
 
-export type BoardRow = { uid: string; name: string; role: string; pct: number };
+export type BoardRow = { uid: string; name: string; role: string; pct: number; count?: number };
 export function Leaderboard({ rows, onOpen }: { rows: BoardRow[]; onOpen: (uid: string) => void }) {
   const top = [...rows].filter((r) => r.pct > 0 || (r.count ?? 0) > 0).sort((a, b) => b.pct - a.pct || (b.count ?? 0) - (a.count ?? 0)).slice(0, 10);
   if (!top.length) return null;
