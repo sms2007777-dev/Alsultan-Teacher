@@ -127,10 +127,10 @@ function PerformancePage() {
         ...(s.data ?? []).map((r) => r.full_name),
         ...(p.data ?? []).map((r) => r.display_name),
       ].filter((value): value is string => Boolean(value?.trim())))].sort((a, b) => a.localeCompare(b, "ar")));
-      for (const r of t.data ?? []) if (r.user_id && r.user_id !== user.id) map.set(r.user_id, { uid: r.user_id, name: r.full_name, role: "معلم", cat: "teacher", spec: r.specialization ?? "", count: cnt.get(r.user_id)?.size ?? 0, pct: Math.max(...CATS.map((x) => pctOf(r.user_id, x.key))) });
+      for (const r of t.data ?? []) if (r.user_id && r.user_id !== user.id) map.set(r.user_id, { uid: r.user_id, name: r.full_name, role: "معلم", cat: "teacher", spec: r.specialization ?? "", count: cnt.get(r.user_id)?.size ?? 0, pct: Math.max(...CATS.map((x) => pctOf(r.user_id, x.key as Cat))) });
       for (const r of s.data ?? []) if (r.user_id && r.user_id !== user.id) {
         const c = detectCat(r.position ?? "") ?? "teacher"; const prev = map.get(r.user_id); const role = r.position || "إداري";
-        const staffPct = Math.max(...CATS.map((x) => pctOf(r.user_id, x.key))); const usePrev = !!prev && (prev.pct ?? 0) > staffPct;
+        const staffPct = Math.max(...CATS.map((x) => pctOf(r.user_id, x.key as Cat))); const usePrev = !!prev && (prev.pct ?? 0) > staffPct;
         map.set(r.user_id, { uid: r.user_id, name: r.full_name, role: prev ? `${role} · ${prev.role}` : role, cat: usePrev ? prev!.cat : c, spec: prev?.spec ?? "", count: cnt.get(r.user_id)?.size ?? 0, pct: usePrev ? (prev!.pct ?? 0) : staffPct });
       }
       setPeople([...map.values()].sort((a, b) => a.name.localeCompare(b.name, "ar")));
