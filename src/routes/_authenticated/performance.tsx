@@ -449,6 +449,15 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly, ownerName = "
     log(silent ? "replace" : "delete", `${cat}/${ev.item_no}/${ev.name}`);
     if (!silent) setEvs((x) => x.filter((y) => y.id !== ev.id));
   }
+  async function move(ev: Ev, to: string) {
+    if ((byItem.get(to)?.length ?? 0) >= MAX) { toast.error("البند المستهدف مكتمل العدد"); return; }
+    if (!confirm(`نقل الشاهد «${ev.name}» من البند ${ev.item_no} إلى البند ${to}؟`)) return;
+    const { error } = await supabase.from("perf_evidence").update({ item_no: to }).eq("id", ev.id);
+    if (error) { toast.error("تعذّر نقل الشاهد"); return; }
+    log("move", `${cat}/${ev.item_no}->${to}/${ev.name}`);
+    setEvs((x) => x.map((y) => (y.id === ev.id ? { ...y, item_no: to } : y)));
+    toast.success(`نُقل الشاهد إلى البند ${to}`);
+  }
   async function view(ev: Ev) {
     const t = toast.loading("جارٍ فتح الشاهد…");
     const { data, error } = await supabase.storage.from("perf-evidence").download(ev.path);
@@ -554,7 +563,13 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly, ownerName = "
                         <FileText className="h-3.5 w-3.5 shrink-0 text-primary" /><span className="min-w-0 flex-1 truncate">{ev.name}</span>
                         <button onClick={() => view(ev)} aria-label="معاينة" className="p-1 text-primary"><Eye className="h-4 w-4" /></button>
                         {!readOnly && <button onClick={() => setEditing({ ev, name: ev.name })} aria-label="تعديل الشاهد" className="p-1 text-gold"><Pencil className="h-4 w-4" /></button>}
-                        {!readOnly && <button onClick={() => remove(ev)} aria-label="حذف" className="p-1 text-destructive"><X className="h-4 w-4" /></button>}
+                        {(!readOnly || isAdminProp) && items.length > 1 && (
+                          <select value="" onChange={(e) => { if (e.target.value) void move(ev, e.target.value); }} aria-label="نقل إلى بند آخر" title="نقل إلى بند آخر" className="max-w-[9rem] rounded-md border border-border bg-background px-1.5 py-1 text-[11px]">
+                            <option value="">نقل إلى…</option>
+                            {items.filter((x) => x.no !== it.no).map((x) => <option key={x.no} value={x.no} disabled={(byItem.get(x.no)?.length ?? 0) >= MAX}>البند {x.no}{(byItem.get(x.no)?.length ?? 0) >= MAX ? " (ممتلئ)" : ""}</option>)}
+                          </select>
+                        )}
+                        {(!readOnly || isAdminProp) && <button onClick={() => remove(ev)} aria-label="حذف" title="حذف المرفق" className="p-1 text-destructive"><X className="h-4 w-4" /></button>}
                       </div>
                     ))}
                   </div>
