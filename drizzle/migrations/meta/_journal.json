@@ -918,6 +918,13 @@
       "when": 1793703930000,
       "tag": "0130_calendar_pdf_source",
       "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1793704038261,
+      "tag": "0131_calendar_pdf_authenticated_read",
+      "breakpoints": true
     }
   ]
 }
