@@ -23,7 +23,6 @@ export function PermissionCompensation({ records, isAdmin }: { records: CompPerm
   useEffect(() => { load(); }, [records]);
   const debts = useMemo(() => buildDebts(records, comp, todayIso()), [records, comp]);
   const shown = debts.filter((d) => filter === "all" || (filter === "repaid" ? d.state === "repaid" : d.state !== "repaid"));
-  if (!debts.length) return null;
   const open = debts.filter((d) => d.state !== "repaid").length;
   const scheduled = debts.filter((d) => d.state === "repaid");
 
