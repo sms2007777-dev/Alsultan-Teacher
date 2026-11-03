@@ -75,11 +75,12 @@ export function semesterOf(cal: SchoolCalendar, weekStart: string): 1 | 2 {
 /** نطاق الفصل الدراسي الذي يقع فيه التاريخ (من/إلى) حسب التقويم المدرسي. */
 export async function fetchSemesterRange(date: string): Promise<{ from: string; to: string; label: string }> {
   const { supabase } = await import("@/integrations/supabase/client");
-  const { data } = await supabase.from("school_calendar").select("first_week_start,total_weeks,second_semester_start").eq("id", 1).maybeSingle();
+  const { data } = await supabase.from("school_calendar").select("first_week_start,total_weeks,second_semester_start,holidays,week_overrides").eq("id", 1).maybeSingle();
   const first = data?.first_week_start ?? DEFAULT_CALENDAR.first_week_start;
   const total = data?.total_weeks ?? DEFAULT_CALENDAR.total_weeks;
   const second = data?.second_semester_start ?? null;
-  const end = addDays(first, total * 7 + 6);
+  const weeks = buildWeeks({ first_week_start: first, total_weeks: total, holidays: (data?.holidays as Holiday[]) ?? [], week_overrides: (data?.week_overrides as SchoolCalendar["week_overrides"]) ?? {} });
+  const end = addDays(weeks.at(-1)?.start ?? first, 4);
   if (second && date >= second) return { from: second, to: end, label: "الفصل الدراسي الثاني" };
   if (second) return { from: first, to: addDays(second, -1), label: "الفصل الدراسي الأول" };
   return { from: first, to: end, label: "الفصل الدراسي" };

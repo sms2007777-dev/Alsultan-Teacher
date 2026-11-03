@@ -1,0 +1,1 @@
+CREATE POLICY "Authenticated read current calendar PDF" ON storage.objects FOR SELECT TO authenticated USING (bucket_id = 'school-plans' AND name LIKE 'calendar/%' AND EXISTS (SELECT 1 FROM public.school_calendar c WHERE c.id = 1 AND c.source_pdf_url = 'private:' || name));

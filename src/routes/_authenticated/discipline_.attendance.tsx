@@ -11,6 +11,8 @@ import { classLabel } from "@/lib/schedule-utils";
 import { fetchSemesterRange } from "@/lib/school-weeks";
 import { supabase } from "@/integrations/supabase/client";
 import { LateRegister } from "@/components/late-register";
+import { AttendanceRates } from "@/components/attendance-rates";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/discipline_/attendance")({
   beforeLoad: ({ context }) => {
@@ -19,9 +21,9 @@ export const Route = createFileRoute("/_authenticated/discipline_/attendance")({
   head: () => ({
     meta: [
       { title: "سجل الدوام | منصة السلطان الذكية" },
-      { name: "description", content: "تسجيل غياب المعلمين وتأخرهم وساعات الهدر مع احتساب الأعذار." },
+      { name: "description", content: "سجل دوام الموظفين ونسب الغياب الفعلية مع استبعاد الإجازات والجمعة والسبت." },
       { property: "og:title", content: "سجل الدوام | منصة السلطان الذكية" },
-      { property: "og:description", content: "غياب المعلمين وتأخرهم وساعات الهدر." },
+      { property: "og:description", content: "متابعة دوام الموظفين ونسب غيابهم من أيام العمل المستحقة دون الإجازات وعطلة نهاية الأسبوع." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -132,6 +134,7 @@ function MyAttendance() {
           </div>
           <p className="rounded-xl border border-border bg-gold/5 px-4 py-3 text-xs text-muted-foreground">تسجيل الغياب والتأخر يتم من قِبل الإدارة. هذه الصفحة لعرض سجلاتك وإجمالياتك فقط.</p>
 
+          <AttendanceRates ownPerson={me} />
           <section>
             <h2 className="mb-2 font-display text-lg">سجلاتي</h2>
             <div className="overflow-x-auto rounded-xl border border-border bg-card">
@@ -152,7 +155,7 @@ function MyAttendance() {
 }
 
 function AttendancePage() {
-  const [tab, setTab] = useState<"absence" | "followup" | "late" | "reports" | "insights" | "fairness" | "staffSubs" | "subsReport" | "subsNotifs" | "archive">("absence");
+  const [tab, setTab] = useState<"absence" | "rates" | "followup" | "late" | "reports" | "insights" | "fairness" | "staffSubs" | "subsReport" | "subsNotifs" | "archive">("absence");
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [people, setPeople] = useState<Teacher[]>([]);
   useEffect(() => {
@@ -173,11 +176,11 @@ function AttendancePage() {
       <main className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8">
         <h1 className="ds-rise font-display text-3xl sm:text-4xl">سجل الدوام</h1>
         <div className="mt-6 flex w-fit max-w-full overflow-x-auto rounded-xl border border-border bg-card p-1">
-          {([["absence", "الغياب"], ["followup", "متابعة الغياب"], ["late", "التأخر"], ["reports", "التقارير"], ["fairness", "ميزان العدالة"], ["staffSubs", "سند غير المعلمين"], ["subsReport", "تقرير السند"], ["subsNotifs", "إشعارات الانتظار"], ["insights", "التحليل الذكي"], ["archive", "الأرشيف"]] as const).map(([k, l]) => (
-            <button key={k} onClick={() => setTab(k)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition sm:px-6 ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>
+          {([["absence", "الغياب"], ["rates", "نسب الغياب"], ["followup", "متابعة الغياب"], ["late", "التأخر"], ["reports", "التقارير"], ["fairness", "ميزان العدالة"], ["staffSubs", "سند غير المعلمين"], ["subsReport", "تقرير السند"], ["subsNotifs", "إشعارات الانتظار"], ["insights", "التحليل الذكي"], ["archive", "الأرشيف"]] as const).map(([k, l]) => (
+            <Button key={k} variant={tab === k ? "default" : "ghost"} onClick={() => setTab(k)} className="px-3 sm:px-6">{l}</Button>
           ))}
         </div>
-        <div className="mt-6">{tab === "absence" ? <Absence teachers={people} /> : tab === "followup" ? <AbsenceFollowup teachers={people} /> : tab === "late" ? <Lateness teachers={people} /> : tab === "reports" ? <Reports teachers={people} /> : tab === "fairness" ? <FairnessReport /> : tab === "staffSubs" ? <StaffSubsLog /> : tab === "subsReport" ? <SubsReport /> : tab === "subsNotifs" ? <SubsNotifs /> : tab === "archive" ? <Archive teachers={people} /> : <Insights goToLate={() => setTab("late")} />}</div>
+        <div className="mt-6">{tab === "absence" ? <Absence teachers={people} /> : tab === "rates" ? <AttendanceRates /> : tab === "followup" ? <AbsenceFollowup teachers={people} /> : tab === "late" ? <Lateness teachers={people} /> : tab === "reports" ? <Reports teachers={people} /> : tab === "fairness" ? <FairnessReport /> : tab === "staffSubs" ? <StaffSubsLog /> : tab === "subsReport" ? <SubsReport /> : tab === "subsNotifs" ? <SubsNotifs /> : tab === "archive" ? <Archive teachers={people} /> : <Insights goToLate={() => setTab("late")} />}</div>
       </main>
     </div>
   );
