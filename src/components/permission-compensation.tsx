@@ -44,7 +44,7 @@ export function PermissionCompensation({ records, isAdmin }: { records: CompPerm
     </div>
     <div className="flex gap-1 rounded-lg bg-muted p-1 text-sm">{([["pending", "بانتظار التحديد"], ["repaid", "محدد يومها"], ["all", "الكل"]] as const).map(([k, l]) => <Button key={k} size="sm" className="flex-1" variant={filter === k ? "default" : "ghost"} onClick={() => setFilter(k)}>{l}</Button>)}</div>
     {msg && <p className="rounded-md bg-muted/50 p-2 text-sm">{msg}</p>}
-    {!shown.length && <p className="p-4 text-center text-sm text-muted-foreground">لا توجد حصص في هذا التصنيف.</p>}
+    {!shown.length && <p className="rounded-md border border-dashed border-border bg-background/50 p-4 text-center text-sm text-muted-foreground">{debts.length ? "لا توجد حصص في هذا التصنيف." : "لا توجد حصص مستحقة التعويض حتى الآن — يظهر هنا كل حصة مؤمّنة فورًا بعد اعتماد استئذان «مع تأمين حصص»."}</p>}
     <div className="grid gap-2 md:grid-cols-2">{shown.map((d) => <DebtCard key={`${d.permissionId}:${d.index}`} d={d} isAdmin={isAdmin} onSchedule={schedule} onUndo={undo} onPrint={() => print([d])} />)}</div>
     {printing && typeof document !== "undefined" && createPortal(<CompPrint list={printing} />, document.body)}
   </section>;
