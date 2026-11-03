@@ -2,7 +2,7 @@
 export type DueState = "ok" | "soon" | "today" | "over";
 export type DueInfo = { state: DueState; label: string; days: number };
 
-const ar = (n: number) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)]);
+const ar = (n: number) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩".charAt(Number(d)));
 const daysWord = (n: number) => (n === 1 ? "يوم واحد" : n === 2 ? "يومين" : n <= 10 ? `${ar(n)} أيام` : `${ar(n)} يومًا`);
 
 /** days بين تاريخين على مستوى اليوم (بدون ساعات) */
