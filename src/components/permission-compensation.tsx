@@ -26,7 +26,9 @@ export function PermissionCompensation({ records, isAdmin }: { records: CompPerm
       const { data } = await supabase.rpc("permission_day_schedule" as never, { _day: day } as never);
       return [day, data as CompDaySchedule | null] as const;
     })).then((rows) => {
-      if (active) setDays(Object.fromEntries(rows.filter((row) => row[1])));
+      const result: Record<number, CompDaySchedule> = {};
+      for (const [day, data] of rows) if (data) result[day] = data;
+      if (active) setDays(result);
     });
     return () => { active = false; };
   }, []);
