@@ -1,3 +1,4 @@
+import { compressImage, MAX_UPLOAD } from "@/lib/compress-image";
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { queryOptions, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -52,12 +53,13 @@ function NafesPage() {
       for (const file of Array.from(files)) {
         if (!canAddNafesEvidence(existing + completed)) { toast.error('الحد الأعلى ١٠ شواهد لكل صف في ملفك'); break; }
         if (!(file.type === 'application/pdf' || ['image/jpeg', 'image/png', 'image/webp'].includes(file.type))) { toast.error(`الملف «${file.name}»: اختر PDF أو صورة PNG أو JPEG أو WebP`); continue; }
-        if (file.size > 25 * 1024 * 1024) { toast.error(`الملف «${file.name}» يتجاوز ٢٥ ميجابايت`); continue; }
-        const ext = file.type === 'application/pdf' ? 'pdf' : file.type.split('/')[1];
+        const blob = await compressImage(file); const mime = blob.type || file.type;
+        if (blob.size > MAX_UPLOAD) { toast.error(`الملف «${file.name}» يتجاوز ١٠ ميجابايت`); continue; }
+        const ext = mime === 'application/pdf' ? 'pdf' : mime.split('/')[1];
         const path = `${user.id}/nafes/${crypto.randomUUID()}.${ext}`;
-        const { error: upError } = await supabase.storage.from('perf-evidence').upload(path, file, { contentType: file.type });
+        const { error: upError } = await supabase.storage.from('perf-evidence').upload(path, blob, { contentType: mime });
         if (upError) throw new Error('تعذر رفع الملف');
-        const { error } = await supabase.from('perf_evidence').insert({ user_id: user.id, category: 'nafes', item_no: uploadGrade, name: file.name, mime: file.type, size: file.size, path }).select('id').single();
+        const { error } = await supabase.from('perf_evidence').insert({ user_id: user.id, category: 'nafes', item_no: uploadGrade, name: file.name, mime, size: blob.size, path }).select('id').single();
         if (error) { await supabase.storage.from('perf-evidence').remove([path]); throw new Error('تعذر حفظ الشاهد'); }
         completed++;
       }
