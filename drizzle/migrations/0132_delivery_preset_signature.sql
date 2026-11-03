@@ -1,0 +1,1 @@
+ALTER TABLE public.delivery_followups ADD COLUMN IF NOT EXISTS preset text, ADD COLUMN IF NOT EXISTS with_signature boolean NOT NULL DEFAULT false;
