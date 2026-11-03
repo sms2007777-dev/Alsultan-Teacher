@@ -1,4 +1,5 @@
 import { PrintHeader } from "@/components/print-header";
+import { PermissionCompensation } from "@/components/permission-compensation";
 import { mergeDual } from "@/lib/people";
 import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
@@ -121,6 +122,7 @@ function PermissionsPage() {
         <Stat icon={FileCheck2} label="طلبات معتمدة" value={stats.approved} />
         <Stat icon={ShieldCheck} label="مع تأمين حصص" value={stats.secured} />
       </section>
+      <PermissionCompensation records={records} isAdmin={isAdmin} />
 
       <section className="grid gap-6 lg:grid-cols-[1.1fr_.9fr]">
         <div className="space-y-5">
