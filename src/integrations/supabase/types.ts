@@ -1121,8 +1121,10 @@ export type Database = {
           followup_date: string
           id: string
           notes: string
+          preset: string | null
           title: string
           updated_at: string
+          with_signature: boolean
         }
         Insert: {
           created_at?: string
@@ -1131,8 +1133,10 @@ export type Database = {
           followup_date?: string
           id?: string
           notes?: string
+          preset?: string | null
           title?: string
           updated_at?: string
+          with_signature?: boolean
         }
         Update: {
           created_at?: string
@@ -1141,8 +1145,10 @@ export type Database = {
           followup_date?: string
           id?: string
           notes?: string
+          preset?: string | null
           title?: string
           updated_at?: string
+          with_signature?: boolean
         }
         Relationships: []
       }
