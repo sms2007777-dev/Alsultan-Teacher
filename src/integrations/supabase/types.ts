@@ -1115,6 +1115,7 @@ export type Database = {
       }
       delivery_followups: {
         Row: {
+          columns: Json
           created_at: string
           created_by: string | null
           entries: Json
@@ -1127,6 +1128,7 @@ export type Database = {
           with_signature: boolean
         }
         Insert: {
+          columns?: Json
           created_at?: string
           created_by?: string | null
           entries?: Json
@@ -1139,6 +1141,7 @@ export type Database = {
           with_signature?: boolean
         }
         Update: {
+          columns?: Json
           created_at?: string
           created_by?: string | null
           entries?: Json
