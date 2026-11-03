@@ -3228,6 +3228,8 @@ export type Database = {
           holidays: Json
           id: number
           second_semester_start: string | null
+          source_pdf_name: string | null
+          source_pdf_url: string | null
           total_weeks: number
           updated_at: string
           week_overrides: Json
@@ -3237,6 +3239,8 @@ export type Database = {
           holidays?: Json
           id?: number
           second_semester_start?: string | null
+          source_pdf_name?: string | null
+          source_pdf_url?: string | null
           total_weeks?: number
           updated_at?: string
           week_overrides?: Json
@@ -3246,6 +3250,8 @@ export type Database = {
           holidays?: Json
           id?: number
           second_semester_start?: string | null
+          source_pdf_name?: string | null
+          source_pdf_url?: string | null
           total_weeks?: number
           updated_at?: string
           week_overrides?: Json
