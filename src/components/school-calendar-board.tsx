@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, CalendarDays, FileText, Pencil, Plus, Save, Trash2, Upload, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
+import type { Json } from '@/integrations/supabase/types';
 import { buildWeeks, DEFAULT_CALENDAR, isoDate, parseDate, semesterOf, type Holiday, type SchoolCalendar } from '@/lib/school-weeks';
 import { REFERENCE_CALENDAR } from '@/lib/school-calendar-reference';
 import sourceAsset from '@/assets/school-calendar-1448.pdf.asset.json';
@@ -25,7 +26,7 @@ export function SchoolCalendarBoard({ isAdmin }: { isAdmin: boolean }) {
   function update(change: Partial<SchoolCalendar>) { setCal(previous => ({ ...previous, ...change })); setDirty(true); setMessage(''); }
   async function save() {
     if (!cal.first_week_start || !Number.isInteger(cal.total_weeks) || cal.total_weeks < 1 || cal.total_weeks > 60 || cal.holidays.some(h => !h.start || !h.label.trim() || (h.end && h.end < h.start))) return setMessage('راجع تواريخ التقويم وأسماء الإجازات وعدد الأسابيع.');
-    setBusy(true); const { error } = await supabase.from('school_calendar').upsert({ id: 1, ...cal, holidays: cal.holidays as never, week_overrides: (cal.week_overrides ?? {}) as never, source_pdf_url: pdf, source_pdf_name: pdfName, second_semester_start: cal.second_semester_start || null, updated_at: new Date().toISOString() }); setBusy(false);
+    setBusy(true); const { error } = await supabase.from('school_calendar').upsert({ id: 1, ...cal, holidays: cal.holidays as unknown as Json, week_overrides: (cal.week_overrides ?? {}) as Json, source_pdf_url: pdf, source_pdf_name: pdfName, second_semester_start: cal.second_semester_start || null, updated_at: new Date().toISOString() }); setBusy(false);
     if (error) return setMessage('تعذر حفظ التقويم.'); setDirty(false); setMessage('تم اعتماد التقويم وحفظه؛ الأسابيع والإجازات متاحة للعمليات المرتبطة.'); window.dispatchEvent(new Event('school-calendar-updated'));
   }
   function importReference() { if (!window.confirm('تحميل توزيع الملف المرفق للمراجعة؟ لن يتغير التقويم المعتمد حتى تضغط اعتماد وحفظ.')) return; setCal(structuredClone(REFERENCE_CALENDAR)); setPdf(sourceAsset.url); setPdfName('التقويم الدراسي ١٤٤٨–١٤٤٩هـ'); setDirty(true); setEditing(true); setMessage('تم تجهيز ٣٨ أسبوعًا والإجازات من المرفق للمراجعة.'); }
