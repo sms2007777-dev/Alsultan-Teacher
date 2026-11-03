@@ -939,6 +939,13 @@
       "when": 1793711710110,
       "tag": "0133_delivery_extra_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 134,
+      "version": "7",
+      "when": 1793711928108,
+      "tag": "0134_create_delivery_due_date",
+      "breakpoints": true
     }
   ]
 }

@@ -1118,6 +1118,7 @@ export type Database = {
           columns: Json
           created_at: string
           created_by: string | null
+          due_date: string | null
           entries: Json
           followup_date: string
           id: string
@@ -1131,6 +1132,7 @@ export type Database = {
           columns?: Json
           created_at?: string
           created_by?: string | null
+          due_date?: string | null
           entries?: Json
           followup_date?: string
           id?: string
@@ -1144,6 +1146,7 @@ export type Database = {
           columns?: Json
           created_at?: string
           created_by?: string | null
+          due_date?: string | null
           entries?: Json
           followup_date?: string
           id?: string

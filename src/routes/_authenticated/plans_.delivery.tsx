@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { listPlatformUsers } from "@/lib/delivery.functions";
+import { dueInfo, type DueState } from "@/lib/delivery-due";
 
 export const Route = createFileRoute("/_authenticated/plans_/delivery")({
   beforeLoad: ({ context }) => { if (!context.isAdmin) throw redirect({ to: "/plans" }); },
@@ -26,7 +27,7 @@ export const Route = createFileRoute("/_authenticated/plans_/delivery")({
 type St = "finished" | "delivered" | "not";
 type Entry = { user_id: string; name: string; role: string; status: St; cols?: Record<string, St> };
 type Col = { key: string; title: string; preset?: string | null };
-type Rec = { id: string; title: string; followup_date: string; notes: string; entries: Entry[]; updated_at: string; preset?: string | null; with_signature?: boolean; columns?: Col[] };
+type Rec = { id: string; title: string; followup_date: string; notes: string; entries: Entry[]; updated_at: string; preset?: string | null; with_signature?: boolean; columns?: Col[]; due_date?: string | null };
 // كل خلايا السجل (البند الرئيسي + الأعمدة الإضافية) لحساب الإحصاءات
 const cellsOf = (r: { entries: Entry[]; columns?: Col[] }) => r.entries.flatMap((e) => [{ status: e.status }, ...(r.columns ?? []).map((c) => ({ status: e.cols?.[c.key] ?? ("not" as St) }))]);
 type Src = "remedial" | "results" | "perf" | "curriculum" | "madrasati";
@@ -80,6 +81,7 @@ const ST: Record<St, { label: string; cls: string }> = {
 const ad = (n: number | string) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩".charAt(Number(d)));
 const today = () => new Date().toISOString().slice(0, 10);
 const hijri = (d: string) => { try { return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d + "T12:00:00")); } catch { return d; } };
+const DUE_CLS: Record<DueState, string> = { ok: "border-border text-muted-foreground", soon: "border-gold bg-gold/10 text-gold", today: "border-gold bg-gold/15 text-gold", over: "border-destructive bg-destructive/10 text-destructive" };
 function deliveryStats(entries: { status: St }[]) {
   const total = entries.length;
   const finished = entries.filter((e) => e.status === "finished").length;
@@ -116,7 +118,7 @@ function DeliveryPage() {
     const extra = users.filter((u) => !have.has(u.id)).map((u) => ({ user_id: u.id, name: u.name, role: u.role, status: "not" as St }));
     return extra.length ? { ...r, entries: [...r.entries, ...extra] } : r;
   };
-  const startNew = (p?: (typeof PRESETS)[number]) => setCur({ id: "", title: p?.title ?? "", preset: p?.key ?? null, with_signature: true, followup_date: today(), notes: "", entries: users.map((u) => ({ user_id: u.id, name: u.name, role: u.role, status: "not" })), updated_at: "" });
+  const startNew = (p?: (typeof PRESETS)[number]) => setCur({ id: "", title: p?.title ?? "", preset: p?.key ?? null, with_signature: true, followup_date: today(), due_date: "", notes: "", entries: users.map((u) => ({ user_id: u.id, name: u.name, role: u.role, status: "not" })), updated_at: "" });
   const [syncing, setSyncing] = useState(false);
   const curSrc = PRESETS.find((p) => p.key === cur?.preset)?.src;
   const cols = cur?.columns ?? [];
@@ -160,7 +162,7 @@ function DeliveryPage() {
     if (!cur) return;
     if (!cur.title.trim()) { toast.error("اكتب بند المتابعة"); return; }
     setSaving(true);
-    const row = { title: cur.title.trim(), preset: cur.preset ?? null, with_signature: !!cur.with_signature, columns: (cur.columns ?? []) as never, followup_date: cur.followup_date, notes: cur.notes, entries: cur.entries as never };
+    const row = { title: cur.title.trim(), preset: cur.preset ?? null, with_signature: !!cur.with_signature, columns: (cur.columns ?? []) as never, followup_date: cur.followup_date, due_date: cur.due_date || null, notes: cur.notes, entries: cur.entries as never };
     const res = cur.id
       ? await supabase.from("delivery_followups").update(row).eq("id", cur.id).select().single()
       : await supabase.from("delivery_followups").insert(row).select().single();
@@ -209,11 +211,13 @@ function DeliveryPage() {
             {!list.length && <p className="rounded-xl border border-dashed border-border p-8 text-center text-muted-foreground">لا توجد بنود متابعة بعد</p>}
             {list.map((r) => {
               const s = deliveryStats(cellsOf(r));
+              const d = dueInfo(r.due_date);
               return (
                 <div key={r.id} className="flex items-center gap-3 rounded-xl border border-border bg-card p-4">
                   <button onClick={() => setCur(withAll(r))} className="min-w-0 flex-1 text-right">
                     <h3 className="font-extrabold">{r.title}</h3>
                     <p className="text-xs text-muted-foreground">{hijri(r.followup_date)} · منجز {ad(s.done)} من {ad(s.total)} · {ad(s.pct)}٪</p>
+                    {d && <p className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-xs font-bold ${DUE_CLS[d.state]}`}>⏰ آخر موعد للتسليم: {hijri(r.due_date!)} — {d.label}</p>}
                     <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-success" style={{ width: `${s.pct}%` }} /></div>
                   </button>
                   <button onClick={() => void remove(r)} className="rounded-lg p-2 text-destructive hover:bg-destructive/10" aria-label="حذف"><Trash2 className="h-4 w-4" /></button>
@@ -223,12 +227,16 @@ function DeliveryPage() {
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-[1fr_180px]">
+            <div className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-[1fr_180px_180px]">
               <label className="text-sm font-bold">بند المتابعة
                 <input value={cur.title} onChange={(e) => setCur({ ...cur, title: e.target.value })} placeholder="مثال: تسليم خطة المعلم الفصلية" className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 font-normal" />
               </label>
               <label className="text-sm font-bold">تاريخ المتابعة
                 <input type="date" value={cur.followup_date} onChange={(e) => setCur({ ...cur, followup_date: e.target.value })} className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 font-normal" />
+              </label>
+              <label className="text-sm font-bold">آخر موعد للتسليم
+                <input type="date" value={cur.due_date ?? ""} onChange={(e) => setCur({ ...cur, due_date: e.target.value })} className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 font-normal" />
+                {(() => { const d = dueInfo(cur.due_date); return d ? <span className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-xs font-bold ${DUE_CLS[d.state]}`}>{d.label}</span> : <span className="mt-1 block text-xs font-normal text-muted-foreground">بدون موعد محدد — يُمنح فرصة مفتوحة</span>; })()}
               </label>
               <label className="text-sm font-bold sm:col-span-2">ملاحظات (اختياري)
                 <textarea value={cur.notes} onChange={(e) => setCur({ ...cur, notes: e.target.value })} rows={2} className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 font-normal" />
@@ -314,6 +322,7 @@ function PrintDoc({ r }: { r: Rec }) {
       <table className="mb-3 w-full border-collapse text-sm"><tbody>
         <tr><td className={`${cell} w-[20%] font-bold bg-muted`}>بند المتابعة</td><td className={cell} colSpan={3}>{r.title}</td></tr>
         <tr><td className={`${cell} font-bold bg-muted`}>تاريخ المتابعة</td><td className={cell} colSpan={3}>{hijri(r.followup_date)} الموافق {r.followup_date}</td></tr>
+        {r.due_date && <tr><td className={`${cell} font-bold bg-muted`}>آخر موعد للتسليم</td><td className={cell} colSpan={3}>{hijri(r.due_date)} الموافق {r.due_date}</td></tr>}
         {r.notes && <tr><td className={`${cell} font-bold bg-muted`}>ملاحظات</td><td className={cell} colSpan={3}>{r.notes}</td></tr>}
       </tbody></table>
       <table className="mb-3 w-full border-collapse text-center text-sm"><thead><tr className="bg-muted">
