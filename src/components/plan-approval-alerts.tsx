@@ -5,9 +5,9 @@ import { supabase } from "@/integrations/supabase/client";
 type Row = { plan_id: string; teacher_name: string; approved_at: string };
 
 /** Approval counters + recent approval activity for remedial/support plans. */
-export function PlanApprovalAlerts({ groups }: { groups: { a: { id: string }; plans: { id: string; type: string; students: string[] }[] }[] }) {
+export function PlanApprovalAlerts({ groups }: { groups: { a: { id?: string }; plans: { id: string; type: string; students: string[] }[] }[] }) {
   const [rows, setRows] = useState<Row[]>([]);
-  const ids = groups.map((g) => g.a.id);
+  const ids = groups.flatMap((g) => (g.a.id ? [g.a.id] : []));
   useEffect(() => {
     if (!ids.length) return;
     void supabase.from("remedial_plan_approvals").select("plan_id,teacher_name,approved_at").in("analysis_id", ids).order("approved_at", { ascending: false }).then(({ data }) => setRows((data ?? []) as Row[]));

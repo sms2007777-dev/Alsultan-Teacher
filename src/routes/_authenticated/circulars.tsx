@@ -1,3 +1,4 @@
+import { compressImage, MAX_UPLOAD } from "@/lib/compress-image";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Copy, FileText, Pencil, Plus, Search, Trash2, X } from "lucide-react";
@@ -74,6 +75,7 @@ function CircularsPage() {
       const id = edit.id ?? crypto.randomUUID();
       let file_path = edit.file_path ?? "", file_name = edit.file_name ?? "";
       if (edit.file) {
+        if (edit.file.size > MAX_UPLOAD) throw new Error("ملف التعميم أكبر من ١٠ ميجابايت");
         const path = `${id}/${Date.now()}.pdf`;
         const { error } = await supabase.storage.from("circulars").upload(path, edit.file, { contentType: "application/pdf" });
         if (error) throw error;
@@ -82,11 +84,13 @@ function CircularsPage() {
       }
       const atts = [...((edit as any).attachments ?? []) as { path: string; name: string; mime: string }[]];
       for (const f of ((edit as any).newFiles ?? []) as File[]) {
-        const ext = (f.name.split(".").pop() || "bin").replace(/[^a-z0-9]/gi, "");
+        const b = await compressImage(f);
+        if (b.size > MAX_UPLOAD) throw new Error(`المرفق «${f.name}» أكبر من ١٠ ميجابايت`);
+        const ext = b === f ? (f.name.split(".").pop() || "bin").replace(/[^a-z0-9]/gi, "") : "jpg";
         const path = `${id}/att-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-        const { error } = await supabase.storage.from("circulars").upload(path, f, { contentType: f.type || "application/octet-stream" });
+        const { error } = await supabase.storage.from("circulars").upload(path, b, { contentType: b.type || f.type || "application/octet-stream" });
         if (error) throw error;
-        atts.push({ path, name: f.name, mime: f.type });
+        atts.push({ path, name: f.name, mime: b.type || f.type });
       }
       const removed = ((edit as any).removedAtts ?? []) as string[];
       if (removed.length) await supabase.storage.from("circulars").remove(removed);
