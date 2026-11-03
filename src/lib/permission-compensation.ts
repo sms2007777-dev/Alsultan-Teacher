@@ -5,7 +5,7 @@ export const COMPENSATION_DAYS = 7;
 export type CompPeriod = { period: number; grade?: string; section: string; subject?: string; substitute: string };
 export type CompPermission = { id: string; person_name: string; request_date: string; status: string; permission_type: string; secured_periods: CompPeriod[] };
 export type CompRecord = { permission_id: string; period_index: number; repaid_date: string; repaid_period: number | null };
-export type Debt = { permissionId: string; index: number; debtor: string; creditor: string; period: CompPeriod; date: string; due: string; repaid?: CompRecord; state: "repaid" | "open" | "late"; daysLeft: number };
+export type Debt = { permissionId: string; index: number; debtor: string; creditor: string; period: CompPeriod; date: string; due: string; repaid: CompRecord | undefined; state: "repaid" | "open" | "late"; daysLeft: number };
 
 export function addDays(iso: string, n: number) {
   const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10);
