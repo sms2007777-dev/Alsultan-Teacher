@@ -32,7 +32,7 @@ export function SchoolCalendarBoard({ isAdmin }: { isAdmin: boolean }) {
   function importReference() { if (!window.confirm('تحميل توزيع الملف المرفق للمراجعة؟ لن يتغير التقويم المعتمد حتى تضغط اعتماد وحفظ.')) return; setCal(structuredClone(REFERENCE_CALENDAR)); setPdf(sourceAsset.url); setPdfName('التقويم الدراسي ١٤٤٨–١٤٤٩هـ'); setDirty(true); setEditing(true); setMessage('تم تجهيز ٣٨ أسبوعًا والإجازات من المرفق للمراجعة.'); }
   function addHoliday() { if (!holiday.start || !holiday.label.trim() || (holiday.end && holiday.end < holiday.start)) return setMessage('حدد اسم الإجازة وتواريخها الصحيحة.'); const entry = { ...holiday, end: holiday.end || holiday.start }; update({ holidays: holidayIndex === null ? [...cal.holidays, entry] : cal.holidays.map((h,i) => i === holidayIndex ? entry : h) }); setHolidayIndex(null); setHoliday({ start: '', end: '', label: 'إجازة مطولة' }); }
   async function uploadPdf(file?: File) {
-    if (!file) return; if (file.type !== 'application/pdf' || file.size > 25 * 1024 * 1024) return setMessage('اختر ملف PDF لا يتجاوز ٢٥ ميجابايت.'); setBusy(true);
+    if (!file) return; if (file.type !== 'application/pdf' || file.size > 10 * 1024 * 1024) return setMessage('اختر ملف PDF لا يتجاوز ١٠ ميجابايت.'); setBusy(true);
     const path = `calendar/${crypto.randomUUID()}.pdf`; const { error } = await supabase.storage.from('school-plans').upload(path, file, { contentType: 'application/pdf' });
     if (error) { setBusy(false); return setMessage('تعذر رفع الملف.'); }
     // Store the private object path, never a temporary signed URL.
