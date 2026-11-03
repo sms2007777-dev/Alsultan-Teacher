@@ -8,6 +8,7 @@ import type { SuccessAnalysis } from "@/lib/student-success";
 import type { RemedialOfficial } from "@/lib/remedial-official";
 import { RemedialOfficialEditor, PlanApprovalLabel } from "@/components/remedial-official-editor";
 import { RemedialOfficialDoc } from "@/components/remedial-official-doc";
+import { hasIndividualStudent, individualPlans } from "@/lib/individual-plans";
 
 /* بنك الاستراتيجيات وأدوات التقويم */
 export const BANK = {
@@ -84,9 +85,9 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
 
   const auto = () => {
     const out: Plan[] = [];
-    if (low.length) out.push(newPlan("rem", low, `خطة علاجية للمتعثرين${subject ? ` — ${subject}` : ""}`, subject));
-    if (nearL.length) { const p = newPlan("rem", nearL, `خطة دعم للقريبين من حد النجاح${subject ? ` — ${subject}` : ""}`, subject); p.strategy = BANK.rem[6][0]; p.activities = BANK.rem[6][1]; p.sessionsPlanned = 6; p.weeks = 3; p.end = addDays(p.start, 21); out.push(p); }
-    if (top.length) out.push(newPlan("enr", top, `خطة إثرائية للمتميزين${subject ? ` — ${subject}` : ""}`, subject));
+    out.push(...individualPlans(low, names => newPlan("rem", names, `خطة علاجية — ${names[0]}${subject ? ` — ${subject}` : ""}`, subject)));
+    out.push(...individualPlans(nearL, names => { const p = newPlan("rem", names, `خطة دعم — ${names[0]}${subject ? ` — ${subject}` : ""}`, subject); p.strategy = BANK.rem[6][0]; p.activities = BANK.rem[6][1]; p.sessionsPlanned = 6; p.weeks = 3; p.end = addDays(p.start, 21); return p; }));
+    out.push(...individualPlans(top, names => newPlan("enr", names, `خطة إثرائية — ${names[0]}${subject ? ` — ${subject}` : ""}`, subject)));
     if (!out.length) { toast.error("لا يوجد طلاب متعثرون أو متميزون لتوليد خطط لهم"); return; }
     if (plans.length && !confirm("ستُضاف خطط جديدة إلى الخطط الحالية. متابعة؟")) return;
     onChange([...plans, ...out]); toast.success(`تم توليد ${out.length} خطط — راجعها وعدّلها ثم احفظ`);
@@ -103,15 +104,14 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-lg font-extrabold text-primary">🩺 الخطط العلاجية والإثرائية</h2>
           <span className="flex-1" />
-          <button onClick={auto} className={`${btn} bg-gold text-primary`}><Zap className="h-4 w-4" /> توليد تلقائي من التحليل</button>
-          <button onClick={() => setEdit(newPlan("rem", [], "", subject))} className={`${btn} bg-primary text-primary-foreground`}><Plus className="h-4 w-4" /> خطة جديدة</button>
+          <Button onClick={auto} variant="outline"><Zap className="h-4 w-4" /> توليد تلقائي من التحليل</Button>
+          <Button onClick={() => setEdit(newPlan("rem", [], "", subject))}><Plus className="h-4 w-4" /> خطة جديدة</Button>
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2 text-center text-sm">
           <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-2"><b className="block text-lg text-destructive">{low.length}</b>متعثر</div>
           <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-2"><b className="block text-lg text-amber-700">{nearL.length}</b>يحتاج دعمًا</div>
           <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-2"><b className="block text-lg text-emerald-700">{top.length}</b>متميز</div>
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">التوليد التلقائي ينشئ خطة جماعية لكل فئة. لخطة فردية أنشئ «خطة جديدة» واختر طالبًا أو أكثر.</p>
       </section>
 
       {!plans.length ? <p className={`${card} text-center text-sm text-muted-foreground`}>لا توجد خطط بعد — ولّدها تلقائيًا أو أنشئ خطة جديدة.</p> : (
@@ -191,13 +191,12 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
               <label className={lab}>نوع الخطة<select className={inp} value={edit.type} onChange={(e) => { const t = e.target.value as "rem" | "enr"; setEdit({ ...edit, type: t, strategy: BANK[t][0][0], activities: BANK[t][0][1] }); }}><option value="rem">علاجية</option><option value="enr">إثرائية</option></select></label>
               <label className={`${lab} sm:col-span-2`}>عنوان الخطة<input className={inp} value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} /></label>
             </div>
-            <div>
-              <div className="mb-1 flex flex-wrap items-center gap-1"><b className="text-xs text-muted-foreground">الطلاب المستهدفون ({edit.students.length})</b><span className="flex-1" />
-                {[["المتعثرون", low], ["المتعثرون والدعم", [...low, ...nearL]], ["المتميزون", top], ["إلغاء", []]].map(([l, v]) => <button key={l as string} onClick={() => setEdit({ ...edit, students: v as string[] })} className="rounded border border-border px-2 py-0.5 text-[11px]">{l as string}</button>)}</div>
-              <div className="grid max-h-48 grid-cols-1 gap-1 overflow-auto rounded-lg border border-border p-2 text-xs sm:grid-cols-2">
-                {graded.map((s) => <label key={s.n + s.c} className="flex items-center gap-1.5"><input type="checkbox" checked={edit.students.includes(s.n)} onChange={(e) => setEdit({ ...edit, students: e.target.checked ? [...edit.students, s.n] : edit.students.filter((x) => x !== s.n) })} />{s.n} <span className="text-muted-foreground">({s.score}{s.c ? ` · ${s.c}` : ""})</span></label>)}
-              </div>
-            </div>
+            <label className={lab}>الطالب المستهدف
+              <select aria-label="الطالب المستهدف" className={inp} value={edit.students.length === 1 ? edit.students[0] : ""} onChange={e => setEdit({ ...edit, students: e.target.value ? [e.target.value] : [] })}>
+                <option value="">اختر طالبًا</option>
+                {students.map(s => <option key={s.n + s.c} value={s.n}>{s.n}{s.c ? ` · ${s.c}` : ""}{isG(s.score) ? ` (${s.score})` : ""}</option>)}
+              </select>
+            </label>
             <label className={lab}>المهارات المستهدفة<input className={inp} value={edit.skills} onChange={(e) => setEdit({ ...edit, skills: e.target.value })} /></label>
             <label className={lab}>الاستراتيجية<select className={inp} value={BANK[edit.type].some(([n]) => n === edit.strategy) ? edit.strategy : ""} onChange={(e) => { const b = BANK[edit.type].find(([n]) => n === e.target.value); if (b) setEdit({ ...edit, strategy: b[0], activities: b[1] }); }}><option value="">— أخرى (تكتب أدناه) —</option>{BANK[edit.type].map(([n]) => <option key={n}>{n}</option>)}</select>
               <input className={inp} value={edit.strategy} onChange={(e) => setEdit({ ...edit, strategy: e.target.value })} /></label>
@@ -211,12 +210,12 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
             </div>
             <label className={lab}>ملاحظات<textarea className="min-h-16 rounded-lg border border-input bg-background p-2 text-sm text-foreground" value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></label>
             <div className="flex justify-end gap-2">
-              <button onClick={() => setEdit(null)} className={`${btn} border border-border`}>إلغاء</button>
-              <button onClick={() => {
+              <Button variant="outline" onClick={() => setEdit(null)}>إلغاء</Button>
+              <Button onClick={() => {
                 if (!edit.title.trim()) { toast.error("أدخل عنوان الخطة"); return; }
-                if (!edit.students.length) { toast.error("حدد طالبًا واحدًا على الأقل"); return; }
+                if (!hasIndividualStudent(edit.students)) { toast.error("اختر طالبًا واحدًا للخطة"); return; }
                 onChange(plans.some((x) => x.id === edit.id) ? plans.map((x) => (x.id === edit.id ? edit : x)) : [...plans, edit]); setEdit(null);
-              }} className={`${btn} bg-primary text-primary-foreground`}>حفظ الخطة</button>
+              }}>حفظ الخطة</Button>
             </div>
           </div>
         </div>

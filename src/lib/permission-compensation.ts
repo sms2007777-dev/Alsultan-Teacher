@@ -6,6 +6,15 @@ export type CompPeriod = { period: number; grade?: string; section: string; subj
 export type CompPermission = { id: string; person_name: string; request_date: string; status: string; permission_type: string; secured_periods: CompPeriod[] };
 export type CompRecord = { permission_id: string; period_index: number; repaid_date: string; repaid_period: number | null };
 export type Debt = { permissionId: string; index: number; debtor: string; creditor: string; period: CompPeriod; date: string; due: string; repaid: CompRecord | undefined; state: "repaid" | "open" | "late"; daysLeft: number };
+export type CompDaySchedule = { teachers: { id: string; name: string }[]; schedule: { teacher_id: string; period: number; grade: string; section: string; subject: string }[] };
+
+/** Repayment covers the creditor's own lesson, not the original permission lesson. */
+export function compensationLesson(creditor: string, period: number, day: CompDaySchedule | undefined) {
+  if (!day) return undefined;
+  const ids = new Set(day.teachers.filter((t) => t.name.trim() === creditor.trim()).map((t) => t.id));
+  const lessons = day.schedule.filter((s) => ids.has(s.teacher_id) && s.period === period);
+  return lessons.length === 1 ? lessons[0] : undefined;
+}
 
 export function addDays(iso: string, n: number) {
   const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10);

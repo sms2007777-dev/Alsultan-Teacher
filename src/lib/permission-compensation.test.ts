@@ -1,9 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { buildDebts } from "./permission-compensation";
+import { buildDebts, compensationLesson } from "./permission-compensation";
 
 const perm = (o = {}) => ({ id: "p1", person_name: "أحمد", request_date: "2026-11-01", status: "approved", permission_type: "with_secured_classes", secured_periods: [{ period: 3, section: "الرابع/1", substitute: "خالد" }], ...o });
 
 describe("تعويض حصص المستأذن", () => {
+  it("صف التعويض من حصة الزميل المؤمّن بالجدول وليس حصة المستأذن", () => {
+    const day = { teachers: [{ id: "t1", name: "خالد" }, { id: "t2", name: "أحمد" }], schedule: [
+      { teacher_id: "t1", period: 2, grade: "السادس", section: "ب", subject: "رياضيات" },
+      { teacher_id: "t2", period: 2, grade: "الرابع", section: "أ", subject: "دين" },
+    ] };
+    expect(compensationLesson("خالد", 2, day)).toEqual(day.schedule[0]);
+    expect(compensationLesson("خالد", 3, day)).toBeUndefined();
+  });
   it("الحصة تُرد لنفس الزميل الذي غطّاها", () => {
     expect(buildDebts([perm()], [], "2026-11-02")[0]?.creditor).toBe("خالد");
   });
