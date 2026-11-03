@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { PrintHeader } from "@/components/print-header";
 import { PermissionCompensation } from "@/components/permission-compensation";
 import { mergeDual } from "@/lib/people";
@@ -111,7 +112,7 @@ function PermissionsPage() {
     setMsg("وضع التعديل: عدّل البيانات ثم اضغط حفظ التعديل."); window.scrollTo({ top: 0, behavior: "smooth" });
   }
   function cancelEdit() { setEditingId(null); setReason(""); setPeriods([blankPeriod()]); setMsg(""); }
-  function print(r: Permission) { setPrinting(r); setTimeout(() => printPage(), 120); }
+  function print(r: Permission) { setPrinting(r); setTimeout(() => { printPage(); setTimeout(() => setPrinting(null), 1500); }, 120); }
 
   return <div dir="rtl" className="min-h-screen bg-background pb-24 text-foreground">
     <style>{`.permission-print{display:none}@media print{@page{size:A4 portrait;margin:14mm}body>*:not(.permission-print){display:none!important}.permission-print{display:block!important;color:#000;background:#fff;font-size:11pt}.permission-print table{width:100%;border-collapse:collapse}.permission-print th,.permission-print td{border:1px solid #444;padding:7px}.permission-print th{background:#e8eef5!important}.permission-print .signatures{display:grid;grid-template-columns:1fr 1fr;gap:18mm;margin-top:20mm;text-align:center}}`}</style>
@@ -168,12 +169,12 @@ function PermissionsPage() {
         </aside>
       </section>
     </main>
-    {printing && <section className="permission-print">
+    {printing && typeof document !== "undefined" && createPortal(<section className="permission-print">
       <PrintHeader title="نموذج استئذان" />
       <table><tbody><tr><th>الاسم</th><td colSpan={3}>{printing.person_name}</td></tr><tr><th>التاريخ</th><td>{hijri(printing.request_date)}</td><th>نوع الاستئذان</th><td>{printing.permission_type === "without_classes" ? "بدون حصص" : "مع تأمين حصص"}</td></tr><tr><th>من الساعة</th><td>{printing.start_time}</td><th>إلى الساعة</th><td>{printing.end_time}</td></tr><tr><th>السبب</th><td colSpan={3}>{printing.reason || "—"}</td></tr></tbody></table>
       {printing.secured_periods.length > 0 && <><h2 className="my-4 text-center font-bold">بيان الحصص المؤمّنة</h2><table><thead><tr><th>الحصة</th><th>الفصل</th><th>المؤمّن للحصة</th><th>التوقيع</th></tr></thead><tbody>{printing.secured_periods.map((p, i) => <tr key={i}><td>{ar(p.period)}</td><td>{classLabel(p.grade, p.section)}</td><td>{p.substitute}</td><td className="h-12" /></tr>)}</tbody></table></>}
       <div className="signatures"><div>مقدم الطلب<br /><br />التوقيع: …………………………</div><div>اعتماد الإدارة<br /><br />التوقيع: …………………………</div></div>
-    </section>}
+    </section>, document.body)}
   </div>;
 
   function changePeriod(index: number, key: keyof SecuredPeriod, value: string | number) { setPeriods(periods.map((p, i) => i === index ? { ...p, [key]: value } : p)); }
