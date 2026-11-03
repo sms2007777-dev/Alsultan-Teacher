@@ -14,10 +14,11 @@
 - Print dedicated wrappers: schedules landscape; reports portrait, no app chrome.
 - Admin staff lateness/assembly live in `staff_lateness`/`staff_assembly` (column `teacher_id` = staff id) — teacher tables FK to teachers, so separate tables avoid breaking schema changes.
 - Job descriptions keep org link, objective, qualifications, tasks and assignees together for one saved edit/print source.
-- Store permission requests in one record with a JSON list of secured periods; this keeps approval, review, and printing consistent.
-- Store classroom visit plans by academic year and semester, with child entry rows; this keeps each semester independently editable and printable.
+- Keep secured periods in permission JSON; resolve repayment classes from creditor day/period projections for consistent print.
+- Store visit plans per year/semester with child rows for independent editing/printing.
+- Generate student plans via individual-plans with fresh state per student; retain wizard JSON for history.
 - Recognition indicators live in one registry (src/lib/recognition.ts INDICATORS); add new platform indicators there only so scoring, settings and alerts pick them up automatically.
-- Continuing PD programs are stored one row per program with a stored calendar year (from start date or chosen manually), so annual totals never mix years.
+- Store PD programs per program/year to keep annual totals separate.
 - Portfolios use CV/templates/evidence, owner writes/admin reads, private files, stable IDs, reviewed OCR and shared A4 captures to prevent drift.
 - Portfolio covers use one typed registry with optional CDN backgrounds to synchronize selections/previews.
 - Store the performance-only display name inside the CV data and keep it independent from directory identity, so manual choices never alter names elsewhere.
