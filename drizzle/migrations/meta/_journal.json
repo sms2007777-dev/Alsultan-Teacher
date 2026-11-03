@@ -946,6 +946,13 @@
       "when": 1793711928108,
       "tag": "0134_create_delivery_due_date",
       "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1793724826828,
+      "tag": "0135_permission_compensations",
+      "breakpoints": true
     }
   ]
 }
