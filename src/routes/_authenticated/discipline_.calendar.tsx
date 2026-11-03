@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRight, CalendarClock, Check, Pencil, Plus, Settings2, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { SchoolCalendarBoard } from "@/components/school-calendar-board";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/discipline_/calendar")({
   beforeLoad: ({ context }) => {
@@ -11,9 +13,9 @@ export const Route = createFileRoute("/_authenticated/discipline_/calendar")({
   head: () => ({
     meta: [
       { title: "التقويم المدرسي | منصة السلطان الذكية" },
-      { name: "description", content: "الحصص اليومية بتوقيت الدخول والخروج ومقارنتها بسجل الدوام." },
+      { name: "description", content: "توزيع الأسابيع الدراسية والإجازات وملف التقويم المدرسي مع جدول الحصص اليومية." },
       { property: "og:title", content: "التقويم المدرسي | منصة السلطان الذكية" },
-      { property: "og:description", content: "جدول الحصص اليومي ودقائق التأخر لكل حصة." },
+      { property: "og:description", content: "أسابيع العام الدراسي وإجازاته وتوزيع الفصلين وملف التقويم الرسمي." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -41,6 +43,7 @@ const inputCls = "h-11 w-full rounded-lg border border-border bg-background px-3
 
 function CalendarPage() {
   const { isAdmin, user } = Route.useRouteContext();
+  const [tab, setTab] = useState<"weeks" | "periods">("weeks");
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [teacherId, setTeacherId] = useState("");
   const [date, setDate] = useState(today());
@@ -122,9 +125,10 @@ function CalendarPage() {
       <main className="mx-auto max-w-5xl space-y-6 px-5 pb-16 pt-8 sm:px-8">
         <div className="flex items-center gap-4">
           <div className="ds-glyph"><CalendarClock className="h-6 w-6" /></div>
-          <div><h1 className="font-display text-3xl">التقويم المدرسي</h1><p className="mt-1 text-sm text-muted-foreground">الحصص اليومية ومقارنتها بسجل الدوام</p></div>
+          <div><h1 className="font-display text-3xl">التقويم المدرسي</h1><p className="mt-1 text-sm text-muted-foreground">الأسابيع الدراسية والإجازات والحصص اليومية</p></div>
         </div>
-
+        <div className="flex gap-2 border-b border-border pb-3"><Button variant={tab === "weeks" ? "default" : "ghost"} onClick={() => setTab("weeks")}>توزيع الأسابيع والإجازات</Button><Button variant={tab === "periods" ? "default" : "ghost"} onClick={() => setTab("periods")}>الحصص اليومية</Button></div>
+        {tab === "weeks" ? <SchoolCalendarBoard isAdmin={isAdmin} /> : <>
         <div className="flex flex-wrap items-start gap-3">
           {isAdmin ? (
             <label className="text-xs text-muted-foreground">المعلم
@@ -177,7 +181,7 @@ function CalendarPage() {
                     {recs.map((r) => <div key={r.id} className="mt-1 text-[11px] text-muted-foreground">{KIND_LABEL[r.kind]}: {ar(r.minutes)} د {r.excused ? "(بعذر)" : ""}{r.event_time ? ` · ${fmtTime(r.event_time)}` : ""}</div>)}
                   </div>
                   <div className="flex items-center gap-2 text-left">
-                    {isAdmin && p.id && !(row && p.id === row.id) && <button onClick={() => setRow({ id: p.id!, label: p.label, start_time: p.start_time.slice(0, 5), end_time: p.end_time.slice(0, 5) })} aria-label="تعديل توقيت الحصة" className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-card text-muted-foreground hover:border-primary hover:text-primary"><Pencil className="h-4 w-4" /></button>}
+                    {isAdmin && p.id && !(row && p.id === row.id) && <button onClick={() => { if (p.id) setRow({ id: p.id, label: p.label, start_time: p.start_time.slice(0, 5), end_time: p.end_time.slice(0, 5) }); }} aria-label="تعديل توقيت الحصة" className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-card text-muted-foreground hover:border-primary hover:text-primary"><Pencil className="h-4 w-4" /></button>}
                     {state === "absent" && <span className="rounded-full bg-destructive/10 px-3 py-1 text-xs text-destructive">غائب</span>}
                     {state === "miss" && <span className="rounded-full bg-destructive/10 px-3 py-1 text-xs text-destructive">ينقص {ar(miss)} د</span>}
                     {state === "excused" && <span className="rounded-full bg-primary/10 px-3 py-1 text-xs text-primary">بعذر</span>}
@@ -189,6 +193,7 @@ function CalendarPage() {
             {unassigned.length > 0 && <p className="text-xs text-muted-foreground">سجلات هدر بدون تحديد حصة: {unassigned.map((r) => `${KIND_LABEL[r.kind]} ${ar(r.minutes)} د`).join("، ")}</p>}
           </div>
         )}
+        </>}
       </main>
 
       {edit && createPortal(
