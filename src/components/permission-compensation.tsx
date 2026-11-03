@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { CalendarCheck2, Printer, Repeat2, Undo2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -35,7 +35,7 @@ export function PermissionCompensation({ records, isAdmin }: { records: CompPerm
     if (!window.confirm("إلغاء يوم التعويض المحدد؟")) return;
     await supabase.from("permission_compensations").delete().eq("permission_id", d.permissionId).eq("period_index", d.index); load();
   }
-  function print(list: Debt[]) { setPrinting(list); setTimeout(() => { printPage(); setTimeout(() => setPrinting(null), 1500); }, 150); }
+  function print(list: Debt[]) { flushSync(() => setPrinting(list)); printPage(); setTimeout(() => setPrinting(null), 1500); }
 
   return <section className="space-y-3 rounded-lg border border-border bg-card p-5">
     <div className="flex flex-wrap items-center justify-between gap-3">

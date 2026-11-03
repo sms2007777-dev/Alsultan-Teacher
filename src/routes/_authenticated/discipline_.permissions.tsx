@@ -1,4 +1,4 @@
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { PrintHeader } from "@/components/print-header";
 import { PermissionCompensation } from "@/components/permission-compensation";
 import { mergeDual } from "@/lib/people";
@@ -112,10 +112,9 @@ function PermissionsPage() {
     setMsg("وضع التعديل: عدّل البيانات ثم اضغط حفظ التعديل."); window.scrollTo({ top: 0, behavior: "smooth" });
   }
   function cancelEdit() { setEditingId(null); setReason(""); setPeriods([blankPeriod()]); setMsg(""); }
-  function print(r: Permission) { setPrinting(r); setTimeout(() => { printPage(); setTimeout(() => setPrinting(null), 1500); }, 120); }
+  function print(r: Permission) { flushSync(() => setPrinting(r)); printPage(); setTimeout(() => setPrinting(null), 1500); }
 
   return <div dir="rtl" className="min-h-screen bg-background pb-24 text-foreground">
-    <style>{`.permission-print{display:none}@media print{@page{size:A4 portrait;margin:14mm}body>*:not(.permission-print){display:none!important}.permission-print{display:block!important;color:#000;background:#fff;font-size:11pt}.permission-print table{width:100%;border-collapse:collapse}.permission-print th,.permission-print td{border:1px solid #444;padding:7px}.permission-print th{background:#e8eef5!important}.permission-print .signatures{display:grid;grid-template-columns:1fr 1fr;gap:18mm;margin-top:20mm;text-align:center}}`}</style>
     <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md"><div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-8"><Link to="/discipline" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold" aria-label="رجوع"><ArrowRight className="h-5 w-5" /></Link><div className="ds-glyph h-10 w-10"><LogOut className="h-5 w-5" /></div><div><h1 className="font-display text-xl">الاستئذان</h1><p className="text-xs text-muted-foreground">طلب واضح · تأمين الحصص · اعتماد مباشر</p></div></div></header>
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-7 sm:px-8">
       <section className="grid gap-3 sm:grid-cols-3">
@@ -169,7 +168,7 @@ function PermissionsPage() {
         </aside>
       </section>
     </main>
-    {printing && typeof document !== "undefined" && createPortal(<section className="permission-print">
+    {printing && typeof document !== "undefined" && createPortal(<section className="permission-print"><style>{`.permission-print{display:none}@media print{@page{size:A4 portrait;margin:14mm}body>*:not(.permission-print){display:none!important}.permission-print{display:block!important;color:#000;background:#fff;font-size:11pt}.permission-print table{width:100%;border-collapse:collapse}.permission-print th,.permission-print td{border:1px solid #444;padding:7px}.permission-print th{background:#e8eef5!important}.permission-print .signatures{display:grid;grid-template-columns:1fr 1fr;gap:18mm;margin-top:20mm;text-align:center}}`}</style>
       <PrintHeader title="نموذج استئذان" />
       <table><tbody><tr><th>الاسم</th><td colSpan={3}>{printing.person_name}</td></tr><tr><th>التاريخ</th><td>{hijri(printing.request_date)}</td><th>نوع الاستئذان</th><td>{printing.permission_type === "without_classes" ? "بدون حصص" : "مع تأمين حصص"}</td></tr><tr><th>من الساعة</th><td>{printing.start_time}</td><th>إلى الساعة</th><td>{printing.end_time}</td></tr><tr><th>السبب</th><td colSpan={3}>{printing.reason || "—"}</td></tr></tbody></table>
       {printing.secured_periods.length > 0 && <><h2 className="my-4 text-center font-bold">بيان الحصص المؤمّنة</h2><table><thead><tr><th>الحصة</th><th>الفصل</th><th>المؤمّن للحصة</th><th>التوقيع</th></tr></thead><tbody>{printing.secured_periods.map((p, i) => <tr key={i}><td>{ar(p.period)}</td><td>{classLabel(p.grade, p.section)}</td><td>{p.substitute}</td><td className="h-12" /></tr>)}</tbody></table></>}
