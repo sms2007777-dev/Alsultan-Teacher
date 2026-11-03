@@ -1,0 +1,1 @@
+ALTER TABLE public.delivery_followups ADD COLUMN IF NOT EXISTS columns jsonb NOT NULL DEFAULT '[]'::jsonb;

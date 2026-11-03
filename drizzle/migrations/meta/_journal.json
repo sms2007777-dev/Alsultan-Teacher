@@ -932,6 +932,13 @@
       "when": 1793711527633,
       "tag": "0132_delivery_preset_signature",
       "breakpoints": true
+    },
+    {
+      "idx": 133,
+      "version": "7",
+      "when": 1793711710110,
+      "tag": "0133_delivery_extra_columns",
+      "breakpoints": true
     }
   ]
 }
