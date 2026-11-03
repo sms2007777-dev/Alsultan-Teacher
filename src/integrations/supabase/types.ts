@@ -2621,6 +2621,47 @@ export type Database = {
           },
         ]
       }
+      permission_compensations: {
+        Row: {
+          created_at: string
+          id: string
+          note: string
+          period_index: number
+          permission_id: string
+          recorded_by: string | null
+          repaid_date: string
+          repaid_period: number | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          note?: string
+          period_index: number
+          permission_id: string
+          recorded_by?: string | null
+          repaid_date: string
+          repaid_period?: number | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          note?: string
+          period_index?: number
+          permission_id?: string
+          recorded_by?: string | null
+          repaid_date?: string
+          repaid_period?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "permission_compensations_permission_id_fkey"
+            columns: ["permission_id"]
+            isOneToOne: false
+            referencedRelation: "permission_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       permission_requests: {
         Row: {
           admin_note: string
