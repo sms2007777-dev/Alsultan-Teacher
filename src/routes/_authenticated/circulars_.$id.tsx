@@ -163,22 +163,16 @@ function CircularView() {
         {pdf && <PdfPages url={pdf} title="ملف التعميم" />}
         {pdf && atts.length > 0 && <div className="mt-6"><h3 className="mb-3 font-bold">المرفقات ({atts.length})</h3><div className="grid gap-4">{atts.map((a, i) => <div key={i}><div className="mb-1 flex items-center justify-between gap-2 text-sm"><span className="truncate font-medium">{a.name}</span><button type="button" onClick={() => void deliverFile(a.blob, a.name)} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs text-primary"><Download className="h-3.5 w-3.5" />تحميل</button></div>{a.mime.startsWith("image/") ? <figure className="rounded-xl border border-border bg-card p-2"><img src={a.url} alt={a.name} className="mx-auto max-h-[80vh] rounded" /></figure> : a.mime === "application/pdf" ? <PdfPages url={a.url} title={a.name} /> : null}</div>)}</div></div>}
 
-        {rows.some((x) => !x.s.done) && (
-          <section className="mt-8">
-            <div className="mb-3 flex items-center gap-2">
-              <h2 className="font-display text-lg">لم يوقّعوا بعد</h2>
-              <span className="rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-bold text-destructive">{rows.filter((x) => !x.s.done).length}</span>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {rows.filter((x) => !x.s.done).map(({ r }) => isAdmin
-                ? <button key={r.id} type="button" title="تسجيل أن المستلم وقّع ورقيًا" onClick={() => void toggleSigned(r, true)} className="rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium transition hover:border-gold hover:bg-gold/10">{shortName(r.person_name)}</button>
-                : <div key={r.id} className="rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium">{shortName(r.person_name)}</div>)}
-            </div>
-            {isAdmin && <p className="mt-2 text-xs text-muted-foreground">اضغط على الاسم لتسجيل توقيعه الورقي.</p>}
-            <div>
-            </div>
-          </section>
-        )}
+        {rows.some((x) => !x.s.done) && <UnsignedBoard rows={rows} isAdmin={!!isAdmin} total={recs.length} done={done} onSign={async (list) => {
+          if (!window.confirm(`تسجيل التوقيع اليدوي لـ ${list.length} ${list.length === 1 ? "مستلم" : "مستلمين"}؟`)) return;
+          let ok = 0;
+          for (const r of list) {
+            const { error } = await supabase.rpc("circular_mark_signed" as never, { _id: id, _user: r.user_id, _on: true } as never);
+            if (!error) ok++;
+          }
+          ok === list.length ? toast.success(`✨ تم إدراج ${ok} في سجل التوقيع`) : toast.error(`سُجّل ${ok} من ${list.length}؛ أعد المحاولة للبقية`);
+          await load();
+        }} />}
         {isAdmin && (
           <section className="mt-8">
             <div className="mb-3 flex flex-wrap items-center gap-2">
