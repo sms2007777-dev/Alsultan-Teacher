@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Check, Pencil, Clock3, FileCheck2, LogOut, Plus, Printer, Save, ShieldCheck, Trash2, UserRoundCheck, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { classLabel, schoolDay } from "@/lib/schedule-utils";
+import { classLabel, normName, schoolDay } from "@/lib/schedule-utils";
 
 export const Route = createFileRoute("/_authenticated/discipline_/permissions")({
   beforeLoad: ({ context }) => {
@@ -86,7 +86,9 @@ function PermissionsPage() {
   const validPeriods = periods.filter((p) => p.section.trim() && p.substitute.trim());
 
   async function save() {
-    if (!selected || !date || !start || !end || end <= start) return setMsg("تحقق من الاسم ووقت بداية ونهاية الاستئذان.");
+    if (!selected) return setMsg(editingId ? "اسم صاحب الطلب تغيّر في السجلات — اختره من القائمة من جديد ثم احفظ." : "اختر الاسم من القائمة.");
+    if (!date) return setMsg("حدد تاريخ الاستئذان.");
+    if (!start || !end || end <= start) return setMsg("تحقق من وقت بداية ونهاية الاستئذان — النهاية يجب أن تكون بعد البداية.");
     if (type === "with_secured_classes" && !validPeriods.length) return setMsg("أضف حصة مؤمّنة واحدة على الأقل مع الفصل واسم المعلم المؤمّن.");
     setBusy(true); setMsg("");
     const row = { person_id: selected.id, person_name: selected.full_name, is_staff: selected.staff, request_date: date, permission_type: type, start_time: start, end_time: end, reason: reason.trim(), secured_periods: type === "with_secured_classes" ? validPeriods : [] };
