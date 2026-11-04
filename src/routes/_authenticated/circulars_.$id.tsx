@@ -239,7 +239,7 @@ function UnsignedBoard({ rows, isAdmin, total, done, onSign }: { rows: { r: Reci
   return (
     <section className="mt-8 overflow-hidden rounded-2xl border border-gold/40 bg-gradient-to-br from-card via-card to-gold/5 shadow-sm">
       <div className="flex flex-wrap items-center gap-4 border-b border-border/60 p-5">
-        <div className="relative grid h-16 w-16 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(hsl(var(--gold, 43 52% 53%)) ${pct * 3.6}deg, hsl(var(--muted)) 0)` }}>
+        <div className="relative grid h-16 w-16 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(var(--gold) ${pct * 3.6}deg, var(--muted) 0)` }}>
           <div className="grid h-12 w-12 place-items-center rounded-full bg-card text-sm font-extrabold text-primary">{pct}٪</div>
         </div>
         <div className="flex-1">
