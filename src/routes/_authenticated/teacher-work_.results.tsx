@@ -9,6 +9,7 @@ import { ArrowRight, BrainCircuit, Check, ClipboardList, FileUp, Loader2, Plus, 
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
+import { GradeFolders } from "@/components/grade-folders";
 import { byGrade, gradeDisplay, gradeSectionLabel, cleanSections } from "@/lib/grade-order";
 import { ar, normName, pdfToImages } from "@/lib/schedule-utils";
 import { PlanDoc, type Plan } from "@/components/results-plans";
@@ -289,8 +290,8 @@ function ResultsPage() {
             <div className="mt-4"><SearchBox q={q} setQ={setQ} ph="ابحث عن تحليل بالعنوان أو المادة أو الصف أو المعلم أو نوع الاختبار" /></div>
             {list.length && !shown.length ? <p className={`${card} mt-3 text-center text-sm text-muted-foreground`}>لا توجد نتائج مطابقة للبحث.</p> : null}
             {!list.length ? <p className={`${card} text-center text-sm text-muted-foreground`}>لا توجد تحليلات محفوظة بعد.</p> : (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {shown.map((a) => { const s = stats(a); return (
+              <GradeFolders items={shown} grade={gradeOfAnalysis} prefix="تحليلات" searching={!!q.trim()} render={(sl) => <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {sl.map((a) => { const s = stats(a); return (
                   <div key={a.id} className={`${card} cursor-pointer transition hover:border-gold`} onClick={() => setCur(a)}>
                     <div className="flex items-start justify-between gap-2">
                       <div><b className="text-primary">{a.title}</b><p className="text-xs text-muted-foreground">{a.subject} · {gradeSectionLabel(a.grade, a.section)} · {a.exam_type}</p>{(a as any).wizard?.info?.teacher ? <p className="mt-1 text-[11px] text-muted-foreground">المعلمون: {(a as any).wizard.info.teacher}</p> : null}</div>
@@ -303,7 +304,7 @@ function ResultsPage() {
                     <div className="mt-3 flex gap-3 text-xs"><span>الطلاب {ar(s.n)}</span><span>المتوسط {ar(r1(s.avgPct))}٪</span><span>النجاح {ar(r1(s.passPct))}٪</span></div>
                   </div>
                 ); })}
-              </div>
+              </div>} />
             )}
           </div>
         )}
@@ -404,8 +405,8 @@ function PlansHub({ onEnrich, groups, onBack, onPrint, onOpen, onParent, onSteps
       <PlanApprovalAlerts groups={groups} />
       <SearchBox q={q} setQ={setQ} ph="ابحث عن خطة بالمادة أو الصف أو المعلم أو محتوى الخطة" />
       {!groups.length ? <p className="rounded-2xl border border-border bg-card p-5 text-center text-sm text-muted-foreground">لم تُولَّد خطط بعد — افتح أي تحليل ثم انتقل إلى خطوة «الخطط العلاجية والدعم» وولّد الخطط.</p> : (
-        <div className="space-y-5">
-          {groups.map((g) => (
+        <GradeFolders items={groups} grade={gradeOfA} prefix="خطط" count={(g) => g.plans.length} searching={!!q.trim()} render={(gs) => <div className="space-y-5">
+          {gs.map((g) => (
             <section key={g.a.id} className="rounded-2xl border border-border bg-card p-4 sm:p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div><b className="text-primary">{g.a.title}</b><p className="text-xs text-muted-foreground">{g.a.subject} · {gradeSectionLabel(g.a.grade, g.a.section)}</p></div>
@@ -429,11 +430,13 @@ function PlansHub({ onEnrich, groups, onBack, onPrint, onOpen, onParent, onSteps
               </div>
             </section>
           ))}
-        </div>
+        </div>} />
       )}
     </div>
   );
 }
+const gradeOfA = (g: { a: Analysis }) => g.a.grade;
+const gradeOfAnalysis = (a: Analysis) => a.grade;
 
 function ListEdit({ title, items, onChange, card }: { title: string; items: string[]; onChange: (v: string[]) => void; card: string }) {
   return (
