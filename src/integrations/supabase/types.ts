@@ -420,6 +420,7 @@ export type Database = {
           file_name: string
           file_path: string
           id: string
+          internal_letter: boolean
           title: string
           updated_at: string
         }
@@ -434,6 +435,7 @@ export type Database = {
           file_name?: string
           file_path?: string
           id?: string
+          internal_letter?: boolean
           title?: string
           updated_at?: string
         }
@@ -448,6 +450,7 @@ export type Database = {
           file_name?: string
           file_path?: string
           id?: string
+          internal_letter?: boolean
           title?: string
           updated_at?: string
         }
