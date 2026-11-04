@@ -11,7 +11,10 @@ import { getGiftedStudents } from "@/lib/enrichment-gifted.functions";
 type Doc = { id: string; created_by: string; teacher_name: string; subject: string; students: string[]; description: string; doc_date: string; created_at: string };
 export function EnrichmentDocs({ isAdmin, onBack }: { isAdmin: boolean; onBack: () => void }) {
   const fetchGifted = useServerFn(getGiftedStudents);
-  const [gifted, setGifted] = useState<{ name: string; subjects: string[] }[]>([]);
+  const [gifted, setGifted] = useState<{ name: string; cls: string; subjects: string[] }[]>([]);
+  const [cls, setCls] = useState("");
+  const classes = useMemo(() => [...new Set(gifted.map((g) => g.cls))], [gifted]);
+  const shownGifted = gifted.filter((g) => g.cls === cls);
   useEffect(() => { fetchGifted().then(setGifted).catch(() => toast.error("تعذّر تحميل الطلاب المتميزين")); }, []);
   const subjects = useMemo(() => [...new Set(gifted.flatMap((g) => g.subjects))], [gifted]);
   const [docs, setDocs] = useState<Doc[]>([]);
@@ -70,12 +73,13 @@ export function EnrichmentDocs({ isAdmin, onBack }: { isAdmin: boolean; onBack: 
       <section className={card}>
         <h2 className="mb-2 font-extrabold text-primary"><Sparkles className="me-1 inline h-4 w-4 text-gold" />طلابي المتميزون — نقص ≤ ٥ من مجموع جميع المواد ({gifted.length})</h2>
         {!gifted.length ? <p className="text-sm text-muted-foreground">لا يوجد طلاب درجاتهم كاملة أو ناقصة ٥ درجات كحد أقصى من مجموع جميع المواد.</p> : (<>
-          <div className="mb-2 flex gap-2 text-xs"><button className="font-bold text-primary" onClick={() => setSel(gifted.map((g) => g.name))}>تحديد الكل</button><button className="text-muted-foreground" onClick={() => setSel([])}>إلغاء</button><span className="ms-auto">المحدد: {sel.length}</span></div>
+          <select value={cls} onChange={(e) => { setCls(e.target.value); setSel([]); }} className={`${inp} mb-3 w-full sm:w-72`}><option value="">— اختر الصف أولًا —</option>{classes.map((c) => <option key={c} value={c}>{c} ({gifted.filter((g) => g.cls === c).length})</option>)}</select>
+          {cls && <><div className="mb-2 flex gap-2 text-xs"><button className="font-bold text-primary" onClick={() => setSel(shownGifted.map((g) => g.name))}>تحديد الكل</button><button className="text-muted-foreground" onClick={() => setSel([])}>إلغاء</button><span className="ms-auto">المحدد: {sel.length}</span></div>
           <div className="flex max-h-56 flex-wrap gap-2 overflow-auto">
-            {gifted.map((g) => { const on = sel.includes(g.name); return (
+            {shownGifted.map((g) => { const on = sel.includes(g.name); return (
               <button key={g.name} onClick={() => setSel(on ? sel.filter((x) => x !== g.name) : [...sel, g.name])} className={`rounded-full border px-3 py-1.5 text-sm font-bold transition ${on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background"}`}>{on ? "✓ " : ""}{g.name}</button>
             ); })}
-          </div>
+          </div></>}
           {subjects.length > 1 && <select value={subject} onChange={(e) => setSubject(e.target.value)} className={`${inp} mt-3 w-full sm:w-60`}><option value="">المادة (تلقائي)</option>{subjects.map((s) => <option key={s}>{s}</option>)}</select>}
           <textarea value={desc} onChange={(e) => setDesc(e.target.value)} rows={3} maxLength={500} placeholder="وصف مختصر للممارسة أو النشاط الإثرائي *" className="mt-3 w-full rounded-lg border border-input bg-background p-3 text-sm" />
           <button disabled={busy} onClick={send} className="mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 font-bold text-primary-foreground disabled:opacity-60 sm:w-auto"><Send className="h-4 w-4" /> اعتماد وإرسال</button>
