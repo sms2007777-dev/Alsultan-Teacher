@@ -14,7 +14,7 @@ export type SourceKey =
 
 export const SOURCES: { key: SourceKey; label: string; from: string }[] = [
   { key: "results", label: "نتائج الاختبارات والتحصيل", from: "تحليل النتائج" },
-  { key: "remedial", label: "الخطط العلاجية والإثرائية", from: "تحليل النتائج" },
+  { key: "remedial", label: "الخطط العلاجية والدعم", from: "تحليل النتائج" },
   { key: "attendance", label: "الغياب والتأخر", from: "الانضباط المدرسي" },
   { key: "visits", label: "الزيارات الصفية", from: "الزيارات الصفية" },
   { key: "curriculum", label: "تنفيذ المنهج", from: "أعمال المعلم" },
@@ -35,7 +35,7 @@ export const REPORT_TYPES: Record<Category, T[]> = {
     { name: "تقرير الطلاب المتعثرين دراسيًا", sources: ["results", "remedial"] },
     { name: "تقرير الغياب والتأخر الصباحي", sources: ["attendance"] },
     { name: "تقرير السلوك الإيجابي والمخالفات", sources: ["recognition"] },
-    { name: "تقرير الخطط العلاجية والإثرائية", sources: ["remedial", "results"] },
+    { name: "تقرير الخطط العلاجية والدعم", sources: ["remedial", "results"] },
     { name: "تقرير متابعة الحالات الفردية والجماعية", sources: ["remedial"] },
     { name: "تقرير المشاركات والمسابقات والإنجازات", sources: ["recognition"] },
     { name: "تقرير تطور مستوى الطالب خلال الفصل", sources: ["results"] },
