@@ -17,6 +17,17 @@ const blank = (): Partial<Letter> => ({ letter_no: "", letter_date: today(), sub
 
 export function CircularLetters({ onSend }: { onSend?: (file: File, title: string, date: string) => void }) {
   const docRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  function fitLetter() {
+    const sheet = docRef.current, content = contentRef.current;
+    if (!sheet || !content) return;
+    content.style.removeProperty("zoom");
+    sheet.classList.remove("letter-compact");
+    const available = sheet.clientHeight - 2 * (4 * 96 / 25.4);
+    if (content.getBoundingClientRect().height > available) sheet.classList.add("letter-compact");
+    const height = content.getBoundingClientRect().height;
+    if (height > available) content.style.setProperty("zoom", String((available - 2) / height));
+  }
   const [sending, setSending] = useState(false);
   async function send(l: Letter) {
     if (!docRef.current || !onSend) return;
@@ -38,6 +49,20 @@ export function CircularLetters({ onSend }: { onSend?: (file: File, title: strin
   const [deputies, setDeputies] = useState<{ name: string; title: string }[]>([]);
   const [edit, setEdit] = useState<Partial<Letter> | null>(null);
   const [printing, setPrinting] = useState<Letter | null>(null);
+  useEffect(() => {
+    if (!printing) return;
+    let cancelled = false;
+    const ready = async () => {
+      await document.fonts.ready;
+      await Promise.all(Array.from(docRef.current?.querySelectorAll("img") ?? []).map((img) => img.decode().catch(() => undefined)));
+      if (!cancelled) fitLetter();
+    };
+    void ready();
+    const observer = new ResizeObserver(() => fitLetter());
+    if (contentRef.current) observer.observe(contentRef.current);
+    window.addEventListener("beforeprint", fitLetter);
+    return () => { cancelled = true; observer.disconnect(); window.removeEventListener("beforeprint", fitLetter); };
+  }, [printing]);
 
   async function load() {
     const { data } = await supabase.from("circular_letters").select("*").order("letter_date", { ascending: false });
@@ -77,9 +102,10 @@ export function CircularLetters({ onSend }: { onSend?: (file: File, title: strin
     );
     return createPortal(
       <div className="letter-host letter-print fixed inset-0 z-[100] overflow-auto bg-white p-6 text-black" dir="rtl">
-        <style>{`@media print{@page{size:A4 portrait;margin:12mm}html,body{background:#fff!important}body>*:not(.letter-host){display:none!important}.no-print{display:none!important}.letter-print{position:static!important;padding:0!important;overflow:visible!important;inset:auto!important}}.letter-print .lb{white-space:pre-wrap;line-height:2;font-size:14px;text-align:justify}.letter-print .sigs{break-inside:avoid;display:flex;justify-content:space-between;gap:16px;margin-top:40px}`}</style>
-        <div className="no-print mb-4 flex gap-2"><button onClick={() => setPrinting(null)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={() => printPage()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button>{onSend && <button disabled={sending} onClick={() => send(l)} className="rounded-lg bg-gold px-4 py-2 text-sm font-bold text-primary">{sending ? "جارٍ التجهيز…" : "إرسال كتعميم للتوقيع"}</button>}</div>
-        <div ref={docRef} style={{ background: "#fff", width: "100%", maxWidth: "190mm", margin: "0 auto", padding: "4mm" }}>
+        <style>{`.letter-sheet{box-sizing:border-box;width:186mm;height:271mm;padding:4mm;margin:0 auto;background:var(--print-paper);color:var(--print-ink);break-inside:avoid;page-break-inside:avoid}.letter-content{display:flow-root;overflow-wrap:anywhere}.letter-print .lb{white-space:pre-wrap;line-height:1.85;font-size:14px;text-align:justify}.letter-print .sigs{break-inside:avoid;display:flex;justify-content:space-between;gap:16px;margin-top:26px}.letter-compact .lb{font-size:13px;line-height:1.6}.letter-compact .sigs{margin-top:16px}.letter-sheet .ph-hint{display:none!important}.letter-sheet .ph-side{font-size:10pt}.letter-sheet .ph-row{gap:20px}.letter-sheet .ph-logo{height:92px;max-width:190px}.letter-sheet .ph-in{background:transparent!important;border:none!important}@media print{@page{size:A4 portrait;margin:12mm}html,body{margin:0!important;padding:0!important;background:var(--print-paper)!important;height:auto!important;min-height:0!important}body>*:not(.letter-host):not(#sultan-print-footer){display:none!important}.no-print{display:none!important}.letter-print{position:static!important;padding:0!important;overflow:visible!important;inset:auto!important;min-height:0!important}.letter-sheet{margin:0!important}}`}</style>
+        <div className="no-print mb-4 flex gap-2"><button onClick={() => setPrinting(null)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={() => { fitLetter(); printPage(); }} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button>{onSend && <button disabled={sending} onClick={() => send(l)} className="rounded-lg bg-gold px-4 py-2 text-sm font-bold text-primary">{sending ? "جارٍ التجهيز…" : "إرسال كتعميم للتوقيع"}</button>}</div>
+        <div ref={docRef} className="letter-sheet">
+        <div ref={contentRef} className="letter-content">
         <PrintHeader />
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, margin: "8px 0 14px" }}>
           <div><b>الرقم:</b> {l.letter_no || "—"}</div>
@@ -91,6 +117,7 @@ export function CircularLetters({ onSend }: { onSend?: (file: File, title: strin
         <div className="sigs" style={{ justifyContent: s === "both" ? "space-between" : "flex-end" }}>
           {(s === "deputy" || s === "both") && <Sig title={l.deputy_title || "وكيل المدرسة"} name={l.deputy_name} />}
           {(s === "principal" || s === "both") && <Sig title="مدير المدرسة" name={principal} />}
+        </div>
         </div>
         </div>
       </div>, document.body);
