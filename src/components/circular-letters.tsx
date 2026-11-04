@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { FileText, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
+import { Copy, FileText, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { hijri } from "@/lib/accountability";
 import { printPage } from "@/lib/print";
+import { Button } from "@/components/ui/button";
+import { shareUrl } from "@/lib/circulars";
 
 type Letter = {
   id: string; letter_no: string; letter_date: string; subject: string; recipient: string; body: string;
@@ -15,7 +17,7 @@ type Signer = "principal" | "deputy" | "both";
 const today = () => new Date().toISOString().slice(0, 10);
 const blank = (): Partial<Letter> => ({ letter_no: "", letter_date: today(), subject: "", recipient: "", body: "", signers: "principal", deputy_name: "", deputy_title: "وكيل المدرسة" });
 
-export function CircularLetters({ onSend }: { onSend?: (file: File, title: string, date: string) => void }) {
+export function CircularLetters({ onSend, sharedIds = [] }: { onSend?: (file: File, title: string, date: string, letterId: string) => void; sharedIds?: string[] }) {
   const docRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   function fitLetter() {
@@ -29,6 +31,14 @@ export function CircularLetters({ onSend }: { onSend?: (file: File, title: strin
     if (height > available) content.style.setProperty("zoom", String((available - 2) / height));
   }
   const [sending, setSending] = useState(false);
+  const [preparingLink, setPreparingLink] = useState<string | null>(null);
+  const [link, setLink] = useState<string | null>(null);
+  async function copyLink(l: Letter) {
+    const url = shareUrl(l.id);
+    setLink(url);
+    try { await navigator.clipboard.writeText(url); toast.success("تم نسخ رابط الخطاب"); }
+    catch { toast.error("تعذّر النسخ التلقائي؛ انسخ الرابط من الخانة الظاهرة"); }
+  }
   async function send(l: Letter) {
     if (!docRef.current || !onSend) return;
     setSending(true);
@@ -41,7 +51,7 @@ export function CircularLetters({ onSend }: { onSend?: (file: File, title: strin
       const w = 186, h = Math.min(273, (el.offsetHeight / el.offsetWidth) * w);
       pdf.addImage(url, "PNG", 12, 12, w, h);
       const file = new File([pdf.output("blob")], `خطاب-${l.letter_no || l.id.slice(0, 6)}.pdf`, { type: "application/pdf" });
-      setPrinting(null); onSend(file, l.subject, l.letter_date);
+      setPrinting(null); onSend(file, l.subject, l.letter_date, l.id);
     } catch { toast.error("تعذّر تجهيز الخطاب للإرسال"); } finally { setSending(false); }
   }
   const [list, setList] = useState<Letter[]>([]);
@@ -63,6 +73,20 @@ export function CircularLetters({ onSend }: { onSend?: (file: File, title: strin
     window.addEventListener("beforeprint", fitLetter);
     return () => { cancelled = true; observer.disconnect(); window.removeEventListener("beforeprint", fitLetter); };
   }, [printing]);
+  useEffect(() => {
+    if (!printing || preparingLink !== printing.id) return;
+    let cancelled = false;
+    const prepare = async () => {
+      await document.fonts.ready;
+      await Promise.all(Array.from(docRef.current?.querySelectorAll("img") ?? []).map((img) => img.decode().catch(() => undefined)));
+      if (cancelled) return;
+      fitLetter();
+      setPreparingLink(null);
+      await send(printing);
+    };
+    void prepare();
+    return () => { cancelled = true; };
+  }, [printing, preparingLink]);
 
   async function load() {
     const { data } = await supabase.from("circular_letters").select("*").order("letter_date", { ascending: false });
@@ -103,7 +127,8 @@ export function CircularLetters({ onSend }: { onSend?: (file: File, title: strin
     return createPortal(
       <div className="letter-host letter-print fixed inset-0 z-[100] overflow-auto bg-white p-6 text-black" dir="rtl">
         <style>{`.letter-sheet{box-sizing:border-box;width:186mm;height:271mm;padding:4mm;margin:0 auto;background:var(--print-paper);color:var(--print-ink);break-inside:avoid;page-break-inside:avoid}.letter-content{display:flow-root;overflow-wrap:anywhere}.letter-print .lb{white-space:pre-wrap;line-height:1.85;font-size:14px;text-align:justify}.letter-print .sigs{break-inside:avoid;display:flex;justify-content:space-between;gap:16px;margin-top:26px}.letter-compact .lb{font-size:13px;line-height:1.6}.letter-compact .sigs{margin-top:16px}.letter-sheet .ph-hint{display:none!important}.letter-sheet .ph-side{font-size:10pt}.letter-sheet .ph-row{gap:20px}.letter-sheet .ph-logo{height:92px;max-width:190px}.letter-sheet .ph-in{background:transparent!important;border:none!important}@media print{@page{size:A4 portrait;margin:12mm}html,body{margin:0!important;padding:0!important;background:var(--print-paper)!important;height:auto!important;min-height:0!important}body>*:not(.letter-host):not(#sultan-print-footer){display:none!important}.no-print{display:none!important}.letter-print{position:static!important;padding:0!important;overflow:visible!important;inset:auto!important;min-height:0!important}.letter-sheet{margin:0!important}}`}</style>
-        <div className="no-print mb-4 flex gap-2"><button onClick={() => setPrinting(null)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={() => { fitLetter(); printPage(); }} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button>{onSend && <button disabled={sending} onClick={() => send(l)} className="rounded-lg bg-gold px-4 py-2 text-sm font-bold text-primary">{sending ? "جارٍ التجهيز…" : "إرسال كتعميم للتوقيع"}</button>}</div>
+        <div className="no-print mb-4 flex flex-wrap gap-2"><button onClick={() => setPrinting(null)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={() => { fitLetter(); printPage(); }} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button>{onSend && <Button disabled={sending || preparingLink !== null} onClick={() => sharedIds.includes(l.id) ? void copyLink(l) : void send(l)} variant="outline"><Copy />{sending || preparingLink ? "جارٍ تجهيز الرابط…" : "نسخ رابط الخطاب"}</Button>}</div>
+        {link && <label className="no-print mb-4 block text-sm">رابط الخطاب<input readOnly dir="ltr" value={link} onFocus={(e) => e.target.select()} className="mt-1 w-full rounded-md border border-border bg-background p-2 text-foreground" /></label>}
         <div ref={docRef} className="letter-sheet">
         <div ref={contentRef} className="letter-content">
         <PrintHeader />
@@ -130,12 +155,13 @@ export function CircularLetters({ onSend }: { onSend?: (file: File, title: strin
         <FileText className="h-5 w-5 text-gold" /><h2 className="flex-1 font-display text-2xl">الخطابات</h2>
         <button onClick={() => setEdit(blank())} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground"><Plus className="h-4 w-4" />خطاب جديد</button>
       </div>
+      {link && <label className="mb-4 block text-sm">رابط الخطاب<input readOnly dir="ltr" value={link} onFocus={(e) => e.target.select()} className="mt-1 w-full rounded-md border border-border bg-background p-2" /></label>}
       <div className="grid gap-3">
         {list.length === 0 && <div className="rounded-xl border border-dashed border-border p-8 text-center text-muted-foreground">لا توجد خطابات</div>}
         {list.map((l) => (
           <div key={l.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4">
             <div className="flex-1"><div className="font-bold">{l.subject}</div><div className="text-xs text-muted-foreground">رقم {l.letter_no || "—"} · {hijri(l.letter_date)} · {l.signers === "both" ? "المدير والوكيل" : l.signers === "deputy" ? "الوكيل" : "المدير"}</div></div>
-            {onSend && <button onClick={() => setPrinting(l)} className="rounded-lg border border-gold px-3 py-2 text-xs font-bold text-gold">إرسال للتوقيع</button>}
+            {onSend && <Button size="sm" variant="outline" disabled={sending || preparingLink !== null} onClick={() => { if (sharedIds.includes(l.id)) void copyLink(l); else { setPreparingLink(l.id); setPrinting(l); } }}><Copy />نسخ رابط الخطاب</Button>}
             <button onClick={() => setPrinting(l)} className="rounded-lg border border-border p-2" aria-label="طباعة"><Printer className="h-4 w-4" /></button>
             <button onClick={() => setEdit(l)} className="rounded-lg border border-border p-2" aria-label="تعديل"><Pencil className="h-4 w-4" /></button>
             <button onClick={() => del(l)} className="rounded-lg border border-border p-2 text-destructive" aria-label="حذف"><Trash2 className="h-4 w-4" /></button>

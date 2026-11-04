@@ -5,6 +5,7 @@ import { ArrowRight, Copy, FileText, Pencil, Plus, Search, Trash2, X } from "luc
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { CircularLetters } from "@/components/circular-letters";
+import { Button } from "@/components/ui/button";
 import { IconEvidence } from "@/components/sultan-icons";
 import { type CEvent, type Circular, type Recipient, fmtNo, shareUrl, statusOf, whatsappUrl } from "@/lib/circulars";
 
@@ -34,6 +35,8 @@ function CircularsPage() {
   const [busy, setBusy] = useState(false);
   const [q, setQ] = useState("");
   const [tab, setTab] = useState<"circ" | "letters">("circ");
+  const [sharingLetter, setSharingLetter] = useState<string | null>(null);
+  const [letterLink, setLetterLink] = useState<string | null>(null);
 
   async function load() {
     const [c, r, e] = await Promise.all([
@@ -104,7 +107,14 @@ function CircularsPage() {
         const p = people.find((x) => x.user_id === u)!; return { circular_id: id, user_id: u, person_name: p.name, person_kind: p.kind };
       });
       if (add.length) { const { error: e2 } = await supabase.from("circular_recipients").insert(add); if (e2) throw e2; }
-      toast.success("تم حفظ التعميم"); setEdit(null); await load();
+      if (sharingLetter) {
+        const url = shareUrl(id);
+        setLetterLink(url);
+        try { await navigator.clipboard.writeText(url); toast.success("تم حفظ الخطاب ونسخ رابطه لإرساله للمستلمين"); }
+        catch { toast.success("تم حفظ الخطاب؛ الرابط ظاهر وجاهز للنسخ"); }
+        setSharingLetter(null); setTab("letters");
+      } else toast.success("تم حفظ التعميم");
+      setEdit(null); await load();
     } catch (e) { toast.error(`تعذر الحفظ: ${(e as Error).message}`); } finally { setBusy(false); }
   }
 
@@ -183,13 +193,16 @@ function CircularsPage() {
           })}
         </div>
         </>}
-        {isAdmin && tab === "letters" && <CircularLetters onSend={(file, title, date) => { setTab("circ"); setEdit({ audience: "all", title, circular_date: date, selected: [], file }); }} />}
+        {isAdmin && tab === "letters" && <>
+          {letterLink && <label className="mb-4 block text-sm font-bold">رابط الخطاب<input readOnly dir="ltr" value={letterLink} onFocus={(e) => e.target.select()} className="mt-2 w-full rounded-md border border-border bg-card p-3 font-normal" /></label>}
+          <CircularLetters sharedIds={list.map((c) => c.id)} onSend={(file, title, date, letterId) => { setSharingLetter(letterId); setEdit({ id: letterId, audience: "all", title, circular_date: date, selected: [], file }); }} />
+        </>}
       </main>
 
       {edit && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4" onClick={() => !busy && setEdit(null)}>
           <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-6" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-4 flex items-center justify-between"><h2 className="font-display text-xl">{edit.id ? "تعديل التعميم" : "تعميم جديد"}</h2><button onClick={() => setEdit(null)}><X className="h-5 w-5" /></button></div>
+            <div className="mb-4 flex items-center justify-between"><h2 className="font-display text-xl">{sharingLetter ? "مستلمو رابط الخطاب" : edit.id ? "تعديل التعميم" : "تعميم جديد"}</h2><Button variant="ghost" size="icon" aria-label="إغلاق" onClick={() => { setEdit(null); setSharingLetter(null); }}><X className="h-5 w-5" /></Button></div>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm sm:col-span-2">العنوان<input value={edit.title ?? ""} onChange={(e) => setEdit({ ...edit, title: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
               <label className="text-sm">رقم التعميم<input inputMode="numeric" value={edit.circular_ref ?? (edit.circular_no == null ? "" : String(edit.circular_no))} onChange={(e) => { const v = e.target.value.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\D/g, ""); setEdit({ ...edit, circular_ref: v || null, circular_no: null }); }} placeholder="اكتب رقم التعميم" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
@@ -221,7 +234,7 @@ function CircularsPage() {
               </div>
             )}
             <p className="mt-3 text-xs text-muted-foreground">يظهر هنا فقط من لديه حساب دخول مفعّل في المنصة.</p>
-            <div className="mt-5 flex justify-end gap-2"><button onClick={() => setEdit(null)} className="rounded-lg border border-border px-4 py-2 text-sm">إلغاء</button><button disabled={busy} onClick={() => void save()} className="rounded-lg bg-primary px-5 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "جارٍ الحفظ…" : "حفظ"}</button></div>
+            <div className="mt-5 flex justify-end gap-2"><Button variant="outline" onClick={() => { setEdit(null); setSharingLetter(null); }}>إلغاء</Button><Button disabled={busy} onClick={() => void save()}>{busy ? "جارٍ الحفظ…" : sharingLetter ? "حفظ ونسخ الرابط" : "حفظ"}</Button></div>
           </div>
         </div>
       )}
