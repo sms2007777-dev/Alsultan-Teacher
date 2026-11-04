@@ -42,7 +42,14 @@ export function CircularLetters({ onSend, sharedIds = [] }: { onSend?: (file: Fi
   async function send(l: Letter) {
     if (!docRef.current || !onSend) return;
     setSending(true);
+    // ختم «تعميم داخلي» بالأحمر — يظهر على الملف المرسل إلى التعاميم فقط
+    const stamp = document.createElement("div");
+    stamp.setAttribute("dir", "rtl");
+    stamp.textContent = "تعميم داخلي";
+    stamp.style.cssText = "margin:0 auto 10px;width:max-content;box-sizing:border-box;border:2.5px double var(--destructive);border-radius:10px;color:var(--destructive);font-weight:800;font-size:15px;letter-spacing:.5px;padding:3px 26px;white-space:nowrap";
     try {
+      contentRef.current?.prepend(stamp);
+      fitLetter();
       const { toPng } = await import("html-to-image");
       const { jsPDF } = await import("jspdf");
       const el = docRef.current;
