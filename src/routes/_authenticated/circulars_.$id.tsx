@@ -131,6 +131,7 @@ function CircularView() {
       </header>
       <main className="mx-auto max-w-5xl px-5 pb-16 pt-8 sm:px-8 print:hidden">
         <h1 className="font-display text-2xl sm:text-3xl">{c.title}</h1>
+        {c.internal_letter && <div className="mt-3 inline-flex w-fit items-center rounded-lg border-2 border-destructive/70 bg-destructive/5 px-4 py-1.5 text-sm font-extrabold tracking-wide text-destructive">تعميم داخلي</div>}
         <p className="mt-1 text-sm font-bold text-gold">رقم التعميم: {fmtNo(c.circular_ref ?? c.circular_no) || "—"}</p>
         <p className="mt-1 text-sm text-muted-foreground">تاريخ التعميم: {new Date(c.circular_date).toLocaleDateString("ar-SA")}</p>
 
@@ -160,7 +161,7 @@ function CircularView() {
           </section>
         )}
         {!me && isAdmin && !pdf && <div className="mt-4 flex flex-wrap gap-2"><button disabled={busy} onClick={() => void openFile()} className="rounded-lg border border-border px-4 py-2 text-sm font-bold">معاينة الملف (المشرف)</button><button disabled={busy} onClick={() => void downloadPdf()} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-4 py-2 text-sm font-bold text-primary"><Download className="h-4 w-4" />تحميل التعميم PDF</button></div>}
-        {pdf && <PdfPages url={pdf} title="ملف التعميم" />}
+        {pdf && <PdfPages url={pdf} title="ملف التعميم" stamp={c.internal_letter && !c.letter_stamp ? "تعميم داخلي" : undefined} />}
         {pdf && atts.length > 0 && <div className="mt-6"><h3 className="mb-3 font-bold">المرفقات ({atts.length})</h3><div className="grid gap-4">{atts.map((a, i) => <div key={i}><div className="mb-1 flex items-center justify-between gap-2 text-sm"><span className="truncate font-medium">{a.name}</span><button type="button" onClick={() => void deliverFile(a.blob, a.name)} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs text-primary"><Download className="h-3.5 w-3.5" />تحميل</button></div>{a.mime.startsWith("image/") ? <figure className="rounded-xl border border-border bg-card p-2"><img src={a.url} alt={a.name} className="mx-auto max-h-[80vh] rounded" /></figure> : a.mime === "application/pdf" ? <PdfPages url={a.url} title={a.name} /> : null}</div>)}</div></div>}
 
         {rows.some((x) => !x.s.done) && <UnsignedBoard rows={rows} isAdmin={!!isAdmin} total={recs.length} done={done} onSign={async (list) => {

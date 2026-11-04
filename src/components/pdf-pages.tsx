@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 /** Renders every PDF page as a canvas so it works on mobile browsers (iframes show only a blank "open" stub there). */
-export function PdfPages({ url, title }: { url: string; title: string }) {
+export function PdfPages({ url, title, stamp }: { url: string; title: string; stamp?: string | undefined }) {
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"loading" | "ok" | "error">("loading");
   useEffect(() => {
@@ -34,7 +34,19 @@ export function PdfPages({ url, title }: { url: string; title: string }) {
           const c = document.createElement("canvas");
           c.width = vp.width; c.height = vp.height;
           c.style.width = "100%"; c.className = "mb-3 rounded-lg border border-border bg-card";
-          el.appendChild(c);
+          if (i === 1 && stamp) {
+            // ختم أحمر يظهر أعلى الصفحة الأولى (لتعاميم الخطابات الداخلية)
+            const wrap = document.createElement("div");
+            wrap.style.cssText = "position:relative";
+            const s = document.createElement("div");
+            s.setAttribute("dir", "rtl");
+            s.textContent = stamp;
+            const fs = Math.max(14, Math.round(c.width * 0.028));
+            s.style.cssText = `position:absolute;top:3.8%;left:42%;transform:translateX(-50%) rotate(-2deg);border:${Math.max(2, Math.round(fs / 7))}px double var(--destructive);border-radius:10px;color:var(--destructive);font-weight:800;font-size:${fs}px;letter-spacing:.5px;padding:${Math.round(fs / 6)}px ${Math.round(fs / 0.75)}px;background:transparent;opacity:.92;white-space:nowrap`;
+            wrap.appendChild(c); wrap.appendChild(s); el.appendChild(wrap);
+          } else {
+            el.appendChild(c);
+          }
           const context = c.getContext("2d");
           if (!context) throw new Error("تعذر عرض الصفحة");
           await page.render({ canvasContext: context, viewport: vp, canvas: c }).promise;

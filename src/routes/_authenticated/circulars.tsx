@@ -88,7 +88,7 @@ function CircularsPage() {
       }
       const removed = ((edit as any).removedAtts ?? []) as string[];
       if (removed.length) await supabase.storage.from("circulars").remove(removed);
-      const row = { id, title: edit.title.trim(), circular_ref: edit.circular_ref || null, circular_date: edit.circular_date || new Date().toISOString().slice(0, 10), audience: edit.audience ?? "selected", file_path, file_name, attachments: atts };
+      const row = { id, title: edit.title.trim(), circular_ref: edit.circular_ref || null, circular_date: edit.circular_date || new Date().toISOString().slice(0, 10), audience: edit.audience ?? "selected", file_path, file_name, attachments: atts, internal_letter: sharingLetter ? true : !!edit.internal_letter, letter_stamp: sharingLetter ? true : !!edit.letter_stamp };
       const { error } = await supabase.from("circulars").upsert(row);
       if (error) throw error;
       const existing = recs.filter((r) => r.circular_id === id);
@@ -171,7 +171,7 @@ function CircularsPage() {
               <div key={c.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4">
                 <FileText className="h-8 w-8 shrink-0 text-gold" />
                 <Link to="/circulars/$id" params={{ id: c.id }} className="min-w-0 flex-1">
-                  <div className="font-bold">{c.title}</div>
+                  <div className="flex items-center gap-2 font-bold"><span>{c.title}</span>{c.internal_letter && <span className="shrink-0 rounded-md border border-destructive/60 bg-destructive/5 px-2 py-0.5 text-[10px] font-extrabold text-destructive">تعميم داخلي</span>}</div>
                   <div className="text-xs text-muted-foreground">{fmtNo(c.circular_ref ?? c.circular_no) && `رقم ${fmtNo(c.circular_ref ?? c.circular_no)} · `}{new Date(c.circular_date).toLocaleDateString("ar-SA")} {isAdmin && `· ${rs.length} مستلم`}</div>
                 </Link>
                 {isAdmin ? <>
