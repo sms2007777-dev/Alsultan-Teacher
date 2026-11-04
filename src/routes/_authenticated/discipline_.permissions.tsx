@@ -1,3 +1,4 @@
+import { fixEndTime } from "@/lib/permission-time";
 import { createPortal, flushSync } from "react-dom";
 import { PrintHeader } from "@/components/print-header";
 import { PermissionCompensation } from "@/components/permission-compensation";
@@ -88,10 +89,12 @@ function PermissionsPage() {
   async function save() {
     if (!selected) return setMsg(editingId ? "اسم صاحب الطلب تغيّر في السجلات — اختره من القائمة من جديد ثم احفظ." : "اختر الاسم من القائمة.");
     if (!date) return setMsg("حدد تاريخ الاستئذان.");
-    if (!start || !end || end <= start) return setMsg("تحقق من وقت بداية ونهاية الاستئذان — النهاية يجب أن تكون بعد البداية.");
+    const endFixed = fixEndTime(start, end);
+    if (endFixed !== end) setEnd(endFixed);
+    if (!start || !endFixed || endFixed <= start) return setMsg("تحقق من وقت بداية ونهاية الاستئذان — النهاية يجب أن تكون بعد البداية.");
     if (type === "with_secured_classes" && !validPeriods.length) return setMsg("أضف حصة مؤمّنة واحدة على الأقل مع الفصل واسم المعلم المؤمّن.");
     setBusy(true); setMsg("");
-    const row = { person_id: selected.id, person_name: selected.full_name, is_staff: selected.staff, request_date: date, permission_type: type, start_time: start, end_time: end, reason: reason.trim(), secured_periods: type === "with_secured_classes" ? validPeriods : [] };
+    const row = { person_id: selected.id, person_name: selected.full_name, is_staff: selected.staff, request_date: date, permission_type: type, start_time: start, end_time: endFixed, reason: reason.trim(), secured_periods: type === "with_secured_classes" ? validPeriods : [] };
     const { error } = editingId ? await supabase.from("permission_requests").update(row).eq("id", editingId) : await supabase.from("permission_requests").insert({ ...row, created_by: user.id });
     setBusy(false);
     if (error) { console.error("permission save", error); return setMsg(`تعذّر حفظ الاستئذان: ${error.message}`); }
@@ -138,7 +141,7 @@ function PermissionsPage() {
               <Field label="الاسم"><select value={personId} onChange={(e) => setPersonId(e.target.value)} className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm">{people.map((p) => <option key={`${p.staff}-${p.id}`} value={p.id}>{p.full_name} — {p.role}</option>)}</select></Field>
               <Field label="التاريخ"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm" /><span className="mt-1 block text-xs text-gold">{hijri(date)}</span></Field>
               <Field label="من الساعة"><input type="time" value={start} onChange={(e) => setStart(e.target.value)} className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm" /></Field>
-              <Field label="إلى الساعة"><input type="time" value={end} onChange={(e) => setEnd(e.target.value)} className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm" /></Field>
+              <Field label="إلى الساعة"><input type="time" value={end} onChange={(e) => setEnd(e.target.value)} onBlur={() => setEnd((v) => fixEndTime(start, v))} className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm" /></Field>
             </div>
             <Field label="سبب الاستئذان"><textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} placeholder="يُكتب السبب باختصار" className="w-full rounded-md border border-border bg-background p-3 text-sm" /></Field>
           </div>
