@@ -200,21 +200,21 @@ function CircularsPage() {
       </main>
 
       {edit && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4" onClick={() => !busy && setEdit(null)}>
+        <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4" onClick={() => { if (!busy) { setEdit(null); setSharingLetter(null); } }}>
           <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-6" onClick={(e) => e.stopPropagation()}>
             <div className="mb-4 flex items-center justify-between"><h2 className="font-display text-xl">{sharingLetter ? "مستلمو رابط الخطاب" : edit.id ? "تعديل التعميم" : "تعميم جديد"}</h2><Button variant="ghost" size="icon" aria-label="إغلاق" onClick={() => { setEdit(null); setSharingLetter(null); }}><X className="h-5 w-5" /></Button></div>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm sm:col-span-2">العنوان<input value={edit.title ?? ""} onChange={(e) => setEdit({ ...edit, title: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
-              <label className="text-sm">رقم التعميم<input inputMode="numeric" value={edit.circular_ref ?? (edit.circular_no == null ? "" : String(edit.circular_no))} onChange={(e) => { const v = e.target.value.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\D/g, ""); setEdit({ ...edit, circular_ref: v || null, circular_no: null }); }} placeholder="اكتب رقم التعميم" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
+              <label className="text-sm">{sharingLetter ? "رقم الخطاب" : "رقم التعميم"}<input inputMode="numeric" value={edit.circular_ref ?? (edit.circular_no == null ? "" : String(edit.circular_no))} onChange={(e) => { const v = e.target.value.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\D/g, ""); setEdit({ ...edit, circular_ref: v || null, circular_no: null }); }} placeholder={sharingLetter ? "اكتب رقم الخطاب" : "اكتب رقم التعميم"} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
               <label className="text-sm">التاريخ<input type="date" value={edit.circular_date ?? ""} onChange={(e) => setEdit({ ...edit, circular_date: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
-              <label className="text-sm">ملف PDF {edit.file_name && <span className="text-xs text-muted-foreground">(الحالي: {edit.file_name})</span>}<input type="file" accept="application/pdf" onChange={(e) => setEdit({ ...edit, file: e.target.files?.[0] ?? null })} className="mt-1 w-full text-sm" /></label>
-              <div className="text-sm sm:col-span-2">مرفقات إضافية (ملفات وصور متعددة)
+              {sharingLetter ? <div className="text-sm sm:col-span-2 text-primary">ملف الخطاب جاهز للإرسال</div> : <label className="text-sm">ملف PDF {edit.file_name && <span className="text-xs text-muted-foreground">(الحالي: {edit.file_name})</span>}<input type="file" accept="application/pdf" onChange={(e) => setEdit({ ...edit, file: e.target.files?.[0] ?? null })} className="mt-1 w-full text-sm" /></label>}
+              {!sharingLetter && <div className="text-sm sm:col-span-2">مرفقات إضافية (ملفات وصور متعددة)
                 <input type="file" multiple accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onChange={(e) => { const fs = Array.from(e.target.files ?? []); e.target.value = ""; setEdit({ ...edit, newFiles: [...((edit as any).newFiles ?? []), ...fs] } as any); }} className="mt-1 w-full text-sm" />
                 <ul className="mt-2 grid gap-1">
                   {(((edit as any).attachments ?? []) as { path: string; name: string }[]).map((a) => <li key={a.path} className="flex items-center justify-between rounded border border-border px-2 py-1 text-xs"><span>{a.name}</span><button type="button" className="text-destructive" onClick={() => setEdit({ ...edit, attachments: ((edit as any).attachments as { path: string }[]).filter((x) => x.path !== a.path), removedAtts: [...((edit as any).removedAtts ?? []), a.path] } as any)}>حذف</button></li>)}
                   {(((edit as any).newFiles ?? []) as File[]).map((f, i) => <li key={i} className="flex items-center justify-between rounded border border-dashed border-border px-2 py-1 text-xs"><span>{f.name} (جديد)</span><button type="button" className="text-destructive" onClick={() => setEdit({ ...edit, newFiles: ((edit as any).newFiles as File[]).filter((_, j) => j !== i) } as any)}>إزالة</button></li>)}
                 </ul>
-              </div>
+              </div>}
             </div>
             <div className="mt-4 flex gap-4 text-sm">
               <label className="flex items-center gap-2"><input type="radio" checked={edit.audience === "all"} onChange={() => setEdit({ ...edit, audience: "all" })} />الجميع ({people.length})</label>
