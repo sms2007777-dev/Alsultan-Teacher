@@ -276,7 +276,7 @@ function ResultsPage() {
         ) : strug ? (
           <StrugglersReport list={list as any} onBack={() => setStrug(false)} />
         ) : enrDoc ? (
-          <EnrichmentDocs groups={planGroups as any} isAdmin={!!isAdmin} onBack={() => setEnrDoc(false)} />
+          <EnrichmentDocs list={list as any} isAdmin={!!isAdmin} onBack={() => setEnrDoc(false)} />
         ) : showPlans ? (
           <div className="ra-screen"><PlansHub onEnrich={() => setEnrDoc(true)} groups={planGroups.filter((g) => match(g.a, pq) || g.plans.some((p: any) => JSON.stringify(p).includes(pq.trim())))} q={pq} setQ={setPq} onBack={() => setShowPlans(false)} onPrint={(a, p) => doPrint({ kind: "plan", a, p })} onParent={(a, p) => setParent({ a, p })} onSteps={(a,p) => setSteps({a,p})} onOpen={(a) => { setShowPlans(false); setCur(a); }} /></div>
         ) : (
