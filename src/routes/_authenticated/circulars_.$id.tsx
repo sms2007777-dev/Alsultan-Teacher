@@ -163,22 +163,16 @@ function CircularView() {
         {pdf && <PdfPages url={pdf} title="ملف التعميم" />}
         {pdf && atts.length > 0 && <div className="mt-6"><h3 className="mb-3 font-bold">المرفقات ({atts.length})</h3><div className="grid gap-4">{atts.map((a, i) => <div key={i}><div className="mb-1 flex items-center justify-between gap-2 text-sm"><span className="truncate font-medium">{a.name}</span><button type="button" onClick={() => void deliverFile(a.blob, a.name)} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs text-primary"><Download className="h-3.5 w-3.5" />تحميل</button></div>{a.mime.startsWith("image/") ? <figure className="rounded-xl border border-border bg-card p-2"><img src={a.url} alt={a.name} className="mx-auto max-h-[80vh] rounded" /></figure> : a.mime === "application/pdf" ? <PdfPages url={a.url} title={a.name} /> : null}</div>)}</div></div>}
 
-        {rows.some((x) => !x.s.done) && (
-          <section className="mt-8">
-            <div className="mb-3 flex items-center gap-2">
-              <h2 className="font-display text-lg">لم يوقّعوا بعد</h2>
-              <span className="rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-bold text-destructive">{rows.filter((x) => !x.s.done).length}</span>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {rows.filter((x) => !x.s.done).map(({ r }) => isAdmin
-                ? <button key={r.id} type="button" title="تسجيل أن المستلم وقّع ورقيًا" onClick={() => void toggleSigned(r, true)} className="rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium transition hover:border-gold hover:bg-gold/10">{shortName(r.person_name)}</button>
-                : <div key={r.id} className="rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium">{shortName(r.person_name)}</div>)}
-            </div>
-            {isAdmin && <p className="mt-2 text-xs text-muted-foreground">اضغط على الاسم لتسجيل توقيعه الورقي.</p>}
-            <div>
-            </div>
-          </section>
-        )}
+        {rows.some((x) => !x.s.done) && <UnsignedBoard rows={rows} isAdmin={!!isAdmin} total={recs.length} done={done} onSign={async (list) => {
+          if (!window.confirm(`تسجيل التوقيع اليدوي لـ ${list.length} ${list.length === 1 ? "مستلم" : "مستلمين"}؟`)) return;
+          let ok = 0;
+          for (const r of list) {
+            const { error } = await supabase.rpc("circular_mark_signed" as never, { _id: id, _user: r.user_id, _on: true } as never);
+            if (!error) ok++;
+          }
+          ok === list.length ? toast.success(`✨ تم إدراج ${ok} في سجل التوقيع`) : toast.error(`سُجّل ${ok} من ${list.length}؛ أعد المحاولة للبقية`);
+          await load();
+        }} />}
         {isAdmin && (
           <section className="mt-8">
             <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -229,6 +223,50 @@ function Table({ rows, onToggle }: { rows: { r: Recipient; s: ReturnType<typeof 
         ); })}</tbody>
       </table>
     </div>
+  );
+}
+
+function UnsignedBoard({ rows, isAdmin, total, done, onSign }: { rows: { r: Recipient; s: ReturnType<typeof statusOf> }[]; isAdmin: boolean; total: number; done: number; onSign: (list: Recipient[]) => Promise<void> }) {
+  const [q, setQ] = useState("");
+  const [pick, setPick] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const pending = rows.filter((x) => !x.s.done).map((x) => x.r);
+  const shown = pending.filter((r) => !q.trim() || r.person_name.includes(q.trim()));
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  const toggle = (id: string) => setPick((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const allOn = shown.length > 0 && shown.every((r) => pick.has(r.id));
+  const chosen = pending.filter((r) => pick.has(r.id));
+  return (
+    <section className="mt-8 overflow-hidden rounded-2xl border border-gold/40 bg-gradient-to-br from-card via-card to-gold/5 shadow-sm">
+      <div className="flex flex-wrap items-center gap-4 border-b border-border/60 p-5">
+        <div className="relative grid h-16 w-16 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(var(--gold) ${pct * 3.6}deg, var(--muted) 0)` }}>
+          <div className="grid h-12 w-12 place-items-center rounded-full bg-card text-sm font-extrabold text-primary">{pct}٪</div>
+        </div>
+        <div className="flex-1">
+          <h2 className="font-display text-lg">لم يوقّعوا بعد <span className="mr-1 rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-bold text-destructive">{pending.length}</span></h2>
+          <p className="text-xs text-muted-foreground">وقّع {done} من {total}{isAdmin ? " — اختر الأسماء التي وقّعت يدويًا لإدراجها مباشرة في سجل التوقيع" : ""}</p>
+        </div>
+        {pending.length > 6 && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث عن اسم…" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm sm:w-56" />}
+      </div>
+      <div className="flex flex-wrap gap-2 p-5">
+        {shown.map((r) => {
+          const on = pick.has(r.id);
+          return isAdmin
+            ? <button key={r.id} type="button" onClick={() => toggle(r.id)} aria-pressed={on} className={`group inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 ${on ? "border-gold bg-gold/15 text-foreground shadow-md" : "border-border bg-background hover:border-gold/60"}`}>
+                <span className={`grid h-5 w-5 place-items-center rounded-full border text-[11px] transition ${on ? "border-gold bg-gold text-primary-foreground" : "border-border"}`}>{on ? "✓" : ""}</span>{shortName(r.person_name)}
+              </button>
+            : <div key={r.id} className="rounded-full border border-border bg-background px-3.5 py-1.5 text-sm font-medium">{shortName(r.person_name)}</div>;
+        })}
+        {!shown.length && <p className="text-sm text-muted-foreground">لا يوجد اسم مطابق.</p>}
+      </div>
+      {isAdmin && (
+        <div className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-border/60 bg-card/95 px-5 py-3 backdrop-blur">
+          <button type="button" onClick={() => setPick((p) => { const n = new Set(p); shown.forEach((r) => allOn ? n.delete(r.id) : n.add(r.id)); return n; })} className="rounded-lg border border-border px-3 py-2 text-sm">{allOn ? "إلغاء التحديد" : "تحديد الكل"}</button>
+          <span className="flex-1 text-xs text-muted-foreground">{chosen.length ? `المحدد: ${chosen.length}` : "لم تحدد أحدًا"}</span>
+          <button type="button" disabled={!chosen.length || busy} onClick={async () => { setBusy(true); await onSign(chosen); setPick(new Set()); setBusy(false); }} className="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground shadow transition hover:shadow-lg disabled:opacity-50">{busy ? "جارٍ الإدراج…" : "✍️ إدراج في سجل التوقيع"}</button>
+        </div>
+      )}
+    </section>
   );
 }
 

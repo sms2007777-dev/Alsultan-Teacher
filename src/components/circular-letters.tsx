@@ -46,11 +46,19 @@ export function CircularLetters({ onSend, sharedIds = [] }: { onSend?: (file: Fi
       const { toPng } = await import("html-to-image");
       const { jsPDF } = await import("jspdf");
       const el = docRef.current;
-      const url = await toPng(el, { pixelRatio: 2, backgroundColor: "#ffffff" });
-      const pdf = new jsPDF({ unit: "mm", format: "a4" });
+      const { toJpeg } = await import("html-to-image");
       const w = 186, h = Math.min(273, (el.offsetHeight / el.offsetWidth) * w);
-      pdf.addImage(url, "PNG", 12, 12, w, h);
-      const file = new File([pdf.output("blob")], `خطاب-${l.letter_no || l.id.slice(0, 6)}.pdf`, { type: "application/pdf" });
+      let blob: Blob | null = null;
+      // JPEG مضغوط بدل PNG الثقيل؛ يخفّض الدقة تدريجيًا حتى يكون أقل من ١٠ ميجا
+      for (const [ratio, q] of [[2, 0.9], [1.6, 0.8], [1.2, 0.7]] as const) {
+        const url = await toJpeg(el, { pixelRatio: ratio, quality: q, backgroundColor: "#ffffff" });
+        const pdf = new jsPDF({ unit: "mm", format: "a4", compress: true });
+        pdf.addImage(url, "JPEG", 12, 12, w, h, undefined, "FAST");
+        blob = pdf.output("blob");
+        if (blob.size < 9 * 1024 * 1024) break;
+      }
+      void toPng;
+      const file = new File([blob!], `خطاب-${l.letter_no || l.id.slice(0, 6)}.pdf`, { type: "application/pdf" });
       setPrinting(null); onSend(file, l.subject, l.letter_date, l.id);
     } catch { toast.error("تعذّر تجهيز الخطاب للإرسال"); } finally { setSending(false); }
   }
