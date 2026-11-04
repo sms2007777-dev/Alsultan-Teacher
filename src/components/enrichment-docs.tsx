@@ -5,21 +5,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { normName } from "@/lib/schedule-utils";
-import { quickExcellenceRows, successTracks, type SuccessAnalysis } from "@/lib/student-success";
+import { useServerFn } from "@tanstack/react-start";
+import { getGiftedStudents } from "@/lib/enrichment-gifted.functions";
 
 type Doc = { id: string; created_by: string; teacher_name: string; subject: string; students: string[]; description: string; doc_date: string; created_at: string };
-/** الموهوبون = من حصل على الدرجة كاملة أو نقص ٥ درجات كحد أقصى من مجموع آخر اختبار في المادة، ضمن تحليلات المعلم المرئية له فقط */
-export function giftedFrom(list: SuccessAnalysis[]) {
-  const m = new Map<string, Set<string>>();
-  for (const r of quickExcellenceRows(successTracks(list), "latest", "", 5)) {
-    if (!m.has(r.name)) m.set(r.name, new Set());
-    if (r.subject) m.get(r.name)!.add(r.subject);
-  }
-  return [...m.entries()].map(([name, subs]) => ({ name, subjects: [...subs] })).sort((x, y) => x.name.localeCompare(y.name, "ar"));
-}
-
-export function EnrichmentDocs({ list, isAdmin, onBack }: { list: SuccessAnalysis[]; isAdmin: boolean; onBack: () => void }) {
-  const gifted = useMemo(() => giftedFrom(list), [list]);
+export function EnrichmentDocs({ isAdmin, onBack }: { isAdmin: boolean; onBack: () => void }) {
+  const fetchGifted = useServerFn(getGiftedStudents);
+  const [gifted, setGifted] = useState<{ name: string; subjects: string[] }[]>([]);
+  useEffect(() => { fetchGifted().then(setGifted).catch(() => toast.error("تعذّر تحميل الطلاب المتميزين")); }, []);
   const subjects = useMemo(() => [...new Set(gifted.flatMap((g) => g.subjects))], [gifted]);
   const [docs, setDocs] = useState<Doc[]>([]);
   const [me, setMe] = useState<{ id: string; name: string } | null>(null);
@@ -75,8 +68,8 @@ export function EnrichmentDocs({ list, isAdmin, onBack }: { list: SuccessAnalysi
       </div>
 
       <section className={card}>
-        <h2 className="mb-2 font-extrabold text-primary"><Sparkles className="me-1 inline h-4 w-4 text-gold" />طلابي المتميزون — الدرجة كاملة أو نقص ≤ ٥ ({gifted.length})</h2>
-        {!gifted.length ? <p className="text-sm text-muted-foreground">لا يوجد طلاب درجاتهم كاملة أو ناقصة ٥ درجات كحد أقصى في تحليلاتك.</p> : (<>
+        <h2 className="mb-2 font-extrabold text-primary"><Sparkles className="me-1 inline h-4 w-4 text-gold" />طلابي المتميزون — نقص ≤ ٥ من مجموع جميع المواد ({gifted.length})</h2>
+        {!gifted.length ? <p className="text-sm text-muted-foreground">لا يوجد طلاب درجاتهم كاملة أو ناقصة ٥ درجات كحد أقصى من مجموع جميع المواد.</p> : (<>
           <div className="mb-2 flex gap-2 text-xs"><button className="font-bold text-primary" onClick={() => setSel(gifted.map((g) => g.name))}>تحديد الكل</button><button className="text-muted-foreground" onClick={() => setSel([])}>إلغاء</button><span className="ms-auto">المحدد: {sel.length}</span></div>
           <div className="flex max-h-56 flex-wrap gap-2 overflow-auto">
             {gifted.map((g) => { const on = sel.includes(g.name); return (
