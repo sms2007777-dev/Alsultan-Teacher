@@ -12,11 +12,12 @@ export const getGiftedStudents = createServerFn({ method: "POST" }).middleware([
   const { data: all } = await supabaseAdmin.from("result_analyses").select(cols);
   const stars = wholeStudentExcellence(successTracks((all ?? []) as unknown as SuccessAnalysis[]), "latest", "", 5);
   const myTracks = successTracks((mine ?? []) as unknown as SuccessAnalysis[]);
-  const out = new Map<string, Set<string>>();
+  const out = new Map<string, { name: string; cls: string; subjects: Set<string> }>();
   for (const s of stars) {
     const subs = myTracks.filter((t) => t.name === s.name && t.grade === s.grade && t.section === s.section).map((t) => t.subject);
     if (!subs.length) continue;
-    const set = out.get(s.name) ?? new Set<string>(); subs.forEach((x) => set.add(x)); out.set(s.name, set);
+    const cls = s.section && s.section !== "الكل" ? `${s.grade} / ${s.section}` : s.grade;
+    const k = cls + "|" + s.name; const e = out.get(k) ?? { name: s.name, cls, subjects: new Set<string>() }; subs.forEach((x) => e.subjects.add(x)); out.set(k, e);
   }
-  return [...out.entries()].map(([name, set]) => ({ name, subjects: [...set] })).sort((a, b) => a.name.localeCompare(b.name, "ar"));
+  return [...out.values()].map((e) => ({ name: e.name, cls: e.cls, subjects: [...e.subjects] })).sort((a, b) => a.cls.localeCompare(b.cls, "ar") || a.name.localeCompare(b.name, "ar"));
 });
