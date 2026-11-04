@@ -413,6 +413,7 @@ function PlansHub({ groups, onBack, onPrint, onOpen, onParent, onSteps, q, setQ 
                     <div>
                       <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${p.type === "rem" ? "bg-destructive/10 text-destructive" : "bg-emerald-500/10 text-emerald-700"}`}>{p.type === "rem" ? "علاجية / دعم" : "إثرائية"}{p.students.length === 1 ? " — فردية" : " — جماعية"}</span>
                       <b className="mt-2 block text-sm">{p.title}</b>
+                      {p.students.length === 1 && <p className="mt-1 rounded-lg bg-primary/10 px-2 py-1 text-sm font-extrabold text-primary">👤 الطالب: {p.students[0]}</p>}
                       {p.type === 'rem' && <PlanApprovalLabel analysisId={g.a.id} plan={p} />}
                       <p className="mt-1 text-xs text-muted-foreground">الطلاب {ar(p.students.length)} · الجلسات {ar(p.sessions?.length ?? 0)}/{ar(p.sessionsPlanned)} · {p.start} — {p.end}</p>
                     </div>
