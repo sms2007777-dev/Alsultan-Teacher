@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Check, Pencil, Clock3, FileCheck2, LogOut, Plus, Printer, Save, ShieldCheck, Trash2, UserRoundCheck, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { classLabel, schoolDay } from "@/lib/schedule-utils";
+import { classLabel, normName, schoolDay } from "@/lib/schedule-utils";
 
 export const Route = createFileRoute("/_authenticated/discipline_/permissions")({
   beforeLoad: ({ context }) => {
@@ -86,7 +86,9 @@ function PermissionsPage() {
   const validPeriods = periods.filter((p) => p.section.trim() && p.substitute.trim());
 
   async function save() {
-    if (!selected || !date || !start || !end || end <= start) return setMsg("تحقق من الاسم ووقت بداية ونهاية الاستئذان.");
+    if (!selected) return setMsg(editingId ? "اسم صاحب الطلب تغيّر في السجلات — اختره من القائمة من جديد ثم احفظ." : "اختر الاسم من القائمة.");
+    if (!date) return setMsg("حدد تاريخ الاستئذان.");
+    if (!start || !end || end <= start) return setMsg("تحقق من وقت بداية ونهاية الاستئذان — النهاية يجب أن تكون بعد البداية.");
     if (type === "with_secured_classes" && !validPeriods.length) return setMsg("أضف حصة مؤمّنة واحدة على الأقل مع الفصل واسم المعلم المؤمّن.");
     setBusy(true); setMsg("");
     const row = { person_id: selected.id, person_name: selected.full_name, is_staff: selected.staff, request_date: date, permission_type: type, start_time: start, end_time: end, reason: reason.trim(), secured_periods: type === "with_secured_classes" ? validPeriods : [] };
@@ -107,7 +109,8 @@ function PermissionsPage() {
     setMsg(error ? "تعذّر الحذف." : "تم حذف الطلب."); if (!error) await load();
   }
   function edit(r: Permission) {
-    setEditingId(r.id); setPersonId(r.person_id); setDate(r.request_date); setType(r.permission_type); setStart(r.start_time); setEnd(r.end_time); setReason(r.reason);
+    const match = people.find((p) => p.id === r.person_id) ?? people.find((p) => normName(p.full_name) === normName(r.person_name));
+    setEditingId(r.id); setPersonId(match?.id ?? ""); setDate(r.request_date); setType(r.permission_type); setStart(r.start_time); setEnd(r.end_time); setReason(r.reason);
     setPeriods(r.secured_periods.length ? r.secured_periods.map((p) => ({ ...p, section: p.grade ? classLabel(p.grade, p.section) : p.section, grade: "" })) : [blankPeriod()]);
     setMsg("وضع التعديل: عدّل البيانات ثم اضغط حفظ التعديل."); window.scrollTo({ top: 0, behavior: "smooth" });
   }
