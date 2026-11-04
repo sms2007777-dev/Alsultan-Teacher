@@ -62,7 +62,7 @@ export function MyMadrasati() {
 }
 
 const WLABEL: Record<string, string> = { sent: "أُرسلت", late: "متأخرة", not: "لم تُرسل", done: "سُلِّم", excellent: "ممتاز", vgood: "جيد جدًا", good: "جيد", none: "لا يوجد متابعة" };
-const ITEM: Record<string, string> = { plan: "الخطة الأسبوعية", curriculum: "توزيع المنهج", books: "الكتب المدرسية", notebooks: "دفاتر الطلاب", tasks: "المهام الأدائية", grades: "سجل المتابعة والدرجات", strategies: "استراتيجيات التدريس", tech: "توظيف التقنية والوسائل" };
+const ITEM: Record<string, string> = { plan: "الخطة الأسبوعية", curriculum: "توزيع المنهج", books: "الكتب المدرسية", notebooks: "دفاتر الطلاب", tasks: "المهام الأدائية", grades: "سجل المتابعة والدرجات", strategies: "استراتيجيات التدريس", tech: "توظيف التقنية والوسائل", remedial: "تسليم الخطط العلاجية", results_p1: "تسليم تحليل النتائج — الفترة الأولى", results_p2: "تسليم تحليل النتائج — الفترة الثانية", grades_p1: "رصد الدرجات — الفترة الأولى", grades_p2: "رصد الدرجات — الفترة الثانية" };
 export function MyTeacherWork() {
   const me = useMe();
   const [groups, setGroups] = useState<[string, { item: string; value: string }[]][]>([]);
