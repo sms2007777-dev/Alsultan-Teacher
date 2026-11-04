@@ -226,6 +226,50 @@ function Table({ rows, onToggle }: { rows: { r: Recipient; s: ReturnType<typeof 
   );
 }
 
+function UnsignedBoard({ rows, isAdmin, total, done, onSign }: { rows: { r: Recipient; s: ReturnType<typeof statusOf> }[]; isAdmin: boolean; total: number; done: number; onSign: (list: Recipient[]) => Promise<void> }) {
+  const [q, setQ] = useState("");
+  const [pick, setPick] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const pending = rows.filter((x) => !x.s.done).map((x) => x.r);
+  const shown = pending.filter((r) => !q.trim() || r.person_name.includes(q.trim()));
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  const toggle = (id: string) => setPick((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const allOn = shown.length > 0 && shown.every((r) => pick.has(r.id));
+  const chosen = pending.filter((r) => pick.has(r.id));
+  return (
+    <section className="mt-8 overflow-hidden rounded-2xl border border-gold/40 bg-gradient-to-br from-card via-card to-gold/5 shadow-sm">
+      <div className="flex flex-wrap items-center gap-4 border-b border-border/60 p-5">
+        <div className="relative grid h-16 w-16 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(hsl(var(--gold, 43 52% 53%)) ${pct * 3.6}deg, hsl(var(--muted)) 0)` }}>
+          <div className="grid h-12 w-12 place-items-center rounded-full bg-card text-sm font-extrabold text-primary">{pct}٪</div>
+        </div>
+        <div className="flex-1">
+          <h2 className="font-display text-lg">لم يوقّعوا بعد <span className="mr-1 rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-bold text-destructive">{pending.length}</span></h2>
+          <p className="text-xs text-muted-foreground">وقّع {done} من {total}{isAdmin ? " — اختر الأسماء التي وقّعت يدويًا لإدراجها مباشرة في سجل التوقيع" : ""}</p>
+        </div>
+        {pending.length > 6 && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث عن اسم…" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm sm:w-56" />}
+      </div>
+      <div className="flex flex-wrap gap-2 p-5">
+        {shown.map((r) => {
+          const on = pick.has(r.id);
+          return isAdmin
+            ? <button key={r.id} type="button" onClick={() => toggle(r.id)} aria-pressed={on} className={`group inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 ${on ? "border-gold bg-gold/15 text-foreground shadow-md" : "border-border bg-background hover:border-gold/60"}`}>
+                <span className={`grid h-5 w-5 place-items-center rounded-full border text-[11px] transition ${on ? "border-gold bg-gold text-primary-foreground" : "border-border"}`}>{on ? "✓" : ""}</span>{shortName(r.person_name)}
+              </button>
+            : <div key={r.id} className="rounded-full border border-border bg-background px-3.5 py-1.5 text-sm font-medium">{shortName(r.person_name)}</div>;
+        })}
+        {!shown.length && <p className="text-sm text-muted-foreground">لا يوجد اسم مطابق.</p>}
+      </div>
+      {isAdmin && (
+        <div className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-border/60 bg-card/95 px-5 py-3 backdrop-blur">
+          <button type="button" onClick={() => setPick((p) => { const n = new Set(p); shown.forEach((r) => allOn ? n.delete(r.id) : n.add(r.id)); return n; })} className="rounded-lg border border-border px-3 py-2 text-sm">{allOn ? "إلغاء التحديد" : "تحديد الكل"}</button>
+          <span className="flex-1 text-xs text-muted-foreground">{chosen.length ? `المحدد: ${chosen.length}` : "لم تحدد أحدًا"}</span>
+          <button type="button" disabled={!chosen.length || busy} onClick={async () => { setBusy(true); await onSign(chosen); setPick(new Set()); setBusy(false); }} className="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground shadow transition hover:shadow-lg disabled:opacity-50">{busy ? "جارٍ الإدراج…" : "✍️ إدراج في سجل التوقيع"}</button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function SignStamp({ e, name }: { e: CEvent; name: string }) {
   const hijri = new Date(e.created_at).toLocaleString("ar-SA-u-ca-islamic-umalqura", { dateStyle: "long", timeStyle: "short" });
   return (
