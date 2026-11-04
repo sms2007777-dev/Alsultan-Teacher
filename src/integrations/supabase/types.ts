@@ -1251,6 +1251,39 @@ export type Database = {
         }
         Relationships: []
       }
+      enrichment_docs: {
+        Row: {
+          created_at: string
+          created_by: string
+          description: string
+          doc_date: string
+          id: string
+          students: string[]
+          subject: string
+          teacher_name: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string
+          description: string
+          doc_date?: string
+          id?: string
+          students?: string[]
+          subject?: string
+          teacher_name?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          description?: string
+          doc_date?: string
+          id?: string
+          students?: string[]
+          subject?: string
+          teacher_name?: string
+        }
+        Relationships: []
+      }
       eval_assignees: {
         Row: {
           id: string

@@ -1,4 +1,5 @@
 import { PlanApprovalAlerts } from "@/components/plan-approval-alerts";
+import { EnrichmentDocs } from "@/components/enrichment-docs";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -145,6 +146,7 @@ function ResultsPage() {
   const [showTh, setShowTh] = useState(false);
   const [strug, setStrug] = useState(false);
   const [showPlans, setShowPlans] = useState(false);
+  const [enrDoc, setEnrDoc] = useState(false);
   const [parent, setParent] = useState<{ a: Analysis; p: Plan; whole?: { score: number; max: number } | undefined } | null>(null);
   const [steps, setSteps] = useState<{ a: Analysis; p: Plan } | null>(null);
   const [prog, setProg] = useState(false);
@@ -273,8 +275,10 @@ function ResultsPage() {
           <ResultsProgress list={list as any} onBack={() => setProg(false)} />
         ) : strug ? (
           <StrugglersReport list={list as any} onBack={() => setStrug(false)} />
+        ) : enrDoc ? (
+          <EnrichmentDocs groups={planGroups as any} isAdmin={!!isAdmin} onBack={() => setEnrDoc(false)} />
         ) : showPlans ? (
-          <div className="ra-screen"><PlansHub groups={planGroups.filter((g) => match(g.a, pq) || g.plans.some((p: any) => JSON.stringify(p).includes(pq.trim())))} q={pq} setQ={setPq} onBack={() => setShowPlans(false)} onPrint={(a, p) => doPrint({ kind: "plan", a, p })} onParent={(a, p) => setParent({ a, p })} onSteps={(a,p) => setSteps({a,p})} onOpen={(a) => { setShowPlans(false); setCur(a); }} /></div>
+          <div className="ra-screen"><PlansHub onEnrich={() => setEnrDoc(true)} groups={planGroups.filter((g) => match(g.a, pq) || g.plans.some((p: any) => JSON.stringify(p).includes(pq.trim())))} q={pq} setQ={setPq} onBack={() => setShowPlans(false)} onPrint={(a, p) => doPrint({ kind: "plan", a, p })} onParent={(a, p) => setParent({ a, p })} onSteps={(a,p) => setSteps({a,p})} onOpen={(a) => { setShowPlans(false); setCur(a); }} /></div>
         ) : (
           <div className="ra-screen">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -390,12 +394,12 @@ function PlanQuickPrint({ a, p }: { a: Analysis; p: Plan }) {
 }
 
 /** شاشة الخطط العلاجية والإثرائية والدعم المولدة من كل التحليلات المحفوظة */
-function PlansHub({ groups, onBack, onPrint, onOpen, onParent, onSteps, q, setQ }: { q: string; setQ: (v: string) => void; groups: { a: Analysis; plans: Plan[] }[]; onBack: () => void; onPrint: (a: Analysis, p: Plan) => void; onOpen: (a: Analysis) => void; onParent: (a: Analysis, p: Plan) => void; onSteps: (a: Analysis, p: Plan) => void }) {
+function PlansHub({ onEnrich, groups, onBack, onPrint, onOpen, onParent, onSteps, q, setQ }: { onEnrich: () => void; q: string; setQ: (v: string) => void; groups: { a: Analysis; plans: Plan[] }[]; onBack: () => void; onPrint: (a: Analysis, p: Plan) => void; onOpen: (a: Analysis) => void; onParent: (a: Analysis, p: Plan) => void; onSteps: (a: Analysis, p: Plan) => void }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h1 className="text-2xl font-extrabold text-primary">الخطط العلاجية والإثرائية والدعم</h1><p className="text-sm text-muted-foreground">جميع الخطط المولدة من تحليلات النتائج المحفوظة — اطبع أي خطة مباشرة.</p></div>
-        <button onClick={onBack} className="inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 font-bold text-primary"><ArrowRight className="h-4 w-4" /> رجوع</button>
+        <div className="flex gap-2"><button onClick={onEnrich} className="inline-flex h-11 items-center gap-2 rounded-lg bg-gold px-4 font-bold text-primary">✨ التوثيق الإثرائي السريع</button><button onClick={onBack} className="inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 font-bold text-primary"><ArrowRight className="h-4 w-4" /> رجوع</button></div>
       </div>
       <PlanApprovalAlerts groups={groups} />
       <SearchBox q={q} setQ={setQ} ph="ابحث عن خطة بالمادة أو الصف أو المعلم أو محتوى الخطة" />

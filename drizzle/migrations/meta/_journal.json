@@ -953,6 +953,13 @@
       "when": 1793724826828,
       "tag": "0135_permission_compensations",
       "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1793779768435,
+      "tag": "0136_enrichment_docs",
+      "breakpoints": true
     }
   ]
 }
