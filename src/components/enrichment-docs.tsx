@@ -46,17 +46,17 @@ export function EnrichmentDocs({ groups, isAdmin, onBack }: { groups: Group[]; i
       setMe({ id: u.user.id, name: p?.display_name || u.user.email || "" });
     })();
   }, []);
-  useEffect(() => { if (!subject && subjects.length === 1) setSubject(subjects[0]); }, [subjects, subject]);
+  useEffect(() => { if (!subject && subjects.length === 1) setSubject(subjects[0] ?? ""); }, [subjects, subject]);
 
   const send = async () => {
-    if (!sel.length) return toast.error("اختر طالبًا واحدًا على الأقل");
-    if (!desc.trim()) return toast.error("اكتب وصفًا مختصرًا للممارسة الإثرائية");
+    if (!sel.length) { toast.error("اختر طالبًا واحدًا على الأقل"); return; };
+    if (!desc.trim()) { toast.error("اكتب وصفًا مختصرًا للممارسة الإثرائية"); return; };
     if (!me) return;
     setBusy(true);
     const subj = subject || gifted.find((g) => g.name === sel[0])?.subjects[0] || "";
     const { error } = await supabase.from("enrichment_docs").insert({ created_by: me.id, teacher_name: me.name, subject: subj, students: sel, description: desc.trim() });
     setBusy(false);
-    if (error) return toast.error("تعذّر الإرسال: " + error.message);
+    if (error) { toast.error("تعذّر الإرسال: " + error.message); return; };
     toast.success("تم الاعتماد والإرسال لمدير المدرسة ✓");
     setSel([]); setDesc(""); void load();
   };
