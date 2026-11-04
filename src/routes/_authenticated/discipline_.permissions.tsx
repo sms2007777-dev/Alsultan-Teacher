@@ -92,7 +92,7 @@ function PermissionsPage() {
     const row = { person_id: selected.id, person_name: selected.full_name, is_staff: selected.staff, request_date: date, permission_type: type, start_time: start, end_time: end, reason: reason.trim(), secured_periods: type === "with_secured_classes" ? validPeriods : [] };
     const { error } = editingId ? await supabase.from("permission_requests").update(row).eq("id", editingId) : await supabase.from("permission_requests").insert({ ...row, created_by: user.id });
     setBusy(false);
-    if (error) return setMsg("تعذّر حفظ الاستئذان.");
+    if (error) { console.error("permission save", error); return setMsg(`تعذّر حفظ الاستئذان: ${error.message}`); }
     setReason(""); setPeriods([blankPeriod()]); setMsg(editingId ? "تم تعديل طلب الاستئذان ✓" : "تم حفظ طلب الاستئذان ✓"); setEditingId(null); await load();
   }
 
