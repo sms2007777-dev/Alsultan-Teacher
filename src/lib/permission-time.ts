@@ -4,7 +4,8 @@
  */
 export function fixEndTime(start: string, end: string): string {
   if (!start || !end || end > start) return end;
-  const [h, m] = end.split(":").map(Number);
+  const [hRaw, m] = end.split(":").map(Number);
+  const h = hRaw ?? NaN;
   if (Number.isNaN(h) || h >= 12) return end;
   const shifted = `${String(h + 12).padStart(2, "0")}:${String(m ?? 0).padStart(2, "0")}`;
   return shifted > start ? shifted : end;
