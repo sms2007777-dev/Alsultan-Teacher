@@ -109,7 +109,8 @@ function PermissionsPage() {
     setMsg(error ? "تعذّر الحذف." : "تم حذف الطلب."); if (!error) await load();
   }
   function edit(r: Permission) {
-    setEditingId(r.id); setPersonId(r.person_id); setDate(r.request_date); setType(r.permission_type); setStart(r.start_time); setEnd(r.end_time); setReason(r.reason);
+    const match = people.find((p) => p.id === r.person_id) ?? people.find((p) => normName(p.full_name) === normName(r.person_name));
+    setEditingId(r.id); setPersonId(match?.id ?? ""); setDate(r.request_date); setType(r.permission_type); setStart(r.start_time); setEnd(r.end_time); setReason(r.reason);
     setPeriods(r.secured_periods.length ? r.secured_periods.map((p) => ({ ...p, section: p.grade ? classLabel(p.grade, p.section) : p.section, grade: "" })) : [blankPeriod()]);
     setMsg("وضع التعديل: عدّل البيانات ثم اضغط حفظ التعديل."); window.scrollTo({ top: 0, behavior: "smooth" });
   }
