@@ -6,6 +6,9 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { CircularLetters } from "@/components/circular-letters";
 import { Button } from "@/components/ui/button";
+import { useServerFn } from "@tanstack/react-start";
+import { getCircularRecipients } from "@/lib/circular-recipients.functions";
+import { recipientIds, type CircularPerson } from "@/lib/circular-recipients";
 import { IconEvidence } from "@/components/sultan-icons";
 import { type CEvent, type Circular, type Recipient, fmtNo, shareUrl, statusOf, whatsappUrl } from "@/lib/circulars";
 
@@ -23,7 +26,7 @@ export const Route = createFileRoute("/_authenticated/circulars")({
   component: CircularsPage,
 });
 
-type Person = { user_id: string; name: string; kind: string };
+type Person = CircularPerson;
 
 function CircularsPage() {
   const { isAdmin, user } = Route.useRouteContext();
@@ -37,6 +40,8 @@ function CircularsPage() {
   const [tab, setTab] = useState<"circ" | "letters">("circ");
   const [sharingLetter, setSharingLetter] = useState<string | null>(null);
   const [letterLink, setLetterLink] = useState<string | null>(null);
+  const fetchRecipients = useServerFn(getCircularRecipients);
+  const [peopleReady, setPeopleReady] = useState(false);
 
   async function load() {
     const [c, r, e] = await Promise.all([
@@ -48,22 +53,7 @@ function CircularsPage() {
   }
   useEffect(() => {
     void load();
-    if (isAdmin) Promise.all([
-      supabase.from("teachers").select("user_id, full_name").not("user_id", "is", null),
-      supabase.from("staff").select("user_id, full_name, position").not("user_id", "is", null),
-      supabase.from("assignments").select("person_name, task, end_date"),
-    ]).then(([t, s, a]) => {
-      const m = new Map<string, Person>();
-      for (const x of t.data ?? []) m.set(x.user_id!, { user_id: x.user_id!, name: x.full_name, kind: "معلم" });
-      for (const x of s.data ?? []) { const p = m.get(x.user_id!); m.set(x.user_id!, p ? { ...p, kind: `${p.kind} · ${x.position || "إداري"}` } : { user_id: x.user_id!, name: x.full_name, kind: x.position || "إداري" }); }
-      const today = new Date().toISOString().slice(0, 10);
-      for (const p of m.values()) {
-        const tasks = (a.data ?? []).filter((x) => x.person_name?.trim() === p.name.trim() && x.task && (!x.end_date || x.end_date >= today)).map((x) => x.task.trim());
-        const extra = [...new Set(tasks)].filter((k) => !p.kind.includes(k));
-        if (extra.length) p.kind = `${p.kind} · ${extra.join(" · ")}`;
-      }
-      setPeople([...m.values()].sort((a, b) => a.name.localeCompare(b.name, "ar")));
-    });
+    if (isAdmin) void fetchRecipients().then((rows) => { setPeople(rows); setPeopleReady(true); }).catch(() => toast.error("تعذّر تحميل جميع المستلمين؛ أعد فتح الصفحة قبل الإرسال"));
   }, [isAdmin]);
 
   async function save() {
@@ -71,7 +61,8 @@ function CircularsPage() {
     if (!edit.title?.trim()) { toast.error("اكتب عنوان التعميم"); return; }
     if (!edit.id && !edit.file) { toast.error("ارفع ملف PDF للتعميم"); return; }
     if (edit.file && edit.file.type !== "application/pdf") { toast.error("الملف يجب أن يكون PDF"); return; }
-    const selected = edit.audience === "all" ? people.map((p) => p.user_id) : (edit.selected ?? []);
+    if (!peopleReady) { toast.error("انتظر اكتمال تحميل جميع المستلمين"); return; }
+    const selected = recipientIds(people, edit.audience ?? "selected", edit.selected);
     if (!selected.length) { toast.error("حدد المستلمين"); return; }
     setBusy(true);
     try {
@@ -104,7 +95,9 @@ function CircularsPage() {
       const remove = existing.filter((r) => !selected.includes(r.user_id)).map((r) => r.id);
       if (remove.length) await supabase.from("circular_recipients").delete().in("id", remove);
       const add = selected.filter((u) => !existing.some((r) => r.user_id === u)).map((u) => {
-        const p = people.find((x) => x.user_id === u)!; return { circular_id: id, user_id: u, person_name: p.name, person_kind: p.kind };
+        const p = people.find((x) => x.user_id === u);
+        if (!p) throw new Error("أعد تحميل قائمة المستلمين");
+        return { circular_id: id, user_id: u, person_name: p.name, person_kind: p.kind };
       });
       if (add.length) { const { error: e2 } = await supabase.from("circular_recipients").insert(add); if (e2) throw e2; }
       if (sharingLetter) {
@@ -200,21 +193,21 @@ function CircularsPage() {
       </main>
 
       {edit && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4" onClick={() => !busy && setEdit(null)}>
+        <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4" onClick={() => { if (!busy) { setEdit(null); setSharingLetter(null); } }}>
           <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-6" onClick={(e) => e.stopPropagation()}>
             <div className="mb-4 flex items-center justify-between"><h2 className="font-display text-xl">{sharingLetter ? "مستلمو رابط الخطاب" : edit.id ? "تعديل التعميم" : "تعميم جديد"}</h2><Button variant="ghost" size="icon" aria-label="إغلاق" onClick={() => { setEdit(null); setSharingLetter(null); }}><X className="h-5 w-5" /></Button></div>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm sm:col-span-2">العنوان<input value={edit.title ?? ""} onChange={(e) => setEdit({ ...edit, title: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
-              <label className="text-sm">رقم التعميم<input inputMode="numeric" value={edit.circular_ref ?? (edit.circular_no == null ? "" : String(edit.circular_no))} onChange={(e) => { const v = e.target.value.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\D/g, ""); setEdit({ ...edit, circular_ref: v || null, circular_no: null }); }} placeholder="اكتب رقم التعميم" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
+              <label className="text-sm">{sharingLetter ? "رقم الخطاب" : "رقم التعميم"}<input inputMode="numeric" value={edit.circular_ref ?? (edit.circular_no == null ? "" : String(edit.circular_no))} onChange={(e) => { const v = e.target.value.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\D/g, ""); setEdit({ ...edit, circular_ref: v || null, circular_no: null }); }} placeholder={sharingLetter ? "اكتب رقم الخطاب" : "اكتب رقم التعميم"} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
               <label className="text-sm">التاريخ<input type="date" value={edit.circular_date ?? ""} onChange={(e) => setEdit({ ...edit, circular_date: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
-              <label className="text-sm">ملف PDF {edit.file_name && <span className="text-xs text-muted-foreground">(الحالي: {edit.file_name})</span>}<input type="file" accept="application/pdf" onChange={(e) => setEdit({ ...edit, file: e.target.files?.[0] ?? null })} className="mt-1 w-full text-sm" /></label>
-              <div className="text-sm sm:col-span-2">مرفقات إضافية (ملفات وصور متعددة)
+              {sharingLetter ? <div className="text-sm sm:col-span-2 text-primary">ملف الخطاب جاهز للإرسال</div> : <label className="text-sm">ملف PDF {edit.file_name && <span className="text-xs text-muted-foreground">(الحالي: {edit.file_name})</span>}<input type="file" accept="application/pdf" onChange={(e) => setEdit({ ...edit, file: e.target.files?.[0] ?? null })} className="mt-1 w-full text-sm" /></label>}
+              {!sharingLetter && <div className="text-sm sm:col-span-2">مرفقات إضافية (ملفات وصور متعددة)
                 <input type="file" multiple accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onChange={(e) => { const fs = Array.from(e.target.files ?? []); e.target.value = ""; setEdit({ ...edit, newFiles: [...((edit as any).newFiles ?? []), ...fs] } as any); }} className="mt-1 w-full text-sm" />
                 <ul className="mt-2 grid gap-1">
                   {(((edit as any).attachments ?? []) as { path: string; name: string }[]).map((a) => <li key={a.path} className="flex items-center justify-between rounded border border-border px-2 py-1 text-xs"><span>{a.name}</span><button type="button" className="text-destructive" onClick={() => setEdit({ ...edit, attachments: ((edit as any).attachments as { path: string }[]).filter((x) => x.path !== a.path), removedAtts: [...((edit as any).removedAtts ?? []), a.path] } as any)}>حذف</button></li>)}
                   {(((edit as any).newFiles ?? []) as File[]).map((f, i) => <li key={i} className="flex items-center justify-between rounded border border-dashed border-border px-2 py-1 text-xs"><span>{f.name} (جديد)</span><button type="button" className="text-destructive" onClick={() => setEdit({ ...edit, newFiles: ((edit as any).newFiles as File[]).filter((_, j) => j !== i) } as any)}>إزالة</button></li>)}
                 </ul>
-              </div>
+              </div>}
             </div>
             <div className="mt-4 flex gap-4 text-sm">
               <label className="flex items-center gap-2"><input type="radio" checked={edit.audience === "all"} onChange={() => setEdit({ ...edit, audience: "all" })} />الجميع ({people.length})</label>
@@ -233,8 +226,8 @@ function CircularsPage() {
                 </div>
               </div>
             )}
-            <p className="mt-3 text-xs text-muted-foreground">يظهر هنا فقط من لديه حساب دخول مفعّل في المنصة.</p>
-            <div className="mt-5 flex justify-end gap-2"><Button variant="outline" onClick={() => { setEdit(null); setSharingLetter(null); }}>إلغاء</Button><Button disabled={busy} onClick={() => void save()}>{busy ? "جارٍ الحفظ…" : sharingLetter ? "حفظ ونسخ الرابط" : "حفظ"}</Button></div>
+            {!peopleReady && <p className="mt-3 text-xs text-muted-foreground">جارٍ تحميل جميع المستلمين…</p>}
+            <div className="mt-5 flex justify-end gap-2"><Button variant="outline" onClick={() => { setEdit(null); setSharingLetter(null); }}>إلغاء</Button><Button disabled={busy || !peopleReady} onClick={() => void save()}>{busy ? "جارٍ الحفظ…" : sharingLetter ? "حفظ ونسخ الرابط" : "حفظ"}</Button></div>
           </div>
         </div>
       )}

@@ -146,7 +146,7 @@ function CircularView() {
                 </div>}
                 {useSaved && saved ? <div className="grid h-44 place-items-center rounded-xl border-2 border-gold bg-background"><img src={saved} alt="توقيعي المعتمد" className="max-h-36" /></div>
                   : <><SignaturePad onChange={setSig} />
-                    <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} />حفظ هذا توقيعي المعتمد للتعاميم القادمة</label></>}
+                    <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} />حفظ هذا التوقيع كتوقيعي المعتمد للتعاميم القادمة</label></>}
               </div>
               <button disabled={busy || !agree || !(useSaved ? saved : sig)} onClick={() => void sign()} className="mt-4 rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50">اعتماد التوقيع والإقرار</button>
             </>) : (<>
@@ -171,10 +171,10 @@ function CircularView() {
             </div>
             <div className="flex flex-wrap gap-2">
               {rows.filter((x) => !x.s.done).map(({ r }) => isAdmin
-                ? <button key={r.id} type="button" title="اضغط لتسجيل توقيع يدوي ورقي" onClick={() => void toggleSigned(r, true)} className="rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium transition hover:border-gold hover:bg-gold/10">{shortName(r.person_name)}</button>
+                ? <button key={r.id} type="button" title="تسجيل أن المستلم وقّع ورقيًا" onClick={() => void toggleSigned(r, true)} className="rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium transition hover:border-gold hover:bg-gold/10">{shortName(r.person_name)}</button>
                 : <div key={r.id} className="rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium">{shortName(r.person_name)}</div>)}
             </div>
-            {isAdmin && <p className="mt-2 text-xs text-muted-foreground">للتوقيع اليدوي بعد الطباعة: اضغط على الاسم ليُسجَّل «وقّع».</p>}
+            {isAdmin && <p className="mt-2 text-xs text-muted-foreground">اضغط على الاسم لتسجيل توقيعه الورقي.</p>}
             <div>
             </div>
           </section>
