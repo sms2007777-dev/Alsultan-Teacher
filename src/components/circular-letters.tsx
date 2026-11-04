@@ -67,7 +67,7 @@ export function CircularLetters({ onSend, sharedIds = [] }: { onSend?: (file: Fi
       void toPng;
       const file = new File([blob!], `خطاب-${l.letter_no || l.id.slice(0, 6)}.pdf`, { type: "application/pdf" });
       setPrinting(null); onSend(file, l.subject, l.letter_date, l.id);
-    } catch { toast.error("تعذّر تجهيز الخطاب للإرسال"); } finally { setSending(false); }
+    } catch { toast.error("تعذّر تجهيز الخطاب للإرسال"); } finally { stamp.remove(); fitLetter(); setSending(false); }
   }
   const [list, setList] = useState<Letter[]>([]);
   const [principal, setPrincipal] = useState("");
