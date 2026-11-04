@@ -124,9 +124,10 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
                 <span className="rounded-full bg-muted px-2 py-0.5">{p.students.length === 1 ? "فردية" : "جماعية"}</span>
               </div>
               <h3 className="mt-2 font-extrabold text-primary">{p.title}</h3>
+              {p.students.length === 1 && <p className="mt-1 rounded-lg bg-primary/5 px-2 py-1 text-sm font-extrabold text-primary">👤 الطالب: {p.students[0]}</p>}
               {p.type === 'rem' && <PlanApprovalLabel analysisId={analysisId} plan={p} />}
               <p className="text-xs text-muted-foreground">📅 {p.start} ← {p.end} · {p.weeks} أسابيع · 🧠 {p.strategy}</p>
-              <p className="mt-1 text-xs">👥 {p.students.length} طالب: {p.students.slice(0, 4).join("، ")}{p.students.length > 4 ? " ..." : ""}</p>
+              {p.students.length > 1 && <p className="mt-1 text-xs">👥 {p.students.length} طالب: {p.students.slice(0, 4).join("، ")}{p.students.length > 4 ? " ..." : ""}</p>}
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${pr}%` }} /></div>
               <p className="mt-1 text-xs">الجلسات: {p.sessions.length} / {p.sessionsPlanned}{g != null && <b className={`ms-2 ${g >= 0 ? "text-emerald-700" : "text-destructive"}`}>الأثر: {g >= 0 ? "+" : ""}{r1(g)}%</b>}</p>
               <div className="mt-3 flex flex-wrap gap-1.5">
