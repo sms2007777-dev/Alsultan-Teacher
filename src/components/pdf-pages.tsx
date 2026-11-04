@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 /** Renders every PDF page as a canvas so it works on mobile browsers (iframes show only a blank "open" stub there). */
-export function PdfPages({ url, title, stamp }: { url: string; title: string; stamp?: string }) {
+export function PdfPages({ url, title, stamp }: { url: string; title: string; stamp?: string | undefined }) {
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"loading" | "ok" | "error">("loading");
   useEffect(() => {
