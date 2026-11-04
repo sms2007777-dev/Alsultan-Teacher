@@ -87,8 +87,9 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
     const out: Plan[] = [];
     out.push(...individualPlans(low, names => newPlan("rem", names, `خطة علاجية — ${names[0]}${subject ? ` — ${subject}` : ""}`, subject)));
     out.push(...individualPlans(nearL, names => { const p = newPlan("rem", names, `خطة دعم — ${names[0]}${subject ? ` — ${subject}` : ""}`, subject); p.strategy = BANK.rem[6][0]; p.activities = BANK.rem[6][1]; p.sessionsPlanned = 6; p.weeks = 3; p.end = addDays(p.start, 21); return p; }));
-    out.push(...individualPlans(top, names => newPlan("enr", names, `خطة إثرائية — ${names[0]}${subject ? ` — ${subject}` : ""}`, subject)));
-    if (!out.length) { toast.error("لا يوجد طلاب متعثرون أو متميزون لتوليد خطط لهم"); return; }
+    void top; // الخطط الإثرائية تُوثّق عبر «الخطط الإثرائية» السريعة
+    if (false) out.push(...individualPlans(top, names => newPlan("enr", names, `خطة إثرائية — ${names[0]}${subject ? ` — ${subject}` : ""}`, subject)));
+    if (!out.length) { toast.error("لا يوجد طلاب متعثرون لتوليد خطط لهم"); return; }
     if (plans.length && !confirm("ستُضاف خطط جديدة إلى الخطط الحالية. متابعة؟")) return;
     onChange([...plans, ...out]); toast.success(`تم توليد ${out.length} خطط — راجعها وعدّلها ثم احفظ`);
   };
@@ -102,7 +103,7 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
     <div className="space-y-4">
       <section className={card}>
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-lg font-extrabold text-primary">🩺 الخطط العلاجية والإثرائية</h2>
+          <h2 className="text-lg font-extrabold text-primary">🩺 الخطط العلاجية والدعم</h2>
           <span className="flex-1" />
           <Button onClick={auto} variant="outline"><Zap className="h-4 w-4" /> توليد تلقائي من التحليل</Button>
           <Button onClick={() => setEdit(newPlan("rem", [], "", subject))}><Plus className="h-4 w-4" /> خطة جديدة</Button>
@@ -189,7 +190,7 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
           <div className="max-h-[92vh] w-full max-w-2xl space-y-3 overflow-auto rounded-2xl bg-card p-4" onClick={(e) => e.stopPropagation()}>
             <h3 className="text-lg font-extrabold text-primary">{plans.some((x) => x.id === edit.id) ? "تعديل الخطة" : "خطة جديدة"}</h3>
             <div className="grid gap-3 sm:grid-cols-3">
-              <label className={lab}>نوع الخطة<select className={inp} value={edit.type} onChange={(e) => { const t = e.target.value as "rem" | "enr"; setEdit({ ...edit, type: t, strategy: BANK[t][0][0], activities: BANK[t][0][1] }); }}><option value="rem">علاجية</option><option value="enr">إثرائية</option></select></label>
+              <label className={lab}>نوع الخطة<select className={inp} value={edit.type} onChange={(e) => { const t = e.target.value as "rem" | "enr"; setEdit({ ...edit, type: t, strategy: BANK[t][0][0], activities: BANK[t][0][1] }); }}><option value="rem">علاجية</option></select></label>
               <label className={`${lab} sm:col-span-2`}>عنوان الخطة<input className={inp} value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} /></label>
             </div>
             <label className={lab}>الطالب المستهدف

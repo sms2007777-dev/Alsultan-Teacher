@@ -284,7 +284,7 @@ function ResultsPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div><h1 className="text-2xl font-extrabold text-primary">تحليل النتائج</h1><p className="text-sm text-muted-foreground">حوّل نتائج الطلاب إلى تشخيص وخطط علاجية وإثرائية قابلة للمتابعة.</p></div>
               <Button variant="outline" onClick={() => setSuccess(true)}>تميّز الطلاب ومتابعة التقدم</Button>
-              <div className="flex flex-wrap gap-2"><button onClick={() => setProg(true)} className="inline-flex h-11 items-center gap-2 rounded-lg bg-gold px-4 font-bold text-primary">التحليل الشامل والمتابعة</button><button onClick={() => setInsight("student")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">تقرير الطالب المتعثر</button><button onClick={() => setInsight("teacher")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">تقرير المعلم</button><button onClick={() => setStrug(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">الطلاب المتعثرون حسب الصف</button><button onClick={() => setShowPlans(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold bg-gold/10 px-4 font-bold text-primary"><ClipboardList className="h-4 w-4" /> الخطط العلاجية والإثرائية{planTotal ? ` (${ar(planTotal)})` : ""}</button><button onClick={() => setCur(blank())} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 font-bold text-primary-foreground"><Plus className="h-4 w-4" /> تحليل جديد</button></div>
+              <div className="flex flex-wrap gap-2"><button onClick={() => setProg(true)} className="inline-flex h-11 items-center gap-2 rounded-lg bg-gold px-4 font-bold text-primary">التحليل الشامل والمتابعة</button><button onClick={() => setInsight("student")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">تقرير الطالب المتعثر</button><button onClick={() => setInsight("teacher")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">تقرير المعلم</button><button onClick={() => setStrug(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">الطلاب المتعثرون حسب الصف</button><button onClick={() => setShowPlans(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold bg-gold/10 px-4 font-bold text-primary"><ClipboardList className="h-4 w-4" /> الخطط العلاجية والدعم{planTotal ? ` (${ar(planTotal)})` : ""}</button><button onClick={() => setCur(blank())} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 font-bold text-primary-foreground"><Plus className="h-4 w-4" /> تحليل جديد</button></div>
             </div>
             <div className="mt-4"><SearchBox q={q} setQ={setQ} ph="ابحث عن تحليل بالعنوان أو المادة أو الصف أو المعلم أو نوع الاختبار" /></div>
             {list.length && !shown.length ? <p className={`${card} mt-3 text-center text-sm text-muted-foreground`}>لا توجد نتائج مطابقة للبحث.</p> : null}
@@ -393,17 +393,17 @@ function PlanQuickPrint({ a, p }: { a: Analysis; p: Plan }) {
   );
 }
 
-/** شاشة الخطط العلاجية والإثرائية والدعم المولدة من كل التحليلات المحفوظة */
+/** شاشة الخطط العلاجية والدعم المولدة من كل التحليلات المحفوظة */
 function PlansHub({ onEnrich, groups, onBack, onPrint, onOpen, onParent, onSteps, q, setQ }: { onEnrich: () => void; q: string; setQ: (v: string) => void; groups: { a: Analysis; plans: Plan[] }[]; onBack: () => void; onPrint: (a: Analysis, p: Plan) => void; onOpen: (a: Analysis) => void; onParent: (a: Analysis, p: Plan) => void; onSteps: (a: Analysis, p: Plan) => void }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="text-2xl font-extrabold text-primary">الخطط العلاجية والإثرائية والدعم</h1><p className="text-sm text-muted-foreground">جميع الخطط المولدة من تحليلات النتائج المحفوظة — اطبع أي خطة مباشرة.</p></div>
-        <div className="flex gap-2"><button onClick={onEnrich} className="inline-flex h-11 items-center gap-2 rounded-lg bg-gold px-4 font-bold text-primary">✨ التوثيق الإثرائي السريع</button><button onClick={onBack} className="inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 font-bold text-primary"><ArrowRight className="h-4 w-4" /> رجوع</button></div>
+        <div><h1 className="text-2xl font-extrabold text-primary">الخطط العلاجية والدعم</h1><p className="text-sm text-muted-foreground">جميع الخطط المولدة من تحليلات النتائج المحفوظة — اطبع أي خطة مباشرة.</p></div>
+        <div className="flex gap-2"><button onClick={onEnrich} className="inline-flex h-11 items-center gap-2 rounded-lg bg-gold px-4 font-bold text-primary">✨ الخطط الإثرائية</button><button onClick={onBack} className="inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 font-bold text-primary"><ArrowRight className="h-4 w-4" /> رجوع</button></div>
       </div>
       <PlanApprovalAlerts groups={groups} />
       <SearchBox q={q} setQ={setQ} ph="ابحث عن خطة بالمادة أو الصف أو المعلم أو محتوى الخطة" />
-      {!groups.length ? <p className="rounded-2xl border border-border bg-card p-5 text-center text-sm text-muted-foreground">لم تُولَّد خطط بعد — افتح أي تحليل ثم انتقل إلى خطوة «الخطط العلاجية والإثرائية» وولّد الخطط.</p> : (
+      {!groups.length ? <p className="rounded-2xl border border-border bg-card p-5 text-center text-sm text-muted-foreground">لم تُولَّد خطط بعد — افتح أي تحليل ثم انتقل إلى خطوة «الخطط العلاجية والدعم» وولّد الخطط.</p> : (
         <div className="space-y-5">
           {groups.map((g) => (
             <section key={g.a.id} className="rounded-2xl border border-border bg-card p-4 sm:p-5">

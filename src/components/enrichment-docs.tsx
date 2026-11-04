@@ -66,7 +66,7 @@ export function EnrichmentDocs({ isAdmin, onBack }: { isAdmin: boolean; onBack: 
     <div className="space-y-4">
       <style>{`@media print{@page{size:A4 portrait;margin:10mm}body *{visibility:hidden!important}.enr-rep,.enr-rep *{visibility:visible!important}.enr-rep{position:absolute;inset:0;display:block!important}}.enr-rep{display:none}`}</style>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="text-2xl font-extrabold text-primary">✨ التوثيق الإثرائي السريع</h1><p className="text-sm text-muted-foreground">اختر الطلاب، اكتب وصفًا مختصرًا، ثم اعتمد وأرسل.</p></div>
+        <div><h1 className="text-2xl font-extrabold text-primary">✨ الخطط الإثرائية</h1><p className="text-sm text-muted-foreground">اختر الطلاب، اكتب وصفًا مختصرًا، ثم اعتمد وأرسل.</p></div>
         <button onClick={onBack} className="inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 font-bold text-primary"><ArrowRight className="h-4 w-4" /> رجوع</button>
       </div>
 
@@ -88,7 +88,7 @@ export function EnrichmentDocs({ isAdmin, onBack }: { isAdmin: boolean; onBack: 
 
       <section className={card}>
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <h2 className="font-extrabold text-primary">{isAdmin ? "لوحة متابعة التوثيق الإثرائي" : "سجل ممارساتي المعتمدة"} ({shown.length})</h2>
+          <h2 className="font-extrabold text-primary">{isAdmin ? "لوحة متابعة الخطط الإثرائية" : "سجل ممارساتي المعتمدة"} ({shown.length})</h2>
           <button onClick={() => printPage()} className="ms-auto inline-flex h-9 items-center gap-1.5 rounded-lg border border-primary px-3 text-xs font-bold text-primary"><Printer className="h-3.5 w-3.5" /> طباعة التقرير</button>
         </div>
         <div className="mb-3 grid gap-2 sm:grid-cols-5">
@@ -112,7 +112,7 @@ export function EnrichmentDocs({ isAdmin, onBack }: { isAdmin: boolean; onBack: 
       </section>
 
       <div className="enr-rep bg-background p-4" dir="rtl">
-        <PrintHeader title="تقرير التوثيق الإثرائي" sub={[f.teacher, f.subject, f.from && `من ${f.from}`, f.to && `إلى ${f.to}`].filter(Boolean).join(" — ")} />
+        <PrintHeader title="تقرير الخطط الإثرائية" sub={[f.teacher, f.subject, f.from && `من ${f.from}`, f.to && `إلى ${f.to}`].filter(Boolean).join(" — ")} />
         <table className="mt-3 w-full border-collapse text-xs">
           <thead><tr className="bg-muted">{["م", "التاريخ", "المعلم", "المادة", "الطلاب", "الممارسة الإثرائية"].map((h) => <th key={h} className="border border-border p-1.5">{h}</th>)}</tr></thead>
           <tbody>{shown.map((d, i) => <tr key={d.id}><td className="border border-border p-1.5 text-center">{i + 1}</td><td className="border border-border p-1.5">{d.doc_date}</td><td className="border border-border p-1.5">{d.teacher_name}</td><td className="border border-border p-1.5">{d.subject}</td><td className="border border-border p-1.5">{d.students.join("، ")}</td><td className="border border-border p-1.5">{d.description}</td></tr>)}</tbody>
