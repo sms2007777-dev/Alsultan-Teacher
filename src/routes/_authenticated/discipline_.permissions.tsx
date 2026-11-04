@@ -1,3 +1,4 @@
+import { fixEndTime } from "@/lib/permission-time";
 import { createPortal, flushSync } from "react-dom";
 import { PrintHeader } from "@/components/print-header";
 import { PermissionCompensation } from "@/components/permission-compensation";
