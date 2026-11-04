@@ -42,7 +42,7 @@ export function PdfPages({ url, title, stamp }: { url: string; title: string; st
             s.setAttribute("dir", "rtl");
             s.textContent = stamp;
             const fs = Math.max(14, Math.round(c.width * 0.028));
-            s.style.cssText = `position:absolute;top:4.5%;left:50%;transform:translateX(-50%) rotate(-2deg);border:${Math.max(2, Math.round(fs / 7))}px double var(--destructive);border-radius:10px;color:var(--destructive);font-weight:800;font-size:${fs}px;letter-spacing:.5px;padding:${Math.round(fs / 6)}px ${Math.round(fs / 0.75)}px;background:transparent;opacity:.92;white-space:nowrap`;
+            s.style.cssText = `position:absolute;top:3.8%;left:42%;transform:translateX(-50%) rotate(-2deg);border:${Math.max(2, Math.round(fs / 7))}px double var(--destructive);border-radius:10px;color:var(--destructive);font-weight:800;font-size:${fs}px;letter-spacing:.5px;padding:${Math.round(fs / 6)}px ${Math.round(fs / 0.75)}px;background:transparent;opacity:.92;white-space:nowrap`;
             wrap.appendChild(c); wrap.appendChild(s); el.appendChild(wrap);
           } else {
             el.appendChild(c);

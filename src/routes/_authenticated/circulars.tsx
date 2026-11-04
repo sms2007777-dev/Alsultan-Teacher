@@ -88,7 +88,7 @@ function CircularsPage() {
       }
       const removed = ((edit as any).removedAtts ?? []) as string[];
       if (removed.length) await supabase.storage.from("circulars").remove(removed);
-      const row = { id, title: edit.title.trim(), circular_ref: edit.circular_ref || null, circular_date: edit.circular_date || new Date().toISOString().slice(0, 10), audience: edit.audience ?? "selected", file_path, file_name, attachments: atts, internal_letter: sharingLetter ? true : !!edit.internal_letter };
+      const row = { id, title: edit.title.trim(), circular_ref: edit.circular_ref || null, circular_date: edit.circular_date || new Date().toISOString().slice(0, 10), audience: edit.audience ?? "selected", file_path, file_name, attachments: atts, internal_letter: sharingLetter ? true : !!edit.internal_letter, letter_stamp: sharingLetter ? true : !!edit.letter_stamp };
       const { error } = await supabase.from("circulars").upsert(row);
       if (error) throw error;
       const existing = recs.filter((r) => r.circular_id === id);
