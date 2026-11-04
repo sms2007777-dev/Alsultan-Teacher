@@ -160,7 +160,7 @@ export function CircularLetters({ onSend, sharedIds = [] }: { onSend?: (file: Fi
         {list.length === 0 && <div className="rounded-xl border border-dashed border-border p-8 text-center text-muted-foreground">لا توجد خطابات</div>}
         {list.map((l) => (
           <div key={l.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4">
-            <div className="flex-1"><div className="font-bold">{l.subject}</div><div className="text-xs text-muted-foreground">رقم {l.letter_no || "—"} · {hijri(l.letter_date)} · {l.signers === "both" ? "المدير والوكيل" : l.signers === "deputy" ? "الوكيل" : "المدير"}</div></div>
+            <div className="min-w-0 basis-full break-words sm:flex-1 sm:basis-0"><div className="font-bold">{l.subject}</div><div className="text-xs text-muted-foreground">رقم {l.letter_no || "—"} · {hijri(l.letter_date)} · {l.signers === "both" ? "المدير والوكيل" : l.signers === "deputy" ? "الوكيل" : "المدير"}</div></div>
             {onSend && <Button size="sm" variant="outline" disabled={sending || preparingLink !== null} onClick={() => { if (sharedIds.includes(l.id)) void copyLink(l); else { setPreparingLink(l.id); setPrinting(l); } }}><Copy />نسخ رابط الخطاب</Button>}
             <button onClick={() => setPrinting(l)} className="rounded-lg border border-border p-2" aria-label="طباعة"><Printer className="h-4 w-4" /></button>
             <button onClick={() => setEdit(l)} className="rounded-lg border border-border p-2" aria-label="تعديل"><Pencil className="h-4 w-4" /></button>
