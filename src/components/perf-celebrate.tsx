@@ -4,6 +4,7 @@ import { Award, Crown, Download, Sparkles, Trophy, X } from "lucide-react";
 import { toPng } from "html-to-image";
 import { supabase } from "@/integrations/supabase/client";
 import sultanLogo from "@/assets/sultan-platform-logo.png.asset.json";
+import { rankRows } from "@/lib/leaderboard-rank";
 import { type CelebrationKind, computeProgress, detectPerfCat, LEVELS, levelFor, lineFor, type PerfCat } from "@/lib/perf-progress";
 
 const ar = (n: number) => n.toLocaleString("ar-SA", { useGrouping: false });
@@ -91,15 +92,19 @@ export function LevelCard({ pct, name, role, onClose }: { pct: number; name: str
   );
 }
 
-export type BoardRow = { uid: string; name: string; role: string; pct: number; count?: number };
+export type BoardRow = { uid: string; name: string; role: string; pct: number; count?: number; last?: string };
 export function Leaderboard({ rows, onOpen }: { rows: BoardRow[]; onOpen: (uid: string) => void }) {
-  const top = [...rows].filter((r) => r.pct > 0 || (r.count ?? 0) > 0).sort((a, b) => b.pct - a.pct || (b.count ?? 0) - (a.count ?? 0)).slice(0, 10);
-  if (!top.length) return null;
+  const ranked = rankRows(rows);
+  if (!ranked.length) return null;
+  const full = ranked.filter((r) => r.pct >= 100);
+  const allDone = rows.length > 0 && full.length === rows.length;
+  const top = ranked.slice(0, 10);
   const podium = top.slice(0, 3);
   const rest = top.slice(3);
   // ترتيب المنصة: الثاني — الأول — الثالث
   const order = [podium[1], podium[0], podium[2]].filter(Boolean) as BoardRow[];
-  const rankOf = (r: BoardRow) => top.indexOf(r) + 1;
+  const rankOf = (r: BoardRow) => top.find((x) => x.uid === r.uid)!.rank;
+  const rl = (r: BoardRow) => { const x = top.find((y) => y.uid === r.uid)!; return x.tied ? `${ar(x.rank)} مكرر` : ar(x.rank); };
   const tone: Record<number, string> = {
     1: "h-28 bg-gradient-to-b from-gold to-gold/60 text-primary",
     2: "h-20 bg-gradient-to-b from-muted-foreground/40 to-muted text-foreground",
@@ -119,6 +124,13 @@ export function Leaderboard({ rows, onOpen }: { rows: BoardRow[]; onOpen: (uid: 
         </div>
       </div>
 
+      {allDone && (
+        <div className="mx-3 mt-4 rounded-2xl border border-gold bg-gold/10 p-4 text-center">
+          <Sparkles className="mx-auto h-6 w-6 text-gold" />
+          <b className="mt-1 block font-display text-lg text-primary">اكتمل إنجاز المدرسة ١٠٠٪ 🎉</b>
+          <p className="text-xs text-muted-foreground">شكرًا لجميع المنسوبين على هذا الإنجاز</p>
+        </div>
+      )}
       <div className="flex items-end justify-center gap-2 px-3 pt-6 sm:gap-4">
         {order.map((r) => {
           const k = rankOf(r);
@@ -128,8 +140,8 @@ export function Leaderboard({ rows, onOpen }: { rows: BoardRow[]; onOpen: (uid: 
               <span className={`grid shrink-0 place-items-center rounded-full border-2 font-display font-extrabold transition group-hover:scale-105 ${k === 1 ? "h-16 w-16 border-gold bg-gold/15 text-lg text-primary" : "h-12 w-12 border-border bg-muted text-sm text-foreground"}`}>{initials(r.name)}</span>
               <span className="mt-2 line-clamp-2 w-full text-xs font-bold leading-5 sm:text-sm">{r.name}</span>
               <span className="text-[10px] text-gold">المستوى {levelFor(r.pct).name}</span>
-              <span className={`mt-2 flex w-full flex-col items-center justify-start rounded-t-2xl pt-2 ${tone[k]}`}>
-                <b className="font-display text-xl">{ar(k)}</b>
+              <span className={`mt-2 flex w-full flex-col items-center justify-start rounded-t-2xl pt-2 ${tone[Math.min(k, 3)]}`}>
+                <b className="font-display text-lg">{rl(r)}</b>
                 <span className="text-xs font-bold">{ar(r.pct)}٪</span>
               </span>
             </button>
@@ -141,8 +153,8 @@ export function Leaderboard({ rows, onOpen }: { rows: BoardRow[]; onOpen: (uid: 
         <ol className="grid gap-2 border-t border-border p-3 sm:p-4">
           {rest.map((r, i) => (
             <li key={r.uid}>
-              <button onClick={() => onOpen(r.uid)} className="ds-rise grid w-full grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-border bg-background px-3 py-2.5 text-right transition hover:border-gold" style={{ animationDelay: `${i * 50}ms` }}>
-                <span className="grid h-8 w-8 place-items-center rounded-full bg-muted font-display text-sm font-bold text-primary">{ar(i + 4)}</span>
+              <button onClick={() => onOpen(r.uid)} className="ds-rise grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-border bg-background px-3 py-2.5 text-right transition hover:border-gold" style={{ animationDelay: `${i * 50}ms` }}>
+                <span className="grid h-8 min-w-8 place-items-center rounded-full bg-muted px-2 font-display text-xs font-bold text-primary">{rl(r)}</span>
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-bold">{r.name}</span>
                   <span className="block truncate text-[11px] text-muted-foreground">{r.role} · المستوى {levelFor(r.pct).name}</span>
@@ -153,6 +165,20 @@ export function Leaderboard({ rows, onOpen }: { rows: BoardRow[]; onOpen: (uid: 
             </li>
           ))}
         </ol>
+      )}
+
+      {full.length > 0 && (
+        <div className="border-t border-border p-3 sm:p-4">
+          <h3 className="flex items-center gap-2 font-display text-base font-extrabold text-primary"><Award className="h-5 w-5 text-gold" />جدار الإنجاز الكامل <span className="rounded-full bg-gold/15 px-2 text-xs text-gold">{ar(full.length)}</span></h3>
+          <p className="text-[11px] text-muted-foreground">كل من أكمل ١٠٠٪ — مرتبون حسب أسبقية الإكمال</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {full.map((r) => (
+              <button key={r.uid} onClick={() => onOpen(r.uid)} className="flex max-w-full items-center gap-1.5 rounded-full border border-gold/60 bg-gold/10 px-3 py-1 text-xs font-bold transition hover:bg-gold/20">
+                <Crown className="h-3.5 w-3.5 shrink-0 text-gold" /><span className="truncate">{r.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       )}
     </section>
   );
