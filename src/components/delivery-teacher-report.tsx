@@ -11,7 +11,7 @@ type U = { id: string; name: string; role: string };
 const ad = (n: number | string) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩".charAt(Number(d)));
 const hijri = (d: string) => { try { return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d + "T12:00:00")); } catch { return d; } };
 const today = () => new Date().toISOString().slice(0, 10);
-const LBL: Record<DSt, string> = { finished: "تم الانتهاء", delivered: "تم التسليم", not: "لم يتم" };
+const LBL: Record<DSt, string> = { finished: "تم الانتهاء", delivered: "تم التسليم", not: "لم يتم", not_delivered: "لم يتم التسليم", no_students: "لا يوجد طلاب", excellent: "ممتاز", very_good: "جيد جدًا", good: "جيد" };
 
 export function DeliveryTeacherReport({ list, users, onBack }: { list: DRec[]; users: U[]; onBack: () => void }) {
   const [q, setQ] = useState("");
@@ -68,7 +68,7 @@ export function DeliveryTeacherReport({ list, users, onBack }: { list: DRec[]; u
         <table className="mb-3 w-full border-collapse text-center text-sm"><thead><tr className="bg-muted"><th className={cell}>إجمالي البنود</th><th className={cell}>المنجز</th><th className={cell}>لم يتم</th><th className={cell}>نسبة الإنجاز</th></tr></thead>
           <tbody><tr className="font-bold"><td className={cell}>{ad(r.items.length)}</td><td className={cell}>{ad(r.done)}</td><td className={cell}>{ad(r.remaining)}</td><td className={cell}>{ad(r.pct)}٪</td></tr></tbody></table>
         <table className="mb-4 w-full border-collapse text-sm"><thead><tr className="bg-muted"><th className={`${cell} w-8`}>م</th><th className={cell}>البند</th><th className={`${cell} w-32`}>تاريخ المتابعة</th><th className={`${cell} w-28`}>الحالة</th></tr></thead>
-          <tbody>{r.items.map((it, i) => <tr key={i}><td className={`${cell} text-center`}>{ad(i + 1)}</td><td className={cell}>{it.title}</td><td className={`${cell} text-center text-xs`}>{hijri(it.date)}</td><td className={`${cell} text-center font-bold ${it.status === "not" ? "text-destructive" : "text-success"}`}>{LBL[it.status]}</td></tr>)}</tbody></table>
+          <tbody>{r.items.map((it, i) => <tr key={i}><td className={`${cell} text-center`}>{ad(i + 1)}</td><td className={cell}>{it.title}</td><td className={`${cell} text-center text-xs`}>{hijri(it.date)}</td><td className={`${cell} text-center font-bold ${it.status === "not" || it.status === "not_delivered" ? "text-destructive" : it.status === "no_students" ? "text-muted-foreground" : "text-success"}`}>{LBL[it.status]}</td></tr>)}</tbody></table>
         <div className="grid grid-cols-2 gap-6 text-sm">
           <div className="rounded-lg border border-foreground/50 p-3"><p className="mb-2 font-extrabold">أحطت علمًا بما ورد</p><p>الاسم: {sel.name}</p><p className="mt-3">التوقيع: ..................</p><p className="mt-3">التاريخ: ..../..../....هـ</p></div>
           <div className="p-3 text-center"><p className="font-extrabold">مدير المدرسة</p><p className="mt-8">..................</p></div>
