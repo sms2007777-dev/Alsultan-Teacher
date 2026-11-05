@@ -636,7 +636,7 @@ function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, 
     print(
       <div>
         <DocHeader p={profile} date={m.meeting_date} title={`محضر اجتماع ${c.name}`} />
-        <p><b>عنوان الاجتماع:</b> {m.title || "—"}</p>
+        <p><b>عنوان الاجتماع:</b> {m.title || "—"} <span style={{ marginRight: 12 }}><b>اليوم:</b> {dayName(m.meeting_date)} — <b>التاريخ:</b> {hijri(m.meeting_date)}</span></p>
         <p><b>جدول الأعمال:</b></p><div style={{ whiteSpace: "pre-wrap" }}>{m.agenda || "—"}</div>
         <p><b>القرارات والتوصيات:</b></p><div style={{ whiteSpace: "pre-wrap" }}>{m.decisions || "—"}</div>
         {(() => {
@@ -776,7 +776,7 @@ function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, 
                   {editId && <p className="text-xs font-bold text-gold">تعديل المحضر — عدّل ما تريد ثم اضغط «حفظ التعديلات»</p>}
                   <div className="grid grid-cols-2 gap-2">
                     <label className="text-xs text-muted-foreground">العنوان<input value={meet.title} onChange={(e) => setMeet({ ...meet, title: e.target.value })} className={`${inputCls} mt-1`} /></label>
-                    <label className="text-xs text-muted-foreground">التاريخ<input type="date" value={meet.meeting_date} onChange={(e) => setMeet({ ...meet, meeting_date: e.target.value })} className={`${inputCls} mt-1`} /><span className="mt-1 block text-[11px] text-gold">{hijri(meet.meeting_date)}</span></label>
+                    <label className="text-xs text-muted-foreground">التاريخ<input type="date" value={meet.meeting_date} onChange={(e) => setMeet({ ...meet, meeting_date: e.target.value })} className={`${inputCls} mt-1`} /><span className="mt-1 block text-[11px] text-gold">{dayName(meet.meeting_date)} · {hijri(meet.meeting_date)}</span></label>
                   </div>
                   <label className="block text-xs text-muted-foreground">فكرة الاجتماع (اكتب الفكرة ثم اضغط توليد)<textarea rows={2} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="مثال: مناقشة خطة تحسين الانضباط المدرسي ومتابعة الغياب" className={`${areaCls} mt-1`} /></label>
                   <button type="button" onClick={generateMeet} disabled={genBusy} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-gold text-sm font-bold text-primary-foreground disabled:opacity-60"><Sparkles className="h-4 w-4" />{genBusy ? "جارٍ التوليد…" : "توليد جدول الأعمال والقرارات بالذكاء الاصطناعي"}</button>
@@ -808,7 +808,7 @@ function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, 
                   <li key={m.id} className="relative">
                     <span className={`absolute -right-[27px] top-1.5 h-3 w-3 rounded-full ring-4 ring-card ${m.meeting_date >= today() ? "bg-gold" : "bg-primary"}`} />
                     <div className="rounded-xl border border-border p-3">
-                      <div className="flex items-center gap-2"><span className="text-sm font-medium">{m.title}</span><span className="text-[11px] text-gold">{hijri(m.meeting_date)}</span>{m.meeting_date >= today() && <span className="rounded-full bg-gold/15 px-2 text-[10px]">قادم</span>}</div>
+                      <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-medium">{m.title}</span><span className="rounded-full bg-gold/10 px-2 py-0.5 text-[11px] font-bold text-gold">{dayName(m.meeting_date)} · {hijri(m.meeting_date)}</span>{m.meeting_date >= today() && <span className="rounded-full bg-gold/15 px-2 text-[10px]">قادم</span>}</div>
                       {m.agenda && <p className="mt-2 whitespace-pre-wrap text-xs text-muted-foreground"><b>الأعمال:</b> {m.agenda}</p>}
                       {m.decisions && <p className="mt-1 whitespace-pre-wrap text-xs"><b>القرارات:</b> {m.decisions}</p>}
                       {(m.attendees ?? []).length > 0 && <p className="mt-1 text-xs text-muted-foreground"><b>الحضور:</b> {ar((m.attendees ?? []).filter((a) => a.present).length)} من {ar((m.attendees ?? []).length)}</p>}
