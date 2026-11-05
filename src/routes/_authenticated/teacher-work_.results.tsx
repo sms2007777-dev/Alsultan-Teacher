@@ -13,6 +13,7 @@ import { GradeFolders } from "@/components/grade-folders";
 import { byGrade, gradeDisplay, gradeSectionLabel, cleanSections } from "@/lib/grade-order";
 import { ar, normName, pdfToImages } from "@/lib/schedule-utils";
 import { PlanDoc, type Plan } from "@/components/results-plans";
+import { prunePlansByScores } from "@/lib/individual-plans";
 import { RemedialOfficialEditor, PlanApprovalLabel } from "@/components/remedial-official-editor";
 import { ParentCards } from "@/components/parent-card";
 import { Button } from "@/components/ui/button";
@@ -255,13 +256,17 @@ function ResultsPage() {
 
       <main className="ra-print mx-auto max-w-6xl space-y-5 px-4 pb-16 pt-6 sm:px-8">
         {cur ? (
-          <ResultsWizard analysisId={cur.id} analyses={list} key={cur.id ?? "new"} initial={toWizard(cur)} importFile={async (f) => (await readFile(f, extract as any)).students} onSave={async (w) => {
+          <ResultsWizard analysisId={cur.id} analyses={list} key={cur.id ?? "new"} initial={toWizard(cur)} importFile={async (f) => (await readFile(f, extract as any)).students} onSave={async (w0) => {
+            const sc = new Map<string, number | null>(); w0.classes.slice(0, w0.set.count).forEach((c) => c.st.forEach((s) => { const v = w0.set.mode === "compare" ? s.b : s.a; sc.set(String(s.n).trim(), typeof v === "number" ? v : null); }));
+            const pr = prunePlansByScores((w0.plans ?? []) as Plan[], sc, +w0.set.pass || 0, ((+w0.set.near || 10) / 100) * (+w0.set.max || 100));
+            const w = pr.removed.length ? { ...w0, plans: pr.kept } : w0;
             const flat = w.classes.slice(0, w.set.count).flatMap((c) => c.st.map((s) => ({ name: s.n, score: w.set.mode === "compare" ? s.b : s.a })));
             const row = { title: ("تحليل نتائج " + [w.info.subject, w.info.grade, w.info.testType].filter(Boolean).join(" - ")).trim(), subject: w.info.subject, grade: w.info.grade, section: w.classes.slice(0, w.set.count).map((c) => c.name).join("، "), exam_type: w.info.testType, max_score: w.set.max, thresholds: { struggling: w.set.max ? (w.set.pass / w.set.max) * 100 : 50, low: 70, mid: 90 }, students: flat, wizard: w };
             const q = cur.id ? supabase.from("result_analyses").update(row as never).eq("id", cur.id).select().single() : supabase.from("result_analyses").insert(row as never).select().single();
             const { data, error } = await q;
             if (error) { toast.error("تعذّر الحفظ"); return false; }
-            setCur((c) => (c ? { ...c, id: (data as any).id } : c)); void load(); return true;
+            if (pr.removed.length) toast.success(`حُذفت ${ar(pr.removed.length)} خطة لطلاب تحسّنت درجاتهم: ${pr.removed.map((p) => p.students[0]).join("، ")}`);
+            setCur((c) => (c ? { ...c, id: (data as any).id, wizard: w } as Analysis : c)); void load(); return true;
           }} />
         ) : success ? (
           <StudentSuccess list={list} onBack={() => setSuccess(false)} onCard={async (aid, name, whole) => {
