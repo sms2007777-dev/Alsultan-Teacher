@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { reportPdfPages } from "@/lib/performance-reports";
+import { compressImage } from "@/lib/compress-image";
 import { extractEvalRequirements } from "@/lib/external-eval.functions";
 
 type Role = { id: string; name: string; sort: number; can_review: boolean };
@@ -352,8 +353,10 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
   const upload = async (list: FileList | null) => {
     if (!list?.length) return; setBusy(true);
     try {
-      for (const f of Array.from(list)) {
-        if (f.size > 100 * 1024 * 1024) { toast.error(`${f.name}: الحد الأعلى ١٠٠ ميجابايت`); continue; }
+      for (const raw of Array.from(list)) {
+        const blob = await compressImage(raw);
+        const f = blob === raw ? raw : new File([blob], raw.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+        if (f.size > 200 * 1024 * 1024) { toast.error(`${raw.name}: الحد الأعلى ٢٠٠ ميجابايت`); continue; }
         const ext = f.name.split(".").pop() || "bin";
         const path = `${r.id}/${ctx.userId}/${crypto.randomUUID()}.${ext}`;
         const up = await supabase.storage.from("external-eval").upload(path, f, { contentType: f.type || "application/octet-stream" });
@@ -413,7 +416,7 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
           <label className="flex cursor-pointer flex-col items-center gap-2">
             <span className="grid h-12 w-12 place-items-center rounded-2xl bg-gold text-foreground shadow-md"><Upload className="h-6 w-6" /></span>
             <b className="text-sm">{busy ? "جارٍ الرفع…" : replace ? "اختر الملف البديل" : "اضغط لاختيار الشواهد أو اسحبها هنا"}</b>
-            <span className="text-xs text-muted-foreground">PDF، Word، Excel، صور — يمكن اختيار أكثر من ملف</span>
+            <span className="text-xs text-muted-foreground">PDF، Word، Excel، صور — حتى ٢٠٠ ميجابايت، والصور تُضغط تلقائيًا</span>
             <input type="file" hidden multiple={!replace} disabled={busy} accept=".pdf,.doc,.docx,.xls,.xlsx,image/*" onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
           </label>
           <input className={`${inp} mt-3 rounded-xl`} placeholder="وصف مختصر للشاهد (اختياري)" value={desc} onChange={(e) => setDesc(e.target.value)} />
