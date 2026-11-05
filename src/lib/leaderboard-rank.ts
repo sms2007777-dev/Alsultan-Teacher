@@ -1,4 +1,4 @@
-export type RankRow = { uid: string; pct: number; count?: number; last?: string };
+export type RankRow = { uid: string; pct: number; count?: number; last?: string | undefined };
 
 /** ترتيب المتميزين: النسبة ثم أسبقية الإكمال (أقدم آخر شاهد) لمن بلغ ١٠٠٪، ثم عدد الشواهد. التساوي التام = مرتبة مشتركة. */
 export function rankRows<T extends RankRow>(rows: T[]): (T & { rank: number; tied: boolean })[] {

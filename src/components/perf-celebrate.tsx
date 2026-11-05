@@ -92,7 +92,7 @@ export function LevelCard({ pct, name, role, onClose }: { pct: number; name: str
   );
 }
 
-export type BoardRow = { uid: string; name: string; role: string; pct: number; count?: number; last?: string };
+export type BoardRow = { uid: string; name: string; role: string; pct: number; count?: number; last?: string | undefined };
 export function Leaderboard({ rows, onOpen }: { rows: BoardRow[]; onOpen: (uid: string) => void }) {
   const ranked = rankRows(rows);
   if (!ranked.length) return null;
