@@ -8,6 +8,7 @@ import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { listPlatformUsers } from "@/lib/delivery.functions";
 import { dueInfo, type DueState } from "@/lib/delivery-due";
+import { DeliveryTeacherReport } from "@/components/delivery-teacher-report";
 
 export const Route = createFileRoute("/_authenticated/plans_/delivery")({
   beforeLoad: ({ context }) => { if (!context.isAdmin) throw redirect({ to: "/plans" }); },
@@ -99,6 +100,7 @@ function DeliveryPage() {
   const [saving, setSaving] = useState(false);
   const [q, setQ] = useState("");
   const [printing, setPrinting] = useState(false);
+  const [reports, setReports] = useState(false);
 
   useEffect(() => {
     void (async () => {
@@ -201,8 +203,10 @@ function DeliveryPage() {
       </div>
 
       {loading ? <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+        : reports && !cur ? <DeliveryTeacherReport list={list as never} users={users} onBack={() => setReports(false)} />
         : !cur ? (
           <div className="space-y-3">
+            <button onClick={() => setReports(true)} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-gold bg-gold/10 p-4 text-right transition hover:-translate-y-0.5 hover:shadow-md"><span><b className="block text-lg font-extrabold text-primary">📜 تقرير المعلم بإنجازه وتسليمه</b><span className="text-xs text-muted-foreground">تقرير لكل معلم بما سلّمه وما لم يسلّمه، يُطبع أو يُرسل خطابًا يوقّع عليه بالعلم</span></span><ArrowRight className="h-5 w-5 rotate-180 text-gold" /></button>
             <button onClick={() => startNew()} className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 font-bold text-primary-foreground"><Plus className="h-4 w-4" /> بند يدوي جديد</button>
             <div className="rounded-xl border border-border bg-card p-3">
               <p className="mb-2 text-sm font-bold">بنود جاهزة <span className="text-xs font-normal text-muted-foreground">(⚡ تُرصد تلقائيًا من بيانات المنصة)</span></p>
