@@ -45,6 +45,7 @@ type Course = { name: string; provider: string; date: string; hours: string };
 type CV = { display_name: string; school_name: string; national_id: string; qualification: string; specialization: string; subjects: string[]; hire_date: string; show_service: boolean; rank: string; vision: string; experience: string; courses: Course[] };
 const EMPTY_CV: CV = { display_name: "", school_name: "", national_id: "", qualification: "", specialization: "", subjects: [], hire_date: "", show_service: true, rank: "", vision: "", experience: "", courses: [] };
 const SUBJECTS = ["القرآن الكريم", "الدراسات الإسلامية", "اللغة العربية", "الرياضيات", "العلوم", "اللغة الإنجليزية", "الدراسات الاجتماعية", "المهارات الرقمية", "التربية الفنية", "التربية البدنية", "المهارات الحياتية", "التفكير الناقد"];
+const lastOf = new Map<string, string>();
 type Person = { uid: string; name: string; role: string; cat: Cat; spec: string; count: number; pct?: number };
 type Ev = { id: string; item_no: string; path: string; name: string; mime: string };
 
@@ -106,10 +107,11 @@ function PerformancePage() {
         supabase.from("teachers").select("full_name, specialization, user_id"),
         supabase.from("staff").select("full_name, position, user_id"),
         supabase.from("profiles").select("display_name"),
-        supabase.from("perf_evidence").select("user_id, item_no, category").in("category", CATS.map(c => c.key)),
+        supabase.from("perf_evidence").select("user_id, item_no, category, created_at").in("category", CATS.map(c => c.key)),
       ]);
       const tpls = await supabase.from("perf_templates").select("category, items").in("category", CATS.map(c => c.key));
       const tplItems = new Map((tpls.data ?? []).map((t) => [t.category, ((t.items as { no: string }[] | null) ?? []).map((i) => i.no)]));
+      lastOf.clear(); for (const r of (e.data ?? []) as { user_id: string; created_at: string }[]) { const v = lastOf.get(r.user_id); if (!v || r.created_at > v) lastOf.set(r.user_id, r.created_at); }
       const pctOf = (uid: string, c: Cat) => computeProgress(tplItems.get(c) ?? [], (e.data ?? []).filter((r) => r.user_id === uid && r.category === c).map((r) => r.item_no)).pct;
       const cnt = new Map<string, Set<string>>();
       for (const r of e.data ?? []) { const k = r.user_id; if (!cnt.has(k)) cnt.set(k, new Set()); cnt.get(k)!.add(`${r.category}/${r.item_no}`); }
@@ -198,7 +200,7 @@ function PerformancePage() {
                   ))}
                 </div>
                 {people.length === 0 && <p className="mt-4 text-sm text-muted-foreground">لا توجد حسابات مفعّلة للمنسوبين بعد.</p>}
-                <Leaderboard rows={people.map((p) => ({ uid: p.uid, name: p.name, role: p.role, pct: p.pct ?? 0, count: p.count }))} onOpen={(uid) => { const p = people.find((x) => x.uid === uid); if (p) { setViewing(p); setOpen(p.cat); setTab("ev"); } }} />
+                <Leaderboard rows={people.map((p) => ({ uid: p.uid, name: p.name, role: p.role, pct: p.pct ?? 0, count: p.count, last: lastOf.get(p.uid) }))} onOpen={(uid) => { const p = people.find((x) => x.uid === uid); if (p) { setViewing(p); setOpen(p.cat); setTab("ev"); } }} />
               </section>
             )}
             {myCat === null && !isAdmin && <p className="mt-6 text-sm text-muted-foreground">لم تُحدَّد فئتك بعد من بياناتك في المنصة. تواصل مع مدير المنصة.</p>}
