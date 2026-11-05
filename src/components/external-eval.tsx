@@ -251,11 +251,11 @@ function Dashboard(ctx: Ctx) {
   return (
     <div>
       <Filters ctx={ctx} f={f} setF={setF} />
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {cards.map(([l, v]) => <div key={l} className="rounded-xl border border-border bg-card p-4"><div className="text-xs text-muted-foreground">{l}</div><div className="mt-1 font-display text-2xl font-extrabold text-primary">{v}</div></div>)}
-      </div>
+      {Object.values(f).some(Boolean) && <div className="mb-6 grid grid-cols-3 gap-2 lg:grid-cols-6">
+        {cards.map(([l, v]) => <div key={l} className="rounded-2xl border border-border bg-card p-3 shadow-sm"><div className="text-[11px] text-muted-foreground">{l}</div><div className="mt-1 font-display text-xl font-extrabold text-primary">{v}</div></div>)}
+      </div>}
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-xl border border-border bg-card p-4">
+        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <h3 className="mb-3 font-bold">الإنجاز حسب المجال والمعيار والمؤشر</h3>
           {domains.length === 0 && <p className="text-sm text-muted-foreground">أضف المجالات من مكتبة المتطلبات.</p>}
           <div className="space-y-3">
@@ -271,17 +271,17 @@ function Dashboard(ctx: Ctx) {
               </details>); })}
           </div>
         </section>
-        <section className="rounded-xl border border-border bg-card p-4">
+        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <h3 className="mb-3 font-bold">الإنجاز لكل موظف</h3>
           {people.length === 0 && <p className="text-sm text-muted-foreground">لا يوجد إسناد بعد.</p>}
           <div className="space-y-2">{people.map((p) => <div key={p.id} className="text-sm"><div className="flex justify-between"><span>{p.name}</span><span>{pct(p.l)}٪ · {p.l.length}</span></div><Bar v={pct(p.l)} /></div>)}</div>
         </section>
-        <section className="rounded-xl border border-border bg-card p-4">
+        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <h3 className="mb-3 font-bold">اقترب موعدها</h3>
           {soon.length === 0 && <p className="text-sm text-muted-foreground">لا توجد مواعيد قادمة.</p>}
           {soon.map((r) => <button key={r.id} onClick={() => ctx.openReq(r.id)} className="flex w-full justify-between border-b border-border py-2 text-start text-sm last:border-0"><span>{r.title}</span><span className="text-muted-foreground">{r.due_date}</span></button>)}
         </section>
-        <section className="rounded-xl border border-border bg-card p-4">
+        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <h3 className="mb-3 font-bold">أحدث الشواهد والملاحظات</h3>
           {latest.length === 0 && <p className="text-sm text-muted-foreground">لم تُرفع شواهد بعد.</p>}
           {latest.map((e) => { const r = ctx.reqs.find((x) => x.id === e.req_id); return <button key={e.id} onClick={() => ctx.openReq(e.req_id)} className="block w-full border-b border-border py-2 text-start text-sm last:border-0"><b>{e.file_name}</b> — {e.uploader_name}<div className="text-xs text-muted-foreground">{r?.title}{r?.review_notes ? ` · ملاحظة: ${r.review_notes}` : ""}</div></button>; })}
