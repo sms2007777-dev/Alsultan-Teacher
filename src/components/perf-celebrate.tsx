@@ -95,20 +95,65 @@ export type BoardRow = { uid: string; name: string; role: string; pct: number; c
 export function Leaderboard({ rows, onOpen }: { rows: BoardRow[]; onOpen: (uid: string) => void }) {
   const top = [...rows].filter((r) => r.pct > 0 || (r.count ?? 0) > 0).sort((a, b) => b.pct - a.pct || (b.count ?? 0) - (a.count ?? 0)).slice(0, 10);
   if (!top.length) return null;
-  const medal = ["🥇", "🥈", "🥉"];
+  const podium = top.slice(0, 3);
+  const rest = top.slice(3);
+  // ترتيب المنصة: الثاني — الأول — الثالث
+  const order = [podium[1], podium[0], podium[2]].filter(Boolean) as BoardRow[];
+  const rankOf = (r: BoardRow) => top.indexOf(r) + 1;
+  const tone: Record<number, string> = {
+    1: "h-28 bg-gradient-to-b from-gold to-gold/60 text-primary",
+    2: "h-20 bg-gradient-to-b from-muted-foreground/40 to-muted text-foreground",
+    3: "h-14 bg-gradient-to-b from-gold/40 to-gold/10 text-foreground",
+  };
+  const initials = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join(" ");
   return (
-    <section className="mt-10 rounded-2xl border border-gold/40 bg-card p-5">
-      <h2 className="flex items-center gap-2 font-display text-xl"><Trophy className="h-5 w-5 text-gold" />لوحة المتميزين في الإنجاز <span className="text-xs font-normal text-muted-foreground">(تظهر للمشرف فقط)</span></h2>
-      <div className="mt-4 grid gap-2">
-        {top.map((r, i) => (
-          <button key={r.uid} onClick={() => onOpen(r.uid)} className="ds-rise flex items-center gap-3 rounded-xl border border-border bg-background px-3 py-2 text-right transition hover:border-gold" style={{ animationDelay: `${i * 50}ms` }}>
-            <span className="w-7 text-center text-lg">{medal[i] ?? ar(i + 1)}</span>
-            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{r.name}</span><span className="block truncate text-[11px] text-muted-foreground">{r.role} · المستوى {levelFor(r.pct).name}</span></span>
-            <span className="w-28"><span className="block h-2 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-gold" style={{ width: `${r.pct}%` }} /></span></span>
-            <b className="w-12 text-left text-sm text-primary">{ar(r.pct)}٪</b>
-          </button>
-        ))}
+    <section className="mt-10 w-full max-w-full overflow-hidden rounded-3xl border border-gold/40 bg-card shadow-sm">
+      <div className="relative overflow-hidden bg-primary px-5 py-5 text-primary-foreground">
+        <div className="absolute -left-10 -top-10 h-32 w-32 rounded-full bg-gold/20 blur-2xl" aria-hidden="true" />
+        <div className="relative flex items-center gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gold/20"><Trophy className="h-6 w-6 text-gold" /></span>
+          <div className="min-w-0">
+            <h2 className="font-display text-lg font-extrabold leading-tight sm:text-xl">لوحة المتميزين في الإنجاز</h2>
+            <p className="text-[11px] opacity-80">أعلى {ar(top.length)} منسوبين في شواهد الأداء · تظهر للمشرف فقط</p>
+          </div>
+        </div>
       </div>
+
+      <div className="flex items-end justify-center gap-2 px-3 pt-6 sm:gap-4">
+        {order.map((r) => {
+          const k = rankOf(r);
+          return (
+            <button key={r.uid} onClick={() => onOpen(r.uid)} className="group flex min-w-0 flex-1 basis-0 flex-col items-center text-center" style={{ maxWidth: 170 }}>
+              {k === 1 && <Crown className="mb-1 h-6 w-6 text-gold" />}
+              <span className={`grid shrink-0 place-items-center rounded-full border-2 font-display font-extrabold transition group-hover:scale-105 ${k === 1 ? "h-16 w-16 border-gold bg-gold/15 text-lg text-primary" : "h-12 w-12 border-border bg-muted text-sm text-foreground"}`}>{initials(r.name)}</span>
+              <span className="mt-2 line-clamp-2 w-full text-xs font-bold leading-5 sm:text-sm">{r.name}</span>
+              <span className="text-[10px] text-gold">المستوى {levelFor(r.pct).name}</span>
+              <span className={`mt-2 flex w-full flex-col items-center justify-start rounded-t-2xl pt-2 ${tone[k]}`}>
+                <b className="font-display text-xl">{ar(k)}</b>
+                <span className="text-xs font-bold">{ar(r.pct)}٪</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {rest.length > 0 && (
+        <ol className="grid gap-2 border-t border-border p-3 sm:p-4">
+          {rest.map((r, i) => (
+            <li key={r.uid}>
+              <button onClick={() => onOpen(r.uid)} className="ds-rise grid w-full grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-border bg-background px-3 py-2.5 text-right transition hover:border-gold" style={{ animationDelay: `${i * 50}ms` }}>
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-muted font-display text-sm font-bold text-primary">{ar(i + 4)}</span>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-bold">{r.name}</span>
+                  <span className="block truncate text-[11px] text-muted-foreground">{r.role} · المستوى {levelFor(r.pct).name}</span>
+                  <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-gold" style={{ width: `${Math.min(r.pct, 100)}%` }} /></span>
+                </span>
+                <b className="font-display text-base text-primary">{ar(r.pct)}٪</b>
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
     </section>
   );
 }
