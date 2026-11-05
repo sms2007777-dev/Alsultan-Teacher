@@ -10,7 +10,7 @@ export function rankRows<T extends RankRow>(rows: T[]): (T & { rank: number; tie
   const out: (T & { rank: number; tied: boolean })[] = [];
   list.forEach((r, i) => {
     const prev = out[i - 1];
-    const rank = prev && key(list[i - 1]) === key(r) ? prev.rank : i + 1;
+    const rank = prev && key(list[i - 1]!) === key(r) ? prev.rank : i + 1;
     out.push({ ...r, rank, tied: false });
   });
   for (const r of out) r.tied = out.filter((x) => x.rank === r.rank).length > 1;
