@@ -103,9 +103,12 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
 
   return (
     <div>
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        {tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k!)} className={`rounded-full px-4 py-2 text-sm font-bold transition ${tab === k ? "bg-primary text-primary-foreground" : "border border-border bg-card hover:border-gold"}`}>{l}</button>)}
-        <div className="relative ms-auto">
+      <Hero list={reviewer ? active : mine} mine={!reviewer} />
+      <div className="sticky top-0 z-20 -mx-1 mb-5 flex items-center gap-2 bg-background/85 px-1 py-2 backdrop-blur">
+        <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto rounded-2xl border border-border bg-card p-1 shadow-sm [scrollbar-width:none]">
+          {tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k!)} className={`shrink-0 rounded-xl px-4 py-2 text-sm font-bold transition-all ${tab === k ? "bg-primary text-primary-foreground shadow-md" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>{l}{k === "mine" && mine.length > 0 && <span className={`ms-1.5 rounded-full px-1.5 text-[11px] ${tab === k ? "bg-gold text-foreground" : "bg-muted"}`}>{mine.length}</span>}</button>)}
+        </div>
+        <div className="relative shrink-0">
           <button onClick={() => { setNotifOpen((o) => !o); }} className={btn} aria-label="الإشعارات"><Bell className="h-4 w-4" />{unread > 0 && <span className="rounded-full bg-destructive px-1.5 text-xs text-destructive-foreground">{unread}</span>}</button>
           {notifOpen && (
             <div className="absolute end-0 top-11 z-30 w-80 max-w-[90vw] rounded-xl border border-border bg-card p-3 shadow-xl">
@@ -127,6 +130,42 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
       {edit && <ReqEditor {...ctx} init={edit} onClose={() => setEdit(null)} />}
     </div>
   );
+}
+
+function Ring({ v, size = 96 }: { v: number; size?: number }) {
+  const r = (size - 12) / 2, c = 2 * Math.PI * r;
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90"><circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth="10" className="stroke-primary-foreground/15" /><circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth="10" strokeLinecap="round" className="stroke-gold transition-all duration-700" strokeDasharray={c} strokeDashoffset={c - (c * v) / 100} /></svg>
+      <div className="absolute inset-0 grid place-items-center font-display text-2xl font-extrabold">{v}٪</div>
+    </div>
+  );
+}
+function Hero({ list, mine }: { list: Req[]; mine: boolean }) {
+  const c = (s: string) => list.filter((r) => effStatus(r) === s).length;
+  const done = c("completed"); const v = list.length ? Math.round((done / list.length) * 100) : 0;
+  const stats = [["الكل", list.length], ["مكتمل", done], ["للمراجعة", c("submitted")], ["قيد التنفيذ", c("in_progress")], ["استكمال", c("needs_completion")], ["متأخر", c("late")]] as const;
+  return (
+    <div className="relative mb-4 overflow-hidden rounded-3xl bg-primary p-5 text-primary-foreground shadow-lg">
+      <div className="pointer-events-none absolute -end-10 -top-10 h-40 w-40 rounded-full bg-gold/20 blur-2xl" />
+      <div className="relative flex items-center gap-4">
+        <Ring v={v} />
+        <div className="min-w-0">
+          <div className="text-xs text-primary-foreground/70">{mine ? "إنجازي في التقويم" : "إنجاز المدرسة في التقويم"}</div>
+          <div className="font-display text-xl font-extrabold">{v === 100 && list.length ? "أبدعت! اكتملت جميع المتطلبات 🎉" : v >= 60 ? "تقدّم رائع، واصل" : list.length ? "خطوة بخطوة نحو الجاهزية" : "لا توجد متطلبات بعد"}</div>
+          <div className="mt-1 text-xs text-primary-foreground/70">{done} من {list.length} مكتمل</div>
+        </div>
+      </div>
+      <div className="relative mt-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
+        {stats.map(([l, n]) => <div key={l} className="rounded-xl bg-primary-foreground/10 px-2 py-2 text-center"><div className="font-display text-lg font-extrabold">{n}</div><div className="text-[11px] text-primary-foreground/75">{l}</div></div>)}
+      </div>
+    </div>
+  );
+}
+const STEPS = ["not_started", "in_progress", "submitted", "completed"];
+function Steps({ s }: { s: string }) {
+  const i = s === "needs_completion" ? 1 : s === "late" ? 0 : STEPS.indexOf(s);
+  return <div className="flex gap-1">{STEPS.map((k, j) => <span key={k} className={`h-1.5 flex-1 rounded-full ${j <= i ? (s === "needs_completion" || s === "late" ? "bg-destructive" : j === 3 ? "bg-gold" : "bg-primary") : "bg-muted"}`} />)}</div>;
 }
 
 type Ctx = { roles: Role[]; members: Member[]; nodes: Node[]; reqs: Req[]; allReqs: Req[]; asg: Asg[]; evs: Ev[]; people: Person[]; isAdmin: boolean; reviewer: boolean; userId: string; schoolInfo: SchoolInfo; reload: () => Promise<void>; openReq: (id: string) => void; editReq: (r: Partial<Req>) => void };
@@ -212,11 +251,11 @@ function Dashboard(ctx: Ctx) {
   return (
     <div>
       <Filters ctx={ctx} f={f} setF={setF} />
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {cards.map(([l, v]) => <div key={l} className="rounded-xl border border-border bg-card p-4"><div className="text-xs text-muted-foreground">{l}</div><div className="mt-1 font-display text-2xl font-extrabold text-primary">{v}</div></div>)}
-      </div>
+      {Object.values(f).some(Boolean) && <div className="mb-6 grid grid-cols-3 gap-2 lg:grid-cols-6">
+        {cards.map(([l, v]) => <div key={l} className="rounded-2xl border border-border bg-card p-3 shadow-sm"><div className="text-[11px] text-muted-foreground">{l}</div><div className="mt-1 font-display text-xl font-extrabold text-primary">{v}</div></div>)}
+      </div>}
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-xl border border-border bg-card p-4">
+        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <h3 className="mb-3 font-bold">الإنجاز حسب المجال والمعيار والمؤشر</h3>
           {domains.length === 0 && <p className="text-sm text-muted-foreground">أضف المجالات من مكتبة المتطلبات.</p>}
           <div className="space-y-3">
@@ -232,17 +271,17 @@ function Dashboard(ctx: Ctx) {
               </details>); })}
           </div>
         </section>
-        <section className="rounded-xl border border-border bg-card p-4">
+        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <h3 className="mb-3 font-bold">الإنجاز لكل موظف</h3>
           {people.length === 0 && <p className="text-sm text-muted-foreground">لا يوجد إسناد بعد.</p>}
           <div className="space-y-2">{people.map((p) => <div key={p.id} className="text-sm"><div className="flex justify-between"><span>{p.name}</span><span>{pct(p.l)}٪ · {p.l.length}</span></div><Bar v={pct(p.l)} /></div>)}</div>
         </section>
-        <section className="rounded-xl border border-border bg-card p-4">
+        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <h3 className="mb-3 font-bold">اقترب موعدها</h3>
           {soon.length === 0 && <p className="text-sm text-muted-foreground">لا توجد مواعيد قادمة.</p>}
           {soon.map((r) => <button key={r.id} onClick={() => ctx.openReq(r.id)} className="flex w-full justify-between border-b border-border py-2 text-start text-sm last:border-0"><span>{r.title}</span><span className="text-muted-foreground">{r.due_date}</span></button>)}
         </section>
-        <section className="rounded-xl border border-border bg-card p-4">
+        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <h3 className="mb-3 font-bold">أحدث الشواهد والملاحظات</h3>
           {latest.length === 0 && <p className="text-sm text-muted-foreground">لم تُرفع شواهد بعد.</p>}
           {latest.map((e) => { const r = ctx.reqs.find((x) => x.id === e.req_id); return <button key={e.id} onClick={() => ctx.openReq(e.req_id)} className="block w-full border-b border-border py-2 text-start text-sm last:border-0"><b>{e.file_name}</b> — {e.uploader_name}<div className="text-xs text-muted-foreground">{r?.title}{r?.review_notes ? ` · ملاحظة: ${r.review_notes}` : ""}</div></button>; })}
@@ -255,25 +294,43 @@ function Dashboard(ctx: Ctx) {
 }
 
 function ReqList(ctx: Ctx & { list: Req[]; empty: string }) {
-  if (!ctx.list.length) return <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">{ctx.empty}</p>;
+  const [st, setSt] = useState(""); const [q, setQ] = useState("");
+  if (!ctx.list.length) return <div className="rounded-3xl border-2 border-dashed border-gold/50 bg-card p-10 text-center"><div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-gold/15"><Check className="h-7 w-7 text-gold" /></div><p className="text-sm text-muted-foreground">{ctx.empty}</p></div>;
+  const counts = (k: string) => ctx.list.filter((r) => effStatus(r) === k).length;
+  const list = ctx.list.filter((r) => (!st || effStatus(r) === st) && (!q || r.title.includes(q)));
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {ctx.list.map((r) => {
-        const path = nodePath(ctx.nodes, r.node_id).map((n) => n.title).join(" › ");
-        const a = ctx.asg.filter((x) => x.req_id === r.id);
-        const n = ctx.evs.filter((e) => e.req_id === r.id && !e.superseded).length;
-        return (
-          <button key={r.id} onClick={() => ctx.openReq(r.id)} className="rounded-xl border border-border bg-card p-4 text-start transition hover:-translate-y-0.5 hover:border-gold">
-            <div className="flex items-start justify-between gap-2"><b className="leading-6">{r.title}</b><Badge s={effStatus(r)} /></div>
-            {path && <div className="mt-1 text-xs text-muted-foreground">{path}</div>}
-            <div className="mt-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
-              <span className={`rounded px-1.5 ${r.kind === "official" ? "bg-primary/10 text-primary" : "bg-muted"}`}>{r.kind === "official" ? "رسمي موثق" : "داخلي"}</span>
-              <span>الأولوية: {PRIORITY[r.priority]}</span>{r.due_date && <span>الاستحقاق: {r.due_date}</span>}<span>الشواهد: {n}</span>
+    <div>
+      <div className="mb-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+        {[["", "الكل", ctx.list.length] as const, ...Object.keys(STATUS).map((k) => [k, STATUS[k]!, counts(k)] as const).filter(([, , n]) => n)].map(([k, l, n]) => <button key={k} onClick={() => setSt(k)} className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold transition ${st === k ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-gold"}`}>{l} <span className="opacity-70">{n}</span></button>)}
+      </div>
+      {ctx.list.length > 6 && <div className="relative mb-3"><Search className="absolute end-3 top-2.5 h-4 w-4 text-muted-foreground" /><input className={`${inp} rounded-xl`} placeholder="ابحث في المتطلبات…" value={q} onChange={(e) => setQ(e.target.value)} /></div>}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {list.map((r) => {
+          const path = nodePath(ctx.nodes, r.node_id).map((n) => n.title).join(" › ");
+          const a = ctx.asg.filter((x) => x.req_id === r.id);
+          const n = ctx.evs.filter((e) => e.req_id === r.id && !e.superseded).length;
+          const es = effStatus(r);
+          const mine = a.some((x) => x.user_id === ctx.userId);
+          return (
+            <div key={r.id} role="button" tabIndex={0} onClick={() => ctx.openReq(r.id)} onKeyDown={(e) => e.key === "Enter" && ctx.openReq(r.id)} className="group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-border bg-card p-4 text-start shadow-sm transition-all hover:-translate-y-1 hover:border-gold hover:shadow-lg">
+              <span className={`absolute inset-y-0 start-0 w-1 ${es === "completed" ? "bg-gold" : es === "late" || es === "needs_completion" ? "bg-destructive" : "bg-primary"}`} />
+              <div className="flex items-start justify-between gap-2"><b className="min-w-0 leading-7">{r.title}</b><span className="shrink-0"><Badge s={es} /></span></div>
+              {path && <div className="mt-1 truncate text-xs text-muted-foreground">{path}</div>}
+              <div className="mt-3"><Steps s={es} /></div>
+              <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
+                <span className={`rounded-full px-2 py-0.5 ${r.kind === "official" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>{r.kind === "official" ? "رسمي موثق" : "داخلي"}</span>
+                {r.priority === "high" && <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-destructive">أولوية عالية</span>}
+                {r.due_date && <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">حتى {r.due_date}</span>}
+                <span className={`rounded-full px-2 py-0.5 ${n ? "bg-gold/20 text-foreground" : "bg-muted text-muted-foreground"}`}>📎 {n} شاهد</span>
+              </div>
+              {a.length > 0 && <div className="mt-2 truncate text-xs text-muted-foreground">👤 {a.map((x) => x.name + (x.is_primary ? " (أساسي)" : "")).join("، ")}</div>}
+              {r.review_notes && es === "needs_completion" && <div className="mt-2 line-clamp-2 rounded-lg bg-destructive/10 p-2 text-xs text-destructive">{r.review_notes}</div>}
+              {(mine || ctx.isAdmin) && es !== "completed" && <div className="mt-auto pt-3"><span className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-gold/15 py-2 text-xs font-bold text-foreground transition group-hover:bg-gold group-hover:text-foreground"><Upload className="h-3.5 w-3.5" />{n ? "إضافة شاهد / إرسال" : "ارفع شاهدك الآن"}</span></div>}
             </div>
-            {a.length > 0 && <div className="mt-1 text-xs">{a.map((x) => x.name + (x.is_primary ? " (أساسي)" : "")).join("، ")}</div>}
-          </button>
-        );
-      })}
+          );
+        })}
+      </div>
+      {!list.length && <p className="p-6 text-center text-sm text-muted-foreground">لا نتائج مطابقة.</p>}
     </div>
   );
 }
@@ -351,10 +408,15 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
         ))}
       </div>
       {canUpload && (
-        <div className="mt-3 rounded-xl border border-dashed border-gold p-3">
-          {replace && <div className="mb-2 flex items-center gap-2 text-xs">استبدال: <b>{ctx.evs.find((e) => e.id === replace)?.file_name}</b><button onClick={() => setReplace(null)} className="text-destructive">إلغاء</button></div>}
-          <input className={inp} placeholder="وصف الشاهد (اختياري)" value={desc} onChange={(e) => setDesc(e.target.value)} />
-          <label className={`${btnP} mt-2 cursor-pointer`}><Upload className="h-4 w-4" />{busy ? "جارٍ الرفع…" : replace ? "اختر الملف البديل" : "رفع شواهد (PDF، Word، Excel، صور)"}<input type="file" hidden multiple={!replace} disabled={busy} accept=".pdf,.doc,.docx,.xls,.xlsx,image/*" onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} /></label>
+        <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void upload(e.dataTransfer.files); }} className="mt-3 rounded-2xl border-2 border-dashed border-gold/60 bg-gold/5 p-4 text-center">
+          {replace && <div className="mb-2 flex items-center justify-center gap-2 text-xs">استبدال: <b>{ctx.evs.find((e) => e.id === replace)?.file_name}</b><button onClick={() => setReplace(null)} className="text-destructive">إلغاء</button></div>}
+          <label className="flex cursor-pointer flex-col items-center gap-2">
+            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-gold text-foreground shadow-md"><Upload className="h-6 w-6" /></span>
+            <b className="text-sm">{busy ? "جارٍ الرفع…" : replace ? "اختر الملف البديل" : "اضغط لاختيار الشواهد أو اسحبها هنا"}</b>
+            <span className="text-xs text-muted-foreground">PDF، Word، Excel، صور — يمكن اختيار أكثر من ملف</span>
+            <input type="file" hidden multiple={!replace} disabled={busy} accept=".pdf,.doc,.docx,.xls,.xlsx,image/*" onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
+          </label>
+          <input className={`${inp} mt-3 rounded-xl`} placeholder="وصف مختصر للشاهد (اختياري)" value={desc} onChange={(e) => setDesc(e.target.value)} />
         </div>
       )}
 
@@ -471,12 +533,18 @@ function Library(ctx: Ctx) {
       const rq = ctx.allReqs.filter((r) => (r.role_id ?? "") === g.id && (showArch || !r.archived)).map((r) => ({ r, ...indOf(r) })).sort((a, b) => a.ind.localeCompare(b.ind, "ar", { numeric: true }));
       if (!rq.length && !g.id) return null;
       const holder = roleHolder(g.name, ctx.schoolInfo) || ctx.members.filter((m) => m.role_id === g.id).map((m) => m.name).join("، ");
-      return <details key={g.id || "none"} open className="rounded-xl border border-border bg-card p-3">
+      return <details key={g.id || "none"} open className="rounded-2xl border border-border bg-card p-4 shadow-sm">
         <summary className="flex cursor-pointer flex-wrap items-center gap-2"><ChevronDown className="h-4 w-4" /><b className="text-primary">{g.name}</b>{holder && <span className="text-sm text-muted-foreground">/ {holder}</span>}<span className="text-xs text-muted-foreground">({rq.length})</span>
           {ctx.isAdmin && g.id && <button onClick={(e) => { e.preventDefault(); ctx.editReq({ role_id: g.id }); }} className="ms-auto rounded border border-border px-2 text-xs">+ وثيقة</button>}
           {ctx.isAdmin && !g.id && <button onClick={(e) => { e.preventDefault(); void delNoRole(rq.map((x) => x.r.id)); }} className="ms-auto inline-flex items-center gap-1 rounded border border-destructive/40 px-2 text-xs text-destructive"><Trash2 className="h-3 w-3" />حذف الكل</button>}</summary>
         {rq.length === 0 ? <p className="mt-2 text-xs text-muted-foreground">لا توجد وثائق مطلوبة بعد.</p> :
-        <div className="mt-2 overflow-x-auto"><table className="w-full border-collapse text-sm">
+        <><div className="mt-3 space-y-2 sm:hidden">{rq.map(({ r, ind, path }) => <div key={r.id} className={`rounded-xl border border-border bg-background p-3 ${r.archived ? "opacity-50" : ""}`}>
+          <div className="flex items-start justify-between gap-2"><button onClick={() => ctx.openReq(r.id)} className="min-w-0 text-start text-sm font-bold leading-6">{r.title}</button><span className="shrink-0"><Badge s={effStatus(r)} /></span></div>
+          {path && <div className="mt-0.5 text-[11px] text-muted-foreground">{path}</div>}
+          <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">{ind !== "—" && <span className="rounded-full bg-primary/10 px-2 py-0.5 font-bold text-primary">المؤشر {ind}</span>}{r.accepted_evidence && <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">{r.accepted_evidence}</span>}</div>
+          {ctx.isAdmin && <div className="mt-2 flex justify-end gap-1"><button onClick={() => ctx.editReq(r)} aria-label="تعديل" className="rounded-lg border border-border p-1.5"><Pencil className="h-3.5 w-3.5" /></button><button onClick={() => delReq(r)} aria-label="حذف" className="rounded-lg border border-destructive/40 p-1.5 text-destructive"><Trash2 className="h-3.5 w-3.5" /></button></div>}
+        </div>)}</div>
+        <div className="mt-2 hidden overflow-x-auto sm:block"><table className="w-full border-collapse text-sm">
           <thead><tr className="bg-primary/10 text-primary"><th className="border border-border p-2 text-start">الوثيقة المطلوبة</th><th className="border border-border p-2 text-start">رقم المؤشر</th><th className="border border-border p-2 text-start">الشواهد المطلوبة</th><th className="border border-border p-2">الحالة</th>{ctx.isAdmin && <th className="border border-border p-2" />}</tr></thead>
           <tbody>{rq.map(({ r, ind, path }) => <tr key={r.id} className={r.archived ? "opacity-50" : ""}>
             <td className="border border-border p-2"><button onClick={() => ctx.openReq(r.id)} className="text-start font-medium hover:text-primary">{r.title}</button>{path && <div className="text-[11px] text-muted-foreground">{path}</div>}</td>
@@ -484,7 +552,7 @@ function Library(ctx: Ctx) {
             <td className="border border-border p-2 whitespace-pre-line text-xs">{r.accepted_evidence || "—"}</td>
             <td className="border border-border p-2 text-center"><Badge s={effStatus(r)} /></td>
             {ctx.isAdmin && <td className="border border-border p-2"><span className="flex gap-1"><button onClick={() => ctx.editReq(r)} aria-label="تعديل" className="rounded border border-border p-1"><Pencil className="h-3 w-3" /></button><button onClick={() => delReq(r)} aria-label="حذف" className="rounded border border-destructive/40 p-1 text-destructive"><Trash2 className="h-3 w-3" /></button></span></td>}
-          </tr>)}</tbody></table></div>}
+          </tr>)}</tbody></table></div></>}
       </details>;
     })}</div>;
   };
