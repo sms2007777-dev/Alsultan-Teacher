@@ -16,3 +16,16 @@ describe("خطط الطلاب الفردية", () => {
     expect(hasIndividualStudent([])).toBe(false);
   });
 });
+import { prunePlansByScores } from "./individual-plans";
+describe("prunePlansByScores", () => {
+  it("removes a remedial plan when the student's edited score is now excellent", () => {
+    const plans = [{ type: "rem", students: ["أحمد"] }, { type: "rem", students: ["خالد"] }];
+    const r = prunePlansByScores(plans, new Map([["أحمد", 95], ["خالد", 30]]), 50, 10);
+    expect(r.removed.map((p) => p.students[0])).toEqual(["أحمد"]);
+    expect(r.kept.map((p) => p.students[0])).toEqual(["خالد"]);
+  });
+  it("keeps support plan while score is still within the near band", () => {
+    const r = prunePlansByScores([{ type: "rem", students: ["سعد"] }], new Map([["سعد", 55]]), 50, 10);
+    expect(r.kept).toHaveLength(1);
+  });
+});
