@@ -29,3 +29,10 @@ describe("prunePlansByScores", () => {
     expect(r.kept).toHaveLength(1);
   });
 });
+describe("حد حذف خطة الدعم", () => {
+  it("طالب ارتفع إلى ٨٠ من ١٠٠ تُحذف خطته حتى لو كان الهامش ٤٠", () => {
+    const margin = (Math.min(40, 10) / 100) * 100;
+    const r = prunePlansByScores([{ type: "rem", students: ["خلف صابر  غالب"] }], new Map([["خلف صابر غالب", 80]]), 50, margin);
+    expect(r.removed.length).toBe(1);
+  });
+});
