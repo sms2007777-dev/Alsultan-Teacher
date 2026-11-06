@@ -36,3 +36,9 @@ describe("حد حذف خطة الدعم", () => {
     expect(r.removed.length).toBe(1);
   });
 });
+import { supportCeiling } from "./individual-plans";
+describe("حدود الدعم حسب الدرجة العظمى", () => {
+  const run = (max: number, v: number) => prunePlansByScores([{ type: "rem", students: ["س"] }], new Map([["س", v]]), supportCeiling(max, 0), 0, true).removed.length;
+  it("من ١٠٠: ٧٠ تبقى خطته و٧١ تنحذف", () => { expect(run(100, 70)).toBe(0); expect(run(100, 71)).toBe(1); });
+  it("من ٦٠: ٤٠ تبقى خطته و٤١ تنحذف", () => { expect(run(60, 40)).toBe(0); expect(run(60, 41)).toBe(1); });
+});
