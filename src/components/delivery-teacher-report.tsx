@@ -45,7 +45,7 @@ export function DeliveryTeacherReport({ list, users, onBack }: { list: DRec[]; u
       const path = `${id}/${Date.now()}.pdf`;
       const { error: e1 } = await supabase.storage.from("circulars").upload(path, blob!, { contentType: "application/pdf" });
       if (e1) throw e1;
-      const title = `تقرير الإنجاز والتسليم — ${sel.name}`;
+      const title = `تقرير متابعة المعلم — ${sel.name}`;
       const { error: e2 } = await supabase.from("circulars").insert({ id, title, circular_date: today(), audience: "selected", file_path: path, file_name: `${title}.pdf`, attachments: [], internal_letter: false, letter_stamp: false } as never);
       if (e2) throw e2;
       const { error: e3 } = await supabase.from("circular_recipients").insert({ circular_id: id, user_id: sel.id, person_name: sel.name, person_kind: sel.role || "معلم" });
@@ -61,10 +61,10 @@ export function DeliveryTeacherReport({ list, users, onBack }: { list: DRec[]; u
     const cell = "border border-foreground/60 p-1.5";
     const doc = (
       <div ref={docRef} dir="rtl" className="dtr-doc mx-auto w-full max-w-[210mm] bg-background p-6 text-foreground">
-        <PrintHeader title="تقرير إنجاز وتسليم المعلم" />
+        <PrintHeader title="تقرير متابعة المعلم" />
         <p className="mb-2 text-sm font-bold">المكرم المعلم / {sel.name}{sel.role ? ` — ${sel.role}` : ""} &nbsp; وفقه الله</p>
         <p className="mb-1 text-sm">السلام عليكم ورحمة الله وبركاته، وبعد:</p>
-        <p className="mb-3 text-sm leading-7">نفيدكم بموقفكم من بنود متابعة الإنجاز والتسليم حتى تاريخ {hijri(today())}، آملين استكمال ما لم يتم تسليمه، شاكرين لكم جهودكم.</p>
+        <p className="mb-3 text-sm leading-7">مرفق لكم تقرير المتابعة الخاص بكم حتى تاريخ {hijri(today())}، آملين استكمال ما لم يتم تسليمه، شاكرين لكم جهودكم.</p>
         <table className="mb-3 w-full border-collapse text-center text-sm"><thead><tr className="bg-muted"><th className={cell}>إجمالي البنود</th><th className={cell}>المنجز</th><th className={cell}>لم يتم</th><th className={cell}>نسبة الإنجاز</th></tr></thead>
           <tbody><tr className="font-bold"><td className={cell}>{ad(r.items.length)}</td><td className={cell}>{ad(r.done)}</td><td className={cell}>{ad(r.remaining)}</td><td className={cell}>{ad(r.pct)}٪</td></tr></tbody></table>
         <table className="mb-4 w-full border-collapse text-sm"><thead><tr className="bg-muted"><th className={`${cell} w-8`}>م</th><th className={cell}>البند</th><th className={`${cell} w-32`}>تاريخ المتابعة</th><th className={`${cell} w-28`}>الحالة</th></tr></thead>
