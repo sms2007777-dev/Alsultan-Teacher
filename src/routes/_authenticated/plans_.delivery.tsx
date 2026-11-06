@@ -356,7 +356,7 @@ function DeliveryPage() {
 
             <div className="overflow-x-auto rounded-xl border border-border bg-card">
               <table className="w-full text-sm">
-                <thead className="bg-muted"><tr><th className="p-2 w-10">م</th><th className="p-2 text-right">الاسم</th><th className="p-2 text-right max-sm:hidden">المسمى</th><th className="p-2 min-w-32">{cur.title || "الحالة"}</th>{cols.map((c) => <th key={c.key} className="p-2 min-w-32">{c.title}</th>)}</tr></thead>
+                <thead className="bg-muted"><tr><th className="p-2 w-10">م</th><th className="p-2 text-right">الاسم</th><th className="p-2 text-right max-sm:hidden">المسمى</th><th className="p-2 min-w-32">{cur.title || "الحالة"}</th>{cols.map((c) => <th key={c.key} className="p-2 min-w-32">{c.title}</th>)}<th className="p-2 w-10" aria-label="حذف الاسم" /></tr></thead>
                 <tbody>{shown.map((e, i) => (
                   <tr key={e.user_id} className="border-t border-border">
                     <td className="p-2 text-center">{ad(i + 1)}</td>
@@ -370,10 +370,29 @@ function DeliveryPage() {
                     {cols.map((c) => { const v = e.cols?.[c.key] ?? "not"; return (
                       <td key={c.key} className="p-2"><select value={v} onChange={(ev) => setCell(e.user_id, c.key, ev.target.value as St)} className={`w-full rounded-lg border px-2 py-1.5 font-bold ${ST[v].cls}`}>{(Object.keys(ST) as St[]).map((s) => <option key={s} value={s}>{ST[s].label}</option>)}</select></td>
                     ); })}
+                    <td className="p-2 text-center"><button onClick={() => dropOne(e)} className="rounded-lg p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`حذف ${e.name} من هذا البند`} title="حذف من هذا البند"><X className="h-4 w-4" /></button></td>
                   </tr>
                 ))}</tbody>
               </table>
             </div>
+
+            {(cur.excluded ?? []).length > 0 && (
+              <div className="rounded-xl border border-border bg-card p-3">
+                <p className="mb-2 text-sm font-bold">مستثنيون من هذا البند <span className="text-xs font-normal text-muted-foreground">({ad((cur.excluded ?? []).length)})</span></p>
+                <div className="flex flex-wrap gap-2">
+                  {(cur.excluded ?? []).map((id) => {
+                    const u = users.find((x) => x.id === id);
+                    return (
+                      <span key={id} className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-2 py-1 text-xs font-bold">
+                        {u?.name ?? "اسم غير معروف"}
+                        <button onClick={() => restoreOne({ user_id: id, name: u?.name ?? "", role: u?.role ?? "", status: "not" })} className="flex items-center gap-1 text-primary hover:underline"><Undo2 className="h-3.5 w-3.5" /> إرجاع</button>
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            {ex.size > 0 && <p className="text-xs text-muted-foreground">🚫 {ad(ex.size)} اسمًا مستبعدًا من كل البنود — تُدار من صفحة البنود</p>}
 
             <div className="sticky bottom-3 flex flex-wrap gap-2">
               <button onClick={() => void save()} disabled={saving} className="flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 font-bold text-primary-foreground disabled:opacity-60">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} حفظ</button>
