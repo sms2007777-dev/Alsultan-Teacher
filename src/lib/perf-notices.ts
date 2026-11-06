@@ -1,4 +1,4 @@
-export type PerfNotice = { id: string; kind: "delete" | "move"; item_no: string; to_item: string | null; name: string; seen: boolean; created_at: string };
+export type PerfNotice = { id: string; kind: "delete" | "move"; item_no: string; to_item: string | null; name: string; seen: boolean; created_at: string; path?: string | null; mime?: string | null };
 
 export const DELETE_LINES = [
   "كل شاهد يُراجع هو خطوة نحو ملف أقوى — ارفع بديلًا يليق بتميزك ✨",

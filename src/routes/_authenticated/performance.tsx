@@ -379,9 +379,9 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly, ownerName = "
   const [party, setParty] = useState<{ kind: CelebrationKind; text: string } | null>(null);
   const [card, setCard] = useState(false);
   const [notices, setNotices] = useState<PerfNotice[]>([]);
-  const notify = async (n: { kind: "delete" | "move"; item_no: string; to_item?: string; name: string; mime?: string | null }) => {
+  const notify = async (n: { kind: "delete" | "move"; item_no: string; to_item?: string; name: string; mime?: string | null; path?: string }) => {
     if (!readOnly) return;
-    const { data } = await supabase.from("perf_evidence_notices").insert({ user_id: uid, category: cat, ...n }).select("id, kind, item_no, to_item, name, seen, created_at").single();
+    const { data } = await supabase.from("perf_evidence_notices").insert({ user_id: uid, category: cat, ...n }).select("id, kind, item_no, to_item, name, seen, created_at, path, mime").single();
     if (data) setNotices((x) => [...x, data as PerfNotice]);
   };
   async function markSeen(ids: string[]) {
@@ -391,7 +391,7 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly, ownerName = "
   }
 
   const load = async () => {
-    void supabase.from("perf_evidence_notices").select("id, kind, item_no, to_item, name, seen, created_at").eq("user_id", uid).eq("category", cat).order("created_at").then(({ data }) => setNotices((data ?? []) as PerfNotice[]));
+    void supabase.from("perf_evidence_notices").select("id, kind, item_no, to_item, name, seen, created_at, path, mime").eq("user_id", uid).eq("category", cat).order("created_at").then(({ data }) => setNotices((data ?? []) as PerfNotice[]));
     const [t, e] = await Promise.all([
       supabase.from("perf_templates").select("items").eq("category", cat).maybeSingle(),
       supabase.from("perf_evidence").select("id, item_no, path, name, mime").eq("user_id", uid).eq("category", cat).order("created_at"),
@@ -455,10 +455,11 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly, ownerName = "
   }
   async function remove(ev: Ev, silent = false) {
     if (!silent && !confirm(`حذف الشاهد «${ev.name}»؟`)) return;
-    await supabase.storage.from("perf-evidence").remove([ev.path]);
+    // Admin deletions keep the file so the owner can still view it (read-only).
+    if (!readOnly || silent) await supabase.storage.from("perf-evidence").remove([ev.path]);
     await supabase.from("perf_evidence").delete().eq("id", ev.id);
     log(silent ? "replace" : "delete", `${cat}/${ev.item_no}/${ev.name}`);
-    if (!silent) void notify({ kind: "delete", item_no: ev.item_no, name: ev.name, mime: ev.mime });
+    if (!silent) void notify({ kind: "delete", item_no: ev.item_no, name: ev.name, mime: ev.mime, path: ev.path });
     if (!silent) setEvs((x) => x.filter((y) => y.id !== ev.id));
   }
   async function move(ev: Ev, to: string) {
@@ -594,7 +595,8 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly, ownerName = "
                     {gone.map((n) => (
                       <div key={n.id} className="flex items-center gap-2 rounded-lg border border-dashed border-destructive/40 bg-destructive/5 px-3 py-1.5 text-xs text-muted-foreground" title="حذفه المشرف — لا يمكن التحكم فيه">
                         <Lock className="h-3.5 w-3.5 shrink-0 text-destructive" /><span className="min-w-0 flex-1 truncate line-through">{n.name}</span>
-                        <span className="shrink-0 rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-bold text-destructive">حذفه المشرف</span>
+                        <span className="shrink-0 rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-bold text-destructive">حذفه المشرف · للاطلاع فقط</span>
+                        {n.path && <button onClick={() => view({ id: n.id, item_no: n.item_no, path: n.path!, name: n.name, mime: n.mime ?? "" })} aria-label="اطلاع على الشاهد المحذوف" className="p-1 text-primary"><Eye className="h-4 w-4" /></button>}
                       </div>
                     ))}
                   </div>
