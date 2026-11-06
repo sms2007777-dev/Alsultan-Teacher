@@ -356,11 +356,11 @@ function DeliveryPage() {
 
             <div className="overflow-x-auto rounded-xl border border-border bg-card">
               <table className="w-full text-sm">
-                <thead className="bg-muted"><tr><th className="p-2 w-10">م</th><th className="p-2 text-right">الاسم</th><th className="p-2 text-right max-sm:hidden">المسمى</th><th className="p-2 min-w-32">{cur.title || "الحالة"}</th>{cols.map((c) => <th key={c.key} className="p-2 min-w-32">{c.title}</th>)}<th className="p-2 w-10" aria-label="حذف الاسم" /></tr></thead>
+                <thead className="bg-muted"><tr><th className="p-2 w-10">م</th><th className="p-2 text-right">الاسم</th><th className="p-2 text-right max-sm:hidden">المسمى</th><th className="p-2 min-w-32">{cur.title || "الحالة"}</th>{cols.map((c) => <th key={c.key} className="p-2 min-w-32">{c.title}</th>)}</tr></thead>
                 <tbody>{shown.map((e, i) => (
                   <tr key={e.user_id} className="border-t border-border">
                     <td className="p-2 text-center">{ad(i + 1)}</td>
-                    <td className="p-2 font-bold">{e.name}</td>
+                    <td className="p-2 font-bold"><div className="flex items-center gap-2"><button onClick={() => dropOne(e)} className="flex shrink-0 items-center gap-1 rounded-lg border border-destructive/40 bg-destructive/10 px-2 py-1 text-xs font-bold text-destructive hover:bg-destructive hover:text-destructive-foreground" aria-label={`حذف ${e.name} من هذا البند`} title="حذف من هذا البند"><X className="h-3.5 w-3.5" /> حذف</button><span>{e.name}</span></div></td>
                     <td className="p-2 text-muted-foreground max-sm:hidden">{e.role || "—"}</td>
                     <td className="p-2">
                       <select value={e.status} onChange={(ev) => setOne(e.user_id, ev.target.value as St)} className={`w-full rounded-lg border px-2 py-1.5 font-bold ${ST[e.status].cls}`}>
@@ -370,7 +370,6 @@ function DeliveryPage() {
                     {cols.map((c) => { const v = e.cols?.[c.key] ?? "not"; return (
                       <td key={c.key} className="p-2"><select value={v} onChange={(ev) => setCell(e.user_id, c.key, ev.target.value as St)} className={`w-full rounded-lg border px-2 py-1.5 font-bold ${ST[v].cls}`}>{(Object.keys(ST) as St[]).map((s) => <option key={s} value={s}>{ST[s].label}</option>)}</select></td>
                     ); })}
-                    <td className="p-2 text-center"><button onClick={() => dropOne(e)} className="rounded-lg p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`حذف ${e.name} من هذا البند`} title="حذف من هذا البند"><X className="h-4 w-4" /></button></td>
                   </tr>
                 ))}</tbody>
               </table>
