@@ -43,6 +43,7 @@
 - Conduct uses `conduct_followups`: teacher_id or manual_* and items JSON, avoiding duplication.
 - Fit conduct A4 prints after fonts/images load to keep all text on one sheet.
 - Attendance rates use saved holidays/both absence tables; join dual IDs by national ID and exclude uploaded leave. Calendar edits/PDFs share school_calendar so operations agree.
+- Collective absence reports share one date-detail table between screen and print, using the same filtered records so days, dates and totals agree.
 - External evaluation uses eval_* tables: status changes only via eval_set_status() and audit/notifications via triggers, so the timeline cannot be forged from the UI; 'late' is derived from due_date, never stored.
 
 - Active assignments drive access via my_assignment_titles(); the assignments trigger links eval roles/requirements without duplicate linking.
