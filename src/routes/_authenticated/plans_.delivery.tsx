@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_authenticated/plans_/delivery")({
   component: DeliveryPage,
 });
 
-import { isDone, isCounted, mergeEntries, visibleEntries, type DSt } from "@/lib/delivery-report";
+import { isDone, mergeEntries, visibleEntries, type DSt } from "@/lib/delivery-report";
 type St = DSt;
 type Entry = { user_id: string; name: string; role: string; status: St; cols?: Record<string, St> };
 type Col = { key: string; title: string; preset?: string | null };
@@ -90,7 +90,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 const hijri = (d: string) => { try { return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d + "T12:00:00")); } catch { return d; } };
 const DUE_CLS: Record<DueState, string> = { ok: "border-border text-muted-foreground", soon: "border-gold bg-gold/10 text-gold", today: "border-gold bg-gold/15 text-gold", over: "border-destructive bg-destructive/10 text-destructive" };
 function deliveryStats(entries: { status: St }[]) {
-  const total = entries.filter((e) => isCounted(e.status)).length;
+  const total = entries.length;
   const finished = entries.filter((e) => e.status === "finished").length;
   const delivered = entries.filter((e) => e.status === "delivered").length;
   const done = entries.filter((e) => isDone(e.status)).length;

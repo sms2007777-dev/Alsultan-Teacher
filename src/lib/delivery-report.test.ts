@@ -14,6 +14,24 @@ describe("teacherDeliveryItems", () => {
     expect(r.remaining).toBe(1);
     expect(r.pct).toBe(50);
   });
+  it("counts 'no students' as done in the achievement percentage", () => {
+    const r = teacherDeliveryItems([
+      { title: "الخطة العلاجية", followup_date: "2026-11-01", entries: [{ user_id: "t1", status: "no_students" }] },
+      { title: "ملف الإنجاز", followup_date: "2026-11-02", entries: [{ user_id: "t1", status: "delivered" }] },
+    ], "t1");
+    expect(r.done).toBe(2);
+    expect(r.remaining).toBe(0);
+    expect(r.pct).toBe(100);
+  });
+  it("does not let 'no students' hide an undelivered item", () => {
+    const r = teacherDeliveryItems([
+      { title: "الخطة العلاجية", followup_date: "2026-11-01", entries: [{ user_id: "t1", status: "no_students" }] },
+      { title: "رصد الدرجات", followup_date: "2026-11-02", entries: [{ user_id: "t1", status: "not_delivered" }] },
+    ], "t1");
+    expect(r.done).toBe(1);
+    expect(r.remaining).toBe(1);
+    expect(r.pct).toBe(50);
+  });
 });
 
 describe("visibleEntries", () => {
