@@ -136,7 +136,7 @@ function DeliveryPage() {
 
   // دمج أي مستخدم جديد تلقائيًا في البند المفتوح
   const withAll = (r: Rec): Rec => {
-    const have = new Set(r.entries.map((e) => e.user_id));
+    const have = new Set([...r.entries.map((e) => e.user_id), ...((r.excluded ?? []) as string[])]);
     const extra = pool.filter((u) => !have.has(u.id)).map((u) => ({ user_id: u.id, name: u.name, role: u.role, status: "not" as St }));
     return extra.length ? { ...r, entries: [...r.entries, ...extra] } : r;
   };
