@@ -72,3 +72,14 @@ describe("mergeEntries", () => {
     expect(mergeEntries(cur, orig, []).map((e) => e.user_id)).toEqual(["a1"]);
   });
 });
+
+describe("teacherDeliveryItems exclusions", () => {
+  it("skips items where the teacher is excluded", () => {
+    const r = teacherDeliveryItems([
+      { title: "أ", followup_date: "2026-11-01", entries: [{ user_id: "u1", status: "not" }], excluded: ["u1"] } as never,
+      { title: "ب", followup_date: "2026-11-01", entries: [{ user_id: "u1", status: "delivered" }] } as never,
+    ], "u1");
+    expect(r.items.map((i) => i.title)).toEqual(["ب"]);
+    expect(r.pct).toBe(100);
+  });
+});
