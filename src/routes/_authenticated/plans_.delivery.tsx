@@ -247,7 +247,7 @@ function DeliveryPage() {
         <div className="section-nav-glyph h-11 w-11"><ClipboardCheck className="h-6 w-6" /></div>
         <div>
           <h1 className="text-2xl font-extrabold">متابعة الإنجاز والتسليم</h1>
-          <p className="text-xs text-muted-foreground">بنود متابعة لجميع مستخدمي المنصة ({ad(users.length)} مستخدمًا)</p>
+          <p className="text-xs text-muted-foreground">بنود متابعة لجميع مستخدمي المنصة ({ad(pool.length)} مستخدمًا){ex.size > 0 && ` · ${ad(ex.size)} مستبعدًا`}</p>
         </div>
       </div>
 
@@ -256,6 +256,27 @@ function DeliveryPage() {
         : !cur ? (
           <div className="space-y-3">
             <button onClick={() => setReports(true)} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-gold bg-gold/10 p-4 text-right transition hover:-translate-y-0.5 hover:shadow-md"><span><b className="block text-lg font-extrabold text-primary">📜 تقرير المعلم بإنجازه وتسليمه</b><span className="text-xs text-muted-foreground">تقرير لكل معلم بما سلّمه وما لم يسلّمه، يُطبع أو يُرسل خطابًا يوقّع عليه بالعلم</span></span><ArrowRight className="h-5 w-5 rotate-180 text-gold" /></button>
+            <div className="rounded-xl border border-border bg-card p-3">
+              <button onClick={() => setManage((v) => !v)} className="flex w-full items-center justify-between gap-3 text-right">
+                <span><b className="block text-sm font-extrabold">🚫 أسماء مستثناة من كل البنود</b><span className="text-xs text-muted-foreground">من تستبعدهم لا يظهرون في أي بند جديد، وبياناتهم المحفوظة تبقى كما هي</span></span>
+                <span className="shrink-0 rounded-full border border-border px-3 py-1 text-sm font-extrabold text-primary">{ad(exList.length)}</span>
+              </button>
+              {manage && (
+                <div className="mt-3">
+                  <div className="relative mb-2"><Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" /><input value={mq} onChange={(e) => setMq(e.target.value)} placeholder="ابحث باسم الموظف" className="w-full rounded-lg border border-input bg-background py-2 pl-3 pr-9 text-sm" /></div>
+                  <div className="max-h-72 space-y-1 overflow-y-auto">
+                    {users.filter((u) => !mq.trim() || u.name.includes(mq.trim()) || u.role.includes(mq.trim())).map((u) => (
+                      <div key={u.id} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2">
+                        <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{u.name}</p><p className="truncate text-xs text-muted-foreground">{u.role || "—"}</p></div>
+                        {ex.has(u.id)
+                          ? <button onClick={() => void restoreForever(u)} className="flex shrink-0 items-center gap-1 rounded-lg border border-success px-2 py-1 text-xs font-bold text-success"><Undo2 className="h-3.5 w-3.5" /> إرجاع</button>
+                          : <button onClick={() => void excludeForever(u)} className="flex shrink-0 items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs font-bold hover:border-destructive hover:text-destructive"><Ban className="h-3.5 w-3.5" /> استبعاد</button>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
             <button onClick={() => startNew()} className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 font-bold text-primary-foreground"><Plus className="h-4 w-4" /> بند يدوي جديد</button>
             <div className="rounded-xl border border-border bg-card p-3">
               <p className="mb-2 text-sm font-bold">بنود جاهزة <span className="text-xs font-normal text-muted-foreground">(⚡ تُرصد تلقائيًا من بيانات المنصة)</span></p>
@@ -263,11 +284,11 @@ function DeliveryPage() {
             </div>
             {!list.length && <p className="rounded-xl border border-dashed border-border p-8 text-center text-muted-foreground">لا توجد بنود متابعة بعد</p>}
             {list.map((r) => {
-              const s = deliveryStats(cellsOf(r));
+              const s = deliveryStats(cellsOf(view(r)));
               const d = dueInfo(r.due_date);
               return (
                 <div key={r.id} className="flex items-center gap-3 rounded-xl border border-border bg-card p-4">
-                  <button onClick={() => setCur(withAll(r))} className="min-w-0 flex-1 text-right">
+                  <button onClick={() => { setOrig(r); setCur(withAll(view(r))); }} className="min-w-0 flex-1 text-right">
                     <h3 className="font-extrabold">{r.title}</h3>
                     <p className="text-xs text-muted-foreground">{hijri(r.followup_date)} · منجز {ad(s.done)} من {ad(s.total)} · {ad(s.pct)}٪</p>
                     {d && <p className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-xs font-bold ${DUE_CLS[d.state]}`}>⏰ آخر موعد للتسليم: {hijri(r.due_date!)} — {d.label}</p>}
