@@ -2455,6 +2455,48 @@ export type Database = {
         }
         Relationships: []
       }
+      perf_evidence_notices: {
+        Row: {
+          category: string
+          created_at: string
+          created_by: string | null
+          id: string
+          item_no: string
+          kind: string
+          mime: string | null
+          name: string
+          seen: boolean
+          to_item: string | null
+          user_id: string
+        }
+        Insert: {
+          category: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          item_no: string
+          kind: string
+          mime?: string | null
+          name: string
+          seen?: boolean
+          to_item?: string | null
+          user_id: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          item_no?: string
+          kind?: string
+          mime?: string | null
+          name?: string
+          seen?: boolean
+          to_item?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       perf_log: {
         Row: {
           action: string

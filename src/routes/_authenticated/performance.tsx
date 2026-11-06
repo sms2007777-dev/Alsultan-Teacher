@@ -9,6 +9,7 @@ import { pdfToImages } from "@/lib/schedule-utils";
 import { safePrint } from "@/lib/print";
 import { extractPerfItems, generateVision, type PerfItem } from "@/lib/performance-ai.functions";
 import { PerformancePortfolio } from "@/components/performance-portfolio";
+import { noticeLine, type PerfNotice } from "@/lib/perf-notices";
 import { PerformanceReports } from "@/components/performance-reports";
 import { Button } from "@/components/ui/button";
 import { Celebration, GoldRing, Leaderboard, LevelCard } from "@/components/perf-celebrate";
@@ -377,8 +378,20 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly, ownerName = "
   const fileRef = useRef<HTMLInputElement>(null);
   const [party, setParty] = useState<{ kind: CelebrationKind; text: string } | null>(null);
   const [card, setCard] = useState(false);
+  const [notices, setNotices] = useState<PerfNotice[]>([]);
+  const notify = async (n: { kind: "delete" | "move"; item_no: string; to_item?: string; name: string; mime?: string | null }) => {
+    if (!readOnly) return;
+    const { data } = await supabase.from("perf_evidence_notices").insert({ user_id: uid, category: cat, ...n }).select("id, kind, item_no, to_item, name, seen, created_at").single();
+    if (data) setNotices((x) => [...x, data as PerfNotice]);
+  };
+  async function markSeen(ids: string[]) {
+    if (!ids.length) return;
+    await supabase.from("perf_evidence_notices").update({ seen: true }).in("id", ids);
+    setNotices((x) => x.map((n) => (ids.includes(n.id) ? { ...n, seen: true } : n)));
+  }
 
   const load = async () => {
+    void supabase.from("perf_evidence_notices").select("id, kind, item_no, to_item, name, seen, created_at").eq("user_id", uid).eq("category", cat).order("created_at").then(({ data }) => setNotices((data ?? []) as PerfNotice[]));
     const [t, e] = await Promise.all([
       supabase.from("perf_templates").select("items").eq("category", cat).maybeSingle(),
       supabase.from("perf_evidence").select("id, item_no, path, name, mime").eq("user_id", uid).eq("category", cat).order("created_at"),
@@ -445,6 +458,7 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly, ownerName = "
     await supabase.storage.from("perf-evidence").remove([ev.path]);
     await supabase.from("perf_evidence").delete().eq("id", ev.id);
     log(silent ? "replace" : "delete", `${cat}/${ev.item_no}/${ev.name}`);
+    if (!silent) void notify({ kind: "delete", item_no: ev.item_no, name: ev.name, mime: ev.mime });
     if (!silent) setEvs((x) => x.filter((y) => y.id !== ev.id));
   }
   async function move(ev: Ev, to: string) {
@@ -453,6 +467,7 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly, ownerName = "
     const { error } = await supabase.from("perf_evidence").update({ item_no: to }).eq("id", ev.id);
     if (error) { toast.error("تعذّر نقل الشاهد"); return; }
     log("move", `${cat}/${ev.item_no}->${to}/${ev.name}`);
+    void notify({ kind: "move", item_no: ev.item_no, to_item: to, name: ev.name });
     setEvs((x) => x.map((y) => (y.id === ev.id ? { ...y, item_no: to } : y)));
     toast.success(`نُقل الشاهد إلى البند ${to}`);
   }
@@ -528,6 +543,24 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly, ownerName = "
       )}
       {items.length === 0 ? <p className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">لم تُضف بنود هذا الشاهد بعد{isAdmin ? " — ارفع ملف PDF المرجعي." : "."}</p> : (
         <>
+          {(() => {
+            const fresh = notices.filter((n) => !n.seen);
+            if (!fresh.length) return null;
+            return (
+              <div className="relative overflow-hidden rounded-2xl border border-gold/50 bg-gradient-to-l from-primary/10 via-card to-gold/10 p-4 shadow-sm animate-in fade-in slide-in-from-top-2">
+                <div className="mb-3 flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-full bg-gold/20 text-lg">🔔</span><div className="font-display text-base font-extrabold">تنبيهات من المشرف على شواهدك</div><span className="mr-auto rounded-full bg-destructive px-2 py-0.5 text-[11px] font-bold text-destructive-foreground">{fresh.length.toLocaleString("ar-SA")}</span></div>
+                <div className="grid gap-2">
+                  {fresh.map((n) => (
+                    <div key={n.id} className={`rounded-xl border-r-4 bg-background/80 p-3 text-sm ${n.kind === "delete" ? "border-destructive" : "border-primary"}`}>
+                      <div className="font-medium">{n.kind === "delete" ? <>🗂️ حُذف الشاهد «{n.name}» من البند {n.item_no}</> : <>🔀 نُقل الشاهد «{n.name}» من البند {n.item_no} إلى البند {n.to_item}</>}</div>
+                      <div className="mt-1 text-xs leading-6 text-gold">{noticeLine(n)}</div>
+                    </div>
+                  ))}
+                </div>
+                {!readOnly && <button onClick={() => void markSeen(fresh.map((n) => n.id))} className="mt-3 rounded-lg bg-primary px-4 py-1.5 text-xs text-primary-foreground">تم، فهمت 👍</button>}
+              </div>
+            );
+          })()}
           {party && <Celebration kind={party.kind} text={party.text} onDone={() => setParty(null)} />}
           {card && <LevelCard pct={pct} name={ownerName} role={roleLabel} onClose={() => setCard(false)} />}
           <div className="flex flex-wrap items-center gap-5 rounded-2xl border border-gold/40 bg-card p-4">
@@ -543,6 +576,8 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly, ownerName = "
           {items.map((it) => {
             const list = byItem.get(it.no) ?? [];
             const ok = list.length >= 3;
+            const gone = notices.filter((n) => n.kind === "delete" && n.item_no === it.no);
+            const movedIn = new Set(notices.filter((n) => n.kind === "move" && n.to_item === it.no).map((n) => n.name));
             return (
               <div key={it.no} className={`grid gap-3 rounded-2xl border bg-card p-4 ${ok ? "border-primary/40" : "border-border"}`}>
                 <div className="flex items-start gap-3">
@@ -554,11 +589,21 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly, ownerName = "
                   <span className="text-xs text-muted-foreground">{list.length.toLocaleString("ar-SA", { useGrouping: false })} / {MAX.toLocaleString("ar-SA", { useGrouping: false })} شواهد</span>
                   {!readOnly && <button disabled={list.length >= MAX || busy === it.no} onClick={() => choose(it.no)} className="mr-auto flex items-center gap-1 rounded-lg bg-gold/15 px-3 py-1.5 text-xs text-gold disabled:opacity-40">{busy === it.no ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}رفع شاهد</button>}
                 </div>
+                {gone.length > 0 && (
+                  <div className="grid gap-1.5">
+                    {gone.map((n) => (
+                      <div key={n.id} className="flex items-center gap-2 rounded-lg border border-dashed border-destructive/40 bg-destructive/5 px-3 py-1.5 text-xs text-muted-foreground" title="حذفه المشرف — لا يمكن التحكم فيه">
+                        <Lock className="h-3.5 w-3.5 shrink-0 text-destructive" /><span className="min-w-0 flex-1 truncate line-through">{n.name}</span>
+                        <span className="shrink-0 rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-bold text-destructive">حذفه المشرف</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {list.length > 0 && (
                   <div className="grid gap-1.5">
                     {list.map((ev) => (
                       <div key={ev.id} className="flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-1.5 text-xs">
-                        <FileText className="h-3.5 w-3.5 shrink-0 text-primary" /><span className="min-w-0 flex-1 truncate">{ev.name}</span>
+                        <FileText className="h-3.5 w-3.5 shrink-0 text-primary" /><span className="min-w-0 flex-1 truncate">{ev.name}</span>{movedIn.has(ev.name) && <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">🔀 نقله المشرف هنا</span>}
                         <button onClick={() => view(ev)} aria-label="معاينة" className="p-1 text-primary"><Eye className="h-4 w-4" /></button>
                         {!readOnly && <button onClick={() => setEditing({ ev, name: ev.name })} aria-label="تعديل الشاهد" className="p-1 text-gold"><Pencil className="h-4 w-4" /></button>}
                         {(!readOnly || isAdminProp) && items.length > 1 && (
