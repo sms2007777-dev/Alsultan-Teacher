@@ -20,9 +20,9 @@ export function prunePlansByScores<P extends { type: string; students: string[] 
 }
 
 /** أعلى درجة ما زال الطالب عندها يحتاج دعمًا؛ ما فوقها لا يحتاج خطة.
- * من ١٠٠: فوق ٦٠ — من ٦٠: فوق ٤٠ — غيرها: حد النجاح + ١٠٪ من العظمى. */
+ * من ١٠٠: فوق ٧٠ — من ٦٠: فوق ٤٠ — غيرها: حد النجاح + ١٠٪ من العظمى. */
 export function supportCeiling(max: number, pass: number): number {
-  if (max === 100) return 60;
+  if (max === 100) return 70;
   if (max === 60) return 40;
   return pass + max * 0.1;
 }
