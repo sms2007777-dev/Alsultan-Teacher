@@ -180,11 +180,40 @@ function DeliveryPage() {
   const setAll = (s: St) => cur && setCur({ ...cur, entries: cur.entries.map((e) => ({ ...e, status: s })) });
   const setOne = (id: string, s: St) => cur && setCur({ ...cur, entries: cur.entries.map((e) => e.user_id === id ? { ...e, status: s } : e) });
 
+  // استبعاد دائم: من كل البنود الجديدة (البيانات المحفوظة تبقى كما هي)
+  const excludeForever = async (u: U) => {
+    if (ex.has(u.id)) return;
+    const { error } = await supabase.from("delivery_exclusions").insert({ user_id: u.id, name: u.name, role: u.role });
+    if (error) { toast.error("تعذر الاستبعاد"); return; }
+    setEx((s) => new Set(s).add(u.id));
+    setExList((l) => [...l, u]);
+    toast.success(`استُبعد ${u.name} من كل البنود الجديدة`);
+  };
+  const restoreForever = async (u: U) => {
+    const { error } = await supabase.from("delivery_exclusions").delete().eq("user_id", u.id);
+    if (error) { toast.error("تعذر الإرجاع"); return; }
+    setEx((s) => { const n = new Set(s); n.delete(u.id); return n; });
+    setExList((l) => l.filter((x) => x.id !== u.id));
+    toast.success(`رُجع ${u.name} إلى البنود`);
+  };
+  // استبعاد من هذا البند فقط
+  const restoreOne = (e: Entry) => cur && setCur({ ...cur, entries: [...cur.entries, e], excluded: (cur.excluded ?? []).filter((id) => id !== e.user_id) });
+  const dropOne = (e: Entry) => {
+    if (!cur) return;
+    const gone = e;
+    setCur({ ...cur, entries: cur.entries.filter((x) => x.user_id !== e.user_id), excluded: [...new Set([...(cur.excluded ?? []), e.user_id])] });
+    toast(`استُبعد ${e.name} من هذا البند`, {
+      action: { label: "استبعاده من كل البنود", onClick: () => void excludeForever({ id: gone.user_id, name: gone.name, role: gone.role }) },
+      cancel: { label: "تراجع", onClick: () => restoreOne(gone) },
+    });
+  };
+
   const save = async () => {
     if (!cur) return;
     if (!cur.title.trim()) { toast.error("اكتب بند المتابعة"); return; }
     setSaving(true);
-    const row = { title: cur.title.trim(), preset: cur.preset ?? null, with_signature: !!cur.with_signature, columns: (cur.columns ?? []) as never, followup_date: cur.followup_date, due_date: cur.due_date || null, notes: cur.notes, entries: cur.entries as never };
+    const entries = orig ? mergeEntries(cur.entries, orig.entries, ex) : cur.entries;
+    const row = { title: cur.title.trim(), preset: cur.preset ?? null, with_signature: !!cur.with_signature, columns: (cur.columns ?? []) as never, followup_date: cur.followup_date, due_date: cur.due_date || null, notes: cur.notes, entries: entries as never, excluded: (cur.excluded ?? []) as never };
     const res = cur.id
       ? await supabase.from("delivery_followups").update(row).eq("id", cur.id).select().single()
       : await supabase.from("delivery_followups").insert(row).select().single();
