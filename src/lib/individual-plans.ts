@@ -12,7 +12,7 @@ export function prunePlansByScores<P extends { type: string; students: string[] 
 ): { kept: P[]; removed: P[] } {
   const kept: P[] = [], removed: P[] = [];
   for (const p of plans) {
-    const n = p.type === "rem" && p.students.length === 1 ? p.students[0]!.trim() : "";
+    const n = p.type === "rem" && p.students.length === 1 ? p.students[0]!.replace(/\s+/g, " ").trim() : "";
     const s = n ? scores.get(n) : undefined;
     if (typeof s === "number" && s >= pass + nearMargin) removed.push(p); else kept.push(p);
   }
