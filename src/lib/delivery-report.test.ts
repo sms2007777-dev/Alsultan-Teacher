@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { mergeEntries, teacherDeliveryItems, visibleEntries } from "./delivery-report";
+import { mergeEntries, teacherDeliveryItems, visibleEntries, type DSt } from "./delivery-report";
+
+type Row = { user_id: string; status: DSt };
 
 describe("teacherDeliveryItems", () => {
   it("counts a teacher's delivered and missing items including extra columns", () => {
@@ -35,20 +37,20 @@ describe("visibleEntries", () => {
 });
 
 describe("mergeEntries", () => {
-  const orig = [
-    { user_id: "a1", status: "delivered" as const },
-    { user_id: "a2", status: "not" as const },
-    { user_id: "a3", status: "not" as const },
+  const orig: Row[] = [
+    { user_id: "a1", status: "delivered" },
+    { user_id: "a2", status: "not" },
+    { user_id: "a3", status: "not" },
   ];
   it("restores permanently excluded rows on save without duplicating them", () => {
-    const cur = [{ user_id: "a1", status: "finished" as const }];
+    const cur: Row[] = [{ user_id: "a1", status: "finished" }];
     expect(mergeEntries(cur, orig, ["a2"])).toEqual([
       { user_id: "a1", status: "finished" },
       { user_id: "a2", status: "not" },
     ]);
   });
   it("does not bring back a name removed from this item only", () => {
-    const cur = [{ user_id: "a1", status: "finished" as const }];
+    const cur: Row[] = [{ user_id: "a1", status: "finished" }];
     expect(mergeEntries(cur, orig, []).map((e) => e.user_id)).toEqual(["a1"]);
   });
 });
