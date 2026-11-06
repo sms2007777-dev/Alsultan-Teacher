@@ -398,16 +398,19 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
   const isTimed = form?.kind === "morning" || form?.kind === "early_leave";
   const curSeason = seasonFor(shift, form?.late_date ?? today());
   const seasonPeriods = periods.filter((p) => p.season === curSeason);
-  const start = curSeason === "summer" ? shift.summer_start : shift.winter_start;
-  const end = curSeason === "summer" ? shift.summer_end : shift.winter_end;
+  const [lockedShift, setLockedShift] = useState<{ kind: Kind; time: string; season: "summer" | "winter" } | null>(null);
+  const locked = lockedShift && form?.kind === lockedShift.kind ? lockedShift : null;
+  const start = locked && locked.kind === "morning" ? locked.time : curSeason === "summer" ? shift.summer_start : shift.winter_start;
+  const end = locked && locked.kind === "early_leave" ? locked.time : curSeason === "summer" ? shift.summer_end : shift.winter_end;
   const eventTime = `${pad(tH)}:${pad(tM)}`;
   const autoMin = !form ? 0 : form.kind === "morning" ? Math.max(0, toMin(eventTime) - toMin(start)) : form.kind === "early_leave" ? Math.max(0, toMin(end) - toMin(eventTime)) : dH * 60 + dM;
   function openForm() {
-    setMsg(""); setEditId(null); const [h = 7, m = 0] = start.split(":").map(Number); setTH(h); setTM(m); setDH(0); setDM(0); setHoursStr(""); setPeriodNo(0);
+    setMsg(""); setEditId(null); const [h = 7, m = 0] = start.split(":").map(Number); setTH(h); setTM(m); setDH(0); setDM(0); setHoursStr(""); setPeriodNo(0); setLockedShift(null);
     setForm({ teacher_id: "", late_date: today(), kind: "morning", minutes: 0, excused: false, note: "" });
   }
   function openEdit(r: Late) {
     setMsg(""); setEditId(r.id);
+    setLockedShift(r.shift_time && (r.kind === "morning" || r.kind === "early_leave") ? { kind: r.kind, time: r.shift_time.slice(0, 5), season: (r.season as "summer" | "winter") ?? "summer" } : null);
     const timed = r.kind === "morning" || r.kind === "early_leave";
     if (timed && r.event_time) { const [h = 7, m = 0] = r.event_time.split(":").map(Number); setTH(h); setTM(m); }
     else { const ref = r.kind === "early_leave" ? end : start; const [h = 7, m = 0] = ref.split(":").map(Number); setTH(h); setTM(m); }
@@ -436,7 +439,7 @@ function Lateness({ teachers }: { teachers: Teacher[] }) {
     if (!form.teacher_id) return setMsg("اختر الشخص");
     if (!(autoMin > 0)) return setMsg(form.kind === "morning" ? "وقت الحضور ليس بعد بداية الدوام" : form.kind === "early_leave" ? "وقت الخروج ليس قبل نهاية الدوام" : "حدد مدة التأخر");
     const tbl = teachers.find((t) => t.id === form.teacher_id)?.staff ? "staff_lateness" : "teacher_lateness";
-    const payload = { ...form, note: form.excused ? form.note : "", minutes: autoMin, event_time: isTimed ? eventTime : null, season: isTimed ? curSeason : null, shift_time: isTimed ? (form.kind === "morning" ? start : end) : null, period_no: !isTimed && periodNo ? periodNo : null };
+    const payload = { ...form, note: form.excused ? form.note : "", minutes: autoMin, event_time: isTimed ? eventTime : null, season: isTimed ? (locked?.season ?? curSeason) : null, shift_time: isTimed ? (form.kind === "morning" ? start : end) : null, period_no: !isTimed && periodNo ? periodNo : null };
     const { error } = editId
       ? await supabase.from(tbl).update(payload).eq("id", editId)
       : await supabase.from(tbl).insert(payload);
