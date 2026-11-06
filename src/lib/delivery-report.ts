@@ -27,6 +27,7 @@ export const mergeEntries = <T extends { user_id: string }>(cur: T[], orig: T[],
 export function teacherDeliveryItems(list: DRec[], userId: string) {
   const items: { title: string; date: string; status: DSt }[] = [];
   for (const r of list) {
+    if ((r as { excluded?: string[] | null }).excluded?.includes(userId)) continue;
     const e = r.entries.find((x) => x.user_id === userId);
     if (!e) continue;
     items.push({ title: r.title, date: r.followup_date, status: e.status });
