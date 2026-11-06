@@ -1,7 +1,7 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowRight, ClipboardCheck, Loader2, Plus, Printer, Save, Search, Trash2 } from "lucide-react";
+import { ArrowRight, Ban, ClipboardCheck, Loader2, Plus, Printer, Save, Search, Trash2, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
@@ -25,11 +25,11 @@ export const Route = createFileRoute("/_authenticated/plans_/delivery")({
   component: DeliveryPage,
 });
 
-import { isDone, isCounted, type DSt } from "@/lib/delivery-report";
+import { isDone, isCounted, mergeEntries, visibleEntries, type DSt } from "@/lib/delivery-report";
 type St = DSt;
 type Entry = { user_id: string; name: string; role: string; status: St; cols?: Record<string, St> };
 type Col = { key: string; title: string; preset?: string | null };
-type Rec = { id: string; title: string; followup_date: string; notes: string; entries: Entry[]; updated_at: string; preset?: string | null; with_signature?: boolean; columns?: Col[]; due_date?: string | null };
+type Rec = { id: string; title: string; followup_date: string; notes: string; entries: Entry[]; updated_at: string; preset?: string | null; with_signature?: boolean; columns?: Col[]; due_date?: string | null; excluded?: string[] | null };
 // كل خلايا السجل (البند الرئيسي + الأعمدة الإضافية) لحساب الإحصاءات
 const cellsOf = (r: { entries: Entry[]; columns?: Col[] }) => r.entries.flatMap((e) => [{ status: e.status }, ...(r.columns ?? []).map((c) => ({ status: e.cols?.[c.key] ?? ("not" as St) }))]);
 type Src = "remedial" | "results" | "perf" | "curriculum" | "madrasati";
@@ -107,26 +107,40 @@ function DeliveryPage() {
   const [q, setQ] = useState("");
   const [printing, setPrinting] = useState(false);
   const [reports, setReports] = useState(false);
+  const [ex, setEx] = useState<Set<string>>(new Set());
+  const [exList, setExList] = useState<U[]>([]);
+  const [manage, setManage] = useState(false);
+  const [mq, setMq] = useState("");
+  const [orig, setOrig] = useState<Rec | null>(null);
 
   useEffect(() => {
     void (async () => {
-      const [{ data }, us] = await Promise.all([
+      const [{ data }, us, xc] = await Promise.all([
         supabase.from("delivery_followups").select("*").order("followup_date", { ascending: false }),
         fetchUsers().catch((e: Error) => { toast.error(e.message); return [] as U[]; }),
+        supabase.from("delivery_exclusions").select("user_id, name, role"),
       ]);
       setList((data ?? []) as unknown as Rec[]);
       setUsers(us);
+      const xs = (xc.data ?? []) as { user_id: string; name: string; role: string }[];
+      setEx(new Set(xs.map((x) => x.user_id)));
+      setExList(xs.map((x) => ({ id: x.user_id, name: x.name, role: x.role })));
       setLoading(false);
     })();
   }, [fetchUsers]);
 
+  // منصة الأسماء الصالحة: من لم يُستبعد دائمًا
+  const pool = useMemo(() => users.filter((u) => !ex.has(u.id)), [users, ex]);
+  // البند كما يُعرض: يُخفي المستبعدين دون المساس ببياناتهم المحفوظة
+  const view = (r: Rec): Rec => ({ ...r, entries: visibleEntries(r, ex) });
+
   // دمج أي مستخدم جديد تلقائيًا في البند المفتوح
   const withAll = (r: Rec): Rec => {
     const have = new Set(r.entries.map((e) => e.user_id));
-    const extra = users.filter((u) => !have.has(u.id)).map((u) => ({ user_id: u.id, name: u.name, role: u.role, status: "not" as St }));
+    const extra = pool.filter((u) => !have.has(u.id)).map((u) => ({ user_id: u.id, name: u.name, role: u.role, status: "not" as St }));
     return extra.length ? { ...r, entries: [...r.entries, ...extra] } : r;
   };
-  const startNew = (p?: (typeof PRESETS)[number]) => setCur({ id: "", title: p?.title ?? "", preset: p?.key ?? null, with_signature: true, followup_date: today(), due_date: "", notes: "", entries: users.map((u) => ({ user_id: u.id, name: u.name, role: u.role, status: "not" })), updated_at: "" });
+  const startNew = (p?: (typeof PRESETS)[number]) => { setOrig(null); setCur({ id: "", title: p?.title ?? "", preset: p?.key ?? null, with_signature: true, followup_date: today(), due_date: "", notes: "", entries: pool.map((u) => ({ user_id: u.id, name: u.name, role: u.role, status: "not" })), updated_at: "", excluded: [] }); };
   const [syncing, setSyncing] = useState(false);
   const curSrc = PRESETS.find((p) => p.key === cur?.preset)?.src;
   const cols = cur?.columns ?? [];
