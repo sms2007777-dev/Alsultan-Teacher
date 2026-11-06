@@ -1,0 +1,1 @@
+ALTER TABLE public.perf_evidence_notices ADD COLUMN path text;
