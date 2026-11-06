@@ -1119,6 +1119,27 @@ export type Database = {
         }
         Relationships: []
       }
+      delivery_exclusions: {
+        Row: {
+          created_at: string
+          name: string
+          role: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          name?: string
+          role?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          name?: string
+          role?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       delivery_followups: {
         Row: {
           columns: Json
@@ -1126,6 +1147,7 @@ export type Database = {
           created_by: string | null
           due_date: string | null
           entries: Json
+          excluded: Json
           followup_date: string
           id: string
           notes: string
@@ -1140,6 +1162,7 @@ export type Database = {
           created_by?: string | null
           due_date?: string | null
           entries?: Json
+          excluded?: Json
           followup_date?: string
           id?: string
           notes?: string
@@ -1154,6 +1177,7 @@ export type Database = {
           created_by?: string | null
           due_date?: string | null
           entries?: Json
+          excluded?: Json
           followup_date?: string
           id?: string
           notes?: string

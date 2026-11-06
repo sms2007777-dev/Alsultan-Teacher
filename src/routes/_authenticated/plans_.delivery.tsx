@@ -1,7 +1,7 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowRight, ClipboardCheck, Loader2, Plus, Printer, Save, Search, Trash2 } from "lucide-react";
+import { ArrowRight, Ban, ClipboardCheck, Loader2, Plus, Printer, Save, Search, Trash2, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
@@ -25,11 +25,11 @@ export const Route = createFileRoute("/_authenticated/plans_/delivery")({
   component: DeliveryPage,
 });
 
-import { isDone, isCounted, type DSt } from "@/lib/delivery-report";
+import { isDone, isCounted, mergeEntries, visibleEntries, type DSt } from "@/lib/delivery-report";
 type St = DSt;
 type Entry = { user_id: string; name: string; role: string; status: St; cols?: Record<string, St> };
 type Col = { key: string; title: string; preset?: string | null };
-type Rec = { id: string; title: string; followup_date: string; notes: string; entries: Entry[]; updated_at: string; preset?: string | null; with_signature?: boolean; columns?: Col[]; due_date?: string | null };
+type Rec = { id: string; title: string; followup_date: string; notes: string; entries: Entry[]; updated_at: string; preset?: string | null; with_signature?: boolean; columns?: Col[]; due_date?: string | null; excluded?: string[] | null };
 // كل خلايا السجل (البند الرئيسي + الأعمدة الإضافية) لحساب الإحصاءات
 const cellsOf = (r: { entries: Entry[]; columns?: Col[] }) => r.entries.flatMap((e) => [{ status: e.status }, ...(r.columns ?? []).map((c) => ({ status: e.cols?.[c.key] ?? ("not" as St) }))]);
 type Src = "remedial" | "results" | "perf" | "curriculum" | "madrasati";
@@ -107,26 +107,40 @@ function DeliveryPage() {
   const [q, setQ] = useState("");
   const [printing, setPrinting] = useState(false);
   const [reports, setReports] = useState(false);
+  const [ex, setEx] = useState<Set<string>>(new Set());
+  const [exList, setExList] = useState<U[]>([]);
+  const [manage, setManage] = useState(false);
+  const [mq, setMq] = useState("");
+  const [orig, setOrig] = useState<Rec | null>(null);
 
   useEffect(() => {
     void (async () => {
-      const [{ data }, us] = await Promise.all([
+      const [{ data }, us, xc] = await Promise.all([
         supabase.from("delivery_followups").select("*").order("followup_date", { ascending: false }),
         fetchUsers().catch((e: Error) => { toast.error(e.message); return [] as U[]; }),
+        supabase.from("delivery_exclusions").select("user_id, name, role"),
       ]);
       setList((data ?? []) as unknown as Rec[]);
       setUsers(us);
+      const xs = (xc.data ?? []) as { user_id: string; name: string; role: string }[];
+      setEx(new Set(xs.map((x) => x.user_id)));
+      setExList(xs.map((x) => ({ id: x.user_id, name: x.name, role: x.role })));
       setLoading(false);
     })();
   }, [fetchUsers]);
 
+  // منصة الأسماء الصالحة: من لم يُستبعد دائمًا
+  const pool = useMemo(() => users.filter((u) => !ex.has(u.id)), [users, ex]);
+  // البند كما يُعرض: يُخفي المستبعدين دون المساس ببياناتهم المحفوظة
+  const view = (r: Rec): Rec => ({ ...r, entries: visibleEntries(r, ex) });
+
   // دمج أي مستخدم جديد تلقائيًا في البند المفتوح
   const withAll = (r: Rec): Rec => {
     const have = new Set(r.entries.map((e) => e.user_id));
-    const extra = users.filter((u) => !have.has(u.id)).map((u) => ({ user_id: u.id, name: u.name, role: u.role, status: "not" as St }));
+    const extra = pool.filter((u) => !have.has(u.id)).map((u) => ({ user_id: u.id, name: u.name, role: u.role, status: "not" as St }));
     return extra.length ? { ...r, entries: [...r.entries, ...extra] } : r;
   };
-  const startNew = (p?: (typeof PRESETS)[number]) => setCur({ id: "", title: p?.title ?? "", preset: p?.key ?? null, with_signature: true, followup_date: today(), due_date: "", notes: "", entries: users.map((u) => ({ user_id: u.id, name: u.name, role: u.role, status: "not" })), updated_at: "" });
+  const startNew = (p?: (typeof PRESETS)[number]) => { setOrig(null); setCur({ id: "", title: p?.title ?? "", preset: p?.key ?? null, with_signature: true, followup_date: today(), due_date: "", notes: "", entries: pool.map((u) => ({ user_id: u.id, name: u.name, role: u.role, status: "not" })), updated_at: "", excluded: [] }); };
   const [syncing, setSyncing] = useState(false);
   const curSrc = PRESETS.find((p) => p.key === cur?.preset)?.src;
   const cols = cur?.columns ?? [];
@@ -166,11 +180,40 @@ function DeliveryPage() {
   const setAll = (s: St) => cur && setCur({ ...cur, entries: cur.entries.map((e) => ({ ...e, status: s })) });
   const setOne = (id: string, s: St) => cur && setCur({ ...cur, entries: cur.entries.map((e) => e.user_id === id ? { ...e, status: s } : e) });
 
+  // استبعاد دائم: من كل البنود الجديدة (البيانات المحفوظة تبقى كما هي)
+  const excludeForever = async (u: U) => {
+    if (ex.has(u.id)) return;
+    const { error } = await supabase.from("delivery_exclusions").insert({ user_id: u.id, name: u.name, role: u.role });
+    if (error) { toast.error("تعذر الاستبعاد"); return; }
+    setEx((s) => new Set(s).add(u.id));
+    setExList((l) => [...l, u]);
+    toast.success(`استُبعد ${u.name} من كل البنود الجديدة`);
+  };
+  const restoreForever = async (u: U) => {
+    const { error } = await supabase.from("delivery_exclusions").delete().eq("user_id", u.id);
+    if (error) { toast.error("تعذر الإرجاع"); return; }
+    setEx((s) => { const n = new Set(s); n.delete(u.id); return n; });
+    setExList((l) => l.filter((x) => x.id !== u.id));
+    toast.success(`رُجع ${u.name} إلى البنود`);
+  };
+  // استبعاد من هذا البند فقط
+  const restoreOne = (e: Entry) => cur && setCur({ ...cur, entries: [...cur.entries, e], excluded: (cur.excluded ?? []).filter((id) => id !== e.user_id) });
+  const dropOne = (e: Entry) => {
+    if (!cur) return;
+    const gone = e;
+    setCur({ ...cur, entries: cur.entries.filter((x) => x.user_id !== e.user_id), excluded: [...new Set([...(cur.excluded ?? []), e.user_id])] });
+    toast(`استُبعد ${e.name} من هذا البند`, {
+      action: { label: "استبعاده من كل البنود", onClick: () => void excludeForever({ id: gone.user_id, name: gone.name, role: gone.role }) },
+      cancel: { label: "تراجع", onClick: () => restoreOne(gone) },
+    });
+  };
+
   const save = async () => {
     if (!cur) return;
     if (!cur.title.trim()) { toast.error("اكتب بند المتابعة"); return; }
     setSaving(true);
-    const row = { title: cur.title.trim(), preset: cur.preset ?? null, with_signature: !!cur.with_signature, columns: (cur.columns ?? []) as never, followup_date: cur.followup_date, due_date: cur.due_date || null, notes: cur.notes, entries: cur.entries as never };
+    const entries = orig ? mergeEntries(cur.entries, orig.entries, ex) : cur.entries;
+    const row = { title: cur.title.trim(), preset: cur.preset ?? null, with_signature: !!cur.with_signature, columns: (cur.columns ?? []) as never, followup_date: cur.followup_date, due_date: cur.due_date || null, notes: cur.notes, entries: entries as never, excluded: (cur.excluded ?? []) as never };
     const res = cur.id
       ? await supabase.from("delivery_followups").update(row).eq("id", cur.id).select().single()
       : await supabase.from("delivery_followups").insert(row).select().single();
@@ -204,15 +247,36 @@ function DeliveryPage() {
         <div className="section-nav-glyph h-11 w-11"><ClipboardCheck className="h-6 w-6" /></div>
         <div>
           <h1 className="text-2xl font-extrabold">متابعة الإنجاز والتسليم</h1>
-          <p className="text-xs text-muted-foreground">بنود متابعة لجميع مستخدمي المنصة ({ad(users.length)} مستخدمًا)</p>
+          <p className="text-xs text-muted-foreground">بنود متابعة لجميع مستخدمي المنصة ({ad(pool.length)} مستخدمًا){ex.size > 0 && ` · ${ad(ex.size)} مستبعدًا`}</p>
         </div>
       </div>
 
       {loading ? <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
-        : reports && !cur ? <DeliveryTeacherReport list={list as never} users={users} onBack={() => setReports(false)} />
+        : reports && !cur ? <DeliveryTeacherReport list={list as never} users={pool} onBack={() => setReports(false)} />
         : !cur ? (
           <div className="space-y-3">
             <button onClick={() => setReports(true)} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-gold bg-gold/10 p-4 text-right transition hover:-translate-y-0.5 hover:shadow-md"><span><b className="block text-lg font-extrabold text-primary">📜 تقرير المعلم بإنجازه وتسليمه</b><span className="text-xs text-muted-foreground">تقرير لكل معلم بما سلّمه وما لم يسلّمه، يُطبع أو يُرسل خطابًا يوقّع عليه بالعلم</span></span><ArrowRight className="h-5 w-5 rotate-180 text-gold" /></button>
+            <div className="rounded-xl border border-border bg-card p-3">
+              <button onClick={() => setManage((v) => !v)} className="flex w-full items-center justify-between gap-3 text-right">
+                <span><b className="block text-sm font-extrabold">🚫 أسماء مستثناة من كل البنود</b><span className="text-xs text-muted-foreground">من تستبعدهم لا يظهرون في أي بند جديد، وبياناتهم المحفوظة تبقى كما هي</span></span>
+                <span className="shrink-0 rounded-full border border-border px-3 py-1 text-sm font-extrabold text-primary">{ad(exList.length)}</span>
+              </button>
+              {manage && (
+                <div className="mt-3">
+                  <div className="relative mb-2"><Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" /><input value={mq} onChange={(e) => setMq(e.target.value)} placeholder="ابحث باسم الموظف" className="w-full rounded-lg border border-input bg-background py-2 pl-3 pr-9 text-sm" /></div>
+                  <div className="max-h-72 space-y-1 overflow-y-auto">
+                    {users.filter((u) => !mq.trim() || u.name.includes(mq.trim()) || u.role.includes(mq.trim())).map((u) => (
+                      <div key={u.id} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2">
+                        <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{u.name}</p><p className="truncate text-xs text-muted-foreground">{u.role || "—"}</p></div>
+                        {ex.has(u.id)
+                          ? <button onClick={() => void restoreForever(u)} className="flex shrink-0 items-center gap-1 rounded-lg border border-success px-2 py-1 text-xs font-bold text-success"><Undo2 className="h-3.5 w-3.5" /> إرجاع</button>
+                          : <button onClick={() => void excludeForever(u)} className="flex shrink-0 items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs font-bold hover:border-destructive hover:text-destructive"><Ban className="h-3.5 w-3.5" /> استبعاد</button>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
             <button onClick={() => startNew()} className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 font-bold text-primary-foreground"><Plus className="h-4 w-4" /> بند يدوي جديد</button>
             <div className="rounded-xl border border-border bg-card p-3">
               <p className="mb-2 text-sm font-bold">بنود جاهزة <span className="text-xs font-normal text-muted-foreground">(⚡ تُرصد تلقائيًا من بيانات المنصة)</span></p>
@@ -220,11 +284,11 @@ function DeliveryPage() {
             </div>
             {!list.length && <p className="rounded-xl border border-dashed border-border p-8 text-center text-muted-foreground">لا توجد بنود متابعة بعد</p>}
             {list.map((r) => {
-              const s = deliveryStats(cellsOf(r));
+              const s = deliveryStats(cellsOf(view(r)));
               const d = dueInfo(r.due_date);
               return (
                 <div key={r.id} className="flex items-center gap-3 rounded-xl border border-border bg-card p-4">
-                  <button onClick={() => setCur(withAll(r))} className="min-w-0 flex-1 text-right">
+                  <button onClick={() => { setOrig(r); setCur(withAll(view(r))); }} className="min-w-0 flex-1 text-right">
                     <h3 className="font-extrabold">{r.title}</h3>
                     <p className="text-xs text-muted-foreground">{hijri(r.followup_date)} · منجز {ad(s.done)} من {ad(s.total)} · {ad(s.pct)}٪</p>
                     {d && <p className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-xs font-bold ${DUE_CLS[d.state]}`}>⏰ آخر موعد للتسليم: {hijri(r.due_date!)} — {d.label}</p>}
@@ -292,7 +356,7 @@ function DeliveryPage() {
 
             <div className="overflow-x-auto rounded-xl border border-border bg-card">
               <table className="w-full text-sm">
-                <thead className="bg-muted"><tr><th className="p-2 w-10">م</th><th className="p-2 text-right">الاسم</th><th className="p-2 text-right max-sm:hidden">المسمى</th><th className="p-2 min-w-32">{cur.title || "الحالة"}</th>{cols.map((c) => <th key={c.key} className="p-2 min-w-32">{c.title}</th>)}</tr></thead>
+                <thead className="bg-muted"><tr><th className="p-2 w-10">م</th><th className="p-2 text-right">الاسم</th><th className="p-2 text-right max-sm:hidden">المسمى</th><th className="p-2 min-w-32">{cur.title || "الحالة"}</th>{cols.map((c) => <th key={c.key} className="p-2 min-w-32">{c.title}</th>)}<th className="p-2 w-10" aria-label="حذف الاسم" /></tr></thead>
                 <tbody>{shown.map((e, i) => (
                   <tr key={e.user_id} className="border-t border-border">
                     <td className="p-2 text-center">{ad(i + 1)}</td>
@@ -306,10 +370,29 @@ function DeliveryPage() {
                     {cols.map((c) => { const v = e.cols?.[c.key] ?? "not"; return (
                       <td key={c.key} className="p-2"><select value={v} onChange={(ev) => setCell(e.user_id, c.key, ev.target.value as St)} className={`w-full rounded-lg border px-2 py-1.5 font-bold ${ST[v].cls}`}>{(Object.keys(ST) as St[]).map((s) => <option key={s} value={s}>{ST[s].label}</option>)}</select></td>
                     ); })}
+                    <td className="p-2 text-center"><button onClick={() => dropOne(e)} className="rounded-lg p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`حذف ${e.name} من هذا البند`} title="حذف من هذا البند"><X className="h-4 w-4" /></button></td>
                   </tr>
                 ))}</tbody>
               </table>
             </div>
+
+            {(cur.excluded ?? []).length > 0 && (
+              <div className="rounded-xl border border-border bg-card p-3">
+                <p className="mb-2 text-sm font-bold">مستثنيون من هذا البند <span className="text-xs font-normal text-muted-foreground">({ad((cur.excluded ?? []).length)})</span></p>
+                <div className="flex flex-wrap gap-2">
+                  {(cur.excluded ?? []).map((id) => {
+                    const u = users.find((x) => x.id === id);
+                    return (
+                      <span key={id} className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-2 py-1 text-xs font-bold">
+                        {u?.name ?? "اسم غير معروف"}
+                        <button onClick={() => restoreOne({ user_id: id, name: u?.name ?? "", role: u?.role ?? "", status: "not" })} className="flex items-center gap-1 text-primary hover:underline"><Undo2 className="h-3.5 w-3.5" /> إرجاع</button>
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            {ex.size > 0 && <p className="text-xs text-muted-foreground">🚫 {ad(ex.size)} اسمًا مستبعدًا من كل البنود — تُدار من صفحة البنود</p>}
 
             <div className="sticky bottom-3 flex flex-wrap gap-2">
               <button onClick={() => void save()} disabled={saving} className="flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 font-bold text-primary-foreground disabled:opacity-60">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} حفظ</button>

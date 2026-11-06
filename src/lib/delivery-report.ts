@@ -4,6 +4,26 @@ export type DRec = { title: string; followup_date: string; entries: { user_id: s
 export const isDone = (s: DSt) => s === "finished" || s === "delivered" || s === "excellent" || s === "very_good" || s === "good";
 export const isCounted = (s: DSt) => s !== "no_students";
 
+/** أسماء مستثناة في بند: المستثناة منه + المستثناة دائمًا */
+export const hiddenIds = (rec: { excluded?: string[] | null }, global: Iterable<string>) =>
+  new Set<string>([...(rec.excluded ?? []), ...global]);
+
+/** صفوف البند كما تُعرض: تُخفي المستبعدين دون المساس ببياناتهم المحفوظة */
+export const visibleEntries = <T extends { user_id: string }>(
+  rec: { entries: T[]; excluded?: string[] | null },
+  global: Iterable<string>,
+) => {
+  const h = hiddenIds(rec, global);
+  return rec.entries.filter((e) => !h.has(e.user_id));
+};
+
+/** عند الحفظ: يُعيد صفوف المستبعدين دائمًا كما كانت، دون تكرار */
+export const mergeEntries = <T extends { user_id: string }>(cur: T[], orig: T[], global: Iterable<string>) => {
+  const g = new Set(global);
+  const have = new Set(cur.map((e) => e.user_id));
+  return [...cur, ...orig.filter((e) => g.has(e.user_id) && !have.has(e.user_id))];
+};
+
 /** All delivery items (main item + extra columns) for one user across every follow-up record. */
 export function teacherDeliveryItems(list: DRec[], userId: string) {
   const items: { title: string; date: string; status: DSt }[] = [];
