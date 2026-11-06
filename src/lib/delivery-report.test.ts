@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { teacherDeliveryItems } from "./delivery-report";
+import { mergeEntries, teacherDeliveryItems, visibleEntries } from "./delivery-report";
 
 describe("teacherDeliveryItems", () => {
   it("counts a teacher's delivered and missing items including extra columns", () => {
@@ -11,5 +11,44 @@ describe("teacherDeliveryItems", () => {
     expect(r.done).toBe(1);
     expect(r.remaining).toBe(1);
     expect(r.pct).toBe(50);
+  });
+});
+
+describe("visibleEntries", () => {
+  const rec = {
+    excluded: ["a2"],
+    entries: [
+      { user_id: "a1", status: "delivered" as const },
+      { user_id: "a2", status: "not" as const },
+      { user_id: "a3", status: "not" as const },
+    ],
+  };
+  it("hides names excluded from this item only", () => {
+    expect(visibleEntries(rec, []).map((e) => e.user_id)).toEqual(["a1", "a3"]);
+  });
+  it("also hides permanently excluded names", () => {
+    expect(visibleEntries(rec, ["a3"]).map((e) => e.user_id)).toEqual(["a1"]);
+  });
+  it("keeps everyone when nothing is excluded", () => {
+    expect(visibleEntries({ entries: rec.entries }, []).length).toBe(3);
+  });
+});
+
+describe("mergeEntries", () => {
+  const orig = [
+    { user_id: "a1", status: "delivered" as const },
+    { user_id: "a2", status: "not" as const },
+    { user_id: "a3", status: "not" as const },
+  ];
+  it("restores permanently excluded rows on save without duplicating them", () => {
+    const cur = [{ user_id: "a1", status: "finished" as const }];
+    expect(mergeEntries(cur, orig, ["a2"])).toEqual([
+      { user_id: "a1", status: "finished" },
+      { user_id: "a2", status: "not" },
+    ]);
+  });
+  it("does not bring back a name removed from this item only", () => {
+    const cur = [{ user_id: "a1", status: "finished" as const }];
+    expect(mergeEntries(cur, orig, []).map((e) => e.user_id)).toEqual(["a1"]);
   });
 });
