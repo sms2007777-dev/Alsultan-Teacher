@@ -1,8 +1,7 @@
 export type DSt = "finished" | "delivered" | "not" | "not_delivered" | "no_students" | "excellent" | "very_good" | "good";
 export type DRec = { title: string; followup_date: string; entries: { user_id: string; status: DSt; cols?: Record<string, DSt> }[]; columns?: { key: string; title: string }[] };
-/** حالات تُحسب منجزة؛ «لا يوجد طلاب» تُستبعد من الحساب كليًا */
-export const isDone = (s: DSt) => s === "finished" || s === "delivered" || s === "excellent" || s === "very_good" || s === "good";
-export const isCounted = (s: DSt) => s !== "no_students";
+/** حالات تُحسب منجزة؛ «لا يوجد طلاب» تُحسب منجزة لأنها لا تحتاج عملاً من المعلم */
+export const isDone = (s: DSt) => s === "finished" || s === "delivered" || s === "excellent" || s === "very_good" || s === "good" || s === "no_students";
 
 /** أسماء مستثناة في بند: المستثناة منه + المستثناة دائمًا */
 export const hiddenIds = (rec: { excluded?: string[] | null }, global: Iterable<string>) =>
@@ -33,7 +32,7 @@ export function teacherDeliveryItems(list: DRec[], userId: string) {
     items.push({ title: r.title, date: r.followup_date, status: e.status });
     for (const c of r.columns ?? []) items.push({ title: c.title, date: r.followup_date, status: e.cols?.[c.key] ?? "not" });
   }
-  const counted = items.filter((i) => isCounted(i.status)).length;
+  const counted = items.length;
   const done = items.filter((i) => isDone(i.status)).length;
   return { items, done, remaining: counted - done, pct: counted ? Math.round((done / counted) * 100) : 0 };
 }
