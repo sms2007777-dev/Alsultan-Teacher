@@ -2465,6 +2465,7 @@ export type Database = {
           kind: string
           mime: string | null
           name: string
+          path: string | null
           seen: boolean
           to_item: string | null
           user_id: string
@@ -2478,6 +2479,7 @@ export type Database = {
           kind: string
           mime?: string | null
           name: string
+          path?: string | null
           seen?: boolean
           to_item?: string | null
           user_id: string
@@ -2491,6 +2493,7 @@ export type Database = {
           kind?: string
           mime?: string | null
           name?: string
+          path?: string | null
           seen?: boolean
           to_item?: string | null
           user_id?: string
