@@ -13,6 +13,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { LateRegister } from "@/components/late-register";
 import { AttendanceRates } from "@/components/attendance-rates";
 import { AbsenceReportDetails } from "@/components/absence-report-details";
+import { LatenessReportDetails } from "@/components/lateness-report-details";
+import { filterLatenessReport } from "@/lib/lateness-report";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/discipline_/attendance")({
@@ -684,7 +686,7 @@ const weekday = (d: string) => { try { return new Intl.DateTimeFormat("ar-SA", {
 
 function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: number }) {
   const ys = yStart(year), ye = yEnd(year);
-  const [report, setReport] = useState<"absence" | "late">("absence");
+  const [report, setReport] = useState<"absence" | "late" | "late_detailed">("absence");
   const [teacherId, setTeacherId] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -746,6 +748,8 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
 
   const nameOf = (id: string) => teachers.find((t) => t.id === id)?.full_name ?? "—";
   const matchQ = (id: string) => !q.trim() || nameOf(id).includes(q.trim());
+  const detailedLates = filterLatenessReport(teacherId === "all" ? allLate : lates, (id) => teacherId !== "all" || matchQ(id));
+  const latenessKindLabel = (kind: string) => kind in KINDS ? KINDS[kind as Kind].label : kind === "period" || kind === "class" ? "التأخر عن دخول الحصة" : "نوع تأخر آخر";
   const absByTeacher = useMemo(() => {
     const m = new Map<string, { dates: string[]; excused: number; unexcused: number }>();
     for (const r of allAbs) {
@@ -836,9 +840,9 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
     <>
       <style>{`.abs-rep-doc{display:none}@media print{@page{size:A4 portrait;margin:12mm}body> :not(.abs-rep-doc){display:none!important}header{display:none!important}.abs-rep-doc,.abs-rep-doc *{visibility:visible}.abs-rep-doc{display:block;position:static;background:var(--print-paper);color:var(--print-ink)}.abs-rep-doc thead{display:table-header-group}.abs-rep-doc tr{break-inside:avoid}.abs-rep-doc h3{break-after:avoid}.no-print{display:none!important}}`}</style>
       <section className="ds-rise space-y-6">
-      <div className="inline-flex rounded-xl border border-border bg-card p-1">
-        {([["absence", "تقرير الغياب"], ["late", "تقرير التأخر"]] as const).map(([k, l]) => (
-          <button key={k} onClick={() => setReport(k)} className={`rounded-lg px-5 py-2 text-sm font-medium transition ${report === k ? "bg-gold/20 text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>
+      <div className="flex w-fit max-w-full flex-wrap gap-1 rounded-lg border border-border bg-card p-1">
+        {([["absence", "تقرير الغياب"], ["late", "تقرير التأخر"], ["late_detailed", "التأخر — موجز ومفصل"]] as const).map(([k, l]) => (
+          <Button key={k} variant={report === k ? "default" : "ghost"} onClick={() => setReport(k)}>{l}</Button>
         ))}
       </div>
 
@@ -1110,7 +1114,19 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
 
         </div>
       )}
-      {(teacherId === "all" || report === "late") && teacherId && (() => {
+      {teacherId && report === "late_detailed" && <div className="space-y-5">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="font-display text-lg">تقرير التأخر الموجز والمفصل{teacherId !== "all" ? ` — ${teacher?.full_name ?? ""}` : " — جميع المنسوبين"}</h2>
+          <Button variant="outline" size="sm" className="ms-auto" disabled={loading} onClick={() => printPage()}><Printer className="h-4 w-4" />طباعة التقرير المفصل</Button>
+        </div>
+        {loading ? <p className="py-8 text-center text-sm text-muted-foreground">جارٍ تحميل التقرير…</p> : <LatenessReportDetails rows={detailedLates} collective={teacherId === "all"} nameOf={nameOf} weekday={weekday} hijri={hijri} kindLabel={latenessKindLabel} />}
+        {!loading && createPortal(<section className="abs-rep-doc space-y-4 text-[10pt]" dir="rtl">
+          <PrintHeader title="تقرير التأخر الموجز والمفصل" sub={[teacherId === "all" ? "جميع المنسوبين" : teacher?.full_name, `الفترة: ${from || ys} — ${to || ye}`, teacherId === "all" && q.trim() ? `البحث: ${q.trim()}` : ""].filter(Boolean).join(" · ")} />
+          <LatenessReportDetails printed rows={detailedLates} collective={teacherId === "all"} nameOf={nameOf} weekday={weekday} hijri={hijri} kindLabel={latenessKindLabel} />
+          <div className="flex justify-between pt-4 font-semibold">{teacherId !== "all" && <span>توقيع المنسوب: ....................</span>}<span>مدير المدرسة: ....................</span></div>
+        </section>, document.body)}
+      </div>}
+      {report !== "late_detailed" && (teacherId === "all" || report === "late") && teacherId && (() => {
         const B = { border: "1px solid #000", padding: "4px 6px", textAlign: "center" as const };
         const H = { ...B, background: "#e8eef8", color: "#173c78" };
         const period = (from || to) ? `الفترة: ${from ? hijri(from) : "بداية العام"} — ${to ? hijri(to) : "حتى تاريخه"}` : undefined;
