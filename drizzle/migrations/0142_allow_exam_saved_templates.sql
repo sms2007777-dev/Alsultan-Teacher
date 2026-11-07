@@ -1,0 +1,2 @@
+ALTER TABLE public.exam_records DROP CONSTRAINT exam_records_kind_check;
+ALTER TABLE public.exam_records ADD CONSTRAINT exam_records_kind_check CHECK (kind IN ('completion', 'questions', 'committee', 'proctor', 'form', 'crit_tpl', 'decl_tpl'));
