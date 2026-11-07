@@ -12,14 +12,14 @@ const input = "w-full min-w-0 rounded-lg border border-input bg-background px-3 
 const blankMember = () => ({ name: "", work: "", capacity: "عضو" });
 
 export function ExamCommitteeDecisions({ rows, reload, onPrint, legacy }: { rows: ExamRecord[]; reload: () => Promise<void>; onPrint: (rows: ExamRecord[]) => void; legacy: React.ReactNode }) {
-  const settings = rows.find((r) => r.data.record_type === "settings");
-  const decisions = rows.filter((r) => r.data.record_type === "decision");
+  const settings = rows.find((r) => r.data["record_type"] === "settings");
+  const decisions = rows.filter((r) => r.data["record_type"] === "decision");
   const [directory, setDirectory] = useState<CommitteePerson[]>([]);
   const [principal, setPrincipal] = useState("");
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState(false);
-  const [phrase, setPhrase] = useState(settings?.data.phrase ?? "");
-  const [draft, setDraft] = useState<CommitteeDecision>({ committee: "", phrase: settings?.data.phrase ?? "", tasks: "", principal: "", members: [blankMember()] });
+  const [phrase, setPhrase] = useState(settings?.data["phrase"] ?? "");
+  const [draft, setDraft] = useState<CommitteeDecision>({ committee: "", phrase: settings?.data["phrase"] ?? "", tasks: "", principal: "", members: [blankMember()] });
   const [custom, setCustom] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -27,7 +27,11 @@ export function ExamCommitteeDecisions({ rows, reload, onPrint, legacy }: { rows
   const [filter, setFilter] = useState("");
   const [preview, setPreview] = useState<CommitteeDecision | null>(null);
 
-  useEffect(() => { setPhrase(settings?.data.phrase ?? ""); }, [settings?.data.phrase]);
+  useEffect(() => {
+    const saved = settings?.data["phrase"] ?? "";
+    setPhrase(saved);
+    if (!editId) setDraft((d) => d.phrase ? d : { ...d, phrase: saved });
+  }, [settings?.data["phrase"], editId]);
   useEffect(() => {
     async function loadDirectory() {
       try {
@@ -69,19 +73,19 @@ export function ExamCommitteeDecisions({ rows, reload, onPrint, legacy }: { rows
   }
   function reset() {
     setEditId(null); setCustom(false);
-    setDraft({ committee: "", phrase: settings?.data.phrase ?? "", tasks: "", principal, members: [blankMember()] });
+    setDraft({ committee: "", phrase: settings?.data["phrase"] ?? "", tasks: "", principal, members: [blankMember()] });
   }
   async function save() {
     const value = { ...draft, principal: editId ? draft.principal : principal };
     const error = validateDecision(value);
-    if (error) return toast.error(error);
+    if (error) { toast.error(error); return; }
     setBusy(true);
     try { await persist(decisionData(value), editId); await reload(); reset(); toast.success("حُفظ قرار تشكيل اللجنة"); }
     catch { toast.error("تعذّر حفظ القرار؛ لم تُمسح بياناتك، حاول مجددًا"); }
     finally { setBusy(false); }
   }
   async function savePhrase() {
-    if (!phrase.trim()) return toast.error("اكتب العبارة المشتركة");
+    if (!phrase.trim()) { toast.error("اكتب العبارة المشتركة"); return; }
     setBusy(true);
     try {
       await persist({ record_type: "settings", phrase }, settings?.id); await reload();
@@ -90,11 +94,11 @@ export function ExamCommitteeDecisions({ rows, reload, onPrint, legacy }: { rows
     } catch { toast.error("تعذّر حفظ العبارة"); } finally { setBusy(false); }
   }
   function chooseCommittee(name: string) {
-    const previous = decisions.find((r) => r.data.committee === name);
-    setDraft((d) => ({ ...d, committee: name, tasks: previous?.data.tasks ?? "" }));
+    const previous = decisions.find((r) => r.data["committee"] === name);
+    setDraft((d) => ({ ...d, committee: name, tasks: previous?.data["tasks"] ?? "" }));
   }
-  const shown = decisions.filter((r) => (!filter || r.data.committee === filter) && (!query || [r.data.committee, r.data.members, r.data.tasks].join(" ").includes(query)));
-  const committeeNames = [...new Set([...COMMITTEES, ...decisions.map((r) => r.data.committee).filter(Boolean)])];
+  const shown = decisions.filter((r) => (!filter || r.data["committee"] === filter) && (!query || [r.data["committee"], r.data["members"], r.data["tasks"]].join(" ").includes(query)));
+  const committeeNames = [...new Set([...COMMITTEES, ...decisions.map((r) => r.data["committee"]).filter(Boolean)])];
   return <div className="space-y-6">
     <section className="space-y-4 border-b border-border pb-6">
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-display text-xl font-bold">{editId ? "تعديل قرار تشكيل اللجنة" : "قرار تشكيل لجنة جديد"}</h2>{editId && <Button variant="outline" onClick={reset}><X className="h-4 w-4" />إلغاء التعديل</Button>}</div>
@@ -104,7 +108,7 @@ export function ExamCommitteeDecisions({ rows, reload, onPrint, legacy }: { rows
       </div>
       <label className="block text-sm font-medium">العبارة المشتركة<textarea aria-label="العبارة المشتركة" rows={3} className={`${input} mt-1`} value={phrase} onChange={(e) => setPhrase(e.target.value)} /></label>
       <Button variant="outline" disabled={busy} onClick={savePhrase}><Save className="h-4 w-4" />حفظ العبارة للقرارات الجديدة</Button>
-      <label className="block text-sm font-medium">عبارة هذا القرار<textarea rows={3} className={`${input} mt-1`} value={draft.phrase} onChange={(e) => setDraft({ ...draft, phrase: e.target.value })} /></label>
+      <label className="block text-sm font-medium">عبارة هذا القرار<textarea aria-label="عبارة هذا القرار" rows={3} className={`${input} mt-1`} value={draft.phrase} onChange={(e) => setDraft({ ...draft, phrase: e.target.value })} /></label>
     </section>
     <section className="space-y-3 border-b border-border pb-6">
       <div className="flex items-center justify-between gap-2"><h3 className="font-bold">أعضاء اللجنة</h3><Button size="sm" variant="outline" onClick={() => setDraft({ ...draft, members: [...draft.members, blankMember()] })}><Plus className="h-4 w-4" />إضافة عضو</Button></div>

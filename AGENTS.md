@@ -57,3 +57,4 @@
 - Volunteering stores teacher activity/year entries; derived totals keep years separate.
 - Nafes uses perf_evidence category nafes and grade item_no with private owner files, preserving professional scores.
 - Exam criteria and declarations persist as template kinds in exam_records; question decisions fit an isolated A4 sheet after fonts/images load without affecting other exam reports.
+- Exam committee decisions and shared settings use tagged committee JSON records; snapshot phrases, jobs, members and tasks per decision, keep legacy rows separate, and use one document for preview and fitted A4 print to prevent drift.
