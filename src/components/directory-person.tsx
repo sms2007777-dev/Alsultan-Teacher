@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { BadgeCheck, BriefcaseBusiness, Mail } from "lucide-react";
 
-export function DirectoryIdentity({ name, email, tasks, dualRole }: { name: string; email: string | null; tasks: string[]; dualRole?: string }) {
+export function DirectoryIdentity({ name, email, tasks, dualRole }: { name: string; email: string | null; tasks: string[]; dualRole?: string | undefined }) {
   return (
     <div className="min-w-0 space-y-3">
       <div className="min-w-0 space-y-2">
