@@ -76,7 +76,7 @@ async function lookupNationalId(name: string) {
 }
 
 function DecisionDoc({ a, nid, principal }: { a: Assignment; nid: string; principal: string }) {
-  const body = !a.body || a.body.trim().startsWith("إن مدير المدرسة") ? decisionText(a) : a.body;
+  const body = a.body && a.body.trim() ? a.body : decisionText(a);
   const duration = a.end_date ? `من ${hijri(a.start_date || a.decision_date)} إلى ${hijri(a.end_date)}` : "عام دراسي";
   const red = { color: "#b42318" };
   return (
@@ -106,7 +106,20 @@ function usePrint() {
     document.body.classList.add("printing");
     const done = () => { document.body.classList.remove("printing"); setDoc(null); };
     window.addEventListener("afterprint", done, { once: true });
-    const t = setTimeout(() => printPage(), 80);
+    const t = setTimeout(() => {
+      void (async () => {
+        try { await document.fonts.ready; } catch { /* تجاهل */ }
+        // ضغط قرار التكليف تلقائيًا ليبقى في صفحة A4 واحدة مهما طال النص
+        const el = document.querySelector<HTMLElement>(".print-doc .assignment-decision");
+        if (el) {
+          el.style.zoom = "1";
+          const avail = el.clientHeight || 1;
+          const need = el.scrollHeight;
+          if (need > avail) el.style.zoom = String(Math.max(0.5, avail / need));
+        }
+        printPage();
+      })();
+    }, 120);
     return () => { clearTimeout(t); window.removeEventListener("afterprint", done); };
   }, [doc]);
   const portal = doc ? createPortal(<div className="print-doc" dir="rtl">{doc}</div>, document.body) : null;
