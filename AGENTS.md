@@ -10,6 +10,7 @@
 <!-- LOVABLE:END -->
 
 - Use Cloud email auth and admin dashboard; separate profiles and roles for security.
+- User directories share presentation-only identity and card primitives; mobile cards and desktop tables use the same records and handlers to prevent behavior drift.
 - Use CDN Sultan logo in login/dashboard.
 - Print dedicated wrappers: schedules landscape; reports portrait, no app chrome.
 - Admin staff lateness/assembly live in `staff_lateness`/`staff_assembly` (column `teacher_id` = staff id) — teacher tables FK to teachers, so separate tables avoid breaking schema changes.
