@@ -179,7 +179,7 @@ function StaffPage() {
                     <td className="p-3"><span className="inline-flex rounded-md bg-primary/10 px-2 py-1 text-xs leading-5 font-bold text-primary">{s.position}</span></td>
                     <td className="p-3"><div className="flex max-w-[260px] flex-wrap gap-1">{s.permissions.map((p) => <span key={p} className="rounded-md bg-muted px-2 py-0.5 text-[11px]">{p}</span>)}</div></td>
                     <td className="p-3" dir="ltr">{s.phone || "—"}</td>
-                    <td className="p-3"><span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${!s.is_active ? "bg-destructive/10 text-destructive" : s.user_id ? "bg-primary/10 text-primary" : "bg-gold/15"}`}>{!s.is_active ? "معطّل" : s.user_id ? "مفعّل" : "بلا حساب"}</span></td>
+                    <td className="p-3"><span className={`inline-flex whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-bold ${!s.is_active ? "bg-destructive/10 text-destructive" : s.user_id ? "bg-primary/10 text-primary" : "bg-gold/15"}`}>{!s.is_active ? "معطّل" : s.user_id ? "مفعّل" : "بلا حساب"}</span></td>
                     <td className="p-3">{staffActions(s)}</td>
                   </tr>
                 ))}
