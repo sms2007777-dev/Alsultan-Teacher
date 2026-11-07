@@ -108,7 +108,7 @@ export function ExamCommitteeDecisions({ rows, reload, onPrint, legacy }: { rows
       </div>
       <label className="block text-sm font-medium">العبارة المشتركة<textarea aria-label="العبارة المشتركة" rows={3} className={`${input} mt-1`} value={phrase} onChange={(e) => setPhrase(e.target.value)} /></label>
       <Button variant="outline" disabled={busy} onClick={savePhrase}><Save className="h-4 w-4" />حفظ العبارة للقرارات الجديدة</Button>
-      <label className="block text-sm font-medium">عبارة هذا القرار<textarea rows={3} className={`${input} mt-1`} value={draft.phrase} onChange={(e) => setDraft({ ...draft, phrase: e.target.value })} /></label>
+      <label className="block text-sm font-medium">عبارة هذا القرار<textarea aria-label="عبارة هذا القرار" rows={3} className={`${input} mt-1`} value={draft.phrase} onChange={(e) => setDraft({ ...draft, phrase: e.target.value })} /></label>
     </section>
     <section className="space-y-3 border-b border-border pb-6">
       <div className="flex items-center justify-between gap-2"><h3 className="font-bold">أعضاء اللجنة</h3><Button size="sm" variant="outline" onClick={() => setDraft({ ...draft, members: [...draft.members, blankMember()] })}><Plus className="h-4 w-4" />إضافة عضو</Button></div>
