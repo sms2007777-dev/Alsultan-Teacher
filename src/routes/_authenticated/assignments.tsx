@@ -107,15 +107,18 @@ function usePrint() {
     const done = () => { document.body.classList.remove("printing"); setDoc(null); };
     window.addEventListener("afterprint", done, { once: true });
     const t = setTimeout(() => {
-      // ضغط قرار التكليف تلقائيًا ليبقى في صفحة A4 واحدة مهما طال النص
-      const el = document.querySelector<HTMLElement>(".print-doc .assignment-decision");
-      if (el) {
-        el.style.zoom = "1";
-        const avail = el.clientHeight || 1;
-        const need = el.scrollHeight;
-        if (need > avail) el.style.zoom = String(Math.max(0.5, avail / need));
-      }
-      printPage();
+      void (async () => {
+        try { await document.fonts.ready; } catch { /* تجاهل */ }
+        // ضغط قرار التكليف تلقائيًا ليبقى في صفحة A4 واحدة مهما طال النص
+        const el = document.querySelector<HTMLElement>(".print-doc .assignment-decision");
+        if (el) {
+          el.style.zoom = "1";
+          const avail = el.clientHeight || 1;
+          const need = el.scrollHeight;
+          if (need > avail) el.style.zoom = String(Math.max(0.5, avail / need));
+        }
+        printPage();
+      })();
     }, 120);
     return () => { clearTimeout(t); window.removeEventListener("afterprint", done); };
   }, [doc]);
