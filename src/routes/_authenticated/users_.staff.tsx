@@ -171,7 +171,7 @@ function StaffPage() {
               <tr>{["م", "الاسم", "الدور", "الصلاحيات", "الجوال", "الحالة", ""].map((h, i) => <th key={i} className="p-3 text-right">{h}</th>)}</tr>
             </thead>
             <tbody>
-              {!shown.length ? <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">لا يوجد أعضاء بعد.</td></tr>
+              {!shown.length ? <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">{rows.length ? "لا توجد نتائج مطابقة." : "لا يوجد أعضاء بعد."}</td></tr>
                 : shown.map((s, i) => (
                   <tr key={s.id} className={`border-t border-border hover:bg-muted/30 ${s.is_active ? "" : "opacity-60"}`}>
                     <td className="p-3 font-bold text-gold">{ar(i + 1)}</td>
