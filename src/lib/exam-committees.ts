@@ -29,10 +29,10 @@ export function assignmentWork(category: string, task: string): string {
 export function readDecision(data: Record<string, string>): CommitteeDecision {
   let members: CommitteeMember[] = [];
   try {
-    const parsed: unknown = JSON.parse(data.members || "[]");
+    const parsed: unknown = JSON.parse(data["members"] || "[]");
     if (Array.isArray(parsed)) members = parsed.filter((m): m is CommitteeMember => !!m && typeof m.name === "string" && typeof m.work === "string" && typeof m.capacity === "string");
   } catch { /* Keep other fields readable if old JSON is malformed. */ }
-  return { committee: data.committee ?? "", phrase: data.phrase ?? "", tasks: data.tasks ?? "", principal: data.principal ?? "", members };
+  return { committee: data["committee"] ?? "", phrase: data["phrase"] ?? "", tasks: data["tasks"] ?? "", principal: data["principal"] ?? "", members };
 }
 
 export function decisionData(decision: CommitteeDecision): Record<string, string> {

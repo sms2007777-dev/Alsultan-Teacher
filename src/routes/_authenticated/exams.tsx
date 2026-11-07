@@ -176,7 +176,7 @@ function ExamsPage() {
         {(tab === "completion" || tab === "questions") && (
           <RecordsTab key={tab} kind={tab} rows={of(tab)} allRows={rows} people={people} asg={asg} reload={load} onPrint={doPrint} />
         )}
-        {tab === "committee" && <ExamCommitteeDecisions rows={of("committee")} reload={load} onPrint={(records) => doPrint({ mode: "decision", kind: "committee_decision", rows: records })} legacy={<RecordsTab kind="committee" rows={of("committee").filter((r) => !r.data.record_type)} allRows={rows} people={people} asg={asg} reload={load} onPrint={doPrint} />} />}
+        {tab === "committee" && <ExamCommitteeDecisions rows={of("committee")} reload={load} onPrint={(records) => doPrint({ mode: "decision", kind: "committee_decision", rows: records })} legacy={<RecordsTab kind="committee" rows={of("committee").filter((r) => !r.data["record_type"])} allRows={rows} people={people} asg={asg} reload={load} onPrint={doPrint} />} />}
         {tab === "proctor" && <Proctors rows={of("proctor")} people={people} reload={load} onPrint={doPrint} />}
         {tab === "form" && <Forms rows={of("form")} reload={load} />}
       </main>
@@ -227,7 +227,7 @@ function Board({ rows }: { rows: R[] }) {
         <Stat label="إجمالي التكليفات" value={q.length} /><Stat label="تم التسليم" value={cnt("questions", "تم التسليم")} /><Stat label="مكلّف" value={cnt("questions", "مكلّف")} /><Stat label="متأخر" value={cnt("questions", "متأخر")} tone="text-destructive" /><Stat label="نسبة التسليم" value={pct(cnt("questions", "تم التسليم"), q.length)} />
       </div></div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className={card}><h2 className="mb-3 font-bold">قرارات تشكيل اللجان</h2><div className="grid grid-cols-2 gap-3"><Stat label="القرارات والتكليفات" value={k("committee").filter((r) => r.data.record_type !== "settings").length} /><Stat label="الموظفون المكلفون" value={new Set(k("committee").flatMap((r) => r.data.record_type === "decision" ? readDecision(r.data).members.map((m) => m.name) : r.data.person ? [r.data.person] : [])).size} /></div></div>
+        <div className={card}><h2 className="mb-3 font-bold">قرارات تشكيل اللجان</h2><div className="grid grid-cols-2 gap-3"><Stat label="القرارات والتكليفات" value={k("committee").filter((r) => r.data["record_type"] !== "settings").length} /><Stat label="الموظفون المكلفون" value={new Set(k("committee").flatMap((r) => r.data["record_type"] === "decision" ? readDecision(r.data).members.map((m) => m.name) : r.data["person"] ? [r.data["person"]] : [])).size} /></div></div>
         <div className={card}><h2 className="mb-3 font-bold">توزيع الملاحظين</h2><div className="grid grid-cols-3 gap-3"><Stat label="التوزيعات" value={pr.length} /><Stat label="الملاحظون" value={new Set(pr.map((r) => r.data["name"])).size} /><Stat label="اللجان" value={new Set(pr.map((r) => r.data["committee_no"])).size} /></div></div>
       </div>
     </div>
