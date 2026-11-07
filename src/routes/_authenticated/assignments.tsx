@@ -30,7 +30,7 @@ export const Route = createFileRoute("/_authenticated/assignments")({
 
 function AssignmentsGate() { const { isAdmin } = Route.useRouteContext(); return isAdmin ? <AssignmentsPage /> : <MyAssignments />; }
 
-const CATEGORIES = ["مدير المدرسة", "معلم", "معلم الموهوبين", "وكيل", "موجه طلابي", "رائد النشاط", "أمين مصادر التعلم", "محضر المختبر", "مساعد إداري", "سكرتير", "مستخدم", "حارس المدرسة"] as const;
+const CATEGORIES = ["مدير المدرسة", "معلم", "معلم الموهوبين", "وكيل", "موجه طلابي", "رائد النشاط", "منسق الوعي الفكري", "أمين مصادر التعلم", "محضر المختبر", "مساعد إداري", "سكرتير", "مستخدم", "حارس المدرسة"] as const;
 
 const COMMITTEES = [
   { code: "admin", name: "اللجنة الإدارية", icon: Gavel, brief: "تنظيم العمل المدرسي واتخاذ القرارات الإدارية", tasks: ["إقرار الخطة التشغيلية للمدرسة ومتابعة تنفيذها", "اعتماد التشكيلات والتكليفات المدرسية", "دراسة احتياجات المدرسة البشرية والمادية", "متابعة تطبيق الأنظمة والتعليمات", "تقويم أداء اللجان والفرق المدرسية"] },
@@ -400,10 +400,10 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
           {step === 1 && (
             <div className="space-y-4">
               <div>
-                <p className="mb-2 text-xs text-muted-foreground">فئة المكلَّف</p>
+                <p className="mb-2 text-xs text-muted-foreground">مسمى المكلَّف</p>
                 <div className="flex flex-wrap gap-2">{allCats.map((c) => <button key={c} onClick={() => { setOtherCat(false); setForm({ ...form, category: c }); }} className={`rounded-full border px-3 py-1.5 text-xs transition ${!otherCat && form.category === c ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary"}`}>{c}</button>)}
-                  <button onClick={() => { setOtherCat(true); setForm({ ...form, category: allCats.includes(form.category) ? "" : form.category }); }} className={`inline-flex items-center gap-1 rounded-full border border-dashed px-3 py-1.5 text-xs transition ${otherCat ? "border-gold bg-gold/20" : "border-gold/60 hover:bg-gold/10"}`}><Plus className="h-3 w-3" />فئة أخرى (إضافة يدوية)</button></div>
-                {otherCat && <input autoFocus value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder="اكتب اسم الفئة، مثل: مشرف تغذية، مراقب اختبارات…" className={`${inputCls} mt-3`} />}
+                  <button onClick={() => { setOtherCat(true); setForm({ ...form, category: allCats.includes(form.category) ? "" : form.category }); }} className={`inline-flex items-center gap-1 rounded-full border border-dashed px-3 py-1.5 text-xs transition ${otherCat ? "border-gold bg-gold/20" : "border-gold/60 hover:bg-gold/10"}`}><Plus className="h-3 w-3" />إضافة مسمى يدوي</button></div>
+                {otherCat && <input autoFocus aria-label="المسمى اليدوي" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder="اكتب المسمى، مثل: مشرف تغذية، مراقب اختبارات…" className={`${inputCls} mt-3`} />}
               </div>
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-3">
