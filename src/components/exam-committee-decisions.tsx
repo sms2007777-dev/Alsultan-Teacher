@@ -27,7 +27,11 @@ export function ExamCommitteeDecisions({ rows, reload, onPrint, legacy }: { rows
   const [filter, setFilter] = useState("");
   const [preview, setPreview] = useState<CommitteeDecision | null>(null);
 
-  useEffect(() => { setPhrase(settings?.data["phrase"] ?? ""); }, [settings?.data["phrase"]]);
+  useEffect(() => {
+    const saved = settings?.data["phrase"] ?? "";
+    setPhrase(saved);
+    if (!editId) setDraft((d) => d.phrase ? d : { ...d, phrase: saved });
+  }, [settings?.data["phrase"], editId]);
   useEffect(() => {
     async function loadDirectory() {
       try {
