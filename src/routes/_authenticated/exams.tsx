@@ -76,6 +76,22 @@ const FIELDS: Record<"completion" | "questions" | "committee", Fd[]> = {
 type Person = { id: string; name: string; nid: string; role: string; teacher: boolean };
 type Asg = { teacher_id: string; subject: string; grade: string; section: string };
 
+async function fitQuestionDecisions() {
+  await document.fonts.ready;
+  const sheets = Array.from(document.querySelectorAll<HTMLElement>(".ex-question-sheet"));
+  await Promise.all(sheets.flatMap((sheet) => Array.from(sheet.querySelectorAll("img"))).map((img) => img.decode().catch(() => undefined)));
+  for (const sheet of sheets) {
+    const content = sheet.querySelector<HTMLElement>(".ex-question-content");
+    if (!content) continue;
+    content.style.removeProperty("zoom");
+    sheet.classList.remove("ex-question-compact");
+    const available = sheet.clientHeight - 4;
+    if (content.getBoundingClientRect().height > available) sheet.classList.add("ex-question-compact");
+    const height = content.getBoundingClientRect().height;
+    if (height > available) content.style.setProperty("zoom", String((available - 2) / height));
+  }
+}
+
 function ExamsPage() {
   const [tab, setTab] = useState<Tab>("board");
   const [rows, setRows] = useState<R[]>([]);
@@ -101,12 +117,23 @@ function ExamsPage() {
     });
   }, []);
 
-  function doPrint(p: NonNullable<typeof print>) { setPrint(p); setTimeout(() => printPage(), 200); }
+  function doPrint(p: NonNullable<typeof print>) {
+    setPrint(p);
+    setTimeout(async () => { await fitQuestionDecisions(); printPage(); }, 200);
+  }
   const of = (k: string) => rows.filter((r) => r.kind === k);
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground" dir="rtl">
-      <style>{`@media print{
+      <style>{`
+        .ex-print.ex-question-print{display:block;position:fixed;left:-10000px;top:0;width:190mm;visibility:hidden;pointer-events:none}
+        .ex-question-sheet{box-sizing:border-box;height:274mm;width:190mm;padding-top:2mm}
+        .ex-question-content{font-size:11pt;line-height:1.55;overflow-wrap:anywhere}
+        .ex-question-content .ex-question-signature{margin-top:6mm}
+        .ex-question-compact .ex-question-content{font-size:9pt;line-height:1.3}
+        .ex-question-compact .ex-question-signature{margin-top:3mm}
+        .ex-question-compact .ph-title{font-size:12pt}
+        @media print{
         @page{size:A4 portrait;margin:10mm}
         body *{visibility:hidden!important}
         .ex-print,.ex-print *{visibility:visible!important}
@@ -117,6 +144,9 @@ function ExamsPage() {
         .ex-print tr{break-inside:avoid}
         .ex-decision{break-after:page;padding-top:2mm;font-size:12pt;line-height:2}
         .ex-decision:last-child{break-after:auto}
+        .ex-print.ex-question-print{position:absolute;inset:0;width:190mm;visibility:visible;pointer-events:auto}
+        .ex-question-sheet{break-inside:avoid;break-after:page}
+        .ex-question-sheet:last-child{break-after:auto}
       }`}</style>
       <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md print:hidden">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-8">
@@ -531,17 +561,23 @@ function QForm({ teachers, asg, onPrint, allRows, reload }: { teachers: Person[]
   const critRow = allRows.find((r) => r.kind === "crit_tpl");
   const [crit, setCrit] = useState<string>(critRow?.data["text"] || "");
   const [critDirty, setCritDirty] = useState(false);
+  const [savingCrit, setSavingCrit] = useState(false);
   useEffect(() => {
     if (critDirty) return;
     if (critRow) setCrit(critRow.data["text"] || "");
     else { try { const old = localStorage.getItem("sultan-q-criteria"); if (old) setCrit(old); } catch { /* ignore */ } }
   }, [critRow?.data["text"], critDirty]); // eslint-disable-line react-hooks/exhaustive-deps
   async function saveCrit() {
-    const { data: u } = await supabase.auth.getUser();
-    const res = critRow ? await supabase.from("exam_records").update({ data: { text: crit } }).eq("id", critRow.id) : await supabase.from("exam_records").insert({ kind: "crit_tpl", data: { text: crit }, created_by: u.user?.id ?? null });
-    if (res.error) { toast.error(res.error.message); return; }
-    setCritDirty(false); try { localStorage.removeItem("sultan-q-criteria"); } catch { /* ignore */ }
-    toast.success("حُفظ نص المعايير ويظهر من أي جهاز"); await reload();
+    if (savingCrit) return;
+    setSavingCrit(true);
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      const res = critRow ? await supabase.from("exam_records").update({ data: { text: crit } }).eq("id", critRow.id) : await supabase.from("exam_records").insert({ kind: "crit_tpl", data: { text: crit }, created_by: u.user?.id ?? null });
+      if (res.error) { toast.error("تعذّر حفظ النص؛ النص المكتوب باقٍ، حاول مرة أخرى."); return; }
+      setCritDirty(false); try { localStorage.removeItem("sultan-q-criteria"); } catch { /* ignore */ }
+      toast.success("حُفظ نص المعايير ويظهر من أي جهاز"); await reload();
+    } catch { toast.error("تعذّر الاتصال؛ النص المكتوب باقٍ، حاول مرة أخرى."); }
+    finally { setSavingCrit(false); }
   }
   const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))];
   const pick = (n: string) => { setT(n); const id = teachers.find((x) => x.name === n)?.id; const seen = new Set<string>(); setItems(asg.filter((a) => a.teacher_id === id).map((a) => ({ subject: a.subject, grade: a.grade })).filter((a) => { const k = a.subject + "|" + a.grade; if (seen.has(k)) return false; seen.add(k); return true; })); };
@@ -562,7 +598,7 @@ function QForm({ teachers, asg, onPrint, allRows, reload }: { teachers: Person[]
       <Button size="sm" variant="outline" className="mt-2" onClick={() => setItems([...items, { subject: "", grade: "" }])}>+ إضافة صف</Button>
       <label className="mt-3 block text-sm"><span className="mb-1 block font-medium">ويراعى عند بناء وإعداد الأسئلة ونماذج الإجابة المعايير والشروط التالية:</span>
         <textarea rows={8} className={inp} value={crit} onChange={(e) => { setCrit(e.target.value); setCritDirty(true); }} placeholder="الصق المعايير والشروط هنا ثم اضغط «حفظ النص»" /></label>
-      <div className="mt-1 flex items-center gap-2"><Button size="sm" variant="outline" onClick={saveCrit}><Save className="h-3.5 w-3.5" /> حفظ النص لجميع الأجهزة</Button>{critDirty && <span className="text-xs text-amber-600">تعديلات غير محفوظة</span>}</div>
+      <div className="mt-1 flex items-center gap-2"><Button size="sm" variant="outline" disabled={savingCrit} onClick={saveCrit}><Save className="h-3.5 w-3.5" /> {savingCrit ? "جارٍ الحفظ…" : "حفظ النص لجميع الأجهزة"}</Button>{critDirty && <span className="text-xs text-muted-foreground">تعديلات غير محفوظة</span>}</div>
       <Button className="mt-3" disabled={!t || !rounds.length} onClick={go}><Printer className="h-4 w-4" /> طباعة القرار</Button>
     </div>
   );
@@ -607,17 +643,17 @@ function AckForm({ teachers, asg, onPrint }: { teachers: Person[]; asg: Asg[]; o
 const TITLES: Record<string, string> = { completion: "كشف متابعة إنهاء المنهج", questions: "كشف تكليف أسئلة الاختبارات", committee: "كشف تكليفات لجان الاختبارات", proctor: "جدول ملاحظي لجان الاختبارات" };
 function PrintView({ p }: { p: { mode: "table" | "decision" | "decl" | "form"; kind: string; rows: R[] } }) {
   if (p.mode === "form" && p.kind === "questions") return (
-    <div className="ex-print hidden" dir="rtl">
+    <div className="ex-print ex-question-print" dir="rtl">
       {p.rows.map((r) => { const its = JSON.parse(r.data["items"] || "[]") as { subject: string; grade: string }[]; return (
-        <div key={r.id} className="ex-decision" style={{ fontSize: "11.5pt", lineHeight: 1.8 }}>
+        <div key={r.id} className="ex-question-sheet"><div className="ex-question-content">
           <PrintHeader title="قرار تكليف معلم بإعداد أسئلة اختبار مادة ونماذج الإجابة وتصويرها وتغليفها" />
           <p>الأستاذ / <b>{r.data["teacher"]}</b> &nbsp;&nbsp; حفظه الله</p>
           <p>نظرًا لقرب اختبارات الفصل الدراسي ( <b>{r.data["sem"]}</b> ) للعام الدراسي ( <b>{r.data["yr"]}</b> ) فقد تقرر تكليفكم بوضع الأسئلة ( <b>{r.data["rounds"]}</b> ) مع نماذج الإجابة وجدول المواصفات.</p>
           <table style={{ margin: "3mm 0" }}><thead><tr><th style={{ width: "8mm" }}>م</th><th>المادة</th><th>الصف</th></tr></thead><tbody>{(its.length ? its : [{ subject: "", grade: "" }]).map((x, i) => <tr key={i}><td>{arDigits(String(i + 1))}</td><td>{x.subject}</td><td>{x.grade}</td></tr>)}</tbody></table>
           <p style={{ fontWeight: 700 }}>ويراعى عند بناء وإعداد الأسئلة ونماذج الإجابة المعايير والشروط التالية:</p>
           <p style={{ whiteSpace: "pre-wrap" }}>{r.data["crit"]}</p>
-          <table style={{ marginTop: "10mm" }}><tbody><tr><td style={{ border: "none", width: "50%" }}>اسم المعلم: {r.data["teacher"]}</td><td style={{ border: "none" }}>التوقيع: ...................</td></tr></tbody></table>
-        </div>); })}
+          <table className="ex-question-signature"><tbody><tr><td style={{ border: "none", width: "50%" }}>اسم المعلم: {r.data["teacher"]}</td><td style={{ border: "none" }}>التوقيع: ...................</td></tr></tbody></table>
+        </div></div>); })}
     </div>
   );
   if (p.mode === "form") return (
