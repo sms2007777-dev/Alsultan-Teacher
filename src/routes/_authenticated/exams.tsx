@@ -8,6 +8,8 @@ import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { hijri, dayName, todayIso } from "@/lib/accountability";
 import { arDigits } from "@/lib/schedule-utils";
+import { ExamCommitteeDecisions, CommitteePrintView, fitCommitteeDecisions } from "@/components/exam-committee-decisions";
+import { readDecision } from "@/lib/exam-committees";
 
 export const Route = createFileRoute("/_authenticated/exams")({
   beforeLoad: ({ context }) => { if (!context.isAdmin) throw redirect({ to: "/dashboard" }); },
@@ -31,7 +33,7 @@ const TABS = [
   { k: "board", l: "لوحة المتابعة" },
   { k: "completion", l: "إنهاء المنهج" },
   { k: "questions", l: "تكليف الأسئلة" },
-  { k: "committee", l: "تكليفات اللجان" },
+  { k: "committee", l: "قرارات تشكيل اللجان" },
   { k: "proctor", l: "ملاحظو اللجان" },
   { k: "form", l: "النماذج" },
 ] as const;
@@ -119,13 +121,20 @@ function ExamsPage() {
 
   function doPrint(p: NonNullable<typeof print>) {
     setPrint(p);
-    setTimeout(async () => { await fitQuestionDecisions(); printPage(); }, 200);
+    setTimeout(async () => { await fitQuestionDecisions(); await fitCommitteeDecisions(); printPage(); }, 200);
   }
   const of = (k: string) => rows.filter((r) => r.kind === k);
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground" dir="rtl">
       <style>{`
+        .ex-print.ex-committee-print{display:block;position:fixed;left:-10000px;top:0;width:190mm;visibility:hidden;pointer-events:none}
+        .ex-committee-sheet{box-sizing:border-box;height:274mm;width:190mm;padding-top:2mm}
+        .ex-committee-content{font-size:11pt;line-height:1.55;overflow-wrap:anywhere}
+        .ex-committee-sign{width:28mm;min-width:28mm}
+        .ex-committee-compact .ex-committee-content{font-size:9pt;line-height:1.3}
+        .ex-committee-compact .ex-committee-principal{margin-top:3mm}
+        .ex-committee-compact .ph-title{font-size:12pt}
         .ex-print.ex-question-print{display:block;position:fixed;left:-10000px;top:0;width:190mm;visibility:hidden;pointer-events:none}
         .ex-question-sheet{box-sizing:border-box;height:274mm;width:190mm;padding-top:2mm}
         .ex-question-content{font-size:11pt;line-height:1.55;overflow-wrap:anywhere}
@@ -147,6 +156,9 @@ function ExamsPage() {
         .ex-print.ex-question-print{position:absolute;inset:0;width:190mm;visibility:visible;pointer-events:auto}
         .ex-question-sheet{break-inside:avoid;break-after:page}
         .ex-question-sheet:last-child{break-after:auto}
+        .ex-print.ex-committee-print{position:absolute;inset:0;width:190mm;visibility:visible;pointer-events:auto}
+        .ex-committee-sheet{break-inside:avoid;break-after:page}
+        .ex-committee-sheet:last-child{break-after:auto}
       }`}</style>
       <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md print:hidden">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-8">
@@ -161,9 +173,10 @@ function ExamsPage() {
           ))}
         </div>
         {tab === "board" && <Board rows={rows} />}
-        {(tab === "completion" || tab === "questions" || tab === "committee") && (
+        {(tab === "completion" || tab === "questions") && (
           <RecordsTab key={tab} kind={tab} rows={of(tab)} allRows={rows} people={people} asg={asg} reload={load} onPrint={doPrint} />
         )}
+        {tab === "committee" && <ExamCommitteeDecisions rows={of("committee")} reload={load} onPrint={(records) => doPrint({ mode: "decision", kind: "committee_decision", rows: records })} legacy={<RecordsTab kind="committee" rows={of("committee").filter((r) => !r.data.record_type)} allRows={rows} people={people} asg={asg} reload={load} onPrint={doPrint} />} />}
         {tab === "proctor" && <Proctors rows={of("proctor")} people={people} reload={load} onPrint={doPrint} />}
         {tab === "form" && <Forms rows={of("form")} reload={load} />}
       </main>
@@ -214,7 +227,7 @@ function Board({ rows }: { rows: R[] }) {
         <Stat label="إجمالي التكليفات" value={q.length} /><Stat label="تم التسليم" value={cnt("questions", "تم التسليم")} /><Stat label="مكلّف" value={cnt("questions", "مكلّف")} /><Stat label="متأخر" value={cnt("questions", "متأخر")} tone="text-destructive" /><Stat label="نسبة التسليم" value={pct(cnt("questions", "تم التسليم"), q.length)} />
       </div></div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className={card}><h2 className="mb-3 font-bold">تكليفات اللجان</h2><div className="grid grid-cols-2 gap-3"><Stat label="التكليفات" value={k("committee").length} /><Stat label="الموظفون المكلفون" value={new Set(k("committee").map((r) => r.data["person"])).size} /></div></div>
+        <div className={card}><h2 className="mb-3 font-bold">قرارات تشكيل اللجان</h2><div className="grid grid-cols-2 gap-3"><Stat label="القرارات والتكليفات" value={k("committee").filter((r) => r.data.record_type !== "settings").length} /><Stat label="الموظفون المكلفون" value={new Set(k("committee").flatMap((r) => r.data.record_type === "decision" ? readDecision(r.data).members.map((m) => m.name) : r.data.person ? [r.data.person] : [])).size} /></div></div>
         <div className={card}><h2 className="mb-3 font-bold">توزيع الملاحظين</h2><div className="grid grid-cols-3 gap-3"><Stat label="التوزيعات" value={pr.length} /><Stat label="الملاحظون" value={new Set(pr.map((r) => r.data["name"])).size} /><Stat label="اللجان" value={new Set(pr.map((r) => r.data["committee_no"])).size} /></div></div>
       </div>
     </div>
@@ -642,6 +655,7 @@ function AckForm({ teachers, asg, onPrint }: { teachers: Person[]; asg: Asg[]; o
 /* ===================== الطباعة ===================== */
 const TITLES: Record<string, string> = { completion: "كشف متابعة إنهاء المنهج", questions: "كشف تكليف أسئلة الاختبارات", committee: "كشف تكليفات لجان الاختبارات", proctor: "جدول ملاحظي لجان الاختبارات" };
 function PrintView({ p }: { p: { mode: "table" | "decision" | "decl" | "form"; kind: string; rows: R[] } }) {
+  if (p.kind === "committee_decision") return <CommitteePrintView rows={p.rows} />;
   if (p.mode === "form" && p.kind === "questions") return (
     <div className="ex-print ex-question-print" dir="rtl">
       {p.rows.map((r) => { const its = JSON.parse(r.data["items"] || "[]") as { subject: string; grade: string }[]; return (
