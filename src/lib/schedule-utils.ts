@@ -56,7 +56,7 @@ export function matchTeacher<T extends { id: string; full_name: string }>(name: 
   const parts = n.split(" ");
   const first = parts[0], last = parts[parts.length - 1];
   const fl = teachers.filter((t) => { const p = normName(t.full_name).split(" "); return p[0] === first && p[p.length - 1] === last; });
-  return fl.length === 1 ? fl[0]! : null;
+  return fl.length === 1 ? fl[0] ?? null : null;
 }
 
 /** Sunday=0 … Thursday=4; null for weekend. */
@@ -75,7 +75,7 @@ const TONES = [
 export function toneFor(key: string) {
   let h = 0;
   for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return TONES[h % TONES.length]!;
+  return TONES[h % TONES.length] ?? TONES[0] ?? "";
 }
 
 /** pdfjs الحديث يستخدم Map.getOrInsertComputed غير المدعوم في كثير من المتصفحات. */
@@ -98,14 +98,18 @@ export async function loadPdfjs() {
 export async function pdfToImages(file: File, maxPages = 12): Promise<string[]> {
   const pdfjs = await loadPdfjs();
   const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+  if (doc.numPages > maxPages) { await doc.destroy(); throw new Error(`الملف يحتوي أكثر من ${maxPages} صفحة؛ قسمه إلى ملفات أصغر حتى لا تُفقد حصص`); }
   const out: string[] = [];
   for (let i = 1; i <= Math.min(doc.numPages, maxPages); i++) {
     const page = await doc.getPage(i);
     const vp = page.getViewport({ scale: 2 });
     const canvas = document.createElement("canvas");
     canvas.width = vp.width; canvas.height = vp.height;
-    await page.render({ canvas, canvasContext: canvas.getContext("2d")!, viewport: vp }).promise;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("تعذر تجهيز صفحات الملف");
+    await page.render({ canvas, canvasContext: ctx, viewport: vp }).promise;
     out.push(canvas.toDataURL("image/jpeg", 0.85));
   }
+  await doc.destroy();
   return out;
 }
