@@ -1,3 +1,6 @@
+import { ClassTimetables } from "@/components/class-timetables";
+import { saveTimetable, normalizeClass, timetableClassKey } from "@/lib/school-timetable";
+import { Button } from "@/components/ui/button";
 import { printPage } from "@/lib/print";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -40,11 +43,11 @@ const dayLine = (d: string) => `${schoolDay(d) !== null ? DAYS[schoolDay(d) as n
 
 function SchedulePage() {
   const { isAdmin, isTeacher, isStaff } = Route.useRouteContext();
-  const [tab, setTab] = useState<"teacher" | "subs" | "load">("teacher");
+  const [tab, setTab] = useState<"teacher" | "classes" | "subs" | "load">("teacher");
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [slots, setSlots] = useState<Slot[]>([]);
-  const tabs: ReadonlyArray<readonly ["teacher" | "subs" | "load", string, typeof CalendarClock]> = isAdmin
-    ? [["teacher", "جداول المعلمين", CalendarClock], ["subs", "جدول الانتظار", UserMinus], ["load", "خريطة توزيع الأنصبة", BarChart3]]
+  const tabs: ReadonlyArray<readonly ["teacher" | "classes" | "subs" | "load", string, typeof CalendarClock]> = isAdmin
+    ? [["teacher", "جداول المعلمين", CalendarClock], ["classes", "جداول الفصول", CalendarClock], ["subs", "جدول الانتظار", UserMinus], ["load", "خريطة توزيع الأنصبة", BarChart3]]
     : [["teacher", "حصص المدرسة", CalendarClock], ["subs", "جدول الانتظار", UserMinus]];
 
   async function loadAll() {
@@ -106,7 +109,7 @@ function SchedulePage() {
             </div>
           </div>
           {(isAdmin || (isStaff && !isTeacher)) && (
-            <div className="inline-flex rounded-xl border border-border bg-card p-1">
+            <div className="flex flex-wrap rounded-xl border border-border bg-card p-1">
               {tabs.map(([k, l, I]) => (
                 <button key={k} onClick={() => setTab(k)} className={`inline-flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-bold transition ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-primary"}`}><I className="h-4 w-4" />{l}</button>
               ))}
@@ -116,6 +119,7 @@ function SchedulePage() {
         {isStaff && !isTeacher && !isAdmin ? <StaffScheduleView tab={tab} />
           : !isAdmin ? <TeacherSelfView teachers={teachers} slots={slots} />
           : tab === "teacher" ? <TeacherTab teachers={teachers} slots={slots} reload={loadAll} />
+          : tab === "classes" ? <ClassTab teachers={teachers} slots={slots} reload={loadAll} />
           : tab === "load" ? <WorkloadTab teachers={teachers} slots={slots} />
           : <SubsTab teachers={teachers} slots={slots} reload={loadAll} />}
       </main>
@@ -123,7 +127,7 @@ function SchedulePage() {
   );
 }
 
-function StaffScheduleView({ tab }: { tab: "teacher" | "subs" | "load" }) {
+function StaffScheduleView({ tab }: { tab: "teacher" | "classes" | "subs" | "load" }) {
   const [date, setDate] = useState(today());
   const [rows, setRows] = useState<Array<{ id?: string; period: number; teacher?: string; absent_teacher?: string; substitute?: string | null; subject: string; grade: string; section: string }>>([]);
   useEffect(() => {
@@ -514,32 +518,28 @@ function TeacherTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: S
     return m;
   }, [slots]);
 
+  async function apply(rows: Slot[], deleted: string[]) {
+    try { await saveTimetable(slots, rows, deleted); setEdit(null); await after(); }
+    catch (e) { alert(e instanceof Error ? e.message : "تعذر الحفظ"); }
+  }
   async function saveSlot(s: Slot) {
-    const { error } = await supabase.from("teacher_schedule").upsert({ teacher_id: s.teacher_id, day: s.day, period: s.period, subject: s.subject.trim(), grade: s.grade.trim(), section: s.section.trim() }, { onConflict: "teacher_id,day,period" });
-    if (error) return alert("تعذّر الحفظ: " + error.message);
-    setEdit(null); after();
+    const old = mine.find(x => x.day === s.day && x.period === s.period);
+    await apply([{ ...s, id: old?.id }], old?.id ? [old.id] : []);
   }
   async function delSlot(s: Slot) {
-    await supabase.from("teacher_schedule").delete().eq("teacher_id", s.teacher_id).eq("day", s.day).eq("period", s.period);
-    setEdit(null); after();
+    if (s.id && confirm("حذف الحصة من جدول المعلم والفصل؟")) await apply([], [s.id]);
   }
   async function moveSlot(from: { day: number; period: number }, to: { day: number; period: number }) {
-    if (from.day === to.day && from.period === to.period) return;
-    const a = mine.find((s) => s.day === from.day && s.period === from.period);
+    const a = mine.find(s => s.day === from.day && s.period === from.period);
     if (!a) return;
-    const b = mine.find((s) => s.day === to.day && s.period === to.period);
-    const row = (s: Slot, day: number, period: number) => ({ teacher_id: tid, day, period, subject: s.subject, grade: s.grade, section: s.section });
-    const rows = [row(a, to.day, to.period)];
-    if (b) rows.push(row(b, from.day, from.period));
-    const { error } = await supabase.from("teacher_schedule").upsert(rows, { onConflict: "teacher_id,day,period" });
-    if (error) return alert("تعذّر النقل: " + error.message);
-    if (!b) await supabase.from("teacher_schedule").delete().eq("teacher_id", tid).eq("day", from.day).eq("period", from.period);
-    setEdit(null); after();
+    const b = mine.find(s => s.day === to.day && s.period === to.period);
+    const rows = [{ ...a, ...to }];
+    if (b) rows.push({ ...b, ...from });
+    await apply(rows, [a.id, b?.id].filter((id): id is string => !!id));
   }
   async function clearAll() {
     if (!teacher || !confirm(`مسح جدول ${teacher.full_name} بالكامل؟`)) return;
-    await supabase.from("teacher_schedule").delete().eq("teacher_id", tid);
-    after();
+    await apply([], mine.map(s => s.id).filter((id): id is string => !!id));
   }
 
   return (
@@ -577,7 +577,7 @@ function TeacherTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: S
       </section>
 
       {edit && <SlotEditor slot={edit} classes={classes} exists={!!mine.find((s) => s.day === edit.day && s.period === edit.period)} onClose={() => setEdit(null)} onSave={saveSlot} onDelete={delSlot} onMove={(to) => moveSlot({ day: edit.day, period: edit.period }, to)} />}
-      {importOpen && <ImportDialog teachers={teachers} current={teacher ?? null} onClose={() => setImportOpen(false)} onDone={() => { setImportOpen(false); after(teachers.map((x) => x.id)); }} />}
+      {importOpen && <ImportDialog teachers={teachers} current={teacher ?? null} existing={slots} onClose={() => setImportOpen(false)} onDone={() => { setImportOpen(false); after(teachers.map((x) => x.id)); }} />}
     </div>
   );
 }
@@ -628,7 +628,12 @@ function SlotEditor({ slot, classes, exists, onClose, onSave, onDelete, onMove }
   );
 }
 
-function ImportDialog({ teachers, current, onClose, onDone }: { teachers: Teacher[]; current: Teacher | null; onClose: () => void; onDone: () => void }) {
+function ClassTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot[]; reload: () => Promise<void> }) {
+  const [importClass, setImportClass] = useState<{ grade: string; section: string } | null>(null);
+  return <><ClassTimetables teachers={teachers} slots={slots} reload={reload} onImport={setImportClass} />{importClass && <ImportDialog teachers={teachers} current={null} existing={slots} classHint={importClass} onClose={() => setImportClass(null)} onDone={async () => { setImportClass(null); await syncClassPeriods(teachers.map(t => t.id)); await reload(); }} />}</>;
+}
+
+function ImportDialog({ teachers, current, existing, classHint, onClose, onDone }: { teachers: Teacher[]; current: Teacher | null; existing: Slot[]; classHint?: { grade: string; section: string }; onClose: () => void; onDone: () => void }) {
   const extract = useServerFn(extractSchedule);
   const [mode, setMode] = useState<"one" | "all">(current ? "one" : "all");
   const [stage, setStage] = useState<"pick" | "reading" | "review" | "saving">("pick");
@@ -641,10 +646,10 @@ function ImportDialog({ teachers, current, onClose, onDone }: { teachers: Teache
     setErr(""); setStage("reading");
     try {
       const images = await pdfToImages(f);
-      const res = await extract({ data: { images, teacherHint: mode === "one" ? current?.full_name : undefined } });
+      const res = await extract({ data: { images, teacherHint: mode === "one" ? current?.full_name : undefined, classHint: classHint?.grade ? classHint : undefined } });
       const by = new Map<string, ExtractedSlot[]>();
-      res.forEach((s) => { const k = mode === "one" ? current!.full_name : s.teacher.trim() || "غير معروف"; by.set(k, [...(by.get(k) ?? []), s]); });
-      setGroups([...by.entries()].map(([name, sl]) => ({ name, slots: sl, teacherId: mode === "one" ? current!.id : matchTeacher(name, teachers)?.id ?? "" })));
+      res.forEach((s) => { const k = mode === "one" ? current?.full_name ?? s.teacher.trim() : s.teacher.trim() || "غير معروف"; by.set(k, [...(by.get(k) ?? []), s]); });
+      setGroups([...by.entries()].map(([name, sl]) => ({ name, slots: sl, teacherId: mode === "one" ? current?.id ?? "" : matchTeacher(name, teachers)?.id ?? "" })));
       setStage("review");
     } catch (e) {
       setErr(e instanceof Error ? e.message : "تعذّر قراءة الملف"); setStage("pick");
@@ -652,18 +657,18 @@ function ImportDialog({ teachers, current, onClose, onDone }: { teachers: Teache
   }
 
   async function commit() {
-    setStage("saving");
-    for (const g of groups.filter((g) => g.teacherId)) {
-      await supabase.from("teacher_schedule").delete().eq("teacher_id", g.teacherId);
-      const seen = new Set<string>();
-      const rows = g.slots.filter((s) => { const k = `${s.day}-${s.period}`; if (seen.has(k)) return false; seen.add(k); return true; })
-        .map((s) => ({ teacher_id: g.teacherId, day: s.day, period: s.period, subject: s.subject, grade: s.grade, section: s.section }));
-      const { error } = await supabase.from("teacher_schedule").insert(rows);
-      if (error) { setErr(error.message); setStage("review"); return; }
-    }
-    onDone();
+    setStage("saving"); setErr("");
+    try {
+      const selected = groups.filter(g => g.teacherId);
+      const rows = selected.flatMap(g => g.slots.map(s => ({ teacher_id: g.teacherId, day: s.day, period: s.period, subject: s.subject, ...normalizeClass(s.grade, s.section) })));
+      const deleted = existing.filter(s => classHint ? (classHint.grade ? timetableClassKey(s) === timetableClassKey(classHint) : rows.some(r => timetableClassKey(r) === timetableClassKey(s))) : selected.some(g => g.teacherId === s.teacher_id)).map(s => s.id).filter((id): id is string => !!id);
+      if (classHint?.grade && rows.some(s => timetableClassKey(s) !== timetableClassKey(classHint))) throw new Error("يوجد فصل مختلف في الملف؛ صحح الصف والفصل قبل الحفظ");
+      await saveTimetable(existing, rows, deleted);
+      onDone();
+    } catch (e) { setErr(e instanceof Error ? e.message : "تعذر حفظ الجداول"); setStage("review"); }
   }
 
+  function updateSlot(gi: number, si: number, patch: Partial<ExtractedSlot>) { setGroups(gs => gs.map((g, i) => i === gi ? { ...g, slots: g.slots.map((s, j) => j === si ? { ...s, ...patch } : s) } : g)); }
   const matched = groups.filter((g) => g.teacherId).length;
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4 backdrop-blur-sm" onClick={stage === "reading" || stage === "saving" ? undefined : onClose}>
@@ -695,7 +700,7 @@ function ImportDialog({ teachers, current, onClose, onDone }: { teachers: Teache
         )}
         {stage === "review" && (
           <>
-            <p className="mb-3 text-sm text-muted-foreground">تم التعرف على {ar(groups.length)} جدول، منها {ar(matched)} مطابق لمعلمين في المنصة. صحّح المطابقة إن لزم؛ الجداول غير المطابقة لن تُحفظ. سيُستبدل الجدول السابق لكل معلم.</p>
+            <p className="mb-3 text-sm text-muted-foreground">تم التعرف على {ar(groups.length)} جدول، منها {ar(matched)} مطابق لمعلمين في المنصة. صحّح المطابقة إن لزم؛ الجداول غير المطابقة لن تُحفظ. {classHint ? "ستُستبدل حصص الفصول المستوردة فقط، وتبقى حصص المعلمين في بقية الفصول." : "سيُستبدل الجدول السابق لكل معلم مختار."}</p>
             <div className="space-y-2">
               {groups.map((g, i) => (
                 <div key={i} className={`grid items-center gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_1fr_auto] ${g.teacherId ? "border-border" : "border-destructive/40 bg-destructive/5"}`}>
@@ -705,6 +710,14 @@ function ImportDialog({ teachers, current, onClose, onDone }: { teachers: Teache
                     {teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}
                   </select>
                   <span className={`text-xs font-bold ${g.teacherId ? "text-primary" : "text-destructive"}`}>{g.teacherId ? "مطابق" : "غير مطابق"}</span>
+                  <div className="sm:col-span-3 space-y-2">{g.slots.map((slot, si) => <div key={si} className="grid grid-cols-2 gap-2 sm:grid-cols-6">
+                    <select aria-label="اليوم المستورد" className={inputCls} value={slot.day} onChange={e => updateSlot(i, si, { day: +e.target.value })}>{DAYS.map((d, di) => <option key={d} value={di}>{d}</option>)}</select>
+                    <select aria-label="الحصة المستوردة" className={inputCls} value={slot.period} onChange={e => updateSlot(i, si, { period: +e.target.value })}>{PERIODS.map(p => <option key={p} value={p}>{ar(p)}</option>)}</select>
+                    <input aria-label="المادة المستوردة" value={slot.subject} className={inputCls} onChange={e => updateSlot(i, si, { subject: e.target.value })} />
+                    <input aria-label="الصف المستورد" value={slot.grade} className={inputCls} onChange={e => updateSlot(i, si, { grade: e.target.value })} />
+                    <input aria-label="الفصل المستورد" value={slot.section} className={inputCls} onChange={e => updateSlot(i, si, { section: e.target.value })} />
+                    <Button variant="ghost" aria-label="حذف الحصة المستوردة" onClick={() => setGroups(gs => gs.map((x, j) => j === i ? { ...x, slots: x.slots.filter((_, k) => k !== si) } : x))}><Trash2 /></Button>
+                  </div>)}</div>
                 </div>
               ))}
             </div>
