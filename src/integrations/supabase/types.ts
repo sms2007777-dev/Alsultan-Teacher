@@ -4429,6 +4429,14 @@ export type Database = {
             }
             Returns: Json
           }
+      save_school_schedule: {
+        Args: { _delete_ids: string[]; _expected: Json; _rows: Json }
+        Returns: undefined
+      }
+      schedule_class_key: {
+        Args: { _grade: string; _section: string }
+        Returns: string
+      }
       staff_school_schedule: {
         Args: { _date: string; _day: number }
         Returns: Json
