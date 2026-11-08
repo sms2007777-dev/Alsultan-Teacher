@@ -13,6 +13,7 @@
 - User directories share presentation-only identity and card primitives; mobile cards and desktop tables use the same records and handlers to prevent behavior drift.
 - Use CDN Sultan logo in login/dashboard.
 - Print dedicated wrappers: schedules landscape; reports portrait, no app chrome.
+- Class and teacher timetables project the same teacher_schedule rows; all admin edits/import replacements use one locked, optimistic-concurrency RPC so conflicts and failed imports cannot silently lose lessons. Normalize class identity for comparison and display without rewriting historical source records.
 - Admin staff lateness/assembly live in `staff_lateness`/`staff_assembly` (column `teacher_id` = staff id) — teacher tables FK to teachers, so separate tables avoid breaking schema changes.
 - Job descriptions keep org link, objective, qualifications, tasks and assignees together for one saved edit/print source.
 - Keep secured periods in permission JSON; resolve repayment classes from creditor day/period projections for consistent print.

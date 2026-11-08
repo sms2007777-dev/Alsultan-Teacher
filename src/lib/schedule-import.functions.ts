@@ -19,13 +19,12 @@ export const extractSchedule = createServerFn({ method: "POST" })
     z.object({
       images: z.array(z.string().startsWith("data:image/").max(6_000_000)).min(1).max(12),
       teacherHint: z.string().max(120).optional(),
+      classHint: z.object({ grade: z.string().max(40), section: z.string().max(10) }).optional(),
     }).parse(d),
   )
   .handler(async ({ data, context }): Promise<ExtractedSlot[]> => {
     const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
     if (!isAdmin) throw new Error("غير مصرح");
-    const apiKey = process.env["LOVABLE_API_KEY"];
-    if (!apiKey) throw new Error("خدمة الذكاء الاصطناعي غير مهيأة");
 
     const system = [
       "أنت مستخرج دقيق لجداول الحصص المدرسية السعودية من صور ملفات PDF.",
@@ -34,27 +33,22 @@ export const extractSchedule = createServerFn({ method: "POST" })
       "إذا كان الجدول لفصل، فاسم المعلم مكتوب داخل الخانة. تجاهل الخانات الفارغة. لا تخترع بيانات.",
       'أجب بـ JSON فقط: {"slots":[{"teacher":"","day":0,"period":1,"subject":"","grade":"","section":""}]}',
     ].join("\n");
-    const hint = data.teacherHint ? `هذا الملف لجدول المعلم: ${data.teacherHint}. ضع اسمه في كل عنصر.` : "قد يحتوي الملف جداول عدة معلمين.";
+    const hint = data.classHint ? `هذا جدول فصل ${data.classHint.grade} ${data.classHint.section}. استخرج اسم المعلم والمادة من كل خانة، والصف والفصل من عنوان الجدول. لا تستخدم اسم الفصل كاسم معلم.` : data.teacherHint ? `هذا الملف لجدول المعلم: ${data.teacherHint}. ضع اسمه في كل عنصر.` : "قد يحتوي الملف جداول عدة معلمين أو فصول؛ استخرج اسم معلم كل حصة.";
 
     const { cachedAi } = await import("./ai/cache.server.ts");
     const text: string = await cachedAi(["schedule", system, hint, data.images], async () => {
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
+    const { generateChatCompletion } = await import("@lovable.dev/ai-gateway");
+    const json = await generateChatCompletion({
         model: "google/gemini-2.5-pro",
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: system },
-          { role: "user", content: [{ type: "text", text: hint }, ...data.images.map((url) => ({ type: "image_url", image_url: { url } }))] },
+          { role: "user", content: [{ type: "text", text: hint }, ...data.images.map((url) => ({ type: "image_url" as const, image_url: { url } }))] },
         ],
-      }),
     });
-    if (res.status === 429) throw new Error("ضغط كبير على خدمة الذكاء الاصطناعي، حاول بعد قليل");
-    if (res.status === 402) throw new Error("نفد رصيد الذكاء الاصطناعي في مساحة العمل");
-    if (!res.ok) throw new Error("تعذّر قراءة الملف");
-    const json: any = await res.json();
-    return (json.choices?.[0]?.message?.content ?? "") as string;
+    const content = json.choices?.[0]?.message?.content;
+    if (typeof content !== "string" || !content.trim()) throw new Error("لم تُرجع خدمة القراءة حصصًا قابلة للمراجعة");
+    return content;
     }, (t) => t.includes("{"));
     const s = text.indexOf("{"), e = text.lastIndexOf("}");
     if (s < 0) throw new Error("لم يتم التعرف على جدول في الملف");
