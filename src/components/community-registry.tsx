@@ -25,7 +25,17 @@ export function CommunityRegistry({year,sectionId}:{year:string;sectionId?:strin
  useEffect(()=>{if(!loaded.allowed)return;void directoryFn().then(d=>{setPeople(d.people);setPrincipal(d.principal);}).catch(()=>toast.error('تعذر تحميل أسماء المنسوبين'));},[loaded.allowed]);
  async function reload(){await query.invalidateQueries({queryKey:['community',year]});}
  async function ensureRegister(){if(loaded.register)return loaded.register;const r=await settingsFn({data:{year,settings}});await reload();return r;}
- function edit(s:CommunitySection,row?:typeof records[number]){let data=row?.data ?? blankCommunity(s);if(!row){data={...data,principal:settings['principal']||principal,leader:settings['leader']||''};if(['leader','meetings'].includes(s.id)){const committee=records.find(r=>r.section==='committee');if(committee)data={...data,groups:{...data.groups,members:(committee.data.groups['members'] ?? []).map(x=>({...x,...(s.id==='meetings'?{'الحضور':'حاضر'}:{})}))}};}setPreview(null);setEditor({section:s,title:row?.title ?? s.title,data,...(row?{id:row.id,expected:row.updated_at}:{})});}
+ function edit(s:CommunitySection,row?:typeof records[number]) {
+  let data=row?.data ?? blankCommunity(s);
+  if(!row) {
+   data={...data,principal:settings['principal']||principal,leader:settings['leader']||''};
+   if(['leader','meetings'].includes(s.id)) {
+    const committee=records.find(r=>r.section==='committee');
+    if(committee) data={...data,groups:{...data.groups,members:(committee.data.groups['members'] ?? []).map(x=>({...x,...(s.id==='meetings'?{'الحضور':'حاضر'}:{})}))}};
+   }
+  }
+  setPreview(null);setEditor({section:s,title:row?.title ?? s.title,data,...(row?{id:row.id,expected:row.updated_at}:{})});
+ }
  async function save(title:string,data:CommunityData){if(!editor)return;setBusy(true);try{const r=await ensureRegister();await saveFn({data:{registerId:r.id,section:editor.section.id,title,data,...(editor.id?{id:editor.id,expected:editor.expected}: {})}});await reload();setEditor(null);toast.success('حُفظ السجل');}catch(e){toast.error(e instanceof Error?e.message:'تعذر الحفظ؛ بياناتك باقية في المحرر');}finally{setBusy(false);}}
  async function print(rows:CommunityPrintable[]){setPrinting(rows);await new Promise(r=>setTimeout(r,100));await document.fonts.ready;await Promise.all(Array.from(document.querySelectorAll('.community-print img')).map(img=>(img as HTMLImageElement).decode().catch(()=>{})));printPage();}
  async function link(open:boolean){setBusy(true);try{const r=await ensureRegister();const result=await linkFn({data:{registerId:r.id,open}});if(result.token){const u=new URL(`/community-survey/${result.token}`,window.location.origin).href;setUrl(u);setQr(await QRCode.toDataURL(u,{width:240,margin:2}));}else{setUrl('');setQr('');}await reload();toast.success(open?'تم فتح الاستبيان':'أُغلق الاستبيان');}catch{toast.error('تعذر تغيير حالة الاستبيان');}finally{setBusy(false);}}
