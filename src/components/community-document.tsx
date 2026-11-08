@@ -1,0 +1,12 @@
+import { PrintHeader } from '@/components/print-header';
+import { COMMUNITY_SECTIONS, communityDate, type CommunityData } from '@/lib/community-partnership';
+import type { ReactNode } from 'react';
+export type CommunityPrintable = {id:string;section:string;title:string;data:CommunityData};
+export function CommunityDocument({record,year,children}:{record:CommunityPrintable;year:string;children?:ReactNode}){
+ const section=COMMUNITY_SECTIONS.find(x=>x.id===record.section);if(!section)return null;
+ return <article className="community-sheet" dir="rtl"><PrintHeader title={record.title} sub={`العام الدراسي ${year}هـ`}/>
+ <div className="community-doc-fields">{section.fields.map(f=>{const value=record.data.values[f.key];if(!value)return null;return <div key={f.key} className={f.type==='area'||f.type==='image'?'community-doc-wide':''}><strong>{f.label}</strong>{f.type==='image'?<img src={value} alt={f.label} className="community-doc-image"/>:<p>{f.type==='date'?communityDate(value):value}</p>}</div>;})}</div>
+ {(section.groups ?? []).map(g=>{const rows=record.data.groups[g.key] ?? [];if(!rows.length)return null;return <section key={g.key}><h3>{g.label}</h3><table><thead><tr><th>م</th>{g.columns.map(c=><th key={c}>{c}</th>)}{g.key==='members'&&<th>التوقيع</th>}</tr></thead><tbody>{rows.map((row,i)=><tr key={i}><td>{(i+1).toLocaleString('ar-SA')}</td>{g.columns.map(c=><td key={c}>{row[c]}</td>)}{g.key==='members'&&<td className="community-sign-cell"/>}</tr>)}</tbody></table></section>;})}
+ {children}<div className="community-doc-signatures">{record.data.leader&&<div><strong>رائد الشراكة المجتمعية</strong><p>{record.data.leader}</p><p>التوقيع: …………………</p></div>}<div><strong>مدير المدرسة</strong><p>{record.data.principal || '……………………'}</p>{record.data.signature?<img src={record.data.signature} alt="توقيع مدير المدرسة"/>:<p>التوقيع: …………………</p>}</div></div></article>;
+}
+export function CommunityPrint({records,year,school}:{records:CommunityPrintable[];year:string;school:string}){return <div className="community-print">{records.length>1&&<article className="community-sheet community-cover"><PrintHeader title="سجل الشراكة المجتمعية" sub={`العام الدراسي ${year}هـ`}/><h2>{school}</h2><h3>فهرس السجل</h3><table><tbody>{records.map((r,i)=><tr key={r.id}><td>{i+1}</td><td>{r.title}</td></tr>)}</tbody></table></article>}{records.map(r=><CommunityDocument key={r.id} record={r} year={year}/>)}</div>;}
