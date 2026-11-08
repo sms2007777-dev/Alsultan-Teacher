@@ -1,7 +1,7 @@
 import { classLabel, gradeIndex, normSection, shortGrade } from "./schedule-utils";
 import { supabase } from "@/integrations/supabase/client";
 
-export type TimetableSlot = { id?: string; teacher_id: string; day: number; period: number; subject: string; grade: string; section: string };
+export type TimetableSlot = { id?: string | undefined; teacher_id: string; day: number; period: number; subject: string; grade: string; section: string };
 const GRADES = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
 export function normalizeClass(grade: string, section: string) {
   return { grade: GRADES[gradeIndex(grade) - 1] ?? shortGrade(grade), section: normSection(section) };

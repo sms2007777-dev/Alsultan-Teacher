@@ -98,7 +98,7 @@ export async function loadPdfjs() {
 export async function pdfToImages(file: File, maxPages = 12): Promise<string[]> {
   const pdfjs = await loadPdfjs();
   const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
-  if (doc.numPages > maxPages) { await doc.destroy(); throw new Error(`الملف يحتوي أكثر من ${maxPages} صفحة؛ قسمه إلى ملفات أصغر حتى لا تُفقد حصص`); }
+  if (doc.numPages > maxPages) throw new Error(`الملف يحتوي أكثر من ${maxPages} صفحة؛ قسمه إلى ملفات أصغر حتى لا تُفقد حصص`);
   const out: string[] = [];
   for (let i = 1; i <= Math.min(doc.numPages, maxPages); i++) {
     const page = await doc.getPage(i);
@@ -110,6 +110,5 @@ export async function pdfToImages(file: File, maxPages = 12): Promise<string[]> 
     await page.render({ canvas, canvasContext: ctx, viewport: vp }).promise;
     out.push(canvas.toDataURL("image/jpeg", 0.85));
   }
-  await doc.destroy();
   return out;
 }

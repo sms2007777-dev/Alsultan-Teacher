@@ -30,7 +30,7 @@ export const Route = createFileRoute("/_authenticated/schedule")({
 });
 
 type Teacher = { id: string; full_name: string; specialization: string; no_substitution?: boolean; phone?: string };
-type Slot = { id?: string; teacher_id: string; day: number; period: number; subject: string; grade: string; section: string };
+type Slot = { id?: string | undefined; teacher_id: string; day: number; period: number; subject: string; grade: string; section: string };
 type Sub = { absent_teacher_id: string; period: number; substitute_teacher_id: string | null; substitute_staff_id?: string | null; subject: string; grade: string; section: string };
 type SubExclusion = { id: string; absent_teacher_id: string; period: number };
 
