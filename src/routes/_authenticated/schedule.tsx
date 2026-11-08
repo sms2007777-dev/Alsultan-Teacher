@@ -19,9 +19,9 @@ export const Route = createFileRoute("/_authenticated/schedule")({
   head: () => ({
     meta: [
       { title: "الجدول المدرسي | منصة السلطان الذكية" },
-      { name: "description", content: "جداول المعلمين من ملفات PDF مع التعديل اليدوي وتوليد جدول الانتظار بعدالة." },
+      { name: "description", content: "جداول الفصول والمعلمين المترابطة، واستيراد حصص PDF بعد المراجعة، وجدول الانتظار." },
       { property: "og:title", content: "الجدول المدرسي | منصة السلطان الذكية" },
-      { property: "og:description", content: "جداول المعلمين وجدول الانتظار الذكي." },
+      { property: "og:description", content: "جداول الفصول والمعلمين بتعديل مترابط واستيراد PDF وجدول الانتظار." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -371,7 +371,7 @@ function WeekGrid({ slots, onCell, onMove, label }: { slots: Slot[]; onCell?: (d
       if (was) {
         suppress.current = true;
         setTimeout(() => { suppress.current = false; }, 500);
-        if (c && (c.day !== d || c.period !== p)) onMove!({ day: d, period: p }, c);
+        if (c && (c.day !== d || c.period !== p)) onMove?.({ day: d, period: p }, c);
       }
     }
     function tick() {
