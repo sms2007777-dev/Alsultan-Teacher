@@ -1,0 +1,5 @@
+import {createFileRoute,notFound} from '@tanstack/react-router';
+import {CommunityRegistry} from '@/components/community-registry';
+import {COMMUNITY_SECTIONS} from '@/lib/community-partnership';
+export const Route=createFileRoute('/_authenticated/community-partnership/$section')({beforeLoad:({params})=>{if(!COMMUNITY_SECTIONS.some(s=>s.id===params.section))throw notFound();},head:({params})=>{const title=COMMUNITY_SECTIONS.find(s=>s.id===params.section)?.title ?? 'الشراكة المجتمعية';return {meta:[{title:`${title} | منصة السلطان الذكية`},{name:'description',content:`إدارة ${title} في سجل الشراكة المجتمعية.`},{property:'og:title',content:title},{property:'og:description',content:`${title} وتوثيق الشراكة المدرسية.`},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary_large_image'}]};},component:Page});
+function Page(){const {section}=Route.useParams();const {year}=Route.useSearch();return <CommunityRegistry year={year} sectionId={section}/>;}

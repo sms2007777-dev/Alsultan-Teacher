@@ -18,6 +18,7 @@ import { Route as ReturnRouteImport } from './routes/return'
 import { Route as AuthenticatedAdminFollowupRouteImport } from './routes/_authenticated/admin-followup'
 import { Route as AuthenticatedAssignmentsRouteImport } from './routes/_authenticated/assignments'
 import { Route as AuthenticatedCircularsRouteImport } from './routes/_authenticated/circulars'
+import { Route as AuthenticatedCommunityPartnershipRouteImport } from './routes/_authenticated/community-partnership'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedDisciplineRouteImport } from './routes/_authenticated/discipline'
 import { Route as AuthenticatedExamsRouteImport } from './routes/_authenticated/exams'
@@ -35,11 +36,14 @@ import { Route as AuthenticatedTeacherWorkRouteImport } from './routes/_authenti
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
 import { Route as AuthenticatedVisitsRouteImport } from './routes/_authenticated/visits'
 import { Route as CIdRouteImport } from './routes/c.$id'
+import { Route as CommunitySurveyTokenRouteImport } from './routes/community-survey.$token'
 import { Route as ParentFollowupTokenRouteImport } from './routes/parent-followup.$token'
 import { Route as QTokenRouteImport } from './routes/q.$token'
 import { Route as SurveyTokenRouteImport } from './routes/survey.$token'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AuthenticatedCircularsIdRouteImport } from './routes/_authenticated/circulars_.$id'
+import { Route as AuthenticatedCommunityPartnershipIndexRouteImport } from './routes/_authenticated/community-partnership.index'
+import { Route as AuthenticatedCommunityPartnershipSectionRouteImport } from './routes/_authenticated/community-partnership.$section'
 import { Route as AuthenticatedDisciplineAccountabilityRouteImport } from './routes/_authenticated/discipline_.accountability'
 import { Route as AuthenticatedDisciplineAssemblyRouteImport } from './routes/_authenticated/discipline_.assembly'
 import { Route as AuthenticatedDisciplineAttendanceRouteImport } from './routes/_authenticated/discipline_.attendance'
@@ -111,6 +115,12 @@ const AuthenticatedCircularsRoute = AuthenticatedCircularsRouteImport.update({
   path: '/circulars',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedCommunityPartnershipRoute =
+  AuthenticatedCommunityPartnershipRouteImport.update({
+    id: '/community-partnership',
+    path: '/community-partnership',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -201,6 +211,11 @@ const CIdRoute = CIdRouteImport.update({
   path: '/c/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CommunitySurveyTokenRoute = CommunitySurveyTokenRouteImport.update({
+  id: '/community-survey/$token',
+  path: '/community-survey/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ParentFollowupTokenRoute = ParentFollowupTokenRouteImport.update({
   id: '/parent-followup/$token',
   path: '/parent-followup/$token',
@@ -226,6 +241,18 @@ const AuthenticatedCircularsIdRoute =
     id: '/circulars_/$id',
     path: '/circulars/$id',
     getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedCommunityPartnershipIndexRoute =
+  AuthenticatedCommunityPartnershipIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedCommunityPartnershipRoute,
+  } as any)
+const AuthenticatedCommunityPartnershipSectionRoute =
+  AuthenticatedCommunityPartnershipSectionRouteImport.update({
+    id: '/$section',
+    path: '/$section',
+    getParentRoute: () => AuthenticatedCommunityPartnershipRoute,
   } as any)
 const AuthenticatedDisciplineAccountabilityRoute =
   AuthenticatedDisciplineAccountabilityRouteImport.update({
@@ -380,6 +407,7 @@ export interface FileRoutesByFullPath {
   '/admin-followup': typeof AuthenticatedAdminFollowupRoute
   '/assignments': typeof AuthenticatedAssignmentsRoute
   '/circulars': typeof AuthenticatedCircularsRoute
+  '/community-partnership': typeof AuthenticatedCommunityPartnershipRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/discipline': typeof AuthenticatedDisciplineRoute
   '/exams': typeof AuthenticatedExamsRoute
@@ -397,11 +425,13 @@ export interface FileRoutesByFullPath {
   '/users': typeof AuthenticatedUsersRoute
   '/visits': typeof AuthenticatedVisitsRoute
   '/c/$id': typeof CIdRoute
+  '/community-survey/$token': typeof CommunitySurveyTokenRoute
   '/parent-followup/$token': typeof ParentFollowupTokenRoute
   '/q/$token': typeof QTokenRoute
   '/survey/$token': typeof SurveyTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/circulars/$id': typeof AuthenticatedCircularsIdRoute
+  '/community-partnership/$section': typeof AuthenticatedCommunityPartnershipSectionRoute
   '/discipline/accountability': typeof AuthenticatedDisciplineAccountabilityRoute
   '/discipline/assembly': typeof AuthenticatedDisciplineAssemblyRoute
   '/discipline/attendance': typeof AuthenticatedDisciplineAttendanceRoute
@@ -425,6 +455,7 @@ export interface FileRoutesByFullPath {
   '/users/classes': typeof AuthenticatedUsersClassesRoute
   '/users/staff': typeof AuthenticatedUsersStaffRoute
   '/users/teachers': typeof AuthenticatedUsersTeachersRoute
+  '/community-partnership/': typeof AuthenticatedCommunityPartnershipIndexRoute
   '/users/classes/$classId': typeof AuthenticatedUsersClassesClassIdRoute
 }
 export interface FileRoutesByTo {
@@ -453,11 +484,13 @@ export interface FileRoutesByTo {
   '/users': typeof AuthenticatedUsersRoute
   '/visits': typeof AuthenticatedVisitsRoute
   '/c/$id': typeof CIdRoute
+  '/community-survey/$token': typeof CommunitySurveyTokenRoute
   '/parent-followup/$token': typeof ParentFollowupTokenRoute
   '/q/$token': typeof QTokenRoute
   '/survey/$token': typeof SurveyTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/circulars/$id': typeof AuthenticatedCircularsIdRoute
+  '/community-partnership/$section': typeof AuthenticatedCommunityPartnershipSectionRoute
   '/discipline/accountability': typeof AuthenticatedDisciplineAccountabilityRoute
   '/discipline/assembly': typeof AuthenticatedDisciplineAssemblyRoute
   '/discipline/attendance': typeof AuthenticatedDisciplineAttendanceRoute
@@ -481,6 +514,7 @@ export interface FileRoutesByTo {
   '/users/classes': typeof AuthenticatedUsersClassesRoute
   '/users/staff': typeof AuthenticatedUsersStaffRoute
   '/users/teachers': typeof AuthenticatedUsersTeachersRoute
+  '/community-partnership': typeof AuthenticatedCommunityPartnershipIndexRoute
   '/users/classes/$classId': typeof AuthenticatedUsersClassesClassIdRoute
 }
 export interface FileRoutesById {
@@ -494,6 +528,7 @@ export interface FileRoutesById {
   '/_authenticated/admin-followup': typeof AuthenticatedAdminFollowupRoute
   '/_authenticated/assignments': typeof AuthenticatedAssignmentsRoute
   '/_authenticated/circulars': typeof AuthenticatedCircularsRoute
+  '/_authenticated/community-partnership': typeof AuthenticatedCommunityPartnershipRouteWithChildren
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/discipline': typeof AuthenticatedDisciplineRoute
   '/_authenticated/exams': typeof AuthenticatedExamsRoute
@@ -511,11 +546,13 @@ export interface FileRoutesById {
   '/_authenticated/users': typeof AuthenticatedUsersRoute
   '/_authenticated/visits': typeof AuthenticatedVisitsRoute
   '/c/$id': typeof CIdRoute
+  '/community-survey/$token': typeof CommunitySurveyTokenRoute
   '/parent-followup/$token': typeof ParentFollowupTokenRoute
   '/q/$token': typeof QTokenRoute
   '/survey/$token': typeof SurveyTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/circulars_/$id': typeof AuthenticatedCircularsIdRoute
+  '/_authenticated/community-partnership/$section': typeof AuthenticatedCommunityPartnershipSectionRoute
   '/_authenticated/discipline_/accountability': typeof AuthenticatedDisciplineAccountabilityRoute
   '/_authenticated/discipline_/assembly': typeof AuthenticatedDisciplineAssemblyRoute
   '/_authenticated/discipline_/attendance': typeof AuthenticatedDisciplineAttendanceRoute
@@ -539,6 +576,7 @@ export interface FileRoutesById {
   '/_authenticated/users_/classes': typeof AuthenticatedUsersClassesRoute
   '/_authenticated/users_/staff': typeof AuthenticatedUsersStaffRoute
   '/_authenticated/users_/teachers': typeof AuthenticatedUsersTeachersRoute
+  '/_authenticated/community-partnership/': typeof AuthenticatedCommunityPartnershipIndexRoute
   '/_authenticated/users_/classes_/$classId': typeof AuthenticatedUsersClassesClassIdRoute
 }
 export interface FileRouteTypes {
@@ -552,6 +590,7 @@ export interface FileRouteTypes {
     | '/admin-followup'
     | '/assignments'
     | '/circulars'
+    | '/community-partnership'
     | '/dashboard'
     | '/discipline'
     | '/exams'
@@ -569,11 +608,13 @@ export interface FileRouteTypes {
     | '/users'
     | '/visits'
     | '/c/$id'
+    | '/community-survey/$token'
     | '/parent-followup/$token'
     | '/q/$token'
     | '/survey/$token'
     | '/.lovable/oauth/consent'
     | '/circulars/$id'
+    | '/community-partnership/$section'
     | '/discipline/accountability'
     | '/discipline/assembly'
     | '/discipline/attendance'
@@ -597,6 +638,7 @@ export interface FileRouteTypes {
     | '/users/classes'
     | '/users/staff'
     | '/users/teachers'
+    | '/community-partnership/'
     | '/users/classes/$classId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -625,11 +667,13 @@ export interface FileRouteTypes {
     | '/users'
     | '/visits'
     | '/c/$id'
+    | '/community-survey/$token'
     | '/parent-followup/$token'
     | '/q/$token'
     | '/survey/$token'
     | '/.lovable/oauth/consent'
     | '/circulars/$id'
+    | '/community-partnership/$section'
     | '/discipline/accountability'
     | '/discipline/assembly'
     | '/discipline/attendance'
@@ -653,6 +697,7 @@ export interface FileRouteTypes {
     | '/users/classes'
     | '/users/staff'
     | '/users/teachers'
+    | '/community-partnership'
     | '/users/classes/$classId'
   id:
     | '__root__'
@@ -665,6 +710,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin-followup'
     | '/_authenticated/assignments'
     | '/_authenticated/circulars'
+    | '/_authenticated/community-partnership'
     | '/_authenticated/dashboard'
     | '/_authenticated/discipline'
     | '/_authenticated/exams'
@@ -682,11 +728,13 @@ export interface FileRouteTypes {
     | '/_authenticated/users'
     | '/_authenticated/visits'
     | '/c/$id'
+    | '/community-survey/$token'
     | '/parent-followup/$token'
     | '/q/$token'
     | '/survey/$token'
     | '/.lovable/oauth/consent'
     | '/_authenticated/circulars_/$id'
+    | '/_authenticated/community-partnership/$section'
     | '/_authenticated/discipline_/accountability'
     | '/_authenticated/discipline_/assembly'
     | '/_authenticated/discipline_/attendance'
@@ -710,6 +758,7 @@ export interface FileRouteTypes {
     | '/_authenticated/users_/classes'
     | '/_authenticated/users_/staff'
     | '/_authenticated/users_/teachers'
+    | '/_authenticated/community-partnership/'
     | '/_authenticated/users_/classes_/$classId'
   fileRoutesById: FileRoutesById
 }
@@ -721,6 +770,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   ReturnRoute: typeof ReturnRoute
   CIdRoute: typeof CIdRoute
+  CommunitySurveyTokenRoute: typeof CommunitySurveyTokenRoute
   ParentFollowupTokenRoute: typeof ParentFollowupTokenRoute
   QTokenRoute: typeof QTokenRoute
   SurveyTokenRoute: typeof SurveyTokenRoute
@@ -790,6 +840,13 @@ declare module '@tanstack/react-router' {
       path: '/circulars'
       fullPath: '/circulars'
       preLoaderRoute: typeof AuthenticatedCircularsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/community-partnership': {
+      id: '/_authenticated/community-partnership'
+      path: '/community-partnership'
+      fullPath: '/community-partnership'
+      preLoaderRoute: typeof AuthenticatedCommunityPartnershipRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/dashboard': {
@@ -911,6 +968,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/community-survey/$token': {
+      id: '/community-survey/$token'
+      path: '/community-survey/$token'
+      fullPath: '/community-survey/$token'
+      preLoaderRoute: typeof CommunitySurveyTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/parent-followup/$token': {
       id: '/parent-followup/$token'
       path: '/parent-followup/$token'
@@ -945,6 +1009,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/circulars/$id'
       preLoaderRoute: typeof AuthenticatedCircularsIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/community-partnership/': {
+      id: '/_authenticated/community-partnership/'
+      path: '/'
+      fullPath: '/community-partnership/'
+      preLoaderRoute: typeof AuthenticatedCommunityPartnershipIndexRouteImport
+      parentRoute: typeof AuthenticatedCommunityPartnershipRoute
+    }
+    '/_authenticated/community-partnership/$section': {
+      id: '/_authenticated/community-partnership/$section'
+      path: '/$section'
+      fullPath: '/community-partnership/$section'
+      preLoaderRoute: typeof AuthenticatedCommunityPartnershipSectionRouteImport
+      parentRoute: typeof AuthenticatedCommunityPartnershipRoute
     }
     '/_authenticated/discipline_/accountability': {
       id: '/_authenticated/discipline_/accountability'
@@ -1117,10 +1195,29 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedCommunityPartnershipRouteChildren {
+  AuthenticatedCommunityPartnershipSectionRoute: typeof AuthenticatedCommunityPartnershipSectionRoute
+  AuthenticatedCommunityPartnershipIndexRoute: typeof AuthenticatedCommunityPartnershipIndexRoute
+}
+
+const AuthenticatedCommunityPartnershipRouteChildren: AuthenticatedCommunityPartnershipRouteChildren =
+  {
+    AuthenticatedCommunityPartnershipSectionRoute:
+      AuthenticatedCommunityPartnershipSectionRoute,
+    AuthenticatedCommunityPartnershipIndexRoute:
+      AuthenticatedCommunityPartnershipIndexRoute,
+  }
+
+const AuthenticatedCommunityPartnershipRouteWithChildren =
+  AuthenticatedCommunityPartnershipRoute._addFileChildren(
+    AuthenticatedCommunityPartnershipRouteChildren,
+  )
+
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminFollowupRoute: typeof AuthenticatedAdminFollowupRoute
   AuthenticatedAssignmentsRoute: typeof AuthenticatedAssignmentsRoute
   AuthenticatedCircularsRoute: typeof AuthenticatedCircularsRoute
+  AuthenticatedCommunityPartnershipRoute: typeof AuthenticatedCommunityPartnershipRouteWithChildren
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDisciplineRoute: typeof AuthenticatedDisciplineRoute
   AuthenticatedExamsRoute: typeof AuthenticatedExamsRoute
@@ -1168,6 +1265,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminFollowupRoute: AuthenticatedAdminFollowupRoute,
   AuthenticatedAssignmentsRoute: AuthenticatedAssignmentsRoute,
   AuthenticatedCircularsRoute: AuthenticatedCircularsRoute,
+  AuthenticatedCommunityPartnershipRoute:
+    AuthenticatedCommunityPartnershipRouteWithChildren,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDisciplineRoute: AuthenticatedDisciplineRoute,
   AuthenticatedExamsRoute: AuthenticatedExamsRoute,
@@ -1229,6 +1328,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   ReturnRoute: ReturnRoute,
   CIdRoute: CIdRoute,
+  CommunitySurveyTokenRoute: CommunitySurveyTokenRoute,
   ParentFollowupTokenRoute: ParentFollowupTokenRoute,
   QTokenRoute: QTokenRoute,
   SurveyTokenRoute: SurveyTokenRoute,
