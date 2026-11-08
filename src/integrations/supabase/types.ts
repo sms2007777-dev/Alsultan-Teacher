@@ -764,6 +764,118 @@ export type Database = {
         }
         Relationships: []
       }
+      community_records: {
+        Row: {
+          created_at: string
+          created_by: string
+          data: Json
+          id: string
+          register_id: string
+          section: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          data?: Json
+          id?: string
+          register_id: string
+          section: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          data?: Json
+          id?: string
+          register_id?: string
+          section?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "community_records_register_id_fkey"
+            columns: ["register_id"]
+            isOneToOne: false
+            referencedRelation: "community_registers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      community_registers: {
+        Row: {
+          academic_year: string
+          created_at: string
+          created_by: string
+          id: string
+          settings: Json
+          survey_expires_at: string | null
+          survey_hash: string | null
+          survey_open: boolean
+          updated_at: string
+        }
+        Insert: {
+          academic_year: string
+          created_at?: string
+          created_by: string
+          id?: string
+          settings?: Json
+          survey_expires_at?: string | null
+          survey_hash?: string | null
+          survey_open?: boolean
+          updated_at?: string
+        }
+        Update: {
+          academic_year?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          settings?: Json
+          survey_expires_at?: string | null
+          survey_hash?: string | null
+          survey_open?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      community_responses: {
+        Row: {
+          answers: Json
+          created_at: string
+          id: string
+          register_id: string
+          respondent_type: string
+          submission_id: string
+        }
+        Insert: {
+          answers: Json
+          created_at?: string
+          id?: string
+          register_id: string
+          respondent_type: string
+          submission_id: string
+        }
+        Update: {
+          answers?: Json
+          created_at?: string
+          id?: string
+          register_id?: string
+          respondent_type?: string
+          submission_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "community_responses_register_id_fkey"
+            columns: ["register_id"]
+            isOneToOne: false
+            referencedRelation: "community_registers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       conduct_followups: {
         Row: {
           created_at: string
@@ -4347,6 +4459,7 @@ export type Database = {
       asg_match: { Args: { _a: string; _b: string }; Returns: boolean }
       asg_norm: { Args: { _t: string }; Returns: string }
       can_access_plan_file: { Args: { _name: string }; Returns: boolean }
+      can_manage_community: { Args: never; Returns: boolean }
       circ_norm: { Args: { _t: string }; Returns: string }
       circular_log: {
         Args: { _event: string; _id: string; _typed_name?: string }
@@ -4359,6 +4472,16 @@ export type Database = {
       circular_sign: {
         Args: { _id: string; _save?: boolean; _signature: string }
         Returns: Json
+      }
+      community_survey_info: { Args: { _hash: string }; Returns: Json }
+      community_survey_submit: {
+        Args: {
+          _answers: Json
+          _hash: string
+          _submission: string
+          _type: string
+        }
+        Returns: string
       }
       delete_own_performance_evidence: {
         Args: { _id: string; _reason: string }
