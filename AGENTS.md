@@ -21,6 +21,7 @@
 - Recognition indicators live in one registry (src/lib/recognition.ts INDICATORS); add new platform indicators there only so scoring, settings and alerts pick them up automatically.
 - Store PD programs per program/year to keep annual totals separate.
 - Portfolios use CV/templates/evidence, owner writes/admin reads, private files, stable IDs, reviewed OCR and shared A4 captures to prevent drift.
+- Owner professional-evidence deletion uses an authenticated server function and an owner-scoped transactional RPC for reason logging and row deletion; checked storage removal and rollback prevent false success.
 - Portfolio covers use one typed registry with optional CDN backgrounds to synchronize selections/previews.
 - Store the performance-only display name inside the CV data and keep it independent from directory identity, so manual choices never alter names elsewhere.
 - Render portfolio evidence immediately after the index, grouped by item into four equal tiles per A4 page, so each bold item heading stays with its evidence.
