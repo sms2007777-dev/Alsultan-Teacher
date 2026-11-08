@@ -4360,6 +4360,10 @@ export type Database = {
         Args: { _id: string; _save?: boolean; _signature: string }
         Returns: Json
       }
+      delete_own_performance_evidence: {
+        Args: { _id: string; _reason: string }
+        Returns: undefined
+      }
       eval_due_alerts: { Args: never; Returns: undefined }
       eval_is_reviewer: { Args: never; Returns: boolean }
       eval_log: {

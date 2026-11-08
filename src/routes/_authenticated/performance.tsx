@@ -12,6 +12,9 @@ import { PerformancePortfolio } from "@/components/performance-portfolio";
 import { noticeLine, type PerfNotice } from "@/lib/perf-notices";
 import { PerformanceReports } from "@/components/performance-reports";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { deleteOwnEvidence } from "@/lib/evidence-deletion.functions";
+import { evidenceDeletionInput } from "@/lib/evidence-deletion";
 import { Celebration, GoldRing, Leaderboard, LevelCard } from "@/components/perf-celebrate";
 import { type CelebrationKind, celebrationFor, computeProgress, lineFor, levelFor, nearestItem } from "@/lib/perf-progress";
 
@@ -361,6 +364,21 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly, ownerName = "
   const [edit, setEdit] = useState<PerfItem[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const extract = useServerFn(extractPerfItems);
+  const deleteEvidence = useServerFn(deleteOwnEvidence);
+  const [deleting, setDeleting] = useState<Ev | null>(null);
+  const [deleteReason, setDeleteReason] = useState("");
+  async function confirmOwnerDelete() {
+    if (!deleting || busy) return;
+    const parsed = evidenceDeletionInput.safeParse({ id: deleting.id, reason: deleteReason });
+    if (!parsed.success) { toast.error(parsed.error.issues[0]?.message ?? "اكتب سبب الحذف"); return; }
+    setBusy(deleting.item_no);
+    try {
+      await deleteEvidence({ data: parsed.data });
+      setEvs((rows) => rows.filter((row) => row.id !== deleting.id));
+      setDeleting(null); setDeleteReason(""); toast.success("حُذف الشاهد نهائيًا وحُفظ سبب الحذف");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "تعذّر حذف الشاهد"); }
+    finally { setBusy(null); }
+  }
   const pick = useRef<{ no: string; replace?: Ev | undefined } | null>(null);
   const [viewer, setViewer] = useState<{ url: string; name: string; isPdf: boolean } | null>(null);
   const [editing, setEditing] = useState<{ ev: Ev; name: string } | null>(null);
@@ -396,6 +414,7 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly, ownerName = "
       supabase.from("perf_templates").select("items").eq("category", cat).maybeSingle(),
       supabase.from("perf_evidence").select("id, item_no, path, name, mime").eq("user_id", uid).eq("category", cat).order("created_at"),
     ]);
+    if (t.error || e.error) { toast.error("تعذّر تحميل الشواهد؛ حاول تحديث الصفحة"); return evs; }
     setItems((t.data?.items as PerfItem[]) ?? []); setEvs(e.data ?? []);
     return e.data ?? [];
   };
@@ -430,7 +449,6 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly, ownerName = "
     const nos = (items ?? []).map((i) => i.no);
     const before = computeProgress(nos, evs.map((x) => x.item_no));
     try {
-      if (p.replace) await remove(p.replace, true);
       for (const f of files.slice(0, room)) {
         if (!/^image\/|application\/pdf/.test(f.type)) { toast.error(`${f.name}: يُقبل PDF أو صورة فقط`); continue; }
         const blob = await compress(f);
@@ -439,8 +457,19 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly, ownerName = "
         const path = `${uid}/${cat}/${crypto.randomUUID()}.${ext}`;
         const up = await supabase.storage.from("perf-evidence").upload(path, blob, { contentType: blob.type || f.type });
         if (up.error) { toast.error(`تعذّر رفع ${f.name}${/size|large|exceed/i.test(up.error.message) ? ": الملف كبير جدًا" : ""}`); continue; }
-        await supabase.from("perf_evidence").insert({ user_id: uid, category: cat, item_no: p.no, path, name: f.name, mime: blob.type || f.type, size: blob.size });
-        log("upload", `${cat}/${p.no}/${f.name}`);
+        const values = { user_id: uid, category: cat, item_no: p.no, path, name: f.name, mime: blob.type || f.type, size: blob.size };
+        const saved = p.replace
+          ? await supabase.from("perf_evidence").update(values).eq("id", p.replace.id).eq("user_id", uid).select("id").single()
+          : await supabase.from("perf_evidence").insert(values).select("id").single();
+        if (saved.error) {
+          await supabase.storage.from("perf-evidence").remove([path]);
+          toast.error(`تعذّر حفظ ${f.name}؛ بقي الشاهد السابق دون تغيير`); continue;
+        }
+        if (p.replace) {
+          const removed = await supabase.storage.from("perf-evidence").remove([p.replace.path]);
+          if (removed.error) toast.warning("حُفظ البديل، وتعذّر تنظيف الملف السابق");
+        }
+        log(p.replace ? "replace" : "upload", `${cat}/${p.no}/${f.name}`);
       }
       if (files.length > room) toast.message(`رُفع ${room} فقط (الحد ${MAX})`);
       const fresh = await load();
@@ -451,16 +480,26 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly, ownerName = "
         setParty({ kind, text });
         if (kind === "level" || kind === "all") setTimeout(() => setCard(true), 2600);
       }
-    } finally { setBusy(null); pick.current = null; }
+    } catch { toast.error("تعذّر إكمال الرفع؛ تحقق من الاتصال"); }
+    finally { setBusy(null); pick.current = null; }
   }
-  async function remove(ev: Ev, silent = false) {
-    if (!silent && !confirm(`حذف الشاهد «${ev.name}»؟`)) return;
-    // Admin deletions keep the file so the owner can still view it (read-only).
-    if (!readOnly || silent) await supabase.storage.from("perf-evidence").remove([ev.path]);
-    await supabase.from("perf_evidence").delete().eq("id", ev.id);
-    log(silent ? "replace" : "delete", `${cat}/${ev.item_no}/${ev.name}`);
-    if (!silent) void notify({ kind: "delete", item_no: ev.item_no, name: ev.name, mime: ev.mime, path: ev.path });
-    if (!silent) setEvs((x) => x.filter((y) => y.id !== ev.id));
+  async function remove(ev: Ev) {
+    if (busy) return;
+    if (!readOnly) { setDeleteReason(""); setDeleting(ev); return; }
+    if (!isAdminProp || !confirm(`حذف الشاهد «${ev.name}»؟`)) return;
+    setBusy(ev.item_no);
+    try {
+      const archived = await supabase.from("perf_evidence_notices").insert({ user_id: uid, category: cat, kind: "delete", item_no: ev.item_no, name: ev.name, mime: ev.mime, path: ev.path }).select("id").single();
+      if (archived.error) throw archived.error;
+      const removed = await supabase.from("perf_evidence").delete().eq("id", ev.id).select("id").single();
+      if (removed.error) {
+        await supabase.from("perf_evidence_notices").delete().eq("id", archived.data.id);
+        throw removed.error;
+      }
+      setEvs((x) => x.filter((y) => y.id !== ev.id));
+      await load(); toast.success("حُذف الشاهد من الإنجاز وأُبقي للاطلاع");
+    } catch { toast.error("تعذّر حذف الشاهد؛ لم يكتمل الإجراء"); }
+    finally { setBusy(null); }
   }
   async function move(ev: Ev, to: string) {
     if ((byItem.get(to)?.length ?? 0) >= MAX) { toast.error("البند المستهدف مكتمل العدد"); return; }
@@ -507,6 +546,13 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly, ownerName = "
 
   return (
     <div className="grid gap-4">
+      <Dialog open={!!deleting} onOpenChange={(open) => { if (!open && !busy) setDeleting(null); }}>
+        <DialogContent dir="rtl" className="max-w-md">
+          <DialogHeader><DialogTitle>حذف الشاهد نهائيًا</DialogTitle><DialogDescription>سيُحذف «{deleting?.name}» وملفه نهائيًا، ولن يمكن استعادته.</DialogDescription></DialogHeader>
+          <label className="grid gap-2 text-sm">سبب الحذف <textarea aria-label="سبب الحذف" value={deleteReason} onChange={(e) => setDeleteReason(e.target.value)} maxLength={1000} rows={3} disabled={!!busy} className="w-full rounded-lg border border-border bg-background p-3" /></label>
+          <div className="flex justify-end gap-2"><Button variant="outline" disabled={!!busy} onClick={() => setDeleting(null)}>إلغاء</Button><Button variant="destructive" disabled={!!busy || !deleteReason.trim()} onClick={() => void confirmOwnerDelete()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}حذف نهائي</Button></div>
+        </DialogContent>
+      </Dialog>
       {viewer && (
         <div className="fixed inset-0 z-[120] flex flex-col bg-background">
           <div className="flex items-center gap-2 border-b border-border p-3">
@@ -588,7 +634,7 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly, ownerName = "
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={`rounded-full px-2.5 py-0.5 text-[11px] ${ok ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>{ok ? "مكتمل" : `غير مكتمل (${Math.min(list.length, 3).toLocaleString("ar-SA", { useGrouping: false })}/٣)`}</span>
                   <span className="text-xs text-muted-foreground">{list.length.toLocaleString("ar-SA", { useGrouping: false })} / {MAX.toLocaleString("ar-SA", { useGrouping: false })} شواهد</span>
-                  {!readOnly && <button disabled={list.length >= MAX || busy === it.no} onClick={() => choose(it.no)} className="mr-auto flex items-center gap-1 rounded-lg bg-gold/15 px-3 py-1.5 text-xs text-gold disabled:opacity-40">{busy === it.no ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}رفع شاهد</button>}
+                  {!readOnly && <button disabled={list.length >= MAX || !!busy} onClick={() => choose(it.no)} className="mr-auto flex items-center gap-1 rounded-lg bg-gold/15 px-3 py-1.5 text-xs text-gold disabled:opacity-40">{busy === it.no ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}رفع شاهد</button>}
                 </div>
                 {gone.length > 0 && (
                   <div className="grid gap-1.5">
@@ -614,7 +660,7 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly, ownerName = "
                             {items.filter((x) => x.no !== it.no).map((x) => <option key={x.no} value={x.no} disabled={(byItem.get(x.no)?.length ?? 0) >= MAX}>البند {x.no}{(byItem.get(x.no)?.length ?? 0) >= MAX ? " (ممتلئ)" : ""}</option>)}
                           </select>
                         )}
-                        {(!readOnly || isAdminProp) && <button onClick={() => remove(ev)} aria-label="حذف" title="حذف المرفق" className="p-1 text-destructive"><X className="h-4 w-4" /></button>}
+                        {(!readOnly || isAdminProp) && <Button size="icon" variant="ghost" disabled={!!busy} onClick={() => void remove(ev)} aria-label="حذف الشاهد" title="حذف الشاهد" className="h-8 w-8 shrink-0 text-destructive"><Trash2 className="h-4 w-4" /></Button>}
                       </div>
                     ))}
                   </div>
