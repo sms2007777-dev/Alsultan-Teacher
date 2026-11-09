@@ -4,6 +4,7 @@ import { ArrowRight, Download, FileCheck2, Lock, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SignaturePad } from "@/components/signature-pad";
+import { Button } from "@/components/ui/button";
 import { PdfPages } from "@/components/pdf-pages";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
@@ -39,6 +40,7 @@ function CircularView() {
   const [busy, setBusy] = useState(false);
   const [pdf, setPdf] = useState<string | null>(null);
   const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
+  const [opened, setOpened] = useState(false);
   const [atts, setAtts] = useState<{ url: string; blob: Blob; name: string; mime: string }[]>([]);
   const visited = useRef(false);
 
@@ -61,6 +63,7 @@ function CircularView() {
   }, [id]);
   useEffect(() => { void supabase.from("user_signatures").select("signature").eq("user_id", user.id).maybeSingle().then(({ data }) => { if (data) { setSaved(data.signature); setUseSaved(true); } }); }, [user.id]);
   useEffect(() => () => { if (pdf) URL.revokeObjectURL(pdf); }, [pdf]);
+  useEffect(() => () => { atts.forEach((a) => URL.revokeObjectURL(a.url)); }, [atts]);
 
   const mine = statusOf(evs, user.id);
 
@@ -95,15 +98,19 @@ function CircularView() {
     if (!c) return;
     setBusy(true);
     try {
-      const blob = await getPdf();
-      setPdfBlob(blob);
-      setPdf(URL.createObjectURL(blob));
+      if (c.file_path) {
+        const blob = await getPdf();
+        setPdfBlob(blob);
+        setPdf(URL.createObjectURL(blob));
+      }
       const list: { url: string; blob: Blob; name: string; mime: string }[] = [];
-      for (const a of (((c as any).attachments ?? []) as { path: string; name: string; mime: string }[])) {
+      for (const a of c.attachments ?? []) {
         const r = await supabase.storage.from("circulars").download(a.path);
         if (r.data) { const b = new Blob([r.data], { type: a.mime || r.data.type }); list.push({ url: URL.createObjectURL(b), blob: b, name: a.name, mime: a.mime || r.data.type }); }
+        else toast.error(`تعذّر تحميل المرفق «${a.name}»؛ أعد فتح التعميم للمحاولة`);
       }
       setAtts(list);
+      setOpened(true);
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   }
 
@@ -138,7 +145,7 @@ function CircularView() {
         {me && (
           <section className="mt-6 rounded-2xl border border-border bg-card p-5">
             {!mine.signed ? (<>
-              <div className="mb-3 flex items-center gap-2 font-bold"><Lock className="h-5 w-5 text-gold" />الملف مقفل حتى الإقرار والتوقيع</div>
+              <div className="mb-3 flex items-center gap-2 font-bold"><Lock className="h-5 w-5 text-gold" />التعميم ومرفقاته مقفلة حتى الإقرار والتوقيع</div>
               <label className="flex items-start gap-2 text-sm leading-7"><input type="checkbox" className="mt-2" checked={agree} onChange={(e) => setAgree(e.target.checked)} />أقرّ أنا <b className="mx-1">{me.person_name}</b> باستلام هذا التعميم والاطلاع على ما ورد فيه والالتزام بتنفيذه.</label>
               <div className="mt-4">
                 {saved && <div className="mb-3 flex flex-wrap gap-2 text-sm">
@@ -154,15 +161,16 @@ function CircularView() {
               <SignStamp e={mine.signed} name={me.person_name} />
               <div className="mt-3 flex flex-wrap items-center gap-3 text-sm"><FileCheck2 className="h-5 w-5 text-primary" />وقّعت بتاريخ {fmtDT(mine.signed.created_at)}</div>
               <div className="mt-4 flex flex-wrap gap-2">
-                <button disabled={busy} onClick={() => void openFile()} className="rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "جارٍ الفتح…" : "فتح ملف التعميم"}</button>
-                <button disabled={busy} onClick={() => void downloadPdf()} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-4 py-2.5 text-sm font-bold text-primary disabled:opacity-50"><Download className="h-4 w-4" />تحميل التعميم PDF</button>
+                <Button disabled={busy} onClick={() => void openFile()}>{busy ? "جارٍ الفتح…" : "فتح التعميم ومرفقاته"}</Button>
+                {c.file_path && <Button variant="outline" disabled={busy} onClick={() => void downloadPdf()}><Download className="h-4 w-4" />تحميل التعميم PDF</Button>}
               </div>
             </>)}
           </section>
         )}
-        {!me && isAdmin && !pdf && <div className="mt-4 flex flex-wrap gap-2"><button disabled={busy} onClick={() => void openFile()} className="rounded-lg border border-border px-4 py-2 text-sm font-bold">معاينة الملف (المشرف)</button><button disabled={busy} onClick={() => void downloadPdf()} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-4 py-2 text-sm font-bold text-primary"><Download className="h-4 w-4" />تحميل التعميم PDF</button></div>}
+        {!me && isAdmin && <div className="mt-4 flex flex-wrap gap-2"><Button variant="outline" disabled={busy} onClick={() => void openFile()}>معاينة التعميم (المشرف)</Button>{c.file_path && <Button variant="outline" disabled={busy} onClick={() => void downloadPdf()}><Download className="h-4 w-4" />تحميل التعميم PDF</Button>}</div>}
+        {opened && c.content?.trim() && <section className="mt-6 border-y border-border py-6"><h2 className="mb-3 font-display text-xl">نص التعميم الرسمي</h2><p className="whitespace-pre-wrap break-words text-sm leading-8">{c.content}</p></section>}
         {pdf && <PdfPages url={pdf} title="ملف التعميم" stamp={c.internal_letter && !c.letter_stamp ? "تعميم داخلي" : undefined} />}
-        {pdf && atts.length > 0 && <div className="mt-6"><h3 className="mb-3 font-bold">المرفقات ({atts.length})</h3><div className="grid gap-4">{atts.map((a, i) => <div key={i}><div className="mb-1 flex items-center justify-between gap-2 text-sm"><span className="truncate font-medium">{a.name}</span><button type="button" onClick={() => void deliverFile(a.blob, a.name)} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs text-primary"><Download className="h-3.5 w-3.5" />تحميل</button></div>{a.mime.startsWith("image/") ? <figure className="rounded-xl border border-border bg-card p-2"><img src={a.url} alt={a.name} className="mx-auto max-h-[80vh] rounded" /></figure> : a.mime === "application/pdf" ? <PdfPages url={a.url} title={a.name} /> : null}</div>)}</div></div>}
+        {opened && atts.length > 0 && <div className="mt-6"><h3 className="mb-3 font-bold">المرفقات ({atts.length})</h3><div className="grid gap-4">{atts.map((a, i) => <div key={i}><div className="mb-1 flex items-center justify-between gap-2 text-sm"><span className="min-w-0 break-all font-medium">{a.name}</span><Button variant="outline" size="sm" onClick={() => void deliverFile(a.blob, a.name)} className="shrink-0"><Download className="h-3.5 w-3.5" />تحميل</Button></div>{a.mime.startsWith("image/") ? <figure className="rounded-xl border border-border bg-card p-2"><img src={a.url} alt={a.name} className="mx-auto max-h-[80vh] rounded" /></figure> : a.mime === "application/pdf" ? <PdfPages url={a.url} title={a.name} /> : null}</div>)}</div></div>}
 
         {rows.some((x) => !x.s.done) && <UnsignedBoard rows={rows} isAdmin={!!isAdmin} total={recs.length} done={done} onSign={async (list) => {
           if (!window.confirm(`تسجيل التوقيع اليدوي لـ ${list.length} ${list.length === 1 ? "مستلم" : "مستلمين"}؟`)) return;
