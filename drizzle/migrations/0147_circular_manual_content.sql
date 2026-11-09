@@ -1,0 +1,2 @@
+ALTER TABLE public.circulars ADD COLUMN IF NOT EXISTS content text NOT NULL DEFAULT '';
+COMMENT ON COLUMN public.circulars.content IS 'Optional manually authored official circular text; existing file-based circulars remain unchanged.';

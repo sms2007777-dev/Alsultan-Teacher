@@ -10,7 +10,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { getCircularRecipients } from "@/lib/circular-recipients.functions";
 import { recipientIds, type CircularPerson } from "@/lib/circular-recipients";
 import { IconEvidence } from "@/components/sultan-icons";
-import { type CEvent, type Circular, type Recipient, fmtNo, shareUrl, statusOf, whatsappUrl } from "@/lib/circulars";
+import { type CEvent, type Circular, type Recipient, fmtNo, hasCircularContent, shareUrl, statusOf, whatsappUrl } from "@/lib/circulars";
 
 export const Route = createFileRoute("/_authenticated/circulars")({
   head: () => ({
@@ -27,6 +27,7 @@ export const Route = createFileRoute("/_authenticated/circulars")({
 });
 
 type Person = CircularPerson;
+type CircularDraft = Partial<Circular> & { selected?: string[]; file?: File | null; newFiles?: File[]; removedAtts?: string[] };
 
 function CircularsPage() {
   const { isAdmin, user } = Route.useRouteContext();
@@ -34,7 +35,7 @@ function CircularsPage() {
   const [recs, setRecs] = useState<Recipient[]>([]);
   const [evs, setEvs] = useState<CEvent[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
-  const [edit, setEdit] = useState<Partial<Circular> & { selected?: string[]; file?: File | null } | null>(null);
+  const [edit, setEdit] = useState<CircularDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [q, setQ] = useState("");
   const [tab, setTab] = useState<"circ" | "letters">("circ");
@@ -59,12 +60,15 @@ function CircularsPage() {
   async function save() {
     if (!edit) return;
     if (!edit.title?.trim()) { toast.error("اكتب عنوان التعميم"); return; }
-    if (!edit.id && !edit.file) { toast.error("ارفع ملف PDF للتعميم"); return; }
+    if (!hasCircularContent(edit)) { toast.error("اكتب نص التعميم أو أرفق ملف PDF"); return; }
     if (edit.file && edit.file.type !== "application/pdf") { toast.error("الملف يجب أن يكون PDF"); return; }
     if (!peopleReady) { toast.error("انتظر اكتمال تحميل جميع المستلمين"); return; }
     const selected = recipientIds(people, edit.audience ?? "selected", edit.selected);
     if (!selected.length) { toast.error("حدد المستلمين"); return; }
     setBusy(true);
+    const uploaded: string[] = [];
+    const obsolete: string[] = [...(edit.removedAtts ?? [])];
+    let committed = false;
     try {
       const id = edit.id ?? crypto.randomUUID();
       let file_path = edit.file_path ?? "", file_name = edit.file_name ?? "";
@@ -73,33 +77,38 @@ function CircularsPage() {
         const path = `${id}/${Date.now()}.pdf`;
         const { error } = await supabase.storage.from("circulars").upload(path, edit.file, { contentType: "application/pdf" });
         if (error) throw error;
-        if (file_path) await supabase.storage.from("circulars").remove([file_path]);
+        uploaded.push(path);
+        if (file_path) obsolete.push(file_path);
         file_path = path; file_name = edit.file.name;
       }
-      const atts = [...((edit as any).attachments ?? []) as { path: string; name: string; mime: string }[]];
-      for (const f of ((edit as any).newFiles ?? []) as File[]) {
+      const atts = [...(edit.attachments ?? [])];
+      for (const f of edit.newFiles ?? []) {
         const b = await compressImage(f);
         if (b.size > MAX_UPLOAD) throw new Error(`المرفق «${f.name}» أكبر من ١٠ ميجابايت`);
         const ext = b === f ? (f.name.split(".").pop() || "bin").replace(/[^a-z0-9]/gi, "") : "jpg";
         const path = `${id}/att-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
         const { error } = await supabase.storage.from("circulars").upload(path, b, { contentType: b.type || f.type || "application/octet-stream" });
         if (error) throw error;
+        uploaded.push(path);
         atts.push({ path, name: f.name, mime: b.type || f.type });
       }
-      const removed = ((edit as any).removedAtts ?? []) as string[];
-      if (removed.length) await supabase.storage.from("circulars").remove(removed);
-      const row = { id, title: edit.title.trim(), circular_ref: edit.circular_ref || null, circular_date: edit.circular_date || new Date().toISOString().slice(0, 10), audience: edit.audience ?? "selected", file_path, file_name, attachments: atts, internal_letter: sharingLetter ? true : !!edit.internal_letter, letter_stamp: sharingLetter ? true : !!edit.letter_stamp };
+      const row = { id, title: edit.title.trim(), content: edit.content?.trim() ?? "", circular_ref: edit.circular_ref || null, circular_date: edit.circular_date || new Date().toISOString().slice(0, 10), audience: edit.audience ?? "selected", file_path, file_name, attachments: atts, internal_letter: sharingLetter ? true : !!edit.internal_letter, letter_stamp: sharingLetter ? true : !!edit.letter_stamp };
       const { error } = await supabase.from("circulars").upsert(row);
       if (error) throw error;
+      committed = true;
       const existing = recs.filter((r) => r.circular_id === id);
       const remove = existing.filter((r) => !selected.includes(r.user_id)).map((r) => r.id);
-      if (remove.length) await supabase.from("circular_recipients").delete().in("id", remove);
+      if (remove.length) { const { error: recipientError } = await supabase.from("circular_recipients").delete().in("id", remove); if (recipientError) throw recipientError; }
       const add = selected.filter((u) => !existing.some((r) => r.user_id === u)).map((u) => {
         const p = people.find((x) => x.user_id === u);
         if (!p) throw new Error("أعد تحميل قائمة المستلمين");
         return { circular_id: id, user_id: u, person_name: p.name, person_kind: p.kind };
       });
       if (add.length) { const { error: e2 } = await supabase.from("circular_recipients").insert(add); if (e2) throw e2; }
+      if (obsolete.length) {
+        const { error: cleanupError } = await supabase.storage.from("circulars").remove(obsolete);
+        if (cleanupError) toast.warning("حُفظ التعميم، وتعذّر تنظيف بعض المرفقات المستبدلة");
+      }
       if (sharingLetter) {
         const url = shareUrl(id);
         setLetterLink(url);
@@ -108,7 +117,10 @@ function CircularsPage() {
         setSharingLetter(null); setTab("letters");
       } else toast.success("تم حفظ التعميم");
       setEdit(null); await load();
-    } catch (e) { toast.error(`تعذر الحفظ: ${(e as Error).message}`); } finally { setBusy(false); }
+    } catch (e) {
+      if (!committed && uploaded.length) await supabase.storage.from("circulars").remove(uploaded);
+      toast.error(`${committed ? "حُفظ التعميم، لكن تعذّر تحديث المستلمين؛ أعد الحفظ" : "تعذر الحفظ"}: ${(e as Error).message}`);
+    } finally { setBusy(false); }
   }
 
   async function del(c: Circular) {
@@ -200,12 +212,13 @@ function CircularsPage() {
               <label className="text-sm sm:col-span-2">العنوان<input value={edit.title ?? ""} onChange={(e) => setEdit({ ...edit, title: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
               <label className="text-sm">{sharingLetter ? "رقم الخطاب" : "رقم التعميم"}<input inputMode="numeric" value={edit.circular_ref ?? (edit.circular_no == null ? "" : String(edit.circular_no))} onChange={(e) => { const v = e.target.value.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\D/g, ""); setEdit({ ...edit, circular_ref: v || null, circular_no: null }); }} placeholder={sharingLetter ? "اكتب رقم الخطاب" : "اكتب رقم التعميم"} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
               <label className="text-sm">التاريخ<input type="date" value={edit.circular_date ?? ""} onChange={(e) => setEdit({ ...edit, circular_date: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
-              {sharingLetter ? <div className="text-sm sm:col-span-2 text-primary">ملف الخطاب جاهز للإرسال</div> : <label className="text-sm">ملف PDF {edit.file_name && <span className="text-xs text-muted-foreground">(الحالي: {edit.file_name})</span>}<input type="file" accept="application/pdf" onChange={(e) => setEdit({ ...edit, file: e.target.files?.[0] ?? null })} className="mt-1 w-full text-sm" /></label>}
-              {!sharingLetter && <div className="text-sm sm:col-span-2">مرفقات إضافية (ملفات وصور متعددة)
-                <input type="file" multiple accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onChange={(e) => { const fs = Array.from(e.target.files ?? []); e.target.value = ""; setEdit({ ...edit, newFiles: [...((edit as any).newFiles ?? []), ...fs] } as any); }} className="mt-1 w-full text-sm" />
+              {!sharingLetter && <label className="text-sm sm:col-span-2">نص التعميم الرسمي (كتابة يدوية)<textarea rows={6} value={edit.content ?? ""} onChange={(e) => setEdit({ ...edit, content: e.target.value })} className="mt-2 w-full resize-y rounded-lg border border-border bg-background px-3 py-2 leading-7" /></label>}
+              {sharingLetter ? <div className="text-sm sm:col-span-2 text-primary">ملف الخطاب جاهز للإرسال</div> : <label className="text-sm sm:col-span-2">ملف PDF الرئيسي (اختياري مع النص) {edit.file_name && <span className="text-xs text-muted-foreground">(الحالي: {edit.file_name})</span>}<input type="file" accept="application/pdf" onChange={(e) => setEdit({ ...edit, file: e.target.files?.[0] ?? null })} className="mt-1 w-full text-sm" /></label>}
+              {!sharingLetter && <div className="text-sm sm:col-span-2">المرفقات — عدة ملفات PDF أو صور (١٠ ميجابايت لكل ملف)
+                <input aria-label="مرفقات التعميم" type="file" multiple accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onChange={(e) => { const fs = Array.from(e.target.files ?? []); e.target.value = ""; setEdit({ ...edit, newFiles: [...(edit.newFiles ?? []), ...fs] }); }} className="mt-1 w-full text-sm" />
                 <ul className="mt-2 grid gap-1">
-                  {(((edit as any).attachments ?? []) as { path: string; name: string }[]).map((a) => <li key={a.path} className="flex items-center justify-between rounded border border-border px-2 py-1 text-xs"><span>{a.name}</span><button type="button" className="text-destructive" onClick={() => setEdit({ ...edit, attachments: ((edit as any).attachments as { path: string }[]).filter((x) => x.path !== a.path), removedAtts: [...((edit as any).removedAtts ?? []), a.path] } as any)}>حذف</button></li>)}
-                  {(((edit as any).newFiles ?? []) as File[]).map((f, i) => <li key={i} className="flex items-center justify-between rounded border border-dashed border-border px-2 py-1 text-xs"><span>{f.name} (جديد)</span><button type="button" className="text-destructive" onClick={() => setEdit({ ...edit, newFiles: ((edit as any).newFiles as File[]).filter((_, j) => j !== i) } as any)}>إزالة</button></li>)}
+                  {(edit.attachments ?? []).map((a) => <li key={a.path} className="flex min-w-0 items-center justify-between gap-2 rounded border border-border px-2 py-1 text-xs"><span className="break-all">{a.name}</span><Button variant="ghost" size="icon" aria-label={`حذف ${a.name}`} className="shrink-0 text-destructive" disabled={busy} onClick={() => setEdit({ ...edit, attachments: (edit.attachments ?? []).filter((x) => x.path !== a.path), removedAtts: [...(edit.removedAtts ?? []), a.path] })}><X className="h-4 w-4" /></Button></li>)}
+                  {(edit.newFiles ?? []).map((f, i) => <li key={i} className="flex min-w-0 items-center justify-between gap-2 rounded border border-dashed border-border px-2 py-1 text-xs"><span className="break-all">{f.name} (جديد)</span><Button variant="ghost" size="icon" aria-label={`إزالة ${f.name}`} className="shrink-0 text-destructive" disabled={busy} onClick={() => setEdit({ ...edit, newFiles: (edit.newFiles ?? []).filter((_, j) => j !== i) })}><X className="h-4 w-4" /></Button></li>)}
                 </ul>
               </div>}
             </div>

@@ -1030,6 +1030,13 @@
       "when": 1794216336658,
       "tag": "0146_restrict_eval_approval_to_owner",
       "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1794220563825,
+      "tag": "0147_circular_manual_content",
+      "breakpoints": true
     }
   ]
 }

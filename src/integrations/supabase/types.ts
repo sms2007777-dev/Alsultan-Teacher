@@ -415,6 +415,7 @@ export type Database = {
           circular_date: string
           circular_no: number | null
           circular_ref: string | null
+          content: string
           created_at: string
           created_by: string | null
           file_name: string
@@ -431,6 +432,7 @@ export type Database = {
           circular_date?: string
           circular_no?: number | null
           circular_ref?: string | null
+          content?: string
           created_at?: string
           created_by?: string | null
           file_name?: string
@@ -447,6 +449,7 @@ export type Database = {
           circular_date?: string
           circular_no?: number | null
           circular_ref?: string | null
+          content?: string
           created_at?: string
           created_by?: string | null
           file_name?: string
