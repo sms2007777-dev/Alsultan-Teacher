@@ -59,6 +59,7 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
   const [people, setPeople] = useState<Person[]>([]);
   const [notifs, setNotifs] = useState<Notif[]>([]);
   const [reviewer, setReviewer] = useState(isAdmin);
+  const [canApprove, setCanApprove] = useState(false);
   const [tab, setTab] = useState<string>("mine");
   const [open, setOpen] = useState<string | null>(null);
   const [edit, setEdit] = useState<Partial<Req> | null>(null);
@@ -67,7 +68,7 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
 
   const load = useCallback(async () => {
     await supabase.rpc("eval_due_alerts");
-    const [r1, r2, r3, r4, r5, r6, r7, rv] = await Promise.all([
+    const [r1, r2, r3, r4, r5, r6, r7, rv, approval] = await Promise.all([
       supabase.from("eval_roles").select("*").order("sort"),
       supabase.from("eval_role_members").select("*"),
       supabase.from("eval_nodes").select("*").order("sort").order("created_at"),
@@ -76,10 +77,12 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
       supabase.from("eval_evidence").select("*").order("created_at", { ascending: false }),
       supabase.from("eval_notifications").select("*").order("created_at", { ascending: false }).limit(50),
       supabase.rpc("eval_is_reviewer"),
+      supabase.rpc("eval_can_approve"),
     ]);
     setRoles((r1.data ?? []) as Role[]); setMembers((r2.data ?? []) as Member[]); setNodes((r3.data ?? []) as Node[]);
     setReqs((r4.data ?? []) as Req[]); setAsg((r5.data ?? []) as Asg[]); setEvs((r6.data ?? []) as Ev[]); setNotifs((r7.data ?? []) as Notif[]);
     const rev = Boolean(rv.data) || isAdmin; setReviewer(rev);
+    setCanApprove(!approval.error && approval.data === true);
     setTab((t) => (t === "mine" && rev ? "dash" : t));
   }, [isAdmin]);
   useEffect(() => { void load(); }, [load]);
@@ -106,7 +109,7 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
     ...(isAdmin ? [["roles", "الأدوار والمسؤوليات"]] : []),
     ...(reviewer ? [["reports", "التقارير"]] : []),
   ];
-  const ctx = { roles, members, nodes, reqs: active, allReqs: reqs, asg, evs, people, isAdmin, reviewer, userId, schoolInfo, reload: load, openReq: setOpen, editReq: setEdit };
+  const ctx = { roles, members, nodes, reqs: active, allReqs: reqs, asg, evs, people, isAdmin, reviewer, canApprove, userId, schoolInfo, reload: load, openReq: setOpen, editReq: setEdit };
 
   return (
     <div>
@@ -174,7 +177,7 @@ function Steps({ s }: { s: string }) {
   return <div className="flex gap-1">{STEPS.map((k, j) => <span key={k} className={`h-1.5 flex-1 rounded-full ${j <= i ? (s === "needs_completion" || s === "late" ? "bg-destructive" : j === 3 ? "bg-gold" : "bg-primary") : "bg-muted"}`} />)}</div>;
 }
 
-type Ctx = { roles: Role[]; members: Member[]; nodes: Node[]; reqs: Req[]; allReqs: Req[]; asg: Asg[]; evs: Ev[]; people: Person[]; isAdmin: boolean; reviewer: boolean; userId: string; schoolInfo: SchoolInfo; reload: () => Promise<void>; openReq: (id: string) => void; editReq: (r: Partial<Req>) => void };
+type Ctx = { roles: Role[]; members: Member[]; nodes: Node[]; reqs: Req[]; allReqs: Req[]; asg: Asg[]; evs: Ev[]; people: Person[]; isAdmin: boolean; reviewer: boolean; canApprove: boolean; userId: string; schoolInfo: SchoolInfo; reload: () => Promise<void>; openReq: (id: string) => void; editReq: (r: Partial<Req>) => void };
 
 /** اسم صاحب الدور الوظيفي من بيانات المنصة (مدير المدرسة والوكلاء). */
 function roleHolder(name: string, s: SchoolInfo): string {
@@ -440,7 +443,7 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
         {ctx.reviewer && (
           <div className="flex w-full flex-wrap gap-2 rounded-xl bg-muted/50 p-3">
             <input className={`${inp} flex-1`} placeholder="ملاحظة المراجعة (إلزامية عند الإعادة)" value={note} onChange={(e) => setNote(e.target.value)} />
-            <button disabled={busy || r.status === "completed"} onClick={() => setStatus("completed")} className={btnP}><Check className="h-4 w-4" />اعتماد</button>
+            {ctx.canApprove && <Button disabled={busy || r.status === "completed"} onClick={() => setStatus("completed")}><Check className="h-4 w-4" />اعتماد</Button>}
             <button disabled={busy} onClick={() => setStatus("needs_completion")} className={btn}>إعادة للاستكمال</button>
           </div>
         )}

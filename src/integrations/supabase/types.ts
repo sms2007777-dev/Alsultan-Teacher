@@ -4487,6 +4487,7 @@ export type Database = {
         Args: { _id: string; _reason: string }
         Returns: undefined
       }
+      eval_can_approve: { Args: never; Returns: boolean }
       eval_due_alerts: { Args: never; Returns: undefined }
       eval_is_reviewer: { Args: never; Returns: boolean }
       eval_log: {
