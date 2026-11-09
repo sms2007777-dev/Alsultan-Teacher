@@ -1023,6 +1023,13 @@
       "when": 1794144650438,
       "tag": "0145_community_partnership_registry",
       "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1794216336658,
+      "tag": "0146_restrict_eval_approval_to_owner",
+      "breakpoints": true
     }
   ]
 }
