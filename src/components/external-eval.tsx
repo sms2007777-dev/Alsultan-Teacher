@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Archive, Bell, Check, ChevronDown, Eye, FileUp, History, Pencil, Plus, Printer, RefreshCw, Search, Trash2, Upload, X } from "lucide-react";
+import { Archive, Bell, Check, ChevronLeft, ChevronRight, Layers3, Users, CheckCircle2, ChevronDown, Eye, FileUp, History, Pencil, Plus, Printer, RefreshCw, Search, Trash2, Upload, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { reportPdfPages } from "@/lib/performance-reports";
 import { compressImage } from "@/lib/compress-image";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { currentEvidenceCount, evalDisplayState } from "@/lib/eval-presentation";
 import { extractEvalRequirements } from "@/lib/external-eval.functions";
 
 type Role = { id: string; name: string; sort: number; can_review: boolean };
@@ -19,8 +22,8 @@ type Person = { user_id: string; name: string; title: string };
 type Notif = { id: string; title: string; body: string; is_read: boolean; created_at: string; req_id: string | null };
 type SchoolInfo = { school: string; principal: string; edu: string; students: string; schoolDep: string };
 
-const STATUS: Record<string, string> = { not_started: "لم يبدأ", in_progress: "قيد التنفيذ", submitted: "مرفوع للمراجعة", needs_completion: "يحتاج إلى استكمال", completed: "مكتمل", late: "متأخر" };
-const STATUS_CLS: Record<string, string> = { not_started: "bg-muted text-muted-foreground", in_progress: "bg-primary/10 text-primary", submitted: "bg-gold/20 text-foreground", needs_completion: "bg-destructive/10 text-destructive", completed: "bg-primary text-primary-foreground", late: "bg-destructive text-destructive-foreground" };
+const STATUS: Record<string, string> = { not_started: "لم يبدأ", in_progress: "قيد التنفيذ", uploaded: "رُفعت الشواهد", submitted: "مرفوع للمراجعة", needs_completion: "يحتاج إلى استكمال", completed: "مكتمل", late: "متأخر" };
+const STATUS_CLS: Record<string, string> = { not_started: "bg-muted text-muted-foreground", in_progress: "bg-primary/10 text-primary", uploaded: "bg-success/10 text-success", submitted: "bg-gold/20 text-foreground", needs_completion: "bg-destructive/10 text-destructive", completed: "bg-primary text-primary-foreground", late: "bg-destructive text-destructive-foreground" };
 const PRIORITY: Record<string, string> = { high: "عالية", medium: "متوسطة", low: "منخفضة" };
 const LEVEL: Record<string, string> = { domain: "مجال", standard: "معيار", indicator: "مؤشر", section: "قسم فرعي" };
 const CHILD: Record<string, string> = { domain: "standard", standard: "indicator", indicator: "section", section: "section" };
@@ -30,6 +33,8 @@ export const effStatus = (r: Pick<Req, "status" | "due_date">) => (r.status !== 
 const inp = "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm";
 const btn = "inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-sm hover:border-gold";
 const btnP = "inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50";
+
+const displayState = (r: Req, evs: Ev[]) => evalDisplayState(r, currentEvidenceCount(evs, r.id));
 
 function Badge({ s }: { s: string }) { return <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_CLS[s]}`}>{STATUS[s]}</span>; }
 function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
@@ -104,10 +109,10 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
 
   return (
     <div>
-      <Hero list={reviewer ? active : mine} mine={!reviewer} />
+      <Hero list={reviewer ? active : mine} mine={!reviewer} evs={evs} />
       <div className="sticky top-0 z-20 -mx-1 mb-5 flex items-center gap-2 bg-background/85 px-1 py-2 backdrop-blur">
         <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto rounded-2xl border border-border bg-card p-1 shadow-sm [scrollbar-width:none]">
-          {tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k!)} className={`shrink-0 rounded-xl px-4 py-2 text-sm font-bold transition-all ${tab === k ? "bg-primary text-primary-foreground shadow-md" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>{l}{k === "mine" && mine.length > 0 && <span className={`ms-1.5 rounded-full px-1.5 text-[11px] ${tab === k ? "bg-gold text-foreground" : "bg-muted"}`}>{mine.length}</span>}</button>)}
+          {tabs.map(([k, l]) => <Button variant="ghost" key={k} onClick={() => setTab(k ?? "mine")} className={`shrink-0 rounded-xl px-4 py-2 text-sm font-bold transition-all ${tab === k ? "bg-primary text-primary-foreground shadow-md" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>{l}{k === "mine" && mine.length > 0 && <span className={`ms-1.5 rounded-full px-1.5 text-[11px] ${tab === k ? "bg-gold text-foreground" : "bg-muted"}`}>{mine.length}</span>}</Button>)}
         </div>
         <div className="relative shrink-0">
           <button onClick={() => { setNotifOpen((o) => !o); }} className={btn} aria-label="الإشعارات"><Bell className="h-4 w-4" />{unread > 0 && <span className="rounded-full bg-destructive px-1.5 text-xs text-destructive-foreground">{unread}</span>}</button>
@@ -142,13 +147,12 @@ function Ring({ v, size = 96 }: { v: number; size?: number }) {
     </div>
   );
 }
-function Hero({ list, mine }: { list: Req[]; mine: boolean }) {
-  const c = (s: string) => list.filter((r) => effStatus(r) === s).length;
+function Hero({ list, mine, evs }: { list: Req[]; mine: boolean; evs: Ev[] }) {
+  const c = (s: string) => list.filter((r) => displayState(r, evs) === s).length;
   const done = c("completed"); const v = list.length ? Math.round((done / list.length) * 100) : 0;
-  const stats = [["الكل", list.length], ["مكتمل", done], ["للمراجعة", c("submitted")], ["قيد التنفيذ", c("in_progress")], ["استكمال", c("needs_completion")], ["متأخر", c("late")]] as const;
+  const stats = [["المتطلبات", list.length], ["معتمدة", done], ["رُفعت الشواهد", c("uploaded")], ["للمراجعة", c("submitted")], ["قيد التنفيذ", c("in_progress")], ["متأخرة", c("late")]] as const;
   return (
-    <div className="relative mb-4 overflow-hidden rounded-3xl bg-primary p-5 text-primary-foreground shadow-lg">
-      <div className="pointer-events-none absolute -end-10 -top-10 h-40 w-40 rounded-full bg-gold/20 blur-2xl" />
+    <div className="relative mb-5 border-b-4 border-gold bg-primary p-5 text-primary-foreground sm:p-6">
       <div className="relative flex items-center gap-4">
         <Ring v={v} />
         <div className="min-w-0">
@@ -158,7 +162,7 @@ function Hero({ list, mine }: { list: Req[]; mine: boolean }) {
         </div>
       </div>
       <div className="relative mt-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
-        {stats.map(([l, n]) => <div key={l} className="rounded-xl bg-primary-foreground/10 px-2 py-2 text-center"><div className="font-display text-lg font-extrabold">{n}</div><div className="text-[11px] text-primary-foreground/75">{l}</div></div>)}
+        {stats.map(([l, n]) => <div key={l} className="border-s border-primary-foreground/20 px-2 py-1 text-center"><div className="font-display text-lg font-extrabold">{n}</div><div className="text-[11px] text-primary-foreground/75">{l}</div></div>)}
       </div>
     </div>
   );
@@ -232,92 +236,97 @@ function applyFilters(ctx: Ctx, list: Req[], f: Record<string, string>) {
     if (f["role"] && r.role_id !== f["role"]) return false;
     if (f["domain"] && !path.includes(f["domain"])) return false;
     if (f["standard"] && !path.includes(f["standard"])) return false;
-    if (f["status"] && effStatus(r) !== f["status"]) return false;
+    if (f["status"] && displayState(r, ctx.evs) !== f["status"]) return false;
     if (f["due"] && (!r.due_date || r.due_date > f["due"])) return false;
     return true;
   });
 }
 
+function ProgressBar({ value }: { value: number }) {
+  return <progress aria-label="نسبة الإنجاز" max={100} value={value} className="ee-progress h-2 w-full" />;
+}
+
 function Dashboard(ctx: Ctx) {
   const [f, setF] = useState<Record<string, string>>({});
+  const [selected, setSelected] = useState("");
   const list = applyFilters(ctx, ctx.reqs, f);
-  const c = (s: string) => list.filter((r) => effStatus(r) === s).length;
-  const cards = [["إجمالي المتطلبات", list.length], ["مكتملة", c("completed")], ["قيد التنفيذ", c("in_progress") + c("submitted")], ["تحتاج استكمال", c("needs_completion")], ["متأخرة", c("late")], ["نسبة الإنجاز", `${pct(list)}٪`]] as const;
   const domains = ctx.nodes.filter((n) => !n.parent_id && !n.archived);
   const under = (id: string) => list.filter((r) => nodePath(ctx.nodes, r.node_id).some((n) => n.id === id));
-  const people = [...new Map(ctx.asg.map((a) => [a.user_id, a.name])).entries()].map(([id, name]) => ({ id, name, l: list.filter((r) => ctx.asg.some((a) => a.req_id === r.id && a.user_id === id)) })).filter((p) => p.l.length).sort((a, b) => pct(a.l) - pct(b.l));
-  const soon = list.filter((r) => r.status !== "completed" && r.due_date && r.due_date >= today()).sort((a, b) => a.due_date!.localeCompare(b.due_date!)).slice(0, 8);
-  const latest = ctx.evs.filter((e) => !e.superseded && list.some((r) => r.id === e.req_id)).slice(0, 8);
-  const Bar = ({ v }: { v: number }) => <div className="h-2 w-full overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${v}%` }} /></div>;
+  const uncategorized = list.filter((r) => !nodePath(ctx.nodes, r.node_id).some((n) => domains.some((d) => d.id === n.id)));
+  const choices = [...domains.map((d) => ({ id: d.id, title: d.title, rows: under(d.id) })), ...(uncategorized.length ? [{ id: "unclassified", title: "غير مصنف", rows: uncategorized }] : [])];
+  const current = choices.find((d) => d.id === (f["domain"] || selected)) ?? choices.find((d) => d.rows.length) ?? choices[0];
+  const focused = current?.rows ?? [];
+  const standards = ctx.nodes.filter((n) => n.parent_id === current?.id && !n.archived);
+  const people = [...new Map(ctx.asg.map((a) => [a.user_id, a.name])).entries()].map(([id, name]) => ({ id, name, rows: list.filter((r) => ctx.asg.some((a) => a.req_id === r.id && a.user_id === id)) })).filter((p) => p.rows.length).sort((a, b) => pct(b.rows) - pct(a.rows));
+  const done = focused.filter((r) => r.status === "completed").length;
+  const uploaded = focused.filter((r) => currentEvidenceCount(ctx.evs, r.id) > 0).length;
+  const changeDomain = (id: string) => { setSelected(id); setF((v) => ({ ...v, domain: "", standard: "" })); };
   return (
     <div>
       <Filters ctx={ctx} f={f} setF={setF} />
-      {Object.values(f).some(Boolean) && <div className="mb-6 grid grid-cols-3 gap-2 lg:grid-cols-6">
-        {cards.map(([l, v]) => <div key={l} className="rounded-2xl border border-border bg-card p-3 shadow-sm"><div className="text-[11px] text-muted-foreground">{l}</div><div className="mt-1 font-display text-xl font-extrabold text-primary">{v}</div></div>)}
-      </div>}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-          <h3 className="mb-3 font-bold">الإنجاز حسب المجال والمعيار والمؤشر</h3>
-          {domains.length === 0 && <p className="text-sm text-muted-foreground">أضف المجالات من مكتبة المتطلبات.</p>}
-          <div className="space-y-3">
-            {domains.map((d) => { const l = under(d.id); return (
-              <details key={d.id} className="rounded-lg border border-border p-2">
-                <summary className="cursor-pointer text-sm"><div className="flex justify-between"><b>{d.title}</b><span>{pct(l)}٪ · {l.length}</span></div><Bar v={pct(l)} /></summary>
-                <div className="mt-2 space-y-2 ps-3">
-                  {ctx.nodes.filter((n) => n.parent_id === d.id && !n.archived).map((s) => { const ls = under(s.id); return (
-                    <div key={s.id} className="text-xs"><div className="flex justify-between"><span>{s.title}</span><span>{pct(ls)}٪</span></div><Bar v={pct(ls)} />
-                      {ctx.nodes.filter((n) => n.parent_id === s.id && !n.archived).map((i) => { const li = under(i.id); return <div key={i.id} className="mt-1 flex justify-between ps-3 text-muted-foreground"><span>{i.title}</span><span>{pct(li)}٪ ({li.length})</span></div>; })}
-                    </div>); })}
-                </div>
-              </details>); })}
+      <section aria-label="الإنجاز حسب المجال والمعيار والمؤشر" className="border-y border-border py-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h3 className="flex items-center gap-2 font-display font-bold"><Layers3 className="h-5 w-5 text-primary" />الإنجاز حسب المجال والمعيار والمؤشر</h3>
+          <span className="text-xs text-muted-foreground">{domains.length} مجال · {list.length} متطلب</span>
+        </div>
+        <Tabs dir="rtl" value={current?.id ?? ""} onValueChange={changeDomain}>
+          <div className="max-h-36 overflow-auto border-b border-border pb-3">
+            <TabsList aria-label="المجالات" className="flex h-auto w-full flex-wrap justify-start gap-1.5 rounded-none bg-transparent p-0">
+              {choices.map((d) => <TabsTrigger key={d.id} value={d.id} className="gap-2 border border-border px-3 py-2 data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><span>{d.title}</span><span className="text-xs opacity-70">{d.rows.length}</span></TabsTrigger>)}
+            </TabsList>
           </div>
-        </section>
-        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-          <h3 className="mb-3 font-bold">الإنجاز لكل موظف</h3>
-          {people.length === 0 && <p className="text-sm text-muted-foreground">لا يوجد إسناد بعد.</p>}
-          <div className="space-y-2">{people.map((p) => <div key={p.id} className="text-sm"><div className="flex justify-between"><span>{p.name}</span><span>{pct(p.l)}٪ · {p.l.length}</span></div><Bar v={pct(p.l)} /></div>)}</div>
-        </section>
-        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-          <h3 className="mb-3 font-bold">اقترب موعدها</h3>
-          {soon.length === 0 && <p className="text-sm text-muted-foreground">لا توجد مواعيد قادمة.</p>}
-          {soon.map((r) => <button key={r.id} onClick={() => ctx.openReq(r.id)} className="flex w-full justify-between border-b border-border py-2 text-start text-sm last:border-0"><span>{r.title}</span><span className="text-muted-foreground">{r.due_date}</span></button>)}
-        </section>
-        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-          <h3 className="mb-3 font-bold">أحدث الشواهد والملاحظات</h3>
-          {latest.length === 0 && <p className="text-sm text-muted-foreground">لم تُرفع شواهد بعد.</p>}
-          {latest.map((e) => { const r = ctx.reqs.find((x) => x.id === e.req_id); return <button key={e.id} onClick={() => ctx.openReq(e.req_id)} className="block w-full border-b border-border py-2 text-start text-sm last:border-0"><b>{e.file_name}</b> — {e.uploader_name}<div className="text-xs text-muted-foreground">{r?.title}{r?.review_notes ? ` · ملاحظة: ${r.review_notes}` : ""}</div></button>; })}
-        </section>
-      </div>
-      <h3 className="mb-3 mt-6 font-bold">المتطلبات</h3>
-      <ReqList {...ctx} list={list} empty="لا توجد متطلبات مطابقة." />
+        </Tabs>
+        {current ? <div key={current.id} className="motion-safe:animate-in motion-safe:fade-in">
+          <div className="grid gap-5 py-5 lg:grid-cols-[1fr_auto]">
+            <div className="min-w-0"><div className="mb-1 text-xs text-muted-foreground">المجال المحدد</div><h4 className="font-display text-lg font-bold text-primary">{current.title}</h4><div className="mt-3 flex items-center gap-3"><ProgressBar value={pct(focused)} /><b className="text-sm text-primary">{pct(focused)}٪</b></div></div>
+            <div className="grid grid-cols-3 gap-4 text-center text-xs"><div><b className="mb-1 block text-xl">{focused.length}</b>متطلب</div><div><b className="mb-1 block text-xl text-success">{uploaded}</b>بشواهد</div><div><b className="mb-1 block text-xl text-primary">{done}</b>معتمد</div></div>
+          </div>
+          {standards.length > 0 && <div className="grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {standards.map((standard) => { const rows = under(standard.id); const indicators = ctx.nodes.filter((n) => n.parent_id === standard.id && !n.archived); return <details key={standard.id} className="group rounded-lg border border-border bg-card">
+              <summary className="flex cursor-pointer list-none items-center gap-3 p-3"><ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" /><div className="min-w-0 flex-1"><div className="text-[11px] text-muted-foreground">{LEVEL[standard.level] ?? "معيار"} · {rows.length} متطلب</div><b className="text-sm">{standard.title}</b></div><b className="text-sm text-primary">{pct(rows)}٪</b></summary>
+              <div className="space-y-3 border-t border-border p-3">{indicators.map((indicator) => { const rows = under(indicator.id); return <div key={indicator.id}><div className="mb-1 flex justify-between gap-3 text-xs"><span className="min-w-0 break-words">{indicator.title}</span><b className="shrink-0">{pct(rows)}٪ · {rows.length}</b></div><ProgressBar value={pct(rows)} /></div>; })}{!indicators.length && <ProgressBar value={pct(rows)} />}</div>
+            </details>; })}
+          </div>}
+          <div className="mb-3 mt-5 flex items-center justify-between gap-2"><h4 className="text-sm font-bold">متطلبات {current.title}</h4><span className="text-xs text-muted-foreground">{focused.length} متطلب</span></div>
+          <ReqList key={current.id + JSON.stringify(f)} {...ctx} list={focused} empty="لا توجد متطلبات مطابقة في هذا المجال." />
+        </div> : <p className="py-5 text-sm text-muted-foreground">لا توجد مجالات مسجلة.</p>}
+      </section>
+      <section className="py-5">
+        <h3 className="mb-4 flex items-center gap-2 font-bold"><Users className="h-5 w-5 text-primary" />الإنجاز لكل موظف</h3>
+        <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">{people.map((p) => <div key={p.id}><div className="mb-2 flex items-start justify-between gap-3 text-sm"><span className="min-w-0">{p.name}<span className="mt-1 block text-xs text-muted-foreground">{p.rows.filter((r) => r.status === "completed").length} من {p.rows.length} معتمد</span></span><b className="text-primary">{pct(p.rows)}٪</b></div><ProgressBar value={pct(p.rows)} /></div>)}</div>
+      </section>
+      <details className="border-t border-border py-4"><summary className="flex cursor-pointer items-center gap-2 text-sm font-bold"><History className="h-4 w-4 text-primary" />أحدث الشواهد والملاحظات<ChevronDown className="ms-auto h-4 w-4" /></summary><div className="mt-3 grid gap-x-6 sm:grid-cols-2">{ctx.evs.filter((e) => !e.superseded && list.some((r) => r.id === e.req_id)).slice(0, 8).map((e) => <Button key={e.id} variant="ghost" onClick={() => ctx.openReq(e.req_id)} className="h-auto min-w-0 justify-start whitespace-normal border-b border-border py-3 text-start"><FileUp className="text-success" /><span className="min-w-0"><span className="block break-words text-sm">{ctx.reqs.find((r) => r.id === e.req_id)?.title}</span><span className="text-xs font-normal text-muted-foreground">{e.uploader_name} · {new Date(e.created_at).toLocaleDateString("ar-SA")}</span></span></Button>)}</div></details>
+      <details className="border-t border-border py-4"><summary className="cursor-pointer text-sm font-bold">المواعيد القادمة</summary><div className="mt-3">{list.filter((r) => r.status !== "completed" && r.due_date && r.due_date >= today()).map((r) => <Button key={r.id} variant="ghost" onClick={() => ctx.openReq(r.id)} className="h-auto w-full justify-between whitespace-normal text-start"><span>{r.title}</span><span>{r.due_date}</span></Button>)}</div></details>
     </div>
   );
 }
 
 function ReqList(ctx: Ctx & { list: Req[]; empty: string }) {
-  const [st, setSt] = useState(""); const [q, setQ] = useState("");
+  const [st, setSt] = useState(""); const [q, setQ] = useState(""); const [page, setPage] = useState(0);
   if (!ctx.list.length) return <div className="rounded-3xl border-2 border-dashed border-gold/50 bg-card p-10 text-center"><div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-gold/15"><Check className="h-7 w-7 text-gold" /></div><p className="text-sm text-muted-foreground">{ctx.empty}</p></div>;
-  const counts = (k: string) => ctx.list.filter((r) => effStatus(r) === k).length;
-  const list = ctx.list.filter((r) => (!st || effStatus(r) === st) && (!q || r.title.includes(q)));
+  const counts = (k: string) => ctx.list.filter((r) => displayState(r, ctx.evs) === k).length;
+  const list = ctx.list.filter((r) => (!st || displayState(r, ctx.evs) === st) && (!q || r.title.includes(q)));
+  const pages = Math.ceil(list.length / 9);
+  const safePage = Math.min(page, Math.max(0, pages - 1));
   return (
     <div>
       <div className="mb-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
-        {[["", "الكل", ctx.list.length] as const, ...Object.keys(STATUS).map((k) => [k, STATUS[k]!, counts(k)] as const).filter(([, , n]) => n)].map(([k, l, n]) => <button key={k} onClick={() => setSt(k)} className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold transition ${st === k ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-gold"}`}>{l} <span className="opacity-70">{n}</span></button>)}
+        {[["", "الكل", ctx.list.length] as const, ...Object.keys(STATUS).map((k) => [k, STATUS[k] ?? k, counts(k)] as const).filter(([, , n]) => n)].map(([k, l, n]) => <Button variant="ghost" key={k} onClick={() => { setSt(k); setPage(0); }} className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold transition ${st === k ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-gold"}`}>{l} <span className="opacity-70">{n}</span></Button>)}
       </div>
-      {ctx.list.length > 6 && <div className="relative mb-3"><Search className="absolute end-3 top-2.5 h-4 w-4 text-muted-foreground" /><input className={`${inp} rounded-xl`} placeholder="ابحث في المتطلبات…" value={q} onChange={(e) => setQ(e.target.value)} /></div>}
+      {ctx.list.length > 6 && <div className="relative mb-3"><Search className="absolute end-3 top-2.5 h-4 w-4 text-muted-foreground" /><input className={`${inp} rounded-xl`} placeholder="ابحث في المتطلبات…" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} /></div>}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {list.map((r) => {
+        {list.slice(safePage * 9, safePage * 9 + 9).map((r) => {
           const path = nodePath(ctx.nodes, r.node_id).map((n) => n.title).join(" › ");
           const a = ctx.asg.filter((x) => x.req_id === r.id);
           const n = ctx.evs.filter((e) => e.req_id === r.id && !e.superseded).length;
-          const es = effStatus(r);
+          const es = displayState(r, ctx.evs);
           const mine = a.some((x) => x.user_id === ctx.userId);
           return (
-            <div key={r.id} role="button" tabIndex={0} onClick={() => ctx.openReq(r.id)} onKeyDown={(e) => e.key === "Enter" && ctx.openReq(r.id)} className="group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-border bg-card p-4 text-start shadow-sm transition-all hover:-translate-y-1 hover:border-gold hover:shadow-lg">
+            <div key={r.id} role="button" tabIndex={0} onClick={() => ctx.openReq(r.id)} onKeyDown={(e) => e.key === "Enter" && ctx.openReq(r.id)} className="group relative flex cursor-pointer flex-col overflow-hidden rounded-lg border border-border bg-card p-4 text-start transition-all motion-safe:hover:-translate-y-0.5 hover:border-gold hover:shadow-sm">
               <span className={`absolute inset-y-0 start-0 w-1 ${es === "completed" ? "bg-gold" : es === "late" || es === "needs_completion" ? "bg-destructive" : "bg-primary"}`} />
-              <div className="flex items-start justify-between gap-2"><b className="min-w-0 leading-7">{r.title}</b><span className="shrink-0"><Badge s={es} /></span></div>
+              <div className="flex flex-wrap items-start justify-between gap-2"><b className="min-w-0 flex-1 basis-40 break-words leading-7">{r.title}</b><span className="shrink-0"><Badge s={es} /></span></div>
               {path && <div className="mt-1 truncate text-xs text-muted-foreground">{path}</div>}
-              <div className="mt-3"><Steps s={es} /></div>
+              <div className="mt-3"><Steps s={es === "uploaded" ? "in_progress" : es} /></div>
               <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
                 <span className={`rounded-full px-2 py-0.5 ${r.kind === "official" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>{r.kind === "official" ? "رسمي موثق" : "داخلي"}</span>
                 {r.priority === "high" && <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-destructive">أولوية عالية</span>}
@@ -331,6 +340,7 @@ function ReqList(ctx: Ctx & { list: Req[]; empty: string }) {
           );
         })}
       </div>
+      {pages > 1 && <div className="mt-4 flex items-center justify-between border-t border-border pt-3"><span className="text-xs text-muted-foreground">{safePage * 9 + 1}–{Math.min((safePage + 1) * 9, list.length)} من {list.length}</span><div className="flex items-center gap-2"><Button variant="outline" size="icon" aria-label="الصفحة السابقة" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}><ChevronRight /></Button><span className="text-xs">{safePage + 1} / {pages}</span><Button variant="outline" size="icon" aria-label="الصفحة التالية" disabled={safePage >= pages - 1} onClick={() => setPage(safePage + 1)}><ChevronLeft /></Button></div></div>}
       {!list.length && <p className="p-6 text-center text-sm text-muted-foreground">لا نتائج مطابقة.</p>}
     </div>
   );
@@ -385,7 +395,7 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
 
   return (
     <Modal title={r.title} onClose={ctx.onClose} wide>
-      <div className="mb-3 flex flex-wrap items-center gap-2 text-xs"><Badge s={effStatus(r)} /><span className="rounded bg-muted px-2 py-0.5">{r.kind === "official" ? "رسمي موثق" : "تنظيمي داخلي"}</span><span>الأولوية: {PRIORITY[r.priority]}</span>{r.due_date && <span>الاستحقاق: {r.due_date}</span>}
+      <div className="mb-3 flex flex-wrap items-center gap-2 text-xs"><Badge s={displayState(r, ctx.evs)} /><span className="rounded bg-muted px-2 py-0.5">{r.kind === "official" ? "رسمي موثق" : "تنظيمي داخلي"}</span><span>الأولوية: {PRIORITY[r.priority]}</span>{r.due_date && <span>الاستحقاق: {r.due_date}</span>}
         {ctx.isAdmin && <button onClick={() => { ctx.editReq(r); ctx.onClose(); }} className={`${btn} ms-auto`}><Pencil className="h-4 w-4" />تعديل</button>}
       </div>
       {path && <p className="mb-2 text-xs text-muted-foreground">{path}</p>}
@@ -542,7 +552,7 @@ function Library(ctx: Ctx) {
           {ctx.isAdmin && !g.id && <button onClick={(e) => { e.preventDefault(); void delNoRole(rq.map((x) => x.r.id)); }} className="ms-auto inline-flex items-center gap-1 rounded border border-destructive/40 px-2 text-xs text-destructive"><Trash2 className="h-3 w-3" />حذف الكل</button>}</summary>
         {rq.length === 0 ? <p className="mt-2 text-xs text-muted-foreground">لا توجد وثائق مطلوبة بعد.</p> :
         <><div className="mt-3 space-y-2 sm:hidden">{rq.map(({ r, ind, path }) => <div key={r.id} className={`rounded-xl border border-border bg-background p-3 ${r.archived ? "opacity-50" : ""}`}>
-          <div className="flex items-start justify-between gap-2"><button onClick={() => ctx.openReq(r.id)} className="min-w-0 text-start text-sm font-bold leading-6">{r.title}</button><span className="shrink-0"><Badge s={effStatus(r)} /></span></div>
+          <div className="flex items-start justify-between gap-2"><button onClick={() => ctx.openReq(r.id)} className="min-w-0 text-start text-sm font-bold leading-6">{r.title}</button><span className="shrink-0"><Badge s={displayState(r, ctx.evs)} /></span></div>
           {path && <div className="mt-0.5 text-[11px] text-muted-foreground">{path}</div>}
           <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">{ind !== "—" && <span className="rounded-full bg-primary/10 px-2 py-0.5 font-bold text-primary">المؤشر {ind}</span>}{r.accepted_evidence && <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">{r.accepted_evidence}</span>}</div>
           {ctx.isAdmin && <div className="mt-2 flex justify-end gap-1"><button onClick={() => ctx.editReq(r)} aria-label="تعديل" className="rounded-lg border border-border p-1.5"><Pencil className="h-3.5 w-3.5" /></button><button onClick={() => delReq(r)} aria-label="حذف" className="rounded-lg border border-destructive/40 p-1.5 text-destructive"><Trash2 className="h-3.5 w-3.5" /></button></div>}
@@ -553,7 +563,7 @@ function Library(ctx: Ctx) {
             <td className="border border-border p-2"><button onClick={() => ctx.openReq(r.id)} className="text-start font-medium hover:text-primary">{r.title}</button>{path && <div className="text-[11px] text-muted-foreground">{path}</div>}</td>
             <td className="border border-border p-2 whitespace-nowrap font-bold">{ind}</td>
             <td className="border border-border p-2 whitespace-pre-line text-xs">{r.accepted_evidence || "—"}</td>
-            <td className="border border-border p-2 text-center"><Badge s={effStatus(r)} /></td>
+            <td className="border border-border p-2 text-center"><Badge s={displayState(r, ctx.evs)} /></td>
             {ctx.isAdmin && <td className="border border-border p-2"><span className="flex gap-1"><button onClick={() => ctx.editReq(r)} aria-label="تعديل" className="rounded border border-border p-1"><Pencil className="h-3 w-3" /></button><button onClick={() => delReq(r)} aria-label="حذف" className="rounded border border-destructive/40 p-1 text-destructive"><Trash2 className="h-3 w-3" /></button></span></td>}
           </tr>)}</tbody></table></div></>}
       </details>;
@@ -574,7 +584,7 @@ function Library(ctx: Ctx) {
           </span>}
         </summary>
         <div className="ps-3">
-          {rq.map((r) => <div key={r.id} className={`mt-1 flex items-center gap-1 ${r.archived ? "opacity-50" : ""}`}><button onClick={() => ctx.openReq(r.id)} className="flex flex-1 items-center justify-between gap-2 rounded-md bg-muted/40 px-2 py-1.5 text-start text-sm"><span>{r.title} <span className="text-xs text-muted-foreground">· {r.kind === "official" ? "رسمي" : "داخلي"}</span></span><Badge s={effStatus(r)} /></button>{ctx.isAdmin && <button onClick={() => delReq(r)} aria-label="حذف" className="rounded border border-destructive/40 p-1.5 text-destructive"><Trash2 className="h-3 w-3" /></button>}</div>)}
+          {rq.map((r) => <div key={r.id} className={`mt-1 flex items-center gap-1 ${r.archived ? "opacity-50" : ""}`}><button onClick={() => ctx.openReq(r.id)} className="flex flex-1 items-center justify-between gap-2 rounded-md bg-muted/40 px-2 py-1.5 text-start text-sm"><span>{r.title} <span className="text-xs text-muted-foreground">· {r.kind === "official" ? "رسمي" : "داخلي"}</span></span><Badge s={displayState(r, ctx.evs)} /></button>{ctx.isAdmin && <button onClick={() => delReq(r)} aria-label="حذف" className="rounded border border-destructive/40 p-1.5 text-destructive"><Trash2 className="h-3 w-3" /></button>}</div>)}
           {kids.map((k) => <Tree key={k.id} n={k} depth={depth + 1} />)}
         </div>
       </details>
@@ -743,7 +753,7 @@ function Reports(ctx: Ctx) {
     for (const r of list) { const k = nodePath(ctx.nodes, r.node_id).map((n) => n.title).join(" › ") || "غير مصنف"; m.set(k, [...(m.get(k) ?? []), r]); }
     return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], "ar"));
   }, [list, ctx.nodes]);
-  const c = (s: string) => list.filter((r) => effStatus(r) === s).length;
+  const c = (s: string) => list.filter((r) => displayState(r, ctx.evs) === s).length;
 
   if (show) return (
     <div className="ee-host ee-print fixed inset-0 z-[100] overflow-auto bg-white p-6 text-black" dir="rtl">
@@ -771,7 +781,7 @@ function Reports(ctx: Ctx) {
         <section key={g} style={{ breakInside: "auto" }}>
           <h2>{g} — {pct(l)}٪</h2>
           <table><thead><tr><th style={{ width: 28 }}>م</th><th>المتطلب</th><th>النوع</th><th>المسؤول</th><th>الاستحقاق</th><th>الشواهد</th><th>الحالة</th><th>ملاحظات</th></tr></thead>
-            <tbody>{l.map((r, i) => <tr key={r.id}><td>{i + 1}</td><td>{r.title}</td><td>{r.kind === "official" ? `رسمي${r.source_name ? ` (${r.source_name})` : ""}` : "داخلي"}</td><td>{ctx.asg.filter((a) => a.req_id === r.id).map((a) => a.name).join("، ")}</td><td>{r.due_date ?? "—"}</td><td>{ctx.evs.filter((e) => e.req_id === r.id && !e.superseded).length}</td><td>{STATUS[effStatus(r)]}</td><td>{r.review_notes}</td></tr>)}</tbody></table>
+            <tbody>{l.map((r, i) => <tr key={r.id}><td>{i + 1}</td><td>{r.title}</td><td>{r.kind === "official" ? `رسمي${r.source_name ? ` (${r.source_name})` : ""}` : "داخلي"}</td><td>{ctx.asg.filter((a) => a.req_id === r.id).map((a) => a.name).join("، ")}</td><td>{r.due_date ?? "—"}</td><td>{ctx.evs.filter((e) => e.req_id === r.id && !e.superseded).length}</td><td>{STATUS[displayState(r, ctx.evs)]}</td><td>{r.review_notes}</td></tr>)}</tbody></table>
         </section>
       ))}
       {list.length === 0 && <p>لا توجد متطلبات ضمن هذا التقرير.</p>}
