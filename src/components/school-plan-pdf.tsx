@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { FileSearch, FileUp, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -8,10 +8,17 @@ import { reportPdfPages } from "@/lib/performance-reports";
 import { mergePlanRows, type ImportedPlan, type SchoolPlanItem } from "@/lib/school-plan-import";
 import { supabase } from "@/integrations/supabase/client";
 
-export function SchoolPlanPdf({ planId, items, savedPath, onReviewed, onBusy }: { planId: string; items: SchoolPlanItem[]; savedPath: string | null; onReviewed: (items: SchoolPlanItem[], file?: File) => void; onBusy: (busy: boolean) => void }) {
+export function SchoolPlanPdf({ planId, items, savedPath, onReviewed, onBusy, initialFile, onInitialUsed }: { planId: string; items: SchoolPlanItem[]; savedPath: string | null; onReviewed: (items: SchoolPlanItem[], file?: File) => void; onBusy: (busy: boolean) => void; initialFile: File | null; onInitialUsed: () => void }) {
   const extract = useServerFn(extractSchoolPlan);
   const [busy, setBusy] = useState("");
-  const [review, setReview] = useState<{ rows: SchoolPlanItem[]; file?: File; hasFollowup: boolean } | null>(null);
+  const [review, setReview] = useState<{ rows: SchoolPlanItem[]; file?: File | undefined; hasFollowup: boolean } | null>(null);
+  const started = useRef(false);
+  useEffect(() => {
+    if (!initialFile || started.current) return;
+    started.current = true;
+    onInitialUsed();
+    void analyze(initialFile);
+  }, [initialFile]);
   const analyze = async (file?: File) => {
     onBusy(true); setBusy("جارٍ تجهيز صفحات الخطة…");
     try {

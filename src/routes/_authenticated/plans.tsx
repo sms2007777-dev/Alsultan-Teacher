@@ -1,8 +1,7 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
-import { reportPdfPages } from "@/lib/performance-reports";
-import { extractReadyPlan, extractFollowupForm } from "@/lib/result-improvement.functions";
+import { SchoolPlanPdf } from "@/components/school-plan-pdf";
+import { Button } from "@/components/ui/button";
 import { ArrowRight, Check, ClipboardList, Printer, ChevronLeft, Eye, FileUp, Loader2, Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -89,33 +88,14 @@ function PlansPage() {
     return p;
   };
 
-  const readPlan = useServerFn(extractReadyPlan);
   const [importing, setImporting] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
   const importReady = async (f: File) => {
     if (f.type !== "application/pdf") { toast.error("ارفع ملف PDF فقط"); return; }
     setImporting(true);
-    const p = await create("improvement", f.name.replace(/\.pdf$/i, ""));
-    if (!p) { setImporting(false); return; }
-    try {
-      const path = `${p.id}/${crypto.randomUUID()}.pdf`;
-      const up = await supabase.storage.from("school-plans").upload(path, f, { contentType: "application/pdf" });
-      if (up.error) throw new Error("تعذّر رفع الملف");
-      const pages = await reportPdfPages(f, 1.4);
-      let title = ""; const items: Item[] = [];
-      for (let i = 0; i < pages.length; i += 4) {
-        const r = await readPlan({ data: { planId: p.id, images: pages.slice(i, i + 4) } });
-        if (r.error) throw new Error(r.error);
-        title ||= r.title;
-        items.push(...r.programs.map((x: { text: string; owner: string; due: string; indicator: string }) => ({ id: crypto.randomUUID(), text: x.text, status: null, owner: x.owner, due: x.due, indicator: x.indicator })));
-      }
-      const row = { title: title || p.title, items, file_path: path, file_name: f.name };
-      const { error } = await supabase.from("school_plans").update({ ...row, items: items as never, updated_at: new Date().toISOString() }).eq("id", p.id);
-      if (error) throw new Error("تعذّر حفظ الخطة");
-      setPlans((l) => l.map((x) => x.id === p.id ? { ...x, ...row } : x));
-      toast.success(items.length ? `استُخرج ${ad(items.length)} برنامج — راجعها` : "رُفعت الخطة ولم تُستخرج برامج، أضفها يدويًا");
-      setOpenId(p.id);
-    } catch (e) { toast.error(e instanceof Error ? e.message : "تعذّر قراءة الخطة"); setOpenId(p.id); }
-    finally { setImporting(false); }
+    const p = await create(cat || "improvement", f.name.replace(/\.pdf$/i, ""));
+    setImporting(false);
+    if (p) { setImportFile(f); setOpenId(p.id); }
   };
 
   const openCat = async (c: (typeof CATS)[number]) => {
@@ -137,7 +117,8 @@ function PlansPage() {
   if (current?.result_data) return <ResultImprovementPlan key={current.id} plan={current} onBack={() => setOpenId(null)}
     onSaved={(data, items) => setPlans((l) => l.map((p) => p.id === current.id ? { ...p, result_data: data, items: items as Item[] } : p))} />;
 
-  if (current) return <PlanEditor key={current.id} plan={current} multi={!!catInfo?.multi}
+  if (current) return <PlanEditor key={current.id} plan={current} multi={!!catInfo?.multi} initialFile={importFile}
+    onInitialUsed={() => setImportFile(null)}
     onBack={() => { setOpenId(null); if (!catInfo?.multi) setCat(null); }}
     onSaved={(p) => setPlans((l) => l.map((x) => x.id === p.id ? p : x))}
     onDeleted={(id) => { setPlans((l) => l.filter((x) => x.id !== id)); setOpenId(null); }} />;
@@ -208,9 +189,9 @@ function MultiList({ cat, plans, onOpen, onCreate, onImport, onDelete, importing
           <FileUp className="h-6 w-6 shrink-0 text-gold" />
           <span><b className="block text-sm">خطة تحسين من نتيجة (PDF)</b><span className="text-xs text-muted-foreground">ارفع نتيجة التقويم المدرسي أو أي نتيجة، فتُشخَّص وتُبنى لها خطة تحسين مبدعة مع قياس الأثر</span></span>
         </button>}
-        {cat.code === "improvement" && <label className={`mb-3 flex w-full cursor-pointer items-center gap-3 rounded-xl border border-primary/50 bg-primary/5 p-3 text-right hover:bg-primary/10 ${importing ? "pointer-events-none opacity-60" : ""}`}>
+        {<label className={`mb-3 flex w-full cursor-pointer items-center gap-3 rounded-xl border border-primary/50 bg-primary/5 p-3 text-right hover:bg-primary/10 ${importing ? "pointer-events-none opacity-60" : ""}`}>
           {importing ? <Loader2 className="h-6 w-6 shrink-0 animate-spin text-primary" /> : <FileUp className="h-6 w-6 shrink-0 text-primary" />}
-          <span><b className="block text-sm">{importing ? "جارٍ قراءة الخطة واستخراج برامجها…" : "رفع خطة تحسين جاهزة (PDF)"}</b><span className="text-xs text-muted-foreground">تُقرأ الخطة (حتى الممسوحة ضوئيًا) وتظهر برامجها في المنصة مباشرة للمتابعة</span></span>
+          <span><b className="block text-sm">{importing ? "جارٍ قراءة الخطة واستخراج برامجها…" : "رفع خطة جاهزة (PDF)"}</b><span className="text-xs text-muted-foreground">استخراج البنود واستمارة المتابعة للمراجعة قبل الحفظ</span></span>
           <input type="file" accept="application/pdf" className="hidden" disabled={importing} onChange={(e) => { const f = e.target.files?.[0]; if (f) onImport(f); e.target.value = ""; }} />
         </label>}
         <div className="flex gap-2">
@@ -239,7 +220,7 @@ function MultiList({ cat, plans, onOpen, onCreate, onImport, onDelete, importing
   );
 }
 
-function PlanEditor({ plan, multi, onBack, onSaved, onDeleted }: { plan: Plan; multi: boolean; onBack: () => void; onSaved: (p: Plan) => void; onDeleted: (id: string) => void }) {
+function PlanEditor({ plan, multi, onBack, onSaved, onDeleted, initialFile, onInitialUsed }: { plan: Plan; multi: boolean; initialFile: File | null; onInitialUsed: () => void; onBack: () => void; onSaved: (p: Plan) => void; onDeleted: (id: string) => void }) {
   const [title, setTitle] = useState(plan.title);
   const [items, setItems] = useState<Item[]>(plan.items);
   const [file, setFile] = useState({ path: plan.file_path, name: plan.file_name });
@@ -247,7 +228,8 @@ function PlanEditor({ plan, multi, onBack, onSaved, onDeleted }: { plan: Plan; m
   const [editing, setEditing] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const dirty = title !== plan.title || JSON.stringify(items) !== JSON.stringify(plan.items);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const dirty = !!pendingFile || title !== plan.title || JSON.stringify(items) !== JSON.stringify(plan.items);
 
   const counts = useMemo(() => ({
     done: items.filter((i) => i.status === "done").length,
@@ -255,14 +237,31 @@ function PlanEditor({ plan, multi, onBack, onSaved, onDeleted }: { plan: Plan; m
     not: items.filter((i) => i.status === "not").length,
   }), [items]);
 
-  const save = async (patch?: Partial<Plan>) => {
+  const save = async () => {
+    if (uploading || !title.trim()) return;
     setSaving(true);
-    const row = { title: title.trim(), items: items as never, file_path: file.path, file_name: file.name, updated_at: new Date().toISOString(), ...patch } as never;
-    const { error } = await supabase.from("school_plans").update(row).eq("id", plan.id);
-    setSaving(false);
-    if (error) { toast.error("تعذّر الحفظ"); return; }
-    onSaved({ ...plan, title: title.trim(), items, file_path: file.path, file_name: file.name, ...patch });
-    if (!patch) toast.success("تم الحفظ");
+    let nextFile = file;
+    let uploadedPath: string | null = null;
+    try {
+      if (pendingFile) {
+        uploadedPath = `${plan.id}/${crypto.randomUUID()}.pdf`;
+        const { error } = await supabase.storage.from("school-plans").upload(uploadedPath, pendingFile, { contentType: "application/pdf" });
+        if (error) throw new Error("تعذّر رفع الملف؛ بقي الملف السابق محفوظًا.");
+        nextFile = { path: uploadedPath, name: pendingFile.name };
+      }
+      const { data, error } = await supabase.from("school_plans").update({ title: title.trim(), items: items as never, file_path: nextFile.path, file_name: nextFile.name, updated_at: new Date().toISOString() }).eq("id", plan.id).select("id").single();
+      if (error || !data) throw new Error("تعذّر الحفظ؛ لم يُحذف الملف السابق.");
+      setFile(nextFile); setPendingFile(null);
+      onSaved({ ...plan, title: title.trim(), items, file_path: nextFile.path, file_name: nextFile.name });
+      if (uploadedPath && file.path && uploadedPath !== file.path) {
+        const removed = await supabase.storage.from("school-plans").remove([file.path]);
+        if (removed.error) toast.warning("حُفظت الخطة، وتعذّر تنظيف نسخة الملف السابقة.");
+      }
+      toast.success("حُفظت البنود واستمارة المتابعة");
+    } catch (error) {
+      if (uploadedPath) await supabase.storage.from("school-plans").remove([uploadedPath]);
+      toast.error(error instanceof Error ? error.message : "تعذّر الحفظ");
+    } finally { setSaving(false); }
   };
 
   const addItems = () => {
@@ -272,18 +271,6 @@ function PlanEditor({ plan, multi, onBack, onSaved, onDeleted }: { plan: Plan; m
     setDraft("");
   };
 
-  const upload = async (f: File) => {
-    if (f.type !== "application/pdf") { toast.error("ارفع ملف PDF فقط"); return; }
-    setUploading(true);
-    const path = `${plan.id}/${crypto.randomUUID()}.pdf`;
-    const { error } = await supabase.storage.from("school-plans").upload(path, f, { contentType: "application/pdf" });
-    if (error) { setUploading(false); toast.error("تعذّر رفع الملف"); return; }
-    if (file.path) void supabase.storage.from("school-plans").remove([file.path]);
-    setFile({ path, name: f.name });
-    await save({ file_path: path, file_name: f.name });
-    setUploading(false);
-    toast.success("تم رفع الملف");
-  };
 
   const viewFile = async () => {
     if (!file.path) return;
@@ -296,42 +283,6 @@ function PlanEditor({ plan, multi, onBack, onSaved, onDeleted }: { plan: Plan; m
     if (await deletePlanRow({ ...plan, items, file_path: file.path })) onDeleted(plan.id);
   };
   const [view, setView] = useState<"items" | "follow">("items");
-  const readForm = useServerFn(extractFollowupForm);
-  const [formBusy, setFormBusy] = useState(false);
-  const importForm = async (f: File) => {
-    if (f.type !== "application/pdf") { toast.error("ارفع ملف PDF فقط"); return; }
-    setFormBusy(true);
-    try {
-      const pages = await reportPdfPages(f, 1.4);
-      const rows: Awaited<ReturnType<typeof readForm>>["rows"] = [];
-      for (let i = 0; i < pages.length; i += 4) {
-        const r = await readForm({ data: { planId: plan.id, images: pages.slice(i, i + 4) } });
-        if (r.error) throw new Error(r.error);
-        rows.push(...r.rows);
-      }
-      if (!rows.length) { toast.error("لم تُستخرج صفوف من الاستمارة"); return; }
-      const norm = (t: string) => t.replace(/[\s\u064B-\u0652ـ.،,:؛\-]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي");
-      let matched = 0, added = 0;
-      setItems((list) => {
-        const next = [...list];
-        for (const r of rows) {
-          const k = norm(r.text);
-          const idx = next.findIndex((x) => { const a = norm(x.text); return a === k || (a.length > 8 && k.length > 8 && (a.includes(k) || k.includes(a))); });
-          const patch: Partial<Item> = {};
-          if (r.owner) patch.owner = r.owner; if (r.target_group) patch.target_group = r.target_group; if (r.due) patch.due = r.due; if (r.indicator) patch.indicator = r.indicator;
-          if (r.evidence) patch.evidence = r.evidence; if (r.note) patch.note = r.note;
-          if (r.progress != null) patch.progress = r.progress;
-          const st = r.status ?? (r.progress == null ? null : r.progress >= 100 ? "done" : r.progress > 0 ? "progress" : "not");
-          if (st) patch.status = st;
-          if (idx >= 0) { next[idx] = { ...next[idx]!, ...patch }; matched++; }
-          else { next.push({ id: crypto.randomUUID(), text: r.text, status: null, ...patch }); added++; }
-        }
-        return next;
-      });
-      toast.success(`حُدّث ${ad(matched)} برنامج وأُضيف ${ad(added)} — راجعها ثم احفظ`);
-    } catch (e) { toast.error(e instanceof Error ? e.message : "تعذّر قراءة الاستمارة"); }
-    finally { setFormBusy(false); }
-  };
   const setF = (id: string, patch: Partial<Item>) => setItems((l) => l.map((x) => x.id === id ? { ...x, ...patch } : x));
   const hijri = (d?: string) => d ? new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d + "T12:00:00")) : "";
 
@@ -342,7 +293,7 @@ function PlanEditor({ plan, multi, onBack, onSaved, onDeleted }: { plan: Plan; m
       .plan-print table{width:100%;border-collapse:collapse;font-size:10pt}.plan-print th,.plan-print td{border:1px solid #777;padding:4px 6px;text-align:right}
       .plan-print th{background:#e8eef8!important;color:#173c78;-webkit-print-color-adjust:exact;print-color-adjust:exact}.plan-print tr{break-inside:avoid}.plan-print thead{display:table-header-group}}`}</style>
     {view === "follow" ? <section className="plan-print hidden" dir="rtl">
-      <PrintHeader title={plan.category === "operational" ? "استمارة متابعة تنفيذ الخطة التشغيلية" : "استمارة متابعة تنفيذ خطة التحسين"} sub={`${title || plan.title} · عدد البرامج: ${ad(items.length)} · نسبة الإنجاز: ${ad(pct(items))}٪`} />
+      <PrintHeader title={`استمارة متابعة تنفيذ ${title || plan.title}`} sub={`${title || plan.title} · عدد البرامج: ${ad(items.length)} · نسبة الإنجاز: ${ad(pct(items))}٪`} />
       <table><thead><tr><th style={{ width: "4%", textAlign: "center" }}>م</th><th style={{ width: "21%" }}>البرنامج / الإجراء</th><th style={{ width: "10%" }}>المسؤول</th><th style={{ width: "8%" }}>الفئة المستهدفة</th><th style={{ width: "9%" }}>الموعد</th><th style={{ width: "9%" }}>تاريخ التنفيذ</th><th style={{ width: "8%", textAlign: "center" }}>الحالة</th><th style={{ width: "5%", textAlign: "center" }}>النسبة</th><th style={{ width: "10%" }}>الشاهد</th><th>ملاحظات</th></tr></thead>
         <tbody>{items.map((it, i) => <tr key={it.id}><td style={{ textAlign: "center" }}>{ad(i + 1)}</td><td>{it.text}{it.indicator ? <div style={{ fontSize: "8.5pt", color: "#555" }}>المؤشر: {it.indicator}</div> : null}</td><td>{it.owner}</td><td>{it.target_group}</td><td>{it.due}</td><td>{hijri(it.done_on)}</td><td style={{ textAlign: "center", fontWeight: 700 }}>{it.status ? ST[it.status].label : "—"}</td><td style={{ textAlign: "center" }}>{it.progress != null ? `${ad(it.progress)}٪` : ""}</td><td>{it.evidence}</td><td>{it.note}</td></tr>)}</tbody></table>
       <div style={{ display: "flex", justifyContent: "space-between", marginTop: "12mm", fontWeight: 700, color: "#173c78" }}><span>مسؤول المتابعة: ....................</span><span>مدير المدرسة: ....................</span></div>
@@ -373,19 +324,14 @@ function PlanEditor({ plan, multi, onBack, onSaved, onDeleted }: { plan: Plan; m
         <FileUp className="h-5 w-5 text-primary" />
         <span className="min-w-0 flex-1 truncate text-sm">{file.name || "لم يُرفع ملف PDF بعد"}</span>
         {file.path && <button onClick={() => void viewFile()} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-sm hover:border-primary"><Eye className="h-4 w-4" />عرض</button>}
-        <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-sm font-bold text-primary-foreground">
-          {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />}{file.path ? "استبدال" : "رفع PDF"}
-          <input type="file" accept="application/pdf" className="hidden" disabled={uploading} onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ""; }} />
-        </label>
+        <SchoolPlanPdf planId={plan.id} items={items} savedPath={file.path} onBusy={setUploading} initialFile={initialFile} onInitialUsed={onInitialUsed} onReviewed={(rows, f) => { setItems(rows); if (f) setPendingFile(f); }} />
+        {pendingFile && <span className="w-full text-xs text-primary">{pendingFile.name} · بانتظار حفظ البنود والملف</span>}
       </div>
 
-      {(plan.category === "improvement" || plan.category === "operational") && <div className="mb-4 flex gap-2">
+      {<div className="mb-4 flex flex-wrap gap-2">
         <button onClick={() => setView("items")} className={`rounded-lg border px-3 py-1.5 text-sm ${view === "items" ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>بنود الخطة</button>
         <button onClick={() => setView("follow")} className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-sm ${view === "follow" ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}><ClipboardList className="h-4 w-4" />استمارة متابعة التنفيذ</button>
-        {view === "follow" && <label className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border border-gold/60 bg-gold/10 px-3 py-1.5 text-sm ${formBusy ? "pointer-events-none opacity-60" : ""}`}>
-          {formBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />}{formBusy ? "جارٍ قراءة الاستمارة…" : "رفع استمارة PDF"}
-          <input type="file" accept="application/pdf" className="hidden" disabled={formBusy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void importForm(f); e.target.value = ""; }} />
-        </label>}
+
       </div>}
 
       {view === "follow" ? (items.length ? <div className="space-y-3">
@@ -451,7 +397,7 @@ function PlanEditor({ plan, multi, onBack, onSaved, onDeleted }: { plan: Plan; m
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 p-3 backdrop-blur">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3">
           <span className="text-xs text-muted-foreground">{dirty ? "توجد تعديلات غير محفوظة" : "كل التعديلات محفوظة"}</span>
-          <button onClick={() => void save()} disabled={!dirty || saving} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-5 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">
+          <button onClick={() => void save()} disabled={!dirty || saving || uploading} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-5 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}حفظ
           </button>
         </div>
