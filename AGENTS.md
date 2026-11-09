@@ -50,6 +50,7 @@
 - Collective absence reports share one date-detail table between screen and print, using the same filtered records so days, dates and totals agree.
 - Detailed lateness reports share one filtered row set and summary between screen and portrait print, using saved minutes without recalculating historical records.
 - External evaluation uses eval_* tables: status changes only via eval_set_status() and audit/notifications via triggers, so the timeline cannot be forged from the UI; 'late' is derived from due_date, never stored.
+- External-evaluation evidence display uses a shared presentation-only classifier across filters, badges and reports; uploaded evidence never changes persisted approval state or completion percentages.
 
 - Active assignments drive access via my_assignment_titles(); the assignments trigger links eval roles/requirements without duplicate linking.
 - school_reports stores config, galleries and approval snapshots; school-reports-data.ts computes live statistics without source duplication.
