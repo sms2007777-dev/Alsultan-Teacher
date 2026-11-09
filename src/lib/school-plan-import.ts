@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export type SchoolPlanItem = { id: string; text: string; status: "done" | "progress" | "not" | null; owner?: string; target_group?: string; due?: string; indicator?: string; done_on?: string; progress?: number; evidence?: string; note?: string };
+export type SchoolPlanItem = { id: string; text: string; status: "done" | "progress" | "not" | null; owner?: string; target_group?: string; due?: string; indicator?: string; done_on?: string; progress?: number | undefined; evidence?: string; note?: string };
 export const importedPlanRow = z.object({
   text: z.string(), owner: z.string(), target_group: z.string(), due: z.string(), indicator: z.string(),
   done_on: z.string(), status: z.enum(["done", "progress", "not"]).nullable(), progress: z.number().nullable(), evidence: z.string(), note: z.string(),
@@ -10,7 +10,7 @@ export type ImportedPlan = z.infer<typeof importedPlanSchema>;
 const key = (text: string) => text.normalize("NFKC").replace(/[\u064B-\u0652ـ]/g, "").replace(/[أإآ]/g, "ا").replace(/\s+/g, " ").trim();
 
 /** Exact normalized matching only; saved tracking and manual values always win. */
-export function mergePlanRows(existing: SchoolPlanItem[], incoming: ImportedPlan["rows"], makeId = () => crypto.randomUUID()): SchoolPlanItem[] {
+export function mergePlanRows(existing: SchoolPlanItem[], incoming: ImportedPlan["rows"], makeId: () => string = () => crypto.randomUUID()): SchoolPlanItem[] {
   const next = existing.map((row) => ({ ...row }));
   for (const row of incoming) {
     if (!row.text.trim()) continue;

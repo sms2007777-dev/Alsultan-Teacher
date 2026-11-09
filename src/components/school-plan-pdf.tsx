@@ -11,7 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 export function SchoolPlanPdf({ planId, items, savedPath, onReviewed, onBusy }: { planId: string; items: SchoolPlanItem[]; savedPath: string | null; onReviewed: (items: SchoolPlanItem[], file?: File) => void; onBusy: (busy: boolean) => void }) {
   const extract = useServerFn(extractSchoolPlan);
   const [busy, setBusy] = useState("");
-  const [review, setReview] = useState<{ rows: SchoolPlanItem[]; file?: File; hasFollowup: boolean } | null>(null);
+  const [review, setReview] = useState<{ rows: SchoolPlanItem[]; file?: File | undefined; hasFollowup: boolean } | null>(null);
   const analyze = async (file?: File) => {
     onBusy(true); setBusy("جارٍ تجهيز صفحات الخطة…");
     try {
