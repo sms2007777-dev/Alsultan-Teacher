@@ -10,6 +10,7 @@
 <!-- LOVABLE:END -->
 
 - Use Cloud email auth and admin dashboard; separate profiles and roles for security.
+- Community partnership records are annual, structured section snapshots with optimistic updates; active partnership assignments authorize RLS and a name/work-only directory projection, while hashed expiring survey tokens expose only survey submission and aggregate inputs.
 - User directories share presentation-only identity and card primitives; mobile cards and desktop tables use the same records and handlers to prevent behavior drift.
 - Use CDN Sultan logo in login/dashboard.
 - Print dedicated wrappers: schedules landscape; reports portrait, no app chrome.

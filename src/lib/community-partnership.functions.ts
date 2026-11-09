@@ -7,7 +7,7 @@ import { COMMUNITY_SECTIONS, OPEN_QUESTIONS } from './community-partnership';
 import type { Database } from '@/integrations/supabase/types';
 
 const yearSchema=z.string().regex(/^\d{4}$/);
-const strings=z.record(z.string().max(100),z.string().max(100000));
+const strings=z.record(z.string().max(100),z.string().max(300000));
 const dataSchema=z.object({values:strings,groups:z.record(z.string().max(100),z.array(strings).max(300)),signature:z.string().max(300000).optional(),principal:z.string().max(200).optional(),leader:z.string().max(200).optional()});
 export const loadCommunity=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((x:{year:string})=>({year:yearSchema.parse(x.year)})).handler(async({data,context})=>{
  const {data:allowed,error}=await context.supabase.rpc('can_manage_community');if(error)throw error;if(!allowed)return {allowed:false,register:null,records:[],responses:[]};
