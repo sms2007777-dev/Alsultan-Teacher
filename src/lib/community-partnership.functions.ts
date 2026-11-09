@@ -7,7 +7,7 @@ import { COMMUNITY_SECTIONS, OPEN_QUESTIONS } from './community-partnership';
 import type { Database } from '@/integrations/supabase/types';
 
 const yearSchema=z.string().regex(/^\d{4}$/);
-const strings=z.record(z.string().max(100),z.string().max(100000));
+const strings=z.record(z.string().max(100),z.string().max(300000));
 const dataSchema=z.object({values:strings,groups:z.record(z.string().max(100),z.array(strings).max(300)),signature:z.string().max(300000).optional(),principal:z.string().max(200).optional(),leader:z.string().max(200).optional()});
 export const loadCommunity=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((x:{year:string})=>({year:yearSchema.parse(x.year)})).handler(async({data,context})=>{
  const {data:allowed,error}=await context.supabase.rpc('can_manage_community');if(error)throw error;if(!allowed)return {allowed:false,register:null,records:[],responses:[]};
@@ -22,7 +22,8 @@ export const communityDirectoryFn=createServerFn({method:'POST'}).middleware([re
  const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
  const [t,s,p,a,school]=await Promise.all([supabaseAdmin.from('teachers').select('full_name'),supabaseAdmin.from('staff').select('full_name,position'),supabaseAdmin.from('profiles').select('display_name,job_title'),supabaseAdmin.from('assignments').select('person_name,category,task,start_date,end_date'),supabaseAdmin.from('school_profile').select('principal_name').eq('id',1).maybeSingle()]);
  if([t,s,p,a,school].some(x=>x.error))throw Error('تعذر تحميل أسماء المنسوبين');const today=new Date().toISOString().slice(0,10);
- return {principal:school.data?.principal_name ?? '',people:committeeDirectory([...(t.data ?? []).map(x=>({name:x.full_name,work:'معلم'})),...(s.data ?? []).map(x=>({name:x.full_name,work:x.position})),...(p.data ?? []).map(x=>({name:x.display_name,work:x.job_title})),...(a.data ?? []).filter(x=>(!x.start_date||x.start_date<=today)&&(!x.end_date||x.end_date>=today)).map(x=>({name:x.person_name,work:assignmentWork(x.category,x.task)}))])};
+ const principal=school.data?.principal_name?.trim() || 'عبدالحكيم الأحمري';
+ return {principal,people:committeeDirectory([{name:principal,work:'مدير المدرسة'},...(t.data ?? []).map(x=>({name:x.full_name,work:'معلم'})),...(s.data ?? []).map(x=>({name:x.full_name,work:x.position})),...(p.data ?? []).map(x=>({name:x.display_name,work:x.job_title})),...(a.data ?? []).filter(x=>(!x.start_date||x.start_date<=today)&&(!x.end_date||x.end_date>=today)).map(x=>({name:x.person_name,work:assignmentWork(x.category,x.task)}))])};
 });
 export const saveCommunitySettings=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((x:{year:string;settings:Record<string,string>})=>z.object({year:yearSchema,settings:strings}).parse(x)).handler(async({data,context})=>{
  const r=await context.supabase.from('community_registers').upsert({academic_year:data.year,settings:data.settings,created_by:context.userId},{onConflict:'academic_year'}).select('*').single();if(r.error)throw r.error;return r.data;
