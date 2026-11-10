@@ -17,6 +17,8 @@ import { deleteOwnEvidence } from "@/lib/evidence-deletion.functions";
 import { evidenceDeletionInput } from "@/lib/evidence-deletion";
 import { Celebration, GoldRing, Leaderboard, LevelCard } from "@/components/perf-celebrate";
 import { type CelebrationKind, celebrationFor, computeProgress, lineFor, levelFor, nearestItem } from "@/lib/perf-progress";
+import { canManagePerformanceTools } from "@/lib/performance-access.functions";
+import { performanceCategories } from "@/lib/performance-access";
 
 export const Route = createFileRoute("/_authenticated/performance")({
   head: () => ({
@@ -90,6 +92,9 @@ function PerformancePage() {
   const [people, setPeople] = useState<Person[]>([]);
   const [viewing, setViewing] = useState<Person | null>(null);
   const [q, setQ] = useState("");
+  const [canTools, setCanTools] = useState(false);
+  const fetchTools = useServerFn(canManagePerformanceTools);
+  useEffect(() => { void fetchTools().then(setCanTools).catch(() => setCanTools(false)); }, []);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -151,11 +156,8 @@ function PerformancePage() {
       setPerformanceName(savedCv && Object.prototype.hasOwnProperty.call(savedCv, "display_name") ? savedCv.display_name ?? "" : baseName);
       if (!isAdmin && baseName) setNameOptions([baseName]);
       setBaseSpec(t.data?.specialization ?? "");
-      const cats: Cat[] = [];
-      const sc = s.data ? detectCat(s.data.position ?? "") : null;
-      if (sc) cats.push(sc);
-      if (t.data && !cats.includes("teacher")) cats.push("teacher");
-      if (!cats.length) { const c = detectCat(p.data?.job_title ?? "") ?? (isAdmin ? "deputy" : null); if (c) cats.push(c); }
+      const cats = performanceCategories(Boolean(t.data), s.data?.position ?? "", p.data?.job_title ?? "");
+      if (!cats.length && isAdmin) cats.push("deputy");
       setMyCats(cats);
     })();
   }, [user.id, isAdmin]);
@@ -174,10 +176,11 @@ function PerformancePage() {
             <h1 className="ds-rise font-display text-3xl sm:text-4xl">شواهد الأداء والتقارير</h1>
             <p className="mt-2 text-sm text-muted-foreground">السيرة الذاتية ← اختيار الشاهد ← البنود ← رفع الشواهد ← مراجعة</p>
             <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Button variant="ghost" className="section-nav-card ds-rise h-auto whitespace-normal text-right" onClick={() => { setViewing(null); setOpen("reports"); }}><span className="section-nav-glyph"><FileText className="h-7 w-7" /></span><span className="font-display text-lg font-extrabold">التقارير</span></Button>
+              {canTools && <><Button variant="ghost" className="section-nav-card ds-rise h-auto whitespace-normal text-right" onClick={() => { setViewing(null); setOpen("reports"); }}><span className="section-nav-glyph"><FileText className="h-7 w-7" /></span><span className="font-display text-lg font-extrabold">التقارير</span></Button>
               <Link to="/performance/impact" className="section-nav-card section-nav-featured ds-rise text-right"><span className="section-nav-glyph"><FileText className="h-7 w-7" /></span><span className="font-display text-lg font-extrabold">أداة قياس الأثر</span></Link>
               <Link to="/performance/nafes" className="section-nav-card ds-rise text-right"><span className="section-nav-glyph"><FileText className="h-7 w-7" /></span><span className="font-display text-lg font-extrabold">شواهد نافس</span></Link>
-              {CATS.map((c) => {
+              </>}
+              {CATS.filter((c) => isAdmin || myCats.includes(c.key)).map((c) => {
                 const mine = myCats.includes(c.key);
                 const allowed = isAdmin || mine;
                 return (
@@ -220,7 +223,7 @@ function PerformancePage() {
               </div>
             )}
             <div className="mt-5 flex w-full flex-wrap rounded-xl border border-border bg-card p-1 print:hidden sm:w-fit">
-              {([["cv", "السيرة الذاتية"], ["ev", "الشواهد المهنية"], ["portfolio", "ملف الإنجاز الذكي"], ["reports", "التقارير"]] as const).map(([k, l]) => (
+              {([["cv", "السيرة الذاتية"], ["ev", "الشواهد المهنية"], ["portfolio", "ملف الإنجاز الذكي"], ["reports", "التقارير"]] as const).filter(([k]) => k !== "reports" || canTools).map(([k, l]) => (
                 <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-5 py-2 text-sm font-medium ${tab === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{l}</button>
               ))}
             </div>
