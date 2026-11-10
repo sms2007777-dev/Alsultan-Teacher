@@ -7,6 +7,8 @@ import navyGoldCover from "@/assets/portfolio-cover-navy-gold.jpeg.asset.json";
 import wavesCover from "@/assets/portfolio-cover-waves.jpeg.asset.json";
 import { supabase } from "@/integrations/supabase/client";
 import type { PerfItem } from "@/lib/performance-ai.functions";
+import { capturePortfolioPage } from "@/lib/portfolio-capture";
+import { Button } from "@/components/ui/button";
 
 type Cover = "royal" | "classic" | "minimal" | "geometric" | "waves" | "navy-gold";
 type CV = { display_name: string; school_name: string; national_id: string; qualification: string; specialization: string; subjects: string[]; hire_date: string; show_service: boolean; rank: string; vision: string; experience: string; courses?: { name: string; provider: string; date: string; hours: string }[]; portfolio_cover?: Cover };
@@ -71,29 +73,34 @@ export function PerformancePortfolio({ uid, name, role, cat, hidden }: { uid: st
   const [cv, setCv] = useState<CV>(EMPTY_CV), [items, setItems] = useState<PerfItem[]>([]), [assets, setAssets] = useState<Asset[]>([]);
   const [cover, setCover] = useState<Cover>("royal"), [showCovers, setShowCovers] = useState(false), [preview, setPreview] = useState(true);
   const [busy, setBusy] = useState<"load" | "pdf" | null>("load");
+  const [failedFiles, setFailedFiles] = useState<string[]>([]);
   const rootRef = useRef<HTMLDivElement>(null);
   const load = async (quiet = false) => {
-    if (!quiet) setBusy("load");
+    setBusy("load");
+    setFailedFiles([]);
     try {
       const [c, t, e] = await Promise.all([
         supabase.from("perf_cv").select("data").eq("user_id", uid).maybeSingle(),
         supabase.from("perf_templates").select("items").eq("category", cat).maybeSingle(),
         supabase.from("perf_evidence").select("id,item_no,path,name,mime").eq("user_id", uid).eq("category", cat).order("created_at"),
       ]);
+      if (c.error || t.error || e.error) throw new Error("تعذّر تحميل بيانات الملف");
       const next = { ...EMPTY_CV, ...((c.data?.data as Partial<CV>) ?? {}) }; setCv(next); setCover(next.portfolio_cover ?? "royal");
       setItems((t.data?.items as PerfItem[]) ?? []);
       const loaded: Asset[] = [];
+      const failed: string[] = [];
       for (const evidence of (e.data ?? []) as Evidence[]) {
         try {
           const file = await supabase.storage.from("perf-evidence").download(evidence.path);
-          if (file.error || !file.data) continue;
+          if (file.error || !file.data) throw new Error("تعذّر تنزيل الشاهد");
           loaded.push({ ...evidence, pages: (evidence.mime || file.data.type).includes("pdf") ? await pdfToPages(file.data) : [await blobToDataUrl(file.data)] });
         } catch (error) {
+          failed.push(evidence.name);
           console.error("portfolio evidence failed", evidence.name, error);
           toast.error(`تعذّر عرض الشاهد: ${evidence.name}`);
         }
       }
-      setAssets(loaded); if (quiet) toast.success("تم تحديث ملف الإنجاز");
+      setAssets(loaded); setFailedFiles(failed); if (quiet && !failed.length) toast.success("تم تحديث ملف الإنجاز");
     } catch (error) { console.error("portfolio load failed", error); toast.error("تعذّر تجهيز ملف الإنجاز"); } finally { setBusy(null); }
   };
   useEffect(() => { void load(); }, [uid, cat]);
@@ -144,12 +151,15 @@ export function PerformancePortfolio({ uid, name, role, cat, hidden }: { uid: st
   };
   const waitFrames = () => new Promise<void>((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
   const renderPdf = async () => {
-    const [{ toJpeg }, { jsPDF }] = await Promise.all([import("html-to-image"), import("jspdf")]);
+    if (failedFiles.length) throw new Error("تعذّر تحميل بعض الشواهد؛ حدّث الملف قبل الطباعة أو التصدير");
+    if (!preview) { setPreview(true); await waitFrames(); }
+    await waitFrames();
+    const { jsPDF } = await import("jspdf");
     await document.fonts?.ready;
     const pages = Array.from(rootRef.current?.querySelectorAll<HTMLElement>(".portfolio-page") ?? []);
+    if (!pages.length) throw new Error("لم تجهز صفحات الملف بعد");
     const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
-    const capture = (page: HTMLElement) => toJpeg(page, { quality: 0.92, pixelRatio: 1.6, backgroundColor: "#ffffff", width: page.offsetWidth, height: page.offsetHeight });
-    if (pages[0]) { try { await capture(pages[0]); } catch { /* warm-up for Safari image embedding */ } }
+    const capture = capturePortfolioPage;
     for (const [index, page] of pages.entries()) {
       const image = await capture(page);
       if (index) pdf.addPage("a4", "portrait");
@@ -202,21 +212,22 @@ export function PerformancePortfolio({ uid, name, role, cat, hidden }: { uid: st
     window.setTimeout(() => void printPortfolio(), 600);
   }, [busy]);
   const exportPdf = async () => {
-    if (!rootRef.current) return; setBusy("pdf"); const tid = toast.loading("جارٍ إعداد ملف PDF…");
+    if (busy) return; setBusy("pdf"); const tid = toast.loading("جارٍ إعداد ملف PDF…");
     try {
       const pdf = await renderPdf();
       pdf.save(`ملف-الإنجاز-${name || "الموظف"}.pdf`); toast.success("تم تصدير ملف الإنجاز", { id: tid });
-    } catch { toast.error("تعذّر تصدير PDF", { id: tid }); } finally { setBusy(null); }
+    } catch (error) { toast.error(error instanceof Error ? error.message : "تعذّر تصدير PDF", { id: tid }); } finally { setBusy(null); }
   };
   return <div className="grid gap-5">
     <div className="portfolio-tools flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-4 print:hidden">
-      <button onClick={() => setPreview((v) => !v)} className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground"><Eye className="h-4 w-4" />معاينة</button>
+      <Button disabled={!!busy} onClick={() => setPreview((v) => !v)}><Eye className="h-4 w-4" />معاينة</Button>
       <button onClick={() => setShowCovers((v) => !v)} className="flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm"><Palette className="h-4 w-4 text-gold" />اختيار الغلاف</button>
       <button onClick={() => void load(true)} disabled={!!busy} className="flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${busy === "load" ? "animate-spin" : ""}`} />تحديث</button>
       <button onClick={exportPdf} disabled={!!busy} className="flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm disabled:opacity-50">{busy === "pdf" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}تصدير PDF</button>
       <button onClick={printPortfolio} disabled={!!busy} className="flex items-center gap-2 rounded-lg bg-gold px-4 py-2 text-sm font-bold text-foreground"><Printer className="h-4 w-4" />طباعة</button>
       <span className="mr-auto text-xs text-muted-foreground">مرتبط بالسيرة والشواهد المحفوظة مباشرة</span>
     </div>
+    {!!failedFiles.length && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">تعذّر تحميل {failedFiles.length} من الشواهد: {failedFiles.join("، ")}. حدّث الملف قبل الطباعة أو التصدير حتى لا يصدر ناقصًا.</p>}
     {showCovers && <div className="grid gap-3 sm:grid-cols-3 print:hidden">{COVERS.map((c) => <button key={c.key} onClick={() => void selectCover(c.key)} className={`cover-choice cover-${c.key} relative min-h-44 overflow-hidden border p-4 text-right ${cover === c.key ? "is-selected" : ""}`}>{IMAGE_COVERS[c.key] && <img src={IMAGE_COVERS[c.key]} alt="" className="absolute inset-0 h-full w-full object-cover" />}<span className={`relative z-10 block rounded-md p-2 ${IMAGE_COVERS[c.key] ? "cover-choice-label" : ""}`}><b className="block font-display text-lg">{c.label}</b><span className="mt-1 block text-xs opacity-75">{c.note}</span>{cover === c.key && <Check className="mt-3 h-5 w-5" />}</span></button>)}</div>}
     {busy === "load" ? <div className="grid min-h-56 place-items-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div> : preview ? <div ref={previewRef} className="portfolio-preview overflow-hidden rounded-2xl border border-border bg-muted p-2 sm:p-6"><div className="portfolio-scale" style={{ width: bookHeight ? `${793.7 * scale}px` : undefined, height: bookHeight ? `${bookHeight * scale}px` : undefined }}><div ref={rootRef} className="portfolio-book" dir="rtl" style={{ transform: scale < 1 ? `scale(${scale})` : undefined }}>
       <PortfolioPage no={1} className={`portfolio-cover cover-${cover}`}>{coverImage && <img className="portfolio-cover-background" src={coverImage} alt="" />}<div className="cover-frame"><img src={moeLogo} alt="شعار وزارة التعليم" /><h2>ملف الإنجاز المهني</h2><div className="cover-rule" /><p className="cover-role">{role}</p><h3>{ownerName}</h3>{cv.school_name && <p className="cover-school">{cv.school_name}</p>}{cv.specialization && <p>{cv.specialization}</p>}<div className="cover-year">العام الدراسي ١٤٤٨هـ</div></div></PortfolioPage>
