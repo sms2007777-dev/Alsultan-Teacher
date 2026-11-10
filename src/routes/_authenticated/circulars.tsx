@@ -10,7 +10,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { getCircularRecipients } from "@/lib/circular-recipients.functions";
 import { recipientIds, type CircularPerson } from "@/lib/circular-recipients";
 import { IconEvidence } from "@/components/sultan-icons";
-import { type CEvent, type Circular, type Recipient, fmtNo, hasCircularContent, shareUrl, statusOf, whatsappUrl } from "@/lib/circulars";
+import { type CEvent, type Circular, type Recipient, circularAttachments, fmtNo, hasCircularContent, shareUrl, statusOf, whatsappUrl } from "@/lib/circulars";
 
 export const Route = createFileRoute("/_authenticated/circulars")({
   head: () => ({
@@ -50,7 +50,7 @@ function CircularsPage() {
       supabase.from("circular_recipients").select("*").limit(10000),
       supabase.from("circular_events").select("id,circular_id,user_id,actor_name,event,created_at").eq("event", "signed").limit(20000),
     ]);
-    setList((c.data ?? []) as Circular[]); setRecs((r.data ?? []) as Recipient[]); setEvs((e.data ?? []) as CEvent[]);
+    setList((c.data ?? []).map((row) => ({ ...row, attachments: circularAttachments(row.attachments) }))); setRecs((r.data ?? []) as Recipient[]); setEvs((e.data ?? []) as CEvent[]);
   }
   useEffect(() => {
     void load();

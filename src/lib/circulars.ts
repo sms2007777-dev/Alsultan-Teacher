@@ -1,4 +1,8 @@
 export type CircularAttachment = { path: string; name: string; mime: string };
+export function circularAttachments(value: unknown): CircularAttachment[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((a): a is CircularAttachment => Boolean(a && typeof a === "object" && typeof a.path === "string" && typeof a.name === "string" && typeof a.mime === "string"));
+}
 export type Circular = { id: string; title: string; content?: string; attachments?: CircularAttachment[]; circular_no?: number | null; circular_ref?: string | null; circular_date: string; file_path: string; file_name: string; audience: string; created_at: string; internal_letter?: boolean | null; letter_stamp?: boolean | null };
 export function hasCircularContent(draft: { content?: string; file_path?: string; file?: unknown; attachments?: CircularAttachment[]; newFiles?: unknown[] }) {
   return Boolean(draft.content?.trim() || draft.file_path || draft.file || draft.attachments?.length || draft.newFiles?.length);
