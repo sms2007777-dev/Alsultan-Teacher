@@ -1,4 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { canManagePerformanceTools } from "@/lib/performance-access.functions";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Plus, Printer, Save, Trash2, FolderOpen, X } from "lucide-react";
 import { toast } from "sonner";
@@ -9,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { change, cohenD, dLabel, DEFAULT_TH, level, mastery, normalizedGain, pct, r1, targetMet, type Dir, type Thresholds } from "@/lib/impact";
 
 export const Route = createFileRoute("/_authenticated/performance_/impact")({
+  beforeLoad: async () => { if (!(await canManagePerformanceTools())) throw redirect({ to: "/performance" }); },
   head: () => ({
     meta: [
       { title: "أداة قياس الأثر | منصة السلطان الذكية" },

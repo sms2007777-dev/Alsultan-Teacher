@@ -1,5 +1,6 @@
 import { compressImage, MAX_UPLOAD } from "@/lib/compress-image";
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, redirect } from '@tanstack/react-router';
+import { canManagePerformanceTools } from '@/lib/performance-access.functions';
 import { queryOptions, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, FileText, Upload, Search, Eye, Download, Trash2, GraduationCap, Users } from 'lucide-react';
@@ -18,6 +19,7 @@ const options = (uid: string, isAdmin: boolean) => queryOptions({ queryKey: ['na
   return { entries: (entries.data ?? []) as NafesEntry[], teachers: teachers.data ?? [] };
 } });
 export const Route = createFileRoute('/_authenticated/performance_/nafes')({
+  beforeLoad: async () => { if (!(await canManagePerformanceTools())) throw redirect({ to: '/performance' }); },
   loader: ({ context }) => context.queryClient.ensureQueryData(options(context.user.id, context.isAdmin)),
   head: () => ({ meta: [
     { title: 'شواهد نافس | منصة السلطان الذكية' }, { name: 'description', content: 'تقارير تنفيذ نافس التي يرفعها المعلمون، منظمة حسب الصف الدراسي.' },
