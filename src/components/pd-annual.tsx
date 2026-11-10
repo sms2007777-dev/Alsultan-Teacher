@@ -5,6 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { ar } from "@/lib/schedule-utils";
 import { PD_ANNUAL_TARGET, PD_POINTS, inYear, participates, pdPoints } from "@/lib/pd-points";
 import { getPdAnnualOverview } from "@/lib/pd-annual.functions";
+import { PdAnnualReport } from "@/components/pd-annual-report";
+import type { AnnualProgram, AnnualTeacher } from "@/lib/pd-annual-report";
 
 type Prog = { teacher_id: string; duration: number; duration_unit: string; year: number };
 type Meet = { id: string; title: string; leader_id: string | null; member_ids: string[]; meeting_date: string | null; completed_at: string | null; status: string };
@@ -22,11 +24,18 @@ export function PdAnnualTracker() {
   const [filter, setFilter] = useState<"all" | "done" | "not">("all");
   const [open, setOpen] = useState<string | null>(null);
   const [at, setAt] = useState<Date | null>(null);
+  const [reportTeachers, setReportTeachers] = useState<AnnualTeacher[]>([]);
+  const [reportPrograms, setReportPrograms] = useState<AnnualProgram[]>([]);
+  const [principal, setPrincipal] = useState("");
   const fetchOverview = useServerFn(getPdAnnualOverview);
 
   async function load() {
     const overview = await fetchOverview();
     const teachers = overview.teachers as Person[];
+    setReportTeachers(overview.teachers);
+    setReportPrograms(overview.programs);
+    const school = await supabase.from("school_profile").select("principal_name").eq("id", 1).maybeSingle();
+    setPrincipal(school.data?.principal_name ?? "");
     const teacherIds = new Set(teachers.map((x) => x.national_id));
     const teacherNames = new Set(teachers.map((x) => x.full_name.trim()));
     const staff = (overview.staff as Person[])
@@ -66,6 +75,8 @@ export function PdAnnualTracker() {
   const Stat = ({ l, v, cls }: { l: string; v: string; cls: string }) => <div className={`rounded-xl border p-3 ${cls}`}><div className="text-xs opacity-80">{l}</div><div className="font-display text-2xl font-bold">{v}</div></div>;
 
   return (
+    <>
+    <PdAnnualReport teachers={reportTeachers} programs={reportPrograms} principal={principal} />
     <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div><div className="font-display text-lg font-bold">متابعة الإنجاز السنوي — {ar(year)} م</div>
@@ -108,5 +119,6 @@ export function PdAnnualTracker() {
         {!shown.length && <p className="text-sm text-muted-foreground">لا يوجد منسوبون مطابقون.</p>}
       </div>
     </div>
+    </>
   );
 }
