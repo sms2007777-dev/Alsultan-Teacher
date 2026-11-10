@@ -163,7 +163,10 @@ export function PerformancePortfolio({ uid, name, role, cat, hidden }: { uid: st
     for (const [index, page] of pages.entries()) {
       const image = await capture(page);
       if (index) pdf.addPage("a4", "portrait");
-      pdf.addImage(image, "JPEG", 0, 0, 210, 297, undefined, "FAST");
+      pdf.addImage(image.background, "JPEG", 0, 0, 210, 297, undefined, "FAST");
+      for (const evidence of image.evidence) {
+        pdf.addImage(evidence.src, /^data:image\/png;/i.test(evidence.src) ? "PNG" : "JPEG", evidence.x, evidence.y, evidence.width, evidence.height, undefined, "FAST");
+      }
     }
     return pdf;
   };
