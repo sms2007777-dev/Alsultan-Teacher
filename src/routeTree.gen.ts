@@ -38,6 +38,7 @@ import { Route as AuthenticatedVisitsRouteImport } from './routes/_authenticated
 import { Route as CIdRouteImport } from './routes/c.$id'
 import { Route as CommunitySurveyTokenRouteImport } from './routes/community-survey.$token'
 import { Route as ParentFollowupTokenRouteImport } from './routes/parent-followup.$token'
+import { Route as ParentPartnershipSurveyTokenRouteImport } from './routes/parent-partnership-survey.$token'
 import { Route as QTokenRouteImport } from './routes/q.$token'
 import { Route as SurveyTokenRouteImport } from './routes/survey.$token'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
@@ -221,6 +222,12 @@ const ParentFollowupTokenRoute = ParentFollowupTokenRouteImport.update({
   path: '/parent-followup/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ParentPartnershipSurveyTokenRoute =
+  ParentPartnershipSurveyTokenRouteImport.update({
+    id: '/parent-partnership-survey/$token',
+    path: '/parent-partnership-survey/$token',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const QTokenRoute = QTokenRouteImport.update({
   id: '/q/$token',
   path: '/q/$token',
@@ -427,6 +434,7 @@ export interface FileRoutesByFullPath {
   '/c/$id': typeof CIdRoute
   '/community-survey/$token': typeof CommunitySurveyTokenRoute
   '/parent-followup/$token': typeof ParentFollowupTokenRoute
+  '/parent-partnership-survey/$token': typeof ParentPartnershipSurveyTokenRoute
   '/q/$token': typeof QTokenRoute
   '/survey/$token': typeof SurveyTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -486,6 +494,7 @@ export interface FileRoutesByTo {
   '/c/$id': typeof CIdRoute
   '/community-survey/$token': typeof CommunitySurveyTokenRoute
   '/parent-followup/$token': typeof ParentFollowupTokenRoute
+  '/parent-partnership-survey/$token': typeof ParentPartnershipSurveyTokenRoute
   '/q/$token': typeof QTokenRoute
   '/survey/$token': typeof SurveyTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -548,6 +557,7 @@ export interface FileRoutesById {
   '/c/$id': typeof CIdRoute
   '/community-survey/$token': typeof CommunitySurveyTokenRoute
   '/parent-followup/$token': typeof ParentFollowupTokenRoute
+  '/parent-partnership-survey/$token': typeof ParentPartnershipSurveyTokenRoute
   '/q/$token': typeof QTokenRoute
   '/survey/$token': typeof SurveyTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -610,6 +620,7 @@ export interface FileRouteTypes {
     | '/c/$id'
     | '/community-survey/$token'
     | '/parent-followup/$token'
+    | '/parent-partnership-survey/$token'
     | '/q/$token'
     | '/survey/$token'
     | '/.lovable/oauth/consent'
@@ -669,6 +680,7 @@ export interface FileRouteTypes {
     | '/c/$id'
     | '/community-survey/$token'
     | '/parent-followup/$token'
+    | '/parent-partnership-survey/$token'
     | '/q/$token'
     | '/survey/$token'
     | '/.lovable/oauth/consent'
@@ -730,6 +742,7 @@ export interface FileRouteTypes {
     | '/c/$id'
     | '/community-survey/$token'
     | '/parent-followup/$token'
+    | '/parent-partnership-survey/$token'
     | '/q/$token'
     | '/survey/$token'
     | '/.lovable/oauth/consent'
@@ -772,6 +785,7 @@ export interface RootRouteChildren {
   CIdRoute: typeof CIdRoute
   CommunitySurveyTokenRoute: typeof CommunitySurveyTokenRoute
   ParentFollowupTokenRoute: typeof ParentFollowupTokenRoute
+  ParentPartnershipSurveyTokenRoute: typeof ParentPartnershipSurveyTokenRoute
   QTokenRoute: typeof QTokenRoute
   SurveyTokenRoute: typeof SurveyTokenRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
@@ -980,6 +994,13 @@ declare module '@tanstack/react-router' {
       path: '/parent-followup/$token'
       fullPath: '/parent-followup/$token'
       preLoaderRoute: typeof ParentFollowupTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/parent-partnership-survey/$token': {
+      id: '/parent-partnership-survey/$token'
+      path: '/parent-partnership-survey/$token'
+      fullPath: '/parent-partnership-survey/$token'
+      preLoaderRoute: typeof ParentPartnershipSurveyTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/q/$token': {
@@ -1330,6 +1351,7 @@ const rootRouteChildren: RootRouteChildren = {
   CIdRoute: CIdRoute,
   CommunitySurveyTokenRoute: CommunitySurveyTokenRoute,
   ParentFollowupTokenRoute: ParentFollowupTokenRoute,
+  ParentPartnershipSurveyTokenRoute: ParentPartnershipSurveyTokenRoute,
   QTokenRoute: QTokenRoute,
   SurveyTokenRoute: SurveyTokenRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,

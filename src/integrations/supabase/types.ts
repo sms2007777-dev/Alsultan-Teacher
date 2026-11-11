@@ -814,6 +814,9 @@ export type Database = {
           created_at: string
           created_by: string
           id: string
+          parent_survey_expires_at: string | null
+          parent_survey_hash: string | null
+          parent_survey_open: boolean
           settings: Json
           survey_expires_at: string | null
           survey_hash: string | null
@@ -825,6 +828,9 @@ export type Database = {
           created_at?: string
           created_by: string
           id?: string
+          parent_survey_expires_at?: string | null
+          parent_survey_hash?: string | null
+          parent_survey_open?: boolean
           settings?: Json
           survey_expires_at?: string | null
           survey_hash?: string | null
@@ -836,6 +842,9 @@ export type Database = {
           created_at?: string
           created_by?: string
           id?: string
+          parent_survey_expires_at?: string | null
+          parent_survey_hash?: string | null
+          parent_survey_open?: boolean
           settings?: Json
           survey_expires_at?: string | null
           survey_hash?: string | null
@@ -2303,6 +2312,38 @@ export type Database = {
             columns: ["analysis_id"]
             isOneToOne: false
             referencedRelation: "result_analyses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      parent_partnership_responses: {
+        Row: {
+          answers: Json
+          created_at: string
+          id: string
+          register_id: string
+          submission_id: string
+        }
+        Insert: {
+          answers: Json
+          created_at?: string
+          id?: string
+          register_id: string
+          submission_id: string
+        }
+        Update: {
+          answers?: Json
+          created_at?: string
+          id?: string
+          register_id?: string
+          submission_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parent_partnership_responses_register_id_fkey"
+            columns: ["register_id"]
+            isOneToOne: false
+            referencedRelation: "community_registers"
             referencedColumns: ["id"]
           },
         ]
@@ -4521,6 +4562,11 @@ export type Database = {
       my_teacher_id: { Args: never; Returns: string }
       my_teacher_ids: { Args: never; Returns: string[] }
       my_visit_plan_ids: { Args: never; Returns: string[] }
+      parent_partnership_info: { Args: { _hash: string }; Returns: Json }
+      parent_partnership_submit: {
+        Args: { _answers: Json; _hash: string; _submission: string }
+        Returns: string
+      }
       permission_day_schedule: { Args: { _day: number }; Returns: Json }
       permission_directory: { Args: never; Returns: Json }
       recognition_log: {
