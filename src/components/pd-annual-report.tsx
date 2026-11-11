@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowRight, CheckCircle2, Copy, FileText, Loader2, Printer, Search, Send } from "lucide-react";
+import { ArrowRight, CheckCircle2, Copy, FileText, Loader2, Pencil, Printer, Search, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { PrintHeader } from "@/components/print-header";
 import { supabase } from "@/integrations/supabase/client";
 import { getCircularRecipients } from "@/lib/circular-recipients.functions";
@@ -23,12 +24,23 @@ export function PdAnnualReport({ teachers, programs, principal }: { teachers: An
   const [teacher, setTeacher] = useState<AnnualTeacher | null>(null);
   const [busy, setBusy] = useState(false);
   const [link, setLink] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [drafts, setDrafts] = useState<Record<string, { body: string; closing: string }>>({});
   const root = useRef<HTMLDivElement>(null);
   const recipients = useServerFn(getCircularRecipients);
   const years = [...new Set([currentYear, ...programs.map((p) => p.year)])].sort((a, b) => b - a);
   const rows = useMemo(() => teachers.map((t) => ({ teacher: t, report: annualTraining(programs, t.id, year) })), [teachers, programs, year]);
   const shown = rows.filter((r) => r.teacher.full_name.includes(q.trim()) && (filter === "all" || (filter === "done" ? r.report.done : !r.report.done)));
   const report = teacher ? annualTraining(programs, teacher.id, year) : null;
+  const draftKey = `${teacher?.id ?? ""}:${year}`;
+  const letter = drafts[draftKey] ?? {
+    body: report ? `السلام عليكم ورحمة الله وبركاته، وبعد:\n\nنرفق لكم تقرير إنجازكم في النمو المهني للسنة الميلادية ${arDigits(String(year))} م، وفق البرامج المسجلة في المنصة حتى تاريخ ${date(new Date().toISOString().slice(0, 10))}.\n\n${report.done ? `أكملتم المتطلب السنوي البالغ ٢٥ ساعة تدريبية، بإجمالي ${num(report.hours)} ساعة. نشكر لكم حرصكم على تطوير قدراتكم المهنية، ونثمّن جهودكم وأثرها في تحسين تعلم الطلاب.` : `بلغ إنجازكم ${num(report.hours)} ساعة تدريبية من المتطلب السنوي البالغ ٢٥ ساعة، وتبقى ${num(report.remaining)} ساعة لاستكماله. نأمل المبادرة باستكمال الساعات وتوثيق البرامج، وثقتنا بكم كبيرة في مواصلة التطوير وتحقيق المتطلب.`}\n\nالنمو المهني متطلب أساسي لتطوير الممارسات التعليمية، ويُعد من عناصر الأداء الوظيفي؛ لما له من أثر في رفع جودة التعليم وتحسين نواتج التعلم.` : "",
+    closing: "شكرًا لعطائكم، فكل خطوة في تطويركم المهني تنعكس أثرًا إيجابيًا على طلابكم ومدرستكم. وتقبلوا خالص التقدير.",
+  };
+  function updateLetter(field: "body" | "closing", value: string) {
+    setDrafts((previous) => ({ ...previous, [draftKey]: { ...letter, [field]: value } }));
+    setLink("");
+  }
 
   async function prepare() {
     await document.fonts.ready;
@@ -105,27 +117,29 @@ export function PdAnnualReport({ teachers, programs, principal }: { teachers: An
       `}</style>
       <div className="pd-letter-controls sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-border bg-background p-3">
         <Button variant="outline" disabled={busy} onClick={() => { setTeacher(null); setLink(""); }}><ArrowRight />رجوع</Button>
+        <Button variant={editing ? "default" : "outline"} disabled={busy} onClick={() => setEditing(!editing)}><Pencil />{editing ? "معاينة الخطاب" : "تعديل النص"}</Button>
         <Button variant="outline" disabled={busy} onClick={() => void print()}><Printer />طباعة / حفظ PDF</Button>
         <Button disabled={busy || !teacher.user_id || Boolean(link)} onClick={() => void send()}>{busy ? <Loader2 className="animate-spin" /> : <Send />}إرسال للتوقيع بالعلم</Button>
         {!teacher.user_id && <span className="text-sm text-muted-foreground">لا يوجد حساب مرتبط؛ الطباعة متاحة</span>}
         {link && <div className="flex w-full min-w-0 items-center gap-2"><input aria-label="رابط التوقيع بالعلم" readOnly value={link} dir="ltr" className="min-w-0 flex-1 rounded-lg border border-input bg-background p-2 text-sm" /><Button size="icon" variant="outline" aria-label="نسخ رابط التقرير" onClick={() => void navigator.clipboard.writeText(link).then(() => toast.success("نُسخ الرابط"), () => toast.error("انسخ الرابط من الحقل"))}><Copy /></Button></div>}
       </div>
+      {editing && <div className="pd-letter-controls mx-auto max-w-3xl space-y-4 border-b border-border p-4">
+        <div className="space-y-2"><label htmlFor="pd-letter-body" className="text-sm font-bold">نص الخطاب</label><Textarea id="pd-letter-body" value={letter.body} disabled={busy} onChange={(e) => updateLetter("body", e.target.value)} rows={12} /></div>
+        <div className="space-y-2"><label htmlFor="pd-letter-closing" className="text-sm font-bold">خاتمة الخطاب</label><Textarea id="pd-letter-closing" value={letter.closing} disabled={busy} onChange={(e) => updateLetter("closing", e.target.value)} rows={3} /></div>
+      </div>}
       <div ref={root} className="pd-letter-pages px-2 py-6">
         {chunks.map((items, page) => <article key={page} className="pd-letter-page border border-border bg-card text-foreground shadow-sm">
           <PrintHeader title="تقرير النمو المهني السنوي" sub={`السنة الميلادية ${arDigits(String(year))} م${chunks.length > 1 ? ` · صفحة ${ar(page + 1)} من ${ar(chunks.length)}` : ""}`} />
           <p className="mb-2 font-bold">المكرم المعلم / {teacher.full_name} — وفقه الله</p>
           {page === 0 && <>
-            <p>السلام عليكم ورحمة الله وبركاته، وبعد:</p>
-            <p className="my-2">نرفق لكم تقرير إنجازكم في النمو المهني للسنة الميلادية {arDigits(String(year))} م، وفق البرامج المسجلة في المنصة حتى تاريخ {date(new Date().toISOString().slice(0, 10))}.</p>
-            <p className="my-2 font-bold text-primary">{report.done ? `أكملتم المتطلب السنوي البالغ ٢٥ ساعة تدريبية، بإجمالي ${num(report.hours)} ساعة. نشكر لكم حرصكم على تطوير قدراتكم المهنية، ونثمّن جهودكم وأثرها في تحسين تعلم الطلاب.` : `بلغ إنجازكم ${num(report.hours)} ساعة تدريبية من المتطلب السنوي البالغ ٢٥ ساعة، وتبقى ${num(report.remaining)} ساعة لاستكماله. نأمل المبادرة باستكمال الساعات وتوثيق البرامج، وثقتنا بكم كبيرة في مواصلة التطوير وتحقيق المتطلب.`}</p>
-            <p className="my-2">النمو المهني متطلب أساسي لتطوير الممارسات التعليمية، ويُعد من عناصر الأداء الوظيفي؛ لما له من أثر في رفع جودة التعليم وتحسين نواتج التعلم.</p>
+            <p className="my-2 whitespace-pre-wrap">{letter.body}</p>
             <div className="my-3 grid grid-cols-4 border border-border text-center">{[["المطلوب", report.target], ["المنجز", report.hours], ["المتبقي", report.remaining], ["نسبة الإنجاز", report.pct]].map(([label, value]) => <div key={String(label)} className="p-2"><p className="text-muted-foreground">{label}</p><b>{num(Number(value))}{label === "نسبة الإنجاز" ? "٪" : " ساعة"}</b></div>)}</div>
           </>}
           <h3 className="mb-2 font-bold">{page ? "تابع البرامج التدريبية المسجلة" : "البرامج التدريبية المسجلة"}</h3>
           <table className="w-full table-fixed border-collapse text-xs"><thead><tr className="bg-muted"><th className={`${cell} w-8`}>م</th><th className={`${cell} w-[35%]`}>البرنامج</th><th className={cell}>الجهة المنفذة</th><th className={`${cell} w-[20%]`}>تاريخ البداية</th><th className={`${cell} w-[14%]`}>الساعات</th></tr></thead>
             <tbody>{items.length ? items.map((p, i) => <tr key={p.id}><td className={cell}>{ar(page * 8 + i + 1)}</td><td className={cell}>{p.name}</td><td className={cell}>{p.provider || "غير مسجلة"}</td><td className={cell}>{date(p.date_from)}</td><td className={cell}>{num(Number(p.duration) * (p.duration_unit === "days" ? 5 : 1))}</td></tr>) : <tr><td colSpan={5} className={cell}>لا توجد برامج تدريبية مسجلة لهذا العام.</td></tr>}</tbody>
           </table>
-          {page === chunks.length - 1 && <><p className="my-4">شكرًا لعطائكم، فكل خطوة في تطويركم المهني تنعكس أثرًا إيجابيًا على طلابكم ومدرستكم. وتقبلوا خالص التقدير.</p>
+          {page === chunks.length - 1 && <><p className="my-4 whitespace-pre-wrap">{letter.closing}</p>
             <div className="grid grid-cols-2 gap-8"><div><b>أحطت علمًا بما ورد في التقرير</b><p>الاسم: {teacher.full_name}</p><p className="mt-3">التوقيع: ........................</p><p className="mt-3">التاريخ: ..../..../....هـ</p></div><div className="text-center"><b>مدير المدرسة</b><p>{principal || "........................"}</p><p className="mt-5">التوقيع: ........................</p></div></div></>}
         </article>)}
       </div>
