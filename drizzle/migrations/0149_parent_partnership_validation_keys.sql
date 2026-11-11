@@ -1,0 +1,1 @@
+DO $$ DECLARE definition text; BEGIN SELECT pg_get_functiondef('public.validate_parent_partnership()'::regprocedure) INTO definition; definition := replace(definition,'jsonb_object_keys(a))<>12','jsonb_object_keys(a))<>11'); EXECUTE definition; END $$;
