@@ -17,7 +17,7 @@ export const parentPartnershipSchema = z.object({
   format: z.enum(FORMATS),
   enablers: z.array(z.enum(BARRIERS)).min(1, 'اختر ما يساعدك على المشاركة').max(BARRIERS.length).refine(x => new Set(x).size === x.length),
   idea: z.string().trim().max(1500),
-  consent: z.literal(true, { error: 'يلزم الموافقة على استخدام بياناتك للتنسيق بشأن الشراكة' }),
+  consent: z.literal(true, { errorMap: () => ({ message: 'يلزم الموافقة على استخدام بياناتك للتنسيق بشأن الشراكة' }) }),
 });
 export type ParentPartnership = z.output<typeof parentPartnershipSchema>;
 export type ParentResponse = ParentPartnership & { id: string; created_at: string };

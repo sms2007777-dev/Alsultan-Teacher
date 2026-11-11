@@ -10,11 +10,12 @@ const yearSchema=z.string().regex(/^\d{4}$/);
 const strings=z.record(z.string().max(100),z.string().max(300000));
 const dataSchema=z.object({values:strings,groups:z.record(z.string().max(100),z.array(strings).max(300)),signature:z.string().max(300000).optional(),principal:z.string().max(200).optional(),leader:z.string().max(200).optional()});
 export const loadCommunity=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((x:{year:string})=>({year:yearSchema.parse(x.year)})).handler(async({data,context})=>{
- const {data:allowed,error}=await context.supabase.rpc('can_manage_community');if(error)throw error;if(!allowed)return {allowed:false,register:null,records:[],responses:[]};
+ const {data:allowed,error}=await context.supabase.rpc('can_manage_community');if(error)throw error;if(!allowed)return {allowed:false,register:null,records:[],responses:[],parentResponses:[]};
  const r=await context.supabase.from('community_registers').select('*').eq('academic_year',data.year).maybeSingle();if(r.error)throw r.error;
- if(!r.data)return {allowed:true,register:null,records:[],responses:[]};
+ if(!r.data)return {allowed:true,register:null,records:[],responses:[],parentResponses:[]};
  const [records,responses]=await Promise.all([context.supabase.from('community_records').select('*').eq('register_id',r.data.id).order('created_at'),context.supabase.from('community_responses').select('*').eq('register_id',r.data.id).order('created_at')]);
- if(records.error||responses.error)throw records.error||responses.error;return {allowed:true,register:r.data,records:records.data ?? [],responses:responses.data ?? []};
+ const parents=await context.supabase.from('parent_partnership_responses').select('*').eq('register_id',r.data.id).order('created_at',{ascending:false});
+ if(records.error||responses.error||parents.error)throw records.error||responses.error||parents.error;return {allowed:true,register:r.data,records:records.data ?? [],responses:responses.data ?? [],parentResponses:parents.data ?? []};
 });
 export const communityDirectoryFn=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
  const access=await context.supabase.rpc('can_manage_community');if(access.error||!access.data)throw Error('لا تملك صلاحية إدارة الشراكة');
