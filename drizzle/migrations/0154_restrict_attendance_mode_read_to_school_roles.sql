@@ -1,0 +1,1 @@
+ALTER POLICY attendance_mode_read ON public.attendance_day_modes TO authenticated USING (public.has_role(auth.uid(), 'admin'::public.app_role) OR public.has_role(auth.uid(), 'teacher'::public.app_role) OR public.has_role(auth.uid(), 'staff'::public.app_role));
