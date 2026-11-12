@@ -3631,6 +3631,7 @@ export type Database = {
           result_data: Json | null
           title: string
           updated_at: string
+          uploaded_plan: boolean
           weekly_data: Json
         }
         Insert: {
@@ -3643,6 +3644,7 @@ export type Database = {
           result_data?: Json | null
           title?: string
           updated_at?: string
+          uploaded_plan?: boolean
           weekly_data?: Json
         }
         Update: {
@@ -3655,6 +3657,7 @@ export type Database = {
           result_data?: Json | null
           title?: string
           updated_at?: string
+          uploaded_plan?: boolean
           weekly_data?: Json
         }
         Relationships: []
@@ -4573,6 +4576,7 @@ export type Database = {
       my_growth_overview: { Args: never; Returns: Json }
       my_person_names: { Args: never; Returns: string[] }
       my_plan_categories: { Args: never; Returns: string[] }
+      my_plan_execution_tasks: { Args: never; Returns: Json }
       my_staff_id: { Args: never; Returns: string }
       my_teacher_id: { Args: never; Returns: string }
       my_teacher_ids: { Args: never; Returns: string[] }
@@ -4584,6 +4588,18 @@ export type Database = {
       }
       permission_day_schedule: { Args: { _day: number }; Returns: Json }
       permission_directory: { Args: never; Returns: Json }
+      plan_execution_directory: {
+        Args: { _category: string }
+        Returns: {
+          full_name: string
+          job_title: string
+          user_id: string
+        }[]
+      }
+      plan_execution_file_access: {
+        Args: { _name: string; _write?: boolean }
+        Returns: boolean
+      }
       recognition_log: {
         Args: never
         Returns: {
@@ -4597,6 +4613,10 @@ export type Database = {
         }[]
       }
       remedial_plan_snapshot: { Args: { p: Json }; Returns: Json }
+      save_plan_execution: {
+        Args: { _expected: Json; _item: string; _patch: Json; _plan: string }
+        Returns: Json
+      }
       save_remedial_steps:
         | {
             Args: {
@@ -4617,6 +4637,36 @@ export type Database = {
             }
             Returns: Json
           }
+      save_school_plan_items: {
+        Args: {
+          _expected: string
+          _file_name: string
+          _file_path: string
+          _items: Json
+          _plan: string
+          _title: string
+          _uploaded: boolean
+        }
+        Returns: {
+          category: string
+          created_at: string
+          file_name: string
+          file_path: string | null
+          id: string
+          items: Json
+          result_data: Json | null
+          title: string
+          updated_at: string
+          uploaded_plan: boolean
+          weekly_data: Json
+        }
+        SetofOptions: {
+          from: "*"
+          to: "school_plans"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       save_school_schedule: {
         Args: { _delete_ids: string[]; _expected: Json; _rows: Json }
         Returns: undefined
