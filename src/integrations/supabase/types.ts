@@ -2122,6 +2122,108 @@ export type Database = {
         }
         Relationships: []
       }
+      lateness_deduction_decisions: {
+        Row: {
+          academic_year: number
+          closing_text: string
+          created_at: string
+          created_by: string
+          decision_date: string
+          deduction_days: number
+          executed_at: string | null
+          executed_by: string | null
+          grade: string
+          id: string
+          is_staff: boolean
+          job_number: string
+          letter_text: string
+          national_id: string
+          period_from: string
+          period_to: string
+          person_id: string
+          person_name: string
+          previous_days: number
+          principal_name: string
+          rank: string
+          school_name: string
+          specialty: string
+          total_minutes: number
+          updated_at: string
+        }
+        Insert: {
+          academic_year?: number
+          closing_text?: string
+          created_at?: string
+          created_by?: string
+          decision_date?: string
+          deduction_days: number
+          executed_at?: string | null
+          executed_by?: string | null
+          grade?: string
+          id?: string
+          is_staff?: boolean
+          job_number?: string
+          letter_text: string
+          national_id?: string
+          period_from: string
+          period_to: string
+          person_id: string
+          person_name: string
+          previous_days?: number
+          principal_name?: string
+          rank?: string
+          school_name?: string
+          specialty?: string
+          total_minutes: number
+          updated_at?: string
+        }
+        Update: {
+          academic_year?: number
+          closing_text?: string
+          created_at?: string
+          created_by?: string
+          decision_date?: string
+          deduction_days?: number
+          executed_at?: string | null
+          executed_by?: string | null
+          grade?: string
+          id?: string
+          is_staff?: boolean
+          job_number?: string
+          letter_text?: string
+          national_id?: string
+          period_from?: string
+          period_to?: string
+          person_id?: string
+          person_name?: string
+          previous_days?: number
+          principal_name?: string
+          rank?: string
+          school_name?: string
+          specialty?: string
+          total_minutes?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      lateness_deduction_settings: {
+        Row: {
+          id: number
+          letter_text: string
+          updated_at: string
+        }
+        Insert: {
+          id?: number
+          letter_text?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          letter_text?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       madrasati_records: {
         Row: {
           category: string
@@ -4626,6 +4728,42 @@ export type Database = {
         }
         Returns: string
       }
+      create_lateness_deduction: {
+        Args: { _data: Json }
+        Returns: {
+          academic_year: number
+          closing_text: string
+          created_at: string
+          created_by: string
+          decision_date: string
+          deduction_days: number
+          executed_at: string | null
+          executed_by: string | null
+          grade: string
+          id: string
+          is_staff: boolean
+          job_number: string
+          letter_text: string
+          national_id: string
+          period_from: string
+          period_to: string
+          person_id: string
+          person_name: string
+          previous_days: number
+          principal_name: string
+          rank: string
+          school_name: string
+          specialty: string
+          total_minutes: number
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "lateness_deduction_decisions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       delete_own_performance_evidence: {
         Args: { _id: string; _reason: string }
         Returns: undefined
@@ -4694,6 +4832,47 @@ export type Database = {
         }[]
       }
       remedial_plan_snapshot: { Args: { p: Json }; Returns: Json }
+      save_lateness_deduction: {
+        Args: {
+          _data: Json
+          _execute?: boolean
+          _expected: string
+          _id: string
+        }
+        Returns: {
+          academic_year: number
+          closing_text: string
+          created_at: string
+          created_by: string
+          decision_date: string
+          deduction_days: number
+          executed_at: string | null
+          executed_by: string | null
+          grade: string
+          id: string
+          is_staff: boolean
+          job_number: string
+          letter_text: string
+          national_id: string
+          period_from: string
+          period_to: string
+          person_id: string
+          person_name: string
+          previous_days: number
+          principal_name: string
+          rank: string
+          school_name: string
+          specialty: string
+          total_minutes: number
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "lateness_deduction_decisions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       save_plan_execution: {
         Args: { _expected: Json; _item: string; _patch: Json; _plan: string }
         Returns: Json

@@ -1,0 +1,1 @@
+- Attendance deduction views share the existing isolated print wrapper; lateness decisions use dedicated snapshots and admin-only locked RPC saves/executions so confirmed deductions cannot be counted twice.
