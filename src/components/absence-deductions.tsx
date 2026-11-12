@@ -74,7 +74,8 @@ export function AbsenceDeductions() {
     const result=id ? await supabase.from('absence_deduction_decisions').update(payload).eq('id',id).eq('updated_at',updated_at).select('*').maybeSingle() : await supabase.from('absence_deduction_decisions').insert(payload).select('*').single();
     setBusy(false);
     if(result.error || !result.data){setMsg('تعذّر الحفظ؛ قد يكون القرار تغير أو حُذف يوم الغياب. أعد فتحه ثم حاول مجددًا');return;}
-    setForm(result.data);setRecords(prev=>[result.data,...prev.filter(r=>r.id!==result.data.id)]);setMsg('تم حفظ قرار الحسم');
+    const saved = result.data;
+    setForm(saved);setRecords(prev=>[saved,...prev.filter(r=>r.id!==saved.id)]);setMsg('تم حفظ قرار الحسم');
   }
   async function print() {
     if(!form?.id)return;setPreview(true);
