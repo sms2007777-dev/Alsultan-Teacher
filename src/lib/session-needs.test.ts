@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import { buildNeedGroups, classifyNeed } from './session-needs';
+import type { AnalysisLike } from './results-progress';
+describe('session need rules', () => {
+  it('keeps support separate at 50–70 of 100', () => {
+    expect(classifyNeed(49, 100, 50, 5)).toBe('remedial');
+    expect(classifyNeed(50, 100, 50, 5)).toBe('support');
+    expect(classifyNeed(70, 100, 50, 5)).toBe('support');
+    expect(classifyNeed(71, 100, 50, 5)).toBeNull();
+  });
+  it('keeps support separate at 30–40 of 60', () => {
+    expect(classifyNeed(29, 60, 30, 5)).toBe('remedial');
+    expect(classifyNeed(30, 60, 30, 5)).toBe('support');
+    expect(classifyNeed(40, 60, 30, 5)).toBe('support');
+    expect(classifyNeed(41, 60, 30, 5)).toBeNull();
+  });
+  it('uses at most five missing marks for excellence by default', () => {
+    expect(classifyNeed(95, 100, 50, 5)).toBe('enrichment');
+    expect(classifyNeed(94, 100, 50, 5)).toBeNull();
+    expect(classifyNeed(100, 100, 50, 5)).toBe('enrichment');
+  });
+  it('excludes invalid and absent scores', () => {
+    expect(classifyNeed(NaN, 100, 50, 5)).toBeNull();
+    expect(classifyNeed(101, 100, 50, 5)).toBeNull();
+    expect(classifyNeed(-1, 100, 50, 5)).toBeNull();
+  });
+  it('uses latest selected result without repeating a student and preserves class groups', () => {
+    const a: AnalysisLike = { id: 'a', subject: 'رياضيات', grade: 'الثالث', section: 'أ', exam_type: '', max_score: 100, thresholds: { struggling: 50 }, students: [{ name: 'طالب أول', score: 40 }, { name: 'غائب', score: null }], created_at: '2026-01-01' };
+    const groups = buildNeedGroups([a, { ...a, id: 'b', created_at: '2026-02-01', students: [{ name: 'طالب أول', score: 96 }] }, { ...a, id: 'c', section: 'ب' }]);
+    expect(groups).toHaveLength(2);
+    expect(groups.find(g => g.section === 'أ')?.kind).toBe('enrichment');
+    expect(groups.flatMap(g => g.students)).toHaveLength(2);
+    expect(groups.find(g => g.section === 'أ')?.students[0]?.sourceId).toBe('b');
+  });
+});

@@ -1,4 +1,5 @@
 import { PlanApprovalAlerts } from "@/components/plan-approval-alerts";
+import { SessionNeeds } from "@/components/session-needs";
 import { EnrichmentDocs } from "@/components/enrichment-docs";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -153,6 +154,7 @@ function ResultsPage() {
   const [steps, setSteps] = useState<{ a: Analysis; p: Plan } | null>(null);
   const [prog, setProg] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [sessionNeeds, setSessionNeeds] = useState(false);
   const [pp, setPp] = useState<{ kind: "analysis"; a: Analysis } | { kind: "plan"; a: Analysis; p: Plan } | null>(null);
   const doPrint = (t: NonNullable<typeof pp>) => {
     setPp(t);
@@ -268,6 +270,8 @@ function ResultsPage() {
             if (pr.removed.length) toast.success(`حُذفت ${ar(pr.removed.length)} خطة لطلاب تحسّنت درجاتهم: ${pr.removed.map((p) => p.students[0]).join("، ")}`);
             setCur((c) => (c ? { ...c, id: (data as any).id, wizard: w } as Analysis : c)); void load(); return true;
           }} />
+        ) : sessionNeeds && isAdmin ? (
+          <SessionNeeds list={list} onBack={() => setSessionNeeds(false)} />
         ) : success ? (
           <StudentSuccess list={list} onBack={() => setSuccess(false)} onCard={async (aid, name, whole) => {
             const a = list.find((a) => a.id === aid); if (!a) return;
@@ -290,6 +294,7 @@ function ResultsPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div><h1 className="text-2xl font-extrabold text-primary">تحليل النتائج</h1><p className="text-sm text-muted-foreground">حوّل نتائج الطلاب إلى تشخيص وخطط علاجية وإثرائية قابلة للمتابعة.</p></div>
               <Button variant="outline" onClick={() => setSuccess(true)}>تميّز الطلاب ومتابعة التقدم</Button>
+              {isAdmin && <Button variant="outline" onClick={() => setSessionNeeds(true)}><ClipboardList className="h-4 w-4" />احتياج الحصص العلاجية والإثرائية</Button>}
               <div className="flex flex-wrap gap-2"><button onClick={() => setProg(true)} className="inline-flex h-11 items-center gap-2 rounded-lg bg-gold px-4 font-bold text-primary">التحليل الشامل والمتابعة</button><button onClick={() => setInsight("student")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">تقرير الطالب المتعثر</button><button onClick={() => setInsight("teacher")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">تقرير المعلم</button><button onClick={() => setStrug(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">الطلاب المتعثرون حسب الصف</button><button onClick={() => setShowPlans(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold bg-gold/10 px-4 font-bold text-primary"><ClipboardList className="h-4 w-4" /> الخطط العلاجية والدعم{planTotal ? ` (${ar(planTotal)})` : ""}</button><button onClick={() => setCur(blank())} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 font-bold text-primary-foreground"><Plus className="h-4 w-4" /> تحليل جديد</button></div>
             </div>
             <div className="mt-4"><SearchBox q={q} setQ={setQ} ph="ابحث عن تحليل بالعنوان أو المادة أو الصف أو المعلم أو نوع الاختبار" /></div>

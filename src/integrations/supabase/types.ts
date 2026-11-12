@@ -3719,6 +3719,39 @@ export type Database = {
           },
         ]
       }
+      result_session_needs: {
+        Row: {
+          academic_year: string
+          created_at: string
+          created_by: string
+          data: Json
+          id: string
+          term: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          academic_year?: string
+          created_at?: string
+          created_by?: string
+          data?: Json
+          id?: string
+          term?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          academic_year?: string
+          created_at?: string
+          created_by?: string
+          data?: Json
+          id?: string
+          term?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       results_defaults: {
         Row: {
           id: number
