@@ -2,12 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   middleware: vi.fn(),
+  registeredMiddleware: [] as unknown[],
   adminFrom: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => ({
     middleware: (middlewares: unknown[]) => {
+      mocks.registeredMiddleware = middlewares;
       mocks.middleware(middlewares);
       return { handler: (handler: unknown) => handler };
     },
@@ -23,7 +25,7 @@ describe("admin bootstrap authorization", () => {
   beforeEach(() => { mocks.adminFrom.mockClear(); });
 
   it("registers authentication middleware", () => {
-    expect(mocks.middleware).toHaveBeenCalledWith(["auth-required"]);
+    expect(mocks.registeredMiddleware).toEqual(["auth-required"]);
   });
 
   it.each([
