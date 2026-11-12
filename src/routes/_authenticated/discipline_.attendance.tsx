@@ -18,7 +18,7 @@ import { filterLatenessReport } from "@/lib/lateness-report";
 import { Button } from "@/components/ui/button";
 import { isTrainingAbsence, requiresAbsenceAccountability, trainingAbsencePatch } from "@/lib/absence-accountability";
 import { AttendanceDayModeControl } from "@/components/attendance-day-mode";
-import { AbsenceDeductions } from "@/components/absence-deductions";
+import { AttendanceDeductions } from "@/components/attendance-deductions";
 import { attendancePresenceLabel, type AttendanceDayMode } from "@/lib/attendance-day-mode";
 
 export const Route = createFileRoute("/_authenticated/discipline_/attendance")({
@@ -187,7 +187,7 @@ function AttendancePage() {
             <Button key={k} variant={tab === k ? "default" : "ghost"} onClick={() => setTab(k)} className="px-3 sm:px-6">{l}</Button>
           ))}
         </div>
-        <div className="mt-6">{tab === "absence" ? <Absence teachers={people} /> : tab === "deductions" ? <AbsenceDeductions /> : tab === "rates" ? <AttendanceRates /> : tab === "followup" ? <AbsenceFollowup teachers={people} /> : tab === "late" ? <Lateness teachers={people} /> : tab === "reports" ? <Reports teachers={people} /> : tab === "fairness" ? <FairnessReport /> : tab === "staffSubs" ? <StaffSubsLog /> : tab === "subsReport" ? <SubsReport /> : tab === "subsNotifs" ? <SubsNotifs /> : tab === "archive" ? <Archive teachers={people} /> : <Insights goToLate={() => setTab("late")} />}</div>
+        <div className="mt-6">{tab === "absence" ? <Absence teachers={people} /> : tab === "deductions" ? <AttendanceDeductions /> : tab === "rates" ? <AttendanceRates /> : tab === "followup" ? <AbsenceFollowup teachers={people} /> : tab === "late" ? <Lateness teachers={people} /> : tab === "reports" ? <Reports teachers={people} /> : tab === "fairness" ? <FairnessReport /> : tab === "staffSubs" ? <StaffSubsLog /> : tab === "subsReport" ? <SubsReport /> : tab === "subsNotifs" ? <SubsNotifs /> : tab === "archive" ? <Archive teachers={people} /> : <Insights goToLate={() => setTab("late")} />}</div>
       </main>
     </div>
   );
