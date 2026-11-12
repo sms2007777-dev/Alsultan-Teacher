@@ -1072,6 +1072,13 @@
       "when": 1794469147079,
       "tag": "0152_school_plan_execution_assignments",
       "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1794478428714,
+      "tag": "0153_absence_deduction_decisions",
+      "breakpoints": true
     }
   ]
 }

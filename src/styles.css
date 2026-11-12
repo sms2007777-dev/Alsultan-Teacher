@@ -6,6 +6,22 @@
 
 /* يمنع تكبير النص تلقائيًا على iPhone (font boosting) فيتداخل النص مع الأزرار */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+.deduction-document { max-width:194mm; margin:0 auto; padding:6mm; background:var(--print-paper); color:var(--print-ink); font-size:11pt; line-height:1.85; overflow-wrap:anywhere; }
+.deduction-document table { width:100%; table-layout:fixed; border-collapse:collapse; font-size:10pt; margin:5mm 0; }
+.deduction-document th,.deduction-document td { border:1px solid var(--print-rule); padding:5px; text-align:center; vertical-align:middle; }
+.deduction-letter { white-space:pre-wrap; margin:7mm 0; text-align:justify; }
+.deduction-center { text-align:center; }
+.deduction-sign { margin:9mm 0; break-inside:avoid; }
+.deduction-document .ph-hint { display:none; }
+.deduction-print { display:none; }
+@media print {
+  @page { size:A4 portrait; margin:12mm; }
+  body.printing-deduction > *:not(.deduction-print) { display:none!important; }
+  body.printing-deduction .deduction-print { display:block!important; }
+  body.printing-deduction .deduction-document { padding:0; max-width:none; }
+  .deduction-document tr { break-inside:avoid; }
+}
+@media (max-width:640px) { .deduction-document { padding:8px; font-size:10pt; } .deduction-document table { font-size:8pt; } }
 
 .statement-capture { position:fixed; top:0; left:-10000px; width:794px; }
 .statement-sheet { box-sizing:border-box; width:794px; height:1123px; padding:38px 48px; background:var(--print-paper); color:var(--print-ink); font-family:var(--font-sans); font-size:18px; line-height:1.8; position:relative; }
