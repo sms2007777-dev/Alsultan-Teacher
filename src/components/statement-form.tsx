@@ -18,8 +18,8 @@ export function StatementFields({ record, onChange }: { record: Rec; onChange: (
     <div className="grid gap-3 sm:grid-cols-2">
       <label className="text-sm font-medium">اسم المعلم<input className={input} readOnly value={record.person_name} /></label>
       <label className="text-sm font-medium">رقم الهوية<input className={input} readOnly value={ar(record.national_id)} /></label>
-      <label className="text-sm font-medium">اليوم<input className={input} readOnly value={dayName(record.record_date)} /></label>
-      <label className="text-sm font-medium">التاريخ الهجري<input className={input} readOnly value={hijri(record.record_date)} /></label>
+      <label className="text-sm font-medium">اليوم<input aria-label="اليوم" className={input} readOnly value={dayName(record.record_date)} /></label>
+      <label className="text-sm font-medium">التاريخ<input aria-label="التاريخ" type="date" className={input} value={record.record_date} onChange={e => { if (e.target.value) onChange({ ...record, record_date: e.target.value }); }} /><span className="text-xs text-primary">{hijri(record.record_date)}</span></label>
     </div>
     <p className="font-semibold">السلام عليكم ورحمة الله وبركاته.</p>
     <div className="rounded-lg border border-dashed border-input p-3 space-y-2">

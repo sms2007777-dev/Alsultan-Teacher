@@ -24,7 +24,8 @@ export function MinutesFields({ record, onChange }: { record: Rec; onChange: (r:
   const updateAttendees = (next: Attendee[]) => set("minutes_attendees", JSON.stringify(next));
   return <div className="space-y-4">
     <div className="grid gap-3 sm:grid-cols-2">
-      {[['رقم المحضر', record.minutes_no ? ar(record.minutes_no) : 'يُخصص تلقائيًا عند الحفظ'], ['اليوم', dayName(record.record_date)], ['التاريخ الهجري', hijri(record.record_date)], ['رقم هوية المعلم', ar(record.national_id)]].map(([label, value]) => <label key={label} className="text-sm font-medium">{label}<input aria-label={label} className={inp} readOnly value={value} /></label>)}
+      {[['رقم المحضر', record.minutes_no ? ar(record.minutes_no) : 'يُخصص تلقائيًا عند الحفظ'], ['اليوم', dayName(record.record_date)], ['رقم هوية المعلم', ar(record.national_id)]].map(([label, value]) => <label key={label} className="text-sm font-medium">{label}<input aria-label={label} className={inp} readOnly value={value} /></label>)}
+      <label className="text-sm font-medium">التاريخ<input aria-label="التاريخ" type="date" className={inp} value={record.record_date} onChange={e => { if (e.target.value) onChange({ ...record, record_date: e.target.value }); }} /><span className="text-xs text-primary">{hijri(record.record_date)}</span></label>
       <label className="text-sm font-medium">موضوع المحضر<input aria-label="موضوع المحضر" className={inp} maxLength={300} value={record.values["minutes_subject"] ?? ""} onChange={e => set("minutes_subject", e.target.value)} /></label>
       <label className="text-sm font-medium">مكان الانعقاد<input aria-label="مكان الانعقاد" className={inp} maxLength={200} value={record.values["minutes_place"] ?? ""} onChange={e => set("minutes_place", e.target.value)} /></label>
     </div>
