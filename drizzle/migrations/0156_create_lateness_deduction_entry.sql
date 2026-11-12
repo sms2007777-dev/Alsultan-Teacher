@@ -1,0 +1,3 @@
+CREATE OR REPLACE FUNCTION public.create_lateness_deduction(_data jsonb) RETURNS public.lateness_deduction_decisions LANGUAGE sql SECURITY INVOKER SET search_path=public AS $$ SELECT public.save_lateness_deduction(NULL::uuid,NULL::timestamptz,_data,false); $$;
+REVOKE ALL ON FUNCTION public.create_lateness_deduction(jsonb) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.create_lateness_deduction(jsonb) TO authenticated;
