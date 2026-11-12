@@ -16,6 +16,7 @@ import { AbsenceReportDetails } from "@/components/absence-report-details";
 import { LatenessReportDetails } from "@/components/lateness-report-details";
 import { filterLatenessReport } from "@/lib/lateness-report";
 import { Button } from "@/components/ui/button";
+import { isTrainingAbsence, requiresAbsenceAccountability, trainingAbsencePatch } from "@/lib/absence-accountability";
 
 export const Route = createFileRoute("/_authenticated/discipline_/attendance")({
   beforeLoad: ({ context }) => {
@@ -223,6 +224,20 @@ function Absence({ teachers }: { teachers: Teacher[] }) {
     if (error) return setMsg("تعذّر تحديث العذر");
     setMsg("");
     const next = new Set(excusedIds); if (to) next.add(id); else next.delete(id); setExcusedIds(next);
+    setExcuseNotes(prev => { const notes = new Map(prev); if (note) notes.set(id, note); else notes.delete(id); return notes; });
+  }
+
+  async function toggleTraining(id: string) {
+    const enabled = !isTrainingAbsence({ excused: excusedIds.has(id), excuse_note: excuseNotes.get(id) });
+    const patch = trainingAbsencePatch(enabled);
+    if (saved.has(id)) {
+      const tbl = teachers.find(t => t.id === id)?.staff ? "staff_absences" : "teacher_absences";
+      const { error } = await supabase.from(tbl).update(patch).eq("absence_date", date).eq("teacher_id", id);
+      if (error) { setMsg("تعذّر حفظ الدورة التدريبية"); return; }
+    }
+    setExcusedIds(prev => { const ids = new Set(prev); if (enabled) ids.add(id); else ids.delete(id); return ids; });
+    setExcuseNotes(prev => { const notes = new Map(prev); if (patch.excuse_note) notes.set(id, patch.excuse_note); else notes.delete(id); return notes; });
+    setMsg("");
   }
 
   function toggle(id: string) {
@@ -246,7 +261,7 @@ function Absence({ teachers }: { teachers: Teacher[] }) {
         if (error) { setSaving(false); return setMsg("تعذّر الحفظ"); }
       }
       if (add.length) {
-        const { error } = await supabase.from(tbl).insert(add.map((teacher_id) => ({ teacher_id, absence_date: date })));
+        const { error } = await supabase.from(tbl).insert(add.map((teacher_id) => ({ teacher_id, absence_date: date, excused: excusedIds.has(teacher_id), excuse_note: excuseNotes.get(teacher_id) ?? null })));
         if (error) { setSaving(false); return setMsg("تعذّر الحفظ"); }
       }
     }
@@ -274,10 +289,11 @@ function Absence({ teachers }: { teachers: Teacher[] }) {
         {list.map((t, i) => {
           const a = absent.has(t.id);
           return (
-            <label key={t.id} className={`flex cursor-pointer items-center gap-3 border-b border-border px-4 py-3 last:border-0 transition ${a ? "bg-destructive/5" : "hover:bg-muted/50"}`}>
-              <input type="checkbox" checked={a} onChange={() => toggle(t.id)} className="h-5 w-5 accent-[var(--destructive)]" />
+            <label key={t.id} className={`flex cursor-pointer flex-wrap items-center gap-3 border-b border-border px-4 py-3 last:border-0 transition ${a ? "bg-destructive/5" : "hover:bg-muted/50"}`}>
+              <input aria-label={`غياب ${t.full_name}`} type="checkbox" checked={a} onChange={() => toggle(t.id)} className="h-5 w-5 accent-[var(--destructive)]" />
               <span className="w-6 text-xs text-gold">{ar(i + 1)}</span>
               <span className="flex-1 text-sm font-medium">{t.full_name}<span className="mr-2 text-xs font-normal text-muted-foreground">{t.specialization}</span>{t.staff && <span className="mr-1 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] text-gold">إداري</span>}</span>
+              {a && <Button type="button" size="sm" variant={isTrainingAbsence({ excused: excusedIds.has(t.id), excuse_note: excuseNotes.get(t.id) }) ? "default" : "outline"} aria-pressed={isTrainingAbsence({ excused: excusedIds.has(t.id), excuse_note: excuseNotes.get(t.id) })} disabled={saving} onClick={e => { e.preventDefault(); void toggleTraining(t.id); }}>لديه دورة تدريبية</Button>}
               {a && saved.has(t.id) && (
                 <>
                   <button type="button" onClick={(e) => { e.preventDefault(); toggleExcuse(t.id); }} title="تعديل يدوي: تحويل بين بعذر وبدون عذر" className={`rounded-full border px-3 py-1 text-xs transition ${excusedIds.has(t.id) ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:border-primary hover:text-primary"}`}>{excusedIds.has(t.id) ? "بعذر ✓ (إلغاء)" : "بدون عذر ← تحويل إلى عذر"}</button>
@@ -1632,14 +1648,14 @@ function AbsenceFollowup({ teachers }: { teachers: Teacher[] }) {
   const toggle = async (r: FRow, k: "accountability_done" | "leave_uploaded") => {
     const v = !r[k];
     if (k === "accountability_done") return save(r, { accountability_done: v });
-    // رفع الإجازة يحوّل الغياب إلى «بعذر» في سجل الدوام، والإلغاء يعيده بدون عذر
-    return save(r, v ? { leave_uploaded: true, excused: true } : { leave_uploaded: false, excused: false, excuse_note: null });
+    // إلغاء رفع الإجازة لا يلغي عذر الدورة التدريبية.
+    return save(r, v ? { leave_uploaded: true, excused: true } : { leave_uploaded: false, ...(isTrainingAbsence(r) ? trainingAbsencePatch(true) : trainingAbsencePatch(false)) });
   };
   const setType = (r: FRow, note: string | null) => save(r, { excuse_note: note });
   const list = rows.filter((r) => !q || (names[r.teacher_id] ?? "").includes(q));
   const dayName = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ar-SA", { weekday: "long" });
   const hijri = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" });
-  const pend = rows.filter((r) => !r.accountability_done && !r.leave_uploaded).length, pendL = rows.filter((r) => !r.leave_uploaded).length;
+  const pend = rows.filter((r) => !r.accountability_done && requiresAbsenceAccountability(r)).length, pendL = rows.filter((r) => !r.leave_uploaded && !isTrainingAbsence(r)).length;
   return (
     <div className="grid gap-4">
       <div className="grid grid-cols-3 gap-3 text-center">
@@ -1656,10 +1672,11 @@ function AbsenceFollowup({ teachers }: { teachers: Teacher[] }) {
                 <div className="flex items-center gap-2"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary">{(i + 1).toLocaleString("ar-SA", { useGrouping: false })}</span><span className="truncate font-semibold">{names[r.teacher_id] ?? "—"}</span>{r.excused && <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[11px] text-gold">بعذر{r.excuse_note ? `: ${r.excuse_note}` : ""}</span>}</div>
                 <div className="mt-1 text-xs text-muted-foreground">{dayName(r.absence_date)} — {hijri(r.absence_date)} — {r.absence_date}</div>
               </div>
-              {r.leave_uploaded && !r.accountability_done
+              {isTrainingAbsence(r) ? <span className="text-sm font-medium text-primary">دورة تدريبية — لا تلزم مساءلة</span> : r.leave_uploaded && !r.accountability_done
                 ? <button disabled title="رُفعت الإجازة فلا تلزم المساءلة" className="cursor-not-allowed rounded-xl border border-border bg-muted px-4 py-2 text-sm font-medium text-muted-foreground line-through opacity-60">عمل المساءلة — لا تلزم</button>
                 : <button onClick={() => toggle(r, "accountability_done")} className={`rounded-xl px-4 py-2 text-sm font-medium transition ${r.accountability_done ? "bg-primary text-primary-foreground" : "border border-destructive/40 bg-destructive/5 text-destructive"}`}>{r.accountability_done ? "✓ تم عمل المساءلة" : "عمل المساءلة"}</button>}
               <button onClick={() => toggle(r, "leave_uploaded")} className={`rounded-xl px-4 py-2 text-sm font-medium transition ${r.leave_uploaded ? "bg-primary text-primary-foreground" : "border border-gold/50 bg-gold/10 text-gold"}`}>{r.leave_uploaded ? "✓ تم رفع الإجازة" : "لم يتم رفع الإجازة"}</button>
+              <div className="sm:col-span-3"><Button type="button" size="sm" variant={isTrainingAbsence(r) ? "default" : "outline"} aria-pressed={isTrainingAbsence(r)} onClick={() => save(r, trainingAbsencePatch(!isTrainingAbsence(r)))}>لديه دورة تدريبية</Button></div>
               {r.leave_uploaded && (() => {
                 const isManual = r.id in manual || (!!r.excuse_note && !LEAVE_TYPES.includes(r.excuse_note));
                 return (
