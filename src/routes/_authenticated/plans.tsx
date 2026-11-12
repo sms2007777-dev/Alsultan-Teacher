@@ -1,6 +1,9 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { SchoolPlanPdf } from "@/components/school-plan-pdf";
+import { MyPlanExecution, PlanEvidence } from "@/components/plan-execution";
+import { assignPlanItem, usesUploadedEditor, type PlanPerson, type PlanTask } from "@/lib/plan-execution";
+import type { SchoolPlanItem } from "@/lib/school-plan-import";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Check, ClipboardList, Printer, ChevronLeft, Eye, FileUp, Loader2, Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -16,7 +19,8 @@ export const Route = createFileRoute("/_authenticated/plans")({
     if (context.isAdmin) return { myCats: null as string[] | null };
     const { data } = await supabase.rpc("my_plan_categories");
     const myCats = (data as string[] | null) ?? [];
-    if (!myCats.length) throw redirect({ to: "/dashboard" });
+    const { data: tasks } = await supabase.rpc("my_plan_execution_tasks");
+    if (!myCats.length && (!Array.isArray(tasks) || !tasks.length)) throw redirect({ to: "/dashboard" });
     return { myCats };
   },
   head: () => ({
@@ -33,8 +37,8 @@ export const Route = createFileRoute("/_authenticated/plans")({
 });
 
 type Status = "done" | "progress" | "not";
-type Item = { id: string; text: string; status: Status | null; owner?: string; target_group?: string; due?: string; indicator?: string; done_on?: string; progress?: number | undefined; evidence?: string; note?: string };
-type Plan = { id: string; category: string; title: string; file_path: string | null; file_name: string; items: Item[]; created_at: string; weekly_data?: unknown; result_data?: unknown };
+type Item = SchoolPlanItem;
+type Plan = { id: string; category: string; title: string; file_path: string | null; file_name: string; items: Item[]; created_at: string; updated_at: string; uploaded_plan?: boolean; weekly_data?: unknown; result_data?: unknown };
 
 const CATS: { code: string; name: string; multi?: boolean; hint?: string }[] = [
   { code: "principal", name: "خطة مدير المدرسة" },
@@ -71,9 +75,12 @@ function PlansPage() {
   const [loading, setLoading] = useState(true);
   const [cat, setCat] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [tasks, setTasks] = useState<PlanTask[]>([]);
 
   const load = async () => {
-    const { data, error } = await supabase.from("school_plans").select("*").order("created_at");
+    const [{ data, error }, taskResult] = await Promise.all([supabase.from("school_plans").select("*").order("created_at"), supabase.rpc("my_plan_execution_tasks")]);
+    if (taskResult.error) toast.error("تعذّر تحميل مسؤوليات التنفيذ");
+    setTasks((taskResult.data ?? []) as unknown as PlanTask[]);
     if (error) toast.error("تعذّر تحميل الخطط");
     setPlans((data ?? []).map((p) => ({ ...p, items: (p.items as unknown as Item[]) ?? [] })));
     setLoading(false);
@@ -110,17 +117,17 @@ function PlansPage() {
   const visibleCats = myCats ? CATS.filter((c) => myCats.includes(c.code)) : CATS;
   const mine = !!myCats;
 
-  if (current?.category === "academic" || current?.category === "school" || current?.category === "students") return <AcademicWeeklyPlan key={current.id} plan={current} variant={current.category === "school" ? "school" : current.category === "students" ? "students" : "academic"}
+  if (current && !usesUploadedEditor(current, !!importFile) && (current.category === "academic" || current.category === "school" || current.category === "students")) return <AcademicWeeklyPlan key={current.id} plan={current} variant={current.category === "school" ? "school" : current.category === "students" ? "students" : "academic"}
     onBack={() => { setOpenId(null); setCat(null); }}
     onSaved={(data: WeeklyData) => setPlans((list) => list.map((p) => p.id === current.id ? { ...p, weekly_data: data } : p))} />;
 
-  if (current?.result_data) return <ResultImprovementPlan key={current.id} plan={current} onBack={() => setOpenId(null)}
+  if (current?.result_data && !usesUploadedEditor(current, !!importFile)) return <ResultImprovementPlan key={current.id} plan={current} onBack={() => setOpenId(null)}
     onSaved={(data, items) => setPlans((l) => l.map((p) => p.id === current.id ? { ...p, result_data: data, items: items as Item[] } : p))} />;
 
   if (current) return <PlanEditor key={current.id} plan={current} multi={!!catInfo?.multi} initialFile={importFile}
     onInitialUsed={() => setImportFile(null)}
     onBack={() => { setOpenId(null); if (!catInfo?.multi) setCat(null); }}
-    onSaved={(p) => setPlans((l) => l.map((x) => x.id === p.id ? p : x))}
+    onSaved={(p) => { setPlans((l) => l.map((x) => x.id === p.id ? p : x)); void load(); }}
     onDeleted={(id) => { setPlans((l) => l.filter((x) => x.id !== id)); setOpenId(null); }} />;
 
   return (
@@ -136,6 +143,8 @@ function PlansPage() {
         </div>
       </div>
 
+      {!cat && !loading && tasks.length > 0 && <MyPlanExecution tasks={tasks} onSaved={() => void load()} />}
+      {!cat && !loading && (myCats === null || myCats.length > 0) && <div className="mb-5 flex flex-wrap items-center gap-2 border-b border-border pb-4"><span className="text-sm font-bold">رفع خطة جديدة</span><select aria-label="نوع الخطة الجديدة" value={uploadCategory} onChange={(e) => setUploadCategory(e.target.value)} className="h-10 rounded-md border border-input bg-background px-2 text-sm">{visibleCats.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select><Button asChild disabled={importing}><label className="cursor-pointer"><FileUp />رفع PDF<input type="file" hidden accept="application/pdf" disabled={importing} onChange={(e) => { const f = e.target.files?.[0]; if (f) void importNew(f, uploadCategory); e.target.value = ""; }} /></label></Button></div>}
       {loading ? <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
         : !cat ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
