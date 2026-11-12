@@ -1,1 +1,2 @@
 - Attendance deduction views share the existing isolated print wrapper; lateness decisions use dedicated snapshots and admin-only locked RPC saves/executions so confirmed deductions cannot be counted twice.
+- Session-needs reports use independent admin-only reviewed snapshots and version-checked saves; one shared screen/print table keeps student selection and committee decisions consistent without editing result analyses.
