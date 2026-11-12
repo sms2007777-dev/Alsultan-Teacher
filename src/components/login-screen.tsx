@@ -1,11 +1,9 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
-import { ensureAdminAccount } from "@/lib/admin-bootstrap.functions";
 import sultanLogo from "@/assets/sultan-platform-logo.png.asset.json";
 
 // يسمح فقط بالعودة إلى صفحة تأكيد الدخول داخل المنصة نفسها.
@@ -24,7 +22,6 @@ function hintEmail(): string | null {
 
 export function LoginScreen({ staff = false }: { staff?: boolean }) {
   const navigate = useNavigate();
-  const prepareAdminAccount = useServerFn(ensureAdminAccount);
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -38,7 +35,6 @@ export function LoginScreen({ staff = false }: { staff?: boolean }) {
     const password = String(form.get("password") ?? "");
     if (!/^\S+@\S+\.\S+$/.test(email) || password.length < 6 || password.length > 128) { setError("تحقق من البريد الإلكتروني وكلمة المرور."); setLoading(false); return; }
     try {
-      if (!staff) await prepareAdminAccount().catch(() => undefined);
       const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
       if (signInError) { setError("بيانات الدخول غير صحيحة."); return; }
       const { data: userData } = await supabase.auth.getUser();
