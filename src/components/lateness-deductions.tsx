@@ -90,7 +90,8 @@ export function LatenessDeductions() {
     if(!form.letter_text.trim()){setMsg('ألصق نص خطاب القرار أولًا');return;}
     if(execute&&(!form.id||!window.confirm(`تأكيد تنفيذ حسم ${ar(form.deduction_days)} يوم للمنسوب ${form.person_name}؟ لن تُحسب هذه الأيام مرة أخرى.`)))return;
     setBusy(true);setMsg('');
-    const {data,error}=await supabase.rpc('save_lateness_deduction',{_id:form.id||'00000000-0000-0000-0000-000000000000',_expected:form.updated_at,_data:JSON.parse(JSON.stringify(form)),_execute:execute});
+    const payload=JSON.parse(JSON.stringify(form));
+    const {data,error}=form.id ? await supabase.rpc('save_lateness_deduction',{_id:form.id,_expected:form.updated_at,_data:payload,_execute:execute}) : await supabase.rpc('create_lateness_deduction',{_data:payload});
     setBusy(false);
     if(error||!data){setMsg('تعذّر الحفظ أو تغير المجموع؛ أعد فتح القرار واحفظه وراجعه قبل تأكيد التنفيذ');return;}
     setForm(data);await load();setMsg(execute?'تم تأكيد تنفيذ الحسم؛ لن يتكرر في القرارات التالية':'تم حفظ القرار؛ لم يُسجل الحسم كمنفذ');
