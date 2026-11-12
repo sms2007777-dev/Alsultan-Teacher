@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-export type SchoolPlanItem = { id: string; text: string; status: "done" | "progress" | "not" | null; owner?: string; target_group?: string; due?: string; indicator?: string; done_on?: string; progress?: number | undefined; evidence?: string; note?: string };
+export type PlanAttachment = { path: string; name: string };
+export type SchoolPlanItem = { id: string; text: string; status: "done" | "progress" | "not" | null; owner?: string; assignee_id?: string; attachments?: PlanAttachment[]; target_group?: string; due?: string; indicator?: string; done_on?: string; progress?: number | undefined; evidence?: string; note?: string };
 export const importedPlanRow = z.object({
   text: z.string(), owner: z.string(), target_group: z.string(), due: z.string(), indicator: z.string(),
   done_on: z.string(), status: z.enum(["done", "progress", "not"]).nullable(), progress: z.number().nullable(), evidence: z.string(), note: z.string(),
