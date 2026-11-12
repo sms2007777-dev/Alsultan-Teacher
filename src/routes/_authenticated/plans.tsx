@@ -127,9 +127,9 @@ function PlansPage() {
   if (current?.result_data && !usesUploadedEditor(current, !!importFile)) return <ResultImprovementPlan key={current.id} plan={current} onBack={() => setOpenId(null)}
     onSaved={(data, items) => setPlans((l) => l.map((p) => p.id === current.id ? { ...p, result_data: data, items: items as Item[] } : p))} />;
 
-  if (current) return <PlanEditor key={current.id} plan={current} multi={!!catInfo?.multi} initialFile={importFile}
+  if (current) return <PlanEditor key={current.id} plan={current} multi={!!catInfo?.multi || !!current.uploaded_plan} initialFile={importFile}
     onInitialUsed={() => setImportFile(null)}
-    onBack={() => { setOpenId(null); if (!catInfo?.multi) setCat(null); }}
+    onBack={() => { setOpenId(null); if (!catInfo?.multi && !current.uploaded_plan && plans.filter((p) => p.category === current.category).length < 2) setCat(null); }}
     onSaved={(p) => { setPlans((l) => l.map((x) => x.id === p.id ? p : x)); void load(); }}
     onDeleted={(id) => { setPlans((l) => l.filter((x) => x.id !== id)); setOpenId(null); void load(); }} />;
 
