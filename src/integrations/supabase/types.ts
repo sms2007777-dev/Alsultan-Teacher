@@ -14,6 +14,87 @@ export type Database = {
   }
   public: {
     Tables: {
+      absence_deduction_decisions: {
+        Row: {
+          absence_dates: string[]
+          closing_text: string
+          created_at: string
+          created_by: string
+          decision_date: string
+          grade: string
+          id: string
+          is_staff: boolean
+          job_number: string
+          letter_text: string
+          national_id: string
+          person_id: string
+          person_name: string
+          principal_name: string
+          rank: string
+          school_name: string
+          specialty: string
+          updated_at: string
+        }
+        Insert: {
+          absence_dates: string[]
+          closing_text?: string
+          created_at?: string
+          created_by?: string
+          decision_date?: string
+          grade?: string
+          id?: string
+          is_staff?: boolean
+          job_number?: string
+          letter_text: string
+          national_id?: string
+          person_id: string
+          person_name: string
+          principal_name?: string
+          rank?: string
+          school_name?: string
+          specialty?: string
+          updated_at?: string
+        }
+        Update: {
+          absence_dates?: string[]
+          closing_text?: string
+          created_at?: string
+          created_by?: string
+          decision_date?: string
+          grade?: string
+          id?: string
+          is_staff?: boolean
+          job_number?: string
+          letter_text?: string
+          national_id?: string
+          person_id?: string
+          person_name?: string
+          principal_name?: string
+          rank?: string
+          school_name?: string
+          specialty?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      absence_deduction_settings: {
+        Row: {
+          id: number
+          letter_text: string
+          updated_at: string
+        }
+        Insert: {
+          id?: number
+          letter_text?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          letter_text?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       accountability_records: {
         Row: {
           created_at: string
