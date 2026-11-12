@@ -62,7 +62,8 @@ const ad = (n: number) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"
 const isEmptyPlan = (p: Plan) => { const r = p.result_data as { criteria?: unknown[]; gaps?: unknown[] } | null | undefined; return !p.items.length && !p.file_path && !(r?.criteria?.length || r?.gaps?.length); };
 async function deletePlanRow(p: Plan) {
   if (!isEmptyPlan(p) && !confirm(`الخطة «${p.title || "بدون عنوان"}» تحتوي على بنود أو ملف أو بيانات متابعة.\nهل تريد حذفها نهائيًا؟ لا يمكن التراجع.`)) return false;
-  if (p.file_path) await supabase.storage.from("school-plans").remove([p.file_path]);
+  const paths = [p.file_path, ...p.items.flatMap((i) => (i.attachments ?? []).map((a) => a.path))].filter((v): v is string => !!v);
+  if (paths.length) { const removed = await supabase.storage.from("school-plans").remove(paths); if (removed.error) { toast.error("تعذّر حذف مرفقات الخطة؛ لم تُحذف الخطة"); return false; } }
   const { error } = await supabase.from("school_plans").delete().eq("id", p.id);
   if (error) { toast.error("تعذّر الحذف"); return false; }
   toast.success("حُذفت الخطة"); return true;
@@ -103,12 +104,12 @@ function PlansPage() {
     setImporting(true);
     const p = await create(category, f.name.replace(/\.pdf$/i, ""));
     setImporting(false);
-    if (p) { setCat(category); setImportFile(f); setOpenId(p.id); }
+    if (p) { setPlans((list) => list.map((row) => row.id === p.id ? { ...row, uploaded_plan: true } : row)); setCat(category); setImportFile(f); setOpenId(p.id); }
   };
   const importReady = (f: File) => importNew(f, cat || "improvement");
 
   const openCat = async (c: (typeof CATS)[number]) => {
-    if (c.multi) { setCat(c.code); return; }
+    if (c.multi || plans.filter((p) => p.category === c.code).length > 1 || plans.some((p) => p.category === c.code && p.uploaded_plan)) { setCat(c.code); return; }
     const p = plans.find((x) => x.category === c.code) ?? await create(c.code, c.name);
     if (p) { setCat(c.code); setOpenId(p.id); }
   };
@@ -130,7 +131,7 @@ function PlansPage() {
     onInitialUsed={() => setImportFile(null)}
     onBack={() => { setOpenId(null); if (!catInfo?.multi) setCat(null); }}
     onSaved={(p) => { setPlans((l) => l.map((x) => x.id === p.id ? p : x)); void load(); }}
-    onDeleted={(id) => { setPlans((l) => l.filter((x) => x.id !== id)); setOpenId(null); }} />;
+    onDeleted={(id) => { setPlans((l) => l.filter((x) => x.id !== id)); setOpenId(null); void load(); }} />;
 
   return (
     <div dir="rtl" className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
