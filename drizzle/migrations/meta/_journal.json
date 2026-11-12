@@ -1086,6 +1086,13 @@
       "when": 1794478848345,
       "tag": "0154_restrict_attendance_mode_read_to_school_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1794479697170,
+      "tag": "0155_lateness_deduction_decisions",
+      "breakpoints": true
     }
   ]
 }
