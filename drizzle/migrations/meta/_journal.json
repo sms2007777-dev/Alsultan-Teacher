@@ -1058,6 +1058,13 @@
       "when": 1794460427095,
       "tag": "0150_attendance_day_mode",
       "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1794460941371,
+      "tag": "0151_restrict_selected_shared_read_policies",
+      "breakpoints": true
     }
   ]
 }
