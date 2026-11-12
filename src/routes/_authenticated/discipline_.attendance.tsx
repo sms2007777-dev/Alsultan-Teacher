@@ -261,7 +261,7 @@ function Absence({ teachers }: { teachers: Teacher[] }) {
         if (error) { setSaving(false); return setMsg("تعذّر الحفظ"); }
       }
       if (add.length) {
-        const { error } = await supabase.from(tbl).insert(add.map((teacher_id) => ({ teacher_id, absence_date: date, excused: excusedIds.has(teacher_id), excuse_note: excuseNotes.get(teacher_id) ?? null })));
+        const { error } = await supabase.from(tbl).insert(add.map((teacher_id) => ({ teacher_id, absence_date: date, excused: excusedIds.has(teacher_id), excuse_note: excuseNotes.get(teacher_id) ?? "" })));
         if (error) { setSaving(false); return setMsg("تعذّر الحفظ"); }
       }
     }
