@@ -256,6 +256,21 @@ export type Database = {
         }
         Relationships: []
       }
+      attendance_day_modes: {
+        Row: {
+          mode: string
+          work_date: string
+        }
+        Insert: {
+          mode?: string
+          work_date: string
+        }
+        Update: {
+          mode?: string
+          work_date?: string
+        }
+        Relationships: []
+      }
       attendance_settings: {
         Row: {
           active_season: string

@@ -1051,6 +1051,13 @@
       "when": 1794404436661,
       "tag": "0149_parent_partnership_validation_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1794460427095,
+      "tag": "0150_attendance_day_mode",
+      "breakpoints": true
     }
   ]
 }
