@@ -8,6 +8,7 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+- Store day modes separately; share training-absence predicates so leave flags and past records stay unchanged.
 
 - Use Cloud email auth and admin dashboard; separate profiles and roles for security.
 - Community partnership records are annual, structured section snapshots with optimistic updates; active partnership assignments authorize RLS and a name/work-only directory projection, while hashed expiring survey tokens expose only survey submission and aggregate inputs.
