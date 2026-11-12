@@ -97,13 +97,15 @@ function PlansPage() {
 
   const [importing, setImporting] = useState(false);
   const [importFile, setImportFile] = useState<File | null>(null);
-  const importReady = async (f: File) => {
+  const [uploadCategory, setUploadCategory] = useState(myCats?.[0] ?? "operational");
+  const importNew = async (f: File, category: string) => {
     if (f.type !== "application/pdf") { toast.error("ارفع ملف PDF فقط"); return; }
     setImporting(true);
-    const p = await create(cat || "improvement", f.name.replace(/\.pdf$/i, ""));
+    const p = await create(category, f.name.replace(/\.pdf$/i, ""));
     setImporting(false);
-    if (p) { setImportFile(f); setOpenId(p.id); }
+    if (p) { setCat(category); setImportFile(f); setOpenId(p.id); }
   };
+  const importReady = (f: File) => importNew(f, cat || "improvement");
 
   const openCat = async (c: (typeof CATS)[number]) => {
     if (c.multi) { setCat(c.code); return; }
@@ -238,6 +240,8 @@ function PlanEditor({ plan, multi, onBack, onSaved, onDeleted, initialFile, onIn
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [people, setPeople] = useState<PlanPerson[]>([]);
+  useEffect(() => { void supabase.rpc("plan_execution_directory", { _category: plan.category }).then(({ data, error }) => { if (error) toast.error("تعذّر تحميل قائمة المسؤولين"); else setPeople(data ?? []); }); }, [plan.category]);
   const dirty = !!pendingFile || title !== plan.title || JSON.stringify(items) !== JSON.stringify(plan.items);
 
   const counts = useMemo(() => ({
@@ -258,10 +262,10 @@ function PlanEditor({ plan, multi, onBack, onSaved, onDeleted, initialFile, onIn
         if (error) throw new Error("تعذّر رفع الملف؛ بقي الملف السابق محفوظًا.");
         nextFile = { path: uploadedPath, name: pendingFile.name };
       }
-      const { data, error } = await supabase.from("school_plans").update({ title: title.trim(), items: items as never, file_path: nextFile.path, file_name: nextFile.name, updated_at: new Date().toISOString() }).eq("id", plan.id).select("id").single();
-      if (error || !data) throw new Error("تعذّر الحفظ؛ لم يُحذف الملف السابق.");
+      const { data, error } = await supabase.rpc("save_school_plan_items", { _plan: plan.id, _expected: plan.updated_at, _title: title.trim(), _items: items as never, _file_path: nextFile.path ?? "", _file_name: nextFile.name, _uploaded: !!pendingFile });
+      if (error || !data) throw new Error(error?.message ?? "تعذّر الحفظ؛ لم يُحذف الملف السابق.");
       setFile(nextFile); setPendingFile(null);
-      onSaved({ ...plan, title: title.trim(), items, file_path: nextFile.path, file_name: nextFile.name });
+      onSaved({ ...plan, ...data, items, file_path: nextFile.path || null });
       if (uploadedPath && file.path && uploadedPath !== file.path) {
         const removed = await supabase.storage.from("school-plans").remove([file.path]);
         if (removed.error) toast.warning("حُفظت الخطة، وتعذّر تنظيف نسخة الملف السابقة.");
@@ -348,7 +352,7 @@ function PlanEditor({ plan, multi, onBack, onSaved, onDeleted, initialFile, onIn
           <div key={it.id} className="rounded-xl border border-border bg-card p-3">
             <div className="mb-2 flex items-start gap-2"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">{ad(idx + 1)}</span><p className="flex-1 text-sm font-bold leading-6">{it.text}</p></div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <label className="text-xs">المسؤول<input value={it.owner ?? ""} onChange={(e) => setF(it.id, { owner: e.target.value })} maxLength={150} className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm" /></label>
+              <label className="text-xs">مسؤول التنفيذ<select aria-label={`مسؤول تنفيذ البند ${idx + 1}`} value={it.assignee_id ?? ""} onChange={(e) => setF(it.id, assignPlanItem(it, e.target.value, people))} className="mt-1 h-10 w-full rounded-md border border-input bg-background px-2 text-sm"><option value="">اختر من حسابات المنصة</option>{people.map((p) => <option key={p.user_id} value={p.user_id}>{p.full_name} — {p.job_title}</option>)}</select>{!it.assignee_id && it.owner && <span className="mt-1 block text-muted-foreground">الوارد بالملف: {it.owner}</span>}</label>
               <label className="text-xs">الفئة المستهدفة<input value={it.target_group ?? ""} onChange={(e) => setF(it.id, { target_group: e.target.value })} maxLength={200} className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm" /></label>
               <label className="text-xs">الموعد المخطط<input value={it.due ?? ""} onChange={(e) => setF(it.id, { due: e.target.value })} maxLength={150} className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm" /></label>
               <label className="text-xs">تاريخ التنفيذ<input type="date" value={it.done_on ?? ""} onChange={(e) => setF(it.id, { done_on: e.target.value })} className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm" /><span className="text-[11px] text-muted-foreground">{hijri(it.done_on)}</span></label>
@@ -357,6 +361,7 @@ function PlanEditor({ plan, multi, onBack, onSaved, onDeleted, initialFile, onIn
               <label className="text-xs">الشاهد<input value={it.evidence ?? ""} onChange={(e) => setF(it.id, { evidence: e.target.value })} maxLength={300} className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm" /></label>
               <label className="text-xs">ملاحظات<input value={it.note ?? ""} onChange={(e) => setF(it.id, { note: e.target.value })} maxLength={500} className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm" /></label>
             </div>
+            <div className="mt-3"><PlanEvidence planId={plan.id} item={it} onChange={(attachments) => setF(it.id, { attachments })} /></div>
             <div className="mt-2 flex flex-wrap gap-1.5">{(Object.keys(ST) as Status[]).map((s) => (
               <button key={s} onClick={() => setF(it.id, { status: it.status === s ? null : s, ...(s === "done" ? { progress: 100 } : {}) })} className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs ${it.status === s ? ST[s].on + " font-bold" : "border-border text-muted-foreground"}`}><span className={`h-2 w-2 rounded-full ${ST[s].dot}`} />{ST[s].label}</button>
             ))}</div>
@@ -386,6 +391,7 @@ function PlanEditor({ plan, multi, onBack, onSaved, onDeleted, initialFile, onIn
               <button onClick={() => setItems((l) => l.filter((x) => x.id !== it.id))} className="rounded-md p-1.5 text-muted-foreground hover:text-destructive" aria-label="حذف البند"><X className="h-4 w-4" /></button>
             </div>
             <div className="mt-2 flex flex-wrap gap-1.5 pr-8">
+              <label className="mb-2 w-full text-xs">مسؤول التنفيذ<select aria-label={`مسؤول تنفيذ البند ${idx + 1}`} value={it.assignee_id ?? ""} onChange={(e) => setF(it.id, assignPlanItem(it, e.target.value, people))} className="mt-1 h-10 w-full rounded-md border border-input bg-background px-2 text-sm"><option value="">اختر من حسابات المنصة</option>{people.map((p) => <option key={p.user_id} value={p.user_id}>{p.full_name} — {p.job_title}</option>)}</select>{!it.assignee_id && it.owner && <span className="text-muted-foreground">الوارد بالملف: {it.owner}</span>}</label>
               {(Object.keys(ST) as Status[]).map((s) => (
                 <button key={s} onClick={() => setItems((l) => l.map((x) => x.id === it.id ? { ...x, status: x.status === s ? null : s } : x))}
                   className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition-colors ${it.status === s ? ST[s].on + " font-bold" : "border-border text-muted-foreground hover:border-primary/40"}`}>

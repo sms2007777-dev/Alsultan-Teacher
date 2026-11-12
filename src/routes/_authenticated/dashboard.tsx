@@ -133,7 +133,7 @@ function Index() {
       if (row) setProfile(row);
       if (!isAdmin) {
         void supabase.rpc("can_manage_community").then(({ data }) => setHasCommunity(data === true));
-        void supabase.rpc("my_plan_categories").then(({ data: cats }) => setHasPlans(((cats as string[] | null) ?? []).length > 0));
+        void Promise.all([supabase.rpc("my_plan_categories"), supabase.rpc("my_plan_execution_tasks")]).then(([cats, tasks]) => setHasPlans(((cats.data as string[] | null) ?? []).length > 0 || (Array.isArray(tasks.data) && tasks.data.length > 0)));
         void supabase.rpc("my_followup_codes").then(({ data: fc }) => setHasFollowup(((fc as string[] | null) ?? []).length > 0));
         const [{ data: t }, { data: st }] = await Promise.all([
           supabase.from("teachers").select("id").eq("user_id", data.user.id).maybeSingle(),
