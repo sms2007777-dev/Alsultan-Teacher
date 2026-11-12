@@ -1,14 +1,22 @@
 import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const ADMIN_EMAIL = "s.m.s.2007777@gmail.com";
 
-export const ensureAdminAccount = createServerFn({ method: "POST" }).handler(async () => {
+export const ensureAdminAccount = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { data: isAdmin, error: accessError } = await context.supabase.rpc("has_role", {
+    _user_id: context.userId,
+    _role: "admin",
+  });
+  if (accessError || isAdmin !== true) throw new Error("غير مصرح بتنفيذ هذا الإجراء");
+
   const initialPassword = process.env["ADMIN_INITIAL_PASSWORD"];
   if (!initialPassword) throw new Error("تعذر تهيئة حساب المسؤول");
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   // An admin already exists (possibly with a changed email): never recreate the original account.
-  const { data: existingAdmins } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin").limit(1);
+  const { data: existingAdmins, error: adminQueryError } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin").limit(1);
+  if (adminQueryError) throw new Error("تعذر التحقق من حساب المسؤول");
   if (existingAdmins && existingAdmins.length > 0) return { ready: true };
   const { data: users, error: listError } = await supabaseAdmin.auth.admin.listUsers({
     page: 1,
