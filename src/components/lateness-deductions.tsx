@@ -68,7 +68,7 @@ export function LatenessDeductions() {
     setLates([...(a.data??[]).map(l=>({...l,staff:false})),...(b.data??[]).map(l=>({...l,staff:true}))]);
     setRecords(r.data??[]);setDefaultText(settings.data?.letter_text??'');
     if(profile.data)setSchool({school_name:profile.data.print_school||profile.data.school_name,principal_name:profile.data.principal_name});
-    if(cal.data)setCalendar({...cal.data,holidays:cal.data.holidays as SchoolCalendar['holidays'],week_overrides:cal.data.week_overrides as SchoolCalendar['week_overrides']});
+    if(cal.data)setCalendar({...cal.data,holidays:cal.data.holidays as SchoolCalendar['holidays'],week_overrides:(cal.data.week_overrides ?? {}) as NonNullable<SchoolCalendar['week_overrides']>});
     setLoading(false);
   }
   useEffect(()=>{void load();},[]);
@@ -90,7 +90,7 @@ export function LatenessDeductions() {
     if(!form.letter_text.trim()){setMsg('ألصق نص خطاب القرار أولًا');return;}
     if(execute&&(!form.id||!window.confirm(`تأكيد تنفيذ حسم ${ar(form.deduction_days)} يوم للمنسوب ${form.person_name}؟ لن تُحسب هذه الأيام مرة أخرى.`)))return;
     setBusy(true);setMsg('');
-    const {data,error}=await supabase.rpc('save_lateness_deduction',{_id:form.id||null,_expected:form.id?form.updated_at:null,_data:JSON.parse(JSON.stringify(form)),_execute:execute});
+    const {data,error}=await supabase.rpc('save_lateness_deduction',{_id:form.id||'00000000-0000-0000-0000-000000000000',_expected:form.updated_at,_data:JSON.parse(JSON.stringify(form)),_execute:execute});
     setBusy(false);
     if(error||!data){setMsg('تعذّر الحفظ أو تغير المجموع؛ أعد فتح القرار واحفظه وراجعه قبل تأكيد التنفيذ');return;}
     setForm(data);await load();setMsg(execute?'تم تأكيد تنفيذ الحسم؛ لن يتكرر في القرارات التالية':'تم حفظ القرار؛ لم يُسجل الحسم كمنفذ');
@@ -111,7 +111,7 @@ export function LatenessDeductions() {
     {!loading&&!totals.length&&<p className="text-sm text-muted-foreground">لا يوجد مستحق لقرار حسم جديد خلال هذا العام</p>}
     {msg&&<p role="status" className="text-sm">{msg}</p>}
     {form&&<div className="space-y-4 border-y border-border py-5"><div className="flex flex-wrap items-center justify-between gap-3"><h3 className="font-display text-xl">{form.person_name}</h3><Button variant="ghost" size="icon" aria-label="إغلاق قرار التأخر" onClick={()=>{setForm(null);setPreview(false);}}><X/></Button></div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[['المجموع بالدقائق',form.total_minutes],['المحسوم المنفذ سابقًا',form.previous_days],['أيام الحسم بهذا القرار',form.deduction_days],['الدقائق المتبقية',form.total_minutes%420]].map(([label,value])=><div key={label} className="border-b border-border pb-3"><p className="text-xs text-muted-foreground">{label}</p><strong className="mt-2 block text-xl text-primary">{ar(value)}</strong></div>)}</div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{([['المجموع بالدقائق',form.total_minutes],['المحسوم المنفذ سابقًا',form.previous_days],['أيام الحسم بهذا القرار',form.deduction_days],['الدقائق المتبقية',form.total_minutes%420]] as const).map(([label,value])=><div key={label} className="border-b border-border pb-3"><p className="text-xs text-muted-foreground">{label}</p><strong className="mt-2 block text-xl text-primary">{ar(value)}</strong></div>)}</div>
       {form.executed_at&&<p className="text-sm font-medium text-primary">تم تنفيذ الحسم بتاريخ {hijri(form.executed_at.slice(0,10))}</p>}
       <fieldset disabled={!!form.executed_at} className="space-y-4"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{([['school_name','المدرسة'],['national_id','السجل المدني'],['specialty','التخصص'],['rank','المستوى / الرتبة'],['grade','الدرجة'],['job_number','رقم الوظيفة'],['principal_name','اسم الرئيس المباشر']] as const).map(([key,label])=><label key={key} className="text-sm">{label}<input className={input} value={form[key]} onChange={e=>set(key,e.target.value)}/></label>)}<label className="text-sm">تاريخ القرار<input aria-label="تاريخ قرار التأخر" type="date" className={input} value={form.decision_date} onChange={e=>{if(e.target.value)set('decision_date',e.target.value);}}/><span className="text-xs text-muted-foreground">{hijri(form.decision_date)}</span></label></div>
         <label className="block text-sm">نص خطاب القرار<textarea aria-label="نص خطاب قرار التأخر" className={input} rows={10} value={form.letter_text} onChange={e=>set('letter_text',e.target.value)}/></label><label className="block text-sm">الملاحظات وصور الخطاب<textarea className={input} rows={3} value={form.closing_text} onChange={e=>set('closing_text',e.target.value)}/></label></fieldset>
