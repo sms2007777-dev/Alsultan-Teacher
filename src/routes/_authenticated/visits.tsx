@@ -536,6 +536,7 @@ function VisitsPage() {
             )}
           </section>
         )}
+        </>}
       </main>
     </div>
   );
