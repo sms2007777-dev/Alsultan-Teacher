@@ -15,7 +15,7 @@ type Overview = {
 type Key = "abs" | "sub" | "late" | "circ";
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const hij = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
-const LATE_KIND: Record<string, string> = { late: "تأخر صباحي", early: "خروج مبكر", period: "تأخر عن حصة", assembly: "الطابور" };
+const LATE_KIND: Record<string, string> = { morning: "تأخر صباحي", early_leave: "خروج قبل نهاية الدوام", late_entry: "تأخر عن دخول الحصة", early_exit: "خروج قبل نهاية الحصة", missed_standby: "عدم حضور الانتظار", missed_duty: "عدم تفعيل المناوبة" };
 
 export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
   const [date, setDate] = useState(() => iso(new Date()));
