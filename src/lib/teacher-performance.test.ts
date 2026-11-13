@@ -6,7 +6,7 @@ const all = (v: number) => Object.fromEntries(PERF_ELEMENTS.map((e) => [e.id, v]
 describe("teacher performance", () => {
   it("weights total 100", () => expect(PERF_ELEMENTS.reduce((a, e) => a + e.weight, 0)).toBe(100));
   it("weighted average needs every element", () => {
-    const s = all(4); delete (s as Record<string, number>).tech;
+    const s = all(4); delete (s as Record<string, number>)["tech"];
     expect(weightedAverage(s)).toBeNull();
   });
   it("weighted average respects weights", () => {
