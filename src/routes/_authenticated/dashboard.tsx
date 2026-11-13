@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import sultanLogo from "@/assets/sultan-platform-logo.png.asset.json";
 import { LivePeriods } from "@/components/live-periods";
 import { DashboardPerfWidget } from "@/components/perf-celebrate";
+import { DailyFollowup } from "@/components/daily-followup";
 
 type MyTask = { id: string; task: string; start_date: string | null; end_date: string | null };
 
@@ -344,6 +345,7 @@ function Index() {
               </dl>
             </div>
           </section>
+          <DailyFollowup isAdmin={isAdmin} />
           <DashboardPerfWidget uid={user.id} />
 
           {!isAdmin && myTasks.length > 0 && (

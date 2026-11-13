@@ -4872,6 +4872,7 @@ export type Database = {
       asg_norm: { Args: { _t: string }; Returns: string }
       can_access_plan_file: { Args: { _name: string }; Returns: boolean }
       can_manage_community: { Args: never; Returns: boolean }
+      can_view_daily_followup: { Args: never; Returns: boolean }
       circ_norm: { Args: { _t: string }; Returns: string }
       circular_log: {
         Args: { _event: string; _id: string; _typed_name?: string }
@@ -4931,6 +4932,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      daily_followup_overview: { Args: { _date: string }; Returns: Json }
       delete_own_performance_evidence: {
         Args: { _id: string; _reason: string }
         Returns: undefined
