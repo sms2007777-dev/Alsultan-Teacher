@@ -1,0 +1,11 @@
+CREATE TABLE public.teacher_result_link_reports(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),teacher_id uuid NOT NULL REFERENCES public.teachers(id) ON DELETE CASCADE,academic_year text NOT NULL DEFAULT '1448',term text NOT NULL DEFAULT '',title text NOT NULL DEFAULT 'ربط أداء المعلم بنتائج طلابه',data jsonb NOT NULL DEFAULT '{}'::jsonb,feedback text NOT NULL DEFAULT '',status text NOT NULL DEFAULT 'draft' CHECK(status IN('draft','approved')),approved_at timestamptz,created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now());
+GRANT SELECT,INSERT,UPDATE,DELETE ON public.teacher_result_link_reports TO authenticated;
+GRANT ALL ON public.teacher_result_link_reports TO service_role;
+ALTER TABLE public.teacher_result_link_reports ENABLE ROW LEVEL SECURITY;
+CREATE POLICY result_link_admin ON public.teacher_result_link_reports FOR ALL TO authenticated USING(public.has_role(auth.uid(),'admin')) WITH CHECK(public.has_role(auth.uid(),'admin'));
+CREATE POLICY result_link_teacher_read ON public.teacher_result_link_reports FOR SELECT TO authenticated USING(status='approved' AND teacher_id=ANY(public.my_teacher_ids()));
+CREATE TRIGGER result_link_updated BEFORE UPDATE ON public.teacher_result_link_reports FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+CREATE OR REPLACE FUNCTION public.guard_result_link_approval() RETURNS trigger LANGUAGE plpgsql SET search_path=public AS $$ BEGIN IF NEW.status='approved' THEN IF TG_OP='INSERT' THEN NEW.approved_at:=now(); ELSIF OLD.status<>'approved' THEN NEW.approved_at:=now(); ELSE NEW.approved_at:=OLD.approved_at; END IF; ELSE NEW.approved_at:=NULL; END IF; RETURN NEW; END $$;
+CREATE TRIGGER result_link_approval BEFORE INSERT OR UPDATE ON public.teacher_result_link_reports FOR EACH ROW EXECUTE FUNCTION public.guard_result_link_approval();
+CREATE INDEX result_link_teacher_year ON public.teacher_result_link_reports(teacher_id,academic_year);
+COMMENT ON TABLE public.teacher_result_link_reports IS 'Reviewed aggregate-only result/performance snapshots; teacher reads approved own reports only; never updates performance scores or results.';

@@ -4664,6 +4664,56 @@ export type Database = {
           },
         ]
       }
+      teacher_result_link_reports: {
+        Row: {
+          academic_year: string
+          approved_at: string | null
+          created_at: string
+          data: Json
+          feedback: string
+          id: string
+          status: string
+          teacher_id: string
+          term: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          academic_year?: string
+          approved_at?: string | null
+          created_at?: string
+          data?: Json
+          feedback?: string
+          id?: string
+          status?: string
+          teacher_id: string
+          term?: string
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          academic_year?: string
+          approved_at?: string | null
+          created_at?: string
+          data?: Json
+          feedback?: string
+          id?: string
+          status?: string
+          teacher_id?: string
+          term?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teacher_result_link_reports_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       teacher_schedule: {
         Row: {
           created_at: string
