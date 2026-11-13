@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { currentEvidenceCount, evalDisplayState } from "@/lib/eval-presentation";
 import { extractEvalRequirements } from "@/lib/external-eval.functions";
+import { SelfEvaluation } from "@/components/self-evaluation";
 
 type Role = { id: string; name: string; sort: number; can_review: boolean };
 type Member = { id: string; role_id: string; user_id: string; name: string };
@@ -104,6 +105,7 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
 
   const tabs = [
     ...(reviewer ? [["dash", "لوحة المتابعة"]] : []),
+    ...(canApprove ? [["self", "التقويم الذاتي"]] : []),
     ["mine", "متطلباتي"],
     ...(reviewer ? [["library", "مكتبة المتطلبات"]] : []),
     ...(isAdmin ? [["roles", "الأدوار والمسؤوليات"]] : []),
@@ -136,6 +138,7 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
       {tab === "library" && <Library {...ctx} />}
       {tab === "roles" && <Roles {...ctx} />}
       {tab === "reports" && <Reports {...ctx} />}
+      {tab === "self" && canApprove && <SelfEvaluation nodes={nodes} requirements={active} evidence={evs} />}
       {open && <ReqDetail {...ctx} id={open} onClose={() => setOpen(null)} />}
       {edit && <ReqEditor {...ctx} init={edit} onClose={() => setEdit(null)} />}
     </div>
