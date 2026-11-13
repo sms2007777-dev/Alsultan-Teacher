@@ -4477,6 +4477,136 @@ export type Database = {
           },
         ]
       }
+      teacher_performance_notes: {
+        Row: {
+          academic_year: string
+          created_at: string
+          created_by: string | null
+          details: string
+          due_date: string | null
+          element_id: string
+          id: string
+          kind: string
+          note_date: string
+          outcome: string
+          polarity: string
+          shared: boolean
+          status: string
+          teacher_id: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          academic_year?: string
+          created_at?: string
+          created_by?: string | null
+          details?: string
+          due_date?: string | null
+          element_id?: string
+          id?: string
+          kind: string
+          note_date?: string
+          outcome?: string
+          polarity?: string
+          shared?: boolean
+          status?: string
+          teacher_id: string
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          academic_year?: string
+          created_at?: string
+          created_by?: string | null
+          details?: string
+          due_date?: string | null
+          element_id?: string
+          id?: string
+          kind?: string
+          note_date?: string
+          outcome?: string
+          polarity?: string
+          shared?: boolean
+          status?: string
+          teacher_id?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teacher_performance_notes_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      teacher_performance_reviews: {
+        Row: {
+          academic_year: string
+          acknowledged_at: string | null
+          approved_at: string | null
+          created_at: string
+          created_by: string | null
+          element_notes: Json
+          feedback: string
+          id: string
+          improvements: string
+          period: string
+          scores: Json
+          status: string
+          strengths: string
+          teacher_comment: string
+          teacher_id: string
+          updated_at: string
+        }
+        Insert: {
+          academic_year?: string
+          acknowledged_at?: string | null
+          approved_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          element_notes?: Json
+          feedback?: string
+          id?: string
+          improvements?: string
+          period: string
+          scores?: Json
+          status?: string
+          strengths?: string
+          teacher_comment?: string
+          teacher_id: string
+          updated_at?: string
+        }
+        Update: {
+          academic_year?: string
+          acknowledged_at?: string | null
+          approved_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          element_notes?: Json
+          feedback?: string
+          id?: string
+          improvements?: string
+          period?: string
+          scores?: Json
+          status?: string
+          strengths?: string
+          teacher_comment?: string
+          teacher_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teacher_performance_reviews_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       teacher_schedule: {
         Row: {
           created_at: string
@@ -4734,6 +4864,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      acknowledge_performance_review: {
+        Args: { _comment: string; _id: string }
+        Returns: string
+      }
       asg_match: { Args: { _a: string; _b: string }; Returns: boolean }
       asg_norm: { Args: { _t: string }; Returns: string }
       can_access_plan_file: { Args: { _name: string }; Returns: boolean }
