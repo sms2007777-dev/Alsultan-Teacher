@@ -9,6 +9,7 @@ import {
   PERF_ELEMENTS, PERIODS, SCALE, TIERS, completedCount, overallRating, schoolElementAverages, supportPriorities, tierOf, weightedAverage,
   type Period, type PerfScores, type Tier,
 } from "@/lib/teacher-performance";
+import { MyResultLinks, TeacherResultLink } from "@/components/teacher-result-link";
 
 type Teacher = { id: string; full_name: string };
 type Review = {
@@ -41,7 +42,7 @@ const Stat = ({ n, l }: { n: string; l: string }) => (
   <div className="rounded-xl border border-border bg-card p-4 text-center transition hover:-translate-y-0.5 hover:border-gold"><div className="font-display text-2xl text-primary">{n}</div><div className="mt-1 text-xs text-muted-foreground">{l}</div></div>
 );
 
-type ATab = "dash" | "eval" | "follow" | "analysis";
+type ATab = "dash" | "eval" | "follow" | "analysis" | "results";
 
 export function PerformanceManager({ teachers }: { teachers: Teacher[] }) {
   const [tab, setTab] = useState<ATab>("dash");
@@ -77,7 +78,7 @@ export function PerformanceManager({ teachers }: { teachers: Teacher[] }) {
       <select value={period} onChange={(e) => setPeriod(e.target.value as Period)} className={`${inp} w-auto`} aria-label="الفترة">{Object.entries(PERIODS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
     </div>
     <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1 sm:grid-cols-4">
-      {([["dash", "لوحة المؤشرات"], ["eval", "التقييم"], ["follow", "الرصد السريع والمتابعة"], ["analysis", "التحليل وخطط التطوير"]] as [ATab, string][]).map(([k, l]) => (
+      {([["dash", "لوحة المؤشرات"], ["eval", "التقييم"], ["follow", "الرصد السريع والمتابعة"], ["analysis", "التحليل وخطط التطوير"], ["results", "الأداء ونتائج الطلاب"]] as [ATab, string][]).map(([k, l]) => (
         <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-2 py-2.5 text-xs font-bold transition sm:text-sm ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-primary"}`}>{l}</button>
       ))}
     </div>
@@ -87,6 +88,7 @@ export function PerformanceManager({ teachers }: { teachers: Teacher[] }) {
       onSaved={load} onPrint={(review) => setPrint({ kind: "review", review })} />}
     {tab === "follow" && <FollowUp teachers={teachers} year={year} notes={notes} onChanged={load} />}
     {tab === "analysis" && <Analysis teachers={teachers} year={year} reviews={periodReviews} notes={notes} onChanged={load} onOpen={(id) => { setEvalTeacher(id); setTab("eval"); }} />}
+    {tab === "results" && <TeacherResultLink teachers={teachers} year={year} />}
   </div>;
 }
 
@@ -360,6 +362,7 @@ export function MyPerformance() {
         : <div className="mt-3 space-y-2"><textarea rows={2} value={comment[r.id] ?? ""} onChange={(e) => setComment({ ...comment, [r.id]: e.target.value })} placeholder="تعليقك (اختياري)" className={inp} />
           <button onClick={() => ack(r)} className={gold}><CheckCircle2 className="h-4 w-4" /> التوقيع بالاطلاع</button></div>}
     </Card>; })}
+    <MyResultLinks />
     {notes.length > 0 && <Card title="التغذية الراجعة الدورية وخطط التطوير">
       <ul className="space-y-2">{notes.map((n) => <li key={n.id} className="rounded-xl border border-border p-3 text-sm">
         <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground"><span>{n.kind === "plan" ? "خطة تطوير" : n.kind === "action" ? "إجراء متابعة" : n.polarity === "positive" ? "ممارسة إيجابية" : "فرصة تحسين"} · {elName(n.element_id)}</span><span>{hij(n.note_date)}</span></div>

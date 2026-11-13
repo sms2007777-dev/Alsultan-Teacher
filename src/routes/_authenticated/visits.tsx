@@ -21,9 +21,9 @@ export const Route = createFileRoute("/_authenticated/visits")({
   head: () => ({
     meta: [
       { title: "إدارة أداء المعلم | منصة السلطان الذكية" },
-      { name: "description", content: "استمارة الزيارة الصفية الإلكترونية: تقييم البنود وحساب الدرجة وسجلات الزيارات والطباعة الرسمية." },
+      { name: "description", content: "إدارة أداء المعلم والزيارات الصفية وربط الأداء بنتائج الطلاب والتقدم وأثر الخطط العلاجية بعد المراجعة والاعتماد." },
       { property: "og:title", content: "إدارة أداء المعلم | منصة السلطان الذكية" },
-      { property: "og:description", content: "زيارات صفية إلكترونية مطابقة للاستمارة مع سجلات وطباعة رسمية." },
+      { property: "og:description", content: "متابعة الأداء والزيارات ونتائج الطلاب والتغذية الراجعة دون تعديل تلقائي لدرجات الأداء." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
