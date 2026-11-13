@@ -1864,6 +1864,39 @@ export type Database = {
         }
         Relationships: []
       }
+      eval_self_assessments: {
+        Row: {
+          academic_year: string
+          created_at: string
+          data: Json
+          id: string
+          owner_id: string
+          period: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          academic_year?: string
+          created_at?: string
+          data?: Json
+          id?: string
+          owner_id?: string
+          period?: string
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          academic_year?: string
+          created_at?: string
+          data?: Json
+          id?: string
+          owner_id?: string
+          period?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       exam_records: {
         Row: {
           created_at: string
