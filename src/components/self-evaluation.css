@@ -6,9 +6,10 @@
   @page { size: A4 portrait; margin: 12mm; }
   body:has(.self-eval-root) header, body:has(.self-eval-root) main > :not(:has(.self-eval-root)),
   body:has(.self-eval-root) .self-eval-screen,
-  body:has(.self-eval-root) main > div:has(.self-eval-root) > div > :not(:has(.self-eval-root)),
+  body:has(.self-eval-root) .external-eval-shell > :not(.self-eval-root),
   body:has(.self-eval-root) .ph-hint { display: none !important; }
   .self-eval-document { display: block !important; }
+  body:has(.self-eval-root) main { padding: 0 !important; max-width: none !important; }
   .self-eval-report table { font-size: 10px; }
   .self-eval-report thead { display: table-header-group; }
   .self-eval-report tr { break-inside: avoid; }

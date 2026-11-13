@@ -114,7 +114,7 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
   const ctx = { roles, members, nodes, reqs: active, allReqs: reqs, asg, evs, people, isAdmin, reviewer, canApprove, userId, schoolInfo, reload: load, openReq: setOpen, editReq: setEdit };
 
   return (
-    <div>
+    <div className="external-eval-shell">
       <Hero list={reviewer ? active : mine} mine={!reviewer} evs={evs} />
       <div className="sticky top-0 z-20 -mx-1 mb-5 flex items-center gap-2 bg-background/85 px-1 py-2 backdrop-blur">
         <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto rounded-2xl border border-border bg-card p-1 shadow-sm [scrollbar-width:none]">
