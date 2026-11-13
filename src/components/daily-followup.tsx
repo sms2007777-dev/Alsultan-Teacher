@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { AlertTriangle, CalendarClock, ChevronDown, ClipboardList, FileSignature, RefreshCw, UserX } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ar } from "@/lib/schedule-utils";
+import { PrincipalWeekly } from "@/components/principal-weekly";
 
 type Overview = {
   absences: { name: string; kind: string; excused: boolean; note: string }[];
@@ -90,6 +91,7 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
           {lateActions.slice(0, 5).map((a, i) => <li key={`a${i}`} className="text-muted-foreground">• {a.teacher}: {a.title} (حتى {a.due})</li>)}
         </ul>
       </div>}
+      {isAdmin && <PrincipalWeekly />}
     </section>
   );
 }
