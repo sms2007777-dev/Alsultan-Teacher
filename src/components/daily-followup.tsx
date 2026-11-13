@@ -44,7 +44,7 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
   const go = (to: string, label: string) => isAdmin ? <Link to={to as never} className="text-xs font-bold text-primary underline">{label}</Link> : null;
 
   return (
-    <section className="ds-card mt-6 rounded-2xl border border-gold/40 bg-card p-5" aria-label="لوحة المتابعة اليومية">
+    <section className="ds-rise mt-6 rounded-2xl border border-gold/40 bg-card p-5 shadow-sm" aria-label="لوحة المتابعة اليومية">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-xl font-extrabold">لوحة المتابعة اليومية</h2>
