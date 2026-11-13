@@ -7,9 +7,9 @@ export const Route = createFileRoute("/_authenticated/external-eval")({
   head: () => ({
     meta: [
       { title: "التقويم الخارجي | منصة السلطان الذكية" },
-      { name: "description", content: "متطلبات التقويم المدرسي الخارجي وإسنادها ورفع الشواهد ومتابعة الجاهزية." },
+      { name: "description", content: "التقويم المدرسي الخارجي والذاتي: المؤشرات والشواهد ونقاط القوة وفرص التحسين وخطط المتابعة." },
       { property: "og:title", content: "التقويم الخارجي | منصة السلطان الذكية" },
-      { property: "og:description", content: "مكتبة المتطلبات والشواهد ولوحة الجاهزية للتقويم الخارجي." },
+      { property: "og:description", content: "متابعة الجاهزية والتقويم الذاتي للمدرسة وخطة التحسين وتقرير المؤشرات والشواهد." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
