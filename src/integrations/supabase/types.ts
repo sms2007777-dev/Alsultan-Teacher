@@ -3256,6 +3256,30 @@ export type Database = {
         }
         Relationships: []
       }
+      principal_weekly_reports: {
+        Row: {
+          created_at: string
+          data: Json
+          id: string
+          week_end: string
+          week_start: string
+        }
+        Insert: {
+          created_at?: string
+          data: Json
+          id?: string
+          week_end: string
+          week_start: string
+        }
+        Update: {
+          created_at?: string
+          data?: Json
+          id?: string
+          week_end?: string
+          week_start?: string
+        }
+        Relationships: []
+      }
       professional_licenses: {
         Row: {
           created_at: string
@@ -4903,6 +4927,10 @@ export type Database = {
       }
       asg_match: { Args: { _a: string; _b: string }; Returns: boolean }
       asg_norm: { Args: { _t: string }; Returns: string }
+      build_principal_weekly_report: {
+        Args: { _start: string }
+        Returns: string
+      }
       can_access_plan_file: { Args: { _name: string }; Returns: boolean }
       can_manage_community: { Args: never; Returns: boolean }
       can_view_daily_followup: { Args: never; Returns: boolean }
@@ -4964,6 +4992,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      create_principal_weekly_report: {
+        Args: { _start: string }
+        Returns: string
       }
       daily_followup_overview: { Args: { _date: string }; Returns: Json }
       delete_own_performance_evidence: {
