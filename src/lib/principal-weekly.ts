@@ -21,5 +21,6 @@ export function weeklyDetail(r: WeeklyRow) {
   if (r.kind === 'lateness') return `${LATE_NAMES[r.subkind ?? ''] ?? 'تأخر'} — ${r.minutes ?? 0} دقيقة — ${r.detail}`;
   if (r.kind === 'substitution') return `انتظار الحصة ${r.period} — ${r.detail} — ${r.substitute ?? 'بلا بديل مسجل'}`;
   if (r.kind === 'circular') return `التوقيعات: ${r.signed ?? 0} / ${r.total ?? 0}`;
-  return `${r.kind === 'plan_done' ? 'منجز — ' : r.kind === 'plan_overdue' ? 'متأخر — ' : ''}${r.detail}`;
+  const detail = r.detail.replace(/\brem\b/g, 'علاجية').replace(/\bsup\b/g, 'دعم').replace(/\benr\b/g, 'إثرائية').replace(/\bactive\b/g, 'نشطة').replace(/\bcompleted\b/g, 'مكتملة').replace(/\bdraft\b/g, 'مسودة').replace(/\bmidterm\b/g, 'المراجعة النصفية').replace(/\bfinal\b/g, 'التقييم النهائي');
+  return `${r.kind === 'plan_done' ? 'منجز — ' : r.kind === 'plan_overdue' ? 'متأخر — ' : ''}${detail}`;
 }
