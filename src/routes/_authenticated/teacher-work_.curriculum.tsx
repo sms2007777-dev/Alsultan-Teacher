@@ -10,6 +10,8 @@ import { printPage } from "@/lib/print";
 import { ar, classLabel, normName, normSection, loadPdfjs, pdfToImages, shortGrade } from "@/lib/schedule-utils";
 import { buildWeeks, dayOffMap, DEFAULT_CALENDAR, isoDate, parseDate, type Holiday, type SchoolCalendar } from "@/lib/school-weeks";
 import { WeeklyPanel, CumulativePanel, AlertsPanel, type Action } from "@/components/curriculum-weekly";
+import { agrees, aheadDetail, STATUS_OPTIONS } from "@/lib/curriculum-weekly";
+import { useAheadReview } from "@/components/curriculum-ahead-review";
 import { extractCurriculum, type DraftLesson } from "@/lib/curriculum-ai.functions";
 
 export const Route = createFileRoute("/_authenticated/teacher-work_/curriculum")({
@@ -19,7 +21,7 @@ export const Route = createFileRoute("/_authenticated/teacher-work_/curriculum")
   head: () => ({
     meta: [
       { title: "متابعة تنفيذ المنهج | منصة السلطان الذكية" },
-      { name: "description", content: "رفع توزيع المنهج وربطه بالجدول المدرسي ومتابعة تنفيذ الدروس ونسب الإنجاز ومبررات المعلمين." },
+      { name: "description", content: "رفع توزيع المنهج وربطه بالجدول المدرسي ومتابعة تنفيذ الدروس ونسب الموافقة ومبررات المعلمين." },
       { property: "og:title", content: "متابعة تنفيذ المنهج | منصة السلطان الذكية" },
       { property: "og:description", content: "متابعة ذكية لتنفيذ توزيع المنهج لكل معلم ومادة وفصل." },
       { property: "og:type", content: "website" },
@@ -31,18 +33,18 @@ export const Route = createFileRoute("/_authenticated/teacher-work_/curriculum")
 
 type Plan = { id: string; academic_year: string; semester: number; teacher_id: string; subject: string; grade: string; section: string; file_name: string; is_approved: boolean; updated_at: string };
 type Lesson = { id: string; plan_id: string; seq: number; week_no: number | null; lesson_date: string | null; unit: string; title: string; pages: string; periods: number };
-type Exec = { id: string; lesson_id: string; status: Status; exec_date: string; note: string; history: { status: string; exec_date: string; at: string }[]; updated_at: string };
+type Exec = { ahead_agrees?: boolean | null; id: string; lesson_id: string; status: Status; exec_date: string; note: string; history: { status: string; exec_date: string; at: string }[]; updated_at: string };
 type Just = { id: string; lesson_id: string; teacher_id: string; kind: "ahead" | "behind" | "note"; body: string; created_at: string; updated_at: string };
 type Status = "full" | "partial" | "not" | "postponed" | "ahead";
 type Slot = { teacher_id: string; day: number; period: number; subject: string; grade: string; section: string };
 type Period = { period_no: number; start_time: string; end_time: string; season: string };
 
 const STATUS: Record<Status, { label: string; cls: string }> = {
-  full: { label: "منفذ بالكامل", cls: "border-status/50 bg-status/15 text-status" },
-  partial: { label: "منفذ جزئيًا", cls: "border-gold/50 bg-gold/15 text-gold" },
-  not: { label: "لم ينفذ", cls: "border-destructive/50 bg-destructive/10 text-destructive" },
-  postponed: { label: "مؤجل", cls: "border-border bg-muted text-muted-foreground" },
-  ahead: { label: "مقدم عن موعده", cls: "border-primary/40 bg-primary/10 text-primary" },
+  full: { label: "مطابق تماماً", cls: "border-status/50 bg-status/15 text-status" },
+  partial: { label: "مناسب", cls: "border-gold/50 bg-gold/15 text-gold" },
+  not: { label: "متأخر", cls: "border-destructive/50 bg-destructive/10 text-destructive" },
+  postponed: { label: "متأخر", cls: "border-border bg-muted text-muted-foreground" },
+  ahead: { label: "متقدم", cls: "border-primary/40 bg-primary/10 text-primary" },
 };
 const KIND = { ahead: "سبب التقدم عن الموعد", behind: "سبب التأخر عن الموعد", note: "ملاحظة" } as const;
 const YEARS = ["1447", "1448", "1449"];
@@ -88,17 +90,15 @@ function planStats(plan: Plan, lessons: Lesson[], execs: Map<string, Exec>, win:
     const due = !!w && w.to < now;
     if (due) s.due++;
     if (e) s[e.status]++;
-    const isAhead = e?.status === "ahead" || (!!w && !!e && (e.status === "full" || e.status === "partial") && e.exec_date < w.from);
-    if (isAhead && e?.status !== "ahead") s.ahead++;
-    if (due && e && (e.status === "not" || e.status === "partial")) { s.behind++; s.behindPeriods += Math.max(1, l.periods); }
+    if (e && (e.status === "not" || e.status === "postponed")) { s.behind++; s.behindPeriods += Math.max(1, l.periods); }
     if (due && !e) s.unrecorded++;
   }
-  s.done = s.full + s.ahead;
+  s.done = lessons.filter((l) => agrees(execs.get(l.id))).length;
   s.remaining = s.total - s.done;
-  s.plannedPct = pct(s.due, s.total);
+  s.plannedPct = pct(s.full + s.partial + s.not + s.postponed + s.ahead, s.total);
   return s;
 }
-const donePct = (s: Stat) => pct(s.done + s.partial * 0.5, s.total);
+const donePct = (s: Stat) => pct(s.done, s.full + s.partial + s.not + s.postponed + s.ahead);
 
 function compensation(s: Stat, weekly: number): string[] {
   if (!s.behind) return [];
@@ -238,7 +238,7 @@ function CurriculumPage() {
   const plan = openPlan ? plans.find((p) => p.id === openPlan) ?? null : null;
   const tabs: { k: typeof tab; label: string }[] = isAdmin
     ? [{ k: "weekly", label: "المتابعة الأسبوعية" }, { k: "cum", label: "المتابعة التراكمية والتقارير" }, { k: "alerts", label: "التنبيهات والإجراءات" }, { k: "board", label: "لوحة المتابعة" }, { k: "plans", label: "توزيعات المنهج" }, { k: "today", label: "درس الحصة" }]
-    : [{ k: "today", label: "درس الحصة" }, { k: "weekly", label: "أسبوعي" }, { k: "cum", label: "إنجازي التراكمي" }, { k: "alerts", label: "التنبيهات" }, { k: "plans", label: "توزيعاتي" }];
+    : [{ k: "today", label: "درس الحصة" }, { k: "weekly", label: "أسبوعي" }, { k: "cum", label: "موافقتي التراكمية" }, { k: "alerts", label: "التنبيهات" }, { k: "plans", label: "توزيعاتي" }];
 
   return (
     <div className="min-h-screen bg-background" dir="rtl">
@@ -314,7 +314,7 @@ function TodayPanel({ isAdmin, myId, teachers, slots, periods, season, plans, by
     const ls = byPlan.get(plan.id) ?? [];
     const byDate = ls.filter((l) => l.lesson_date === now);
     const inWeek = ls.filter((l) => { const w = sch.window(plan, l); return w && now >= w.from && now <= addDays(w.from, 6); });
-    const pick = (arr: Lesson[]) => arr.find((l) => execMap.get(l.id)?.status !== "full" && execMap.get(l.id)?.status !== "ahead") ?? arr[0] ?? null;
+    const pick = (arr: Lesson[]) => arr.find((l) => !agrees(execMap.get(l.id))) ?? arr[0] ?? null;
     const lesson = pick(byDate) ?? pick(inWeek);
     if (!lesson) return { plan, lesson: null, why: ls.some((l) => !sch.window(plan, l)) ? "بعض دروس التوزيع بلا أسبوع أو تاريخ صحيح؛ لا يمكن تحديد درس اليوم." : "لا يوجد درس مجدول لهذا الأسبوع في التوزيع المعتمد." };
     return { plan, lesson };
@@ -353,7 +353,7 @@ function TodayPanel({ isAdmin, myId, teachers, slots, periods, season, plans, by
                       {r.lesson.unit && <div><span className="text-muted-foreground">الوحدة: </span>{r.lesson.unit}</div>}
                       <div className="font-bold text-foreground"><span className="font-normal text-muted-foreground">الدرس: </span>{r.lesson.title}</div>
                       {r.lesson.pages && <div><span className="text-muted-foreground">الصفحات: </span>{r.lesson.pages}</div>}
-                      {e && <span className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-xs font-bold ${STATUS[e.status].cls}`}>{STATUS[e.status].label}</span>}
+                      {e && <span className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-xs font-bold ${STATUS[e.status].cls}`}>{STATUS[e.status].label}{aheadDetail(e)}</span>}
                     </div>
                   ) : <p className="mt-3 flex items-start gap-1.5 rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-gold" />{r.why}</p>}
                   {r.plan && <button onClick={() => onOpen(r.plan!.id)} className="mt-3 text-xs font-bold text-primary hover:underline">فتح التوزيع</button>}
@@ -374,7 +374,7 @@ function Bar({ value, planned }: { value: number; planned?: number }) {
   return (
     <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-muted">
       <div className="absolute inset-y-0 right-0 rounded-full bg-status" style={{ width: `${value}%` }} />
-      {planned != null && <div className="absolute inset-y-0 w-0.5 bg-gold" style={{ right: `${planned}%` }} title="المخطط حتى اليوم" />}
+      {planned != null && <div className="absolute inset-y-0 w-0.5 bg-gold" style={{ right: `${planned}%` }} title="تغطية الرصد" />}
     </div>
   );
 }
@@ -396,10 +396,10 @@ function useFilters(plans: Plan[], tName: Map<string, string>) {
 }
 
 function exportExcel(plans: Plan[], stats: Map<string, Stat>, tName: Map<string, string>) {
-  const rows = [["المعلم", "المادة", "الفصل", "العام", "الفصل الدراسي", "إجمالي الدروس", "منفذ", "جزئي", "لم ينفذ", "مؤجل", "مقدم", "متأخر", "غير مرصود", "المتبقي", "المخطط حتى اليوم %", "الإنجاز %"]];
+  const rows = [["المعلم", "المادة", "الفصل", "العام", "الفصل الدراسي", "إجمالي الدروس", "مطابق تماماً", "مناسب", "متقدم", "متأخر", "غير مرصود", "غير الموافق / غير المرصود", "تغطية الرصد %", "الموافقة %"]];
   for (const p of plans) {
     const s = stats.get(p.id)!;
-    rows.push([tName.get(p.teacher_id) ?? "", p.subject, classLabel(p.grade, p.section), p.academic_year, String(p.semester), s.total, s.full, s.partial, s.not, s.postponed, s.ahead, s.behind, s.unrecorded, s.remaining, s.plannedPct, donePct(s)] as any);
+    rows.push([tName.get(p.teacher_id) ?? "", p.subject, classLabel(p.grade, p.section), p.academic_year, String(p.semester), s.total, s.full, s.partial, s.ahead, s.behind, s.unrecorded, s.remaining, s.plannedPct, donePct(s)] as any);
   }
   const ws = XLSX.utils.aoa_to_sheet(rows);
   ws["!cols"] = rows[0]!.map((_, i) => ({ wch: i < 3 ? 22 : 12 }));
@@ -420,18 +420,18 @@ function Board({ plans, stats, tName, justs, lessons, onOpen, onPrint }: { plans
     <div>
       {ui}
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-6">
-        {[["نسبة الإنجاز", `${ar(pct(tot.done + tot.partial * 0.5, tot.total))}٪`], ["المنفذة", ar(tot.done)], ["المتبقية", ar(tot.remaining)], ["المتقدمة", ar(tot.ahead)], ["المتأخرة", ar(tot.behind)], ["غير مرصودة", ar(tot.unrecorded)]].map(([l, v]) => (
+        {[["نسبة الموافقة", `${ar(pct(tot.done, list.reduce((n, p) => { const st = stats.get(p.id); return n + (st ? st.full + st.partial + st.not + st.postponed + st.ahead : 0); }, 0)))}٪`], ["الموافقة", ar(tot.done)], ["غير الموافقة / غير المرصودة", ar(tot.remaining)], ["المتقدمة", ar(tot.ahead)], ["المتأخرة", ar(tot.behind)], ["غير مرصودة", ar(tot.unrecorded)]].map(([l, v]) => (
           <div key={l} className="rounded-xl border border-border bg-card p-3"><div className="text-xs text-muted-foreground">{l}</div><div className="text-xl font-extrabold text-foreground">{v}</div></div>
         ))}
       </div>
-      <p className="mb-3 text-xs text-muted-foreground">«غير مرصودة» دروس حان موعدها ولم تُرصد بعد — لا تُحتسب متأخرة. الخط الذهبي على الشريط يمثل المخطط حتى اليوم.</p>
+      <p className="mb-3 text-xs text-muted-foreground">«غير مرصودة» دروس حان موعدها ولم تُرصد بعد — لا تُحتسب متأخرة. الخط الذهبي على الشريط يمثل تغطية الرصد.</p>
       <div className="mb-3 flex flex-wrap gap-2">
         <button className={btn} onClick={onPrint}><Printer className="h-4 w-4" /> طباعة / PDF</button>
         <button className={btn} onClick={() => exportExcel(list, stats, tName)}><FileSpreadsheet className="h-4 w-4" /> تصدير Excel</button>
       </div>
       <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full min-w-[760px] text-sm">
-          <thead className="bg-muted/60 text-xs text-muted-foreground"><tr>{["المعلم", "المادة", "الفصل", "الإنجاز", "منفذ", "متأخر", "مقدم", "متبقٍ", ""].map((h) => <th key={h} className="p-2.5 text-right font-bold">{h}</th>)}</tr></thead>
+          <thead className="bg-muted/60 text-xs text-muted-foreground"><tr>{["المعلم", "المادة", "الفصل", "الموافقة", "موافق", "متأخر", "متقدم", "متبقٍ", ""].map((h) => <th key={h} className="p-2.5 text-right font-bold">{h}</th>)}</tr></thead>
           <tbody>
             {list.map((p) => { const s = stats.get(p.id)!; return (
               <tr key={p.id} className="border-t border-border hover:bg-muted/30">
@@ -460,8 +460,8 @@ function BoardPrint({ plans, stats, tName }: { plans: Plan[]; stats: Map<string,
     <div>
       <PrintHeader title="تقرير إجمالي لمتابعة تنفيذ المنهج" />
       <table className="mt-3 w-full border-collapse">
-        <thead><tr>{["م", "المعلم", "المادة", "الفصل", "الدروس", "منفذ", "جزئي", "لم ينفذ", "مؤجل", "مقدم", "متأخر", "غير مرصود", "متبقٍ", "المخطط", "الإنجاز"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
-        <tbody>{list.map((p, i) => { const s = stats.get(p.id)!; return <tr key={p.id}><td>{ar(i + 1)}</td><td>{tName.get(p.teacher_id)}</td><td>{p.subject}</td><td>{classLabel(p.grade, p.section)}</td><td>{ar(s.total)}</td><td>{ar(s.full)}</td><td>{ar(s.partial)}</td><td>{ar(s.not)}</td><td>{ar(s.postponed)}</td><td>{ar(s.ahead)}</td><td>{ar(s.behind)}</td><td>{ar(s.unrecorded)}</td><td>{ar(s.remaining)}</td><td>{ar(s.plannedPct)}٪</td><td>{ar(donePct(s))}٪</td></tr>; })}</tbody>
+        <thead><tr>{["م", "المعلم", "المادة", "الفصل", "الدروس", "مطابق تماماً", "مناسب", "متقدم", "متأخر", "غير مرصود", "متبقٍ", "المخطط", "الموافقة"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <tbody>{list.map((p, i) => { const s = stats.get(p.id)!; return <tr key={p.id}><td>{ar(i + 1)}</td><td>{tName.get(p.teacher_id)}</td><td>{p.subject}</td><td>{classLabel(p.grade, p.section)}</td><td>{ar(s.total)}</td><td>{ar(s.full)}</td><td>{ar(s.partial)}</td><td>{ar(s.ahead)}</td><td>{ar(s.behind)}</td><td>{ar(s.unrecorded)}</td><td>{ar(s.remaining)}</td><td>{ar(s.plannedPct)}٪</td><td>{ar(donePct(s))}٪</td></tr>; })}</tbody>
       </table>
       <div className="mt-8 flex justify-end text-sm font-bold"><div className="text-center">مدير المدرسة<div className="mt-8">..............................</div></div></div>
     </div>
@@ -668,9 +668,9 @@ function PlanEditor({ initial, lessons, execMap, teachers, assigns, slots, prese
 const gKey = (s: string) => String(s ?? "").replace(/\s+/g, " ").replace(/\s*الكل$/u, "").trim();
 type Sib = { plan: Plan; lessons: Lesson[] };
 const mirrorsOf = (l: Lesson, sibs: Sib[]) => sibs.map((s) => s.lessons.find((x) => x.seq === l.seq)).filter((x): x is Lesson => !!x);
-async function recordMany(list: { lesson: Lesson; mode: "group" | "individual" }[], status: Status, now: string) {
+async function recordMany(list: { lesson: Lesson; mode: "group" | "individual" }[], status: Status, now: string, ahead_agrees: boolean | null = null) {
   const { data: u } = await supabase.auth.getUser();
-  const rows = list.map(({ lesson, mode }) => ({ lesson_id: lesson.id, status, edit_mode: mode, exec_date: now, recorded_by: u.user?.id ?? null }));
+  const rows = list.map(({ lesson, mode }) => ({ lesson_id: lesson.id, status, ahead_agrees, edit_mode: mode, exec_date: now, recorded_by: u.user?.id ?? null }));
   return rows.length ? supabase.from("curriculum_executions").upsert(rows as any, { onConflict: "lesson_id" }) : { error: null };
 }
 
@@ -678,6 +678,7 @@ function BulkWeeks({ lessons, siblings, all, execMap, now, onChanged }: { lesson
   const weeks = [...new Set(lessons.map((l) => l.week_no).filter((w): w is number => w != null))].sort((a, b) => a - b);
   const [from, setFrom] = useState<number>(weeks[0] ?? 1);
   const [to, setTo] = useState<number>(weeks[Math.min(3, weeks.length - 1)] ?? 1);
+  const review = useAheadReview();
   const [status, setStatus] = useState<Status>("full");
   const [busy, setBusy] = useState(false);
   if (!weeks.length) return null;
@@ -686,8 +687,10 @@ function BulkWeeks({ lessons, siblings, all, execMap, now, onChanged }: { lesson
   const run = async () => {
     if (!target.length) return;
     if (!confirm(`رصد ${ar(target.length)} درسًا${all && siblings.length ? ` في ${ar(siblings.length + 1)} فصول` : ""} من الأسبوع ${ar(Math.min(from, to))} إلى ${ar(Math.max(from, to))} بحالة «${STATUS[status].label}»؟`)) return;
+    const decision = status === "ahead" ? await review.ask() : null;
+    if (status === "ahead" && decision === null) return;
     setBusy(true);
-    const { error } = await recordMany(target, status, now);
+    const { error } = await recordMany(target, status, now, decision);
     if (error) toast.error("تعذّر الرصد"); else toast.success(`تم رصد ${ar(target.length)} درسًا: ${STATUS[status].label}`);
     await onChanged();
     setBusy(false);
@@ -695,13 +698,14 @@ function BulkWeeks({ lessons, siblings, all, execMap, now, onChanged }: { lesson
   const sel = "h-9 rounded-lg border border-border bg-background px-2 text-sm";
   return (
     <div className="mb-4 rounded-xl border border-primary/30 bg-primary/5 p-4">
+      {review.dialog}
       <div className="mb-2 font-extrabold text-foreground">رصد سريع بالأسابيع</div>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span>من الأسبوع</span>
         <select className={sel} value={from} onChange={(e) => setFrom(Number(e.target.value))}>{weeks.map((w) => <option key={w} value={w}>{ar(w)}</option>)}</select>
         <span>إلى الأسبوع</span>
         <select className={sel} value={to} onChange={(e) => setTo(Number(e.target.value))}>{weeks.map((w) => <option key={w} value={w}>{ar(w)}</option>)}</select>
-        <select className={sel} value={status} onChange={(e) => setStatus(e.target.value as Status)}>{(Object.keys(STATUS) as Status[]).map((s) => <option key={s} value={s}>{STATUS[s].label}</option>)}</select>
+        <select className={sel} value={status} onChange={(e) => setStatus(e.target.value as Status)}>{STATUS_OPTIONS.map((s) => <option key={s} value={s}>{STATUS[s].label}</option>)}</select>
         <button className={btn} disabled={busy || !target.length} onClick={() => void run()}>{busy ? "جارٍ الرصد…" : `رصد ${ar(target.length)} درسًا`}</button>
       </div>
     </div>
@@ -716,15 +720,18 @@ function PlanDetail({ plan, lessons, siblings, execMap, justs, isAdmin, myId, te
   const [busy, setBusy] = useState("");
   const [all, setAll] = useState(true);
   const [draft, setDraft] = useState<Record<string, { kind: Just["kind"]; body: string; id?: string }>>({});
+  const review = useAheadReview();
   const comp = compensation(stat, weekly);
   const groupOn = all && siblings.length > 0;
 
   const setStatus = async (l: Lesson, status: Status | null) => {
+    const decision = status === "ahead" ? await review.ask() : null;
+    if (status === "ahead" && decision === null) return;
     setBusy(l.id);
     const mirrors = groupOn ? mirrorsOf(l, siblings).filter((m) => (execMap.get(m.id) as any)?.edit_mode !== "individual") : [];
     const { error } = status == null
       ? await supabase.from("curriculum_executions").delete().in("lesson_id", [l.id, ...mirrors.map((m) => m.id)])
-      : await recordMany([{ lesson: l, mode: groupOn ? "group" : "individual" }, ...mirrors.map((m) => ({ lesson: m, mode: "group" as const }))], status, now);
+      : await recordMany([{ lesson: l, mode: groupOn ? "group" : "individual" }, ...mirrors.map((m) => ({ lesson: m, mode: "group" as const }))], status, now, decision);
     if (error) toast.error("تعذّر حفظ الحالة"); else { toast.success(status ? `تم الرصد: ${STATUS[status].label}${mirrors.length ? ` في ${ar(mirrors.length + 1)} فصول` : ""}` : "أُلغي الرصد"); await onChanged(); }
     setBusy("");
   };
@@ -741,6 +748,7 @@ function PlanDetail({ plan, lessons, siblings, execMap, justs, isAdmin, myId, te
 
   return (
     <div>
+      {review.dialog}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <button className={btn} onClick={onBack}><ArrowRight className="h-4 w-4" /> رجوع</button>
         <button className={btn} onClick={onPrint}><Printer className="h-4 w-4" /> طباعة التقرير الفردي / PDF</button>
@@ -750,10 +758,10 @@ function PlanDetail({ plan, lessons, siblings, execMap, justs, isAdmin, myId, te
       <div className="mb-4 rounded-xl border border-border bg-card p-4">
         <div className="text-lg font-extrabold text-foreground">{plan.subject} · {classLabel(plan.grade, plan.section)}</div>
         <div className="mb-3 text-sm text-muted-foreground">{teacherName} · {ar(Number(plan.academic_year))}هـ · الفصل الدراسي {ar(plan.semester)} · {ar(weekly)} حصص أسبوعيًا في الجدول</div>
-        <div className="mb-2 text-sm font-bold">الإنجاز {ar(donePct(stat))}٪ <span className="font-normal text-muted-foreground">مقابل المخطط حتى اليوم {ar(stat.plannedPct)}٪</span></div>
+        <div className="mb-2 text-sm font-bold">الموافقة {ar(donePct(stat))}٪ <span className="font-normal text-muted-foreground">مقابل تغطية الرصد {ar(stat.plannedPct)}٪</span></div>
         <Bar value={donePct(stat)} planned={stat.plannedPct} />
         <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs sm:grid-cols-7">
-          {[["الدروس", stat.total], ["منفذ", stat.done], ["جزئي", stat.partial], ["متبقٍ", stat.remaining], ["مقدم", stat.ahead], ["متأخر", stat.behind], ["غير مرصود", stat.unrecorded]].map(([l, v]) => <div key={l as string} className="rounded-lg bg-muted/50 p-2"><div className="text-muted-foreground">{l}</div><div className="text-base font-extrabold">{ar(v as number)}</div></div>)}
+          {[["الدروس", stat.total], ["مطابق تماماً", stat.full], ["مناسب", stat.partial], ["متقدم", stat.ahead], ["متأخر", stat.behind], ["موافق", stat.done], ["غير مرصود", stat.total - stat.full - stat.partial - stat.not - stat.postponed - stat.ahead]].map(([l, v]) => <div key={l as string} className="rounded-lg bg-muted/50 p-2"><div className="text-muted-foreground">{l}</div><div className="text-base font-extrabold">{ar(v as number)}</div></div>)}
         </div>
         {stat.undated > 0 && <p className="mt-2 text-xs text-gold">{ar(stat.undated)} درس بلا أسبوع/تاريخ صحيح — لا يُحتسب في المقارنة.</p>}
       </div>
@@ -789,13 +797,13 @@ function PlanDetail({ plan, lessons, siblings, execMap, justs, isAdmin, myId, te
                   {off && <div className="text-xs text-gold">موعده يوافق إجازة ({off}) — عدّل تاريخه.</div>}
                 </div>
                 <div className="text-left">
-                  {e ? <span className={`inline-block rounded-full border px-2 py-0.5 text-xs font-bold ${STATUS[e.status].cls}`}>{STATUS[e.status].label} · {gDate(e.exec_date)}</span>
+                  {e ? <span className={`inline-block rounded-full border px-2 py-0.5 text-xs font-bold ${STATUS[e.status].cls}`}>{STATUS[e.status].label}{aheadDetail(e)} · {gDate(e.exec_date)}</span>
                     : <span className="text-xs text-muted-foreground">{due ? "حان موعده — غير مرصود" : "لم يحن موعده"}</span>}
                 </div>
               </div>
               {isAdmin && (
                 <div className="mt-2 flex flex-wrap gap-1.5">
-                  {(Object.keys(STATUS) as Status[]).map((s) => <button key={s} disabled={busy === l.id} onClick={() => void setStatus(l, s)} className={`h-8 rounded-lg border px-2.5 text-xs font-bold transition ${e?.status === s ? STATUS[s].cls : "border-dashed border-border text-muted-foreground hover:border-primary hover:text-primary"}`}>{e?.status === s && <CheckCircle2 className="-mt-0.5 me-1 inline h-3.5 w-3.5" />}{STATUS[s].label}</button>)}
+                  {STATUS_OPTIONS.map((s) => <button key={s} disabled={busy === l.id} onClick={() => void setStatus(l, s)} className={`h-8 rounded-lg border px-2.5 text-xs font-bold transition ${e?.status === s ? STATUS[s].cls : "border-dashed border-border text-muted-foreground hover:border-primary hover:text-primary"}`}>{e?.status === s && <CheckCircle2 className="-mt-0.5 me-1 inline h-3.5 w-3.5" />}{STATUS[s].label}</button>)}
                   {e && <button disabled={busy === l.id} onClick={() => void setStatus(l, null)} className="h-8 px-2 text-xs text-muted-foreground hover:text-destructive">إلغاء الرصد</button>}
                   {e && e.history.length > 1 && <span className="self-center text-[11px] text-muted-foreground">عُدّل {ar(e.history.length - 1)} مرة</span>}
                 </div>
@@ -827,12 +835,12 @@ function PlanPrint({ plan, lessons, execMap, justs, stat, teacherName, sch, week
     <div>
       <PrintHeader title="تقرير متابعة تنفيذ المنهج" sub={`${teacherName} · ${plan.subject} · ${classLabel(plan.grade, plan.section)} · ${ar(Number(plan.academic_year))}هـ · الفصل ${ar(plan.semester)}`} />
       <table className="mt-2 w-full border-collapse text-center">
-        <tbody><tr>{[["الدروس", stat.total], ["منفذ", stat.done], ["جزئي", stat.partial], ["متبقٍ", stat.remaining], ["مقدم", stat.ahead], ["متأخر", stat.behind], ["غير مرصود", stat.unrecorded]].map(([l, v]) => <td key={l as string}><div style={{ fontSize: "8pt" }}>{l}</div><b>{ar(v as number)}</b></td>)}<td><div style={{ fontSize: "8pt" }}>الإنجاز / المخطط</div><b>{ar(donePct(stat))}٪ / {ar(stat.plannedPct)}٪</b></td></tr></tbody>
+        <tbody><tr>{[["الدروس", stat.total], ["مطابق تماماً", stat.full], ["مناسب", stat.partial], ["متقدم", stat.ahead], ["متأخر", stat.behind], ["موافق", stat.done], ["غير مرصود", stat.total - stat.full - stat.partial - stat.not - stat.postponed - stat.ahead]].map(([l, v]) => <td key={l as string}><div style={{ fontSize: "8pt" }}>{l}</div><b>{ar(v as number)}</b></td>)}<td><div style={{ fontSize: "8pt" }}>الموافقة / المخطط</div><b>{ar(donePct(stat))}٪ / {ar(stat.plannedPct)}٪</b></td></tr></tbody>
       </table>
       <table className="mt-3 w-full border-collapse">
         <thead><tr>{["م", "الأسبوع", "الموعد", "الوحدة", "الدرس", "الصفحات", "الحالة", "مبررات المعلم"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
         <tbody>{lessons.map((l, i) => { const e = execMap.get(l.id); const w = sch.window(plan, l); return (
-          <tr key={l.id}><td>{ar(i + 1)}</td><td>{l.week_no ? ar(l.week_no) : "—"}</td><td>{w ? gDate(w.from) : "—"}</td><td>{l.unit}</td><td>{l.title}</td><td>{l.pages}</td><td>{e ? STATUS[e.status].label : "—"}</td><td>{justs.filter((j) => j.lesson_id === l.id).map((j) => `${KIND[j.kind]}: ${j.body}`).join(" | ")}</td></tr>); })}</tbody>
+          <tr key={l.id}><td>{ar(i + 1)}</td><td>{l.week_no ? ar(l.week_no) : "—"}</td><td>{w ? gDate(w.from) : "—"}</td><td>{l.unit}</td><td>{l.title}</td><td>{l.pages}</td><td>{e ? STATUS[e.status].label + aheadDetail(e) : "—"}</td><td>{justs.filter((j) => j.lesson_id === l.id).map((j) => `${KIND[j.kind]}: ${j.body}`).join(" | ")}</td></tr>); })}</tbody>
       </table>
       {compensation(stat, weekly).length > 0 && <div className="mt-3 text-sm"><b>خطة تعويض مقترحة:</b><ul className="list-disc pr-5">{compensation(stat, weekly).map((c) => <li key={c}>{c}</li>)}</ul></div>}
       <div className="mt-8 flex justify-between text-sm font-bold"><div className="text-center">المعلم<div className="mt-1 font-normal">{teacherName}</div><div className="mt-6">..............................</div></div><div className="text-center">مدير المدرسة<div className="mt-7">..............................</div></div></div>
