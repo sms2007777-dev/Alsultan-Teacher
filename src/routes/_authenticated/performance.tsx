@@ -630,7 +630,7 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly, ownerName = "
             const gone = notices.filter((n) => n.kind === "delete" && n.item_no === it.no);
             const movedIn = new Set(notices.filter((n) => n.kind === "move" && n.to_item === it.no).map((n) => n.name));
             return (
-              <div key={it.no} className={`grid gap-3 rounded-2xl border bg-card p-4 ${ok ? "border-primary/40" : "border-border"}`}>
+              <div key={it.no} className={`grid min-w-0 gap-3 rounded-2xl border bg-card p-4 ${ok ? "border-primary/40" : "border-border"}`}>
                 <div className="flex items-start gap-3">
                   <span className={`grid h-8 min-w-8 shrink-0 place-items-center rounded-full px-2 text-xs font-bold ${ok ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{it.no}</span>
                   <div className="min-w-0 flex-1"><div className="font-medium leading-7">{it.text}</div>{it.hint && <div className="mt-2 whitespace-pre-line border-r-2 border-primary/30 pr-3 text-xs leading-6 text-muted-foreground"><span className="font-bold text-foreground">التفسير: </span>{it.hint}</div>}</div>
@@ -643,7 +643,7 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly, ownerName = "
                 {gone.length > 0 && (
                   <div className="grid gap-1.5">
                     {gone.map((n) => (
-                      <div key={n.id} className="flex items-center gap-2 rounded-lg border border-dashed border-destructive/40 bg-destructive/5 px-3 py-1.5 text-xs text-muted-foreground" title="حذفه المشرف — لا يمكن التحكم فيه">
+                      <div key={n.id} className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-dashed border-destructive/40 bg-destructive/5 px-3 py-1.5 text-xs text-muted-foreground" title="حذفه المشرف — لا يمكن التحكم فيه">
                         <Lock className="h-3.5 w-3.5 shrink-0 text-destructive" /><span className="min-w-0 flex-1 truncate line-through">{n.name}</span>
                         <span className="shrink-0 rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-bold text-destructive">حذفه المشرف · للاطلاع فقط</span>
                         {n.path && <button onClick={() => view({ id: n.id, item_no: n.item_no, path: n.path!, name: n.name, mime: n.mime ?? "" })} aria-label="اطلاع على الشاهد المحذوف" className="p-1 text-primary"><Eye className="h-4 w-4" /></button>}
