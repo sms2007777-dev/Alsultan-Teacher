@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { pct, SOURCES, type Block, type SourceKey } from "./school-reports";
+import { agrees, STATUS_LABELS } from "./curriculum-weekly";
 
 export type Range = { from: string | null; to: string | null };
 type Q = { gte: (c: string, v: string) => Q; lte: (c: string, v: string) => Q; in: (c: string, v: string[]) => Q };
@@ -83,14 +84,14 @@ export async function fetchBlock(key: SourceKey, r: Range, teacherIds: string[])
         chart: [...bySub].map(([label, v]) => ({ label, value: r1(v.reduce((s, x) => s + x, 0) / v.length) })) };
     }
     case "curriculum": {
-      const { data } = await rng(supabase.from("curriculum_executions").select("status"), "exec_date", r);
+      const { data } = await rng(supabase.from("curriculum_executions").select("status, ahead_agrees"), "exec_date", r);
       const rows = data ?? [];
-      const done = rows.filter((x) => x.status === "full" || x.status === "ahead").length;
+      const done = rows.filter(agrees).length;
       const part = rows.filter((x) => x.status === "partial").length;
-      const lab: Record<string, string> = { full: "منفذ", ahead: "متقدم", partial: "جزئي", not: "غير منفذ", postponed: "مؤجل" };
+      const lab: Record<string, string> = STATUS_LABELS;
       return { ...base, count: rows.length,
-        metrics: [{ label: "دروس مرصودة", value: rows.length }, { label: "منفذة", value: done }, { label: "جزئية", value: part }],
-        rates: [{ label: "نسبة التنفيذ", pct: pct(done, rows.length), goodHigh: true }],
+        metrics: [{ label: "دروس مرصودة", value: rows.length }, { label: "موافقة", value: done }, { label: "مناسب", value: part }],
+        rates: [{ label: "نسبة الموافقة", pct: pct(done, rows.length), goodHigh: true }],
         chart: groupCount(rows.map((x) => lab[x.status] ?? x.status)) };
     }
     case "pd": {

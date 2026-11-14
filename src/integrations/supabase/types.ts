@@ -1122,6 +1122,7 @@ export type Database = {
       }
       curriculum_executions: {
         Row: {
+          ahead_agrees: boolean | null
           created_at: string
           edit_mode: string
           exec_date: string
@@ -1134,6 +1135,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          ahead_agrees?: boolean | null
           created_at?: string
           edit_mode?: string
           exec_date?: string
@@ -1146,6 +1148,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          ahead_agrees?: boolean | null
           created_at?: string
           edit_mode?: string
           exec_date?: string
