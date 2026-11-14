@@ -25,6 +25,7 @@ import { Route as AuthenticatedExamsRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedExternalEvalRouteImport } from './routes/_authenticated/external-eval'
 import { Route as AuthenticatedGrowthRouteImport } from './routes/_authenticated/growth'
 import { Route as AuthenticatedMadrasatiRouteImport } from './routes/_authenticated/madrasati'
+import { Route as AuthenticatedParticipationRouteImport } from './routes/_authenticated/participation'
 import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenticated/performance'
 import { Route as AuthenticatedPlansRouteImport } from './routes/_authenticated/plans'
 import { Route as AuthenticatedRecognitionRouteImport } from './routes/_authenticated/recognition'
@@ -154,6 +155,12 @@ const AuthenticatedMadrasatiRoute = AuthenticatedMadrasatiRouteImport.update({
   path: '/madrasati',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedParticipationRoute =
+  AuthenticatedParticipationRouteImport.update({
+    id: '/participation',
+    path: '/participation',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedPerformanceRoute =
   AuthenticatedPerformanceRouteImport.update({
     id: '/performance',
@@ -427,6 +434,7 @@ export interface FileRoutesByFullPath {
   '/external-eval': typeof AuthenticatedExternalEvalRoute
   '/growth': typeof AuthenticatedGrowthRoute
   '/madrasati': typeof AuthenticatedMadrasatiRoute
+  '/participation': typeof AuthenticatedParticipationRoute
   '/performance': typeof AuthenticatedPerformanceRoute
   '/plans': typeof AuthenticatedPlansRoute
   '/recognition': typeof AuthenticatedRecognitionRoute
@@ -488,6 +496,7 @@ export interface FileRoutesByTo {
   '/external-eval': typeof AuthenticatedExternalEvalRoute
   '/growth': typeof AuthenticatedGrowthRoute
   '/madrasati': typeof AuthenticatedMadrasatiRoute
+  '/participation': typeof AuthenticatedParticipationRoute
   '/performance': typeof AuthenticatedPerformanceRoute
   '/plans': typeof AuthenticatedPlansRoute
   '/recognition': typeof AuthenticatedRecognitionRoute
@@ -552,6 +561,7 @@ export interface FileRoutesById {
   '/_authenticated/external-eval': typeof AuthenticatedExternalEvalRoute
   '/_authenticated/growth': typeof AuthenticatedGrowthRoute
   '/_authenticated/madrasati': typeof AuthenticatedMadrasatiRoute
+  '/_authenticated/participation': typeof AuthenticatedParticipationRoute
   '/_authenticated/performance': typeof AuthenticatedPerformanceRoute
   '/_authenticated/plans': typeof AuthenticatedPlansRoute
   '/_authenticated/recognition': typeof AuthenticatedRecognitionRoute
@@ -616,6 +626,7 @@ export interface FileRouteTypes {
     | '/external-eval'
     | '/growth'
     | '/madrasati'
+    | '/participation'
     | '/performance'
     | '/plans'
     | '/recognition'
@@ -677,6 +688,7 @@ export interface FileRouteTypes {
     | '/external-eval'
     | '/growth'
     | '/madrasati'
+    | '/participation'
     | '/performance'
     | '/plans'
     | '/recognition'
@@ -740,6 +752,7 @@ export interface FileRouteTypes {
     | '/_authenticated/external-eval'
     | '/_authenticated/growth'
     | '/_authenticated/madrasati'
+    | '/_authenticated/participation'
     | '/_authenticated/performance'
     | '/_authenticated/plans'
     | '/_authenticated/recognition'
@@ -916,6 +929,13 @@ declare module '@tanstack/react-router' {
       path: '/madrasati'
       fullPath: '/madrasati'
       preLoaderRoute: typeof AuthenticatedMadrasatiRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/participation': {
+      id: '/_authenticated/participation'
+      path: '/participation'
+      fullPath: '/participation'
+      preLoaderRoute: typeof AuthenticatedParticipationRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/performance': {
@@ -1265,6 +1285,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedExternalEvalRoute: typeof AuthenticatedExternalEvalRoute
   AuthenticatedGrowthRoute: typeof AuthenticatedGrowthRoute
   AuthenticatedMadrasatiRoute: typeof AuthenticatedMadrasatiRoute
+  AuthenticatedParticipationRoute: typeof AuthenticatedParticipationRoute
   AuthenticatedPerformanceRoute: typeof AuthenticatedPerformanceRoute
   AuthenticatedPlansRoute: typeof AuthenticatedPlansRoute
   AuthenticatedRecognitionRoute: typeof AuthenticatedRecognitionRoute
@@ -1314,6 +1335,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedExternalEvalRoute: AuthenticatedExternalEvalRoute,
   AuthenticatedGrowthRoute: AuthenticatedGrowthRoute,
   AuthenticatedMadrasatiRoute: AuthenticatedMadrasatiRoute,
+  AuthenticatedParticipationRoute: AuthenticatedParticipationRoute,
   AuthenticatedPerformanceRoute: AuthenticatedPerformanceRoute,
   AuthenticatedPlansRoute: AuthenticatedPlansRoute,
   AuthenticatedRecognitionRoute: AuthenticatedRecognitionRoute,
