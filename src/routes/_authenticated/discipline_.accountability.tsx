@@ -145,7 +145,14 @@ function AccountabilityPage() {
 
   const automatic = useMemo(() => automaticAbsenceRecords(absences, recs, people), [absences, recs, people]);
   const filtered = useMemo(() => [...recs, ...automatic].filter((r) => (!q || [r.person_name, r.values["minutes_subject"], String(r.minutes_no ?? "")].some(v => v?.includes(q.trim()))) && (!fKind || r.kind === fKind) && (!fFrom || r.record_date >= fFrom) && (!fTo || r.record_date <= fTo)).sort((a, b) => b.record_date.localeCompare(a.record_date)), [recs, automatic, q, fKind, fFrom, fTo]);
-  const openRecord = (r: Rec) => { setKind(r.kind); setDesign(false); setForm(r.values["automatic_absence"] ? { ...r, id: undefined } : r); };
+  const openRecord = (r: Rec) => {
+    setKind(r.kind); setDesign(false);
+    if (r.values["automatic_absence"]) {
+      const { id: _id, ...draft } = r;
+      const { automatic_absence: _automatic, ...values } = draft.values;
+      setForm({ ...draft, values });
+    } else setForm(r);
+  };
   const customs = (tpl?.fields ?? []).filter((f) => f.custom);
   const [live, setLive] = useState<string[]>([]);
   useEffect(() => {
