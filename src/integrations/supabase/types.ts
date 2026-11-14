@@ -3866,6 +3866,116 @@ export type Database = {
         }
         Relationships: []
       }
+      school_participation_boxes: {
+        Row: {
+          audience: string
+          created_at: string
+          custom_kind: string
+          description: string
+          ends_at: string
+          id: string
+          is_open: boolean
+          kind: string
+          name_mode: string
+          owner_id: string
+          school_logo: string
+          school_name: string
+          starts_at: string
+          title: string
+          token: string
+          updated_at: string
+        }
+        Insert: {
+          audience?: string
+          created_at?: string
+          custom_kind?: string
+          description?: string
+          ends_at?: string
+          id?: string
+          is_open?: boolean
+          kind?: string
+          name_mode?: string
+          owner_id?: string
+          school_logo?: string
+          school_name: string
+          starts_at?: string
+          title: string
+          token?: string
+          updated_at?: string
+        }
+        Update: {
+          audience?: string
+          created_at?: string
+          custom_kind?: string
+          description?: string
+          ends_at?: string
+          id?: string
+          is_open?: boolean
+          kind?: string
+          name_mode?: string
+          owner_id?: string
+          school_logo?: string
+          school_name?: string
+          starts_at?: string
+          title?: string
+          token?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      school_participations: {
+        Row: {
+          body: string
+          box_id: string
+          category: string
+          client_hash: string
+          created_at: string
+          fingerprint: string
+          id: string
+          internal_note: string
+          name: string
+          status: string
+          submission_id: string
+          updated_at: string
+        }
+        Insert: {
+          body: string
+          box_id: string
+          category?: string
+          client_hash: string
+          created_at?: string
+          fingerprint: string
+          id?: string
+          internal_note?: string
+          name?: string
+          status?: string
+          submission_id: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          box_id?: string
+          category?: string
+          client_hash?: string
+          created_at?: string
+          fingerprint?: string
+          id?: string
+          internal_note?: string
+          name?: string
+          status?: string
+          submission_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_participations_box_id_fkey"
+            columns: ["box_id"]
+            isOneToOne: false
+            referencedRelation: "school_participation_boxes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       school_periods: {
         Row: {
           created_at: string
@@ -4986,6 +5096,7 @@ export type Database = {
       }
       can_access_plan_file: { Args: { _name: string }; Returns: boolean }
       can_manage_community: { Args: never; Returns: boolean }
+      can_manage_participation: { Args: never; Returns: boolean }
       can_view_daily_followup: { Args: never; Returns: boolean }
       circ_norm: { Args: { _t: string }; Returns: string }
       circular_log: {
@@ -5222,9 +5333,20 @@ export type Database = {
         Args: { _grade: string; _section: string }
         Returns: string
       }
+      school_participation_info: { Args: { _token: string }; Returns: Json }
       staff_school_schedule: {
         Args: { _date: string; _day: number }
         Returns: Json
+      }
+      submit_school_participation: {
+        Args: {
+          _body: string
+          _client_hash: string
+          _name: string
+          _submission: string
+          _token: string
+        }
+        Returns: string
       }
       substitution_fairness: {
         Args: { _from: string; _to: string }
