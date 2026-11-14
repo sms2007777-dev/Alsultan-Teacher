@@ -6,6 +6,7 @@ import { ArrowRight, Download, Eye, FileUp, MapPin, Pencil, Plus, Printer, Save,
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { automaticAbsenceRecords, absenceRecordStatus, type LinkedAbsence } from "@/lib/attendance-links";
 import { MinutesFields, minutesAttendees, renderMinutes } from "@/components/minutes-form";
 import { StatementFields, renderStatement } from "@/components/statement-form";
 import { addDays, ar, autoDetect, BUILTIN, compose, hijri, KINDS, LATE_TYPES, pdfToPages, todayIso, toPdf, type Field, type Kind, type Rec } from "@/lib/accountability";
@@ -37,6 +38,7 @@ function AccountabilityPage() {
   const [people, setPeople] = useState<Person[]>([]);
   const [tpls, setTpls] = useState<Record<string, Tpl>>({});
   const [recs, setRecs] = useState<(Rec & { id: string; created_at: string })[]>([]);
+  const [absences, setAbsences] = useState<LinkedAbsence[]>([]);
   const [form, setForm] = useState<Rec>(blank("absence"));
   const [pagesCache, setPagesCache] = useState<Record<string, Page[]>>({});
   const [design, setDesign] = useState(false);
@@ -45,17 +47,20 @@ function AccountabilityPage() {
   const [q, setQ] = useState(""), [fKind, setFKind] = useState(""), [fFrom, setFFrom] = useState(""), [fTo, setFTo] = useState("");
 
   const load = async () => {
-    const [t, s, tp, r] = await Promise.all([
+    const [t, s, tp, r, ta, sa] = await Promise.all([
       supabase.from("teachers").select("id, full_name, national_id, specialization, user_id"),
       supabase.from("staff").select("id, full_name, national_id, position").eq("is_active", true),
       supabase.from("accountability_templates").select("*"),
       supabase.from("accountability_records").select("*").order("record_date", { ascending: false }).limit(1000),
+      supabase.from("teacher_absences").select("*").order("absence_date", { ascending: false }).limit(5000),
+      supabase.from("staff_absences").select("*").order("absence_date", { ascending: false }).limit(5000),
     ]);
     const ps: Person[] = mergeDual<Person>([
       ...(t.data ?? []).map((x) => ({ id: x.id, name: x.full_name, nid: x.national_id, position: "معلم", specialty: x.specialization ?? "", staff: false })),
       ...(s.data ?? []).map((x) => ({ id: x.id, name: x.full_name, nid: x.national_id, position: "إداري", specialty: x.position ?? "", staff: true })),
     ], "name", "specialty", "").sort((a, b) => a.name.localeCompare(b.name, "ar"));
     setPeople(ps);
+    setAbsences([...(ta.data ?? []).map(a => ({ ...a, is_staff: false })), ...(sa.data ?? []).map(a => ({ ...a, is_staff: true }))]);
     const own = t.data?.find(x => x.user_id === user.id);
     if (own) setForm(prev => prev.kind === "statement" && !prev.id && !prev.person_id ? { ...prev, person_id: own.id, person_name: own.full_name, national_id: own.national_id, position: "معلم" } : prev);
     setTpls(Object.fromEntries((tp.data ?? []).map((x) => [x.kind, { ...x, kind: x.kind as Kind, fields: (x.fields as Field[]) ?? [] }])));
@@ -138,7 +143,16 @@ function AccountabilityPage() {
     if (!w) { const a = document.createElement("a"); a.href = url; a.download = `${KINDS.find((k) => k.key === r.kind)?.label} - ${r.person_name}.pdf`; a.click(); toast.message("تم تنزيل الملف — افتحه واطبعه"); }
   };
 
-  const filtered = useMemo(() => recs.filter((r) => (!q || [r.person_name, r.values["minutes_subject"], String(r.minutes_no ?? "")].some(v => v?.includes(q.trim()))) && (!fKind || r.kind === fKind) && (!fFrom || r.record_date >= fFrom) && (!fTo || r.record_date <= fTo)), [recs, q, fKind, fFrom, fTo]);
+  const automatic = useMemo(() => automaticAbsenceRecords(absences, recs, people), [absences, recs, people]);
+  const filtered = useMemo(() => [...recs, ...automatic].filter((r) => (!q || [r.person_name, r.values["minutes_subject"], String(r.minutes_no ?? "")].some(v => v?.includes(q.trim()))) && (!fKind || r.kind === fKind) && (!fFrom || r.record_date >= fFrom) && (!fTo || r.record_date <= fTo)).sort((a, b) => b.record_date.localeCompare(a.record_date)), [recs, automatic, q, fKind, fFrom, fTo]);
+  const openRecord = (r: Rec) => {
+    setKind(r.kind); setDesign(false);
+    if (r.values["automatic_absence"]) {
+      const { id: _id, ...draft } = r;
+      const { automatic_absence: _automatic, ...values } = draft.values;
+      setForm({ ...draft, values });
+    } else setForm(r);
+  };
   const customs = (tpl?.fields ?? []).filter((f) => f.custom);
   const [live, setLive] = useState<string[]>([]);
   useEffect(() => {
@@ -158,10 +172,12 @@ function AccountabilityPage() {
       <main className="mx-auto max-w-5xl space-y-5 px-4 pb-16 pt-6 sm:px-8">
         <h1 className="font-display text-3xl font-extrabold">المساءلات</h1>
         <div className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-card p-1.5 sm:grid-cols-5">
-          {[...KINDS.map((k) => ({ key: k.key as Kind | "log", label: k.label })), { key: "log" as const, label: `السجلات (${ar(recs.length)})` }].map((k) => (
+          {[...KINDS.map((k) => ({ key: k.key as Kind | "log", label: k.label })), { key: "log" as const, label: `السجلات (${ar(recs.length + automatic.length)})` }].map((k) => (
             <button key={k.key} onClick={() => switchKind(k.key)} className={`rounded-lg px-2 py-2.5 text-sm font-semibold transition ${kind === k.key ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}>{k.label}</button>
           ))}
         </div>
+
+        {kind === "absence" && <section className="space-y-2"><h2 className="font-display text-lg">مساءلات الغياب التلقائية ({ar(automatic.length)})</h2>{automatic.filter(r => !q || r.person_name.includes(q)).map(r => <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3"><div className="min-w-0 flex-1"><b>{r.person_name}</b><div className="text-xs text-muted-foreground">{hijri(r.record_date)}</div><div className="text-xs text-primary">{absenceRecordStatus(r, absences)}</div></div><Button size="sm" variant="outline" onClick={() => openRecord(r)}><Pencil />فتح المساءلة</Button></div>)}</section>}
 
         {kind !== "log" && (<>
           {!officialForm && <section className="rounded-2xl border border-border bg-card p-4">
@@ -264,12 +280,13 @@ function AccountabilityPage() {
                   <div className="font-bold">{r.person_name}{r.minutes_no ? ` · محضر رقم ${ar(r.minutes_no)}` : ""}</div>
                   {r.values["minutes_subject"] && <div className="text-sm">{r.values["minutes_subject"]}</div>}
                   <div className="text-xs text-muted-foreground">{KINDS.find((k) => k.key === r.kind)?.label} · {hijri(r.record_date)}{r.kind === "absence" && r.days ? ` · ${ar(r.days)} يوم` : ""}{r.late_type ? ` · ${r.late_type}` : ""}</div>
+                  {r.kind === "absence" && <div className="text-xs text-primary">{absenceRecordStatus(r, absences)}</div>}
                 </div>
                 <Button size="icon" variant="ghost" aria-label="معاينة" onClick={() => doPreview(r)}><Eye /></Button>
                 <Button size="icon" variant="ghost" aria-label="طباعة" onClick={() => doPrint(r)}><Printer /></Button>
                 {(r.kind === "statement" || r.kind === "minutes") && <Button size="icon" variant="ghost" aria-label="تصدير PDF" onClick={() => downloadStatement(r)}><Download /></Button>}
-                <Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => { setKind(r.kind); setDesign(false); setForm(r); }}><Pencil /></Button>
-                <Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(r.id)}><Trash2 className="text-destructive" /></Button>
+                <Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => openRecord(r)}><Pencil /></Button>
+                {!r.values["automatic_absence"] && r.id && <Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(r.id ?? "")}><Trash2 className="text-destructive" /></Button>}
               </div>
             ))}
           </section>

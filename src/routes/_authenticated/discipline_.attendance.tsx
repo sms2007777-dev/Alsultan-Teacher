@@ -18,6 +18,7 @@ import { filterLatenessReport } from "@/lib/lateness-report";
 import { Button } from "@/components/ui/button";
 import { isTrainingAbsence, requiresAbsenceAccountability, trainingAbsencePatch } from "@/lib/absence-accountability";
 import { AttendanceDayModeControl } from "@/components/attendance-day-mode";
+import { LEAVE_TYPES } from "@/lib/attendance-links";
 import { AttendanceDeductions } from "@/components/attendance-deductions";
 import { attendancePresenceLabel, type AttendanceDayMode } from "@/lib/attendance-day-mode";
 
@@ -97,15 +98,17 @@ function MyAttendance() {
   const [me, setMe] = useState<Teacher | null | undefined>(undefined);
   const [absences, setAbsences] = useState<string[]>([]);
   const [absExcused, setAbsExcused] = useState<Set<string>>(new Set());
+  const [absenceNotes, setAbsenceNotes] = useState<Map<string, string>>(new Map());
   const [lates, setLates] = useState<Late[]>([]);
 
   async function load(id: string) {
     const [a, l] = await Promise.all([
-      supabase.from("teacher_absences").select("absence_date, excused").eq("teacher_id", id).gte("absence_date", yStart(CUR_YEAR)).lte("absence_date", yEnd(CUR_YEAR)).order("absence_date", { ascending: false }),
+      supabase.from("teacher_absences").select("absence_date, excused, excuse_note").eq("teacher_id", id).gte("absence_date", yStart(CUR_YEAR)).lte("absence_date", yEnd(CUR_YEAR)).order("absence_date", { ascending: false }),
       supabase.from("teacher_lateness").select("*").eq("teacher_id", id).gte("late_date", yStart(CUR_YEAR)).lte("late_date", yEnd(CUR_YEAR)).order("late_date", { ascending: false }),
     ]);
     setAbsences((a.data ?? []).map((r) => r.absence_date));
     setAbsExcused(new Set((a.data ?? []).filter((r) => r.excused).map((r) => r.absence_date)));
+    setAbsenceNotes(new Map((a.data ?? []).map(r => [r.absence_date, r.excuse_note ?? ""])));
     setLates((l.data ?? []) as Late[]);
   }
   useEffect(() => {
@@ -149,7 +152,7 @@ function MyAttendance() {
                 <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>{["التاريخ", "النوع", "الدقائق", "العذر"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 text-right font-medium">{h}</th>)}</tr></thead>
                 <tbody>
                   {absences.length + lates.length === 0 && <tr><td colSpan={4} className="p-6 text-center text-muted-foreground">لا توجد سجلات</td></tr>}
-                  {absences.map((d) => <tr key={"a" + d} className="border-t border-border"><td className="px-3 py-3 text-xs">{d}<Hj d={d} /></td><td className="px-3 py-3 text-destructive">غياب</td><td className="px-3 py-3">—</td><td className="px-3 py-3 text-xs">{absExcused.has(d) ? "بعذر" : "بدون عذر"}</td></tr>)}
+                  {absences.map((d) => <tr key={"a" + d} className="border-t border-border"><td className="px-3 py-3 text-xs">{d}<Hj d={d} /></td><td className="px-3 py-3 text-destructive">غياب</td><td className="px-3 py-3">—</td><td className="px-3 py-3 text-xs">{absExcused.has(d) ? `بعذر${absenceNotes.get(d) ? ` — ${absenceNotes.get(d)}` : ""}` : "بدون عذر"}</td></tr>)}
                   {lates.map((r) => <tr key={r.id} className="border-t border-border"><td className="px-3 py-3 text-xs">{r.late_date}<Hj d={r.late_date} /></td><td className="whitespace-nowrap px-3 py-3">{KINDS[r.kind].label}</td><td className="px-3 py-3">{ar(r.minutes)}</td><td className="px-3 py-3 text-xs">{r.excused ? "بعذر" : "بدون عذر"}</td></tr>)}
                 </tbody>
               </table>
@@ -1626,8 +1629,9 @@ function SubsNotifs() {
 }
 
 type FRow = { tbl: "teacher_absences" | "staff_absences"; id: string; teacher_id: string; absence_date: string; excused: boolean; excuse_note: string | null; accountability_done: boolean; leave_uploaded: boolean };
-const LEAVE_TYPES = ["إجازة مرضية", "إجازة اضطرارية"];
 function AbsenceFollowup({ teachers }: { teachers: Teacher[] }) {
+  const [leaveForm, setLeaveForm] = useState<{ row: FRow; type: string; note: string } | null>(null);
+  const [leaveBusy, setLeaveBusy] = useState(false);
   const [rows, setRows] = useState<FRow[]>([]);
   const [q, setQ] = useState("");
   const [loading, setLoading] = useState(true);
@@ -1648,11 +1652,13 @@ function AbsenceFollowup({ teachers }: { teachers: Teacher[] }) {
     setRows((rs) => rs.map((x) => (x.id === r.id ? { ...x, ...patch } : x)));
     const { tbl: _t, id: _i, ...upd } = patch as FRow;
     const { error } = await supabase.from(r.tbl).update(upd as never).eq("id", r.id);
-    if (error) { alert("تعذّر الحفظ"); setRows((rs) => rs.map((x) => (x.id === r.id ? r : x))); }
+    if (error) { alert("تعذّر الحفظ"); setRows((rs) => rs.map((x) => (x.id === r.id ? r : x))); return false; }
+    return true;
   };
   const toggle = async (r: FRow, k: "accountability_done" | "leave_uploaded") => {
     const v = !r[k];
     if (k === "accountability_done") return save(r, { accountability_done: v });
+    if (v) { setLeaveForm({ row: r, type: LEAVE_TYPES.includes(r.excuse_note ?? "") ? r.excuse_note ?? "" : r.excuse_note ? "manual" : "", note: r.excuse_note ?? "" }); return; }
     // إلغاء رفع الإجازة لا يلغي عذر الدورة التدريبية.
     return save(r, v ? { leave_uploaded: true, excused: true } : { leave_uploaded: false, ...(isTrainingAbsence(r) ? trainingAbsencePatch(true) : trainingAbsencePatch(false)) });
   };
@@ -1663,6 +1669,7 @@ function AbsenceFollowup({ teachers }: { teachers: Teacher[] }) {
   const pend = rows.filter((r) => !r.accountability_done && requiresAbsenceAccountability(r)).length, pendL = rows.filter((r) => !r.leave_uploaded && !isTrainingAbsence(r)).length;
   return (
     <div className="grid gap-4">
+      {leaveForm && <div role="dialog" aria-modal="true" aria-label="تحديد نوع الإجازة" className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/50 p-4"><div className="w-full max-w-md space-y-4 rounded-lg border border-border bg-card p-5"><h2 className="font-display text-xl">تحديد نوع الإجازة</h2><p className="text-sm">{names[leaveForm.row.teacher_id]} · {leaveForm.row.absence_date}</p><select aria-label="نوع الإجازة" value={leaveForm.type} onChange={e => setLeaveForm({ ...leaveForm, type: e.target.value })} className={inputCls}><option value="">اختر نوع الإجازة</option>{LEAVE_TYPES.map(type => <option key={type}>{type}</option>)}<option value="manual">كتابة يدوية</option></select>{leaveForm.type === "manual" && <input aria-label="نوع الإجازة يدويًا" value={leaveForm.note} onChange={e => setLeaveForm({ ...leaveForm, note: e.target.value })} className={inputCls} placeholder="اكتب نوع الإجازة" />}<div className="flex gap-2"><Button disabled={leaveBusy || !leaveForm.type || (leaveForm.type === "manual" && !leaveForm.note.trim())} onClick={async () => { setLeaveBusy(true); const ok = await save(leaveForm.row, { leave_uploaded: true, excused: true, excuse_note: leaveForm.type === "manual" ? leaveForm.note.trim() : leaveForm.type }); setLeaveBusy(false); if (ok) setLeaveForm(null); }}>تأكيد رفع الإجازة</Button><Button variant="outline" disabled={leaveBusy} onClick={() => setLeaveForm(null)}>إلغاء</Button></div></div></div>}
       <div className="grid grid-cols-3 gap-3 text-center">
         <div className="rounded-2xl border border-border bg-card p-3"><div className="text-2xl font-bold text-primary">{rows.length}</div><div className="text-xs text-muted-foreground">إجمالي الغيابات</div></div>
         <div className="rounded-2xl border border-border bg-card p-3"><div className="text-2xl font-bold text-destructive">{pend}</div><div className="text-xs text-muted-foreground">مساءلة غير منجزة</div></div>
@@ -1680,15 +1687,15 @@ function AbsenceFollowup({ teachers }: { teachers: Teacher[] }) {
               {isTrainingAbsence(r) ? <span className="text-sm font-medium text-primary">دورة تدريبية — لا تلزم مساءلة</span> : r.leave_uploaded && !r.accountability_done
                 ? <button disabled title="رُفعت الإجازة فلا تلزم المساءلة" className="cursor-not-allowed rounded-xl border border-border bg-muted px-4 py-2 text-sm font-medium text-muted-foreground line-through opacity-60">عمل المساءلة — لا تلزم</button>
                 : <button onClick={() => toggle(r, "accountability_done")} className={`rounded-xl px-4 py-2 text-sm font-medium transition ${r.accountability_done ? "bg-primary text-primary-foreground" : "border border-destructive/40 bg-destructive/5 text-destructive"}`}>{r.accountability_done ? "✓ تم عمل المساءلة" : "عمل المساءلة"}</button>}
-              <button onClick={() => toggle(r, "leave_uploaded")} className={`rounded-xl px-4 py-2 text-sm font-medium transition ${r.leave_uploaded ? "bg-primary text-primary-foreground" : "border border-gold/50 bg-gold/10 text-gold"}`}>{r.leave_uploaded ? "✓ تم رفع الإجازة" : "لم يتم رفع الإجازة"}</button>
+              <Button variant={r.leave_uploaded ? "default" : "outline"} onClick={() => toggle(r, "leave_uploaded")}>{r.leave_uploaded ? "✓ تم رفع الإجازة" : "لم يتم رفع الإجازة"}</Button>
               <div className="sm:col-span-3"><Button type="button" size="sm" variant={isTrainingAbsence(r) ? "default" : "outline"} aria-pressed={isTrainingAbsence(r)} onClick={() => save(r, trainingAbsencePatch(!isTrainingAbsence(r)))}>لديه دورة تدريبية</Button></div>
               {r.leave_uploaded && (() => {
                 const isManual = r.id in manual || (!!r.excuse_note && !LEAVE_TYPES.includes(r.excuse_note));
                 return (
                   <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3 sm:col-span-3">
                     <span className="text-xs text-muted-foreground">نوع العذر:</span>
-                    {LEAVE_TYPES.map((t) => <button key={t} onClick={() => { setManual(({ [r.id]: _, ...m }) => m); setType(r, t); }} className={`rounded-full border px-3 py-1 text-xs transition ${r.excuse_note === t ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary hover:text-primary"}`}>{t.replace("إجازة ", "")}</button>)}
-                    <button onClick={() => setManual((m) => ({ ...m, [r.id]: isManual ? (r.excuse_note ?? "") : "" }))} className={`rounded-full border px-3 py-1 text-xs transition ${isManual ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary hover:text-primary"}`}>كتابة يدوية</button>
+                    {LEAVE_TYPES.map((t) => <Button size="sm" variant={r.excuse_note === t ? "default" : "outline"} key={t} onClick={() => { setManual(({ [r.id]: _, ...m }) => m); setType(r, t); }}>{t.replace("إجازة ", "")}</Button>)}
+                    <Button size="sm" variant={isManual ? "default" : "outline"} onClick={() => setManual((m) => ({ ...m, [r.id]: isManual ? (r.excuse_note ?? "") : "" }))}>كتابة يدوية</Button>
                     {isManual && <input value={manual[r.id] ?? r.excuse_note ?? ""} onChange={(e) => setManual((m) => ({ ...m, [r.id]: e.target.value }))} onBlur={(e) => setType(r, e.target.value.trim() || null)} placeholder="اكتب سبب العذر" className="h-8 min-w-48 flex-1 rounded-lg border border-border bg-background px-2 text-xs" />}
                   </div>
                 );
