@@ -19,6 +19,7 @@ import { Celebration, GoldRing, Leaderboard, LevelCard } from "@/components/perf
 import { type CelebrationKind, celebrationFor, computeProgress, lineFor, levelFor, nearestItem } from "@/lib/perf-progress";
 import { canManagePerformanceTools } from "@/lib/performance-access.functions";
 import { performanceCategories } from "@/lib/performance-access";
+import { EvidenceThumbnail } from "@/components/evidence-thumbnail";
 
 export const Route = createFileRoute("/_authenticated/performance")({
   head: () => ({
@@ -651,12 +652,14 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly, ownerName = "
                   </div>
                 )}
                 {list.length > 0 && (
-                  <div className="grid gap-1.5">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
                     {list.map((ev) => (
-                      <div key={ev.id} className="flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-1.5 text-xs">
-                        <FileText className="h-3.5 w-3.5 shrink-0 text-primary" /><span className="min-w-0 flex-1 truncate">{ev.name}</span>{movedIn.has(ev.name) && <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">🔀 نقله المشرف هنا</span>}
-                        <button onClick={() => view(ev)} aria-label="معاينة" className="p-1 text-primary"><Eye className="h-4 w-4" /></button>
-                        {!readOnly && <button onClick={() => setEditing({ ev, name: ev.name })} aria-label="تعديل الشاهد" className="p-1 text-gold"><Pencil className="h-4 w-4" /></button>}
+                      <div key={ev.id} className="flex min-w-0 flex-col gap-2 rounded-lg border border-border p-2 text-xs">
+                        <EvidenceThumbnail bucket="perf-evidence" path={ev.path} mime={ev.mime} name={ev.name} onOpen={() => void view(ev)} />
+                        <span className="min-w-0 flex-1 line-clamp-2 break-all font-medium" title={ev.name}>{ev.name}</span>{movedIn.has(ev.name) && <span className="text-[10px] font-bold text-primary">🔀 نقله المشرف هنا</span>}
+                        <div className="flex flex-wrap items-center gap-1 border-t border-border pt-2">
+                        <Button size="icon" variant="ghost" onClick={() => void view(ev)} aria-label="معاينة" title="معاينة"><Eye className="size-4" /></Button>
+                        {!readOnly && <Button size="icon" variant="ghost" disabled={!!busy} onClick={() => setEditing({ ev, name: ev.name })} aria-label="تعديل الشاهد" title="تعديل الشاهد" className="text-gold"><Pencil className="size-4" /></Button>}
                         {(!readOnly || isAdminProp) && items.length > 1 && (
                           <select value="" onChange={(e) => { if (e.target.value) void move(ev, e.target.value); }} aria-label="نقل إلى بند آخر" title="نقل إلى بند آخر" className="max-w-[9rem] rounded-md border border-border bg-background px-1.5 py-1 text-[11px]">
                             <option value="">نقل إلى…</option>
@@ -664,6 +667,7 @@ function EvidencePanel({ cat, uid, isAdmin: isAdminProp, readOnly, ownerName = "
                           </select>
                         )}
                         {(!readOnly || isAdminProp) && <Button size="icon" variant="ghost" disabled={!!busy} onClick={() => void remove(ev)} aria-label="حذف الشاهد" title="حذف الشاهد" className="h-8 w-8 shrink-0 text-destructive"><Trash2 className="h-4 w-4" /></Button>}
+                        </div>
                       </div>
                     ))}
                   </div>
