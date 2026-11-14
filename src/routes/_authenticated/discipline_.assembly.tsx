@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { projectAssembly, type LinkedAbsence, type MorningLate } from "@/lib/attendance-links";
 
 export const Route = createFileRoute("/_authenticated/discipline_/assembly")({
   beforeLoad: ({ context }) => {
@@ -26,7 +27,7 @@ export const Route = createFileRoute("/_authenticated/discipline_/assembly")({
 });
 
 type Teacher = { id: string; full_name: string; staff?: boolean; role?: string };
-type Rec = { teacher_id: string; assembly_date: string; absent: boolean; inactive: boolean };
+type Rec = { teacher_id: string; assembly_date: string; absent: boolean; inactive: boolean; excused?: boolean };
 const ar = (n: number) => n.toLocaleString("ar-SA", { useGrouping: false });
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const hijri = (d: string) => { try { return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(d + "T12:00:00")); } catch { return ""; } };
@@ -45,6 +46,7 @@ function AssemblyPage() {
   const [inactive, setInactive] = useState<Set<string>>(new Set());
   const [assemblyYear, setAssemblyYear] = useState<Rec[]>([]);
   const [schoolAbsences, setSchoolAbsences] = useState<{ teacher_id: string; absence_date: string }[]>([]);
+  const [morningLates, setMorningLates] = useState<MorningLate[]>([]);
   const [printNote, setPrintNote] = useState("");
   const [q, setQ] = useState("");
   const [dirty, setDirty] = useState(false);
@@ -78,22 +80,32 @@ function AssemblyPage() {
       }
     };
     try {
-      const [a, b, ta, sa] = await Promise.all([
+      const readLates = async (table: "teacher_lateness" | "staff_lateness") => {
+        const rows: MorningLate[] = [];
+        for (let offset = 0; ; offset += 1000) {
+          const result = await supabase.from(table).select("teacher_id,late_date,kind,excused").eq("kind", "morning").gte("late_date", `${y}-01-01`).lte("late_date", `${y}-12-31`).order("id").range(offset, offset + 999);
+          if (result.error) throw result.error;
+          rows.push(...(result.data ?? []));
+          if ((result.data ?? []).length < 1000) return rows;
+        }
+      };
+      const [a, b, ta, sa, tl, sl] = await Promise.all([
         read("morning_assembly", false), isAdmin ? read("staff_assembly", false) : [],
         read("teacher_absences", true), isAdmin ? read("staff_absences", true) : [],
+        readLates("teacher_lateness"), isAdmin ? readLates("staff_lateness") : [],
       ]);
       setAssemblyYear([...a, ...b] as Rec[]);
       setSchoolAbsences([...ta, ...sa] as { teacher_id: string; absence_date: string }[]);
+      setMorningLates([...tl, ...sl]);
     } catch { setMsg("تعذّر تحميل سجل الطابور والغياب؛ أعد فتح الصفحة."); }
   }
   useEffect(() => { loadYear(); }, [y]);
   const year = useMemo(() => {
-    const records = new Map(assemblyYear.map((r) => [`${r.teacher_id}:${r.assembly_date}`, r]));
-    schoolAbsences.forEach((r) => records.set(`${r.teacher_id}:${r.absence_date}`, { teacher_id: r.teacher_id, assembly_date: r.absence_date, absent: true, inactive: false }));
-    return [...records.values()];
-  }, [assemblyYear, schoolAbsences]);
+    return projectAssembly(assemblyYear, morningLates, schoolAbsences as LinkedAbsence[]);
+  }, [assemblyYear, schoolAbsences, morningLates]);
   const schoolAbsentToday = useMemo(() => new Set(schoolAbsences.filter((r) => r.absence_date === date).map((r) => r.teacher_id)), [schoolAbsences, date]);
-  const effectiveAbsent = useMemo(() => new Set([...absent, ...schoolAbsentToday]), [absent, schoolAbsentToday]);
+  const lateToday = useMemo(() => new Set(morningLates.filter(l => l.late_date === date).map(l => l.teacher_id)), [morningLates, date]);
+  const effectiveAbsent = useMemo(() => new Set([...absent, ...schoolAbsentToday, ...lateToday]), [absent, schoolAbsentToday, lateToday]);
   useEffect(() => {
     const day = assemblyYear.filter((r) => r.assembly_date === date);
     setAbsent(new Set(day.filter((r) => r.absent).map((r) => r.teacher_id)));
@@ -147,10 +159,10 @@ function AssemblyPage() {
   const weekStatus = (teacherId: string, day: string) => {
     if (schoolAbsences.some((r) => r.teacher_id === teacherId && r.absence_date === day)) return "غائب";
     const rec = year.find((r) => r.teacher_id === teacherId && r.assembly_date === day);
-    return rec?.absent ? "لم يحضر الطابور" : rec?.inactive ? "غير فعّال" : "حاضر";
+    return rec?.absent ? rec.excused ? "لم يحضر ( يوجد عذر )" : "لم يحضر الطابور" : rec?.inactive ? "غير فعّال" : "حاضر";
   };
   const weeklySummary = (teacherId: string, status: string) => weekDates.filter((d) => weekStatus(teacherId, d) === status).length;
-  const weekAbsentCount = (teacherId: string) => weeklySummary(teacherId, "لم يحضر الطابور") + weeklySummary(teacherId, "غائب");
+  const weekAbsentCount = (teacherId: string) => weeklySummary(teacherId, "لم يحضر الطابور") + weeklySummary(teacherId, "لم يحضر ( يوجد عذر )") + weeklySummary(teacherId, "غائب");
 
   const btn = (on: boolean, tone: "d" | "g") => `inline-flex h-10 min-w-[92px] items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition active:scale-95 ${on ? (tone === "d" ? "border-destructive bg-destructive text-destructive-foreground" : "border-gold bg-gold text-foreground") : "border-border bg-background text-muted-foreground hover:border-primary"}`;
 
@@ -214,10 +226,10 @@ function AssemblyPage() {
                   <span className="w-6 text-center text-xs text-muted-foreground">{ar(i + 1)}</span>
                   <div className="min-w-[140px] flex-1">
                     <div className="text-sm font-medium">{t.full_name}{t.staff && <span className="mr-2 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-normal text-gold">{t.role || "إداري"}</span>}</div>
-                    <div className={`text-[11px] ${a ? "text-destructive" : n ? "text-gold" : "text-primary"}`}>{schoolAbsent ? "غائب" : a ? "لم يحضر الطابور" : n ? "حاضر · غير فعّال" : "حاضر · فعّال"}</div>
+                    <div className={`text-[11px] ${a ? "text-destructive" : n ? "text-gold" : "text-primary"}`}>{schoolAbsent ? "غائب" : a ? morningLates.some(l => l.teacher_id === t.id && l.late_date === date && l.excused) ? "لم يحضر ( يوجد عذر )" : "لم يحضر الطابور" : n ? "حاضر · غير فعّال" : "حاضر · فعّال"}</div>
                   </div>
                   {isAdmin ? <>
-                    <Button disabled={schoolAbsent} title={schoolAbsent ? "غياب مسجل في سجل الدوام" : undefined} onClick={() => toggle(absent, setAbsent, t.id, [inactive, setInactive])} className={btn(a, "d")}><UserX className="h-4 w-4" />{schoolAbsent ? "غائب" : "لم يحضر"}</Button>
+                    <Button disabled={schoolAbsent || lateToday.has(t.id)} title={schoolAbsent ? "غياب مسجل في سجل الدوام" : lateToday.has(t.id) ? "تأخر صباحي مسجل في سجل الدوام" : undefined} onClick={() => toggle(absent, setAbsent, t.id, [inactive, setInactive])} className={btn(a, "d")}><UserX className="h-4 w-4" />{schoolAbsent ? "غائب" : "لم يحضر"}</Button>
                     <button disabled={a} onClick={() => toggle(inactive, setInactive, t.id)} className={`${btn(n, "g")} disabled:opacity-40`}><ZapOff className="h-4 w-4" />غير فعّال</button>
                   </> : !a && !n && <Check className="h-5 w-5 text-primary" />}
                 </div>

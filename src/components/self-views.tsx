@@ -5,6 +5,7 @@ import { ArrowRight, Eye } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { newestFirst } from "@/components/pd-programs";
 import { isTrainingAbsence } from "@/lib/absence-accountability";
+import { automaticAbsenceRecords, absenceRecordStatus, projectAssembly } from "@/lib/attendance-links";
 
 /** عروض شخصية للقراءة فقط: يرى المستخدم بياناته وحده، وRLS يقصر القراءة على سجلاته. */
 const hij = (d: string | null) => { if (!d) return "—"; try { return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d.slice(0, 10) + "T12:00:00")); } catch { return d; } };
@@ -144,15 +145,19 @@ export function MyDiscipline() {
     const p = t.data ? { ...t.data, staff: false } : s.data ? { ...s.data, staff: true } : null; setMe(p); if (!p) return;
     const absT = p.staff ? "staff_absences" : "teacher_absences", lateT = p.staff ? "staff_lateness" : "teacher_lateness", asmT = p.staff ? "staff_assembly" : "morning_assembly";
     const [abs, late, acc, asm, sup, duty, perm] = await Promise.all([
-      supabase.from(absT as "teacher_absences").select("absence_date, excused, excuse_note, accountability_done, leave_uploaded").eq("teacher_id", p.id).order("absence_date", { ascending: false }),
-      supabase.from(lateT as "teacher_lateness").select("late_date, kind, minutes, excused, note, period_no").eq("teacher_id", p.id).order("late_date", { ascending: false }),
-      supabase.from("accountability_records").select("id, kind, record_date, days, late_type, late_duration").eq("person_id", p.id).order("record_date", { ascending: false }),
+      supabase.from(absT as "teacher_absences").select("*").eq("teacher_id", p.id).order("absence_date", { ascending: false }),
+      supabase.from(lateT as "teacher_lateness").select("teacher_id, late_date, kind, minutes, excused, note, period_no").eq("teacher_id", p.id).order("late_date", { ascending: false }),
+      supabase.from("accountability_records").select("*").eq("person_id", p.id).order("record_date", { ascending: false }),
       supabase.from(asmT as "morning_assembly").select("assembly_date, absent, inactive").eq("teacher_id", p.id).order("assembly_date", { ascending: false }),
       supabase.from("recess_supervision").select("day, location, person_name").eq("person_id", p.id).order("day"),
       supabase.from("duty_roster").select("duty_date, status").eq("person_id", p.id).order("duty_date"),
       supabase.from("permission_requests").select("id, request_date, permission_type, start_time, end_time, status, admin_note").order("request_date", { ascending: false }),
     ]);
-    setD({ abs: abs.data ?? [], late: late.data ?? [], acc: acc.data ?? [], asm: asm.data ?? [], sup: sup.data ?? [], duty: duty.data ?? [], perm: perm.data ?? [] });
+    const absences = (abs.data ?? []).map(a => ({ ...a, is_staff: p.staff }));
+    const saved = (acc.data ?? []).map(r => ({ ...r, kind: r.kind as "absence" | "lateness" | "statement" | "minutes", values: (r.values ?? {}) as Record<string, string> }));
+    const automatic = automaticAbsenceRecords(absences, saved, [{ id: p.id, name: p.full_name, nid: "", position: p.staff ? "إداري" : "معلم", specialty: "", staff: p.staff }]);
+    const assembly = projectAssembly((asm.data ?? []).map(a => ({ ...a, teacher_id: p.id })), late.data ?? [], absences).sort((a, b) => b.assembly_date.localeCompare(a.assembly_date));
+    setD({ abs: absences, late: late.data ?? [], acc: [...saved, ...automatic].sort((a,b) => b.record_date.localeCompare(a.record_date)), asm: assembly, sup: sup.data ?? [], duty: duty.data ?? [], perm: perm.data ?? [] });
   })(); }, []);
   const Row = ({ a, b, tone }: { a: ReactNode; b: ReactNode; tone?: "bad" | "ok" | undefined }) => <li className="flex flex-wrap justify-between gap-2 border-b border-border py-2 text-sm"><span>{a}</span><span className={tone === "bad" ? "text-destructive" : tone === "ok" ? "text-primary" : "text-muted-foreground"}>{b}</span></li>;
   const today = new Date().toISOString().slice(0, 10);
@@ -164,8 +169,8 @@ export function MyDiscipline() {
         </div>
         <Card title="غيابي">{!d.abs.length ? <p className="text-sm text-muted-foreground">لا يوجد غياب مسجل.</p> : <ul>{d.abs.map((r) => <Row key={r.absence_date} a={<><b>{hij(r.absence_date)}</b><span className="block text-xs text-muted-foreground">{r.excused ? `بعذر${r.excuse_note ? `: ${r.excuse_note}` : ""}` : "بدون عذر"}</span></>} b={isTrainingAbsence(r) ? <span className="text-xs text-primary">دورة تدريبية — لا تلزم مساءلة</span> : <span className="flex flex-col items-end gap-0.5 text-xs"><span className={r.leave_uploaded ? "text-primary" : "text-destructive"}>{r.leave_uploaded ? "✓ تم رفع الإجازة" : "✗ لم تُرفع الإجازة"}</span><span className={r.accountability_done ? "text-primary" : "text-muted-foreground"}>{r.accountability_done ? "✓ تمت المساءلة" : "لم تُسجل مساءلة"}</span></span>} />)}</ul>}</Card>
         <Card title="سجل التأخر">{!d.late.length ? <p className="text-sm text-muted-foreground">لا يوجد تأخر مسجل.</p> : <ul>{d.late.map((r, i) => <Row key={i} a={<><b>{KIND_L[r.kind] ?? r.kind}{r.period_no ? ` — الحصة ${ar(r.period_no)}` : ""}</b><span className="block text-xs text-muted-foreground">{hij(r.late_date)}{r.note ? ` · ${r.note}` : ""}</span></>} b={`${ar(r.minutes || 0)} دقيقة${r.excused ? " · بعذر" : ""}`} tone={r.excused ? "ok" : "bad"} />)}</ul>}</Card>
-        <Card title="التنبيهات والمساءلات">{!d.acc.length ? <p className="text-sm text-muted-foreground">لا توجد مساءلات أو تنبيهات.</p> : <ul>{d.acc.map((r) => <Row key={r.id} a={<><b>{r.kind === "absence" ? "مساءلة غياب" : r.kind === "lateness" ? "مساءلة تأخر" : r.kind === "statement" ? "إفادة" : "محضر"}</b><span className="block text-xs text-muted-foreground">{hij(r.record_date)}{r.late_type ? ` · ${r.late_type}` : ""}</span></>} b={r.kind === "absence" ? `${ar(r.days ?? 1)} يوم` : r.late_duration || ""} tone="bad" />)}</ul>}</Card>
-        <Card title="سجل حضور الطابور">{!d.asm.length ? <p className="text-sm text-muted-foreground">لا توجد ملاحظات على حضورك للطابور.</p> : <ul>{d.asm.map((r) => <Row key={r.assembly_date} a={hij(r.assembly_date)} b={r.absent ? "لم يحضر" : r.inactive ? "حضور غير فاعل" : "حاضر"} tone={r.absent || r.inactive ? "bad" : "ok"} />)}</ul>}</Card>
+        <Card title="التنبيهات والمساءلات">{!d.acc.length ? <p className="text-sm text-muted-foreground">لا توجد مساءلات أو تنبيهات.</p> : <ul>{d.acc.map((r) => <Row key={r.id} a={<><b>{r.kind === "absence" ? "مساءلة غياب" : r.kind === "lateness" ? "مساءلة تأخر" : r.kind === "statement" ? "إفادة" : "محضر"}</b><span className="block text-xs text-muted-foreground">{hij(r.record_date)}{r.late_type ? ` · ${r.late_type}` : ""}</span>{r.kind === "absence" && <span className="block text-xs text-primary">{absenceRecordStatus(r, d.abs)}</span>}</>} b={r.kind === "absence" ? `${ar(r.days ?? 1)} يوم` : r.late_duration || ""} tone={r.kind === "absence" && absenceRecordStatus(r, d.abs).startsWith("بعذر") ? "ok" : "bad"} />)}</ul>}</Card>
+        <Card title="سجل حضور الطابور">{!d.asm.length ? <p className="text-sm text-muted-foreground">لا توجد ملاحظات على حضورك للطابور.</p> : <ul>{d.asm.map((r) => <Row key={r.assembly_date} a={hij(r.assembly_date)} b={d.abs.some(a => a.absence_date === r.assembly_date) ? "غائب" : r.absent ? r.excused ? "لم يحضر ( يوجد عذر )" : "لم يحضر" : r.inactive ? "حضور غير فاعل" : "حاضر"} tone={r.excused ? "ok" : r.absent || r.inactive ? "bad" : "ok"} />)}</ul>}</Card>
         <div className="grid gap-4 sm:grid-cols-2">
           <Card title="إشرافي على الفسحة">{!d.sup.length ? <p className="text-sm text-muted-foreground">ليس لديك إشراف.</p> : <ul>{d.sup.map((r, i) => <Row key={i} a={<b>{DAYS[r.day] ?? r.day}</b>} b={r.location || "—"} />)}</ul>}</Card>
           <Card title="مناوباتي">{!d.duty.filter((r) => r.duty_date >= today).length ? <p className="text-sm text-muted-foreground">لا توجد مناوبات قادمة.</p> : <ul>{d.duty.filter((r) => r.duty_date >= today).map((r) => <Row key={r.duty_date} a={hij(r.duty_date)} b={r.duty_date === today ? "اليوم" : ""} tone="ok" />)}</ul>}</Card>
