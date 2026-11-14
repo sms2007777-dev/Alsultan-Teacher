@@ -460,7 +460,7 @@ function BoardPrint({ plans, stats, tName }: { plans: Plan[]; stats: Map<string,
     <div>
       <PrintHeader title="تقرير إجمالي لمتابعة تنفيذ المنهج" />
       <table className="mt-3 w-full border-collapse">
-        <thead><tr>{["م", "المعلم", "المادة", "الفصل", "الدروس", "مطابق تماماً", "مناسب", "متقدم", "متأخر", "غير مرصود", "متبقٍ", "المخطط", "الموافقة"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <thead><tr>{["م", "المعلم", "المادة", "الفصل", "الدروس", "مطابق تماماً", "مناسب", "متقدم", "متأخر", "غير مرصود", "غير موافق / غير مرصود", "تغطية الرصد", "الموافقة"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
         <tbody>{list.map((p, i) => { const s = stats.get(p.id)!; return <tr key={p.id}><td>{ar(i + 1)}</td><td>{tName.get(p.teacher_id)}</td><td>{p.subject}</td><td>{classLabel(p.grade, p.section)}</td><td>{ar(s.total)}</td><td>{ar(s.full)}</td><td>{ar(s.partial)}</td><td>{ar(s.ahead)}</td><td>{ar(s.behind)}</td><td>{ar(s.unrecorded)}</td><td>{ar(s.remaining)}</td><td>{ar(s.plannedPct)}٪</td><td>{ar(donePct(s))}٪</td></tr>; })}</tbody>
       </table>
       <div className="mt-8 flex justify-end text-sm font-bold"><div className="text-center">مدير المدرسة<div className="mt-8">..............................</div></div></div>
@@ -758,7 +758,7 @@ function PlanDetail({ plan, lessons, siblings, execMap, justs, isAdmin, myId, te
       <div className="mb-4 rounded-xl border border-border bg-card p-4">
         <div className="text-lg font-extrabold text-foreground">{plan.subject} · {classLabel(plan.grade, plan.section)}</div>
         <div className="mb-3 text-sm text-muted-foreground">{teacherName} · {ar(Number(plan.academic_year))}هـ · الفصل الدراسي {ar(plan.semester)} · {ar(weekly)} حصص أسبوعيًا في الجدول</div>
-        <div className="mb-2 text-sm font-bold">الموافقة {ar(donePct(stat))}٪ <span className="font-normal text-muted-foreground">مقابل تغطية الرصد {ar(stat.plannedPct)}٪</span></div>
+        <div className="mb-2 text-sm font-bold">الموافقة {ar(donePct(stat))}٪ <span className="mt-1 block font-normal text-muted-foreground">تغطية الرصد {ar(stat.plannedPct)}٪</span></div>
         <Bar value={donePct(stat)} planned={stat.plannedPct} />
         <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs sm:grid-cols-7">
           {[["الدروس", stat.total], ["مطابق تماماً", stat.full], ["مناسب", stat.partial], ["متقدم", stat.ahead], ["متأخر", stat.behind], ["موافق", stat.done], ["غير مرصود", stat.total - stat.full - stat.partial - stat.not - stat.postponed - stat.ahead]].map(([l, v]) => <div key={l as string} className="rounded-lg bg-muted/50 p-2"><div className="text-muted-foreground">{l}</div><div className="text-base font-extrabold">{ar(v as number)}</div></div>)}
@@ -835,7 +835,7 @@ function PlanPrint({ plan, lessons, execMap, justs, stat, teacherName, sch, week
     <div>
       <PrintHeader title="تقرير متابعة تنفيذ المنهج" sub={`${teacherName} · ${plan.subject} · ${classLabel(plan.grade, plan.section)} · ${ar(Number(plan.academic_year))}هـ · الفصل ${ar(plan.semester)}`} />
       <table className="mt-2 w-full border-collapse text-center">
-        <tbody><tr>{[["الدروس", stat.total], ["مطابق تماماً", stat.full], ["مناسب", stat.partial], ["متقدم", stat.ahead], ["متأخر", stat.behind], ["موافق", stat.done], ["غير مرصود", stat.total - stat.full - stat.partial - stat.not - stat.postponed - stat.ahead]].map(([l, v]) => <td key={l as string}><div style={{ fontSize: "8pt" }}>{l}</div><b>{ar(v as number)}</b></td>)}<td><div style={{ fontSize: "8pt" }}>الموافقة / المخطط</div><b>{ar(donePct(stat))}٪ / {ar(stat.plannedPct)}٪</b></td></tr></tbody>
+        <tbody><tr>{[["الدروس", stat.total], ["مطابق تماماً", stat.full], ["مناسب", stat.partial], ["متقدم", stat.ahead], ["متأخر", stat.behind], ["موافق", stat.done], ["غير مرصود", stat.total - stat.full - stat.partial - stat.not - stat.postponed - stat.ahead]].map(([l, v]) => <td key={l as string}><div style={{ fontSize: "8pt" }}>{l}</div><b>{ar(v as number)}</b></td>)}<td><div style={{ fontSize: "8pt" }}>الموافقة / تغطية الرصد</div><b>{ar(donePct(stat))}٪ / {ar(stat.plannedPct)}٪</b></td></tr></tbody>
       </table>
       <table className="mt-3 w-full border-collapse">
         <thead><tr>{["م", "الأسبوع", "الموعد", "الوحدة", "الدرس", "الصفحات", "الحالة", "مبررات المعلم"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
