@@ -3,7 +3,7 @@ export type WStatus = "full" | "partial" | "not" | "postponed" | "ahead";
 export const STATUS_LABELS = { full: "مطابق تماماً", partial: "مناسب", ahead: "متقدم", not: "متأخر", postponed: "متأخر" } as const;
 export const STATUS_OPTIONS: WStatus[] = ["full", "partial", "ahead", "not"];
 export const agrees = (e?: { status: string; ahead_agrees?: boolean | null }) => !!e && (e.status === "full" || e.status === "partial" || (e.status === "ahead" && e.ahead_agrees === true));
-export const aheadDetail = (e: { status: string; ahead_agrees?: boolean | null }) => e.status !== "ahead" ? "" : e.ahead_agrees === true ? " — تقدم مناسب (موافق)" : e.ahead_agrees === false ? " — تقدم كبير (غير موافق)" : " — بانتظار مراجعة مقدار التقدم";
+export const aheadDetail = (e: { status: string; ahead_agrees?: boolean | null | undefined }) => e.status !== "ahead" ? "" : e.ahead_agrees === true ? " — تقدم مناسب (موافق)" : e.ahead_agrees === false ? " — تقدم كبير (غير موافق)" : " — بانتظار مراجعة مقدار التقدم";
 export type WLesson = { id: string; plan_id: string; periods: number };
 export type WExec = { lesson_id: string; status: WStatus; exec_date: string; updated_at: string; ahead_agrees?: boolean | null };
 /** درس مع رقم أسبوعه في التقويم (null = بلا موعد) */

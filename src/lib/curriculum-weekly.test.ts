@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { agrees, credit, cumulative, teacherWeek } from "./curriculum-weekly";
+import { agrees, credit, cumulative, teacherWeek, type WExec } from "./curriculum-weekly";
 const L = (id: string, week: number) => ({ lesson: { id, plan_id: "p", periods: 1 }, week });
 const items = [L("a", 1), L("b", 1), L("c", 2), L("d", 2)];
 const ex = new Map([["a", { lesson_id: "a", status: "full" as const, exec_date: "2026-01-02", updated_at: "x" }], ["c", { lesson_id: "c", status: "partial" as const, exec_date: "2026-01-09", updated_at: "y" }]]);
@@ -25,8 +25,8 @@ describe("المتابعة الأسبوعية", () => {
     expect(agrees({ status })).toBe(false);
   });
   it("الموافقة من المرصود ولا يحسب غير المرصود تأخرًا", () => {
-    const map = new Map(ex);
-    map.set("b", { lesson_id: "b", status: "not", exec_date: "2026-01-02", updated_at: "z" } as typeof ex extends Map<string, infer E> ? E : never);
+    const map = new Map<string, WExec>(ex);
+    map.set("b", { lesson_id: "b", status: "not", exec_date: "2026-01-02", updated_at: "z" });
     expect(teacherWeek(items, map, 1).pct).toBe(50);
     expect(teacherWeek(items, map, 2).carried).toBe(1);
     expect(credit(undefined)).toBe(0);
