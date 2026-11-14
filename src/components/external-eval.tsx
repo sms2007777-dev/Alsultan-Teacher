@@ -13,6 +13,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { currentEvidenceCount, evalDisplayState } from "@/lib/eval-presentation";
 import { extractEvalRequirements } from "@/lib/external-eval.functions";
 import { SelfEvaluation } from "@/components/self-evaluation";
+import { EvidenceThumbnail } from "@/components/evidence-thumbnail";
 
 type Role = { id: string; name: string; sort: number; can_review: boolean };
 type Member = { id: string; role_id: string; user_id: string; name: string };
@@ -416,14 +417,17 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
       {r.review_notes && <div className={`mt-3 rounded-lg p-3 text-sm ${r.status === "needs_completion" ? "bg-destructive/10" : "bg-muted"}`}><b>ملاحظات المراجعة: </b>{r.review_notes}</div>}
 
       <h4 className="mb-2 mt-5 flex items-center gap-2 font-bold">الشواهد <label className="ms-auto flex items-center gap-1 text-xs font-normal"><input type="checkbox" checked={showOld} onChange={(e) => setShowOld(e.target.checked)} />عرض النسخ السابقة</label></h4>
-      <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {files.length === 0 && <p className="text-sm text-muted-foreground">لا توجد شواهد مرفوعة.</p>}
         {files.map((e) => (
-          <div key={e.id} className={`flex flex-wrap items-center gap-2 rounded-lg border border-border p-2 text-sm ${e.superseded ? "opacity-50" : ""}`}>
-            <div className="min-w-0 flex-1"><b className="break-all">{e.file_name}</b>{e.superseded && <span className="ms-2 text-xs">(نسخة سابقة/مسحوبة)</span>}<div className="text-xs text-muted-foreground">{e.uploader_name} · {new Date(e.created_at).toLocaleString("ar-SA")} · {(e.size / 1024 / 1024).toFixed(2)} م.ب{e.description ? ` · ${e.description}` : ""}</div></div>
-            <button onClick={() => view(e)} className={btn} aria-label="معاينة"><Eye className="h-4 w-4" /></button>
-            <button onClick={() => view(e, true)} className={btn}>تنزيل</button>
-            {!e.superseded && canUpload && (e.user_id === ctx.userId || ctx.isAdmin) && <><button onClick={() => setReplace(e.id)} className={btn} title="استبدال"><RefreshCw className="h-4 w-4" /></button><button onClick={() => withdraw(e)} className={btn} title="سحب"><Trash2 className="h-4 w-4" /></button></>}
+          <div key={e.id} className={`flex min-w-0 flex-col gap-2 rounded-lg border border-border p-2 text-sm ${e.superseded ? "opacity-50" : ""}`}>
+            <EvidenceThumbnail bucket="external-eval" path={e.path} mime={e.mime} name={e.file_name} onOpen={() => void view(e)} />
+            <div className="min-w-0 flex-1"><b className="line-clamp-2 break-all" title={e.file_name}>{e.file_name}</b>{e.superseded && <span className="text-xs">(نسخة سابقة/مسحوبة)</span>}<div className="mt-1 line-clamp-3 break-words text-xs text-muted-foreground">{e.uploader_name} · {new Date(e.created_at).toLocaleString("ar-SA")} · {(e.size / 1024 / 1024).toFixed(2)} م.ب{e.description ? ` · ${e.description}` : ""}</div></div>
+            <div className="flex flex-wrap items-center gap-1 border-t border-border pt-2">
+              <Button size="icon" variant="ghost" onClick={() => void view(e)} title="معاينة" aria-label="معاينة"><Eye className="size-4" /></Button>
+              <Button size="sm" variant="ghost" onClick={() => void view(e, true)}>تنزيل</Button>
+              {!e.superseded && canUpload && (e.user_id === ctx.userId || ctx.isAdmin) && <><Button size="icon" variant="ghost" disabled={busy} onClick={() => setReplace(e.id)} title="استبدال" aria-label="استبدال"><RefreshCw className="size-4" /></Button><Button size="icon" variant="ghost" disabled={busy} onClick={() => void withdraw(e)} title="سحب الشاهد" aria-label="سحب الشاهد" className="text-destructive"><Trash2 className="size-4" /></Button></>}
+            </div>
           </div>
         ))}
       </div>
