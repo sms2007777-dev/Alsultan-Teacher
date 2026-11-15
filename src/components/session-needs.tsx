@@ -8,9 +8,11 @@ import { PrintHeader } from '@/components/print-header';
 import { printPage } from '@/lib/print';
 import { gradeDisplay } from '@/lib/grade-order';
 import type { AnalysisLike } from '@/lib/results-progress';
-import { buildNeedGroups, filterNeedGroups, DECISIONS, NEED_LABELS, type NeedGroup, type NeedKind, type NeedsData } from '@/lib/session-needs';
+import { buildNeedGroups, filterNeedGroups, needPrintRows, DECISIONS, NEED_LABELS, type NeedGroup, type NeedKind, type NeedsData } from '@/lib/session-needs';
 
 type Saved = { id: string; title: string; academic_year: string; term: string; data: NeedsData; updated_at: string };
+type GuidanceMember = { id: string; person_name: string; member_role: string };
+const guidanceRoles: Record<string, string> = { chair: 'رئيس اللجنة', rapporteur: 'المقرر', member: 'عضو' };
 const input = 'w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground';
 const emptyData = (): NeedsData => ({ sourceIds: [], gap: 5, groups: [] });
 export function SessionNeeds({ list, onBack }: { list: AnalysisLike[]; onBack: () => void }) {
@@ -26,6 +28,8 @@ export function SessionNeeds({ list, onBack }: { list: AnalysisLike[]; onBack: (
   const [loaded, setLoaded] = useState(false);
   const [filter, setFilter] = useState<NeedKind | 'all'>('all');
   const [printMode, setPrintMode] = useState<'committee' | 'referral'>('committee');
+  const [guidanceMembers, setGuidanceMembers] = useState<GuidanceMember[]>([]);
+  const [printing, setPrinting] = useState(false);
   const [search, setSearch] = useState('');
   const [preview, setPreview] = useState(false);
   const [manual, setManual] = useState<Record<string, string>>({});
@@ -45,9 +49,16 @@ export function SessionNeeds({ list, onBack }: { list: AnalysisLike[]; onBack: (
   const years = [...new Set(['1448هـ', '1447هـ', '1446هـ', ...list.map(a => String(a.wizard?.info?.year ?? '')).filter(Boolean)])];
   const selectedGroups = groups.filter(g => g.students.some(s => s.included));
   const typeTitle = filter === 'all' ? 'الحصص العلاجية والإثرائية والدعم' : filter === 'support' ? 'حصص الدعم' : filter === 'remedial' ? 'الحصص العلاجية' : 'الحصص الإثرائية';
-  const printReport = (mode: 'committee' | 'referral') => {
+  const printTitle = filter === 'all' ? title : `حصر الاحتياج لـ${typeTitle} فقط`;
+  const printReport = async (mode: 'committee' | 'referral') => {
     if (dirty && !confirm('ستطبع التعديلات الحالية غير المحفوظة؛ هل تريد المتابعة؟')) return;
-    flushSync(() => setPrintMode(mode));
+    setPrinting(true);
+    const { data: members, error } = await supabase.from('committee_members').select('id, person_name, member_role').eq('committee_code', 'guidance').order('created_at');
+    setPrinting(false);
+    if (error) { toast.error('تعذّر تحميل أعضاء لجنة التوجيه والإرشاد؛ أعد المحاولة قبل الطباعة'); return; }
+    const ranks: Record<string, number> = { chair: 0, rapporteur: 1, member: 2 };
+    const rank = (role: string) => ranks[role] ?? 3;
+    flushSync(() => { setPrintMode(mode); setGuidanceMembers([...(members ?? [])].sort((a, b) => rank(a.member_role) - rank(b.member_role))); });
     printPage();
   };
   const save = async () => {
@@ -65,7 +76,7 @@ export function SessionNeeds({ list, onBack }: { list: AnalysisLike[]; onBack: (
   const open = (r: Saved) => { if (!safeLeave()) return; setId(r.id); setVersion(r.updated_at); setTitle(r.title); setYear(r.academic_year); setTerm(r.term); setData(r.data); setDirty(false); setPreview(false); };
   const reset = () => { if (!safeLeave()) return; setId(null); setVersion(''); setTitle('حصر الاحتياج للحصص العلاجية والإثرائية'); setData(emptyData()); setDirty(false); setPreview(false); };
   return <div className="space-y-5">
-    <style>{`.needs-print{display:none}@media print{body:has(.needs-root) header,body:has(.needs-root) .needs-screen,body:has(.needs-root) .ra-quick{display:none!important}.needs-print{display:block!important}.needs-root{padding:0!important}.needs-print table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10px}.needs-print td,.needs-print th{border:1px solid var(--border);padding:5px;overflow-wrap:anywhere}.needs-print tr{break-inside:avoid}.needs-print thead{display:table-header-group}.needs-print .ph-hint{display:none}}`}</style>
+    <style>{`.needs-print{display:none}@media print{@page{size:A4 portrait;margin:10mm}body:has(.needs-root) header,body:has(.needs-root) .needs-screen,body:has(.needs-root) .ra-quick{display:none!important}.needs-print{display:block!important}.needs-root{padding:0!important}.needs-print table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10px}.needs-print td,.needs-print th{border:1px solid var(--border);padding:5px;overflow-wrap:anywhere;vertical-align:top}.needs-print tr{break-inside:avoid}.needs-print thead{display:table-header-group}.needs-print .ph-hint{display:none}.needs-print .needs-decision{height:18mm}.needs-print .needs-signatures{margin-top:8mm}.needs-print .needs-signatures h2{break-after:avoid}.needs-print .needs-signatures td{height:10mm}}`}</style>
     <div className="needs-root">
       <div className="needs-screen space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-extrabold text-primary">احتياج الحصص العلاجية والإثرائية</h1><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => { if (safeLeave()) onBack(); }}><ArrowRight />رجوع</Button><Button variant="outline" onClick={reset}><Plus />حصر جديد</Button><Button disabled={busy || !data.groups.length} onClick={() => void save()}>{busy ? <Loader2 className="animate-spin" /> : <Save />}حفظ الحصر</Button></div></div>
@@ -83,7 +94,7 @@ export function SessionNeeds({ list, onBack }: { list: AnalysisLike[]; onBack: (
           <Button className="mt-3" disabled={!data.sourceIds.length} onClick={() => { if (data.groups.length && !confirm('إعادة الحصر تستبدل توصيات وقرارات هذه المسودة؛ النسخة المحفوظة لا تتغير حتى الحفظ. هل تريد المتابعة؟')) return; const built = buildNeedGroups(list.filter(a => data.sourceIds.includes(a.id ?? '')), data.gap); change({ ...data, groups: built }); if (!built.length) toast.info('لا توجد حالات وفق النتائج والمعيار المحددين'); }}><ClipboardList />إنشاء الحصر من النتائج المحددة</Button>
         </details>
         <div className="grid grid-cols-3 gap-3 border-b border-border pb-4">{Object.entries(NEED_LABELS).map(([kind, label]) => <div key={kind}><span className="text-sm text-muted-foreground">{label}</span><b className="block text-2xl text-primary">{data.groups.filter(g => g.kind === kind).reduce((n, g) => n + g.students.filter(s => s.included).length, 0)}</b></div>)}</div>
-        <div className="flex flex-wrap items-center gap-3"><input aria-label="بحث في الاحتياج" className={`${input} sm:max-w-xs`} placeholder="المادة، الفصل، المعلم أو الطالب" value={search} onChange={e => setSearch(e.target.value)} /><select aria-label="نوع الاحتياج" className={`${input} sm:max-w-40`} value={filter} onChange={e => setFilter(e.target.value as NeedKind | 'all')}><option value="all">جميع الأنواع</option>{Object.entries(NEED_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select><Button variant="outline" disabled={!selectedGroups.length} onClick={() => setPreview(!preview)}>{preview ? 'إغلاق عرض اللجنة' : 'عرض اللجنة'}</Button><Button variant="outline" disabled={!selectedGroups.length} onClick={() => printReport('committee')}><Printer />طباعة تقرير اللجنة</Button><Button variant="outline" disabled={!selectedGroups.length} onClick={() => printReport('referral')}><Printer />طباعة إحالة للموجه الطلابي</Button></div>
+        <div className="flex flex-wrap items-center gap-3"><input aria-label="بحث في الاحتياج" className={`${input} sm:max-w-xs`} placeholder="المادة، الفصل، المعلم أو الطالب" value={search} onChange={e => setSearch(e.target.value)} /><select aria-label="نوع الاحتياج" className={`${input} sm:max-w-40`} value={filter} onChange={e => setFilter(e.target.value as NeedKind | 'all')}><option value="all">جميع الأنواع</option>{Object.entries(NEED_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select><Button variant="outline" disabled={!selectedGroups.length} onClick={() => setPreview(!preview)}>{preview ? 'إغلاق عرض اللجنة' : 'عرض اللجنة'}</Button><Button variant="outline" disabled={printing || !selectedGroups.length} onClick={() => void printReport('committee')}>{printing ? <Loader2 className="animate-spin" /> : <Printer />}طباعة تقرير اللجنة</Button><Button variant="outline" disabled={printing || !selectedGroups.length} onClick={() => void printReport('referral')}><Printer />طباعة إحالة للموجه الطلابي</Button></div>
         {preview ? <div className="overflow-x-auto"><CommitteeTable groups={selectedGroups} /></div> : <div className="space-y-4">{groups.map(g => <section key={g.id} className="rounded-lg border border-border bg-card p-4">
           <div className="flex flex-wrap justify-between gap-2"><h2 className="font-bold text-primary">{g.subject} · {gradeDisplay(g.grade)} · {g.section} — {NEED_LABELS[g.kind]}</h2><span className="text-sm text-muted-foreground">{g.students.filter(s => s.included).length} طلاب · {DECISIONS[g.decision]}</span></div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{g.students.map((s, i) => <label key={`${s.name}-${i}`} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={s.included} onChange={e => patch(g.id, { students: g.students.map((st, j) => j === i ? { ...st, included: e.target.checked } : st) })} /><span className="min-w-0 break-words">{s.name} <span className="text-muted-foreground">({s.score ?? 'يدوي'} / {s.max})</span></span></label>)}</div>
@@ -92,9 +103,13 @@ export function SessionNeeds({ list, onBack }: { list: AnalysisLike[]; onBack: (
         </section>)}{!groups.length && <p className="py-5 text-center text-muted-foreground">لا توجد مجموعات مطابقة.</p>}</div>}
         <section className="border-t border-border pt-4"><h2 className="mb-3 font-bold text-primary">الحصر المحفوظ</h2>{!loaded ? <Loader2 className="animate-spin" /> : saved.length ? saved.map(r => <div key={r.id} className="flex items-center justify-between gap-3 border-b border-border py-3"><Button variant="link" className="h-auto min-w-0 whitespace-normal text-right" onClick={() => open(r)}>{r.title} — {r.academic_year} {r.term}</Button><Button variant="ghost" size="icon" aria-label={`حذف ${r.title}`} onClick={async () => { if (!confirm('حذف هذا الحصر وقراراته؟ نتائج الطلاب لا تتأثر.')) return; const { error } = await supabase.from('result_session_needs').delete().eq('id', r.id).eq('updated_at', r.updated_at).select().single(); if (error) { toast.error('تعذّر الحذف أو تغيّر الحصر؛ أعد تحميله'); return; } if (id === r.id) { setId(null); setData(emptyData()); setDirty(false); } void load(); }}><Trash2 /></Button></div>) : <p className="text-sm text-muted-foreground">لا يوجد حصر محفوظ بعد.</p>}</section>
       </div>
-      <div className="needs-print"><PrintHeader title={printMode === 'referral' ? `إحالة احتياج ${typeTitle} إلى الموجه الطلابي` : title} sub={`${year} — ${term || 'جميع الفصول الدراسية'} — ${typeTitle}`} />{printMode === 'referral' && <div className="mb-3 space-y-2 text-sm"><p>المكرم الموجه الطلابي، السلام عليكم ورحمة الله وبركاته.</p><p>نحيل إليكم حصر الطلاب المرشحين لـ{typeTitle} الوارد أدناه، لدراسة احتياجهم والتنسيق مع معلمي المواد وعرض التوصيات على لجنة التوجيه الطلابي ومتابعة ما يتم إقراره.</p><p>عدد الترشيحات: {selectedGroups.reduce((n, g) => n + g.students.filter(s => s.included).length, 0)} — عدد المجموعات: {selectedGroups.length}.</p></div>}{(filter === 'all' || filter === 'enrichment') && <p className="mb-3 text-sm">الترشيح الإثرائي: نقص لا يتجاوز {data.gap} درجات.</p>}{(filter === 'all' || filter === 'support') && <p className="mb-3 text-sm">مجموعات الدعم معروضة للمراجعة وليست إقرارًا بحصص إضافية.</p>}<CommitteeTable groups={selectedGroups} referral={printMode === 'referral'} /><div className="mt-8 flex justify-around text-sm"><span>{printMode === 'referral' ? 'الموجه الطلابي' : 'لجنة التوجيه'}: ........................</span><span>مدير المدرسة: ........................</span></div></div>
+      <div className="needs-print"><PrintHeader title={printTitle} sub={`${year} — ${term || 'جميع الفصول الدراسية'}`} />{printMode === 'referral' && <div className="mb-3 space-y-2 text-sm"><p>المكرم الموجه الطلابي، السلام عليكم ورحمة الله وبركاته.</p><p>نحيل إليكم حصر الطلاب المرشحين لـ{typeTitle} الوارد أدناه، لدراسة احتياجهم والتنسيق مع معلمي المواد وعرض التوصيات على لجنة التوجيه والإرشاد ومتابعة ما يتم إقراره.</p></div>}<StudentNeedsPrintTable groups={selectedGroups} /><div className="needs-signatures"><h2 className="mb-2 text-sm font-bold">أعضاء لجنة التوجيه والإرشاد</h2><table><thead><tr><th>الاسم</th><th>الصفة</th><th>التوقيع</th></tr></thead><tbody>{guidanceMembers.length ? guidanceMembers.map(m => <tr key={m.id}><td>{m.person_name}</td><td>{guidanceRoles[m.member_role] ?? m.member_role}</td><td /></tr>) : <tr><td colSpan={3}>لا يوجد أعضاء مسجلون في لجنة التوجيه والإرشاد.</td></tr>}</tbody></table></div></div>
     </div>
   </div>;
+}
+
+function StudentNeedsPrintTable({ groups }: { groups: NeedGroup[] }) {
+  return <table className="needs-students"><colgroup><col width="19%" /><col width="11%" /><col width="12%" /><col width="18%" /><col width="21%" /><col width="19%" /></colgroup><thead><tr><th>اسم الطالب</th><th>المادة</th><th>الصف</th><th>توصية الحصص</th><th>المهارات والمبررات</th><th>قرار اللجنة</th></tr></thead><tbody>{needPrintRows(groups).map(({ group: g, student: s, decision }, i) => <tr key={`${g.id}-${i}`}><td>{s.name}</td><td>{g.subject}</td><td>{gradeDisplay(g.grade)}<br />{g.section}</td><td>{g.sessions ? `${g.sessions} حصص أسبوعيًا` : 'لم تحدد الحصص'}<br />{g.weeks ? `${g.weeks} أسابيع` : 'لم تحدد المدة'}</td><td className="whitespace-pre-wrap">{g.skills || '—'}<br />{g.reason || '—'}</td><td className="needs-decision">{decision}</td></tr>)}</tbody></table>;
 }
 
 function CommitteeTable({ groups, referral = false }: { groups: NeedGroup[]; referral?: boolean }) {

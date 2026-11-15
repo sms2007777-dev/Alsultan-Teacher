@@ -12,6 +12,10 @@ export function filterNeedGroups(groups: NeedGroup[], kind: NeedKind | 'all', se
   return groups.filter(g => (kind === 'all' || g.kind === kind) && `${g.subject} ${g.grade} ${g.section} ${g.teacher} ${g.students.map(s => s.name).join(' ')}`.includes(search.trim()));
 }
 
+export function needPrintRows(groups: NeedGroup[]) {
+  return groups.flatMap(group => group.students.filter(student => student.included).map(student => ({ group, student, decision: '' })));
+}
+
 export function classifyNeed(score: number, max: number, pass: number, gap: number): NeedKind | null {
   if (!Number.isFinite(score) || !Number.isFinite(max) || max <= 0 || score < 0 || score > max) return null;
   if (score < pass) return 'remedial';

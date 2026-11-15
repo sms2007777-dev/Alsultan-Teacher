@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildNeedGroups, classifyNeed, filterNeedGroups } from './session-needs';
+import { buildNeedGroups, classifyNeed, filterNeedGroups, needPrintRows } from './session-needs';
 import type { AnalysisLike } from './results-progress';
 describe('session need rules', () => {
   const mixed = () => buildNeedGroups([{ id: 'mixed', subject: 'رياضيات', grade: 'الثالث', section: 'أ', exam_type: '', max_score: 100, thresholds: { struggling: 50 }, students: [{ name: 'علاج', score: 40 }, { name: 'دعم', score: 60 }, { name: 'إثراء', score: 96 }], created_at: '2026-01-01' }]);
@@ -10,6 +10,16 @@ describe('session need rules', () => {
   });
   it('isolates enrichment needs without remedial or support', () => {
     expect(filterNeedGroups(mixed(), 'enrichment').flatMap(g => g.students.map(s => s.name))).toEqual(['إثراء']);
+  });
+  it('prints one included student per row with an empty decision without changing saved decisions', () => {
+    const groups = mixed().map(g => ({ ...g, decision: 'approved' as const }));
+    const first = groups[0];
+    if (!first) throw new Error('Expected a need group');
+    first.students.push({ name: 'مستبعد', score: 40, max: 100, sourceId: 'mixed', included: false });
+    const rows = needPrintRows(groups);
+    expect(rows.map(r => r.student.name).sort()).toEqual(['علاج', 'دعم', 'إثراء'].sort());
+    expect(rows.map(r => r.decision)).toEqual(['', '', '']);
+    expect(groups.map(g => g.decision)).toEqual(['approved', 'approved', 'approved']);
   });
   it('keeps support separate at 50–70 of 100', () => {
     expect(classifyNeed(49, 100, 50, 5)).toBe('remedial');
