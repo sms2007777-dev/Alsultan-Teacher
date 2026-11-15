@@ -65,4 +65,4 @@
 - Exam criteria and declarations persist as template kinds in exam_records; question decisions fit an isolated A4 sheet after fonts/images load without affecting other exam reports.
 - Exam committee decisions and shared settings use tagged committee JSON records; snapshot phrases, jobs, members and tasks per decision, keep legacy rows separate, and use one document for preview and fitted A4 print to prevent drift.
 
-- Remedial session needs project existing wizard remedial plans only (excluding support titles), reconcile current students with saved committee recommendations, and share the projection for screen/save/print so result-only candidates never enter the list.
+- Remedial needs project wizard plans, excluding support, with current students and saved recommendations shared by screen/save/print.
