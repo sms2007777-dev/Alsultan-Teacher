@@ -49,7 +49,7 @@ export function SessionNeeds({ list, onBack }: { list: AnalysisLike[]; onBack: (
   const years = [...new Set(['1448هـ', '1447هـ', '1446هـ', ...list.map(a => String(a.wizard?.info?.year ?? '')).filter(Boolean)])];
   const selectedGroups = groups.filter(g => g.students.some(s => s.included));
   const typeTitle = filter === 'all' ? 'الحصص العلاجية والإثرائية والدعم' : filter === 'support' ? 'حصص الدعم' : filter === 'remedial' ? 'الحصص العلاجية' : 'الحصص الإثرائية';
-  const printTitle = filter === 'all' ? title : `حصر الاحتياج لـ${typeTitle} فقط`;
+  const printTitle = filter === 'all' ? title : filter === 'remedial' ? 'حصر الاحتياج للحصص العلاجية فقط' : filter === 'enrichment' ? 'حصر الاحتياج للحصص الإثرائية فقط' : 'حصر الاحتياج لحصص الدعم فقط';
   const printReport = async (mode: 'committee' | 'referral') => {
     if (dirty && !confirm('ستطبع التعديلات الحالية غير المحفوظة؛ هل تريد المتابعة؟')) return;
     setPrinting(true);
