@@ -1163,6 +1163,13 @@
       "when": 1794644802912,
       "tag": "0165_school_participation_boxes",
       "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1794723116577,
+      "tag": "0166_participation_digest_schema",
+      "breakpoints": true
     }
   ]
 }
