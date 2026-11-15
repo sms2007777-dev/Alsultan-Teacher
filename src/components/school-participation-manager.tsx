@@ -38,6 +38,10 @@ export function ParticipationManager() {
     const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, sheet, 'المشاركات'); book.Workbook = { Views: [{ RTL: true }] }; XLSX.writeFile(book, 'مشاركات-الصندوق.xlsx');
   }
   async function pdf() {
+    const report = document.querySelector<HTMLElement>('.participation-report');
+    if (!report) return;
+    const previousStyle = report.getAttribute('style');
+    report.setAttribute('style', 'display:block;position:absolute;inset-inline-start:-10000px;top:0;width:760px;');
     setBusy(true); try {
       await document.fonts.ready;
       const { jsPDF } = await import('jspdf'), { toCanvas } = await import('html-to-image'); const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
@@ -53,7 +57,7 @@ export function ParticipationManager() {
         }
       }
       pdf.save('مشاركات-الصندوق.pdf');
-    } catch { toast.error('تعذر تصدير PDF؛ يمكنك الطباعة وحفظها PDF'); } finally { setBusy(false); }
+    } catch { toast.error('تعذر تصدير PDF؛ يمكنك الطباعة وحفظها PDF'); } finally { if (previousStyle === null) report.removeAttribute('style'); else report.setAttribute('style', previousStyle); setBusy(false); }
   }
   return <div dir="rtl" className="participation-shell min-h-screen bg-background text-foreground">
     <style>{`@media print{body:has(.participation-shell) #sultan-print-footer{display:none!important}.participation-no-print{display:none!important}.participation-report{display:block!important}.participation-pdf-page{break-after:page;width:auto!important}.participation-pdf-page:last-child{break-after:auto}@page{size:A4 portrait;margin:12mm}}`}</style>
