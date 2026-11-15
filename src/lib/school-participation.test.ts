@@ -9,6 +9,10 @@ describe('school participation rules', () => {
     expect(receptionState({ ...input, is_open: false }, Date.parse(input.starts_at))).toBe('مغلق');
   });
   it('rejects reversed dates', () => { expect(boxSchema.safeParse({ ...input, ends_at: input.starts_at }).success).toBe(false); });
+  it('accepts saved dates with offsets and compares their actual instants', () => {
+    expect(boxSchema.safeParse({ ...input, starts_at: '2026-11-14T08:00:00+00:00', ends_at: '2026-11-14T09:00:00+00:00' }).success).toBe(true);
+    expect(boxSchema.safeParse({ ...input, starts_at: '2026-11-14T08:00:00Z', ends_at: '2026-11-14T10:00:00+03:00' }).success).toBe(false);
+  });
   it('requires a label for a custom kind', () => { expect(boxSchema.safeParse({ ...input, kind: 'نوع مخصص' }).success).toBe(false); });
   it('permits optional anonymous submission but rejects empty content', () => {
     const submission = { token: 'a'.repeat(64), submissionId: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa', name: '', body: 'مقترح تطوير', website: '' };

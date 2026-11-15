@@ -25,11 +25,11 @@ export const boxSchema = z.object({
   title: z.string().trim().min(2, 'اكتب عنوان الصندوق').max(200),
   description: z.string().trim().max(2000),
   audience: z.enum(AUDIENCES), kind: z.enum(KINDS), custom_kind: z.string().trim().max(100),
-  starts_at: z.string().datetime(), ends_at: z.string().datetime(), is_open: z.boolean(),
+  starts_at: z.string().datetime({ offset: true }), ends_at: z.string().datetime({ offset: true }), is_open: z.boolean(),
   name_mode: z.enum(['optional', 'required', 'anonymous']),
   school_name: z.string().trim().min(2, 'اكتب اسم المدرسة').max(200),
   school_logo: z.string().max(450000).refine(v => !v || /^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/.test(v), 'اختر صورة شعار صالحة'),
-}).refine(v => v.ends_at > v.starts_at, { message: 'نهاية الاستقبال يجب أن تكون بعد بدايته', path: ['ends_at'] })
+}).refine(v => Date.parse(v.ends_at) > Date.parse(v.starts_at), { message: 'نهاية الاستقبال يجب أن تكون بعد بدايته', path: ['ends_at'] })
   .refine(v => v.kind !== 'نوع مخصص' || Boolean(v.custom_kind), { message: 'اكتب نوع المشاركة المخصص', path: ['custom_kind'] });
 export const submissionSchema = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/), submissionId: z.string().uuid(), name: z.string().trim().max(100), body: z.string().trim().min(2, 'اكتب مشاركتك').max(5000), website: z.string().max(100).default('') });
 export type BoxInput = z.infer<typeof boxSchema>;
