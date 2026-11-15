@@ -423,6 +423,12 @@ function PlansHub({ onEnrich, groups: allGroups, onBack, onPrint, onOpen, onPare
       </div>
       <div role="group" aria-label="نوع الخطط" className="flex gap-2 border-b border-border pb-3">{(["rem", "sup"] as const).map((k) => <Button key={k} variant={kind === k ? "default" : "outline"} aria-pressed={kind === k} onClick={() => { setKind(k); setTeacher(null); }}>{k === "rem" ? "الخطط العلاجية" : "خطط الدعم"} ({ar(allGroups.reduce((n, g) => n + g.plans.filter((p) => p.type === "rem" && (k === "sup") === isSupportPlan(p)).length, 0))})</Button>)}</div>
       <PlanApprovalAlerts groups={groups} />
+      {teachers.length > 1 && (
+        <div role="group" aria-label="تصفية حسب المعلم" className="flex flex-wrap gap-2">
+          <Button size="sm" variant={teacher === null ? "default" : "outline"} aria-pressed={teacher === null} onClick={() => setTeacher(null)}>جميع المعلمين ({ar(kindGroups.reduce((n, g) => n + g.plans.length, 0))})</Button>
+          {teachers.map(([t, n]) => <Button key={t} size="sm" variant={teacher === t ? "default" : "outline"} aria-pressed={teacher === t} onClick={() => setTeacher(teacher === t ? null : t)}>{t} ({ar(n)})</Button>)}
+        </div>
+      )}
       <SearchBox q={q} setQ={setQ} ph="ابحث عن خطة بالمادة أو الصف أو المعلم أو محتوى الخطة" />
       {!groups.length ? <p className="rounded-2xl border border-border bg-card p-5 text-center text-sm text-muted-foreground">لا توجد {kindLabel} بعد — افتح أي تحليل ثم انتقل إلى خطوة «الخطط العلاجية والدعم» وولّد الخطط.</p> : (
         <GradeFolders items={groups} grade={gradeOfA} prefix="خطط" count={(g) => g.plans.length} searching={!!q.trim()} render={(gs) => <div className="space-y-5">
