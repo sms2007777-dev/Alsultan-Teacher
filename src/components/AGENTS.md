@@ -4,3 +4,5 @@
 - Daily follow-up on the dashboard reads one security-definer projection (daily_followup_overview) gated by can_view_daily_followup (admin or active deputy), so deputies see counts and names without widening table RLS.
 - Principal weekly reports use immutable Sunday-Thursday SQL snapshots with admin-only reads and idempotent generation; the same deterministic summaries and rows render on screen and portrait print, keeping historical reports unchanged.
 - Teacher result links use teacher_ids and explicit academic-year matching with aggregate reviewed snapshots; same-cohort comparable measurements and executed-plan post-scores remain separate from performance scoring, and teachers read approved own snapshots only.
+
+- Remedial/support needs project their respective wizard plans, with current students and saved recommendations shared by screen/save/print.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildNeedGroups, buildRemedialNeedGroups, classifyNeed, filterNeedGroups, needPrintRows } from './session-needs';
+import { buildNeedGroups, buildRemedialNeedGroups, buildSupportNeedGroups, classifyNeed, filterNeedGroups, needPrintRows } from './session-needs';
 import type { AnalysisLike } from './results-progress';
 describe('session need rules', () => {
   const mixed = () => buildNeedGroups([{ id: 'mixed', subject: 'رياضيات', grade: 'الثالث', section: 'أ', exam_type: '', max_score: 100, thresholds: { struggling: 50 }, students: [{ name: 'علاج', score: 40 }, { name: 'دعم', score: 60 }, { name: 'إثراء', score: 96 }], created_at: '2026-01-01' }]);
@@ -72,5 +72,19 @@ describe('session need rules', () => {
   it('deduplicates students with multiple plans in the same subject and class', () => {
     const duplicate = { ...analysis, wizard: { plans: [...analysis.wizard.plans, analysis.wizard.plans[0]] } };
     expect(buildRemedialNeedGroups([duplicate])[0]?.students).toHaveLength(1);
+  });
+  it('includes only support-plan students and subjects, excluding remedial and result-only students', () => {
+    const groups = buildSupportNeedGroups([analysis, { ...analysis, id: 'no-plan', subject: 'علوم', wizard: { plans: [] } }]);
+    expect(groups.map(g => g.subject)).toEqual(['رياضيات']);
+    expect(groups.map(g => g.kind)).toEqual(['support']);
+    expect(groups.flatMap(g => g.students.map(s => s.name))).toEqual(['طالب دعم']);
+  });
+  it('reconciles support plans with saved recommendations without including former unlinked students', () => {
+    const previous = buildSupportNeedGroups([analysis]).map(g => ({ ...g, sessions: 3, weeks: 4, decision: 'modified' as const, students: [...g.students, { name: 'قديم بلا خطة', score: 60, max: 100, included: true, sourceId: 'linked' }] }));
+    const groups = buildSupportNeedGroups([analysis], previous);
+    expect(groups[0]?.students.map(s => s.name)).toEqual(['طالب دعم']);
+    expect(groups[0]?.sessions).toBe(3);
+    expect(groups[0]?.decision).toBe('modified');
+    expect(buildSupportNeedGroups([{ ...analysis, wizard: { plans: [] } }], previous)).toEqual([]);
   });
 });
