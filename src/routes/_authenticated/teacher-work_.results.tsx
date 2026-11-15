@@ -408,7 +408,12 @@ function PlanQuickPrint({ a, p }: { a: Analysis; p: Plan }) {
 const isSupportPlan = (p: Plan) => p.type === "rem" && p.title.trim().startsWith("خطة دعم");
 function PlansHub({ onEnrich, groups: allGroups, onBack, onPrint, onOpen, onParent, onSteps, q, setQ }: { onEnrich: () => void; q: string; setQ: (v: string) => void; groups: { a: Analysis; plans: Plan[] }[]; onBack: () => void; onPrint: (a: Analysis, p: Plan) => void; onOpen: (a: Analysis) => void; onParent: (a: Analysis, p: Plan) => void; onSteps: (a: Analysis, p: Plan) => void }) {
   const [kind, setKind] = useState<"rem" | "sup">("rem");
-  const groups = allGroups.map((g) => ({ ...g, plans: g.plans.filter((p) => p.type === "rem" && (kind === "sup") === isSupportPlan(p)) })).filter((g) => g.plans.length);
+  const [teacher, setTeacher] = useState<string | null>(null);
+  const kindGroups = allGroups.map((g) => ({ ...g, plans: g.plans.filter((p) => p.type === "rem" && (kind === "sup") === isSupportPlan(p)) })).filter((g) => g.plans.length);
+  const teacherCounts = new Map<string, number>();
+  for (const g of kindGroups) { const t = wizInfo(g.a).teacher.trim(); if (t) teacherCounts.set(t, (teacherCounts.get(t) ?? 0) + g.plans.length); }
+  const teachers = [...teacherCounts.entries()].sort((a, b) => b[1] - a[1]);
+  const groups = teacher ? kindGroups.filter((g) => wizInfo(g.a).teacher.trim() === teacher) : kindGroups;
   const kindLabel = kind === "rem" ? "الخطط العلاجية" : "خطط الدعم";
   return (
     <div className="space-y-4">
@@ -416,8 +421,14 @@ function PlansHub({ onEnrich, groups: allGroups, onBack, onPrint, onOpen, onPare
         <div><h1 className="text-2xl font-extrabold text-primary">{kindLabel}</h1><p className="text-sm text-muted-foreground">جميع الخطط المولدة من تحليلات النتائج المحفوظة — اطبع أي خطة مباشرة.</p></div>
         <div className="flex gap-2"><button onClick={onEnrich} className="inline-flex h-11 items-center gap-2 rounded-lg bg-gold px-4 font-bold text-primary">✨ الخطط الإثرائية</button><button onClick={onBack} className="inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 font-bold text-primary"><ArrowRight className="h-4 w-4" /> رجوع</button></div>
       </div>
-      <div role="group" aria-label="نوع الخطط" className="flex gap-2 border-b border-border pb-3">{(["rem", "sup"] as const).map((k) => <Button key={k} variant={kind === k ? "default" : "outline"} aria-pressed={kind === k} onClick={() => setKind(k)}>{k === "rem" ? "الخطط العلاجية" : "خطط الدعم"} ({ar(allGroups.reduce((n, g) => n + g.plans.filter((p) => p.type === "rem" && (k === "sup") === isSupportPlan(p)).length, 0))})</Button>)}</div>
+      <div role="group" aria-label="نوع الخطط" className="flex gap-2 border-b border-border pb-3">{(["rem", "sup"] as const).map((k) => <Button key={k} variant={kind === k ? "default" : "outline"} aria-pressed={kind === k} onClick={() => { setKind(k); setTeacher(null); }}>{k === "rem" ? "الخطط العلاجية" : "خطط الدعم"} ({ar(allGroups.reduce((n, g) => n + g.plans.filter((p) => p.type === "rem" && (k === "sup") === isSupportPlan(p)).length, 0))})</Button>)}</div>
       <PlanApprovalAlerts groups={groups} />
+      {teachers.length > 1 && (
+        <div role="group" aria-label="تصفية حسب المعلم" className="flex flex-wrap gap-2">
+          <Button size="sm" variant={teacher === null ? "default" : "outline"} aria-pressed={teacher === null} onClick={() => setTeacher(null)}>جميع المعلمين ({ar(kindGroups.reduce((n, g) => n + g.plans.length, 0))})</Button>
+          {teachers.map(([t, n]) => <Button key={t} size="sm" variant={teacher === t ? "default" : "outline"} aria-pressed={teacher === t} onClick={() => setTeacher(teacher === t ? null : t)}>{t} ({ar(n)})</Button>)}
+        </div>
+      )}
       <SearchBox q={q} setQ={setQ} ph="ابحث عن خطة بالمادة أو الصف أو المعلم أو محتوى الخطة" />
       {!groups.length ? <p className="rounded-2xl border border-border bg-card p-5 text-center text-sm text-muted-foreground">لا توجد {kindLabel} بعد — افتح أي تحليل ثم انتقل إلى خطوة «الخطط العلاجية والدعم» وولّد الخطط.</p> : (
         <GradeFolders items={groups} grade={gradeOfA} prefix="خطط" count={(g) => g.plans.length} searching={!!q.trim()} render={(gs) => <div className="space-y-5">
