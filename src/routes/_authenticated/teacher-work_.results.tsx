@@ -405,16 +405,21 @@ function PlanQuickPrint({ a, p }: { a: Analysis; p: Plan }) {
 }
 
 /** شاشة الخطط العلاجية والدعم المولدة من كل التحليلات المحفوظة */
-function PlansHub({ onEnrich, groups, onBack, onPrint, onOpen, onParent, onSteps, q, setQ }: { onEnrich: () => void; q: string; setQ: (v: string) => void; groups: { a: Analysis; plans: Plan[] }[]; onBack: () => void; onPrint: (a: Analysis, p: Plan) => void; onOpen: (a: Analysis) => void; onParent: (a: Analysis, p: Plan) => void; onSteps: (a: Analysis, p: Plan) => void }) {
+const isSupportPlan = (p: Plan) => p.type === "rem" && p.title.trim().startsWith("خطة دعم");
+function PlansHub({ onEnrich, groups: allGroups, onBack, onPrint, onOpen, onParent, onSteps, q, setQ }: { onEnrich: () => void; q: string; setQ: (v: string) => void; groups: { a: Analysis; plans: Plan[] }[]; onBack: () => void; onPrint: (a: Analysis, p: Plan) => void; onOpen: (a: Analysis) => void; onParent: (a: Analysis, p: Plan) => void; onSteps: (a: Analysis, p: Plan) => void }) {
+  const [kind, setKind] = useState<"rem" | "sup">("rem");
+  const groups = allGroups.map((g) => ({ ...g, plans: g.plans.filter((p) => p.type === "rem" && (kind === "sup") === isSupportPlan(p)) })).filter((g) => g.plans.length);
+  const kindLabel = kind === "rem" ? "الخطط العلاجية" : "خطط الدعم";
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="text-2xl font-extrabold text-primary">الخطط العلاجية والدعم</h1><p className="text-sm text-muted-foreground">جميع الخطط المولدة من تحليلات النتائج المحفوظة — اطبع أي خطة مباشرة.</p></div>
+        <div><h1 className="text-2xl font-extrabold text-primary">{kindLabel}</h1><p className="text-sm text-muted-foreground">جميع الخطط المولدة من تحليلات النتائج المحفوظة — اطبع أي خطة مباشرة.</p></div>
         <div className="flex gap-2"><button onClick={onEnrich} className="inline-flex h-11 items-center gap-2 rounded-lg bg-gold px-4 font-bold text-primary">✨ الخطط الإثرائية</button><button onClick={onBack} className="inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 font-bold text-primary"><ArrowRight className="h-4 w-4" /> رجوع</button></div>
       </div>
+      <div role="group" aria-label="نوع الخطط" className="flex gap-2 border-b border-border pb-3">{(["rem", "sup"] as const).map((k) => <Button key={k} variant={kind === k ? "default" : "outline"} aria-pressed={kind === k} onClick={() => setKind(k)}>{k === "rem" ? "الخطط العلاجية" : "خطط الدعم"} ({ar(allGroups.reduce((n, g) => n + g.plans.filter((p) => p.type === "rem" && (k === "sup") === isSupportPlan(p)).length, 0))})</Button>)}</div>
       <PlanApprovalAlerts groups={groups} />
       <SearchBox q={q} setQ={setQ} ph="ابحث عن خطة بالمادة أو الصف أو المعلم أو محتوى الخطة" />
-      {!groups.length ? <p className="rounded-2xl border border-border bg-card p-5 text-center text-sm text-muted-foreground">لم تُولَّد خطط بعد — افتح أي تحليل ثم انتقل إلى خطوة «الخطط العلاجية والدعم» وولّد الخطط.</p> : (
+      {!groups.length ? <p className="rounded-2xl border border-border bg-card p-5 text-center text-sm text-muted-foreground">لا توجد {kindLabel} بعد — افتح أي تحليل ثم انتقل إلى خطوة «الخطط العلاجية والدعم» وولّد الخطط.</p> : (
         <GradeFolders items={groups} grade={gradeOfA} prefix="خطط" count={(g) => g.plans.length} searching={!!q.trim()} render={(gs) => <div className="space-y-5">
           {gs.map((g) => (
             <section key={g.a.id} className="rounded-2xl border border-border bg-card p-4 sm:p-5">
@@ -426,7 +431,7 @@ function PlansHub({ onEnrich, groups, onBack, onPrint, onOpen, onParent, onSteps
                 {g.plans.map((p) => (
                   <div key={p.id} data-plan-id={p.id} data-analysis-id={g.a.id} className="flex flex-col justify-between rounded-xl border border-border bg-muted/30 p-3">
                     <div>
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${p.type === "rem" ? "bg-destructive/10 text-destructive" : "bg-emerald-500/10 text-emerald-700"}`}>{p.type === "rem" ? "علاجية / دعم" : "إثرائية"}{p.students.length === 1 ? " — فردية" : " — جماعية"}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${p.type === "rem" ? "bg-destructive/10 text-destructive" : "bg-emerald-500/10 text-emerald-700"}`}>{p.type === "rem" ? (isSupportPlan(p) ? "دعم" : "علاجية") : "إثرائية"}{p.students.length === 1 ? " — فردية" : " — جماعية"}</span>
                       <b className="mt-2 block text-sm">{p.title}</b>
                       {p.students.length === 1 && <p className="mt-1 rounded-lg bg-primary/10 px-2 py-1 text-sm font-extrabold text-primary">👤 الطالب: {p.students[0]}</p>}
                       {p.type === 'rem' && <PlanApprovalLabel analysisId={g.a.id} plan={p} />}
