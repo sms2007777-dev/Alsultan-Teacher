@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { buildNeedGroups, classifyNeed } from './session-needs';
+import { buildNeedGroups, classifyNeed, filterNeedGroups } from './session-needs';
 import type { AnalysisLike } from './results-progress';
 describe('session need rules', () => {
+  const mixed = () => buildNeedGroups([{ id: 'mixed', subject: 'رياضيات', grade: 'الثالث', section: 'أ', exam_type: '', max_score: 100, thresholds: { struggling: 50 }, students: [{ name: 'علاج', score: 40 }, { name: 'دعم', score: 60 }, { name: 'إثراء', score: 96 }], created_at: '2026-01-01' }]);
+  it('isolates remedial needs without support or enrichment or modifying the source', () => {
+    const source = mixed();
+    expect(filterNeedGroups(source, 'remedial').flatMap(g => g.students.map(s => s.name))).toEqual(['علاج']);
+    expect(source).toHaveLength(3);
+  });
+  it('isolates enrichment needs without remedial or support', () => {
+    expect(filterNeedGroups(mixed(), 'enrichment').flatMap(g => g.students.map(s => s.name))).toEqual(['إثراء']);
+  });
   it('keeps support separate at 50–70 of 100', () => {
     expect(classifyNeed(49, 100, 50, 5)).toBe('remedial');
     expect(classifyNeed(50, 100, 50, 5)).toBe('support');
