@@ -56,7 +56,8 @@ export function SessionNeeds({ list, onBack }: { list: AnalysisLike[]; onBack: (
     const { data: members, error } = await supabase.from('committee_members').select('id, person_name, member_role').eq('committee_code', 'guidance').order('created_at');
     setPrinting(false);
     if (error) { toast.error('تعذّر تحميل أعضاء لجنة التوجيه والإرشاد؛ أعد المحاولة قبل الطباعة'); return; }
-    const rank = (role: string) => ({ chair: 0, rapporteur: 1, member: 2 }[role] ?? 3);
+    const ranks: Record<string, number> = { chair: 0, rapporteur: 1, member: 2 };
+    const rank = (role: string) => ranks[role] ?? 3;
     flushSync(() => { setPrintMode(mode); setGuidanceMembers([...(members ?? [])].sort((a, b) => rank(a.member_role) - rank(b.member_role))); });
     printPage();
   };
