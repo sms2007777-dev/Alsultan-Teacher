@@ -8,6 +8,10 @@ export type NeedsData = { sourceIds: string[]; gap: number; groups: NeedGroup[] 
 export const NEED_LABELS: Record<NeedKind, string> = { remedial: 'علاجية', support: 'دعم', enrichment: 'إثرائية' };
 export const DECISIONS = { pending: 'بانتظار اللجنة', approved: 'موافقة', modified: 'تعديل', deferred: 'تأجيل', rejected: 'عدم موافقة' } as const;
 
+export function filterNeedGroups(groups: NeedGroup[], kind: NeedKind | 'all', search = ''): NeedGroup[] {
+  return groups.filter(g => (kind === 'all' || g.kind === kind) && `${g.subject} ${g.grade} ${g.section} ${g.teacher} ${g.students.map(s => s.name).join(' ')}`.includes(search.trim()));
+}
+
 export function classifyNeed(score: number, max: number, pass: number, gap: number): NeedKind | null {
   if (!Number.isFinite(score) || !Number.isFinite(max) || max <= 0 || score < 0 || score > max) return null;
   if (score < pass) return 'remedial';
