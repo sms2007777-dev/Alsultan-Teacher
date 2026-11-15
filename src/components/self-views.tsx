@@ -1,4 +1,5 @@
 import { PD_ANNUAL_TARGET, inYear, participates, pdPoints } from "@/lib/pd-points";
+import { TeacherFollowup } from "@/components/teacher-followup";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Eye } from "lucide-react";
@@ -79,6 +80,7 @@ export function MyTeacherWork() {
   const label = (k: string) => k.startsWith("sem") ? `الفصل الدراسي ${k.slice(3, 4) === "2" ? "الثاني" : "الأول"}` : /^\d{4}-\d{2}-\d{2}$/.test(k) ? `أسبوع ${hij(k)}` : k;
   return (
     <SelfShell title="متابعة أعمالي">
+      <TeacherFollowup ownOnly />
       <Link to="/teacher-work/curriculum" className="mb-4 me-2 inline-flex h-11 items-center gap-2 rounded-lg border border-gold/60 bg-gold/10 px-4 text-sm font-bold text-foreground">متابعة تنفيذ المنهج — درس حصتك ومبرراتك</Link>
       <Link to="/teacher-work/results" className="mb-4 inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground">تحليل النتائج — حلّل نتائج طلابك وابنِ خططهم</Link>
       {me === undefined ? <p className="text-sm text-muted-foreground">جارٍ التحميل…</p> : !me ? <Empty>لم يُربط حسابك بسجل معلم بعد.</Empty> : !groups.length ? <Empty>لا توجد متابعة مرصودة لك بعد.</Empty> : groups.map(([k, rows]) => (

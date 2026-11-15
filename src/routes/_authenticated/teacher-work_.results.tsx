@@ -1,4 +1,5 @@
 import { PlanApprovalAlerts } from "@/components/plan-approval-alerts";
+import { TeacherFollowup } from "@/components/teacher-followup";
 import { SessionNeeds } from "@/components/session-needs";
 import { EnrichmentDocs } from "@/components/enrichment-docs";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
@@ -297,6 +298,7 @@ function ResultsPage() {
               {isAdmin && <Button variant="outline" onClick={() => setSessionNeeds(true)}><ClipboardList className="h-4 w-4" />احتياج الحصص العلاجية والإثرائية</Button>}
               <div className="flex flex-wrap gap-2"><button onClick={() => setProg(true)} className="inline-flex h-11 items-center gap-2 rounded-lg bg-gold px-4 font-bold text-primary">التحليل الشامل والمتابعة</button><button onClick={() => setInsight("student")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">تقرير الطالب المتعثر</button><button onClick={() => setInsight("teacher")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">تقرير المعلم</button><button onClick={() => setStrug(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">الطلاب المتعثرون حسب الصف</button><button onClick={() => setShowPlans(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold bg-gold/10 px-4 font-bold text-primary"><ClipboardList className="h-4 w-4" /> الخطط العلاجية والدعم{planTotal ? ` (${ar(planTotal)})` : ""}</button><button onClick={() => setCur(blank())} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 font-bold text-primary-foreground"><Plus className="h-4 w-4" /> تحليل جديد</button></div>
             </div>
+            <TeacherFollowup ownOnly={!isAdmin} />
             <div className="mt-4"><SearchBox q={q} setQ={setQ} ph="ابحث عن تحليل بالعنوان أو المادة أو الصف أو المعلم أو نوع الاختبار" /></div>
             {list.length && !shown.length ? <p className={`${card} mt-3 text-center text-sm text-muted-foreground`}>لا توجد نتائج مطابقة للبحث.</p> : null}
             {!list.length ? <p className={`${card} text-center text-sm text-muted-foreground`}>لا توجد تحليلات محفوظة بعد.</p> : (
