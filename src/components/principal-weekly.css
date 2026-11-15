@@ -2,6 +2,39 @@
 .weekly-report table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .weekly-report th, .weekly-report td { padding: 8px; border: 1px solid var(--border); overflow-wrap: anywhere; vertical-align: top; }
 .weekly-report th { background: var(--muted); }
+.weekly-screen { border-top: 1px solid var(--border); padding-top: 20px; }
+.weekly-launch { width: 100%; min-height: 84px; height: auto; padding: 16px 20px; gap: 16px; white-space: normal; border: 1px solid var(--border); border-inline-start: 4px solid var(--gold); background: var(--card); box-shadow: var(--shadow-soft); }
+.weekly-launch:hover { background: color-mix(in oklch, var(--gold) 5%, var(--card)); }
+.weekly-launch-icon { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border-radius: 8px; background: color-mix(in oklch, var(--primary) 9%, var(--card)); color: var(--primary); }
+.weekly-content { min-width: 0; animation: followup-reveal 200ms ease-out; }
+.weekly-toolbar { display: grid; grid-template-columns: minmax(150px, .7fr) minmax(200px, 1fr); gap: 16px; align-items: end; padding-block: 8px 20px; border-bottom: 1px solid var(--border); }
+.weekly-toolbar > div { grid-column: 1 / -1; }
+.weekly-report-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding-block: 4px; }
+.weekly-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.weekly-tab { height: auto; min-height: 56px; justify-content: flex-start; white-space: normal; padding: 12px; border: 1px solid var(--border); background: var(--card); font-size: 12px; line-height: 1.7; }
+.weekly-tab[aria-selected="true"] { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+.weekly-tab:not([aria-selected="true"]) .weekly-tab-arrow { opacity: .3; }
+.weekly-metric { min-width: 0; border: 1px solid var(--border); background: var(--card); border-radius: 8px; padding: 16px; }
+.weekly-screen .weekly-report table { text-align: start; }
+.weekly-screen .weekly-report th, .weekly-screen .weekly-report td { padding: 14px 12px; border: 0; border-bottom: 1px solid var(--border); line-height: 1.9; }
+.weekly-screen .weekly-report th { color: var(--muted-foreground); font-weight: 600; }
+.weekly-screen .weekly-report tbody tr:nth-child(even) { background: color-mix(in oklch, var(--muted) 35%, var(--background)); }
+.weekly-screen .weekly-report tbody tr:hover { background: var(--muted); }
+.weekly-screen .weekly-print-summary { display: none; }
+.weekly-note { border-inline-start: 2px solid var(--gold); padding-inline-start: 12px; line-height: 1.9; }
+.weekly-empty { padding: 28px 16px; text-align: center; border-block: 1px dashed var(--border); }
+@media (min-width: 1100px) { .weekly-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .weekly-toolbar { grid-template-columns: minmax(0, 1fr); }
+  .weekly-launch { padding: 14px; gap: 12px; }
+  .weekly-metric { padding: 12px; }
+  .weekly-screen .weekly-report table, .weekly-screen .weekly-report tbody { display: block; }
+  .weekly-screen .weekly-report thead { display: none; }
+  .weekly-screen .weekly-report tr { display: block; border-bottom: 1px solid var(--border); padding: 10px 0; }
+  .weekly-screen .weekly-report td { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 10px; border: 0; padding: 5px 10px; }
+  .weekly-screen .weekly-report td::before { content: attr(data-label); color: var(--muted-foreground); font-weight: 600; }
+}
+@media (prefers-reduced-motion: reduce) { .weekly-content { animation: none; } }
 @media print {
   @page { size: A4 portrait; margin: 12mm; }
   body:has(.weekly-root) header, body:has(.weekly-root) aside, body:has(.weekly-root) footer, body:has(.weekly-root) .weekly-screen { display: none !important; }
@@ -15,5 +48,7 @@
   .weekly-report thead { display: table-header-group; }
   .weekly-report tr { break-inside: avoid; }
   .weekly-report h3 { break-after: avoid; }
+  .weekly-document .weekly-metric { padding: 4px; border: 0; background: transparent; }
+  .weekly-document .weekly-metric b { font-size: 16px; }
   .weekly-document .ph-hint { display: none; }
 }
