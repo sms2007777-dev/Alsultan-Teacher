@@ -44,7 +44,7 @@ export function SessionNeeds({ list, onBack }: { list: AnalysisLike[]; onBack: (
   const terms = [...new Set(list.map(a => String(a.wizard?.info?.term ?? '')).filter(Boolean))];
   const years = [...new Set(['1448هـ', '1447هـ', '1446هـ', ...list.map(a => String(a.wizard?.info?.year ?? '')).filter(Boolean)])];
   const selectedGroups = groups.filter(g => g.students.some(s => s.included));
-  const typeTitle = filter === 'all' ? 'الحصص العلاجية والإثرائية والدعم' : `الحصص ${NEED_LABELS[filter]}`;
+  const typeTitle = filter === 'all' ? 'الحصص العلاجية والإثرائية والدعم' : filter === 'support' ? 'حصص الدعم' : filter === 'remedial' ? 'الحصص العلاجية' : 'الحصص الإثرائية';
   const printReport = (mode: 'committee' | 'referral') => {
     if (dirty && !confirm('ستطبع التعديلات الحالية غير المحفوظة؛ هل تريد المتابعة؟')) return;
     flushSync(() => setPrintMode(mode));
