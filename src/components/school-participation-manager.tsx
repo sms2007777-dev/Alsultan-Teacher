@@ -41,6 +41,7 @@ export function ParticipationManager() {
     const report = document.querySelector<HTMLElement>('.participation-report');
     if (!report) return;
     const previousStyle = report.getAttribute('style');
+    report.classList.add('participation-exporting');
     report.setAttribute('style', 'display:block;position:absolute;inset-inline-start:-10000px;top:0;width:760px;');
     setBusy(true); try {
       await document.fonts.ready;
@@ -57,10 +58,10 @@ export function ParticipationManager() {
         }
       }
       pdf.save('مشاركات-الصندوق.pdf');
-    } catch { toast.error('تعذر تصدير PDF؛ يمكنك الطباعة وحفظها PDF'); } finally { if (previousStyle === null) report.removeAttribute('style'); else report.setAttribute('style', previousStyle); setBusy(false); }
+    } catch { toast.error('تعذر تصدير PDF؛ يمكنك الطباعة وحفظها PDF'); } finally { report.classList.remove('participation-exporting'); if (previousStyle === null) report.removeAttribute('style'); else report.setAttribute('style', previousStyle); setBusy(false); }
   }
   return <div dir="rtl" className="participation-shell min-h-screen bg-background text-foreground">
-    <style>{`@media print{body:has(.participation-shell) #sultan-print-footer{display:none!important}.participation-no-print{display:none!important}.participation-report{display:block!important}.participation-pdf-page{break-after:page;width:auto!important}.participation-pdf-page:last-child{break-after:auto}@page{size:A4 portrait;margin:12mm}}`}</style>
+    <style>{`.participation-exporting .ph-hint{display:none!important}.participation-exporting .ph-in{background:transparent!important;border:none!important}@media print{body:has(.participation-shell) #sultan-print-footer{display:none!important}.participation-no-print{display:none!important}.participation-report{display:block!important}.participation-pdf-page{break-after:page;width:auto!important}.participation-pdf-page:last-child{break-after:auto}@page{size:A4 portrait;margin:12mm}}`}</style>
     <div className="participation-no-print">
       <header className="border-b border-border"><div className="mx-auto flex max-w-6xl items-center gap-3 px-5 py-4"><Button variant="outline" size="icon" asChild><Link to="/dashboard" aria-label="العودة إلى الرئيسية"><ArrowRight /></Link></Button><span className="text-sm text-muted-foreground">صندوق المشاركة المدرسية</span><Button className="ms-auto" variant="outline" size="icon" aria-label="تحديث المشاركات" onClick={() => void refresh()}><RefreshCw className="size-4" /></Button></div></header>
       <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8">
