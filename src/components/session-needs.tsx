@@ -8,7 +8,7 @@ import { PrintHeader } from '@/components/print-header';
 import { printPage } from '@/lib/print';
 import { gradeDisplay } from '@/lib/grade-order';
 import type { AnalysisLike } from '@/lib/results-progress';
-import { buildNeedGroups, filterNeedGroups, needPrintRows, DECISIONS, NEED_LABELS, type NeedGroup, type NeedKind, type NeedsData } from '@/lib/session-needs';
+import { buildNeedGroups, buildRemedialNeedGroups, filterNeedGroups, needPrintRows, DECISIONS, NEED_LABELS, type NeedGroup, type NeedKind, type NeedsData } from '@/lib/session-needs';
 
 type Saved = { id: string; title: string; academic_year: string; term: string; data: NeedsData; updated_at: string };
 type GuidanceMember = { id: string; person_name: string; member_role: string };
@@ -41,10 +41,11 @@ export function SessionNeeds({ list, onBack }: { list: AnalysisLike[]; onBack: (
   };
   useEffect(() => { void load(); }, []);
   const change = (next: NeedsData) => { setData(next); setDirty(true); };
-  const patch = (groupId: string, values: Partial<NeedGroup>) => change({ ...data, groups: data.groups.map(g => g.id === groupId ? { ...g, ...values } : g) });
+  const patch = (groupId: string, values: Partial<NeedGroup>) => change({ ...effectiveData, groups: effectiveData.groups.map(g => g.id === groupId ? { ...g, ...values } : g) });
   const safeLeave = () => !dirty || confirm('يوجد تعديل غير محفوظ؛ هل تريد تركه؟');
   const sources = list.filter(a => (!a.wizard?.info?.year || a.wizard.info.year === year) && (!term || a.wizard?.info?.term === term));
-  const groups = useMemo(() => filterNeedGroups(data.groups, filter, search), [data.groups, filter, search]);
+  const effectiveData = useMemo(() => ({ ...data, groups: [...data.groups.filter(g => g.kind !== 'remedial'), ...buildRemedialNeedGroups(sources, data.groups)] }), [data, list, year, term]);
+  const groups = useMemo(() => filterNeedGroups(effectiveData.groups, filter, search), [effectiveData.groups, filter, search]);
   const terms = [...new Set(list.map(a => String(a.wizard?.info?.term ?? '')).filter(Boolean))];
   const years = [...new Set(['1448هـ', '1447هـ', '1446هـ', ...list.map(a => String(a.wizard?.info?.year ?? '')).filter(Boolean)])];
   const selectedGroups = groups.filter(g => g.students.some(s => s.included));
@@ -62,10 +63,10 @@ export function SessionNeeds({ list, onBack }: { list: AnalysisLike[]; onBack: (
     printPage();
   };
   const save = async () => {
-    if (!title.trim() || !data.groups.length) { toast.error('أدخل عنوانًا وأنشئ الحصر أولًا'); return; }
-    if (data.groups.some(g => !Number.isInteger(g.sessions) || g.sessions < 0 || !Number.isInteger(g.weeks) || g.weeks < 0)) { toast.error('عدد الحصص والأسابيع يجب أن يكون عددًا صحيحًا غير سالب'); return; }
+    if (!title.trim() || !effectiveData.groups.length) { toast.error('أدخل عنوانًا وأنشئ الحصر أولًا'); return; }
+    if (effectiveData.groups.some(g => !Number.isInteger(g.sessions) || g.sessions < 0 || !Number.isInteger(g.weeks) || g.weeks < 0)) { toast.error('عدد الحصص والأسابيع يجب أن يكون عددًا صحيحًا غير سالب'); return; }
     setBusy(true);
-    const row = { title: title.trim(), academic_year: year, term, data: JSON.parse(JSON.stringify(data)) };
+    const row = { title: title.trim(), academic_year: year, term, data: JSON.parse(JSON.stringify(effectiveData)) };
     const result = id
       ? await supabase.from('result_session_needs').update(row).eq('id', id).eq('updated_at', version).select().maybeSingle()
       : await supabase.from('result_session_needs').insert(row).select().single();
