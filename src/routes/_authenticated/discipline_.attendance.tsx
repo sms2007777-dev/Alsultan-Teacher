@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { isTrainingAbsence, requiresAbsenceAccountability, trainingAbsencePatch } from "@/lib/absence-accountability";
 import { AttendanceDayModeControl } from "@/components/attendance-day-mode";
 import { LEAVE_TYPES } from "@/lib/attendance-links";
+import { deductedAbsenceKeys, isDeductedAbsence, matchesFollowup, type FollowupDecision, type FollowupFilter } from "@/lib/absence-followup";
 import { AttendanceDeductions } from "@/components/attendance-deductions";
 import { attendancePresenceLabel, type AttendanceDayMode } from "@/lib/attendance-day-mode";
 
@@ -1630,6 +1631,10 @@ function SubsNotifs() {
 
 type FRow = { tbl: "teacher_absences" | "staff_absences"; id: string; teacher_id: string; absence_date: string; excused: boolean; excuse_note: string | null; accountability_done: boolean; leave_uploaded: boolean };
 function AbsenceFollowup({ teachers }: { teachers: Teacher[] }) {
+  const [filter, setFilter] = useState<FollowupFilter>('all');
+  const [decisions, setDecisions] = useState<FollowupDecision[]>([]);
+  const [loadError, setLoadError] = useState(false);
+  const deductedKeys = useMemo(() => deductedAbsenceKeys(decisions), [decisions]);
   const [leaveForm, setLeaveForm] = useState<{ row: FRow; type: string; note: string } | null>(null);
   const [leaveBusy, setLeaveBusy] = useState(false);
   const [rows, setRows] = useState<FRow[]>([]);
@@ -1641,7 +1646,10 @@ function AbsenceFollowup({ teachers }: { teachers: Teacher[] }) {
     Promise.all([
       supabase.from("teacher_absences").select(cols).gte("absence_date", yStart(CUR_YEAR)).lte("absence_date", yEnd(CUR_YEAR)).limit(5000),
       supabase.from("staff_absences").select(cols).gte("absence_date", yStart(CUR_YEAR)).lte("absence_date", yEnd(CUR_YEAR)).limit(5000),
-    ]).then(([a, b]) => {
+      supabase.from("absence_deduction_decisions").select("person_id,is_staff,absence_dates").limit(5000),
+    ]).then(([a, b, d]) => {
+      if (a.error || b.error || d.error) { setLoadError(true); setLoading(false); return; }
+      setDecisions(d.data ?? []);
       const all: FRow[] = [...(a.data ?? []).map((r) => ({ ...r, tbl: "teacher_absences" as const })), ...(b.data ?? []).map((r) => ({ ...r, tbl: "staff_absences" as const }))];
       all.sort((x, y) => y.absence_date.localeCompare(x.absence_date));
       setRows(all); setLoading(false);
@@ -1663,20 +1671,20 @@ function AbsenceFollowup({ teachers }: { teachers: Teacher[] }) {
     return save(r, v ? { leave_uploaded: true, excused: true } : { leave_uploaded: false, ...(isTrainingAbsence(r) ? trainingAbsencePatch(true) : trainingAbsencePatch(false)) });
   };
   const setType = (r: FRow, note: string | null) => save(r, { excuse_note: note });
-  const list = rows.filter((r) => !q || (names[r.teacher_id] ?? "").includes(q));
+  const list = rows.filter((r) => matchesFollowup(r, filter, deductedKeys) && (!q || (names[r.teacher_id] ?? "").includes(q)));
   const dayName = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ar-SA", { weekday: "long" });
   const hijri = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" });
-  const pend = rows.filter((r) => !r.accountability_done && requiresAbsenceAccountability(r)).length, pendL = rows.filter((r) => !r.leave_uploaded && !isTrainingAbsence(r)).length;
+  const count = (value: FollowupFilter) => rows.filter(r => matchesFollowup(r, value, deductedKeys)).length;
+  const summaries: { value: FollowupFilter; label: string }[] = [{ value: 'all', label: 'إجمالي الغيابات' }, { value: 'accountability', label: 'مساءلة غير منجزة' }, { value: 'leave', label: 'إجازة لم تُرفع' }, { value: 'uploaded', label: 'تم رفع الإجازة' }, { value: 'deducted', label: 'تم الحسم' }];
   return (
     <div className="grid gap-4">
       {leaveForm && <div role="dialog" aria-modal="true" aria-label="تحديد نوع الإجازة" className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/50 p-4"><div className="w-full max-w-md space-y-4 rounded-lg border border-border bg-card p-5"><h2 className="font-display text-xl">تحديد نوع الإجازة</h2><p className="text-sm">{names[leaveForm.row.teacher_id]} · {leaveForm.row.absence_date}</p><select aria-label="نوع الإجازة" value={leaveForm.type} onChange={e => setLeaveForm({ ...leaveForm, type: e.target.value })} className={inputCls}><option value="">اختر نوع الإجازة</option>{LEAVE_TYPES.map(type => <option key={type}>{type}</option>)}<option value="manual">كتابة يدوية</option></select>{leaveForm.type === "manual" && <input aria-label="نوع الإجازة يدويًا" value={leaveForm.note} onChange={e => setLeaveForm({ ...leaveForm, note: e.target.value })} className={inputCls} placeholder="اكتب نوع الإجازة" />}<div className="flex gap-2"><Button disabled={leaveBusy || !leaveForm.type || (leaveForm.type === "manual" && !leaveForm.note.trim())} onClick={async () => { setLeaveBusy(true); const ok = await save(leaveForm.row, { leave_uploaded: true, excused: true, excuse_note: leaveForm.type === "manual" ? leaveForm.note.trim() : leaveForm.type }); setLeaveBusy(false); if (ok) setLeaveForm(null); }}>تأكيد رفع الإجازة</Button><Button variant="outline" disabled={leaveBusy} onClick={() => setLeaveForm(null)}>إلغاء</Button></div></div></div>}
-      <div className="grid grid-cols-3 gap-3 text-center">
-        <div className="rounded-2xl border border-border bg-card p-3"><div className="text-2xl font-bold text-primary">{rows.length}</div><div className="text-xs text-muted-foreground">إجمالي الغيابات</div></div>
-        <div className="rounded-2xl border border-border bg-card p-3"><div className="text-2xl font-bold text-destructive">{pend}</div><div className="text-xs text-muted-foreground">مساءلة غير منجزة</div></div>
-        <div className="rounded-2xl border border-border bg-card p-3"><div className="text-2xl font-bold text-gold">{pendL}</div><div className="text-xs text-muted-foreground">إجازة لم تُرفع</div></div>
+      <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-3 lg:grid-cols-5">
+        {summaries.map(s => <Button key={s.value} variant="outline" disabled={loading || loadError} aria-pressed={filter === s.value} onClick={() => { setFilter(s.value); setQ(''); }} className={`h-auto min-h-24 flex-col whitespace-normal p-3 ${filter === s.value ? 'border-primary bg-primary/10' : 'bg-card'}`}><span className="text-2xl font-bold text-primary">{count(s.value)}</span><span className="text-xs text-muted-foreground">{s.label}</span></Button>)}
       </div>
+      {filter !== 'all' && <div className="flex items-center justify-between gap-2"><h3 className="font-semibold">{summaries.find(s => s.value === filter)?.label}</h3><Button variant="ghost" size="sm" onClick={() => setFilter('all')}>عرض الجميع</Button></div>}
       <div className="relative"><Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث بالاسم" className="h-11 w-full rounded-xl border border-border bg-card pr-9 pl-3 text-sm" /></div>
-      {loading ? <p className="text-center text-sm text-muted-foreground">جارٍ التحميل…</p> : list.length === 0 ? <p className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">لا توجد غيابات مسجلة.</p> : (
+      {loadError ? <p role="alert" className="text-sm text-destructive">تعذّر تحميل متابعة الغياب وقرارات الحسم. أعد فتح المتابعة.</p> : loading ? <p className="text-center text-sm text-muted-foreground">جارٍ التحميل…</p> : list.length === 0 ? <p className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">لا توجد حالات مطابقة.</p> : (
         <div className="grid gap-2">
           {list.map((r, i) => (
             <div key={r.id} className="grid gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[1fr_auto_auto] sm:items-center">
@@ -1687,9 +1695,9 @@ function AbsenceFollowup({ teachers }: { teachers: Teacher[] }) {
               {isTrainingAbsence(r) ? <span className="text-sm font-medium text-primary">دورة تدريبية — لا تلزم مساءلة</span> : r.leave_uploaded && !r.accountability_done
                 ? <button disabled title="رُفعت الإجازة فلا تلزم المساءلة" className="cursor-not-allowed rounded-xl border border-border bg-muted px-4 py-2 text-sm font-medium text-muted-foreground line-through opacity-60">عمل المساءلة — لا تلزم</button>
                 : <button onClick={() => toggle(r, "accountability_done")} className={`rounded-xl px-4 py-2 text-sm font-medium transition ${r.accountability_done ? "bg-primary text-primary-foreground" : "border border-destructive/40 bg-destructive/5 text-destructive"}`}>{r.accountability_done ? "✓ تم عمل المساءلة" : "عمل المساءلة"}</button>}
-              <Button variant={r.leave_uploaded ? "default" : "outline"} onClick={() => toggle(r, "leave_uploaded")}>{r.leave_uploaded ? "✓ تم رفع الإجازة" : "لم يتم رفع الإجازة"}</Button>
-              <div className="sm:col-span-3"><Button type="button" size="sm" variant={isTrainingAbsence(r) ? "default" : "outline"} aria-pressed={isTrainingAbsence(r)} onClick={() => save(r, trainingAbsencePatch(!isTrainingAbsence(r)))}>لديه دورة تدريبية</Button></div>
-              {r.leave_uploaded && (() => {
+              {isDeductedAbsence(r, deductedKeys) ? <span className="text-sm font-semibold text-primary">✓ تم الحسم</span> : <Button variant={r.leave_uploaded ? "default" : "outline"} onClick={() => toggle(r, "leave_uploaded")}>{r.leave_uploaded ? "✓ تم رفع الإجازة" : "لم يتم رفع الإجازة"}</Button>}
+              {!isDeductedAbsence(r, deductedKeys) && <div className="sm:col-span-3"><Button type="button" size="sm" variant={isTrainingAbsence(r) ? "default" : "outline"} aria-pressed={isTrainingAbsence(r)} onClick={() => save(r, trainingAbsencePatch(!isTrainingAbsence(r)))}>لديه دورة تدريبية</Button></div>}
+              {!isDeductedAbsence(r, deductedKeys) && r.leave_uploaded && (() => {
                 const isManual = r.id in manual || (!!r.excuse_note && !LEAVE_TYPES.includes(r.excuse_note));
                 return (
                   <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3 sm:col-span-3">
