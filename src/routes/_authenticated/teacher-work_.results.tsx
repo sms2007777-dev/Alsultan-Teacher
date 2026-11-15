@@ -408,7 +408,12 @@ function PlanQuickPrint({ a, p }: { a: Analysis; p: Plan }) {
 const isSupportPlan = (p: Plan) => p.type === "rem" && p.title.trim().startsWith("خطة دعم");
 function PlansHub({ onEnrich, groups: allGroups, onBack, onPrint, onOpen, onParent, onSteps, q, setQ }: { onEnrich: () => void; q: string; setQ: (v: string) => void; groups: { a: Analysis; plans: Plan[] }[]; onBack: () => void; onPrint: (a: Analysis, p: Plan) => void; onOpen: (a: Analysis) => void; onParent: (a: Analysis, p: Plan) => void; onSteps: (a: Analysis, p: Plan) => void }) {
   const [kind, setKind] = useState<"rem" | "sup">("rem");
-  const groups = allGroups.map((g) => ({ ...g, plans: g.plans.filter((p) => p.type === "rem" && (kind === "sup") === isSupportPlan(p)) })).filter((g) => g.plans.length);
+  const [teacher, setTeacher] = useState<string | null>(null);
+  const kindGroups = allGroups.map((g) => ({ ...g, plans: g.plans.filter((p) => p.type === "rem" && (kind === "sup") === isSupportPlan(p)) })).filter((g) => g.plans.length);
+  const teacherCounts = new Map<string, number>();
+  for (const g of kindGroups) { const t = wizInfo(g.a).teacher.trim(); if (t) teacherCounts.set(t, (teacherCounts.get(t) ?? 0) + g.plans.length); }
+  const teachers = [...teacherCounts.entries()].sort((a, b) => b[1] - a[1]);
+  const groups = teacher ? kindGroups.filter((g) => wizInfo(g.a).teacher.trim() === teacher) : kindGroups;
   const kindLabel = kind === "rem" ? "الخطط العلاجية" : "خطط الدعم";
   return (
     <div className="space-y-4">
