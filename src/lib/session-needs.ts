@@ -9,18 +9,26 @@ export type NeedsData = { sourceIds: string[]; gap: number; groups: NeedGroup[] 
 export const NEED_LABELS: Record<NeedKind, string> = { remedial: 'علاجية', support: 'دعم', enrichment: 'إثرائية' };
 export const DECISIONS = { pending: 'بانتظار اللجنة', approved: 'موافقة', modified: 'تعديل', deferred: 'تأجيل', rejected: 'عدم موافقة' } as const;
 
-/** Project actual remedial plans only; scores alone never create a candidate. */
+/** Project actual plans of the selected kind; scores alone never create a candidate. */
 export function buildRemedialNeedGroups(analyses: AnalysisLike[], previous: NeedGroup[] = []): NeedGroup[] {
+  return buildLinkedNeedGroups(analyses, 'remedial', previous);
+}
+
+export function buildSupportNeedGroups(analyses: AnalysisLike[], previous: NeedGroup[] = []): NeedGroup[] {
+  return buildLinkedNeedGroups(analyses, 'support', previous);
+}
+
+function buildLinkedNeedGroups(analyses: AnalysisLike[], kind: 'remedial' | 'support', previous: NeedGroup[]): NeedGroup[] {
   const groups = new Map<string, NeedGroup>();
   for (const a of analyses) {
     const results = buildResults([a]);
-    for (const plan of buildPlans([a]).filter(p => p.type === 'rem' && !p.title.trim().startsWith('خطة دعم'))) {
+    for (const plan of buildPlans([a]).filter(p => p.type === 'rem' && p.title.trim().startsWith('خطة دعم') === (kind === 'support'))) {
       for (const name of plan.students.filter(n => n.trim())) {
         const result = results.find(r => r.key === normName(name));
         const classes = (a.wizard?.classes ?? []) as { name: string; st?: { n: string }[] }[];
         const section = result?.cls ?? classes.find(c => c.st?.some(s => normName(s.n) === normName(name)))?.name ?? a.section;
-        const id = JSON.stringify([plan.subject, plan.grade, section, 'remedial']);
-        const group = groups.get(id) ?? { id, subject: plan.subject, grade: plan.grade, section, kind: 'remedial' as const, teacher: '', students: [], sessions: 0, weeks: 0, skills: '', reason: '', decision: 'pending' as const, committeeNotes: '' };
+        const id = JSON.stringify([plan.subject, plan.grade, section, kind]);
+        const group = groups.get(id) ?? { id, subject: plan.subject, grade: plan.grade, section, kind, teacher: '', students: [], sessions: 0, weeks: 0, skills: '', reason: '', decision: 'pending' as const, committeeNotes: '' };
         group.teacher = [...new Set([...group.teacher.split('، ').filter(Boolean), ...plan.teachers])].join('، ');
         group.skills = [...new Set([...group.skills.split('\n').filter(Boolean), plan.skills].filter(Boolean))].join('\n');
         if (!group.students.some(s => normName(s.name) === normName(name))) group.students.push({ name, score: result?.score ?? plan.base[name] ?? null, max: plan.max, sourceId: plan.aid, included: true });
@@ -29,7 +37,7 @@ export function buildRemedialNeedGroups(analyses: AnalysisLike[], previous: Need
     }
   }
   return [...groups.values()].map(group => {
-    const saved = previous.find(g => g.id === group.id && g.kind === 'remedial');
+    const saved = previous.find(g => g.id === group.id && g.kind === kind);
     if (!saved) return group;
     return { ...group, sessions: saved.sessions, weeks: saved.weeks, skills: saved.skills || group.skills, reason: saved.reason, decision: saved.decision, committeeNotes: saved.committeeNotes, students: group.students.map(s => ({ ...s, included: saved.students.find(old => normName(old.name) === normName(s.name))?.included ?? true })) };
   }).sort((a, b) => a.grade.localeCompare(b.grade, 'ar') || a.subject.localeCompare(b.subject, 'ar') || a.section.localeCompare(b.section, 'ar'));

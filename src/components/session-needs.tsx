@@ -8,7 +8,7 @@ import { PrintHeader } from '@/components/print-header';
 import { printPage } from '@/lib/print';
 import { gradeDisplay } from '@/lib/grade-order';
 import type { AnalysisLike } from '@/lib/results-progress';
-import { buildNeedGroups, buildRemedialNeedGroups, filterNeedGroups, needPrintRows, DECISIONS, NEED_LABELS, type NeedGroup, type NeedKind, type NeedsData } from '@/lib/session-needs';
+import { buildNeedGroups, buildRemedialNeedGroups, buildSupportNeedGroups, filterNeedGroups, needPrintRows, DECISIONS, NEED_LABELS, type NeedGroup, type NeedKind, type NeedsData } from '@/lib/session-needs';
 
 type Saved = { id: string; title: string; academic_year: string; term: string; data: NeedsData; updated_at: string };
 type GuidanceMember = { id: string; person_name: string; member_role: string };
@@ -44,7 +44,7 @@ export function SessionNeeds({ list, onBack }: { list: AnalysisLike[]; onBack: (
   const patch = (groupId: string, values: Partial<NeedGroup>) => change({ ...effectiveData, groups: effectiveData.groups.map(g => g.id === groupId ? { ...g, ...values } : g) });
   const safeLeave = () => !dirty || confirm('يوجد تعديل غير محفوظ؛ هل تريد تركه؟');
   const sources = list.filter(a => (!a.wizard?.info?.year || a.wizard.info.year === year) && (!term || a.wizard?.info?.term === term));
-  const effectiveData = useMemo(() => ({ ...data, groups: [...data.groups.filter(g => g.kind !== 'remedial'), ...buildRemedialNeedGroups(sources, data.groups)] }), [data, list, year, term]);
+  const effectiveData = useMemo(() => ({ ...data, groups: [...data.groups.filter(g => g.kind === 'enrichment'), ...buildRemedialNeedGroups(sources, data.groups), ...buildSupportNeedGroups(sources, data.groups)] }), [data, list, year, term]);
   const groups = useMemo(() => filterNeedGroups(effectiveData.groups, filter, search), [effectiveData.groups, filter, search]);
   const terms = [...new Set(list.map(a => String(a.wizard?.info?.term ?? '')).filter(Boolean))];
   const years = [...new Set(['1448هـ', '1447هـ', '1446هـ', ...list.map(a => String(a.wizard?.info?.year ?? '')).filter(Boolean)])];
