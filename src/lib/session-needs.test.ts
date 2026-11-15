@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildNeedGroups, classifyNeed, filterNeedGroups, needPrintRows } from './session-needs';
+import { buildNeedGroups, buildRemedialNeedGroups, classifyNeed, filterNeedGroups, needPrintRows } from './session-needs';
 import type { AnalysisLike } from './results-progress';
 describe('session need rules', () => {
   const mixed = () => buildNeedGroups([{ id: 'mixed', subject: 'رياضيات', grade: 'الثالث', section: 'أ', exam_type: '', max_score: 100, thresholds: { struggling: 50 }, students: [{ name: 'علاج', score: 40 }, { name: 'دعم', score: 60 }, { name: 'إثراء', score: 96 }], created_at: '2026-01-01' }]);
@@ -50,5 +50,27 @@ describe('session need rules', () => {
     expect(groups.find(g => g.section === 'أ')?.kind).toBe('enrichment');
     expect(groups.flatMap(g => g.students)).toHaveLength(2);
     expect(groups.find(g => g.section === 'أ')?.students[0]?.sourceId).toBe('b');
+  });
+});
+ describe('remedial needs linked to existing plans', () => {
+  const analysis: AnalysisLike = { id: 'linked', subject: 'رياضيات', grade: 'الثالث', section: 'أ', exam_type: '', max_score: 100, thresholds: { struggling: 50 }, students: [{ name: 'طالب بخطة', score: 40 }, { name: 'طالب بلا خطة', score: 20 }, { name: 'طالب دعم', score: 60 }], wizard: { plans: [{ id: 'r', title: 'خطة علاجية', type: 'rem', students: ['طالب بخطة'], skills: 'الجمع' }, { id: 's', title: 'خطة دعم فردية', type: 'rem', students: ['طالب دعم'] }] } };
+  it('includes only subjects and students with remedial plans, not low results or support plans', () => {
+    const groups = buildRemedialNeedGroups([analysis, { ...analysis, id: 'no-plan', subject: 'علوم', wizard: { plans: [] } }]);
+    expect(groups.map(g => g.subject)).toEqual(['رياضيات']);
+    expect(groups.flatMap(g => g.students.map(s => s.name))).toEqual(['طالب بخطة']);
+    expect(groups[0]?.skills).toBe('الجمع');
+  });
+  it('removes unlinked saved candidates while preserving committee recommendations', () => {
+    const current = buildRemedialNeedGroups([analysis]);
+    const previous = current.map(g => ({ ...g, sessions: 2, weeks: 4, decision: 'approved' as const, students: [...g.students, { name: 'قديم بلا خطة', score: 10, max: 100, included: true, sourceId: 'linked' }] }));
+    const linked = buildRemedialNeedGroups([analysis], previous);
+    expect(linked[0]?.students.map(s => s.name)).toEqual(['طالب بخطة']);
+    expect(linked[0]?.sessions).toBe(2);
+    expect(linked[0]?.decision).toBe('approved');
+    expect(buildRemedialNeedGroups([{ ...analysis, wizard: { plans: [] } }], previous)).toEqual([]);
+  });
+  it('deduplicates students with multiple plans in the same subject and class', () => {
+    const duplicate = { ...analysis, wizard: { plans: [...analysis.wizard.plans, analysis.wizard.plans[0]] } };
+    expect(buildRemedialNeedGroups([duplicate])[0]?.students).toHaveLength(1);
   });
 });
