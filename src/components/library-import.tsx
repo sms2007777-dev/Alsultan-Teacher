@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { analyzeLibraryPage } from "@/lib/educational-library.functions";
-import { draftStore, digest, GRADES, splitRegion, validClassification, type DraftSheet, type LibraryDraft, type LibraryKind, type Region } from "@/lib/educational-library";
+import { draftStore, digest, GRADES, splitRegion, librarySaveIssues, libraryDraftsForKind, type DraftSheet, type LibraryDraft, type LibraryKind, type Region } from "@/lib/educational-library";
 import { cropThumbnail, exportLibrarySheet, openLibraryPdf, renderLibraryPage } from "@/lib/library-pdf";
 
 const selectCls = "h-10 min-w-0 w-full rounded-md border border-input bg-background px-2 text-sm";
@@ -90,7 +90,9 @@ export function LibraryImport({ kind, grade, semester, onSaved }: { kind: Librar
   async function save(d: LibraryDraft) {
     const chosen = d.sheets.filter(s=>s.selected && !s.saved);
     if (!chosen.length) { toast.error("اختر أوراقًا لحفظها"); return; }
-    if (chosen.some(s=>!s.title.trim() || !validClassification(d.kind,s.grade,s.semester))) { toast.error("أكمل العناوين والصف والفصل الدراسي قبل الحفظ"); return; }
+    const issues = librarySaveIssues(d.kind, d.sheets);
+    if (issues.missingTitles.length) { toast.error(`أدخل عنوان ${d.kind === "strategy" ? "الاستراتيجية" : "الورقة"} للأوراق رقم: ${issues.missingTitles.join("، ")}`); return; }
+    if (issues.missingClassification.length) { toast.error(`اختر الصف والفصل الدراسي لأوراق العمل رقم: ${issues.missingClassification.join("، ")}`); return; }
     setBusy(true); let count=0, duplicates=0;
     let next = {...d,sheets:[...d.sheets]};
     try {
@@ -139,11 +141,12 @@ export function LibraryImport({ kind, grade, semester, onSaved }: { kind: Librar
       await commit({...d,sheets:d.sheets.flatMap(x=>x.id===s.id?halves:[x])});
     } finally { await doc.loadingTask.destroy(); }
   }
-  const current=drafts.find(d=>d.id===active);
+  const visibleDrafts=libraryDraftsForKind(drafts,kind);
+  const current=visibleDrafts.find(d=>d.id===active);
   return <section className="border-y border-border py-5 space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-bold text-lg">إضافة المصادر ومراجعتها</h2><Button onClick={()=>input.current?.click()} disabled={busy}><Upload className="h-4 w-4"/>رفع ملفات PDF</Button><input ref={input} type="file" accept="application/pdf" multiple className="hidden" onChange={e=>{void upload(Array.from(e.target.files??[]));e.target.value="";}}/></div>
     {busy && <div className="flex items-center gap-3 rounded-md bg-muted p-3 text-sm" role="status"><LoaderCircle className="h-4 w-4 shrink-0 animate-spin"/><span className="min-w-0 flex-1 break-words">{status || "تجهيز الملفات…"}</span><Button size="icon" variant="outline" title="إيقاف بعد الصفحة الحالية" aria-label="إيقاف بعد الصفحة الحالية" onClick={()=>{stop.current=true;}}><Pause className="h-4 w-4"/></Button></div>}
-    <div className="flex flex-wrap gap-2">{drafts.map(d=><Button key={d.id} variant={active===d.id?"default":"outline"} className="max-w-full h-auto text-start whitespace-normal" onClick={()=>setActive(d.id)}>{d.file.name} · {d.processed}/{d.total||"—"}</Button>)}</div>
+    <div className="flex flex-wrap gap-2">{visibleDrafts.map(d=><Button key={d.id} variant={active===d.id?"default":"outline"} className="max-w-full h-auto text-start whitespace-normal" onClick={()=>setActive(d.id)}>{d.file.name} · {d.processed}/{d.total||"—"}</Button>)}</div>
     {current && <>
       <div className="flex flex-wrap items-center gap-2"><span className="flex-1 text-sm text-muted-foreground">{current.sheets.filter(s=>s.selected&&!s.saved).length} ورقة محددة</span>{current.processed<current.total || !current.total ? <Button variant="outline" disabled={busy} onClick={()=>void resume(current)}><Play className="h-4 w-4"/>استكمال المعالجة</Button>:null}<Button disabled={busy} onClick={()=>void save(current)}><Save className="h-4 w-4"/>حفظ المحدد نهائيًا</Button><Button variant="ghost" size="icon" disabled={busy} aria-label="حذف المسودة" title="حذف المسودة" onClick={async()=>{if(!confirm("حذف هذه المراجعة من الجهاز؟ المصادر المحفوظة لن تتغير."))return;await draftStore("delete",current);setDrafts(rows=>rows.filter(x=>x.id!==current.id));setActive(null);}}><Trash2 className="h-4 w-4"/></Button></div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{current.sheets.map((s,i)=><article key={s.id} className="overflow-hidden rounded-lg border border-border bg-card">

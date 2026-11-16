@@ -21,7 +21,7 @@ const resourcesQuery = queryOptions({queryKey:["educational-library"],queryFn:as
   return rows;
 }});
 export const Route = createFileRoute("/_authenticated/educational-library")({
-  head:()=>({meta:[{title:"المكتبة التعليمية الذكية | منصة السلطان"},{name:"description",content:"بنك المصادر التعليمي المشترك: استراتيجيات تدريس وأوراق عمل للصفوف الابتدائية."},{property:"og:title",content:"المكتبة التعليمية الذكية | منصة السلطان"},{property:"og:description",content:"استراتيجيات التدريس وأوراق العمل المصنفة حسب الصف والفصل الدراسي."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary_large_image"}]}),
+  head:()=>({meta:[{title:"المكتبة التعليمية الذكية | منصة السلطان"},{name:"description",content:"بنك المصادر التعليمي المشترك: استراتيجيات تدريس لجميع الصفوف وأوراق عمل للصفوف الابتدائية."},{property:"og:title",content:"المكتبة التعليمية الذكية | منصة السلطان"},{property:"og:description",content:"استراتيجيات تدريس عامة وأوراق عمل مصنفة حسب الصف والفصل الدراسي."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary_large_image"}]}),
   loader:({context})=>context.queryClient.ensureQueryData(resourcesQuery),
   component:EducationalLibrary,
 });
