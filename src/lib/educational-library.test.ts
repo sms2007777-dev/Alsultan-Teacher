@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { detectionSchema, validClassification, splitRegion, librarySaveIssues, libraryDraftsForKind, type DraftSheet, type LibraryDraft } from "./educational-library";
 describe("library rules", () => {
-  it("worksheets require a known subject, one of six grades and one of two semesters", () => {
+  it("worksheets require one of six grades, one of two semesters and a known subject", () => {
     expect(validClassification("worksheet","الرياضيات",1,1)).toBe(true);
     expect(validClassification("worksheet","لغتي",6,2)).toBe(true);
     expect(validClassification("worksheet","الرياضيات",7,1)).toBe(false);
