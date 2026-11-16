@@ -20,10 +20,14 @@ export function LibraryImport({ kind, grade, semester, onSaved }: { kind: Librar
   const [crop, setCrop] = useState<{ draft: LibraryDraft; sheet: DraftSheet; region: Region; image: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const stop = useRef(false);
-  useEffect(() => { draftStore("read").then(setDrafts).catch(e => toast.error(e.message)); }, []);
+  const latest = useRef<LibraryDraft[]>([]);
+  useEffect(() => { draftStore("read").then(rows => { latest.current=rows; setDrafts(rows); }).catch(e => toast.error(e.message)); }, []);
   async function commit(draft: LibraryDraft) {
+    const rows=latest.current;
+    const next=rows.some(x=>x.id===draft.id)?rows.map(x=>x.id===draft.id?draft:x):[...rows,draft];
+    latest.current=next;
+    setDrafts(next);
     await draftStore("write", draft);
-    setDrafts(rows => rows.some(x => x.id === draft.id) ? rows.map(x => x.id === draft.id ? draft : x) : [...rows,draft]);
   }
   async function run(draft: LibraryDraft) {
     const doc = await openLibraryPdf(draft.file);
@@ -80,7 +84,8 @@ export function LibraryImport({ kind, grade, semester, onSaved }: { kind: Librar
     finally { setBusy(false); setStatus(""); }
   }
   async function patchSheet(d: LibraryDraft, id: string, patch: Partial<DraftSheet>) {
-    await commit({...d,sheets:d.sheets.map(s=>s.id===id?{...s,...patch}:s)});
+    const current=latest.current.find(x=>x.id===d.id)??d;
+    await commit({...current,sheets:current.sheets.map(s=>s.id===id?{...s,...patch}:s)});
   }
   async function save(d: LibraryDraft) {
     const chosen = d.sheets.filter(s=>s.selected && !s.saved);
