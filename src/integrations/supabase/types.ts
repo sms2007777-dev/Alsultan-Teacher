@@ -5010,6 +5010,51 @@ export type Database = {
         }
         Relationships: []
       }
+      temporary_assignments: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string
+          duration: string
+          end_date: string
+          id: string
+          job_title: string
+          national_id: string
+          person_key: string
+          person_name: string
+          start_date: string
+          updated_at: string
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          created_by?: string
+          duration?: string
+          end_date: string
+          id?: string
+          job_title?: string
+          national_id?: string
+          person_key: string
+          person_name: string
+          start_date: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string
+          duration?: string
+          end_date?: string
+          id?: string
+          job_title?: string
+          national_id?: string
+          person_key?: string
+          person_name?: string
+          start_date?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           id: string

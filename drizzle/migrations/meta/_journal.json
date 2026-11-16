@@ -1170,6 +1170,13 @@
       "when": 1794723116577,
       "tag": "0166_participation_digest_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1794798917543,
+      "tag": "0167_temporary_assignments",
+      "breakpoints": true
     }
   ]
 }
