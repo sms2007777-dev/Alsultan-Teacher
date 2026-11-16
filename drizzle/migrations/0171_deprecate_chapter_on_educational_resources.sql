@@ -1,0 +1,1 @@
+COMMENT ON COLUMN public.educational_resources.chapter IS 'DEPRECATED: classification is grade + semester + subject only';
