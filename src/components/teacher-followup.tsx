@@ -9,7 +9,7 @@ import { schoolRateRange } from '@/lib/attendance-rate';
 import { isoDate, type SchoolCalendar } from '@/lib/school-weeks';
 import { isTrainingAbsence } from '@/lib/absence-accountability';
 
-const number = (n: number) => n.toLocaleString('ar-SA', { maximumFractionDigits: 1 });
+const number = (n: number) => n.toLocaleString('ar-SA', { maximumFractionDigits: 1, useGrouping: false });
 type DetailKind = 'remedial' | 'support' | 'results' | 'absences';
 const labels: Record<DetailKind, string> = { remedial: 'الخطط العلاجية', support: 'خطط الدعم', results: 'النتائج', absences: 'غياب المعلم' };
 async function loadFollowup(ownOnly: boolean) {
