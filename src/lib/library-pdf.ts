@@ -47,5 +47,26 @@ export async function exportLibrarySheet(file: File, regions: Region[]) {
     }
     const bytes = await out.save();
     return { blob: new Blob([new Uint8Array(bytes)], { type: "application/pdf" }), hash: await digest(fingerprints.join(":")) };
-  } finally { await visual.destroy(); }
+  } finally { await visual.loadingTask.destroy(); }
+}
+
+export async function printLibraryPdf(blob: Blob, target: Window) {
+  const doc = await openLibraryPdf(new File([blob], "source.pdf", { type: "application/pdf" }));
+  try {
+    const style = target.document.createElement("style");
+    style.textContent = "@page{size:A4 portrait;margin:8mm}body{margin:0}.sheet{height:280mm;display:flex;align-items:center;justify-content:center;break-after:page}.sheet:last-child{break-after:auto}.sheet img{max-width:100%;max-height:100%;object-fit:contain}";
+    target.document.head.appendChild(style);
+    target.document.title = " ";
+    target.document.body.replaceChildren();
+    for (let i=1;i<=doc.numPages;i++) {
+      const { canvas } = await renderLibraryPage(doc,i);
+      const image = target.document.createElement("img");
+      image.src = canvas.toDataURL("image/png");
+      const sheet = target.document.createElement("div");
+      sheet.className = "sheet"; sheet.appendChild(image); target.document.body.appendChild(sheet);
+      await image.decode();
+      (await doc.getPage(i)).cleanup();
+    }
+    target.focus(); target.print();
+  } finally { await doc.loadingTask.destroy(); }
 }

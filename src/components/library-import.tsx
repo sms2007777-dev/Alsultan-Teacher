@@ -20,10 +20,14 @@ export function LibraryImport({ kind, grade, semester, onSaved }: { kind: Librar
   const [crop, setCrop] = useState<{ draft: LibraryDraft; sheet: DraftSheet; region: Region; image: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const stop = useRef(false);
-  useEffect(() => { draftStore("read").then(setDrafts).catch(e => toast.error(e.message)); }, []);
+  const latest = useRef<LibraryDraft[]>([]);
+  useEffect(() => { draftStore("read").then(rows => { latest.current=rows; setDrafts(rows); }).catch(e => toast.error(e.message)); }, []);
   async function commit(draft: LibraryDraft) {
+    const rows=latest.current;
+    const next=rows.some(x=>x.id===draft.id)?rows.map(x=>x.id===draft.id?draft:x):[...rows,draft];
+    latest.current=next;
+    setDrafts(next);
     await draftStore("write", draft);
-    setDrafts(rows => rows.some(x => x.id === draft.id) ? rows.map(x => x.id === draft.id ? draft : x) : [...rows,draft]);
   }
   async function run(draft: LibraryDraft) {
     const doc = await openLibraryPdf(draft.file);
@@ -54,7 +58,7 @@ export function LibraryImport({ kind, grade, semester, onSaved }: { kind: Librar
         (await doc.getPage(p)).cleanup();
         if (fail) { toast.error(fail); break; }
       }
-    } finally { await doc.destroy(); }
+    } finally { await doc.loadingTask.destroy(); }
   }
   async function upload(files: File[]) {
     if (!files.length || busy) return;
@@ -80,12 +84,13 @@ export function LibraryImport({ kind, grade, semester, onSaved }: { kind: Librar
     finally { setBusy(false); setStatus(""); }
   }
   async function patchSheet(d: LibraryDraft, id: string, patch: Partial<DraftSheet>) {
-    await commit({...d,sheets:d.sheets.map(s=>s.id===id?{...s,...patch}:s)});
+    const current=latest.current.find(x=>x.id===d.id)??d;
+    await commit({...current,sheets:current.sheets.map(s=>s.id===id?{...s,...patch}:s)});
   }
   async function save(d: LibraryDraft) {
     const chosen = d.sheets.filter(s=>s.selected && !s.saved);
-    if (!chosen.length) return toast.error("اختر أوراقًا لحفظها");
-    if (chosen.some(s=>!s.title.trim() || !validClassification(d.kind,s.grade,s.semester))) return toast.error("أكمل العناوين والصف والفصل الدراسي قبل الحفظ");
+    if (!chosen.length) { toast.error("اختر أوراقًا لحفظها"); return; }
+    if (chosen.some(s=>!s.title.trim() || !validClassification(d.kind,s.grade,s.semester))) { toast.error("أكمل العناوين والصف والفصل الدراسي قبل الحفظ"); return; }
     setBusy(true); let count=0, duplicates=0;
     let next = {...d,sheets:[...d.sheets]};
     try {
@@ -117,13 +122,13 @@ export function LibraryImport({ kind, grade, semester, onSaved }: { kind: Librar
     const region=s.regions[0]; if(!region) return;
     const doc=await openLibraryPdf(d.file);
     try { const {image}=await renderLibraryPage(doc,region.page); setCrop({draft:d,sheet:s,region:{...region},image}); }
-    finally { await doc.destroy(); }
+    finally { await doc.loadingTask.destroy(); }
   }
   async function applyCrop() {
-    if(!crop || crop.region.x+crop.region.width>1 || crop.region.y+crop.region.height>1) return toast.error("تأكد أن الحدود داخل الصفحة");
+    if(!crop || crop.region.x+crop.region.width>1 || crop.region.y+crop.region.height>1) { toast.error("تأكد أن الحدود داخل الصفحة"); return; }
     const doc=await openLibraryPdf(crop.draft.file);
     try {const {canvas}=await renderLibraryPage(doc,crop.region.page);await patchSheet(crop.draft,crop.sheet.id,{regions:[crop.region,...crop.sheet.regions.slice(1)],thumbnail:cropThumbnail(canvas,crop.region)});setCrop(null);}
-    finally { await doc.destroy(); }
+    finally { await doc.loadingTask.destroy(); }
   }
   async function split(d: LibraryDraft,s: DraftSheet,axis:"horizontal"|"vertical") {
     const region=s.regions[0];if(!region || s.regions.length!==1) return;
@@ -132,7 +137,7 @@ export function LibraryImport({ kind, grade, semester, onSaved }: { kind: Librar
       const {canvas}=await renderLibraryPage(doc,region.page);
       const halves=splitRegion(region,axis).map(r=>({...s,id:crypto.randomUUID(),title:"",regions:[r],thumbnail:cropThumbnail(canvas,r),warning:"أدخل عنوان الورقة بعد التقسيم"}));
       await commit({...d,sheets:d.sheets.flatMap(x=>x.id===s.id?halves:[x])});
-    } finally { await doc.destroy(); }
+    } finally { await doc.loadingTask.destroy(); }
   }
   const current=drafts.find(d=>d.id===active);
   return <section className="border-y border-border py-5 space-y-4">
@@ -149,6 +154,6 @@ export function LibraryImport({ kind, grade, semester, onSaved }: { kind: Librar
           {!s.saved&&<div className="flex flex-wrap gap-1"><Button size="icon" variant="outline" disabled={busy} aria-label={`ضبط حدود الورقة ${i+1}`} title="ضبط حدود الورقة" onClick={()=>void editCrop(current,s)}><Scissors className="h-4 w-4"/></Button>{s.regions.length===1&&<><Button size="icon" variant="outline" disabled={busy} title="تقسيم إلى ورقتين أعلى وأسفل" aria-label={`تقسيم أفقي ${i+1}`} onClick={()=>void split(current,s,"horizontal")}><CopyPlus className="h-4 w-4"/></Button><Button size="icon" variant="outline" disabled={busy} title="تقسيم إلى ورقتين يمين ويسار" aria-label={`تقسيم عمودي ${i+1}`} onClick={()=>void split(current,s,"vertical")}><Plus className="h-4 w-4"/></Button></>}{i>0&&!current.sheets[i-1]?.saved&&<Button variant="outline" size="sm" disabled={busy} onClick={async()=>{const prev=current.sheets[i-1];if(!prev)return;await commit({...current,sheets:current.sheets.filter(x=>x.id!==s.id).map(x=>x.id===prev.id?{...x,regions:[...x.regions,...s.regions]}:x)});}}>دمج مع السابقة</Button>}</div>}
         </div></article>)}</div>
     </>}
-    <Dialog open={!!crop} onOpenChange={o=>{if(!o)setCrop(null);}}><DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto" dir="rtl"><DialogHeader><DialogTitle>ضبط حدود الورقة</DialogTitle></DialogHeader>{crop&&<><div className="relative"><img src={crop.image} className="max-h-[45dvh] w-full object-contain" alt="صفحة المصدر"/></div><div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{(["x","y","width","height"] as const).map((key,i)=><label key={key} className="text-xs">{["من اليسار ٪","من الأعلى ٪","العرض ٪","الارتفاع ٪"][i]}<Input type="number" min={key==="width"||key==="height"?1:0} max={100} step="0.1" value={Number((crop.region[key]*100).toFixed(1))} onChange={e=>setCrop({...crop,region:{...crop.region,[key]:Number(e.target.value)/100}})}/></label>)}</div><Button onClick={()=>void applyCrop()}><Check className="h-4 w-4"/>اعتماد الحدود</Button></>}</DialogContent></Dialog>
+    <Dialog open={!!crop} onOpenChange={o=>{if(!o)setCrop(null);}}><DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto" dir="rtl"><DialogHeader><DialogTitle>ضبط حدود الورقة</DialogTitle></DialogHeader>{crop&&<><div className="relative w-fit mx-auto"><img src={crop.image} className="max-h-[45dvh] max-w-full" alt="صفحة المصدر"/><svg className="absolute inset-0 h-full w-full text-destructive pointer-events-none" viewBox="0 0 1 1" preserveAspectRatio="none"><rect x={crop.region.x} y={crop.region.y} width={crop.region.width} height={crop.region.height} fill="none" stroke="currentColor" strokeWidth="0.005"/></svg></div><div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{(["x","y","width","height"] as const).map((key,i)=><label key={key} className="text-xs">{["من اليسار ٪","من الأعلى ٪","العرض ٪","الارتفاع ٪"][i]}<Input type="number" min={key==="width"||key==="height"?1:0} max={100} step="0.1" value={Number((crop.region[key]*100).toFixed(1))} onChange={e=>setCrop({...crop,region:{...crop.region,[key]:Number(e.target.value)/100}})}/></label>)}</div><Button onClick={()=>void applyCrop()}><Check className="h-4 w-4"/>اعتماد الحدود</Button></>}</DialogContent></Dialog>
   </section>;
 }

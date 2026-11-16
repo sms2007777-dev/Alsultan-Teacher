@@ -26,17 +26,23 @@ export async function digest(data: ArrayBuffer | string) {
   return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2,"0")).join("");
 }
 export async function draftStore(action: "read" | "write" | "delete", draft?: LibraryDraft): Promise<LibraryDraft[]> {
+  const { supabase } = await import("@/integrations/supabase/client");
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) throw new Error("سجّل الدخول لاستعادة المراجعة");
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open("sultan-educational-library", 1);
+    const request = indexedDB.open(`sultan-educational-library-${data.user.id}`, 1);
     request.onupgradeneeded = () => request.result.createObjectStore("drafts", { keyPath: "id" });
     request.onerror = () => reject(new Error("تعذر حفظ المراجعة على هذا الجهاز"));
     request.onsuccess = () => {
       const db = request.result;
       const tx = db.transaction("drafts", action === "read" ? "readonly" : "readwrite");
       const store = tx.objectStore("drafts");
-      const req = action === "read" ? store.getAll() : action === "delete" ? store.delete(draft?.id ?? "") : store.put(draft);
       let rows: LibraryDraft[] = [];
-      req.onsuccess = () => { if (action === "read") rows = req.result; };
+      if (action === "read") {
+        const req: IDBRequest<LibraryDraft[]> = store.getAll();
+        req.onsuccess = () => { rows = req.result; };
+      } else if (action === "delete") store.delete(draft?.id ?? "");
+      else store.put(draft);
       tx.oncomplete = () => { db.close(); resolve(rows); };
       tx.onerror = () => { db.close(); reject(new Error("تعذر حفظ المراجعة؛ تحقق من مساحة الجهاز")); };
     };
