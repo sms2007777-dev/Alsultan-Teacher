@@ -16,6 +16,16 @@ export type LibraryDraft = { id: string; file: File; sourceHash: string; kind: L
 export function validClassification(kind: LibraryKind, grade: number | null, semester: number | null) {
   return kind === "strategy" || (grade !== null && grade >= 1 && grade <= 6 && semester !== null && [1,2].includes(semester));
 }
+export function librarySaveIssues(kind: LibraryKind, sheets: DraftSheet[]) {
+  const selected = sheets.map((sheet, index) => ({ sheet, number: index + 1 })).filter(({ sheet }) => sheet.selected && !sheet.saved);
+  return {
+    missingTitles: selected.filter(({ sheet }) => !sheet.title.trim()).map(({ number }) => number),
+    missingClassification: selected.filter(({ sheet }) => !validClassification(kind, sheet.grade, sheet.semester)).map(({ number }) => number),
+  };
+}
+export function libraryDraftsForKind(drafts: LibraryDraft[], kind: LibraryKind) {
+  return drafts.filter(draft => draft.kind === kind);
+}
 export function splitRegion(region: Region, axis: "horizontal" | "vertical"): [Region, Region] {
   return axis === "horizontal"
     ? [{ ...region, height: region.height / 2 }, { ...region, y: region.y + region.height / 2, height: region.height / 2 }]
