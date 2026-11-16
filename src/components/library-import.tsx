@@ -92,7 +92,7 @@ export function LibraryImport({ kind, subject, grade, semester, chapter, onSaved
     if (!chosen.length) { toast.error("اختر أوراقًا لحفظها"); return; }
     const issues = librarySaveIssues(d.kind, d.sheets);
     if (issues.missingTitles.length) { toast.error(`أدخل عنوان ${d.kind === "strategy" ? "الاستراتيجية" : "الورقة"} للأوراق رقم: ${issues.missingTitles.join("، ")}`); return; }
-    if (issues.missingClassification.length) { toast.error(`أكمل تصنيف أوراق العمل رقم: ${issues.missingClassification.join("، ")} (الصف، الفصل الدراسي، المادة، الفصل من الكتاب)`); return; }
+    if (issues.missingClassification.length) { toast.error(`أكمل تصنيف أوراق العمل رقم: ${issues.missingClassification.join("، ")} (الصف، الفصل الدراسي، الفصل من الكتاب، المادة)`); return; }
     setBusy(true); let count=0, duplicates=0;
     let next = {...d,sheets:[...d.sheets]};
     try {
