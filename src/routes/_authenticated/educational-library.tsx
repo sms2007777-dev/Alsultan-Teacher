@@ -12,6 +12,7 @@ import { EvidenceThumbnail } from "@/components/evidence-thumbnail";
 import { LibraryImport } from "@/components/library-import";
 import { GRADES, validClassification, type LibraryKind } from "@/lib/educational-library";
 import type { Database } from "@/integrations/supabase/types";
+import { printLibraryPdf } from "@/lib/library-pdf";
 
 type Resource = Database["public"]["Tables"]["educational_resources"]["Row"];
 const resourcesQuery = queryOptions({queryKey:["educational-library"],queryFn:async()=>{
@@ -43,7 +44,7 @@ function EducationalLibrary(){
       const signed=await url(r);
       if(action==="preview")setView({item:r,url:signed});
       else if(action==="download") {const response=await fetch(signed);if(!response.ok)throw new Error("تعذر التحميل");const object=URL.createObjectURL(await response.blob());const a=document.createElement("a");a.href=object;a.download=`${r.title}.pdf`;a.click();setTimeout(()=>URL.revokeObjectURL(object),10000);}
-      else if(tab){tab.opener=null;tab.location.href=signed;if(action==="print")tab.addEventListener("load",()=>{try{tab.print();}catch{/* native PDF print controls remain available */}},{once:true});}
+      else if(tab){tab.opener=null;if(action==="print"){const response=await fetch(signed);if(!response.ok)throw new Error("تعذر تجهيز الطباعة");await printLibraryPdf(await response.blob(),tab);}else tab.location.href=signed;}
       else toast.error("اسمح بفتح نافذة المصدر لعرضه وطباعته");
     }catch(e){tab?.close();toast.error(e instanceof Error?e.message:"تعذر فتح المصدر");}
   }

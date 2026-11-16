@@ -26,8 +26,11 @@ export async function digest(data: ArrayBuffer | string) {
   return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2,"0")).join("");
 }
 export async function draftStore(action: "read" | "write" | "delete", draft?: LibraryDraft): Promise<LibraryDraft[]> {
+  const { supabase } = await import("@/integrations/supabase/client");
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) throw new Error("سجّل الدخول لاستعادة المراجعة");
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open("sultan-educational-library", 1);
+    const request = indexedDB.open(`sultan-educational-library-${data.user.id}`, 1);
     request.onupgradeneeded = () => request.result.createObjectStore("drafts", { keyPath: "id" });
     request.onerror = () => reject(new Error("تعذر حفظ المراجعة على هذا الجهاز"));
     request.onsuccess = () => {
