@@ -11,7 +11,7 @@ import { draftStore, digest, GRADES, SUBJECTS, splitRegion, librarySaveIssues, l
 import { cropThumbnail, exportLibrarySheet, openLibraryPdf, renderLibraryPage } from "@/lib/library-pdf";
 
 const selectCls = "h-10 min-w-0 w-full rounded-md border border-input bg-background px-2 text-sm";
-export function LibraryImport({ kind, subject, grade, semester, onSaved }: { kind: LibraryKind; subject: string | null; grade: number | null; semester: number | null; onSaved: () => void }) {
+export function LibraryImport({ kind, subject, grade, semester, chapter, onSaved }: { kind: LibraryKind; subject: string | null; grade: number | null; semester: number | null; chapter: string | null; onSaved: () => void }) {
   const analyze = useServerFn(analyzeLibraryPage);
   const [drafts, setDrafts] = useState<LibraryDraft[]>([]);
   const [active, setActive] = useState<string | null>(null);
@@ -42,15 +42,15 @@ export function LibraryImport({ kind, subject, grade, semester, onSaved }: { kin
         let result;
         try { result = await analyze({ data: { image, text, kind: next.kind, previousTitle: next.sheets.at(-1)?.title ?? "" } }); }
         catch (e) { fail = e instanceof Error ? e.message : "تعذرت القراءة"; stop.current = true; }
-        if (!result) result = { cover:false, sheets:[{title:"",subject:null,grade:null,semester:null,x:0,y:0,width:1,height:1,continuation:false}] };
+        if (!result) result = { cover:false, sheets:[{title:"",subject:null,grade:null,semester:null,chapter:null,x:0,y:0,width:1,height:1,continuation:false}] };
         if (result.cover || !result.sheets.length) {
-          next.sheets.push({id:crypto.randomUUID(),title:"",subject:next.subject,grade:next.grade,semester:next.semester,regions:[{page:p,x:0,y:0,width:1,height:1}],thumbnail:cropThumbnail(canvas,{page:p,x:0,y:0,width:1,height:1}),selected:false,warning:"غلاف أو صفحة فارغة — مستبعدة من الحفظ"});
+          next.sheets.push({id:crypto.randomUUID(),title:"",subject:next.subject,grade:next.grade,semester:next.semester,chapter:next.chapter,regions:[{page:p,x:0,y:0,width:1,height:1}],thumbnail:cropThumbnail(canvas,{page:p,x:0,y:0,width:1,height:1}),selected:false,warning:"غلاف أو صفحة فارغة — مستبعدة من الحفظ"});
         } else {
           for (const s of result.sheets) {
             const region = {page:p,x:s.x,y:s.y,width:s.width,height:s.height};
             const previous = next.sheets.at(-1);
             if (s.continuation && previous && previous.selected && !previous.saved) previous.regions = [...previous.regions,region];
-            else next.sheets.push({ id:crypto.randomUUID(),title:s.title,subject:s.subject ?? next.subject,grade:s.grade ?? next.grade,semester:s.semester ?? next.semester,regions:[region],thumbnail:cropThumbnail(canvas,region),selected:true,warning:fail || (!s.title ? "لم يُستخرج العنوان — أدخله يدويًا" : "") });
+            else next.sheets.push({ id:crypto.randomUUID(),title:s.title,subject:s.subject ?? next.subject,grade:s.grade ?? next.grade,semester:s.semester ?? next.semester,chapter:s.chapter ?? next.chapter,regions:[region],thumbnail:cropThumbnail(canvas,region),selected:true,warning:fail || (!s.title ? "لم يُستخرج العنوان — أدخله يدويًا" : "") });
           }
         }
         next = {...next, processed:p, sheets:[...next.sheets]};
@@ -71,7 +71,7 @@ export function LibraryImport({ kind, subject, grade, semester, onSaved }: { kin
         const sourceHash = await digest(await file.arrayBuffer());
         if (known.has(sourceHash)) { toast.info(`${file.name}: موجود في قائمة المراجعة`); continue; }
         known.add(sourceHash);
-        const d: LibraryDraft = {id:crypto.randomUUID(),file,sourceHash,kind,subject,grade,semester,processed:0,total:0,sheets:[]};
+        const d: LibraryDraft = {id:crypto.randomUUID(),file,sourceHash,kind,subject,grade,semester,chapter,processed:0,total:0,sheets:[]};
         await commit(d); queue.push(d);
       }
       for (const d of queue) { if (stop.current) break; setActive(d.id); await run(d); }
@@ -92,7 +92,7 @@ export function LibraryImport({ kind, subject, grade, semester, onSaved }: { kin
     if (!chosen.length) { toast.error("اختر أوراقًا لحفظها"); return; }
     const issues = librarySaveIssues(d.kind, d.sheets);
     if (issues.missingTitles.length) { toast.error(`أدخل عنوان ${d.kind === "strategy" ? "الاستراتيجية" : "الورقة"} للأوراق رقم: ${issues.missingTitles.join("، ")}`); return; }
-    if (issues.missingClassification.length) { toast.error(`اختر المادة والصف والفصل الدراسي لأوراق العمل رقم: ${issues.missingClassification.join("، ")}`); return; }
+    if (issues.missingClassification.length) { toast.error(`أكمل تصنيف أوراق العمل رقم: ${issues.missingClassification.join("، ")} (الصف، الفصل الدراسي، المادة، الفصل من الكتاب)`); return; }
     setBusy(true); let count=0, duplicates=0;
     let next = {...d,sheets:[...d.sheets]};
     try {
@@ -106,7 +106,7 @@ export function LibraryImport({ kind, subject, grade, semester, onSaved }: { kin
           const path = `${crypto.randomUUID()}.pdf`;
           const {error:uploadError}=await supabase.storage.from("educational-library").upload(path,blob,{contentType:"application/pdf"});
           if(uploadError) throw uploadError;
-          const {error}=await supabase.from("educational_resources").insert({title:s.title.trim(),kind:d.kind,subject:d.kind==="worksheet"?s.subject:null,grade:d.kind==="worksheet"?s.grade:null,semester:d.kind==="worksheet"?s.semester:null,file_path:path,content_hash:hash,source_hash:d.sourceHash,source_name:d.file.name,page_count:s.regions.length});
+          const {error}=await supabase.from("educational_resources").insert({title:s.title.trim(),kind:d.kind,subject:d.kind==="worksheet"?s.subject:null,grade:d.kind==="worksheet"?s.grade:null,semester:d.kind==="worksheet"?s.semester:null,chapter:d.kind==="worksheet"?s.chapter?.trim()||null:null,file_path:path,content_hash:hash,source_hash:d.sourceHash,source_name:d.file.name,page_count:s.regions.length});
           if(error) {
             const {error:cleanupError}=await supabase.storage.from("educational-library").remove([path]);
             if(cleanupError) throw new Error("تعذر حفظ المصدر وتنظيف الملف؛ أعد المحاولة لاحقًا");
@@ -152,7 +152,7 @@ export function LibraryImport({ kind, subject, grade, semester, onSaved }: { kin
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{current.sheets.map((s,i)=><article key={s.id} className="overflow-hidden rounded-lg border border-border bg-card">
         <div className="relative aspect-[4/3] bg-muted overflow-hidden"><img src={s.thumbnail} alt={s.title||`الورقة ${i+1}`} className="h-full w-full object-contain"/><label className="absolute top-2 right-2 flex items-center gap-2 rounded-md bg-card px-2 py-1 text-xs"><input type="checkbox" checked={s.selected} disabled={busy||s.saved} onChange={e=>void patchSheet(current,s.id,{selected:e.target.checked})}/>{s.saved?<><Check className="h-3 w-3"/>محفوظة</>:"تضمين"}</label></div>
         <div className="p-3 space-y-3"><Input aria-label={`عنوان الورقة ${i+1}`} placeholder="عنوان الاستراتيجية أو الدرس" value={s.title} disabled={busy||s.saved} onChange={e=>void patchSheet(current,s.id,{title:e.target.value})}/>
-          {current.kind==="worksheet"&&<div className="grid grid-cols-2 sm:grid-cols-3 gap-2"><select aria-label={`مادة الورقة ${i+1}`} className={selectCls} value={s.subject??""} disabled={busy||s.saved} onChange={e=>void patchSheet(current,s.id,{subject:e.target.value||null})}><option value="">المادة</option>{SUBJECTS.map(sub=><option value={sub} key={sub}>{sub}</option>)}</select><select aria-label={`صف الورقة ${i+1}`} className={selectCls} value={s.grade??""} disabled={busy||s.saved} onChange={e=>void patchSheet(current,s.id,{grade:Number(e.target.value)||null})}><option value="">الصف</option>{GRADES.map((g,j)=><option value={j+1} key={g}>{g}</option>)}</select><select aria-label={`فصل الورقة ${i+1}`} className={selectCls} value={s.semester??""} disabled={busy||s.saved} onChange={e=>void patchSheet(current,s.id,{semester:Number(e.target.value)||null})}><option value="">الفصل الدراسي</option><option value="1">الأول</option><option value="2">الثاني</option></select></div>}
+          {current.kind==="worksheet"&&<div className="grid grid-cols-2 gap-2"><select aria-label={`صف الورقة ${i+1}`} className={selectCls} value={s.grade??""} disabled={busy||s.saved} onChange={e=>void patchSheet(current,s.id,{grade:Number(e.target.value)||null})}><option value="">الصف</option>{GRADES.map((g,j)=><option value={j+1} key={g}>{g}</option>)}</select><select aria-label={`فصل الورقة ${i+1}`} className={selectCls} value={s.semester??""} disabled={busy||s.saved} onChange={e=>void patchSheet(current,s.id,{semester:Number(e.target.value)||null})}><option value="">الفصل الدراسي</option><option value="1">الأول</option><option value="2">الثاني</option></select><select aria-label={`مادة الورقة ${i+1}`} className={selectCls} value={s.subject??""} disabled={busy||s.saved} onChange={e=>void patchSheet(current,s.id,{subject:e.target.value||null})}><option value="">المادة</option>{SUBJECTS.map(sub=><option value={sub} key={sub}>{sub}</option>)}</select><Input aria-label={`فصل الكتاب للورقة ${i+1}`} placeholder="الفصل من الكتاب" value={s.chapter??""} disabled={busy||s.saved} onChange={e=>void patchSheet(current,s.id,{chapter:e.target.value||null})}/></div>}
           <div className="text-xs text-muted-foreground">صفحات المصدر: {s.regions.map(r=>r.page).join("، ")}</div>{s.warning&&<p className="text-xs text-gold">{s.warning}</p>}
           {!s.saved&&<div className="flex flex-wrap gap-1"><Button size="icon" variant="outline" disabled={busy} aria-label={`ضبط حدود الورقة ${i+1}`} title="ضبط حدود الورقة" onClick={()=>void editCrop(current,s)}><Scissors className="h-4 w-4"/></Button>{s.regions.length===1&&<><Button size="icon" variant="outline" disabled={busy} title="تقسيم إلى ورقتين أعلى وأسفل" aria-label={`تقسيم أفقي ${i+1}`} onClick={()=>void split(current,s,"horizontal")}><CopyPlus className="h-4 w-4"/></Button><Button size="icon" variant="outline" disabled={busy} title="تقسيم إلى ورقتين يمين ويسار" aria-label={`تقسيم عمودي ${i+1}`} onClick={()=>void split(current,s,"vertical")}><Plus className="h-4 w-4"/></Button></>}{i>0&&!current.sheets[i-1]?.saved&&<Button variant="outline" size="sm" disabled={busy} onClick={async()=>{const prev=current.sheets[i-1];if(!prev)return;await commit({...current,sheets:current.sheets.filter(x=>x.id!==s.id).map(x=>x.id===prev.id?{...x,regions:[...x.regions,...s.regions]}:x)});}}>دمج مع السابقة</Button>}</div>}
         </div></article>)}</div>
