@@ -1,0 +1,51 @@
+import { digest, type Region } from "./educational-library";
+
+export async function openLibraryPdf(file: File) {
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  pdfjs.GlobalWorkerOptions.workerSrc = (await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url")).default;
+  return pdfjs.getDocument({ data: await file.arrayBuffer(), disableFontFace: true, useSystemFonts: false }).promise;
+}
+export async function renderLibraryPage(doc: Awaited<ReturnType<typeof openLibraryPdf>>, pageNo: number) {
+  const page = await doc.getPage(pageNo);
+  const base = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({ scale: 1600 / Math.max(base.width, base.height) });
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(viewport.width); canvas.height = Math.round(viewport.height);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("تعذر قراءة الصفحة");
+  await page.render({ canvas, canvasContext: ctx, viewport }).promise;
+  const text = (await page.getTextContent()).items.flatMap(item => "str" in item ? [item.str] : []).join(" ");
+  return { canvas, image: canvas.toDataURL("image/jpeg", .88), text };
+}
+export function cropThumbnail(canvas: HTMLCanvasElement, region: Region) {
+  const out = document.createElement("canvas");
+  out.width = 360; out.height = Math.max(1, Math.round(360 * canvas.height * region.height / (canvas.width * region.width)));
+  out.getContext("2d")?.drawImage(canvas, region.x * canvas.width, region.y * canvas.height, region.width * canvas.width, region.height * canvas.height, 0, 0, out.width, out.height);
+  return out.toDataURL("image/jpeg", .7);
+}
+export async function exportLibrarySheet(file: File, regions: Region[]) {
+  const { PDFDocument } = await import("pdf-lib");
+  const source = await PDFDocument.load(await file.arrayBuffer());
+  const visual = await openLibraryPdf(file);
+  try {
+    const out = await PDFDocument.create();
+    const fingerprints: string[] = [];
+    for (const r of regions) {
+      const page = await visual.getPage(r.page);
+      const vp = page.getViewport({ scale: 1 });
+      const a = vp.convertToPdfPoint(r.x * vp.width, r.y * vp.height);
+      const b = vp.convertToPdfPoint((r.x+r.width) * vp.width, (r.y+r.height) * vp.height);
+      const [copy] = await out.copyPages(source, [r.page-1]);
+      if (!copy) throw new Error("تعذر فصل الورقة");
+      const x = Math.min(a[0],b[0]), y = Math.min(a[1],b[1]);
+      copy.setCropBox(x,y,Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1]));
+      copy.setMediaBox(x,y,Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1]));
+      out.addPage(copy);
+      const { canvas } = await renderLibraryPage(visual, r.page);
+      fingerprints.push(await digest(cropThumbnail(canvas, r)));
+      page.cleanup();
+    }
+    const bytes = await out.save();
+    return { blob: new Blob([new Uint8Array(bytes)], { type: "application/pdf" }), hash: await digest(fingerprints.join(":")) };
+  } finally { await visual.destroy(); }
+}
