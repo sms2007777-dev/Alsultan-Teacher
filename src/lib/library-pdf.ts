@@ -47,5 +47,5 @@ export async function exportLibrarySheet(file: File, regions: Region[]) {
     }
     const bytes = await out.save();
     return { blob: new Blob([new Uint8Array(bytes)], { type: "application/pdf" }), hash: await digest(fingerprints.join(":")) };
-  } finally { await visual.destroy(); }
+  } finally { await visual.loadingTask.destroy(); }
 }

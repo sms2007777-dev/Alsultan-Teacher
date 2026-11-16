@@ -36,7 +36,7 @@ export async function draftStore(action: "read" | "write" | "delete", draft?: Li
       const store = tx.objectStore("drafts");
       const req = action === "read" ? store.getAll() : action === "delete" ? store.delete(draft?.id ?? "") : store.put(draft);
       let rows: LibraryDraft[] = [];
-      req.onsuccess = () => { if (action === "read") rows = req.result; };
+      req.onsuccess = () => { if (action === "read" && Array.isArray(req.result)) rows = req.result; };
       tx.oncomplete = () => { db.close(); resolve(rows); };
       tx.onerror = () => { db.close(); reject(new Error("تعذر حفظ المراجعة؛ تحقق من مساحة الجهاز")); };
     };

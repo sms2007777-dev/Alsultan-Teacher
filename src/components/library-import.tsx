@@ -54,7 +54,7 @@ export function LibraryImport({ kind, grade, semester, onSaved }: { kind: Librar
         (await doc.getPage(p)).cleanup();
         if (fail) { toast.error(fail); break; }
       }
-    } finally { await doc.destroy(); }
+    } finally { await doc.loadingTask.destroy(); }
   }
   async function upload(files: File[]) {
     if (!files.length || busy) return;
@@ -84,8 +84,8 @@ export function LibraryImport({ kind, grade, semester, onSaved }: { kind: Librar
   }
   async function save(d: LibraryDraft) {
     const chosen = d.sheets.filter(s=>s.selected && !s.saved);
-    if (!chosen.length) return toast.error("اختر أوراقًا لحفظها");
-    if (chosen.some(s=>!s.title.trim() || !validClassification(d.kind,s.grade,s.semester))) return toast.error("أكمل العناوين والصف والفصل الدراسي قبل الحفظ");
+    if (!chosen.length) { toast.error("اختر أوراقًا لحفظها"); return; }
+    if (chosen.some(s=>!s.title.trim() || !validClassification(d.kind,s.grade,s.semester))) { toast.error("أكمل العناوين والصف والفصل الدراسي قبل الحفظ"); return; }
     setBusy(true); let count=0, duplicates=0;
     let next = {...d,sheets:[...d.sheets]};
     try {
@@ -117,13 +117,13 @@ export function LibraryImport({ kind, grade, semester, onSaved }: { kind: Librar
     const region=s.regions[0]; if(!region) return;
     const doc=await openLibraryPdf(d.file);
     try { const {image}=await renderLibraryPage(doc,region.page); setCrop({draft:d,sheet:s,region:{...region},image}); }
-    finally { await doc.destroy(); }
+    finally { await doc.loadingTask.destroy(); }
   }
   async function applyCrop() {
-    if(!crop || crop.region.x+crop.region.width>1 || crop.region.y+crop.region.height>1) return toast.error("تأكد أن الحدود داخل الصفحة");
+    if(!crop || crop.region.x+crop.region.width>1 || crop.region.y+crop.region.height>1) { toast.error("تأكد أن الحدود داخل الصفحة"); return; }
     const doc=await openLibraryPdf(crop.draft.file);
     try {const {canvas}=await renderLibraryPage(doc,crop.region.page);await patchSheet(crop.draft,crop.sheet.id,{regions:[crop.region,...crop.sheet.regions.slice(1)],thumbnail:cropThumbnail(canvas,crop.region)});setCrop(null);}
-    finally { await doc.destroy(); }
+    finally { await doc.loadingTask.destroy(); }
   }
   async function split(d: LibraryDraft,s: DraftSheet,axis:"horizontal"|"vertical") {
     const region=s.regions[0];if(!region || s.regions.length!==1) return;
@@ -132,7 +132,7 @@ export function LibraryImport({ kind, grade, semester, onSaved }: { kind: Librar
       const {canvas}=await renderLibraryPage(doc,region.page);
       const halves=splitRegion(region,axis).map(r=>({...s,id:crypto.randomUUID(),title:"",regions:[r],thumbnail:cropThumbnail(canvas,r),warning:"أدخل عنوان الورقة بعد التقسيم"}));
       await commit({...d,sheets:d.sheets.flatMap(x=>x.id===s.id?halves:[x])});
-    } finally { await doc.destroy(); }
+    } finally { await doc.loadingTask.destroy(); }
   }
   const current=drafts.find(d=>d.id===active);
   return <section className="border-y border-border py-5 space-y-4">
