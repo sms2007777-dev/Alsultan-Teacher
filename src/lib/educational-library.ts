@@ -1,0 +1,44 @@
+import { z } from "zod";
+
+export const GRADES = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
+export type LibraryKind = "strategy" | "worksheet";
+export type Region = { page: number; x: number; y: number; width: number; height: number };
+export const detectedSheetSchema = z.object({
+  title: z.string(), grade: z.number().int().min(1).max(6).nullable(),
+  semester: z.number().int().min(1).max(2).nullable(),
+  x: z.number().min(0).max(1), y: z.number().min(0).max(1),
+  width: z.number().positive().max(1), height: z.number().positive().max(1),
+  continuation: z.boolean(),
+}).refine(s => s.x + s.width <= 1.005 && s.y + s.height <= 1.005, "حدود الورقة خارج الصفحة");
+export const detectionSchema = z.object({ cover: z.boolean(), sheets: z.array(detectedSheetSchema) });
+export type DraftSheet = { id: string; title: string; grade: number | null; semester: number | null; regions: Region[]; thumbnail: string; selected: boolean; saved?: boolean; warning?: string };
+export type LibraryDraft = { id: string; file: File; sourceHash: string; kind: LibraryKind; grade: number | null; semester: number | null; processed: number; total: number; sheets: DraftSheet[] };
+export function validClassification(kind: LibraryKind, grade: number | null, semester: number | null) {
+  return kind === "strategy" || (grade !== null && grade >= 1 && grade <= 6 && semester !== null && [1,2].includes(semester));
+}
+export function splitRegion(region: Region, axis: "horizontal" | "vertical"): [Region, Region] {
+  return axis === "horizontal"
+    ? [{ ...region, height: region.height / 2 }, { ...region, y: region.y + region.height / 2, height: region.height / 2 }]
+    : [{ ...region, width: region.width / 2 }, { ...region, x: region.x + region.width / 2, width: region.width / 2 }];
+}
+export async function digest(data: ArrayBuffer | string) {
+  const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
+  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2,"0")).join("");
+}
+export async function draftStore(action: "read" | "write" | "delete", draft?: LibraryDraft): Promise<LibraryDraft[]> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open("sultan-educational-library", 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("drafts", { keyPath: "id" });
+    request.onerror = () => reject(new Error("تعذر حفظ المراجعة على هذا الجهاز"));
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction("drafts", action === "read" ? "readonly" : "readwrite");
+      const store = tx.objectStore("drafts");
+      const req = action === "read" ? store.getAll() : action === "delete" ? store.delete(draft?.id ?? "") : store.put(draft);
+      let rows: LibraryDraft[] = [];
+      req.onsuccess = () => { if (action === "read") rows = req.result; };
+      tx.oncomplete = () => { db.close(); resolve(rows); };
+      tx.onerror = () => { db.close(); reject(new Error("تعذر حفظ المراجعة؛ تحقق من مساحة الجهاز")); };
+    };
+  });
+}

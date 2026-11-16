@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowUpLeft, Bell, Check, ChevronLeft, Eye, EyeOff, HeartHandshake, Inbox, LogOut, Menu, Send, Settings, Type, UserCog, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowUpLeft, Bell, Check, ChevronLeft, Eye, EyeOff, HeartHandshake, Inbox, LibraryBig, LogOut, Menu, Send, Settings, Type, UserCog, X, ZoomIn, ZoomOut } from "lucide-react";
 import {
   IconAdmins, IconAward, IconCommittees, IconCrown, IconDiscipline, IconEvidence, IconExams,
   IconGrowth, IconMadrasati, IconPlans, IconSchedule, IconTeacher, IconUsers, IconVisits,
@@ -46,6 +46,7 @@ const sections = [
   { title: "التعاميم", description: "التعاميم والاطلاع الإلزامي بالتوقيع", icon: IconEvidence, group: "الإدارة" },
   { title: "التقويم الخارجي", description: "متطلبات التقويم والشواهد والجاهزية", icon: IconPlans, group: "الإدارة" },
   { title: "منصة مدرستي", description: "تكامل الخدمات التعليمية", icon: IconMadrasati, group: "التعليم" },
+  { title: "المكتبة التعليمية الذكية", description: "استراتيجيات التدريس وأوراق العمل", icon: LibraryBig, group: "التعليم" },
   { title: "أعمال المعلم", description: "متابعة الممارسات التعليمية", icon: IconTeacher, group: "التعليم" },
   { title: "النمو المهني", description: "التطوير المستمر للكفاءات", icon: IconGrowth, group: "التعليم" },
   { title: "إدارة أداء المعلم", description: "التقييم والزيارات الصفية والتغذية الراجعة", icon: IconVisits, group: "التعليم" },
@@ -90,7 +91,7 @@ function Index() {
   const canOpen = (path: string) => isAdmin || path === "/circulars" || path === "/external-eval"
     || (isTeacher && ["/discipline", "/schedule", "/madrasati", "/teacher-work", "/growth", "/visits", "/recognition"].includes(path))
     || (isStaff && ["/discipline", "/schedule", "/growth", "/recognition"].includes(path))
-    || path === "/performance" || path === "/reports-center"
+    || path === "/performance" || path === "/reports-center" || path === "/educational-library"
     || path === "/assignments"
     || (path === "/participation" && hasParticipation)
     || (path === "/community-partnership" && hasCommunity)
@@ -428,7 +429,7 @@ function Index() {
                       </div>
                       <ArrowUpLeft className="h-4 w-4 shrink-0 text-muted-foreground opacity-40 transition-all duration-300 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary group-hover:opacity-100" />
                     </>);
-                        let lt2: string | null = s.title === "الشراكة المجتمعية" ? "/community-partnership" : s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : s.title === "منصة مدرستي" ? "/madrasati" : s.title === "أعمال المعلم" ? "/teacher-work" : s.title === "النمو المهني" ? "/growth" : s.title === "إدارة أداء المعلم" ? "/visits" : s.title === "التحفيز والتكريم" ? "/recognition" : s.title === "شواهد الأداء والتقارير" ? "/performance" : s.title === "متابعة الإداريين" ? "/admin-followup" : s.title === "الخطط والمتابعة" ? "/plans" : s.title === "الاختبارات والكنترول" ? "/exams" : s.title === "الاستبانات" ? "/surveys" : s.title === "التعاميم" ? "/circulars" : s.title === "التقويم الخارجي" ? "/external-eval" : s.title === "مركز التقارير المدرسية الذكي" ? "/reports-center" : null;
+                        let lt2: string | null = s.title === "المكتبة التعليمية الذكية" ? "/educational-library" : s.title === "الشراكة المجتمعية" ? "/community-partnership" : s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : s.title === "منصة مدرستي" ? "/madrasati" : s.title === "أعمال المعلم" ? "/teacher-work" : s.title === "النمو المهني" ? "/growth" : s.title === "إدارة أداء المعلم" ? "/visits" : s.title === "التحفيز والتكريم" ? "/recognition" : s.title === "شواهد الأداء والتقارير" ? "/performance" : s.title === "متابعة الإداريين" ? "/admin-followup" : s.title === "الخطط والمتابعة" ? "/plans" : s.title === "الاختبارات والكنترول" ? "/exams" : s.title === "الاستبانات" ? "/surveys" : s.title === "التعاميم" ? "/circulars" : s.title === "التقويم الخارجي" ? "/external-eval" : s.title === "مركز التقارير المدرسية الذكي" ? "/reports-center" : null;
                         
                       if (s.title === "صندوق المشاركة المدرسية") return <Link key={s.title} to="/participation" className={cls} style={st}>{content}</Link>;
                       return lt2 && canOpen(lt2)
