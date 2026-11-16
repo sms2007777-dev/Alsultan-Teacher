@@ -21,6 +21,7 @@ import { Route as AuthenticatedCircularsRouteImport } from './routes/_authentica
 import { Route as AuthenticatedCommunityPartnershipRouteImport } from './routes/_authenticated/community-partnership'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedDisciplineRouteImport } from './routes/_authenticated/discipline'
+import { Route as AuthenticatedEducationalLibraryRouteImport } from './routes/_authenticated/educational-library'
 import { Route as AuthenticatedExamsRouteImport } from './routes/_authenticated/exams'
 import { Route as AuthenticatedExternalEvalRouteImport } from './routes/_authenticated/external-eval'
 import { Route as AuthenticatedGrowthRouteImport } from './routes/_authenticated/growth'
@@ -134,6 +135,12 @@ const AuthenticatedDisciplineRoute = AuthenticatedDisciplineRouteImport.update({
   path: '/discipline',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedEducationalLibraryRoute =
+  AuthenticatedEducationalLibraryRouteImport.update({
+    id: '/educational-library',
+    path: '/educational-library',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedExamsRoute = AuthenticatedExamsRouteImport.update({
   id: '/exams',
   path: '/exams',
@@ -430,6 +437,7 @@ export interface FileRoutesByFullPath {
   '/community-partnership': typeof AuthenticatedCommunityPartnershipRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/discipline': typeof AuthenticatedDisciplineRoute
+  '/educational-library': typeof AuthenticatedEducationalLibraryRoute
   '/exams': typeof AuthenticatedExamsRoute
   '/external-eval': typeof AuthenticatedExternalEvalRoute
   '/growth': typeof AuthenticatedGrowthRoute
@@ -492,6 +500,7 @@ export interface FileRoutesByTo {
   '/circulars': typeof AuthenticatedCircularsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/discipline': typeof AuthenticatedDisciplineRoute
+  '/educational-library': typeof AuthenticatedEducationalLibraryRoute
   '/exams': typeof AuthenticatedExamsRoute
   '/external-eval': typeof AuthenticatedExternalEvalRoute
   '/growth': typeof AuthenticatedGrowthRoute
@@ -557,6 +566,7 @@ export interface FileRoutesById {
   '/_authenticated/community-partnership': typeof AuthenticatedCommunityPartnershipRouteWithChildren
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/discipline': typeof AuthenticatedDisciplineRoute
+  '/_authenticated/educational-library': typeof AuthenticatedEducationalLibraryRoute
   '/_authenticated/exams': typeof AuthenticatedExamsRoute
   '/_authenticated/external-eval': typeof AuthenticatedExternalEvalRoute
   '/_authenticated/growth': typeof AuthenticatedGrowthRoute
@@ -622,6 +632,7 @@ export interface FileRouteTypes {
     | '/community-partnership'
     | '/dashboard'
     | '/discipline'
+    | '/educational-library'
     | '/exams'
     | '/external-eval'
     | '/growth'
@@ -684,6 +695,7 @@ export interface FileRouteTypes {
     | '/circulars'
     | '/dashboard'
     | '/discipline'
+    | '/educational-library'
     | '/exams'
     | '/external-eval'
     | '/growth'
@@ -748,6 +760,7 @@ export interface FileRouteTypes {
     | '/_authenticated/community-partnership'
     | '/_authenticated/dashboard'
     | '/_authenticated/discipline'
+    | '/_authenticated/educational-library'
     | '/_authenticated/exams'
     | '/_authenticated/external-eval'
     | '/_authenticated/growth'
@@ -901,6 +914,13 @@ declare module '@tanstack/react-router' {
       path: '/discipline'
       fullPath: '/discipline'
       preLoaderRoute: typeof AuthenticatedDisciplineRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/educational-library': {
+      id: '/_authenticated/educational-library'
+      path: '/educational-library'
+      fullPath: '/educational-library'
+      preLoaderRoute: typeof AuthenticatedEducationalLibraryRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/exams': {
@@ -1281,6 +1301,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCommunityPartnershipRoute: typeof AuthenticatedCommunityPartnershipRouteWithChildren
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDisciplineRoute: typeof AuthenticatedDisciplineRoute
+  AuthenticatedEducationalLibraryRoute: typeof AuthenticatedEducationalLibraryRoute
   AuthenticatedExamsRoute: typeof AuthenticatedExamsRoute
   AuthenticatedExternalEvalRoute: typeof AuthenticatedExternalEvalRoute
   AuthenticatedGrowthRoute: typeof AuthenticatedGrowthRoute
@@ -1331,6 +1352,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedCommunityPartnershipRouteWithChildren,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDisciplineRoute: AuthenticatedDisciplineRoute,
+  AuthenticatedEducationalLibraryRoute: AuthenticatedEducationalLibraryRoute,
   AuthenticatedExamsRoute: AuthenticatedExamsRoute,
   AuthenticatedExternalEvalRoute: AuthenticatedExternalEvalRoute,
   AuthenticatedGrowthRoute: AuthenticatedGrowthRoute,
