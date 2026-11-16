@@ -73,6 +73,16 @@ describe('session need rules', () => {
     const duplicate = { ...analysis, wizard: { plans: [...analysis.wizard.plans, analysis.wizard.plans[0]] } };
     expect(buildRemedialNeedGroups([duplicate])[0]?.students).toHaveLength(1);
   });
+  it('defaults to subject teachers and preserves the assigned teacher, sessions and duration after rebuilding', () => {
+    const source = { ...analysis, wizard: { ...analysis.wizard, info: { teacher: 'معلم المادة' } } };
+    const initial = buildRemedialNeedGroups([source]);
+    expect(initial[0]?.teacher).toBe('معلم المادة');
+    const saved = initial.map(g => ({ ...g, teacher: 'المعلم المكلف', sessions: 2, weeks: 4 }));
+    const reopened = buildRemedialNeedGroups([source], JSON.parse(JSON.stringify(saved)));
+    expect(reopened[0]?.teacher).toBe('المعلم المكلف');
+    expect(reopened[0]?.sessions).toBe(2);
+    expect(reopened[0]?.weeks).toBe(4);
+  });
   it('includes only support-plan students and subjects, excluding remedial and result-only students', () => {
     const groups = buildSupportNeedGroups([analysis, { ...analysis, id: 'no-plan', subject: 'علوم', wizard: { plans: [] } }]);
     expect(groups.map(g => g.subject)).toEqual(['رياضيات']);

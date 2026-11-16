@@ -39,7 +39,7 @@ function buildLinkedNeedGroups(analyses: AnalysisLike[], kind: 'remedial' | 'sup
   return [...groups.values()].map(group => {
     const saved = previous.find(g => g.id === group.id && g.kind === kind);
     if (!saved) return group;
-    return { ...group, sessions: saved.sessions, weeks: saved.weeks, skills: saved.skills || group.skills, reason: saved.reason, decision: saved.decision, committeeNotes: saved.committeeNotes, students: group.students.map(s => ({ ...s, included: saved.students.find(old => normName(old.name) === normName(s.name))?.included ?? true })) };
+    return { ...group, teacher: saved.teacher ?? group.teacher, sessions: saved.sessions, weeks: saved.weeks, skills: saved.skills || group.skills, reason: saved.reason, decision: saved.decision, committeeNotes: saved.committeeNotes, students: group.students.map(s => ({ ...s, included: saved.students.find(old => normName(old.name) === normName(s.name))?.included ?? true })) };
   }).sort((a, b) => a.grade.localeCompare(b.grade, 'ar') || a.subject.localeCompare(b.subject, 'ar') || a.section.localeCompare(b.section, 'ar'));
 }
 
