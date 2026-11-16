@@ -1504,6 +1504,54 @@ export type Database = {
         }
         Relationships: []
       }
+      educational_resources: {
+        Row: {
+          content_hash: string
+          created_at: string
+          created_by: string
+          file_path: string
+          grade: number | null
+          id: string
+          kind: string
+          page_count: number
+          semester: number | null
+          source_hash: string
+          source_name: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          content_hash: string
+          created_at?: string
+          created_by?: string
+          file_path: string
+          grade?: number | null
+          id?: string
+          kind: string
+          page_count?: number
+          semester?: number | null
+          source_hash: string
+          source_name: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          content_hash?: string
+          created_at?: string
+          created_by?: string
+          file_path?: string
+          grade?: number | null
+          id?: string
+          kind?: string
+          page_count?: number
+          semester?: number | null
+          source_hash?: string
+          source_name?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       enrichment_docs: {
         Row: {
           created_at: string
