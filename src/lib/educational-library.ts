@@ -8,22 +8,21 @@ export const detectedSheetSchema = z.object({
   title: z.string(), subject: z.string().nullable(),
   grade: z.number().int().min(1).max(6).nullable(),
   semester: z.number().int().min(1).max(2).nullable(),
-  chapter: z.string().nullable(),
   x: z.number().min(0).max(1), y: z.number().min(0).max(1),
   width: z.number().positive().max(1), height: z.number().positive().max(1),
   continuation: z.boolean(),
 }).refine(s => s.x + s.width <= 1.005 && s.y + s.height <= 1.005, "حدود الورقة خارج الصفحة");
 export const detectionSchema = z.object({ cover: z.boolean(), sheets: z.array(detectedSheetSchema) });
-export type DraftSheet = { id: string; title: string; subject: string | null; grade: number | null; semester: number | null; chapter: string | null; regions: Region[]; thumbnail: string; selected: boolean; saved?: boolean; warning?: string };
-export type LibraryDraft = { id: string; file: File; sourceHash: string; kind: LibraryKind; subject: string | null; grade: number | null; semester: number | null; chapter: string | null; processed: number; total: number; sheets: DraftSheet[] };
-export function validClassification(kind: LibraryKind, subject: string | null, grade: number | null, semester: number | null, chapter: string | null) {
-  return kind === "strategy" || (subject !== null && SUBJECTS.includes(subject) && grade !== null && grade >= 1 && grade <= 6 && semester !== null && [1,2].includes(semester) && chapter !== null && chapter.trim() !== "");
+export type DraftSheet = { id: string; title: string; subject: string | null; grade: number | null; semester: number | null; regions: Region[]; thumbnail: string; selected: boolean; saved?: boolean; warning?: string };
+export type LibraryDraft = { id: string; file: File; sourceHash: string; kind: LibraryKind; subject: string | null; grade: number | null; semester: number | null; processed: number; total: number; sheets: DraftSheet[] };
+export function validClassification(kind: LibraryKind, subject: string | null, grade: number | null, semester: number | null) {
+  return kind === "strategy" || (subject !== null && SUBJECTS.includes(subject) && grade !== null && grade >= 1 && grade <= 6 && semester !== null && [1,2].includes(semester));
 }
 export function librarySaveIssues(kind: LibraryKind, sheets: DraftSheet[]) {
   const selected = sheets.map((sheet, index) => ({ sheet, number: index + 1 })).filter(({ sheet }) => sheet.selected && !sheet.saved);
   return {
     missingTitles: selected.filter(({ sheet }) => !sheet.title.trim()).map(({ number }) => number),
-    missingClassification: selected.filter(({ sheet }) => !validClassification(kind, sheet.subject, sheet.grade, sheet.semester, sheet.chapter)).map(({ number }) => number),
+    missingClassification: selected.filter(({ sheet }) => !validClassification(kind, sheet.subject, sheet.grade, sheet.semester)).map(({ number }) => number),
   };
 }
 export function libraryDraftsForKind(drafts: LibraryDraft[], kind: LibraryKind) {
