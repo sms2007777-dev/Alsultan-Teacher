@@ -1506,6 +1506,7 @@ export type Database = {
       }
       educational_resources: {
         Row: {
+          chapter: string | null
           content_hash: string
           created_at: string
           created_by: string
@@ -1522,6 +1523,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          chapter?: string | null
           content_hash: string
           created_at?: string
           created_by?: string
@@ -1538,6 +1540,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          chapter?: string | null
           content_hash?: string
           created_at?: string
           created_by?: string

@@ -1,0 +1,1 @@
+ALTER TABLE public.educational_resources ADD COLUMN chapter TEXT;
