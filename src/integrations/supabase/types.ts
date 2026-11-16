@@ -1517,6 +1517,7 @@ export type Database = {
           semester: number | null
           source_hash: string
           source_name: string
+          subject: string | null
           title: string
           updated_at: string
         }
@@ -1532,6 +1533,7 @@ export type Database = {
           semester?: number | null
           source_hash: string
           source_name: string
+          subject?: string | null
           title: string
           updated_at?: string
         }
@@ -1547,6 +1549,7 @@ export type Database = {
           semester?: number | null
           source_hash?: string
           source_name?: string
+          subject?: string | null
           title?: string
           updated_at?: string
         }
