@@ -1,0 +1,3 @@
+ALTER TABLE public.educational_resources ADD COLUMN subject text;
+ALTER TABLE public.educational_resources ADD CONSTRAINT educational_resources_subject_check CHECK (subject IS NULL OR subject IN ('لغتي','الرياضيات','العلوم','الدراسات الإسلامية','الدراسات الاجتماعية','اللغة الإنجليزية','المهارات الرقمية','التربية الفنية','التربية البدنية'));
+COMMENT ON COLUMN public.educational_resources.subject IS 'مادة ورقة العمل؛ تبقى فارغة لاستراتيجيات التدريس العامة';
