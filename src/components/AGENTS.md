@@ -6,3 +6,4 @@
 - Teacher result links use teacher_ids and explicit academic-year matching with aggregate reviewed snapshots; same-cohort comparable measurements and executed-plan post-scores remain separate from performance scoring, and teachers read approved own snapshots only.
 
 - Remedial/support needs project their respective wizard plans, with current students and saved recommendations shared by screen/save/print.
+- Temporary assignments use a separate admin-only table with identity snapshots and manual duration/text; they never propagate permanent assignments or permissions, and print through the shared isolated document wrapper.

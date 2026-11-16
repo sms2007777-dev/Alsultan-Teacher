@@ -10,6 +10,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { generateCommitteeTasks, generateMeetingContent } from "@/lib/meetings-ai.functions";
 import { IconCommittees } from "@/components/sultan-icons";
 import { JobDescriptions } from "@/components/job-descriptions";
+import { TemporaryAssignments } from "@/components/temporary-assignments";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/assignments")({
   beforeLoad: ({ context }) => {
@@ -142,7 +144,7 @@ function Signature({ label, name }: { label: string; name: string }) {
 }
 
 function AssignmentsPage() {
-  const [tab, setTab] = useState<"assign" | "committees" | "jobs">("assign");
+  const [tab, setTab] = useState<"assign" | "committees" | "jobs" | "temporary">("assign");
   const [profile, setProfile] = useState<Profile>({ school_name: "", edu_dept: "", principal_name: "" });
   const [editProfile, setEditProfile] = useState<Profile | null>(null);
   const [names, setNames] = useState<{ name: string; hint: string }[]>([]);
@@ -187,13 +189,13 @@ function AssignmentsPage() {
         </div>
         {!profile.school_name && <button onClick={() => setEditProfile(profile)} className="w-full rounded-xl border border-dashed border-gold/60 bg-gold/5 p-4 text-right text-sm">أكمل بيانات الترويسة (اسم المدرسة وإدارة التعليم واسم المدير) لتظهر في القرارات المطبوعة ←</button>}
 
-        <div className="inline-flex rounded-xl border border-border bg-card p-1">
-          {([["assign", "التكليفات", FileSignature], ["committees", "اللجان", Users], ["jobs", "الوصف الوظيفي", BookOpen]] as const).map(([k, l, I]) => (
-            <button key={k} onClick={() => setTab(k)} className={`inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm transition ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}><I className="h-4 w-4" />{l}</button>
+        <div className="flex flex-wrap gap-2 border-b border-border pb-3">
+          {([["assign", "التكليفات", FileSignature], ["temporary", "التكليفات المؤقتة", CalendarDays], ["committees", "اللجان", Users], ["jobs", "الوصف الوظيفي", BookOpen]] as const).map(([k, l, I]) => (
+            <Button key={k} onClick={() => setTab(k)} variant={tab === k ? "default" : "outline"} aria-pressed={tab === k}><I className="h-4 w-4" />{l}</Button>
           ))}
         </div>
 
-        {tab === "assign" ? <AssignTab profile={profile} names={names} print={print} /> : tab === "committees" ? <CommitteesTab profile={profile} names={names} print={print} /> : <JobDescriptions print={print} header={(t) => <DocHeader p={profile} date={today()} title={t} />} />}
+        {tab === "temporary" ? <TemporaryAssignments print={print} principal={profile.principal_name} /> : tab === "assign" ? <AssignTab profile={profile} names={names} print={print} /> : tab === "committees" ? <CommitteesTab profile={profile} names={names} print={print} /> : <JobDescriptions print={print} header={(t) => <DocHeader p={profile} date={today()} title={t} />} />}
       </main>
 
       <datalist id="people">{names.map((n, i) => <option key={i} value={n.name}>{n.hint}</option>)}</datalist>
