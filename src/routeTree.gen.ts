@@ -39,6 +39,7 @@ import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedVisitsRouteImport } from './routes/_authenticated/visits'
 import { Route as CIdRouteImport } from './routes/c.$id'
 import { Route as CommunitySurveyTokenRouteImport } from './routes/community-survey.$token'
+import { Route as DocRequestTokenRouteImport } from './routes/doc-request.$token'
 import { Route as ParentFollowupTokenRouteImport } from './routes/parent-followup.$token'
 import { Route as ParentPartnershipSurveyTokenRouteImport } from './routes/parent-partnership-survey.$token'
 import { Route as ParticipateTokenRouteImport } from './routes/participate.$token'
@@ -230,6 +231,11 @@ const CIdRoute = CIdRouteImport.update({
 const CommunitySurveyTokenRoute = CommunitySurveyTokenRouteImport.update({
   id: '/community-survey/$token',
   path: '/community-survey/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocRequestTokenRoute = DocRequestTokenRouteImport.update({
+  id: '/doc-request/$token',
+  path: '/doc-request/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ParentFollowupTokenRoute = ParentFollowupTokenRouteImport.update({
@@ -455,6 +461,7 @@ export interface FileRoutesByFullPath {
   '/visits': typeof AuthenticatedVisitsRoute
   '/c/$id': typeof CIdRoute
   '/community-survey/$token': typeof CommunitySurveyTokenRoute
+  '/doc-request/$token': typeof DocRequestTokenRoute
   '/parent-followup/$token': typeof ParentFollowupTokenRoute
   '/parent-partnership-survey/$token': typeof ParentPartnershipSurveyTokenRoute
   '/participate/$token': typeof ParticipateTokenRoute
@@ -518,6 +525,7 @@ export interface FileRoutesByTo {
   '/visits': typeof AuthenticatedVisitsRoute
   '/c/$id': typeof CIdRoute
   '/community-survey/$token': typeof CommunitySurveyTokenRoute
+  '/doc-request/$token': typeof DocRequestTokenRoute
   '/parent-followup/$token': typeof ParentFollowupTokenRoute
   '/parent-partnership-survey/$token': typeof ParentPartnershipSurveyTokenRoute
   '/participate/$token': typeof ParticipateTokenRoute
@@ -584,6 +592,7 @@ export interface FileRoutesById {
   '/_authenticated/visits': typeof AuthenticatedVisitsRoute
   '/c/$id': typeof CIdRoute
   '/community-survey/$token': typeof CommunitySurveyTokenRoute
+  '/doc-request/$token': typeof DocRequestTokenRoute
   '/parent-followup/$token': typeof ParentFollowupTokenRoute
   '/parent-partnership-survey/$token': typeof ParentPartnershipSurveyTokenRoute
   '/participate/$token': typeof ParticipateTokenRoute
@@ -650,6 +659,7 @@ export interface FileRouteTypes {
     | '/visits'
     | '/c/$id'
     | '/community-survey/$token'
+    | '/doc-request/$token'
     | '/parent-followup/$token'
     | '/parent-partnership-survey/$token'
     | '/participate/$token'
@@ -713,6 +723,7 @@ export interface FileRouteTypes {
     | '/visits'
     | '/c/$id'
     | '/community-survey/$token'
+    | '/doc-request/$token'
     | '/parent-followup/$token'
     | '/parent-partnership-survey/$token'
     | '/participate/$token'
@@ -778,6 +789,7 @@ export interface FileRouteTypes {
     | '/_authenticated/visits'
     | '/c/$id'
     | '/community-survey/$token'
+    | '/doc-request/$token'
     | '/parent-followup/$token'
     | '/parent-partnership-survey/$token'
     | '/participate/$token'
@@ -822,6 +834,7 @@ export interface RootRouteChildren {
   ReturnRoute: typeof ReturnRoute
   CIdRoute: typeof CIdRoute
   CommunitySurveyTokenRoute: typeof CommunitySurveyTokenRoute
+  DocRequestTokenRoute: typeof DocRequestTokenRoute
   ParentFollowupTokenRoute: typeof ParentFollowupTokenRoute
   ParentPartnershipSurveyTokenRoute: typeof ParentPartnershipSurveyTokenRoute
   ParticipateTokenRoute: typeof ParticipateTokenRoute
@@ -1040,6 +1053,13 @@ declare module '@tanstack/react-router' {
       path: '/community-survey/$token'
       fullPath: '/community-survey/$token'
       preLoaderRoute: typeof CommunitySurveyTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/doc-request/$token': {
+      id: '/doc-request/$token'
+      path: '/doc-request/$token'
+      fullPath: '/doc-request/$token'
+      preLoaderRoute: typeof DocRequestTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/parent-followup/$token': {
@@ -1414,6 +1434,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReturnRoute: ReturnRoute,
   CIdRoute: CIdRoute,
   CommunitySurveyTokenRoute: CommunitySurveyTokenRoute,
+  DocRequestTokenRoute: DocRequestTokenRoute,
   ParentFollowupTokenRoute: ParentFollowupTokenRoute,
   ParentPartnershipSurveyTokenRoute: ParentPartnershipSurveyTokenRoute,
   ParticipateTokenRoute: ParticipateTokenRoute,
