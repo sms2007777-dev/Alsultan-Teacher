@@ -7,6 +7,7 @@
 >
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
+- Document requests use doc_requests (explicit target user ids, derived open/closed state) and doc_submissions guarded by a trigger; parents/students submit via hashed token links with signed uploads, so beneficiaries never see others' files and any new request needs no custom form.
 <!-- LOVABLE:END -->
 - Store day modes separately; share training-absence predicates so leave flags and past records stay unchanged.
 
