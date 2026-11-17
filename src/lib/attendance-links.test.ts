@@ -30,6 +30,21 @@ describe("ارتباط سجلات الدوام", () => {
     if (!record) throw new Error("missing record");
     expect(absenceRecordStatus(record, [{ ...absence, leave_uploaded: true, excuse_note: "إجازة خاصة معتمدة" }])).toBe("بعذر — إجازة خاصة معتمدة");
   });
+  it("يبقي المساءلة الصادرة ويعكس العذر المسجل لاحقًا لنفس الشخص والتاريخ", () => {
+    const record = automaticAbsenceRecords([absence], [], people)[0];
+    if (!record) throw new Error("missing record");
+    const saved = { ...record, id: "issued-record", values: { issued: "original" } };
+    expect(absenceRecordStatus(saved, [absence])).toBe("بدون عذر");
+    const current = [{ ...absence, excused: true, excuse_note: "إجازة مرضية" }];
+    expect(absenceRecordStatus(saved, current)).toBe("بعذر — إجازة مرضية");
+    expect(automaticAbsenceRecords(current, [saved], people)).toHaveLength(0);
+    expect(saved.values).toEqual({ issued: "original" });
+  });
+  it("لا يطبق عذر تاريخ آخر على المساءلة", () => {
+    const record = automaticAbsenceRecords([absence], [], people)[0];
+    if (!record) throw new Error("missing record");
+    expect(absenceRecordStatus(record, [absence, { ...absence, absence_date: "2026-11-13", excused: true }])).toBe("بدون عذر");
+  });
   it("لا يخلط سجل الإداري والمعلم", () => {
     const existing = automaticAbsenceRecords([absence], [], people);
     expect(automaticAbsenceRecords([{ ...absence, is_staff: true }], existing, people)).toHaveLength(1);

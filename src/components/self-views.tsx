@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { newestFirst } from "@/components/pd-programs";
 import { isTrainingAbsence } from "@/lib/absence-accountability";
 import { automaticAbsenceRecords, absenceRecordStatus, projectAssembly } from "@/lib/attendance-links";
+import { useAttendanceRefresh } from "@/hooks/use-attendance-refresh";
 
 /** عروض شخصية للقراءة فقط: يرى المستخدم بياناته وحده، وRLS يقصر القراءة على سجلاته. */
 const hij = (d: string | null) => { if (!d) return "—"; try { return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d.slice(0, 10) + "T12:00:00")); } catch { return d; } };
@@ -141,7 +142,7 @@ type PersonRef = { id: string; full_name: string; staff: boolean };
 export function MyDiscipline() {
   const [me, setMe] = useState<PersonRef | null | undefined>(undefined);
   const [d, setD] = useState<{ abs: any[]; late: any[]; acc: any[]; asm: any[]; sup: any[]; duty: any[]; perm: any[] } | null>(null);
-  useEffect(() => { void (async () => {
+  const loadDiscipline = async () => {
     const { data: u } = await supabase.auth.getUser(); const uid = u.user?.id ?? "";
     const [t, s] = await Promise.all([supabase.from("teachers").select("id, full_name").eq("user_id", uid).maybeSingle(), supabase.from("staff").select("id, full_name").eq("user_id", uid).maybeSingle()]);
     const p = t.data ? { ...t.data, staff: false } : s.data ? { ...s.data, staff: true } : null; setMe(p); if (!p) return;
@@ -160,7 +161,9 @@ export function MyDiscipline() {
     const automatic = automaticAbsenceRecords(absences, saved, [{ id: p.id, name: p.full_name, nid: "", position: p.staff ? "إداري" : "معلم", specialty: "", staff: p.staff }]);
     const assembly = projectAssembly((asm.data ?? []).map(a => ({ ...a, teacher_id: p.id })), late.data ?? [], absences).sort((a, b) => b.assembly_date.localeCompare(a.assembly_date));
     setD({ abs: absences, late: late.data ?? [], acc: [...saved, ...automatic].sort((a,b) => b.record_date.localeCompare(a.record_date)), asm: assembly, sup: sup.data ?? [], duty: duty.data ?? [], perm: perm.data ?? [] });
-  })(); }, []);
+  };
+  useEffect(() => { void loadDiscipline(); }, []);
+  useAttendanceRefresh(loadDiscipline);
   const Row = ({ a, b, tone }: { a: ReactNode; b: ReactNode; tone?: "bad" | "ok" | undefined }) => <li className="flex flex-wrap justify-between gap-2 border-b border-border py-2 text-sm"><span>{a}</span><span className={tone === "bad" ? "text-destructive" : tone === "ok" ? "text-primary" : "text-muted-foreground"}>{b}</span></li>;
   const today = new Date().toISOString().slice(0, 10);
   return (
