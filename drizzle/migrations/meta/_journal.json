@@ -1205,6 +1205,13 @@
       "when": 1794817401344,
       "tag": "0171_deprecate_chapter_on_educational_resources",
       "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1794908829693,
+      "tag": "0172_create_doc_requests",
+      "breakpoints": true
     }
   ]
 }
