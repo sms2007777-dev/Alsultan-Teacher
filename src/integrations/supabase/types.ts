@@ -1411,6 +1411,47 @@ export type Database = {
         }
         Relationships: []
       }
+      doc_request_links: {
+        Row: {
+          active: boolean
+          created_at: string
+          expires_on: string | null
+          request_id: string
+          scope: string
+          token: string
+          token_hash: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          expires_on?: string | null
+          request_id: string
+          scope?: string
+          token: string
+          token_hash: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          expires_on?: string | null
+          request_id?: string
+          scope?: string
+          token?: string
+          token_hash?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "doc_request_links_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: true
+            referencedRelation: "doc_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       doc_requests: {
         Row: {
           allow_image: boolean

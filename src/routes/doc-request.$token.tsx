@@ -5,8 +5,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, FileUp, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { docRequestPublicInfo, docRequestPublicSubmit, docRequestPublicUpload } from "@/lib/doc-requests.functions";
-import { acceptedMime, fileIssue, GRADES } from "@/lib/doc-requests";
+import { docRequestMemberInfo, docRequestMemberSubmit, docRequestMemberUpload, docRequestPublicInfo, docRequestPublicSubmit, docRequestPublicUpload } from "@/lib/doc-requests.functions";
+import { acceptedMime, AUDIENCES, fileIssue, GRADES, STATUS_LABEL, type DocStatus } from "@/lib/doc-requests";
+import { useEffect } from "react";
 
 const options = (token: string) => queryOptions({ queryKey: ["doc-request-public", token], queryFn: () => docRequestPublicInfo({ data: { token } }) });
 export const Route = createFileRoute("/doc-request/$token")({
@@ -31,6 +32,7 @@ function PublicUpload() {
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [done, setDone] = useState(false);
   const parents = data.audience === "parents";
+  if (data.audience === "teachers" || data.audience === "staff") return <MemberUpload token={token} info={data} />;
   if (done) return <main dir="rtl" className="mx-auto max-w-xl px-6 py-20 text-center"><CheckCircle2 className="mx-auto mb-6 size-16 text-primary" /><h1 className="text-2xl font-bold">تم رفع المستند بنجاح</h1><p className="mt-3 text-muted-foreground">ستراجعه المدرسة، شكرًا لك.</p></main>;
   async function send(e: React.FormEvent) {
     e.preventDefault(); setError("");
@@ -53,7 +55,7 @@ function PublicUpload() {
     <p className="text-sm text-muted-foreground">منصة السلطان الذكية · آخر موعد {data.due_date}</p>
     <h1 className="mt-2 text-3xl font-bold leading-10">{data.title}</h1>
     {data.description && <p className="mt-4 whitespace-pre-line leading-8 text-muted-foreground">{data.description}</p>}
-    {data.state !== "open" ? <p className="mt-8 rounded-xl border border-border bg-muted p-5 text-center font-bold">{data.state === "scheduled" ? `يبدأ استقبال الملفات في ${data.start_date}` : "انتهت مهلة هذا الطلب"}</p> :
+    {data.state !== "open" ? <Closed info={data} /> :
     <form onSubmit={send} className="mt-8 space-y-5 rounded-2xl border border-border bg-card p-5 shadow-sm">
       {parents && <label className="block text-sm font-bold">اسم ولي الأمر<input className={input} maxLength={120} value={form.parentName} onChange={(e) => setForm({ ...form, parentName: e.target.value })} /></label>}
       <label className="block text-sm font-bold">اسم الطالب<input className={input} maxLength={120} value={form.studentName} onChange={(e) => setForm({ ...form, studentName: e.target.value })} /></label>
@@ -71,4 +73,55 @@ function PublicUpload() {
       <Button type="submit" disabled={busy} className="w-full"><Upload className="size-4" />{busy ? "جارٍ الرفع…" : "رفع المستند"}</Button>
     </form>}
   </main>;
+}
+
+type Info = Awaited<ReturnType<typeof docRequestPublicInfo>>;
+function Closed({ info }: { info: Info }) {
+  const msg = info.state === "scheduled" ? `يبدأ استقبال الملفات في ${info.start_date}` : info.state === "stopped" ? "الرابط موقوف حاليًا من إدارة المدرسة" : info.state === "expired" ? "انتهت صلاحية هذا الرابط" : "انتهت مهلة هذا الطلب";
+  return <p className="mt-8 rounded-xl border border-border bg-muted p-5 text-center font-bold">{msg}</p>;
+}
+
+/** المعلم والإداري: يُطلب تسجيل الدخول ثم يظهر اسمه من المنصة للتحقق قبل الرفع */
+function MemberUpload({ token, info }: { token: string; info: Info }) {
+  const infoFn = useServerFn(docRequestMemberInfo), prepare = useServerFn(docRequestMemberUpload), submit = useServerFn(docRequestMemberSubmit);
+  const [signed, setSigned] = useState<boolean | null>(null);
+  const [me, setMe] = useState<Awaited<ReturnType<typeof docRequestMemberInfo>> | null>(null);
+  const [files, setFiles] = useState<File[]>([]), [confirmed, setConfirmed] = useState(false);
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [done, setDone] = useState(false);
+  async function load() { try { setMe(await infoFn({ data: { token } })); } catch (e) { setError(e instanceof Error ? e.message : "تعذر التحقق"); } }
+  useEffect(() => { supabase.auth.getUser().then(({ data }) => { setSigned(!!data.user); if (data.user) void load(); }); }, []);
+  async function send(e: React.FormEvent) {
+    e.preventDefault(); setError("");
+    if (!confirmed) return setError("أكّد أن الاسم الظاهر هو اسمك");
+    const issue = fileIssue(info, files); if (issue) return setError(issue);
+    setBusy(true);
+    try {
+      const { uploads } = await prepare({ data: { token, files: files.map((f) => ({ name: f.name, type: f.type, size: f.size })) } });
+      for (const [i, u] of uploads.entries()) { const r = await supabase.storage.from("doc-requests").uploadToSignedUrl(u.path, u.token, files[i]!, { contentType: u.mime }); if (r.error) throw new Error("تعذر رفع الملف"); }
+      await submit({ data: { token, files: uploads.map(({ path, name, mime, size }) => ({ path, name, mime, size })) } });
+      setDone(true);
+    } catch (err) { setError(err instanceof Error ? err.message : "تعذر الرفع"); } finally { setBusy(false); }
+  }
+  const head = <><FileUp className="mb-4 size-12 text-gold" /><p className="text-sm text-muted-foreground">منصة السلطان الذكية · {AUDIENCES[info.audience]} · آخر موعد {info.due_date}</p><h1 className="mt-2 text-3xl font-bold leading-10">{info.title}</h1>{info.description && <p className="mt-4 whitespace-pre-line leading-8 text-muted-foreground">{info.description}</p>}</>;
+  const box = "mt-8 rounded-2xl border border-border bg-card p-5 text-center shadow-sm";
+  let body: React.ReactNode;
+  if (done) body = <div className={box}><CheckCircle2 className="mx-auto mb-3 size-14 text-primary" /><p className="text-xl font-bold">تم رفع المستند بنجاح</p></div>;
+  else if (info.state !== "open") body = <Closed info={info} />;
+  else if (signed === null || (signed && !me && !error)) body = <p className={box}>جارٍ التحقق…</p>;
+  else if (!signed) body = <div className={box}><p className="mb-4 font-bold">سجّل الدخول بحسابك في المنصة للتحقق من هويتك ثم ارفع المستند</p><Button asChild className="w-full"><a href={`/?redirect=${encodeURIComponent(`/doc-request/${token}`)}`}>تسجيل الدخول</a></Button></div>;
+  else if (!me) body = <p role="alert" className={`${box} font-bold text-destructive`}>{error}</p>;
+  else if (!me.eligible) body = <p className={`${box} font-bold`}>هذا الطلب غير موجه إلى حسابك.</p>;
+  else if (!me.can) body = <div className={box}><p className="font-bold">حالة طلبك: {STATUS_LABEL[me.status as DocStatus]}</p><p className="mt-2 text-sm text-muted-foreground">سبق رفع المستند لهذا الطلب.</p></div>;
+  else body = <form onSubmit={send} className="mt-8 space-y-5 rounded-2xl border border-border bg-card p-5 shadow-sm">
+    {me.status !== "none" && <p className="rounded-lg bg-muted p-3 text-sm">الحالة: <b>{STATUS_LABEL[me.status as DocStatus]}</b>{me.review_note && <> · ملاحظة: {me.review_note}</>}</p>}
+    <div className="rounded-xl bg-muted p-4"><p className="text-xs text-muted-foreground">الاسم المسجل في المنصة</p><p className="text-lg font-bold">{me.name || "—"}</p>
+      <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />أؤكد أن هذا اسمي</label></div>
+    <label className="block cursor-pointer rounded-xl border-2 border-dashed border-primary/40 p-6 text-center hover:bg-muted">
+      <Upload className="mx-auto mb-2 size-8 text-primary" /><span className="font-bold">{files.length ? files.map((f) => f.name).join("، ") : `اختر ${info.allow_multiple ? "الملفات" : "الملف"}`}</span>
+      <span className="mt-1 block text-xs text-muted-foreground">{[info.allow_image && "صورة", info.allow_pdf && "PDF"].filter(Boolean).join(" أو ")} · حتى 10 ميجابايت</span>
+      <input type="file" className="sr-only" multiple={info.allow_multiple} accept={acceptedMime(info).join(",")} onChange={(e) => setFiles([...(e.target.files ?? [])])} /></label>
+    {error && <p role="alert" className="text-sm font-bold text-destructive">{error}</p>}
+    <Button type="submit" disabled={busy} className="w-full"><Upload className="size-4" />{busy ? "جارٍ الرفع…" : me.status !== "none" ? "تحديث الرفع" : "رفع المستند"}</Button>
+  </form>;
+  return <main dir="rtl" className="mx-auto max-w-2xl px-4 py-10 sm:px-8">{head}{body}</main>;
 }

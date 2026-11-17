@@ -62,3 +62,19 @@ export function requestStats(r: Pick<DocRequest, "audience" | "targets" | "expec
   const rate = total ? Math.round((done / total) * 100) : 0;
   return { total, done, approved, returned, review: done - approved - returned, pending, rate };
 }
+
+export type DocLinkScope = "all" | "targets";
+export type DocLink = { active: boolean; expires_on: string | null; scope: DocLinkScope };
+/** الرابط يعمل فقط إذا كان مفعّلًا وضمن صلاحيته والطلب نفسه مفتوح */
+export function linkState(link: DocLink, r: Pick<DocRequest, "closed" | "start_date" | "due_date">, today = todayISO()): "stopped" | "expired" | "scheduled" | "open" | "closed" {
+  if (!link.active) return "stopped";
+  if (link.expires_on && today > link.expires_on) return "expired";
+  return requestState(r, today);
+}
+/** المعلم/الإداري: المستهدف دائمًا، وعند «متاح للجميع» أي منسوب من الفئة نفسها */
+export function memberEligible(r: Pick<DocRequest, "audience" | "targets">, scope: DocLinkScope, userId: string, group: "teachers" | "staff" | null) {
+  if (isPublicAudience(r.audience)) return false;
+  if (r.targets.includes(userId)) return true;
+  return scope === "all" && group === r.audience;
+}
+export const whatsappShare = (title: string, url: string) => `https://wa.me/?text=${encodeURIComponent(`${title}\nرابط رفع المستند:\n${url}`)}`;
