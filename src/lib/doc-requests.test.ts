@@ -22,3 +22,14 @@ describe("doc requests", () => {
   });
   it("normalizes student identity for dedupe", () => expect(dedupeKey(" أحمد  علي ", "الثالث", "1")).toBe(dedupeKey("احمد علي", "الثالث", "1")));
 });
+
+import { linkState, memberEligible } from "./doc-requests";
+describe("روابط الطلبات المستقلة", () => {
+  const r = { closed: false, start_date: "2026-11-01", due_date: "2026-11-30" };
+  it("الرابط الموقوف لا يقبل الرفع", () => expect(linkState({ active: false, expires_on: null, scope: "all" }, r, "2026-11-10")).toBe("stopped"));
+  it("انتهاء صلاحية الرابط يوقفه قبل موعد الطلب", () => expect(linkState({ active: true, expires_on: "2026-11-05", scope: "all" }, r, "2026-11-06")).toBe("expired"));
+  it("إعادة التفعيل والتمديد تفتح الرابط", () => expect(linkState({ active: true, expires_on: "2026-11-20", scope: "all" }, r, "2026-11-10")).toBe("open"));
+  const req = { audience: "teachers" as const, targets: ["a"] };
+  it("المستهدفون فقط: غير المستهدف مرفوض", () => expect(memberEligible(req, "targets", "b", "teachers")).toBe(false));
+  it("متاح للجميع: يقبل معلمًا من الفئة نفسها فقط", () => { expect(memberEligible(req, "all", "b", "teachers")).toBe(true); expect(memberEligible(req, "all", "b", "staff")).toBe(false); });
+});
