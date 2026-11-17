@@ -14,7 +14,7 @@ export const detectedSheetSchema = z.object({
 }).refine(s => s.x + s.width <= 1.005 && s.y + s.height <= 1.005, "حدود الورقة خارج الصفحة");
 export const detectionSchema = z.object({ cover: z.boolean(), sheets: z.array(detectedSheetSchema) });
 export type DraftSheet = { id: string; title: string; subject: string | null; grade: number | null; semester: number | null; regions: Region[]; thumbnail: string; selected: boolean; saved?: boolean; warning?: string };
-export type LibraryDraft = { id: string; file: File; sourceHash: string; kind: LibraryKind; subject: string | null; grade: number | null; semester: number | null; processed: number; total: number; sheets: DraftSheet[] };
+export type LibraryDraft = { id: string; file: File; sourceHash: string; kind: LibraryKind; subject: string | null; grade: number | null; semester: number | null; processed: number; total: number; sheets: DraftSheet[]; readingError?: string };
 export function validClassification(kind: LibraryKind, subject: string | null, grade: number | null, semester: number | null) {
   return kind === "strategy" || (subject !== null && SUBJECTS.includes(subject) && grade !== null && grade >= 1 && grade <= 6 && semester !== null && [1,2].includes(semester));
 }
@@ -27,6 +27,14 @@ export function librarySaveIssues(kind: LibraryKind, sheets: DraftSheet[]) {
 }
 export function libraryDraftsForKind(drafts: LibraryDraft[], kind: LibraryKind) {
   return drafts.filter(draft => draft.kind === kind);
+}
+export function libraryReadingPages(draft: LibraryDraft): number[] {
+  const pages = new Set(draft.sheets.filter(s => s.selected && !s.saved && !s.title.trim()).flatMap(s => s.regions.map(r => r.page)));
+  for (let page = draft.processed + 1; page <= draft.total; page++) pages.add(page);
+  return [...pages].sort((a, b) => a - b);
+}
+export function worksheetSelectionReady(grade: number | null, semester: number | null, subject: string | null) {
+  return validClassification("worksheet", subject, grade, semester);
 }
 export function splitRegion(region: Region, axis: "horizontal" | "vertical"): [Region, Region] {
   return axis === "horizontal"
