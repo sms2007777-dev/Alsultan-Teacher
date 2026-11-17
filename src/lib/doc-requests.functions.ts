@@ -1,13 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { acceptedMime, canSubmit, dedupeKey, MAX_FILE_BYTES, MAX_FILES, requestState, type DocFile, type DocRequest } from "./doc-requests";
 
 const tokenSchema = z.string().regex(/^[a-f0-9]{64}$/);
 async function hash(token: string) { return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token))), (x) => x.toString(16).padStart(2, "0")).join(""); }
 async function admin() { return (await import("@/integrations/supabase/client.server")).supabaseAdmin; }
-async function requireAdmin(context: { supabase: { rpc: (...a: never[]) => unknown }; userId: string }) {
-  const { data, error } = await (context.supabase as never as { rpc: (n: string, a: object) => Promise<{ data: boolean | null; error: unknown }> }).rpc("has_role", { _user_id: context.userId, _role: "admin" });
+async function requireAdmin(context: { supabase: SupabaseClient<Database>; userId: string }) {
+  const { data, error } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
   if (error || !data) throw new Error("غير مصرح");
 }
 async function byToken(token: string) {
@@ -20,7 +22,7 @@ async function byToken(token: string) {
 export type DocPerson = { user_id: string; name: string; group: "teachers" | "staff" };
 /** قائمة المعلمين والإداريين أصحاب الحسابات (للمدير فقط) */
 export const docRequestDirectory = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }): Promise<DocPerson[]> => {
-  await requireAdmin(context as never);
+  await requireAdmin(context);
   const db = await admin();
   const [t, s] = await Promise.all([
     db.from("teachers").select("user_id,full_name").not("user_id", "is", null),
@@ -35,7 +37,7 @@ export const docRequestDirectory = createServerFn({ method: "GET" }).middleware(
 
 /** إنشاء رابط عام جديد (يبطل السابق) */
 export const docRequestLink = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((x: { id: string }) => z.object({ id: z.string().uuid() }).parse(x)).handler(async ({ data, context }) => {
-  await requireAdmin(context as never);
+  await requireAdmin(context);
   const token = crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "");
   const { error } = await context.supabase.from("doc_requests").update({ token_hash: await hash(token) }).eq("id", data.id);
   if (error) throw new Error("تعذر إنشاء الرابط");
