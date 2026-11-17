@@ -92,7 +92,8 @@ function SchedulePage() {
         .substitution-print-table{width:100%!important;max-width:100%!important;overflow:visible!important;border-radius:0!important;background:#fff!important}
         .substitution-print-table table{width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:8.5px!important}
         .substitution-print-table th,.substitution-print-table td{border:1px solid #777!important;padding:2mm!important;white-space:normal!important;overflow-wrap:anywhere!important;vertical-align:middle!important}
-        .substitution-print-table th:nth-child(1){width:8%!important}.substitution-print-table th:nth-child(2){width:21%!important}.substitution-print-table th:nth-child(3){width:14%!important}.substitution-print-table th:nth-child(4){width:18%!important}.substitution-print-table th:nth-child(5){width:23%!important}.substitution-print-table th:nth-child(6){width:16%!important}
+        .substitution-print-table th:nth-child(1){width:21%!important}.substitution-print-table th:nth-child(2){width:14%!important}.substitution-print-table th:nth-child(3){width:8%!important}.substitution-print-table th:nth-child(4){width:18%!important}.substitution-print-table th:nth-child(5){width:23%!important}.substitution-print-table th:nth-child(6){width:16%!important}
+        .substitution-print-table .sub-period-badge{color:#000!important;border-color:#000!important;font-weight:800!important}
       }`}</style>
       <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-5 sm:px-8">
@@ -974,7 +975,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
             .schedule-print-page{padding:3mm!important;border:0!important}
             .substitution-print-table table{font-size:${fs}px!important}
             .substitution-print-table th,.substitution-print-table td{padding:${pad}mm 1.5mm!important;line-height:1.25!important}
-            .substitution-print-table th:nth-child(1){width:9%!important}.substitution-print-table th:nth-child(2){width:22%!important}.substitution-print-table th:nth-child(3){width:15%!important}.substitution-print-table th:nth-child(4){width:16%!important}.substitution-print-table th:nth-child(5){width:24%!important}.substitution-print-table th:nth-child(6){width:14%!important}
+            .substitution-print-table th:nth-child(1){width:22%!important}.substitution-print-table th:nth-child(2){width:15%!important}.substitution-print-table th:nth-child(3){width:9%!important}.substitution-print-table th:nth-child(4){width:16%!important}.substitution-print-table th:nth-child(5){width:24%!important}.substitution-print-table th:nth-child(6){width:14%!important}
             .substitution-print-table tr{break-inside:avoid!important;page-break-inside:avoid!important}
             .substitution-print-table .sub-period-badge{width:${bd}mm!important;height:${bd}mm!important;font-size:${fs}px!important;border-width:1px!important}
             .substitution-print-table .sub-staff-tag{display:none!important}
@@ -1047,7 +1048,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
         )}
         <div className="substitution-print-table overflow-x-auto rounded-2xl border border-border bg-card">
           <table className="w-full min-w-[640px] text-sm">
-            <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>{["الحصة", "المعلم الغائب", "الفصل", "المادة", "المعلم المنتظر", "التوقيع"].map((h) => <th key={h} className="p-3 text-right">{h}</th>)}</tr></thead>
+            <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>{["المعلم الغائب", "الفصل", "الحصة", "المادة", "المعلم المنتظر", "التوقيع"].map((h) => <th key={h} className="p-3 text-right">{h}</th>)}</tr></thead>
             <tbody>
               {day === null ? <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">اليوم المختار عطلة.</td></tr>
                 : !absent.length ? <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">لا يوجد غياب مسجل لهذا اليوم. أضف الغائبين لتوليد الانتظار.</td></tr>
@@ -1057,9 +1058,9 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
                   const cands = candidates(n.period, n);
                   return (
                     <tr key={`${n.teacher_id}-${n.period}`} className="border-t border-border">
-                      <td className="p-3"><span className="sub-period-badge inline-grid h-8 w-8 place-items-center rounded-full border border-gold/50 font-display text-gold">{ar(n.period)}</span></td>
                       <td className="p-3">{name(n.teacher_id)}</td>
                       <td className="p-3">{classLabel(n.grade, n.section)}</td>
+                      <td className="p-3"><span className="sub-period-badge inline-grid h-8 w-8 place-items-center rounded-full border border-gold/50 font-display text-gold">{ar(n.period)}</span></td>
                       <td className="p-3">{n.subject}</td>
                       <td className="p-3">
                         {cur?.substitute_staff_id ? (
