@@ -14,7 +14,7 @@ export const detectedSheetSchema = z.object({
 }).refine(s => s.x + s.width <= 1.005 && s.y + s.height <= 1.005, "حدود الورقة خارج الصفحة");
 export const detectionSchema = z.object({ cover: z.boolean(), sheets: z.array(detectedSheetSchema) });
 export type DraftSheet = { id: string; title: string; subject: string | null; grade: number | null; semester: number | null; regions: Region[]; thumbnail: string; selected: boolean; saved?: boolean; warning?: string };
-export type LibraryDraft = { id: string; file: File; sourceHash: string; kind: LibraryKind; subject: string | null; grade: number | null; semester: number | null; processed: number; total: number; sheets: DraftSheet[] };
+export type LibraryDraft = { id: string; file: File; sourceHash: string; kind: LibraryKind; subject: string | null; grade: number | null; semester: number | null; processed: number; total: number; sheets: DraftSheet[]; readingError?: string };
 export function validClassification(kind: LibraryKind, subject: string | null, grade: number | null, semester: number | null) {
   return kind === "strategy" || (subject !== null && SUBJECTS.includes(subject) && grade !== null && grade >= 1 && grade <= 6 && semester !== null && [1,2].includes(semester));
 }

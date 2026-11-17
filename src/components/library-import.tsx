@@ -48,10 +48,17 @@ export function LibraryImport({ kind, subject, grade, semester, onSaved, onRevie
         const { canvas, image, text } = await renderLibraryPage(doc,p);
         const result = await analyze({ data: { image, text, kind: next.kind, previousTitle: next.sheets.filter(s=>s.regions.every(r=>r.page<p)).at(-1)?.title ?? "" } });
         // Replace only unresolved placeholders after a successful analysis; never discard manual or saved sheets.
-        const retained = next.sheets.filter(s=>!(s.selected && !s.saved && !s.title.trim() && s.regions.some(r=>r.page===p)));
-        const hasReviewedSheet = retained.some(s=>s.regions.some(r=>r.page===p));
-        next.sheets = retained;
-        if (result.cover || !result.sheets.length) {
+        const unresolved = (s: DraftSheet) => s.selected && !s.saved && !s.title.trim() && s.regions.some(r=>r.page===p);
+        const hasReviewedSheet = next.sheets.some(s=>!unresolved(s) && s.regions.some(r=>r.page===p));
+        if (hasReviewedSheet) {
+          next.sheets = next.sheets.map(s=>{
+            if (!unresolved(s)) return s;
+            const region=s.regions.find(r=>r.page===p);
+            const detected=result.sheets.find(r=>region && r.x<=region.x+region.width/2 && r.x+r.width>=region.x+region.width/2 && r.y<=region.y+region.height/2 && r.y+r.height>=region.y+region.height/2);
+            return detected?{...s,title:detected.title,subject:s.subject??detected.subject,grade:s.grade??detected.grade,semester:s.semester??detected.semester,warning:detected.title?"":"لم يُستخرج العنوان"}:s;
+          });
+        } else next.sheets = next.sheets.filter(s=>!unresolved(s));
+        if (!hasReviewedSheet && (result.cover || !result.sheets.length)) {
           next.sheets.push({id:crypto.randomUUID(),title:"",subject:next.subject,grade:next.grade,semester:next.semester,regions:[{page:p,x:0,y:0,width:1,height:1}],thumbnail:cropThumbnail(canvas,{page:p,x:0,y:0,width:1,height:1}),selected:false,warning:"غلاف أو صفحة فارغة — مستبعدة من الحفظ"});
         } else {
           for (const s of result.sheets) {
@@ -62,10 +69,14 @@ export function LibraryImport({ kind, subject, grade, semester, onSaved, onRevie
             else next.sheets.push({ id:crypto.randomUUID(),title:s.title,subject:next.subject ?? s.subject,grade:next.grade ?? s.grade,semester:next.semester ?? s.semester,regions:[region],thumbnail:cropThumbnail(canvas,region),selected:true,warning:!s.title ? "لم يُستخرج العنوان" : "" });
           }
         }
-        next = {...next, processed:Math.max(next.processed,p), sheets:[...next.sheets]};
+        next = {...next, processed:Math.max(next.processed,p), sheets:[...next.sheets], readingError:undefined};
         await commit(next);
         (await doc.getPage(p)).cleanup();
       }
+    } catch (e) {
+      next={...next,readingError:e instanceof Error?e.message:"تعذرت القراءة؛ المراجعة محفوظة"};
+      await commit(next);
+      throw e;
     } finally { await doc.loadingTask.destroy(); }
   }
   async function upload(files: File[]) {
@@ -166,6 +177,7 @@ export function LibraryImport({ kind, subject, grade, semester, onSaved, onRevie
     {busy && <div className="flex items-center gap-3 rounded-md bg-muted p-3 text-sm" role="status"><LoaderCircle className="h-4 w-4 shrink-0 animate-spin"/><span className="min-w-0 flex-1 break-words">{status || "تجهيز الملفات…"}</span><Button size="icon" variant="outline" title="إيقاف بعد الصفحة الحالية" aria-label="إيقاف بعد الصفحة الحالية" onClick={()=>{stop.current=true;}}><Pause className="h-4 w-4"/></Button></div>}
     <div className="flex flex-wrap gap-2">{visibleDrafts.map(d=><Button key={d.id} variant={active===d.id?"default":"outline"} className="max-w-full h-auto text-start whitespace-normal" onClick={()=>setActive(d.id)}>{d.file.name} · {d.processed}/{d.total||"—"}</Button>)}</div>
     {current && <>
+      {current.readingError&&<p role="alert" className="rounded-md border border-destructive p-3 text-sm text-destructive break-words">{current.readingError}</p>}
       <div className="flex flex-wrap items-center gap-2"><span className="flex-1 text-sm text-muted-foreground">{current.sheets.filter(s=>s.selected&&!s.saved).length} ورقة محددة</span><Button disabled={busy} onClick={()=>void save(current)}><Save className="h-4 w-4"/>حفظ المحدد نهائيًا</Button><Button variant="ghost" size="icon" disabled={busy} aria-label="حذف المسودة" title="حذف المسودة" onClick={async()=>{if(!confirm("حذف هذه المراجعة من الجهاز؟ المصادر المحفوظة لن تتغير."))return;await draftStore("delete",current);latest.current=latest.current.filter(x=>x.id!==current.id);setDrafts(latest.current);setActive(null);}}><Trash2 className="h-4 w-4"/></Button></div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{current.sheets.map((s,i)=><article key={s.id} className="overflow-hidden rounded-lg border border-border bg-card">
         <div className="relative aspect-[4/3] bg-muted overflow-hidden"><img src={s.thumbnail} alt={s.title||`الورقة ${i+1}`} className="h-full w-full object-contain"/><label className="absolute top-2 right-2 flex items-center gap-2 rounded-md bg-card px-2 py-1 text-xs"><input type="checkbox" checked={s.selected} disabled={busy||s.saved} onChange={e=>void patchSheet(current,s.id,{selected:e.target.checked})}/>{s.saved?<><Check className="h-3 w-3"/>محفوظة</>:"تضمين"}</label></div>
