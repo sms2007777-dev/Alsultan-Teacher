@@ -24,6 +24,7 @@ export const analyzeLibraryPage = createServerFn({ method: "POST" })
       return detectionSchema.parse(JSON.parse(text));
     } catch (e) {
       console.error("Library OCR failed", e instanceof GatewayError ? { code: e.code, ids: e.ids } : "invalid extraction");
+      if (e instanceof GatewayError && e.httpStatus === 402) throw new Error("توقفت القراءة بسبب رصيد الذكاء الاصطناعي؛ راجع الرصيد والطلبات المعلقة في مساحة العمل، ثم اختر استكمال القراءة لجميع الملفات. المراجعة محفوظة ولم تُتخطَّ الصفحة.");
       throw new Error(e instanceof GatewayError ? `توقفت خدمة القراءة: ${e.message}. لم تُتخطَّ الصفحة؛ المراجعة محفوظة ويمكن استكمال الملفات جماعيًا.` : "تعذر استخراج هذه الصفحة؛ لم تُتخطَّ ويمكن استكمال القراءة جماعيًا من المراجعة.");
     }
   });

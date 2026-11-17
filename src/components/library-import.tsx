@@ -69,7 +69,7 @@ export function LibraryImport({ kind, subject, grade, semester, onSaved, onRevie
             else next.sheets.push({ id:crypto.randomUUID(),title:s.title,subject:next.subject ?? s.subject,grade:next.grade ?? s.grade,semester:next.semester ?? s.semester,regions:[region],thumbnail:cropThumbnail(canvas,region),selected:true,warning:!s.title ? "لم يُستخرج العنوان" : "" });
           }
         }
-        next = {...next, processed:Math.max(next.processed,p), sheets:[...next.sheets], readingError:undefined};
+        next = {...next, processed:Math.max(next.processed,p), sheets:[...next.sheets], readingError:""};
         await commit(next);
         (await doc.getPage(p)).cleanup();
       }
