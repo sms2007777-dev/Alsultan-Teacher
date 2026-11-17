@@ -4,7 +4,7 @@ export type DocStatus = "submitted" | "approved" | "returned";
 export type DocRequest = {
   id: string; title: string; description: string; audience: DocAudience; target_all: boolean; targets: string[];
   expected_count: number | null; start_date: string; due_date: string; allow_image: boolean; allow_pdf: boolean;
-  allow_multiple: boolean; allow_update: boolean; closed: boolean; reminder_at: string | null; reminder_targets: string[]; created_at: string;
+  allow_multiple: boolean; allow_update: boolean; closed: boolean; reminder_at: string | null; reminder_targets: string[]; token_hash: string | null; created_at: string;
 };
 export type DocSubmission = {
   id: string; request_id: string; user_id: string | null; submitter_name: string; student_name: string; grade: string; section: string;
