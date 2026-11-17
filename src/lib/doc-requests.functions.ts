@@ -131,9 +131,8 @@ async function memberContext(db: Db, token: string, userId: string) {
   const { data: sub } = await db.from("doc_submissions").select("id,status,review_note,submitted_at,files").eq("request_id", x.req.id).eq("user_id", userId).maybeSingle();
   return { ...x, name: me?.full_name ?? "", eligible, sub };
 }
-const authed = (s: z.ZodTypeAny) => (x: unknown) => s.parse(x);
-export const docRequestMemberInfo = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(authed(z.object({ token: tokenSchema }))).handler(async ({ data, context }) => {
-  const c = await memberContext(await admin(), (data as { token: string }).token, context.userId);
+export const docRequestMemberInfo = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((x: unknown) => z.object({ token: tokenSchema }).parse(x)).handler(async ({ data, context }) => {
+  const c = await memberContext(await admin(), data.token, context.userId);
   return { name: c.name, eligible: c.eligible, status: (c.sub?.status ?? "none") as string, review_note: c.sub?.review_note ?? "", submitted_at: c.sub?.submitted_at ?? null, can: c.eligible && c.state === "open" && canSubmit(c.req, c.sub as never) };
 });
 export const docRequestMemberUpload = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((x: unknown) => z.object({ token: tokenSchema, files: fileMeta }).parse(x)).handler(async ({ data, context }) => {

@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import QRCode from "qrcode";
-import { ArrowRight, BellRing, CalendarPlus, Check, Copy, Download, FileSpreadsheet, FileText, FolderUp, Link2, Lock, Plus, Printer, RotateCcw, Upload, Users } from "lucide-react";
+import { ArrowRight, BellRing, CalendarPlus, Check, Copy, Download, FileSpreadsheet, FileText, FolderUp, Link2, Lock, MessageCircle, Power, Plus, Printer, RotateCcw, Upload, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { docRequestDirectory, docRequestLink, type DocPerson } from "@/lib/doc-requests.functions";
+import { whatsappShare, linkState, type DocLinkScope } from "@/lib/doc-requests";
 import { AUDIENCES, acceptedMime, canSubmit, fileIssue, isPublicAudience, requestState, requestStats, STATUS_LABEL, todayISO, type DocAudience, type DocFile, type DocRequest, type DocSubmission } from "@/lib/doc-requests";
 
 export const Route = createFileRoute("/_authenticated/doc-requests")({
@@ -123,7 +124,7 @@ function Ring({ rate, size = 110 }: { rate: number; size?: number }) {
 }
 
 function CreateForm({ people, onClose, onSaved }: { people: DocPerson[]; onClose: () => void; onSaved: () => void }) {
-  const [f, setF] = useState({ title: "", description: "", audience: "teachers" as DocAudience, target_all: true, start_date: todayISO(), due_date: "", allow_image: true, allow_pdf: true, allow_multiple: false, allow_update: false, expected_count: "" });
+  const [f, setF] = useState({ title: "", description: "", audience: "teachers" as DocAudience, target_all: true, start_date: todayISO(), due_date: "", allow_image: true, allow_pdf: true, allow_multiple: false, allow_update: false, expected_count: "", scope: "targets" as DocLinkScope });
   const [selected, setSelected] = useState<string[]>([]), [q, setQ] = useState(""), [busy, setBusy] = useState(false);
   const group = people.filter((p) => p.group === f.audience);
   async function save() {
@@ -133,7 +134,9 @@ function CreateForm({ people, onClose, onSaved }: { people: DocPerson[]; onClose
     const targets = isPublicAudience(f.audience) ? [] : [...new Set(f.target_all ? group.map((p) => p.user_id) : selected)];
     if (!isPublicAudience(f.audience) && !targets.length) { toast.error("اختر المستهدفين"); return; }
     setBusy(true);
-    const { error } = await supabase.from("doc_requests").insert({ ...f, title: f.title.trim(), targets, expected_count: f.expected_count ? Number(f.expected_count) : null, target_all: isPublicAudience(f.audience) || f.target_all });
+    const { scope, ...rest } = f;
+    const { data: made, error } = await supabase.from("doc_requests").insert({ ...rest, title: f.title.trim(), targets, expected_count: f.expected_count ? Number(f.expected_count) : null, target_all: isPublicAudience(f.audience) || f.target_all }).select("id").single();
+    if (!error && made) { try { await linkFn({ data: { id: made.id, scope } }); } catch { toast.error("أُنشئ الطلب وتعذر إنشاء الرابط، أنشئه من لوحة الطلب"); } }
     setBusy(false);
     if (error) { toast.error("تعذر حفظ الطلب"); return; }
     toast.success("أُنشئ الطلب"); onSaved();
