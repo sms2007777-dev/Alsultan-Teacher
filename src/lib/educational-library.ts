@@ -28,6 +28,14 @@ export function librarySaveIssues(kind: LibraryKind, sheets: DraftSheet[]) {
 export function libraryDraftsForKind(drafts: LibraryDraft[], kind: LibraryKind) {
   return drafts.filter(draft => draft.kind === kind);
 }
+export function libraryReadingPages(draft: LibraryDraft): number[] {
+  const pages = new Set(draft.sheets.filter(s => s.selected && !s.saved && !s.title.trim()).flatMap(s => s.regions.map(r => r.page)));
+  for (let page = draft.processed + 1; page <= draft.total; page++) pages.add(page);
+  return [...pages].sort((a, b) => a - b);
+}
+export function worksheetSelectionReady(grade: number | null, semester: number | null, subject: string | null) {
+  return validClassification("worksheet", subject, grade, semester);
+}
 export function splitRegion(region: Region, axis: "horizontal" | "vertical"): [Region, Region] {
   return axis === "horizontal"
     ? [{ ...region, height: region.height / 2 }, { ...region, y: region.y + region.height / 2, height: region.height / 2 }]

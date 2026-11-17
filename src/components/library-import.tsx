@@ -7,11 +7,11 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { analyzeLibraryPage } from "@/lib/educational-library.functions";
-import { draftStore, digest, GRADES, SUBJECTS, splitRegion, librarySaveIssues, libraryDraftsForKind, type DraftSheet, type LibraryDraft, type LibraryKind, type Region } from "@/lib/educational-library";
+import { draftStore, digest, GRADES, SUBJECTS, splitRegion, librarySaveIssues, libraryDraftsForKind, libraryReadingPages, type DraftSheet, type LibraryDraft, type LibraryKind, type Region } from "@/lib/educational-library";
 import { cropThumbnail, exportLibrarySheet, openLibraryPdf, renderLibraryPage } from "@/lib/library-pdf";
 
 const selectCls = "h-10 min-w-0 w-full rounded-md border border-input bg-background px-2 text-sm";
-export function LibraryImport({ kind, subject, grade, semester, onSaved }: { kind: LibraryKind; subject: string | null; grade: number | null; semester: number | null; onSaved: () => void }) {
+export function LibraryImport({ kind, subject, grade, semester, onSaved, onReviewCount }: { kind: LibraryKind; subject: string | null; grade: number | null; semester: number | null; onSaved: () => void; onReviewCount: (count: number) => void }) {
   const analyze = useServerFn(analyzeLibraryPage);
   const [drafts, setDrafts] = useState<LibraryDraft[]>([]);
   const [active, setActive] = useState<string | null>(null);
@@ -21,7 +21,14 @@ export function LibraryImport({ kind, subject, grade, semester, onSaved }: { kin
   const input = useRef<HTMLInputElement>(null);
   const stop = useRef(false);
   const latest = useRef<LibraryDraft[]>([]);
+  const [restored, setRestored] = useState(false);
   useEffect(() => { draftStore("read").then(rows => { latest.current=rows; setDrafts(rows); }).catch(e => toast.error(e.message)); }, []);
+  useEffect(() => {
+    const rows = libraryDraftsForKind(drafts, kind);
+    onReviewCount(rows.length);
+    if (!rows.some(d => d.id === active)) setActive(rows[0]?.id ?? null);
+    setRestored(true);
+  }, [drafts, kind, active, onReviewCount]);
   async function commit(draft: LibraryDraft) {
     const rows=latest.current;
     const next=rows.some(x=>x.id===draft.id)?rows.map(x=>x.id===draft.id?draft:x):[...rows,draft];
@@ -34,29 +41,30 @@ export function LibraryImport({ kind, subject, grade, semester, onSaved }: { kin
     let next = { ...draft, sheets: [...draft.sheets], total: doc.numPages };
     try {
       await commit(next);
-      for (let p = next.processed+1; p <= doc.numPages; p++) {
+      const pages = libraryReadingPages(next);
+      for (const p of pages) {
         if (stop.current) break;
         setStatus(`${draft.file.name} · الصفحة ${p} من ${doc.numPages}`);
         const { canvas, image, text } = await renderLibraryPage(doc,p);
-        let fail = "";
-        let result;
-        try { result = await analyze({ data: { image, text, kind: next.kind, previousTitle: next.sheets.at(-1)?.title ?? "" } }); }
-        catch (e) { fail = e instanceof Error ? e.message : "تعذرت القراءة"; stop.current = true; }
-        if (!result) result = { cover:false, sheets:[{title:"",subject:null,grade:null,semester:null,x:0,y:0,width:1,height:1,continuation:false}] };
+        const result = await analyze({ data: { image, text, kind: next.kind, previousTitle: next.sheets.filter(s=>s.regions.every(r=>r.page<p)).at(-1)?.title ?? "" } });
+        // Replace only unresolved placeholders after a successful analysis; never discard manual or saved sheets.
+        const retained = next.sheets.filter(s=>!(s.selected && !s.saved && !s.title.trim() && s.regions.some(r=>r.page===p)));
+        const hasReviewedSheet = retained.some(s=>s.regions.some(r=>r.page===p));
+        next.sheets = retained;
         if (result.cover || !result.sheets.length) {
           next.sheets.push({id:crypto.randomUUID(),title:"",subject:next.subject,grade:next.grade,semester:next.semester,regions:[{page:p,x:0,y:0,width:1,height:1}],thumbnail:cropThumbnail(canvas,{page:p,x:0,y:0,width:1,height:1}),selected:false,warning:"غلاف أو صفحة فارغة — مستبعدة من الحفظ"});
         } else {
           for (const s of result.sheets) {
             const region = {page:p,x:s.x,y:s.y,width:s.width,height:s.height};
+            if (hasReviewedSheet) continue;
             const previous = next.sheets.at(-1);
             if (s.continuation && previous && previous.selected && !previous.saved) previous.regions = [...previous.regions,region];
-            else next.sheets.push({ id:crypto.randomUUID(),title:s.title,subject:s.subject ?? next.subject,grade:s.grade ?? next.grade,semester:s.semester ?? next.semester,regions:[region],thumbnail:cropThumbnail(canvas,region),selected:true,warning:fail || (!s.title ? "لم يُستخرج العنوان — أدخله يدويًا" : "") });
+            else next.sheets.push({ id:crypto.randomUUID(),title:s.title,subject:next.subject ?? s.subject,grade:next.grade ?? s.grade,semester:next.semester ?? s.semester,regions:[region],thumbnail:cropThumbnail(canvas,region),selected:true,warning:!s.title ? "لم يُستخرج العنوان" : "" });
           }
         }
-        next = {...next, processed:p, sheets:[...next.sheets]};
+        next = {...next, processed:Math.max(next.processed,p), sheets:[...next.sheets]};
         await commit(next);
         (await doc.getPage(p)).cleanup();
-        if (fail) { toast.error(fail); break; }
       }
     } finally { await doc.loadingTask.destroy(); }
   }
@@ -65,11 +73,11 @@ export function LibraryImport({ kind, subject, grade, semester, onSaved }: { kin
     setBusy(true); stop.current = false;
     try {
       const queue: LibraryDraft[] = [];
-      const known = new Set(drafts.map(d => d.sourceHash));
+      const known = new Set(latest.current.map(d => d.sourceHash));
       for (const file of files) {
         if (!file.name.toLowerCase().endsWith(".pdf")) { toast.error(`${file.name}: يُقبل PDF فقط`); continue; }
         const sourceHash = await digest(await file.arrayBuffer());
-        if (known.has(sourceHash)) { toast.info(`${file.name}: موجود في قائمة المراجعة`); continue; }
+        if (known.has(sourceHash)) { const existing=latest.current.find(d=>d.sourceHash===sourceHash); if(existing?.kind===kind)setActive(existing.id); toast.info(`${file.name}: فُتحت المراجعة السابقة؛ لا حاجة لإعادة رفعه`); continue; }
         known.add(sourceHash);
         const d: LibraryDraft = {id:crypto.randomUUID(),file,sourceHash,kind,subject,grade,semester,processed:0,total:0,sheets:[]};
         await commit(d); queue.push(d);
@@ -78,9 +86,15 @@ export function LibraryImport({ kind, subject, grade, semester, onSaved }: { kin
     } catch(e) { toast.error(e instanceof Error ? e.message : "تعذر معالجة الملفات؛ المسودات السابقة محفوظة"); }
     finally { setBusy(false); setStatus(""); }
   }
-  async function resume(d: LibraryDraft) {
+  async function resumeAll() {
+    if (busy) return;
     setBusy(true); stop.current = false;
-    try { await run(d); } catch(e) { toast.error(e instanceof Error ? e.message : "تعذر الاستكمال"); }
+    try {
+      for (const draft of libraryDraftsForKind(latest.current,kind)) {
+        if (stop.current) break;
+        if (!draft.total || libraryReadingPages(draft).length) { setActive(draft.id); await run(draft); }
+      }
+    } catch(e) { toast.error(e instanceof Error ? e.message : "تعذر الاستكمال؛ المراجعة محفوظة"); }
     finally { setBusy(false); setStatus(""); }
   }
   async function patchSheet(d: LibraryDraft, id: string, patch: Partial<DraftSheet>) {
@@ -143,12 +157,16 @@ export function LibraryImport({ kind, subject, grade, semester, onSaved }: { kin
   }
   const visibleDrafts=libraryDraftsForKind(drafts,kind);
   const current=visibleDrafts.find(d=>d.id===active);
+  const pending = visibleDrafts.some(d=>!d.total || libraryReadingPages(d).length>0);
   return <section className="border-y border-border py-5 space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-bold text-lg">إضافة المصادر ومراجعتها</h2><Button onClick={()=>input.current?.click()} disabled={busy}><Upload className="h-4 w-4"/>رفع ملفات PDF</Button><input ref={input} type="file" accept="application/pdf" multiple className="hidden" onChange={e=>{void upload(Array.from(e.target.files??[]));e.target.value="";}}/></div>
+    {kind==="worksheet"&&<div className="grid gap-3 sm:grid-cols-3"><label className="text-sm">الصف<Input readOnly value={grade?`الصف ${GRADES[grade-1]}`:"غير محدد"}/></label><label className="text-sm">الفصل الدراسي<Input readOnly value={semester===1?"الأول":semester===2?"الثاني":"غير محدد"}/></label><label className="text-sm">المادة<Input readOnly value={subject??"غير محددة"}/></label></div>}
+    <div className="flex flex-wrap items-center gap-3"><h3 className="font-bold">المراجعة · {visibleDrafts.length} ملف</h3>{pending&&<Button variant="outline" disabled={busy} onClick={()=>void resumeAll()}><Play className="h-4 w-4"/>استكمال القراءة لجميع الملفات</Button>}</div>
+    {restored&&!visibleDrafts.length&&<p className="text-sm text-muted-foreground">لا توجد ملفات بانتظار المراجعة</p>}
     {busy && <div className="flex items-center gap-3 rounded-md bg-muted p-3 text-sm" role="status"><LoaderCircle className="h-4 w-4 shrink-0 animate-spin"/><span className="min-w-0 flex-1 break-words">{status || "تجهيز الملفات…"}</span><Button size="icon" variant="outline" title="إيقاف بعد الصفحة الحالية" aria-label="إيقاف بعد الصفحة الحالية" onClick={()=>{stop.current=true;}}><Pause className="h-4 w-4"/></Button></div>}
     <div className="flex flex-wrap gap-2">{visibleDrafts.map(d=><Button key={d.id} variant={active===d.id?"default":"outline"} className="max-w-full h-auto text-start whitespace-normal" onClick={()=>setActive(d.id)}>{d.file.name} · {d.processed}/{d.total||"—"}</Button>)}</div>
     {current && <>
-      <div className="flex flex-wrap items-center gap-2"><span className="flex-1 text-sm text-muted-foreground">{current.sheets.filter(s=>s.selected&&!s.saved).length} ورقة محددة</span>{current.processed<current.total || !current.total ? <Button variant="outline" disabled={busy} onClick={()=>void resume(current)}><Play className="h-4 w-4"/>استكمال المعالجة</Button>:null}<Button disabled={busy} onClick={()=>void save(current)}><Save className="h-4 w-4"/>حفظ المحدد نهائيًا</Button><Button variant="ghost" size="icon" disabled={busy} aria-label="حذف المسودة" title="حذف المسودة" onClick={async()=>{if(!confirm("حذف هذه المراجعة من الجهاز؟ المصادر المحفوظة لن تتغير."))return;await draftStore("delete",current);setDrafts(rows=>rows.filter(x=>x.id!==current.id));setActive(null);}}><Trash2 className="h-4 w-4"/></Button></div>
+      <div className="flex flex-wrap items-center gap-2"><span className="flex-1 text-sm text-muted-foreground">{current.sheets.filter(s=>s.selected&&!s.saved).length} ورقة محددة</span><Button disabled={busy} onClick={()=>void save(current)}><Save className="h-4 w-4"/>حفظ المحدد نهائيًا</Button><Button variant="ghost" size="icon" disabled={busy} aria-label="حذف المسودة" title="حذف المسودة" onClick={async()=>{if(!confirm("حذف هذه المراجعة من الجهاز؟ المصادر المحفوظة لن تتغير."))return;await draftStore("delete",current);latest.current=latest.current.filter(x=>x.id!==current.id);setDrafts(latest.current);setActive(null);}}><Trash2 className="h-4 w-4"/></Button></div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{current.sheets.map((s,i)=><article key={s.id} className="overflow-hidden rounded-lg border border-border bg-card">
         <div className="relative aspect-[4/3] bg-muted overflow-hidden"><img src={s.thumbnail} alt={s.title||`الورقة ${i+1}`} className="h-full w-full object-contain"/><label className="absolute top-2 right-2 flex items-center gap-2 rounded-md bg-card px-2 py-1 text-xs"><input type="checkbox" checked={s.selected} disabled={busy||s.saved} onChange={e=>void patchSheet(current,s.id,{selected:e.target.checked})}/>{s.saved?<><Check className="h-3 w-3"/>محفوظة</>:"تضمين"}</label></div>
         <div className="p-3 space-y-3"><Input aria-label={`عنوان الورقة ${i+1}`} placeholder="عنوان الاستراتيجية أو الدرس" value={s.title} disabled={busy||s.saved} onChange={e=>void patchSheet(current,s.id,{title:e.target.value})}/>
