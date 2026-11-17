@@ -21,6 +21,7 @@ import { Route as AuthenticatedCircularsRouteImport } from './routes/_authentica
 import { Route as AuthenticatedCommunityPartnershipRouteImport } from './routes/_authenticated/community-partnership'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedDisciplineRouteImport } from './routes/_authenticated/discipline'
+import { Route as AuthenticatedDocRequestsRouteImport } from './routes/_authenticated/doc-requests'
 import { Route as AuthenticatedEducationalLibraryRouteImport } from './routes/_authenticated/educational-library'
 import { Route as AuthenticatedExamsRouteImport } from './routes/_authenticated/exams'
 import { Route as AuthenticatedExternalEvalRouteImport } from './routes/_authenticated/external-eval'
@@ -136,6 +137,12 @@ const AuthenticatedDisciplineRoute = AuthenticatedDisciplineRouteImport.update({
   path: '/discipline',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedDocRequestsRoute =
+  AuthenticatedDocRequestsRouteImport.update({
+    id: '/doc-requests',
+    path: '/doc-requests',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedEducationalLibraryRoute =
   AuthenticatedEducationalLibraryRouteImport.update({
     id: '/educational-library',
@@ -443,6 +450,7 @@ export interface FileRoutesByFullPath {
   '/community-partnership': typeof AuthenticatedCommunityPartnershipRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/discipline': typeof AuthenticatedDisciplineRoute
+  '/doc-requests': typeof AuthenticatedDocRequestsRoute
   '/educational-library': typeof AuthenticatedEducationalLibraryRoute
   '/exams': typeof AuthenticatedExamsRoute
   '/external-eval': typeof AuthenticatedExternalEvalRoute
@@ -507,6 +515,7 @@ export interface FileRoutesByTo {
   '/circulars': typeof AuthenticatedCircularsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/discipline': typeof AuthenticatedDisciplineRoute
+  '/doc-requests': typeof AuthenticatedDocRequestsRoute
   '/educational-library': typeof AuthenticatedEducationalLibraryRoute
   '/exams': typeof AuthenticatedExamsRoute
   '/external-eval': typeof AuthenticatedExternalEvalRoute
@@ -574,6 +583,7 @@ export interface FileRoutesById {
   '/_authenticated/community-partnership': typeof AuthenticatedCommunityPartnershipRouteWithChildren
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/discipline': typeof AuthenticatedDisciplineRoute
+  '/_authenticated/doc-requests': typeof AuthenticatedDocRequestsRoute
   '/_authenticated/educational-library': typeof AuthenticatedEducationalLibraryRoute
   '/_authenticated/exams': typeof AuthenticatedExamsRoute
   '/_authenticated/external-eval': typeof AuthenticatedExternalEvalRoute
@@ -641,6 +651,7 @@ export interface FileRouteTypes {
     | '/community-partnership'
     | '/dashboard'
     | '/discipline'
+    | '/doc-requests'
     | '/educational-library'
     | '/exams'
     | '/external-eval'
@@ -705,6 +716,7 @@ export interface FileRouteTypes {
     | '/circulars'
     | '/dashboard'
     | '/discipline'
+    | '/doc-requests'
     | '/educational-library'
     | '/exams'
     | '/external-eval'
@@ -771,6 +783,7 @@ export interface FileRouteTypes {
     | '/_authenticated/community-partnership'
     | '/_authenticated/dashboard'
     | '/_authenticated/discipline'
+    | '/_authenticated/doc-requests'
     | '/_authenticated/educational-library'
     | '/_authenticated/exams'
     | '/_authenticated/external-eval'
@@ -927,6 +940,13 @@ declare module '@tanstack/react-router' {
       path: '/discipline'
       fullPath: '/discipline'
       preLoaderRoute: typeof AuthenticatedDisciplineRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/doc-requests': {
+      id: '/_authenticated/doc-requests'
+      path: '/doc-requests'
+      fullPath: '/doc-requests'
+      preLoaderRoute: typeof AuthenticatedDocRequestsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/educational-library': {
@@ -1321,6 +1341,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCommunityPartnershipRoute: typeof AuthenticatedCommunityPartnershipRouteWithChildren
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDisciplineRoute: typeof AuthenticatedDisciplineRoute
+  AuthenticatedDocRequestsRoute: typeof AuthenticatedDocRequestsRoute
   AuthenticatedEducationalLibraryRoute: typeof AuthenticatedEducationalLibraryRoute
   AuthenticatedExamsRoute: typeof AuthenticatedExamsRoute
   AuthenticatedExternalEvalRoute: typeof AuthenticatedExternalEvalRoute
@@ -1372,6 +1393,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedCommunityPartnershipRouteWithChildren,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDisciplineRoute: AuthenticatedDisciplineRoute,
+  AuthenticatedDocRequestsRoute: AuthenticatedDocRequestsRoute,
   AuthenticatedEducationalLibraryRoute: AuthenticatedEducationalLibraryRoute,
   AuthenticatedExamsRoute: AuthenticatedExamsRoute,
   AuthenticatedExternalEvalRoute: AuthenticatedExternalEvalRoute,
