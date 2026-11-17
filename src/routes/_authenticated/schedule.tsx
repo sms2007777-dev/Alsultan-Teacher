@@ -92,7 +92,8 @@ function SchedulePage() {
         .substitution-print-table{width:100%!important;max-width:100%!important;overflow:visible!important;border-radius:0!important;background:#fff!important}
         .substitution-print-table table{width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:8.5px!important}
         .substitution-print-table th,.substitution-print-table td{border:1px solid #777!important;padding:2mm!important;white-space:normal!important;overflow-wrap:anywhere!important;vertical-align:middle!important}
-        .substitution-print-table th:nth-child(1){width:8%!important}.substitution-print-table th:nth-child(2){width:21%!important}.substitution-print-table th:nth-child(3){width:14%!important}.substitution-print-table th:nth-child(4){width:18%!important}.substitution-print-table th:nth-child(5){width:23%!important}.substitution-print-table th:nth-child(6){width:16%!important}
+        .substitution-print-table th:nth-child(1){width:21%!important}.substitution-print-table th:nth-child(2){width:14%!important}.substitution-print-table th:nth-child(3){width:8%!important}.substitution-print-table th:nth-child(4){width:18%!important}.substitution-print-table th:nth-child(5){width:23%!important}.substitution-print-table th:nth-child(6){width:16%!important}
+        .substitution-print-table .sub-period-badge{color:#000!important;border-color:#000!important;font-weight:800!important}
       }`}</style>
       <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-5 sm:px-8">
@@ -974,7 +975,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
             .schedule-print-page{padding:3mm!important;border:0!important}
             .substitution-print-table table{font-size:${fs}px!important}
             .substitution-print-table th,.substitution-print-table td{padding:${pad}mm 1.5mm!important;line-height:1.25!important}
-            .substitution-print-table th:nth-child(1){width:9%!important}.substitution-print-table th:nth-child(2){width:22%!important}.substitution-print-table th:nth-child(3){width:15%!important}.substitution-print-table th:nth-child(4){width:16%!important}.substitution-print-table th:nth-child(5){width:24%!important}.substitution-print-table th:nth-child(6){width:14%!important}
+            .substitution-print-table th:nth-child(1){width:22%!important}.substitution-print-table th:nth-child(2){width:15%!important}.substitution-print-table th:nth-child(3){width:9%!important}.substitution-print-table th:nth-child(4){width:16%!important}.substitution-print-table th:nth-child(5){width:24%!important}.substitution-print-table th:nth-child(6){width:14%!important}
             .substitution-print-table tr{break-inside:avoid!important;page-break-inside:avoid!important}
             .substitution-print-table .sub-period-badge{width:${bd}mm!important;height:${bd}mm!important;font-size:${fs}px!important;border-width:1px!important}
             .substitution-print-table .sub-staff-tag{display:none!important}
