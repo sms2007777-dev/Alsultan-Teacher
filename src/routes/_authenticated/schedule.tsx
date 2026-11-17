@@ -1047,7 +1047,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
         )}
         <div className="substitution-print-table overflow-x-auto rounded-2xl border border-border bg-card">
           <table className="w-full min-w-[640px] text-sm">
-            <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>{["الحصة", "المعلم الغائب", "الفصل", "المادة", "المعلم المنتظر", "التوقيع"].map((h) => <th key={h} className="p-3 text-right">{h}</th>)}</tr></thead>
+            <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>{["المعلم الغائب", "الفصل", "الحصة", "المادة", "المعلم المنتظر", "التوقيع"].map((h) => <th key={h} className="p-3 text-right">{h}</th>)}</tr></thead>
             <tbody>
               {day === null ? <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">اليوم المختار عطلة.</td></tr>
                 : !absent.length ? <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">لا يوجد غياب مسجل لهذا اليوم. أضف الغائبين لتوليد الانتظار.</td></tr>
@@ -1057,9 +1057,9 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
                   const cands = candidates(n.period, n);
                   return (
                     <tr key={`${n.teacher_id}-${n.period}`} className="border-t border-border">
-                      <td className="p-3"><span className="sub-period-badge inline-grid h-8 w-8 place-items-center rounded-full border border-gold/50 font-display text-gold">{ar(n.period)}</span></td>
                       <td className="p-3">{name(n.teacher_id)}</td>
                       <td className="p-3">{classLabel(n.grade, n.section)}</td>
+                      <td className="p-3"><span className="sub-period-badge inline-grid h-8 w-8 place-items-center rounded-full border border-gold/50 font-display text-gold">{ar(n.period)}</span></td>
                       <td className="p-3">{n.subject}</td>
                       <td className="p-3">
                         {cur?.substitute_staff_id ? (
