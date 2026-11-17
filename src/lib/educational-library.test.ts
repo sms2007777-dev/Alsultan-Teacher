@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectionSchema, validClassification, splitRegion, librarySaveIssues, libraryDraftsForKind, type DraftSheet, type LibraryDraft } from "./educational-library";
+import { detectionSchema, validClassification, splitRegion, librarySaveIssues, libraryDraftsForKind, libraryReadingPages, worksheetSelectionReady, type DraftSheet, type LibraryDraft } from "./educational-library";
 describe("library rules", () => {
   it("worksheets require one of six grades, one of two semesters and a known subject", () => {
     expect(validClassification("worksheet","الرياضيات",1,1)).toBe(true);
@@ -12,6 +12,18 @@ describe("library rules", () => {
   });
   it("strategies do not require subject or class", () => expect(validClassification("strategy",null,null,null)).toBe(true));
   const sheet: DraftSheet = { id:"test", title:"التعلم التعاوني", subject:null, grade:null, semester:null, regions:[{page:1,x:0,y:0,width:1,height:1}], thumbnail:"", selected:true };
+  it("only shows worksheets after grade, semester and subject are selected",()=>{
+    expect(worksheetSelectionReady(1,1,null)).toBe(false);
+    expect(worksheetSelectionReady(1,null,"الرياضيات")).toBe(false);
+    expect(worksheetSelectionReady(null,1,"الرياضيات")).toBe(false);
+    expect(worksheetSelectionReady(1,1,"الرياضيات")).toBe(true);
+  });
+  it("collects failed legacy pages and remaining pages for one bulk reading",()=>{
+    const draft={processed:2,total:4,sheets:[sheet,{...sheet,id:"failed",title:"",regions:[{page:2,x:0,y:0,width:1,height:1}]}]} as LibraryDraft;
+    expect(libraryReadingPages(draft)).toEqual([2,3,4]);
+    expect(libraryReadingPages({...draft,sheets:[sheet]})).toEqual([3,4]);
+    expect(libraryReadingPages({...draft,processed:4,sheets:[{...sheet,title:"",saved:true}]})).toEqual([]);
+  });
   it("saves general strategies with a title and no classification", () => {
     expect(librarySaveIssues("strategy",[sheet])).toEqual({missingTitles:[],missingClassification:[]});
   });
