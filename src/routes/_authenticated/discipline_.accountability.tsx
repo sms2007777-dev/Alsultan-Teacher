@@ -6,6 +6,7 @@ import { ArrowRight, Download, Eye, FileUp, MapPin, Pencil, Plus, Printer, Save,
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { useAttendanceRefresh } from "@/hooks/use-attendance-refresh";
 import { automaticAbsenceRecords, absenceRecordStatus, type LinkedAbsence } from "@/lib/attendance-links";
 import { MinutesFields, minutesAttendees, renderMinutes } from "@/components/minutes-form";
 import { StatementFields, renderStatement } from "@/components/statement-form";
@@ -67,6 +68,14 @@ function AccountabilityPage() {
     setRecs((r.data ?? []).map((x) => ({ ...x, kind: x.kind as Kind, values: (x.values as Record<string, string>) ?? {} })));
   };
   useEffect(() => { void load(); }, []);
+  useAttendanceRefresh(async () => {
+    const [ta, sa] = await Promise.all([
+      supabase.from("teacher_absences").select("*").order("absence_date", { ascending: false }).limit(5000),
+      supabase.from("staff_absences").select("*").order("absence_date", { ascending: false }).limit(5000),
+    ]);
+    if (ta.error || sa.error) return;
+    setAbsences([...(ta.data ?? []).map(a => ({ ...a, is_staff: false })), ...(sa.data ?? []).map(a => ({ ...a, is_staff: true }))]);
+  });
 
   const officialMinutes = form.kind === "minutes" && (!form.id || form.values["minutes_subject"] !== undefined);
   const officialForm = form.kind === "statement" || officialMinutes;
@@ -213,6 +222,7 @@ function AccountabilityPage() {
             {officialMinutes && <MinutesFields record={form} onChange={setForm} />}
 
             {form.kind === "absence" && (<>
+              {absenceRecordStatus(form, absences) && <div role="status" className="rounded-lg border border-border bg-muted p-3 text-sm font-semibold text-primary">حالة الغياب: {absenceRecordStatus(form, absences)}</div>}
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="text-sm font-medium">من تاريخ<input type="date" className={inp + " mt-1"} value={form.record_date} onChange={(e) => setForm({ ...form, record_date: e.target.value, date_to: addDays(e.target.value, (form.days ?? 1) - 1) })} /><span className="text-xs text-primary">{hijri(form.record_date)}</span></label>
                 <label className="text-sm font-medium">إلى تاريخ<input type="date" className={inp + " mt-1"} value={form.date_to ?? ""} min={form.record_date} onChange={(e) => { const d = e.target.value; const n = Math.round((new Date(d).getTime() - new Date(form.record_date).getTime()) / 864e5) + 1; setForm({ ...form, date_to: d, days: Math.max(1, n) }); }} /><span className="text-xs text-primary">{hijri(form.date_to)}</span></label>
