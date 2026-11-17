@@ -56,8 +56,8 @@ function MyRequestCard({ req, sub, userId, onSaved }: { req: DocRequest; sub: Do
   const state = requestState(req), allowed = canSubmit(req, sub), status = sub?.status ?? "none";
   const reminded = !sub && req.reminder_at && req.reminder_targets.includes(userId);
   async function upload() {
-    const issue = fileIssue(req, files); if (issue) return toast.error(issue);
-    if (!confirmed || name.trim().length < 3) return toast.error("تحقق من اسمك وأكّده");
+    const issue = fileIssue(req, files); if (issue) { toast.error(issue); return; }
+    if (!confirmed || name.trim().length < 3) { toast.error("تحقق من اسمك وأكّده"); return; }
     setBusy(true);
     try {
       const out: DocFile[] = [];
@@ -127,15 +127,15 @@ function CreateForm({ people, onClose, onSaved }: { people: DocPerson[]; onClose
   const [selected, setSelected] = useState<string[]>([]), [q, setQ] = useState(""), [busy, setBusy] = useState(false);
   const group = people.filter((p) => p.group === f.audience);
   async function save() {
-    if (f.title.trim().length < 3) return toast.error("اكتب عنوان الطلب");
-    if (!f.due_date || f.due_date < f.start_date) return toast.error("حدد آخر موعد بعد تاريخ البداية");
-    if (!f.allow_image && !f.allow_pdf) return toast.error("اسمح بصورة أو PDF");
+    if (f.title.trim().length < 3) { toast.error("اكتب عنوان الطلب"); return; }
+    if (!f.due_date || f.due_date < f.start_date) { toast.error("حدد آخر موعد بعد تاريخ البداية"); return; }
+    if (!f.allow_image && !f.allow_pdf) { toast.error("اسمح بصورة أو PDF"); return; }
     const targets = isPublicAudience(f.audience) ? [] : [...new Set(f.target_all ? group.map((p) => p.user_id) : selected)];
-    if (!isPublicAudience(f.audience) && !targets.length) return toast.error("اختر المستهدفين");
+    if (!isPublicAudience(f.audience) && !targets.length) { toast.error("اختر المستهدفين"); return; }
     setBusy(true);
     const { error } = await supabase.from("doc_requests").insert({ ...f, title: f.title.trim(), targets, expected_count: f.expected_count ? Number(f.expected_count) : null, target_all: isPublicAudience(f.audience) || f.target_all });
     setBusy(false);
-    if (error) return toast.error("تعذر حفظ الطلب");
+    if (error) { toast.error("تعذر حفظ الطلب"); return; }
     toast.success("أُنشئ الطلب"); onSaved();
   }
   return <section className="mb-6 rounded-2xl border border-primary/40 bg-card p-5 shadow-sm">
@@ -172,18 +172,18 @@ function RequestBoard({ req, subs, people, onBack, reload }: { req: DocRequest; 
   useEffect(() => { const t = sessionStorage.getItem(`doc-req-${req.id}`); if (t && req.token_hash !== null) void showLink(t); }, [req.id]);
   async function showLink(token: string) { const u = new URL(`/doc-request/${token}`, window.location.origin).href; setUrl(u); setQr(await QRCode.toDataURL(u, { width: 220, margin: 2 })); }
   async function newLink() { try { const { token } = await linkFn({ data: { id: req.id } }); sessionStorage.setItem(`doc-req-${req.id}`, token); await showLink(token); toast.success("أُنشئ الرابط"); } catch { toast.error("تعذر إنشاء الرابط"); } }
-  async function patch(values: Partial<DocRequest>, msg: string) { const { error } = await supabase.from("doc_requests").update(values as never).eq("id", req.id); if (error) return toast.error("تعذر الحفظ"); toast.success(msg); await reload(); }
+  async function patch(values: Partial<DocRequest>, msg: string) { const { error } = await supabase.from("doc_requests").update(values as never).eq("id", req.id); if (error) { toast.error("تعذر الحفظ"); return; } toast.success(msg); await reload(); }
   async function review(s: DocSubmission, status: "approved" | "returned") {
     const note = status === "returned" ? window.prompt("اكتب ملاحظة الاستكمال", s.review_note) : "";
     if (status === "returned" && !note?.trim()) return;
     const { error } = await supabase.from("doc_submissions").update({ status, review_note: note ?? "", reviewed_at: new Date().toISOString() }).eq("id", s.id);
-    if (error) return toast.error("تعذر الحفظ"); toast.success(status === "approved" ? "اعتُمد" : "أُعيد للاستكمال"); await reload();
+    if (error) { toast.error("تعذر الحفظ"); return; } toast.success(status === "approved" ? "اعتُمد" : "أُعيد للاستكمال"); await reload();
   }
   async function openFile(f: DocFile, download = false) {
     const { data, error } = await supabase.storage.from("doc-requests").createSignedUrl(f.path, 600, download ? { download: f.name } : undefined);
-    if (error || !data) return toast.error("تعذر فتح الملف"); window.open(data.signedUrl, "_blank");
+    if (error || !data) { toast.error("تعذر فتح الملف"); return; } window.open(data.signedUrl, "_blank");
   }
-  async function downloadAll() { const all = subs.flatMap((s) => s.files); if (!all.length) return toast.error("لا توجد ملفات"); for (const f of all) { await openFile(f, true); await new Promise((r) => setTimeout(r, 400)); } }
+  async function downloadAll() { const all = subs.flatMap((s) => s.files); if (!all.length) { toast.error("لا توجد ملفات"); return; } for (const f of all) { await openFile(f, true); await new Promise((r) => setTimeout(r, 400)); } }
   const reportRows = () => rows.map((r, i) => ({ "م": i + 1, "الاسم": r.name, "البيانات": r.extra, "الحالة": STATUS_LABEL[r.sub?.status ?? "none"], "وقت الرفع": r.sub ? fmt(r.sub.submitted_at) : "", "عدد الملفات": r.sub?.files.length ?? 0, "الملاحظة": r.sub?.review_note ?? "" }));
   async function excel() { const XLSX = await import("xlsx"); const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(reportRows()), "الاستجابات"); book.Workbook = { Views: [{ RTL: true }] }; XLSX.writeFile(book, `${req.title}.xlsx`); }
   function pdf() {
@@ -193,7 +193,7 @@ function RequestBoard({ req, subs, people, onBack, reload }: { req: DocRequest; 
     w.document.write(`<html dir="rtl"><head><title>${esc(req.title)}</title><style>@page{size:A4 portrait;margin:12mm}body{font-family:Tahoma,sans-serif;font-size:11px}h1{font-size:16px;text-align:center}.s{display:flex;gap:8px;justify-content:center;margin:8px 0}.s b{border:1px solid #999;padding:4px 10px;border-radius:6px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #666;padding:4px;text-align:center}th{background:#eee}</style></head><body><h1>تقرير طلب: ${esc(req.title)}</h1><div class="s"><b>المستهدفون ${st.total}</b><b>أتموا الرفع ${st.done}</b><b>لم يستجيبوا ${st.pending}</b><b>معتمد ${st.approved}</b><b>نسبة الإنجاز ${st.rate}%</b></div><table><tr>${heads.map((h) => `<th>${h}</th>`).join("")}</tr>${data.map((r) => `<tr>${heads.map((h) => `<td>${esc((r as Record<string, unknown>)[h])}</td>`).join("")}</tr>`).join("")}</table></body></html>`);
     w.document.close(); w.onload = () => w.print(); setTimeout(() => w.print(), 600);
   }
-  async function remind() { const late = rows.filter((r) => !r.sub).map((r) => r.key); if (!late.length) return toast("لا يوجد متأخرون"); await patch({ reminder_at: new Date().toISOString(), reminder_targets: late }, `أُرسل التذكير إلى ${late.length}`); }
+  async function remind() { const late = rows.filter((r) => !r.sub).map((r) => r.key); if (!late.length) { toast("لا يوجد متأخرون"); return; } await patch({ reminder_at: new Date().toISOString(), reminder_targets: late }, `أُرسل التذكير إلى ${late.length}`); }
   const cards = [{ l: "إجمالي المستهدفين", v: st.total || "—", i: Users }, { l: "أتموا الرفع", v: st.done, i: Upload }, { l: "لم يستجيبوا", v: pub && !req.expected_count ? "—" : st.pending, i: BellRing }, { l: "معتمد", v: st.approved, i: Check }];
   return <div>
     <button onClick={onBack} className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowRight className="size-4" />كل الطلبات</button>
