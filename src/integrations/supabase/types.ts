@@ -1411,6 +1411,137 @@ export type Database = {
         }
         Relationships: []
       }
+      doc_requests: {
+        Row: {
+          allow_image: boolean
+          allow_multiple: boolean
+          allow_pdf: boolean
+          allow_update: boolean
+          audience: string
+          closed: boolean
+          created_at: string
+          created_by: string | null
+          description: string
+          due_date: string
+          expected_count: number | null
+          id: string
+          reminder_at: string | null
+          reminder_targets: string[]
+          start_date: string
+          target_all: boolean
+          targets: string[]
+          title: string
+          token_hash: string | null
+          updated_at: string
+        }
+        Insert: {
+          allow_image?: boolean
+          allow_multiple?: boolean
+          allow_pdf?: boolean
+          allow_update?: boolean
+          audience: string
+          closed?: boolean
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          due_date: string
+          expected_count?: number | null
+          id?: string
+          reminder_at?: string | null
+          reminder_targets?: string[]
+          start_date?: string
+          target_all?: boolean
+          targets?: string[]
+          title: string
+          token_hash?: string | null
+          updated_at?: string
+        }
+        Update: {
+          allow_image?: boolean
+          allow_multiple?: boolean
+          allow_pdf?: boolean
+          allow_update?: boolean
+          audience?: string
+          closed?: boolean
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          due_date?: string
+          expected_count?: number | null
+          id?: string
+          reminder_at?: string | null
+          reminder_targets?: string[]
+          start_date?: string
+          target_all?: boolean
+          targets?: string[]
+          title?: string
+          token_hash?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      doc_submissions: {
+        Row: {
+          created_at: string
+          dedupe_key: string | null
+          files: Json
+          grade: string
+          id: string
+          request_id: string
+          review_note: string
+          reviewed_at: string | null
+          section: string
+          status: string
+          student_name: string
+          submitted_at: string
+          submitter_name: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          dedupe_key?: string | null
+          files?: Json
+          grade?: string
+          id?: string
+          request_id: string
+          review_note?: string
+          reviewed_at?: string | null
+          section?: string
+          status?: string
+          student_name?: string
+          submitted_at?: string
+          submitter_name?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          dedupe_key?: string | null
+          files?: Json
+          grade?: string
+          id?: string
+          request_id?: string
+          review_note?: string
+          reviewed_at?: string | null
+          section?: string
+          status?: string
+          student_name?: string
+          submitted_at?: string
+          submitter_name?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "doc_submissions_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "doc_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       duty_reports: {
         Row: {
           checks: Json
