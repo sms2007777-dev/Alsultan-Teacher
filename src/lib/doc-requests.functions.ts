@@ -80,10 +80,10 @@ export const docRequestLink = createServerFn({ method: "POST" }).middleware([req
   const db = context.supabase;
   const { data: cur } = await db.from("doc_request_links").select("*").eq("request_id", data.id).maybeSingle();
   const patch: Record<string, unknown> = {};
-  if (data.active !== undefined) patch.active = data.active;
-  if (data.expires_on !== undefined) patch.expires_on = data.expires_on;
-  if (data.scope !== undefined) patch.scope = data.scope;
-  if (!cur || data.regenerate) { const t = newToken(); patch.token = t; patch.token_hash = await hash(t); }
+  if (data.active !== undefined) patch["active"] = data.active;
+  if (data.expires_on !== undefined) patch["expires_on"] = data.expires_on;
+  if (data.scope !== undefined) patch["scope"] = data.scope;
+  if (!cur || data.regenerate) { const t = newToken(); patch["token"] = t; patch["token_hash"] = await hash(t); }
   let row = cur;
   if (!cur) { const r = await db.from("doc_request_links").insert({ request_id: data.id, ...patch } as never).select("*").single(); if (r.error) throw new Error("تعذر إنشاء الرابط"); row = r.data; }
   else if (Object.keys(patch).length) { const r = await db.from("doc_request_links").update(patch as never).eq("request_id", data.id).select("*").single(); if (r.error) throw new Error("تعذر تحديث الرابط"); row = r.data; }

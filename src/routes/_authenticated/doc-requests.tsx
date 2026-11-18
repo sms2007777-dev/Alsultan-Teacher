@@ -125,6 +125,7 @@ function Ring({ rate, size = 110 }: { rate: number; size?: number }) {
 
 function CreateForm({ people, onClose, onSaved }: { people: DocPerson[]; onClose: () => void; onSaved: () => void }) {
   const [f, setF] = useState({ title: "", description: "", audience: "teachers" as DocAudience, target_all: true, start_date: todayISO(), due_date: "", allow_image: true, allow_pdf: true, allow_multiple: false, allow_update: false, expected_count: "", scope: "targets" as DocLinkScope });
+  const linkFn = useServerFn(docRequestLink);
   const [selected, setSelected] = useState<string[]>([]), [q, setQ] = useState(""), [busy, setBusy] = useState(false);
   const group = people.filter((p) => p.group === f.audience);
   async function save() {
@@ -147,6 +148,7 @@ function CreateForm({ people, onClose, onSaved }: { people: DocPerson[]; onClose
       <label className="text-sm font-bold md:col-span-2">عنوان الطلب<input className={field} placeholder="مثال: صورة الرخصة المهنية" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
       <label className="text-sm font-bold md:col-span-2">الوصف وتعليمات الرفع<textarea rows={3} className={field} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></label>
       <label className="text-sm font-bold">الفئة المستهدفة<select className={field} value={f.audience} onChange={(e) => { setF({ ...f, audience: e.target.value as DocAudience }); setSelected([]); }}>{Object.entries(AUDIENCES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+      {!isPublicAudience(f.audience) && <label className="text-sm font-bold">الرابط المستقل متاح لـ<select className={field} value={f.scope} onChange={(e) => setF({ ...f, scope: e.target.value as DocLinkScope })}><option value="targets">المستهدفين المحددين فقط</option><option value="all">جميع {AUDIENCES[f.audience]}</option></select></label>}
       {isPublicAudience(f.audience) ? <label className="text-sm font-bold">العدد المستهدف (اختياري)<input type="number" min={0} className={field} value={f.expected_count} onChange={(e) => setF({ ...f, expected_count: e.target.value })} /></label> :
         <div className="text-sm font-bold">المستهدفون<div className="mt-2 flex gap-4 font-normal"><label className="flex items-center gap-1"><input type="radio" checked={f.target_all} onChange={() => setF({ ...f, target_all: true })} />الجميع ({group.length})</label><label className="flex items-center gap-1"><input type="radio" checked={!f.target_all} onChange={() => setF({ ...f, target_all: false })} />أسماء محددة</label></div></div>}
       {!isPublicAudience(f.audience) && !f.target_all && <div className="md:col-span-2 rounded-xl border border-border p-3">
@@ -167,14 +169,22 @@ function RequestBoard({ req, subs, people, onBack, reload }: { req: DocRequest; 
   const linkFn = useServerFn(docRequestLink);
   const [filter, setFilter] = useState<"all" | "none" | "submitted" | "approved" | "returned">("all");
   const [url, setUrl] = useState(""), [qr, setQr] = useState(""), [extend, setExtend] = useState(req.due_date);
+  const [link, setLink] = useState<{ active: boolean; expires_on: string | null; scope: DocLinkScope } | null>(null), [linkExp, setLinkExp] = useState("");
   const st = requestStats(req, subs), state = requestState(req), pub = isPublicAudience(req.audience);
   const names = useMemo(() => new Map(people.map((p) => [p.user_id, p.name])), [people]);
   const rows: Row[] = useMemo(() => pub ? subs.map((s) => ({ key: s.id, name: s.submitter_name, extra: `${req.audience === "parents" ? `الطالب: ${s.student_name} · ` : ""}${s.grade} / ${s.section}`, sub: s }))
     : req.targets.map((id) => { const s = subs.find((x) => x.user_id === id) ?? null; return { key: id, name: s?.submitter_name || names.get(id) || "منسوب", extra: "", sub: s }; }), [subs, req, names]);
-  const shown = rows.filter((r) => filter === "all" || (r.sub?.status ?? "none") === filter);
-  useEffect(() => { const t = sessionStorage.getItem(`doc-req-${req.id}`); if (t && req.token_hash !== null) void showLink(t); }, [req.id]);
-  async function showLink(token: string) { const u = new URL(`/doc-request/${token}`, window.location.origin).href; setUrl(u); setQr(await QRCode.toDataURL(u, { width: 220, margin: 2 })); }
-  async function newLink() { try { const { token } = await linkFn({ data: { id: req.id } }); sessionStorage.setItem(`doc-req-${req.id}`, token); await showLink(token); toast.success("أُنشئ الرابط"); } catch { toast.error("تعذر إنشاء الرابط"); } }
+  const shown = filter === "all" ? rows : rows.filter((r) => (r.sub?.status ?? "none") === filter);
+  async function linkAction(values: { regenerate?: boolean; active?: boolean; expires_on?: string | null; scope?: DocLinkScope } = {}, msg?: string) {
+    try { const r = await linkFn({ data: { id: req.id, ...values } }); setLink(r); setLinkExp(r.expires_on ?? ""); const u = new URL(`/doc-request/${r.token}`, window.location.origin).href; setUrl(u); setQr(await QRCode.toDataURL(u, { width: 220, margin: 2 })); if (msg) toast.success(msg); } catch { toast.error("تعذر تحديث الرابط"); }
+  }
+  useEffect(() => { void linkAction(); }, [req.id]);
+  // تحديث لحظي للوحة مع كل رفع
+  useEffect(() => {
+    const ch = supabase.channel(`doc-subs-${req.id}-${Math.random().toString(36).slice(2)}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "doc_submissions", filter: `request_id=eq.${req.id}` }, () => { void reload(); }).subscribe();
+    return () => { void supabase.removeChannel(ch); };
+  }, [req.id]);
   async function patch(values: Partial<DocRequest>, msg: string) { const { error } = await supabase.from("doc_requests").update(values as never).eq("id", req.id); if (error) { toast.error("تعذر الحفظ"); return; } toast.success(msg); await reload(); }
   async function review(s: DocSubmission, status: "approved" | "returned") {
     const note = status === "returned" ? window.prompt("اكتب ملاحظة الاستكمال", s.review_note) : "";
@@ -213,12 +223,26 @@ function RequestBoard({ req, subs, people, onBack, reload }: { req: DocRequest; 
       <Button variant="outline" size="sm" onClick={pdf}><Printer className="size-4" />PDF</Button>
       <Button variant="outline" size="sm" onClick={downloadAll}><Download className="size-4" />تنزيل الملفات</Button>
       {!pub && <Button variant="outline" size="sm" onClick={remind}><BellRing className="size-4" />تذكير المتأخرين</Button>}
-      {pub && <Button variant="outline" size="sm" onClick={newLink}><Link2 className="size-4" />{url ? "تجديد الرابط" : "إنشاء رابط وQR"}</Button>}
       <span className="flex items-center gap-1"><input type="date" className="rounded-lg border border-input bg-background p-1.5 text-sm" value={extend} onChange={(e) => setExtend(e.target.value)} /><Button variant="outline" size="sm" onClick={() => patch({ due_date: extend, closed: false }, "مُدّد الطلب")}><CalendarPlus className="size-4" />تمديد</Button></span>
       {state !== "closed" && <Button variant="outline" size="sm" onClick={() => patch({ closed: true }, "أُغلق الطلب")}><Lock className="size-4" />إغلاق</Button>}
     </div>
     {req.reminder_at && <p className="mb-3 text-xs text-muted-foreground">آخر تذكير: {fmt(req.reminder_at)}</p>}
-    {url && <div className="mb-5 flex flex-col items-center gap-3 rounded-2xl border border-border bg-card p-4 sm:flex-row">{qr && <img src={qr} alt="رمز QR للطلب" className="size-36" />}<div className="min-w-0 flex-1"><p className="mb-2 text-sm font-bold">رابط الرفع لـ{AUDIENCES[req.audience]}</p><p className="break-all rounded bg-muted p-2 text-xs" dir="ltr">{url}</p><Button size="sm" className="mt-2" onClick={() => { void navigator.clipboard.writeText(url); toast.success("نُسخ الرابط"); }}><Copy className="size-4" />نسخ</Button></div></div>}
+    {url && link && <div className="mb-5 flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 sm:flex-row">{qr && <img src={qr} alt="رمز QR للطلب" className="size-36 self-center" />}<div className="min-w-0 flex-1">
+      <p className="mb-2 flex flex-wrap items-center gap-2 text-sm font-bold"><Link2 className="size-4" />الرابط المستقل للطلب<span className={`rounded-full px-2 py-0.5 text-xs ${linkState(link, req) === "open" ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>{({ stopped: "موقوف", expired: "منتهي الصلاحية", scheduled: "لم يبدأ", open: "يعمل", closed: "الطلب مغلق" } as const)[linkState(link, req)]}</span>{!pub && <span className="text-xs font-normal text-muted-foreground">يتطلب دخول المعلم أو الإداري بحسابه</span>}</p>
+      <p className="break-all rounded bg-muted p-2 text-xs" dir="ltr">{url}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button size="sm" onClick={() => { void navigator.clipboard.writeText(url); toast.success("نُسخ الرابط"); }}><Copy className="size-4" />نسخ الرابط</Button>
+        <Button size="sm" variant="outline" asChild><a href={whatsappShare(req.title, url)} target="_blank" rel="noreferrer"><MessageCircle className="size-4" />مشاركة واتساب</a></Button>
+        <Button size="sm" variant="outline" onClick={() => linkAction({ active: !link.active }, link.active ? "أُوقف الرابط" : "أُعيد تفعيل الرابط")}><Power className="size-4" />{link.active ? "إيقاف الرابط" : "إعادة التفعيل"}</Button>
+        <Button size="sm" variant="outline" onClick={() => { if (window.confirm("سيتوقف الرابط الحالي ويُنشأ رابط جديد. متابعة؟")) void linkAction({ regenerate: true }, "أُنشئ رابط جديد"); }}><RotateCcw className="size-4" />رابط جديد</Button>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+        <span>صلاحية الرابط حتى</span><input type="date" className="rounded-lg border border-input bg-background p-1.5" value={linkExp} onChange={(e) => setLinkExp(e.target.value)} />
+        <Button size="sm" variant="outline" onClick={() => linkAction({ expires_on: linkExp || null, active: true }, linkExp ? "مُدّدت صلاحية الرابط" : "الرابط يتبع موعد الطلب")}><CalendarPlus className="size-4" />حفظ الصلاحية</Button>
+        <span className="text-xs text-muted-foreground">(فارغ = حتى آخر موعد للطلب)</span>
+        {!pub && <select className="rounded-lg border border-input bg-background p-1.5" value={link.scope} onChange={(e) => linkAction({ scope: e.target.value as DocLinkScope }, "حُدّث نطاق الرابط")}><option value="targets">للمستهدفين فقط</option><option value="all">لجميع {AUDIENCES[req.audience]}</option></select>}
+      </div>
+    </div></div>}
     <div className="mb-3 flex flex-wrap gap-2">{(["all", "none", "submitted", "approved", "returned"] as const).filter((k) => !(pub && k === "none")).map((k) => <button key={k} onClick={() => setFilter(k)} className={`rounded-full px-3 py-1 text-sm ${filter === k ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{k === "all" ? "الكل" : STATUS_LABEL[k]} ({k === "all" ? rows.length : rows.filter((r) => (r.sub?.status ?? "none") === k).length})</button>)}</div>
     <div className="space-y-3">{shown.map((r) => { const status = r.sub?.status ?? "none"; return <article key={r.key} className="rounded-2xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">{r.name}</h3>{r.extra && <p className="text-xs text-muted-foreground">{r.extra}</p>}{r.sub && <p className="text-xs text-muted-foreground">رُفع {fmt(r.sub.submitted_at)}</p>}</div><span className={`rounded-full px-3 py-1 text-xs font-bold ${statusTone[status]}`}>{STATUS_LABEL[status]}</span></div>
