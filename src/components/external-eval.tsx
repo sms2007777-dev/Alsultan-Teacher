@@ -10,7 +10,7 @@ import { reportPdfPages } from "@/lib/performance-reports";
 import { compressImage } from "@/lib/compress-image";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { currentEvidenceCount, evalDisplayState } from "@/lib/eval-presentation";
+import { currentEvidenceCount, evalDisplayState, evalNodeLabel } from "@/lib/eval-presentation";
 import { extractEvalRequirements } from "@/lib/external-eval.functions";
 import { SelfEvaluation } from "@/components/self-evaluation";
 import { EvidenceThumbnail } from "@/components/evidence-thumbnail";
@@ -88,6 +88,12 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
     setTab((t) => (t === "mine" && rev ? "dash" : t));
   }, [isAdmin]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState === "visible") void load(); };
+    const interval = window.setInterval(refresh, 15000);
+    window.addEventListener("focus", refresh);
+    return () => { window.clearInterval(interval); window.removeEventListener("focus", refresh); };
+  }, [load]);
   useEffect(() => { void supabase.from("school_profile").select("school_name,principal_name,deputy_education_name,deputy_students_name,deputy_school_name").eq("id", 1).maybeSingle().then(({ data }) => setSchoolInfo({ school: data?.school_name ?? "", principal: data?.principal_name ?? "", edu: data?.deputy_education_name ?? "", students: data?.deputy_students_name ?? "", schoolDep: data?.deputy_school_name ?? "" })); }, []);
   useEffect(() => {
     if (!isAdmin) return;
@@ -203,7 +209,7 @@ async function syncRoleAssignees(ctx: Ctx, roleIds?: string[]) {
   const { data: mem } = await supabase.from("eval_role_members").select("role_id,user_id,name");
   const add: { req_id: string; user_id: string; name: string; is_primary: boolean }[] = [];
   for (const r of reqs ?? []) {
-    if (roleIds && !roleIds.includes(r.role_id!)) continue;
+    if (roleIds && (!r.role_id || !roleIds.includes(r.role_id))) continue;
     const ms = (mem ?? []).filter((m) => m.role_id === r.role_id); const ex = (asg ?? []).filter((a) => a.req_id === r.id);
     let hasP = ex.some((a) => a.is_primary);
     for (const m of ms) if (!ex.some((a) => a.user_id === m.user_id)) { add.push({ req_id: r.id, user_id: m.user_id, name: m.name, is_primary: !hasP }); hasP = true; }
@@ -214,7 +220,7 @@ async function syncRoleAssignees(ctx: Ctx, roleIds?: string[]) {
 
 function nodePath(nodes: Node[], id: string | null) {
   const out: Node[] = []; let cur = nodes.find((n) => n.id === id);
-  while (cur) { out.unshift(cur); cur = nodes.find((n) => n.id === cur!.parent_id); }
+  while (cur) { out.unshift(cur); const parentId = cur.parent_id; cur = nodes.find((n) => n.id === parentId); }
   return out;
 }
 const pct = (list: Req[]) => (list.length ? Math.round((list.filter((r) => r.status === "completed").length / list.length) * 100) : 0);
@@ -260,8 +266,9 @@ function Dashboard(ctx: Ctx) {
   const list = applyFilters(ctx, ctx.reqs, f);
   const domains = ctx.nodes.filter((n) => !n.parent_id && !n.archived);
   const under = (id: string) => list.filter((r) => nodePath(ctx.nodes, r.node_id).some((n) => n.id === id));
+  const nodeLabel = (n: Node) => evalNodeLabel(n.title, ctx.reqs.filter((r) => nodePath(ctx.nodes, r.node_id).some((p) => p.id === n.id)));
   const uncategorized = list.filter((r) => !nodePath(ctx.nodes, r.node_id).some((n) => domains.some((d) => d.id === n.id)));
-  const choices = [...domains.map((d) => ({ id: d.id, title: d.title, rows: under(d.id) })), ...(uncategorized.length ? [{ id: "unclassified", title: "غير مصنف", rows: uncategorized }] : [])];
+  const choices = [...domains.map((d) => ({ id: d.id, title: nodeLabel(d), rows: under(d.id) })).filter((d) => !f["user"] || d.rows.length), ...(uncategorized.length ? [{ id: "unclassified", title: "غير مصنف", rows: uncategorized }] : [])];
   const current = choices.find((d) => d.id === (f["domain"] || selected)) ?? choices.find((d) => d.rows.length) ?? choices[0];
   const focused = current?.rows ?? [];
   const standards = ctx.nodes.filter((n) => n.parent_id === current?.id && !n.archived);
@@ -280,7 +287,7 @@ function Dashboard(ctx: Ctx) {
         <Tabs dir="rtl" value={current?.id ?? ""} onValueChange={changeDomain}>
           <div className="max-h-36 overflow-auto border-b border-border pb-3">
             <TabsList aria-label="المجالات" className="flex h-auto w-full flex-wrap justify-start gap-1.5 rounded-none bg-transparent p-0">
-              {choices.map((d) => <TabsTrigger key={d.id} value={d.id} className="gap-2 border border-border px-3 py-2 data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><span>{d.title}</span><span className="text-xs opacity-70">{d.rows.length}</span></TabsTrigger>)}
+              {choices.map((d) => <TabsTrigger key={d.id} value={d.id} className="h-auto max-w-full gap-2 whitespace-normal border border-border px-3 py-2 text-start data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><span className="min-w-0 break-words">{d.title}</span><span className="shrink-0 text-xs opacity-70">{d.rows.length} متطلب</span></TabsTrigger>)}
             </TabsList>
           </div>
         </Tabs>
@@ -291,8 +298,8 @@ function Dashboard(ctx: Ctx) {
           </div>
           {standards.length > 0 && <div className="grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {standards.map((standard) => { const rows = under(standard.id); const indicators = ctx.nodes.filter((n) => n.parent_id === standard.id && !n.archived); return <details key={standard.id} className="group rounded-lg border border-border bg-card">
-              <summary className="flex cursor-pointer list-none items-center gap-3 p-3"><ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" /><div className="min-w-0 flex-1"><div className="text-[11px] text-muted-foreground">{LEVEL[standard.level] ?? "معيار"} · {rows.length} متطلب</div><b className="text-sm">{standard.title}</b></div><b className="text-sm text-primary">{pct(rows)}٪</b></summary>
-              <div className="space-y-3 border-t border-border p-3">{indicators.map((indicator) => { const rows = under(indicator.id); return <div key={indicator.id}><div className="mb-1 flex justify-between gap-3 text-xs"><span className="min-w-0 break-words">{indicator.title}</span><b className="shrink-0">{pct(rows)}٪ · {rows.length}</b></div><ProgressBar value={pct(rows)} /></div>; })}{!indicators.length && <ProgressBar value={pct(rows)} />}</div>
+              <summary className="flex cursor-pointer list-none items-center gap-3 p-3"><ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" /><div className="min-w-0 flex-1"><div className="text-[11px] text-muted-foreground">{LEVEL[standard.level] ?? "معيار"} · {rows.length} متطلب</div><b className="break-words text-sm">{nodeLabel(standard)}</b></div><b className="text-sm text-primary">{pct(rows)}٪</b></summary>
+              <div className="space-y-3 border-t border-border p-3">{indicators.map((indicator) => { const rows = under(indicator.id); return <div key={indicator.id}><div className="mb-1 flex flex-wrap justify-between gap-3 text-xs"><span className="min-w-0 break-words">{nodeLabel(indicator)}</span><b className="shrink-0">{pct(rows)}٪ · {rows.length} متطلب</b></div><ProgressBar value={pct(rows)} /></div>; })}{!indicators.length && <ProgressBar value={pct(rows)} />}</div>
             </details>; })}
           </div>}
           <div className="mb-3 mt-5 flex items-center justify-between gap-2"><h4 className="text-sm font-bold">متطلبات {current.title}</h4><span className="text-xs text-muted-foreground">{focused.length} متطلب</span></div>
@@ -699,7 +706,12 @@ function Roles(ctx: Ctx) {
   const move = (from: number, to: number) => { if (to < 0 || to >= list.length || from === to) return; const a = [...list]; const [x] = a.splice(from, 1); a.splice(to, 0, x!); setOrder(a); };
   const saveOrder = async () => { if (!order) return; await Promise.all(order.map((r, i) => supabase.from("eval_roles").update({ sort: i + 1 }).eq("id", r.id))); setOrder(null); toast.success("ثُبّت الترتيب"); await ctx.reload(); };
   const sync = async () => { const n = await syncRoleAssignees(ctx); toast.success(n ? `أُسند ${n} متطلب لموظفي الأدوار` : "كل المتطلبات مسندة لموظفي أدوارها"); await ctx.reload(); };
-  const delM = async (m: Member) => { await supabase.from("eval_role_members").delete().eq("id", m.id); await ctx.reload(); };
+  const delM = async (m: Member) => {
+    const { data, error } = await supabase.from("eval_role_members").delete().eq("id", m.id).select("id");
+    if (error || !data?.length) { toast.error(error?.message ?? "تعذرت إزالة الشخص؛ أعد تحديث الصفحة"); return; }
+    toast.success("أُزيل الشخص وإسناد متطلبات هذا الدور عنه، مع الاحتفاظ بالشواهد");
+    await ctx.reload();
+  };
   return (
     <div>
       <section className="mb-4 rounded-xl border border-gold/40 bg-gold/5 p-4">

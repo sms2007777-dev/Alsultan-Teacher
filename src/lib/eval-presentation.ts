@@ -11,3 +11,10 @@ export function evalDisplayState(r: RequirementState, evidenceCount: number, dat
 export function currentEvidenceCount(evidence: EvidenceState[], reqId: string) {
   return evidence.filter((e) => e.req_id === reqId && !e.superseded).length;
 }
+
+/** Numeric legacy nodes have no descriptive title; use their saved requirements, never invent indicator text. */
+export function evalNodeLabel(title: string, requirements: { title: string }[]) {
+  if (!/^[\d٠-٩۰-۹\s.\-–—]+$/.test(title)) return title;
+  const names = [...new Set(requirements.map((r) => r.title.trim()).filter(Boolean))];
+  return names.length ? `${title} — ${names.join("؛ ")}` : `${title} — عنوان المؤشر غير مسجل`;
+}
