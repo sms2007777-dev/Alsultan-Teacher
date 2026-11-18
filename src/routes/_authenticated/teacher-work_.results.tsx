@@ -23,7 +23,7 @@ import { ResultsInsights } from "@/components/results-insights";
 import { ResultsProgress } from "@/components/results-progress";
 import { ResultsPeriodSummary } from "@/components/results-period-summary";
 import { weightedForAnalysis } from "@/lib/results-periods";
-import { explicitPeriod } from "@/lib/results-progress";
+import { explicitPeriod, periodLabel, type PeriodKey } from "@/lib/results-progress";
 import { StudentSuccess } from "@/components/student-success";
 import { excellenceCard } from "@/lib/parent-cards";
 import { StrugglersReport } from "@/components/strugglers-report";
@@ -319,7 +319,7 @@ function ResultsPage() {
                 {sl.map((a) => { const s = stats(a); return (
                   <div key={a.id} className={`${card} cursor-pointer transition hover:border-gold`} onClick={() => setCur(a)}>
                     <div className="flex items-start justify-between gap-2">
-                      <div><b className="text-primary">{a.title}</b><p className="text-xs text-muted-foreground">{a.subject} · {gradeSectionLabel(a.grade, a.section)} · {a.exam_type}</p>{(a as any).wizard?.info?.teacher ? <p className="mt-1 text-[11px] text-muted-foreground">المعلمون: {(a as any).wizard.info.teacher}</p> : null}</div>
+                      <div><b className="text-primary">{a.title}</b><p className="text-xs text-muted-foreground">{a.subject} · {gradeSectionLabel(a.grade, a.section)} · {a.exam_type}</p><p className="mt-1 text-xs text-muted-foreground">{[wizOf(a).info?.year, wizOf(a).info?.term, wizOf(a).info?.period ? periodLabel(wizOf(a).info.period as PeriodKey) : "الفترة غير محددة"].filter(Boolean).join(" · ")}</p>{(a as any).wizard?.info?.teacher ? <p className="mt-1 text-[11px] text-muted-foreground">المعلمون: {(a as any).wizard.info.teacher}</p> : null}</div>
                       <div className="flex shrink-0 items-center gap-1">
                         <button onClick={(e) => { e.stopPropagation(); doPrint({ kind: "analysis", a }); }} className="text-primary hover:text-gold" title="طباعة سريعة للتقرير" aria-label="طباعة سريعة"><Printer className="h-4 w-4" /></button>
                         {isAdmin || (me && (a as any).created_by === me) ? <button onClick={(e) => { e.stopPropagation(); void del(a.id!); }} className="text-muted-foreground hover:text-destructive" aria-label="حذف"><Trash2 className="h-4 w-4" /></button>

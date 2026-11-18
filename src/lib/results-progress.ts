@@ -11,7 +11,7 @@ export const PERIODS: { key: PeriodKey; label: string }[] = [
 ];
 export const periodLabel = (k: PeriodKey) => PERIODS.find((p) => p.key === k)?.label ?? "اختبارات أخرى";
 
-export type AnalysisLike = { id?: string; title?: string; subject: string; grade: string; section: string; exam_type: string; max_score: number; thresholds: any; students: { name: string; score: number | null }[]; wizard?: any; created_at?: string };
+export type AnalysisLike = { id?: string | undefined; title?: string; subject: string; grade: string; section: string; exam_type: string; max_score: number; thresholds?: any; students: { name: string; score: number | null }[]; wizard?: any; created_at?: string };
 export type PRes = { aid: string; subject: string; grade: string; cls: string; year?: string; term?: string; period: PeriodKey; type: string; date: string; name: string; key: string; score: number; max: number; pass: number; pct: number; fail: boolean; teachers: string[] };
 export type PlanLink = { aid: string; id: string; title: string; type: "rem" | "enr"; subject: string; skills: string; status: string; done: number; planned: number; students: string[]; base: Record<string, number | null>; post: Record<string, number | null>; max: number; pass: number; teachers: string[]; grade: string };
 
@@ -56,7 +56,7 @@ export function buildResults(list: AnalysisLike[]): PRes[] {
   for (const a of list) {
     const w = a.wizard;
     const max = Number(w?.set?.max ?? a.max_score) || 100;
-    const pass = Number(w?.set?.pass ?? Math.round(((a.thresholds?.struggling ?? 50) / 100) * max));
+    const pass = max === 60 ? 35 : Number(w?.set?.pass ?? Math.round(((a.thresholds?.struggling ?? 50) / 100) * max));
     const period: PeriodKey = w?.info?.period || explicitPeriod(`${a.exam_type} ${a.title ?? ""}`) || order.get(a.id ?? "") || "other";
     const teachers = split(w?.info?.teacher);
     for (const s of rowsOf(a)) {

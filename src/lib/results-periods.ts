@@ -37,13 +37,14 @@ export function weightedResults(list: AnalysisLike[]): WeightedResult[] {
     const exam = info.assessment === "exam";
     const missing = [!first && "الفترة الأولى", !second && "الفترة الثانية"].filter((x): x is string => Boolean(x));
     const max = exam && !final ? 60 : 100;
-    const pass = anchor.pass / anchor.max * max;
+    const pass = max === 60 ? 35 : (final?.pass ?? anchor.pass) / (final?.max ?? anchor.max) * max;
     let score: number | null = null;
     if (!missing.length && first && second) {
       const average = (first.pct + second.pct) / 2;
       score = exam ? average * 0.6 : average;
       if (exam && final) score = final.max === 100 ? final.score : score + final.pct * 0.4;
     }
+    if (score != null) score = Math.round(score * 10000) / 10000;
     const need = score == null ? "pending" : score < pass ? "remedial" : score <= supportCeiling(max, pass) ? "support" : "none";
     return [{ key, name: anchor.name, subject: anchor.subject, grade: anchor.grade, cls: anchor.cls, year: info.year, term: info.term, score, max, pass, complete: score != null, missing, need, sourceIds: [...by.values()].map((r) => r.aid) }];
   });

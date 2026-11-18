@@ -24,6 +24,10 @@ describe("احتساب الفترات المستقلة", () => {
     const row = weightedResults([result("a", "p1", 30, 60)])[0];
     expect(row?.score).toBeNull(); expect(row?.need).toBe("pending");
   });
+  it("النتيجة ٣٥ من ٦٠ دعم وليست علاجية حتى لو اختلف حد النجاح المحفوظ", () => {
+    const row = weightedResults([result("a", "p1", 35, 60, "الأول", "exam", 40), result("b", "p2", 35, 60, "الأول", "exam", 40)])[0];
+    expect(row?.pass).toBe(35); expect(row?.need).toBe("support");
+  });
   it("يعامل النهائي والفصلي كنهاية فصل واحدة", () => expect(explicitPeriod("الاختبار الفصلي")).toBe("final"));
   it("يحافظ على مسار مستقل لكل فصل", () => {
     expect(buildTracks(buildResults([result("a", "p1", 30, 60), result("b", "p1", 50, 60, "الثاني")]))).toHaveLength(2);

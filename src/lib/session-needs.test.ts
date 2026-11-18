@@ -27,9 +27,9 @@ describe('session need rules', () => {
     expect(classifyNeed(70, 100, 50, 5)).toBe('support');
     expect(classifyNeed(71, 100, 50, 5)).toBeNull();
   });
-  it('keeps support separate at 30–40 of 60', () => {
-    expect(classifyNeed(29, 60, 30, 5)).toBe('remedial');
-    expect(classifyNeed(30, 60, 30, 5)).toBe('support');
+  it('keeps support separate at 35–40 of 60', () => {
+    expect(classifyNeed(34, 60, 30, 5)).toBe('remedial');
+    expect(classifyNeed(35, 60, 30, 5)).toBe('support');
     expect(classifyNeed(40, 60, 30, 5)).toBe('support');
     expect(classifyNeed(41, 60, 30, 5)).toBeNull();
   });

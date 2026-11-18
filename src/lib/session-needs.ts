@@ -53,7 +53,7 @@ export function needPrintRows(groups: NeedGroup[]) {
 
 export function classifyNeed(score: number, max: number, pass: number, gap: number): NeedKind | null {
   if (!Number.isFinite(score) || !Number.isFinite(max) || max <= 0 || score < 0 || score > max) return null;
-  if (score < pass) return 'remedial';
+  if (score < (max === 60 ? 35 : pass)) return 'remedial';
   if (score <= supportCeiling(max, pass)) return 'support';
   return max - score <= gap ? 'enrichment' : null;
 }
