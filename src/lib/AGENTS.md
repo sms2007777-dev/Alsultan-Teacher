@@ -1,1 +1,2 @@
 - Attendance links are live projections of source absences and morning lateness; suppress automatic accountability entries covered by saved documents and exclude training, so linking preserves historical documents and recognition scores without duplicated records.
+- Occasion dates and scope live in the shared occasion registry; Saudi and international events use the same Riyadh-date alert calculation to keep the list and notifications consistent.
