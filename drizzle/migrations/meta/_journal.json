@@ -1219,6 +1219,13 @@
       "when": 1794911122665,
       "tag": "0173_doc_request_links",
       "breakpoints": true
+    },
+    {
+      "idx": 174,
+      "version": "7",
+      "when": 1794979134382,
+      "tag": "0174_delete_school_participation_box",
+      "breakpoints": true
     }
   ]
 }

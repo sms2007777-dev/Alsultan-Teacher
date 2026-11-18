@@ -48,6 +48,13 @@ export const updateParticipation = createServerFn({ method: 'POST' }).middleware
     const r = await context.supabase.from('school_participations').update(patch).eq('id', id).eq('updated_at', expected).select('id').maybeSingle();
     if (r.error || !r.data) throw Error('تعذر الحفظ أو تغيرت المشاركة؛ حدّث القائمة'); return { saved: true };
   });
+export const deleteParticipationBox = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((x: unknown) => z.object({ id: z.string().uuid(), expected: z.string().datetime({ offset: true }) }).parse(x))
+  .handler(async ({ data, context }) => {
+    const r = await context.supabase.rpc('delete_school_participation_box', { _id: data.id, _expected: data.expected });
+    if (r.error || r.data !== true) throw Error('تعذر حذف الصندوق أو تغيّرت بياناته؛ حدّث القائمة وحاول مجددًا');
+    return { deleted: true };
+  });
 const tokenInput = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/) });
 export type PublicBox = { title: string; description: string; audience: string; kind: string; starts_at: string; ends_at: string; is_open: boolean; name_mode: 'optional' | 'required' | 'anonymous'; school_name: string; school_logo: string };
 export const getParticipationBox = createServerFn({ method: 'GET' }).inputValidator((x: unknown) => tokenInput.parse(x)).handler(async ({ data }) => {

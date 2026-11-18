@@ -42,3 +42,6 @@ export function receptionState(box: Pick<BoxInput, 'is_open' | 'starts_at' | 'en
   return 'مفتوح';
 }
 export function processedCount(rows: Pick<Participation, 'status'>[]) { return rows.filter(r => ['تم اعتمادها', 'تم التنفيذ', 'غير مناسبة'].includes(r.status)).length; }
+export function participationReportRows(rows: Participation[], boxId: string) {
+  return rows.filter(row => row.box_id === boxId).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+}
