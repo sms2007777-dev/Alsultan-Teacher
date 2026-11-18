@@ -1,4 +1,5 @@
 <!-- LOVABLE:BEGIN -->
+- Participation full reports include all box responses independently of screen filters; deletion uses an authenticated owner-checked, version-checked locked RPC to remove the box and responses atomically.
 - Each doc request has one standalone link row (doc_request_links, admin-only) checked server-side for active/expiry/scope; teacher/staff links require sign-in and match the account, parent/student links take typed identity, so uploads always bind to the request and owner without exposing others.
 > [!IMPORTANT]
 > This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
