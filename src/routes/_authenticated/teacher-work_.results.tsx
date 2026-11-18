@@ -21,6 +21,9 @@ import { ParentCards } from "@/components/parent-card";
 import { Button } from "@/components/ui/button";
 import { ResultsInsights } from "@/components/results-insights";
 import { ResultsProgress } from "@/components/results-progress";
+import { ResultsPeriodSummary } from "@/components/results-period-summary";
+import { weightedForAnalysis } from "@/lib/results-periods";
+import { explicitPeriod } from "@/lib/results-progress";
 import { StudentSuccess } from "@/components/student-success";
 import { excellenceCard } from "@/lib/parent-cards";
 import { StrugglersReport } from "@/components/strugglers-report";
@@ -138,9 +141,9 @@ async function readFile(file: File, extract: (p: { data: { images: string[]; tex
 
 function toWizard(a: Analysis): WState {
   const w = (a as any).wizard as WState | null;
-  if (w?.classes) return { ...blankWizard(), ...w };
+  if (w?.classes) return { ...blankWizard(), ...w, info: { ...blankWizard().info, ...w.info, period: w.info.period ?? explicitPeriod(`${a.exam_type} ${a.title}`) ?? undefined } };
   const b = blankWizard();
-  return { ...b, info: { ...b.info, subject: a.subject, grade: a.grade, testType: a.exam_type }, set: { ...b.set, max: a.max_score || 100, pass: Math.round(((a.thresholds?.struggling ?? 50) / 100) * (a.max_score || 100)) }, classes: [{ name: a.section || "الفصل 1", st: a.students.map((s) => ({ n: s.name, a: s.score, b: null })) }] };
+  return { ...b, info: { ...b.info, subject: a.subject, grade: a.grade, testType: a.exam_type, period: explicitPeriod(`${a.exam_type} ${a.title}`) ?? undefined }, set: { ...b.set, max: a.max_score || 100, pass: a.max_score === 60 ? 35 : Math.round(((a.thresholds?.struggling ?? 50) / 100) * (a.max_score || 100)) }, classes: [{ name: a.section || "الفصل 1", st: a.students.map((s) => ({ n: s.name, a: s.score, b: null })) }] };
 }
 
 function ResultsPage() {
@@ -260,12 +263,21 @@ function ResultsPage() {
       <main className="ra-print mx-auto max-w-6xl space-y-5 px-4 pb-16 pt-6 sm:px-8">
         {cur ? (
           <ResultsWizard analysisId={cur.id} analyses={list} key={cur.id ?? "new"} initial={toWizard(cur)} importFile={async (f) => (await readFile(f, extract as any)).students} onSave={async (w0) => {
-            const sc = new Map<string, number | null>(); w0.classes.slice(0, w0.set.count).forEach((c) => c.st.forEach((s) => { const v = w0.set.mode === "compare" ? s.b : s.a; sc.set(String(s.n).replace(/\s+/g, " ").trim(), typeof v === "number" ? v : null); }));
-            const pr = prunePlansByScores((w0.plans ?? []) as Plan[], sc, supportCeiling(+w0.set.max || 100, +w0.set.pass || 0), 0, true);
+            if (!w0.info.year.trim() || !w0.info.term || !w0.info.period) { toast.error("حدد العام والفصل الدراسي والفترة قبل الحفظ"); return false; }
+            const weighted = weightedForAnalysis(list, { ...cur, wizard: w0 } as any);
+            const sc = new Map<string, number | null>();
+            if (w0.info.period === "other") w0.classes.slice(0, w0.set.count).forEach((c) => c.st.forEach((s) => { const v = w0.set.mode === "compare" ? s.b : s.a; sc.set(String(s.n).replace(/\s+/g, " ").trim(), typeof v === "number" ? v : null); }));
+            else weighted.forEach((r) => sc.set(r.name.replace(/\s+/g, " ").trim(), r.score));
+            const mx = weighted[0]?.max ?? w0.set.max;
+            const ps = weighted[0]?.pass ?? w0.set.pass;
+            const pr = prunePlansByScores((w0.plans ?? []) as Plan[], sc, supportCeiling(mx, ps), 0, true);
             const w = pr.removed.length ? { ...w0, plans: pr.kept } : w0;
             const flat = w.classes.slice(0, w.set.count).flatMap((c) => c.st.map((s) => ({ name: s.n, score: w.set.mode === "compare" ? s.b : s.a })));
             const row = { title: ("تحليل نتائج " + [w.info.subject, w.info.grade, w.info.testType].filter(Boolean).join(" - ")).trim(), subject: w.info.subject, grade: w.info.grade, section: w.classes.slice(0, w.set.count).map((c) => c.name).join("، "), exam_type: w.info.testType, max_score: w.set.max, thresholds: { struggling: w.set.max ? (w.set.pass / w.set.max) * 100 : 50, low: 70, mid: 90 }, students: flat, wizard: w };
-            const q = cur.id ? supabase.from("result_analyses").update(row as never).eq("id", cur.id).select().single() : supabase.from("result_analyses").insert(row as never).select().single();
+            const oldInfo = wizOf(cur).info;
+            const moved = cur.id && oldInfo && (oldInfo.year !== w.info.year || oldInfo.term !== w.info.term || (oldInfo.period && oldInfo.period !== w.info.period));
+            if (moved && !confirm("تغيّر العام أو الفصل أو الفترة. سيُحفظ تحليل جديد ويبقى السابق كما هو؛ هل تريد المتابعة؟")) return false;
+            const q = cur.id && !moved ? supabase.from("result_analyses").update(row as never).eq("id", cur.id).select().single() : supabase.from("result_analyses").insert(row as never).select().single();
             const { data, error } = await q;
             if (error) { toast.error("تعذّر الحفظ"); return false; }
             if (pr.removed.length) toast.success(`حُذفت ${ar(pr.removed.length)} خطة لطلاب تحسّنت درجاتهم: ${pr.removed.map((p) => p.students[0]).join("، ")}`);
@@ -299,6 +311,7 @@ function ResultsPage() {
               <div className="flex flex-wrap gap-2"><button onClick={() => setProg(true)} className="inline-flex h-11 items-center gap-2 rounded-lg bg-gold px-4 font-bold text-primary">التحليل الشامل والمتابعة</button><button onClick={() => setInsight("student")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">تقرير الطالب المتعثر</button><button onClick={() => setInsight("teacher")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">تقرير المعلم</button><button onClick={() => setStrug(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">الطلاب المتعثرون حسب الصف</button><button onClick={() => setShowPlans(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold bg-gold/10 px-4 font-bold text-primary"><ClipboardList className="h-4 w-4" /> الخطط العلاجية والدعم{planTotal ? ` (${ar(planTotal)})` : ""}</button><button onClick={() => setCur(blank())} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 font-bold text-primary-foreground"><Plus className="h-4 w-4" /> تحليل جديد</button></div>
             </div>
             <TeacherFollowup ownOnly={!isAdmin} />
+            <ResultsPeriodSummary list={list} />
             <div className="mt-4"><SearchBox q={q} setQ={setQ} ph="ابحث عن تحليل بالعنوان أو المادة أو الصف أو المعلم أو نوع الاختبار" /></div>
             {list.length && !shown.length ? <p className={`${card} mt-3 text-center text-sm text-muted-foreground`}>لا توجد نتائج مطابقة للبحث.</p> : null}
             {!list.length ? <p className={`${card} text-center text-sm text-muted-foreground`}>لا توجد تحليلات محفوظة بعد.</p> : (

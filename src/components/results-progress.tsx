@@ -8,6 +8,7 @@ import { printPage } from "@/lib/print";
 import { ar, normName } from "@/lib/schedule-utils";
 import { byGrade, gradeSectionLabel, gradeDisplay } from "@/lib/grade-order";
 import { buildPlans, buildResults, buildTracks, periodLabel, PERIODS, responseOf, type AnalysisLike, type PeriodKey, type PRes, type Track } from "@/lib/results-progress";
+import { ResultsPeriodSummary } from "@/components/results-period-summary";
 
 type Tab = "link" | "strug" | "teacher" | "charts" | "rem";
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -78,6 +79,7 @@ export function ResultsProgress({ list, onBack }: { list: AnalysisLike[]; onBack
       </div>
 
       <div className={student ? "rp-hide-when-modal" : ""}>
+        <ResultsPeriodSummary list={list} />
         <div className="print-only"><PrintHeader title={tabs.find((t) => t[0] === tab)![1]} sub={filterLine} /></div>
         {!all.length ? <p className={`${card} text-center text-sm text-muted-foreground`}>لا توجد نتائج محفوظة بعد.</p>
           : tab === "link" ? <LinkTab tracks={tracks} SName={SName} card={card} onPrint={doPrint} />

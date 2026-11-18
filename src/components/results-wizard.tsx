@@ -7,14 +7,16 @@ import { printPage } from "@/lib/print";
 import { PlanDoc, ResultsPlans, type Plan } from "@/components/results-plans";
 import { gradeDisplay } from "@/lib/grade-order";
 import type { SuccessAnalysis } from "@/lib/student-success";
+import { weightedForAnalysis, type AssessmentKind } from "@/lib/results-periods";
+import { PERIODS, type PeriodKey } from "@/lib/results-progress";
 
 /* ======== النموذج ======== */
 export type WStudent = { n: string; a: number | null; b: number | null };
 export type WClass = { name: string; st: WStudent[] };
-export type WInfo = { region: string; office: string; school: string; subject: string; grade: string; testType: string; term: string; year: string; teacher: string; principal: string };
+export type WInfo = { region: string; office: string; school: string; subject: string; grade: string; testType: string; term: string; year: string; teacher: string; principal: string; period?: PeriodKey };
 export type WState = {
   info: WInfo;
-  set: { mode: "single" | "compare"; max: number; pass: number; near: number; count: number; t1: string; t2: string };
+  set: { mode: "single" | "compare"; max: number; pass: number; near: number; count: number; t1: string; t2: string; assessment?: AssessmentKind };
   classes: WClass[]; notes: string; recs: string; plans?: Plan[];
 };
 const SHARED: (keyof WInfo)[] = ["region", "office", "school", "term", "year", "principal"];
@@ -214,7 +216,18 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId, analyse
     [...rows].sort((x, y) => key(y) - key(x)).forEach((r, i) => (r.rank = i + 1));
     return rows.sort((a, b) => a.rank - b.rank);
   };
-  const save = async () => { setBusy("save"); const ok = await onSave(W); setBusy(""); if (ok) toast.success("تم الحفظ"); };
+  const save = async () => {
+    if (!W.info.year.trim() || !W.info.term || !W.info.period) { toast.error("حدد العام والفصل الدراسي والفترة قبل الحفظ"); return; }
+    setBusy("save"); const ok = await onSave(W); setBusy(""); if (ok) toast.success("تم الحفظ");
+  };
+  const weighted = useMemo(() => weightedForAnalysis(analyses ?? [], {
+    id: analysisId, subject: W.info.subject, grade: W.info.grade, section: "", exam_type: W.info.testType,
+    max_score: W.set.max, thresholds: {}, students: [], wizard: W,
+  }), [analyses, analysisId, W]);
+  const weightedReady = weighted.length > 0 && weighted.every((r) => r.complete);
+  const planStudents = weightedReady ? weighted.map((r) => ({ n: r.name, c: r.cls, score: r.score })) : all.map((s) => ({ n: s.n, c: s.c, score: isG(s[k]) ? s[k] as number : null }));
+  const planMax = weightedReady ? weighted[0]?.max ?? C.M : C.M;
+  const planPass = weightedReady ? weighted[0]?.pass ?? C.P : C.P;
 
   const inp = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm";
   const lab = "flex flex-col gap-1 text-xs font-bold text-muted-foreground";
@@ -328,6 +341,7 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId, analyse
                 <select className={inp} value={I.testType} onChange={(e) => setInfo("testType", e.target.value)}>
                   <option value="">— اختر —</option>{[...new Set([...TEST_TYPES, I.testType].filter(Boolean))].map((t) => <option key={t}>{t}</option>)}
                 </select></label>
+              <label className={lab}>الفترة<select className={inp} value={I.period ?? ""} onChange={(e) => setInfo("period", e.target.value)}><option value="">— اختر الفترة —</option>{PERIODS.map((p) => <option key={p.key} value={p.key}>{p.key === "final" ? "نهاية الفصل (النهائي / الفصلي)" : p.label}</option>)}</select></label>
               <label className={lab}><span>الفصل الدراسي <i className="not-italic text-gold">• ثابت</i></span>
                 <select className={inp} value={I.term} onChange={(e) => setInfo("term", e.target.value)}><option value="">— اختر —</option>{["الأول", "الثاني", "الثالث"].map((t) => <option key={t}>{t}</option>)}</select></label>
               <label className={lab}><span>العام الدراسي <i className="not-italic text-gold">• ثابت</i></span><input className={inp} value={I.year} onChange={(e) => setInfo("year", e.target.value)} /></label>
@@ -345,6 +359,7 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId, analyse
               ))}
             </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <label className={lab}>نظام المادة<select className={inp} value={W.set.assessment ?? (W.set.max === 60 || W.set.max === 40 ? "exam" : "continuous")} onChange={(e) => { const assessment = e.target.value as AssessmentKind; const max = assessment === "exam" ? I.period === "final" ? 40 : 60 : 100; setS({ assessment, max, pass: max === 60 ? 35 : max / 2 }); }}><option value="exam">فترتان من ٦٠ + اختبار نهائي من ٤٠</option><option value="continuous">تقويم من ١٠٠ دون اختبار نهائي</option></select></label>
               <label className={lab}>الدرجة العظمى<input type="number" min={1} className={inp} value={W.set.max} onChange={(e) => { const v = +nd(e.target.value); if (v > 0) setS({ max: v, ...(v < W.set.pass ? { pass: Math.round(v / 2) } : {}) }); }} /></label>
               <label className={lab}>حد النجاح (درجة)<input type="number" min={0} className={inp} value={W.set.pass} onChange={(e) => { const v = +nd(e.target.value); if (v > W.set.max) { toast.error("حد النجاح أكبر من الدرجة العظمى"); return; } setS({ pass: v }); }} /></label>
               <label className={lab}>هامش القرب من حد النجاح (% من العظمى)<input type="number" min={1} max={50} className={inp} value={W.set.near} onChange={(e) => setS({ near: +e.target.value || 10 })} /></label>
@@ -416,7 +431,8 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId, analyse
         )}
 
         {step === 6 && (!all.length ? <p className={`${card} text-center text-sm text-muted-foreground`}>أدخل الدرجات أولًا حتى تُبنى الخطط على نتائج التحليل.</p>
-          : <ResultsPlans analysisId={analysisId} analyses={analyses} plans={W.plans ?? []} onChange={(p) => setW((w) => ({ ...w, plans: p }))} students={all.map((s) => ({ n: s.n, c: s.c, score: isG(s[k]) ? (s[k] as number) : null }))} pass={C.P} near={+W.set.near || 10} max={C.M} subject={I.subject} info={{ grade: gradeDisplay(I.grade), school: I.school, teacher: I.teacher }} onPrint={printPlan} onSaveCards={(plans) => onSave({ ...W, plans })} />)}
+          : I.period && I.period !== "other" && !weightedReady ? <p className="border-y border-border py-4 text-center text-sm text-muted-foreground">بانتظار حفظ الفترة الأولى والثانية لجميع الطلاب لاحتساب الاحتياج؛ الدرجات الحالية تبقى مستقلة.</p>
+          : <ResultsPlans analysisId={analysisId} analyses={analyses} plans={W.plans ?? []} onChange={(p) => setW((w) => ({ ...w, plans: p }))} students={planStudents} pass={planPass} near={+W.set.near || 10} max={planMax} subject={I.subject} info={{ grade: gradeDisplay(I.grade), school: I.school, teacher: I.teacher }} onPrint={printPlan} onSaveCards={(plans) => onSave({ ...W, plans })} />)}
 
         <div className="mt-4 flex items-center justify-between">
           {step > 0 ? <button onClick={() => setStep(step - 1)} className={`${btn} border border-border bg-card`}><ArrowRight className="h-4 w-4" /> السابق</button> : <span />}
