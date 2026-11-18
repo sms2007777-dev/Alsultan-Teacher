@@ -1,4 +1,4 @@
-export type WorldOccasion = { id: string; title: string; month: number; day: number; category: "تعليم" | "صحة" | "مجتمع" | "بيئة"; source: string };
+export type WorldOccasion = { id: string; title: string; month: number; day: number; category: "تعليم" | "صحة" | "مجتمع" | "بيئة"; scope?: "عالمية" | "وطنية" | "محلية سعودية"; source: string };
 const source = "https://www.un.org/ar/observances/list-days-weeks";
 export const WORLD_OCCASIONS: WorldOccasion[] = [
   ["braille", "اليوم العالمي للغة بريل", 1, 4, "تعليم"],
@@ -27,14 +27,23 @@ export const WORLD_OCCASIONS: WorldOccasion[] = [
   ["disability", "اليوم الدولي للأشخاص ذوي الإعاقة", 12, 3, "مجتمع"],
   ["volunteer", "اليوم الدولي للمتطوعين", 12, 5, "مجتمع"],
   ["arabic", "اليوم العالمي للغة العربية", 12, 18, "تعليم"],
-].map(([id, title, month, day, category]) => ({ id: String(id), title: String(title), month: Number(month), day: Number(day), category: category as WorldOccasion["category"], source }));
+].map(([id, title, month, day, category]) => ({ id: String(id), title: String(title), month: Number(month), day: Number(day), category: category as WorldOccasion["category"], scope: "عالمية", source }));
+
+export const SAUDI_OCCASIONS: WorldOccasion[] = [
+  { id: "saudi-founding", title: "يوم التأسيس السعودي", month: 2, day: 22, category: "مجتمع", scope: "وطنية", source: "https://www.spa.gov.sa/ar/w1683945" },
+  { id: "saudi-flag", title: "يوم العلم السعودي", month: 3, day: 11, category: "مجتمع", scope: "وطنية", source: "https://www.spa.gov.sa/N2533029" },
+  { id: "saudi-national", title: "اليوم الوطني السعودي", month: 9, day: 23, category: "مجتمع", scope: "وطنية", source: "https://www.spa.gov.sa/ar/w2673111" },
+  { id: "saudi-social-responsibility", title: "يوم المسؤولية الاجتماعية السعودي", month: 3, day: 23, category: "مجتمع", scope: "محلية سعودية", source: "https://www.spa.gov.sa/en/N2286983" },
+  { id: "saudi-green", title: "يوم مبادرة السعودية الخضراء", month: 3, day: 27, category: "بيئة", scope: "محلية سعودية", source: "https://www.spa.gov.sa/N2074425" },
+];
+export const ALL_OCCASIONS = [...WORLD_OCCASIONS, ...SAUDI_OCCASIONS];
 
 export function riyadhDay(now = new Date()): string {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
   const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
-export function upcomingOccasions(today: string, events = WORLD_OCCASIONS) {
+export function upcomingOccasions(today: string, events = ALL_OCCASIONS) {
   const start = Date.parse(`${today}T00:00:00Z`);
   const year = Number(today.slice(0, 4));
   return events.map((event) => {
@@ -43,6 +52,6 @@ export function upcomingOccasions(today: string, events = WORLD_OCCASIONS) {
     return { ...event, date: new Date(date).toISOString().slice(0, 10), days: Math.round((date - start) / 86400000) };
   }).sort((a, b) => a.days - b.days || a.title.localeCompare(b.title, "ar"));
 }
-export function occasionAlerts(today: string, events = WORLD_OCCASIONS) {
+export function occasionAlerts(today: string, events = ALL_OCCASIONS) {
   return upcomingOccasions(today, events).filter((e) => e.days === 7 || e.days === 0);
 }
