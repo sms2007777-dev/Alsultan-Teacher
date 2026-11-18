@@ -13,6 +13,7 @@ import sultanLogo from "@/assets/sultan-platform-logo.png.asset.json";
 import { LivePeriods } from "@/components/live-periods";
 import { DashboardPerfWidget } from "@/components/perf-celebrate";
 import { DailyFollowup } from "@/components/daily-followup";
+import { WorldOccasions } from "@/components/world-occasions";
 
 type MyTask = { id: string; task: string; start_date: string | null; end_date: string | null };
 
@@ -291,6 +292,7 @@ function Index() {
               </div>
             </div>
             <div className="flex items-center gap-2">
+            <WorldOccasions userId={user.id} />
             {isAdmin && (
               <div className="relative">
                 <button onClick={() => setNotifOpen(!notifOpen)} className="relative grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition-all duration-300 hover:-translate-y-0.5 hover:border-gold hover:text-gold" aria-label="الإشعارات" title="الإشعارات">
