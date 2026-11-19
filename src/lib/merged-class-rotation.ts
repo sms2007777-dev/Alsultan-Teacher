@@ -24,6 +24,14 @@ export function rotationPrintGroups(grades: Record<string, { rows: RotationEntry
   });
 }
 
+/** طباعة الكل: الحصص التي أُدخل فيها معلمون فقط، ويُستبعد الصف الذي لا معلم فيه */
+export function rotationAssignedPrintGroups(grades: Record<string, { rows: RotationEntry[] }>) {
+  return ROTATION_GRADES.flatMap(grade => {
+    const rows = (grades[grade]?.rows ?? []).filter(r => r.teacher_id);
+    return rows.length ? [{ grade, rows }] : [];
+  });
+}
+
 /** عدد تكليفات المعلم في اليوم عبر كل جداول الصفوف (حد الحصتين يوميًا) */
 export function teacherDailyCount(dayEntries: RotationEntry[][], teacherId: string, excludePeriod?: number, excludeEntries?: RotationEntry[]) {
   let count = 0;
