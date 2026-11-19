@@ -1,6 +1,13 @@
 export type RotationEntry = { period: number; classes: string[]; teacher_id: string; teacher_name: string };
 export type RotationDay = { id: string; rotation_date: string; academic_year: string; updated_at: string; entries: RotationEntry[] };
 export type RotationTeacher = { id: string; full_name: string };
+export const ROTATION_GRADES = ["أول", "ثاني", "ثالث", "رابع", "خامس", "سادس"];
+export function rotationClassGroups(counts: number[]) {
+  return ROTATION_GRADES.map((grade, index) => ({ grade, classes: Array.from({ length: Math.max(0, Math.floor(counts[index] ?? 0)) }, (_, i) => `${grade} ${new Intl.NumberFormat("ar-SA").format(i + 1)}`) }));
+}
+export function resizeRotation(entries: RotationEntry[], count: number): RotationEntry[] {
+  return Array.from({ length: Math.max(1, Math.floor(count)) }, (_, i) => entries.find(e => e.period === i + 1) ?? { period: i + 1, classes: [], teacher_id: "", teacher_name: "" });
+}
 
 export function rotationErrors(entries: RotationEntry[]) {
   const errors: string[] = [];

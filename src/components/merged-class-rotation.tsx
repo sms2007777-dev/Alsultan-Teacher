@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { ar, classLabel, PERIODS } from "@/lib/schedule-utils";
-import { previousRotation, rankRotationTeachers, repeatsFirstPeriod, rotationErrors, suggestRotation, type RotationDay, type RotationEntry } from "@/lib/merged-class-rotation";
+import { ROTATION_GRADES, rotationClassGroups, resizeRotation, previousRotation, rankRotationTeachers, repeatsFirstPeriod, rotationErrors, suggestRotation, type RotationDay, type RotationEntry } from "@/lib/merged-class-rotation";
 import type { Json } from "@/integrations/supabase/types";
 
 const emptyRows = (periods: number[]): RotationEntry[] => periods.map(period => ({ period, classes: [], teacher_id: "", teacher_name: "" }));
@@ -36,8 +36,10 @@ export function MergedClassRotation() {
   const [year, setYear] = useState("1448");
   const [rows, setRows] = useState<RotationEntry[]>(() => {
     const saved = data.history.find(d => d.rotation_date === dateToday())?.entries ?? [];
-    return emptyRows([...new Set([...data.periods, ...saved.map(e => e.period)])].sort((a,b) => a-b)).map(r => saved.find(e => e.period === r.period) ?? r);
+    return saved.length ? resizeRotation(saved, Math.max(...saved.map(e => e.period))) : emptyRows(data.periods);
   });
+  const [sectionCounts, setSectionCounts] = useState([4, 4, 4, 4, 4, 4]);
+  const [periodCount, setPeriodCount] = useState(() => String(rows.length));
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -45,7 +47,7 @@ export function MergedClassRotation() {
   const locked = useRef(false);
   const previous = previousRotation(history, date, year);
   const repeated = repeatsFirstPeriod(rows, previous);
-  const classes = useMemo(() => [...new Set([...data.classes.filter(c => c.academic_year.replace(/[^0-9]/g, "") === year).map(c => classLabel(c.grade, c.section)), ...data.slots.map(c => classLabel(c.grade, c.section)), ...rows.flatMap(r => r.classes)])].filter(Boolean).sort((a, b) => a.localeCompare(b, "ar", { numeric: true })), [data, year, rows]);
+  const classGroups = useMemo(() => rotationClassGroups(sectionCounts), [sectionCounts]);
   const past = history.filter(d => d.rotation_date < date && d.academic_year === year);
   const totals = rankRotationTeachers(data.teachers, history, date, year, 0, rows);
 
@@ -60,7 +62,7 @@ export function MergedClassRotation() {
     locked.current = true; setSaving(true); setError("");
     try {
       const existing = history.find(d => d.rotation_date === date);
-      const payload = { rotation_date: date, academic_year: year, entries: rows.filter(r => r.classes.length || r.teacher_id) as unknown as Json };
+      const payload = { rotation_date: date, academic_year: year, entries: rows as unknown as Json };
       const result = existing
         ? await supabase.from("merged_class_rotations").update(payload).eq("id", existing.id).eq("updated_at", existing.updated_at).select().maybeSingle()
         : await supabase.from("merged_class_rotations").insert(payload).select().single();
@@ -89,7 +91,8 @@ export function MergedClassRotation() {
     const existing = history.find(d => d.rotation_date === next);
     setDate(next); setYear(existing?.academic_year ?? year);
     const entries = existing?.entries ?? [];
-    setRows(emptyRows([...new Set([...data.periods, ...entries.map(e => e.period)])].sort((a,b) => a-b)).map(r => entries.find(e => e.period === r.period) ?? r));
+    const nextRows = entries.length ? resizeRotation(entries, Math.max(...entries.map(e => e.period))) : resizeRotation([], rows.length);
+    setRows(nextRows); setPeriodCount(String(nextRows.length));
     setDirty(false); setError(""); setMessage("");
   }
 
@@ -107,6 +110,21 @@ export function MergedClassRotation() {
       <label className="space-y-2 text-sm font-bold">العام الدراسي<Input aria-label="العام الدراسي" value={year} disabled={saving} onChange={e => { setYear(e.target.value); setDirty(true); setError(""); }} className="w-28" /></label>
       <span className="mb-2 text-sm text-muted-foreground">{saving ? "جارٍ الحفظ…" : dirty ? "تعديلات غير محفوظة" : message || (history.some(d => d.rotation_date === date) ? "جدول محفوظ" : "جدول يوم جديد")}</span>
     </div>
+    <div className="no-print space-y-4 border-y border-border py-5">
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="space-y-2 text-sm font-bold">عدد حصص الجدول<Input type="number" min={1} step={1} aria-label="عدد حصص الجدول" value={periodCount} disabled={saving} onChange={e => setPeriodCount(e.target.value)} className="w-28" /></label>
+        <Button variant="outline" disabled={saving} onClick={() => {
+          const count = Number(periodCount);
+          if (!Number.isSafeInteger(count) || count < 1) { setError("أدخل عدد حصص صحيحًا أكبر من صفر."); return; }
+          if (count < rows.length && rows.slice(count).some(r => r.classes.length || r.teacher_id) && !window.confirm("تقليل عدد الحصص سيزيل اختيارات الحصص الأخيرة من جدول هذا اليوم. هل تريد المتابعة؟")) return;
+          setRows(resizeRotation(rows, count)); setDirty(true); setError(""); setMessage("");
+        }}>إنشاء الجدول</Button>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">{ROTATION_GRADES.map((grade, i) => <label key={grade} className="space-y-2 text-sm font-bold">{grade} · عدد الفصول<Input aria-label={`عدد فصول ${grade}`} type="number" min={1} step={1} value={sectionCounts[i]} disabled={saving} onChange={e => {
+        const count = Number(e.target.value);
+        if (Number.isSafeInteger(count) && count >= 1) setSectionCounts(current => current.map((n, index) => index === i ? count : n));
+      }} /></label>)}</div>
+    </div>
     {error && <p role="alert" className="no-print rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
     {repeated && <p role="alert" className="no-print rounded-md border border-gold/50 bg-gold/10 p-3 text-sm text-foreground">تنبيه: مستضيف الحصة الأولى هو نفسه في آخر يوم مداورة سابق ({previous?.rotation_date}). يمكنك تغيير المعلم أو المتابعة والحفظ.</p>}
     <div className="merged-rotation-print">
@@ -117,7 +135,7 @@ export function MergedClassRotation() {
           const recommendation = ranked.find(t => t.today < 2 && !t.repeatedFirst);
           return <div key={row.period} className="grid gap-3 rounded-lg border border-border bg-card p-4 sm:grid-cols-[5rem_1fr_1fr]">
             <div className="flex items-center gap-2 font-bold text-primary sm:flex-col sm:justify-center"><span className="text-xs text-muted-foreground">الحصة</span><span className="text-xl">{ar(row.period)}</span></div>
-            <div className="min-w-0 space-y-2"><Popover><PopoverTrigger asChild><Button variant="outline" disabled={saving} className="w-full justify-between"><span>الفصل أو الفصول المدموجة{row.classes.length ? ` (${ar(row.classes.length)})` : ""}</span><ChevronDown /></Button></PopoverTrigger><PopoverContent align="start" className="max-h-72 w-64 overflow-auto" dir="rtl"><div className="space-y-1">{classes.length ? classes.map(c => <Button key={c} variant={row.classes.includes(c) ? "secondary" : "ghost"} className="w-full justify-between" onClick={() => change(row.period, { classes: row.classes.includes(c) ? row.classes.filter(x => x !== c) : [...row.classes, c] })}><span>{c}</span>{row.classes.includes(c) && <Check />}</Button>) : <p className="text-sm text-muted-foreground">لا توجد فصول مسجلة في الجداول.</p>}</div></PopoverContent></Popover><div className="flex flex-wrap gap-1">{row.classes.map(c => <span key={c} className="inline-flex items-center gap-1 rounded border border-border bg-muted px-2 py-1 text-xs">{c}<Button variant="ghost" size="icon" disabled={saving} className="h-5 w-5" aria-label={`إزالة ${c} من الحصة ${row.period}`} onClick={() => change(row.period, { classes: row.classes.filter(x => x !== c) })}><X className="h-3 w-3" /></Button></span>)}</div></div>
+            <div className="min-w-0 space-y-2"><Popover><PopoverTrigger asChild><Button variant="outline" disabled={saving} className="w-full justify-between"><span>الفصل أو الفصول المدموجة{row.classes.length ? ` (${ar(row.classes.length)})` : ""}</span><ChevronDown /></Button></PopoverTrigger><PopoverContent align="start" className="max-h-80 w-72 overflow-auto" dir="rtl"><div className="space-y-3">{classGroups.map(group => <div key={group.grade}><h4 className="mb-1 border-b border-border pb-1 font-bold text-primary">{group.grade}</h4><div className="grid grid-cols-2 gap-1">{group.classes.map(c => <Button key={c} variant={row.classes.includes(c) ? "secondary" : "ghost"} className="w-full justify-between" onClick={() => change(row.period, { classes: row.classes.includes(c) ? row.classes.filter(x => x !== c) : [...row.classes, c] })}><span>{c}</span>{row.classes.includes(c) && <Check />}</Button>)}</div></div>)}</div></PopoverContent></Popover><div className="flex flex-wrap gap-1">{row.classes.map(c => <span key={c} className="inline-flex items-center gap-1 rounded border border-border bg-muted px-2 py-1 text-xs">{c}<Button variant="ghost" size="icon" disabled={saving} className="h-5 w-5" aria-label={`إزالة ${c} من الحصة ${row.period}`} onClick={() => change(row.period, { classes: row.classes.filter(x => x !== c) })}><X className="h-3 w-3" /></Button></span>)}</div></div>
             <div className="min-w-0 space-y-2"><Select dir="rtl" value={row.teacher_id || "none"} disabled={saving} onValueChange={value => change(row.period, { teacher_id: value === "none" ? "" : value, teacher_name: data.teachers.find(t => t.id === value)?.full_name ?? "" })}><SelectTrigger aria-label={`المعلم المستضيف للحصة ${row.period}`}><SelectValue placeholder="المعلم المستضيف" /></SelectTrigger><SelectContent><SelectItem value="none">دون مستضيف</SelectItem>{ranked.map(t => <SelectItem key={t.id} value={t.id} disabled={t.today >= 2}>{t.full_name} · سابقًا {ar(t.total)} · الحصة نفسها {ar(t.samePeriod)}{t.today >= 2 ? " · بلغ حصتين اليوم" : ""}</SelectItem>)}</SelectContent></Select>{recommendation && <p className="text-xs text-muted-foreground">الأقل تكليفًا: <span className="font-bold text-primary">{recommendation.full_name}</span> · {ar(recommendation.total)} سابقًا · {ar(recommendation.samePeriod)} في الحصة نفسها</p>}</div>
           </div>;
         })}
