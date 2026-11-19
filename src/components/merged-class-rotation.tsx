@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { ArrowDownUp, Check, ChevronDown, History, Loader2, Printer, Save, Sparkles, X } from "lucide-react";
+import { ArrowDownUp, ArrowLeft, ArrowRight, Check, ChevronDown, History, Loader2, Printer, Save, Sparkles, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { ar, PERIODS } from "@/lib/schedule-utils";
-import { ROTATION_GRADES, resizeRotation, previousRotation, rankRotationTeachers, repeatsFirstPeriod, rotationErrors, suggestRotation, teacherDailyCount, type RotationDay, type RotationEntry } from "@/lib/merged-class-rotation";
+import { ROTATION_GRADES, resizeRotation, removeRotationPeriod, rotationPrintGroups, previousRotation, rankRotationTeachers, repeatsFirstPeriod, rotationErrors, suggestRotation, teacherDailyCount, type RotationDay, type RotationEntry } from "@/lib/merged-class-rotation";
 import type { Json } from "@/integrations/supabase/types";
 
 const emptyRows = (periods: number[]): RotationEntry[] => periods.map(period => ({ period, classes: [], teacher_id: "", teacher_name: "" }));
@@ -30,7 +30,7 @@ const options = {
 type GradeState = { rows: RotationEntry[]; sections: number; periodCount: string; dirty: boolean };
 const initialGradeState = (history: RotationDay[], date: string, grade: string, fallbackPeriods: number[]): GradeState => {
   const saved = gradeRow(history, date, grade)?.entries ?? [];
-  const rows = saved.length ? resizeRotation(saved, Math.max(...saved.map(e => e.period))) : emptyRows(fallbackPeriods);
+  const rows = gradeRow(history, date, grade) ? saved : emptyRows(fallbackPeriods);
   return { rows, sections: 4, periodCount: String(rows.length), dirty: false };
 };
 
@@ -39,20 +39,23 @@ export function MergedClassRotation() {
   const [history, setHistory] = useState<RotationDay[]>(data.history);
   const [date, setDate] = useState(dateToday);
   const [year, setYear] = useState("1448");
-  const [grade, setGrade] = useState<string>(ROTATION_GRADES[0]!);
+  const [grade, setGrade] = useState<string>(ROTATION_GRADES[0] ?? "أول");
   const [grades, setGrades] = useState<Record<string, GradeState>>(() => Object.fromEntries(ROTATION_GRADES.map(g => [g, initialGradeState(data.history, dateToday(), g, data.periods)])));
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const locked = useRef(false);
-  const current = grades[grade]!;
-  const otherDayEntries = useMemo(() => ROTATION_GRADES.filter(g => g !== grade).map(g => grades[g]!.rows), [grades, grade]);
+  const current = grades[grade] ?? initialGradeState([], date, grade, data.periods);
+  const printRef = useRef<HTMLDivElement>(null);
+  const printGroups = rotationPrintGroups(grades);
+  const gradeIndex = ROTATION_GRADES.indexOf(grade);
+  const otherDayEntries = useMemo(() => ROTATION_GRADES.filter(g => g !== grade).map(g => (grades[g]?.rows ?? [])), [grades, grade]);
   const previous = previousRotation(history, date, year, grade);
   const repeated = repeatsFirstPeriod(current.rows, previous);
   const past = history.filter(d => d.rotation_date < date && d.academic_year === year);
 
   function patchGrade(g: string, patch: Partial<GradeState>) {
-    setGrades(all => ({ ...all, [g]: { ...all[g]!, ...patch } }));
+    setGrades(all => ({ ...all, [g]: { ...(all[g] ?? initialGradeState([], date, g, data.periods)), ...patch } }));
   }
   function change(period: number, patch: Partial<RotationEntry>) {
     patchGrade(grade, { rows: current.rows.map(r => r.period === period ? { ...r, ...patch } : r), dirty: true });
@@ -60,8 +63,9 @@ export function MergedClassRotation() {
   }
   async function saveGrade(g: string) {
     if (locked.current) return false;
-    const state = grades[g]!;
-    const others = ROTATION_GRADES.filter(x => x !== g).map(x => grades[x]!.rows);
+    const state = grades[g];
+    if (!state) return false;
+    const others = ROTATION_GRADES.filter(x => x !== g).map(x => (grades[x]?.rows ?? []));
     const errors = rotationErrors(state.rows, others);
     if (errors.length) { setError(errors.join(" · ")); return false; }
     locked.current = true; setSaving(true); setError("");
@@ -82,7 +86,7 @@ export function MergedClassRotation() {
     finally { locked.current = false; setSaving(false); }
   }
   useEffect(() => {
-    if (!current.dirty || saving || error || rotationErrors(current.rows, otherDayEntries).length || !current.rows.some(r => r.teacher_id)) return;
+    if (!current.dirty || saving || error || rotationErrors(current.rows, otherDayEntries).length || !gradeRow(history, date, grade) && !current.rows.some(r => r.teacher_id)) return;
     const timer = setTimeout(() => { void saveGrade(grade); }, 1500);
     return () => clearTimeout(timer);
   }, [grades, grade, saving, error, date, year]);
@@ -93,21 +97,33 @@ export function MergedClassRotation() {
   }, [grades]);
   async function openDay(next: string) {
     if (!next || next === date || locked.current) return;
-    const dirtyGrade = ROTATION_GRADES.find(g => grades[g]!.dirty);
-    if (dirtyGrade && !(await saveGrade(dirtyGrade))) return;
+    for (const g of ROTATION_GRADES) if (grades[g]?.dirty && !(await saveGrade(g))) return;
     setDate(next); setYear(history.find(d => d.rotation_date === next)?.academic_year ?? year);
     setGrades(Object.fromEntries(ROTATION_GRADES.map(g => {
       const entries = gradeRow(history, next, g)?.entries ?? [];
-      const rows = entries.length ? resizeRotation(entries, Math.max(...entries.map(e => e.period))) : resizeRotation([], grades[g]!.rows.length);
-      return [g, { rows, sections: grades[g]!.sections, periodCount: String(rows.length), dirty: false }];
+      const rows = gradeRow(history, next, g) ? entries : resizeRotation([], (grades[g]?.rows ?? []).length);
+      return [g, { rows, sections: (grades[g]?.sections ?? 4), periodCount: String(rows.length), dirty: false }];
     })));
     setError(""); setMessage("");
   }
-  function switchGrade(next: string) {
+  async function switchGrade(next: string) {
     if (next === grade || locked.current) return;
-    if (current.dirty) void saveGrade(grade);
+    if (current.dirty && !(await saveGrade(grade))) return;
     setGrade(next); setError(""); setMessage("");
   }
+
+  useEffect(() => {
+    let cancelled = false;
+    const fit = () => {
+      const node = printRef.current;
+      if (!node || cancelled) return;
+      node.style.zoom = "1";
+      node.style.zoom = String(Math.min(1, (181 * 96 / 25.4) / node.scrollHeight));
+    };
+    fit();
+    void document.fonts.ready.then(fit);
+    return () => { cancelled = true; };
+  }, [grades, date, year]);
 
   return <section dir="rtl" className="space-y-6">
     <div className="no-print flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
@@ -115,7 +131,7 @@ export function MergedClassRotation() {
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" disabled={saving} onClick={() => { patchGrade(grade, { rows: suggestRotation(current.rows, data.teachers, history, date, year, otherDayEntries, grade), dirty: true }); setError(""); }}><Sparkles />اقتراح المستضيفين</Button>
         <Button disabled={saving} onClick={() => void saveGrade(grade)}>{saving ? <Loader2 className="animate-spin" /> : <Save />}حفظ</Button>
-        <Button variant="outline" onClick={printPage}><Printer />طباعة</Button>
+        <Button variant="outline" disabled={!printGroups.length} onClick={printPage}><Printer />طباعة جميع الصفوف</Button>
       </div>
     </div>
     <div className="no-print flex flex-wrap items-end gap-4">
@@ -126,11 +142,15 @@ export function MergedClassRotation() {
     <div className="no-print flex flex-wrap gap-2" role="tablist" aria-label="جداول الصفوف">
       {ROTATION_GRADES.map(g => {
         const saved = gradeRow(history, date, g);
-        return <Button key={g} role="tab" aria-selected={grade === g} variant={grade === g ? "default" : "outline"} disabled={saving} onClick={() => switchGrade(g)} className="gap-2">
+        return <Button key={g} role="tab" aria-selected={grade === g} variant={grade === g ? "default" : "outline"} disabled={saving} onClick={() => void switchGrade(g)} className="gap-2">
           الصف {g}
-          {grades[g]!.dirty ? <span className="h-2 w-2 rounded-full bg-gold" aria-label="تعديلات غير محفوظة" /> : saved ? <Check className="h-4 w-4" aria-label="محفوظ" /> : null}
+          {grades[g]?.dirty ? <span className="h-2 w-2 rounded-full bg-gold" aria-label="تعديلات غير محفوظة" /> : saved ? <Check className="h-4 w-4" aria-label="محفوظ" /> : null}
         </Button>;
       })}
+    </div>
+    <div className="no-print flex items-center justify-between gap-2">
+      <Button variant="outline" disabled={saving || gradeIndex <= 0} onClick={() => { const next = ROTATION_GRADES[gradeIndex - 1]; if (next) void switchGrade(next); }}><ArrowRight />الصف السابق</Button>
+      <Button disabled={saving || gradeIndex >= ROTATION_GRADES.length - 1} onClick={() => { const next = ROTATION_GRADES[gradeIndex + 1]; if (next) void switchGrade(next); }}>حفظ والانتقال للصف التالي<ArrowLeft /></Button>
     </div>
     <div className="no-print flex flex-wrap items-end gap-3 border-y border-border py-5">
       <label className="space-y-2 text-sm font-bold">عدد حصص الجدول<Input type="number" min={1} step={1} aria-label="عدد حصص الجدول" value={current.periodCount} disabled={saving} onChange={e => patchGrade(grade, { periodCount: e.target.value })} className="w-28" /></label>
@@ -148,20 +168,38 @@ export function MergedClassRotation() {
     {error && <p role="alert" className="no-print rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
     {repeated && <p role="alert" className="no-print rounded-md border border-gold/50 bg-gold/10 p-3 text-sm text-foreground">تنبيه: مستضيف الحصة الأولى هو نفسه في آخر يوم مداورة سابق للصف {grade} ({previous?.rotation_date}). يمكنك تغيير المعلم أو المتابعة والحفظ.</p>}
     <div className="merged-rotation-print">
-      <div className="hidden print-only"><PrintHeader title={`مداورة الفصول المدموجة — الصف ${grade}`} /><p className="mb-4 text-center font-bold">تاريخ الجدول: {date} · العام الدراسي: {year}هـ</p></div>
       <div className="no-print space-y-3">
         {current.rows.map(row => {
           const ranked = rankRotationTeachers(data.teachers, history, date, year, row.period, current.rows, otherDayEntries, grade);
           const recommendation = ranked.find(t => t.today < 2 && !t.repeatedFirst);
           const classes = Array.from({ length: current.sections }, (_, i) => `${grade} ${ar(i + 1)}`);
-          return <div key={row.period} className="grid gap-3 rounded-lg border border-border bg-card p-4 sm:grid-cols-[5rem_1fr_1fr]">
+          return <div key={row.period} className="grid gap-3 rounded-lg border border-border bg-card p-4 sm:grid-cols-[5rem_1fr_1fr_auto]">
             <div className="flex items-center gap-2 font-bold text-primary sm:flex-col sm:justify-center"><span className="text-xs text-muted-foreground">الحصة</span><span className="text-xl">{ar(row.period)}</span></div>
             <div className="min-w-0 space-y-2"><Popover><PopoverTrigger asChild><Button variant="outline" disabled={saving} className="w-full justify-between"><span>الفصل أو الفصول المدموجة{row.classes.length ? ` (${ar(row.classes.length)})` : ""}</span><ChevronDown /></Button></PopoverTrigger><PopoverContent align="start" className="max-h-80 w-72 overflow-auto" dir="rtl"><div className="grid grid-cols-2 gap-1">{classes.map(c => <Button key={c} variant={row.classes.includes(c) ? "secondary" : "ghost"} className="w-full justify-between" onClick={() => change(row.period, { classes: row.classes.includes(c) ? row.classes.filter(x => x !== c) : [...row.classes, c] })}><span>{c}</span>{row.classes.includes(c) && <Check />}</Button>)}</div></PopoverContent></Popover><div className="flex flex-wrap gap-1">{row.classes.map(c => <span key={c} className="inline-flex items-center gap-1 rounded border border-border bg-muted px-2 py-1 text-xs">{c}<Button variant="ghost" size="icon" disabled={saving} className="h-5 w-5" aria-label={`إزالة ${c} من الحصة ${row.period}`} onClick={() => change(row.period, { classes: row.classes.filter(x => x !== c) })}><X className="h-3 w-3" /></Button></span>)}</div></div>
             <div className="min-w-0 space-y-2"><Select dir="rtl" value={row.teacher_id || "none"} disabled={saving} onValueChange={value => change(row.period, { teacher_id: value === "none" ? "" : value, teacher_name: data.teachers.find(t => t.id === value)?.full_name ?? "" })}><SelectTrigger aria-label={`المعلم المستضيف للحصة ${row.period}`}><SelectValue placeholder="المعلم المستضيف" /></SelectTrigger><SelectContent><SelectItem value="none">دون مستضيف</SelectItem>{ranked.map(t => <SelectItem key={t.id} value={t.id} disabled={t.today >= 2}>{t.full_name} · سابقًا {ar(t.total)} · اليوم {ar(t.today)} · الحصة نفسها {ar(t.samePeriod)}{t.today >= 2 ? " · بلغ حصتين اليوم" : ""}</SelectItem>)}</SelectContent></Select>{recommendation && <p className="text-xs text-muted-foreground">الأقل تكليفًا: <span className="font-bold text-primary">{recommendation.full_name}</span> · {ar(recommendation.total)} سابقًا · {ar(recommendation.today)} اليوم</p>}</div>
+            <Button variant="ghost" size="icon" disabled={saving} className="text-destructive" title={`حذف الحصة ${ar(row.period)}`} aria-label={`حذف الحصة ${row.period}`} onClick={() => {
+              if ((row.teacher_id || row.classes.length) && !window.confirm(`حذف الحصة ${ar(row.period)} من جدول الصف ${grade}؟`)) return;
+              const rows = removeRotationPeriod(current.rows, row.period);
+              patchGrade(grade, { rows, periodCount: String(rows.length), dirty: true }); setError(""); setMessage("");
+            }}><Trash2 className="h-4 w-4" /></Button>
           </div>;
         })}
       </div>
-      <table className="hidden w-full border-collapse text-sm print:table"><thead><tr>{["الحصة", "الفصول المدموجة", "المعلم المستضيف", "التوقيع"].map(h => <th key={h} className="border border-border p-3 text-right">{h}</th>)}</tr></thead><tbody>{current.rows.map(r => <tr key={r.period}><td className="border border-border p-3 font-bold">{ar(r.period)}</td><td className="border border-border p-3">{r.classes.join("، ") || "—"}</td><td className="border border-border p-3">{r.teacher_name || "—"}</td><td className="border border-border p-3" /></tr>)}</tbody></table>
+
+    </div>
+    <div className="rotation-unified-sheet" dir="rtl">
+      <div ref={printRef} className="rotation-unified-content">
+        <PrintHeader title="مداورة الفصول المدموجة" />
+        <p className="rotation-unified-date">تاريخ الجدول: {date} · العام الدراسي: {year}هـ</p>
+        <div className="rotation-unified-grid">
+          {printGroups.map(group => <div className="rotation-grade-print" key={group.grade}>
+            <h3>الصف {group.grade}</h3>
+            <table><thead><tr>{["الحصة", "الفصول المدموجة", "المعلم المستضيف", "التوقيع"].map(h => <th key={h}>{h}</th>)}</tr></thead>
+              <tbody>{group.rows.map(r => <tr key={r.period}><td className="font-bold">{ar(r.period)}</td><td>{r.classes.join("، ") || "—"}</td><td>{r.teacher_name || "—"}</td><td /></tr>)}</tbody>
+            </table>
+          </div>)}
+        </div>
+      </div>
     </div>
     <div className="no-print grid gap-6 border-t border-border pt-6 lg:grid-cols-2">
       <div><h3 className="mb-3 flex items-center gap-2 font-display text-lg"><History className="h-5 w-5 text-primary" />سجل المداورة السابقة</h3>{!past.length ? <p className="text-sm text-muted-foreground">لا توجد مداورة سابقة لهذا العام.</p> : <div className="max-h-80 space-y-3 overflow-auto">{past.sort((a, b) => b.rotation_date.localeCompare(a.rotation_date)).map(d => <div key={d.id} className="rounded-lg border border-border p-3"><Button variant="link" className="h-auto p-0" disabled={saving} onClick={() => void openDay(d.rotation_date)}>{d.rotation_date} · الصف {d.grade || "جدول مختلط قديم"}</Button><div className="mt-2 space-y-1 text-sm">{d.entries.map(e => <p key={e.period}><b>الحصة {ar(e.period)}</b> · {e.classes.join("، ")} · {e.teacher_name}</p>)}</div></div>)}</div>}</div>

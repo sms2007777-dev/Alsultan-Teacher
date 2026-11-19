@@ -1,9 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { rotationClassGroups, resizeRotation, rotationErrors, previousRotation, repeatsFirstPeriod, rankRotationTeachers, suggestRotation, teacherDailyCount, type RotationDay, type RotationEntry } from "./merged-class-rotation";
+import { rotationClassGroups, resizeRotation, removeRotationPeriod, rotationPrintGroups, rotationErrors, previousRotation, repeatsFirstPeriod, rankRotationTeachers, suggestRotation, teacherDailyCount, type RotationDay, type RotationEntry } from "./merged-class-rotation";
 const e = (period: number, teacher_id = "a"): RotationEntry => ({ period, teacher_id, teacher_name: teacher_id, classes: ["أول ١", "أول ٢"] });
 const day: RotationDay = { id: "old", rotation_date: "2026-11-18", academic_year: "1448", grade: "أول", updated_at: "v1", entries: [e(1), e(2)] };
 const teachers = [{ id: "a", full_name: "أحمد" }, { id: "b", full_name: "بدر" }, { id: "c", full_name: "خالد" }];
 describe("merged rotation rules", () => {
+  it("removes the first or any period without renumbering the remaining lessons", () => {
+    expect(removeRotationPeriod([e(1), e(2), e(3)], 1).map(r => r.period)).toEqual([2, 3]);
+    expect(removeRotationPeriod([e(1), e(2), e(3)], 2).map(r => r.period)).toEqual([1, 3]);
+    expect(removeRotationPeriod([e(1)], 1)).toEqual([]);
+  });
+  it("does not recreate a deleted first period when resizing a saved table", () => {
+    expect(resizeRotation([e(2), e(3)], 2).map(r => r.period)).toEqual([2, 3]);
+    expect(resizeRotation([e(2), e(3)], 3).map(r => r.period)).toEqual([2, 3, 4]);
+  });
+  it("combines configured grades in grade order and excludes untouched grades", () => {
+    const groups = rotationPrintGroups({ ثاني: { rows: [e(2, "b")] }, أول: { rows: [e(3)] }, ثالث: { rows: [{ period: 1, classes: [], teacher_id: "", teacher_name: "" }] } });
+    expect(groups.map(g => g.grade)).toEqual(["أول", "ثاني"]);
+    expect(groups[0]?.rows.map(r => r.period)).toEqual([3]);
+    expect(groups[1]?.rows[0]?.teacher_id).toBe("b");
+  });
   it("shows all six grades with independently chosen one, two or four sections", () => {
     const groups = rotationClassGroups([4, 1, 2, 2, 1, 4]);
     expect(groups.map(g => g.classes.length)).toEqual([4, 1, 2, 2, 1, 4]);

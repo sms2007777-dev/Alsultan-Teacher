@@ -6,7 +6,22 @@ export function rotationClassGroups(counts: number[]) {
   return ROTATION_GRADES.map((grade, index) => ({ grade, classes: Array.from({ length: Math.max(0, Math.floor(counts[index] ?? 0)) }, (_, i) => `${grade} ${new Intl.NumberFormat("ar-SA").format(i + 1)}`) }));
 }
 export function resizeRotation(entries: RotationEntry[], count: number): RotationEntry[] {
-  return Array.from({ length: Math.max(1, Math.floor(count)) }, (_, i) => entries.find(e => e.period === i + 1) ?? { period: i + 1, classes: [], teacher_id: "", teacher_name: "" });
+  const size = Math.max(1, Math.floor(count));
+  const next = entries.slice(0, size);
+  let period = Math.max(0, ...entries.map(e => e.period));
+  while (next.length < size) next.push({ period: ++period, classes: [], teacher_id: "", teacher_name: "" });
+  return next;
+}
+
+export function removeRotationPeriod(entries: RotationEntry[], period: number) {
+  return entries.filter(e => e.period !== period);
+}
+
+export function rotationPrintGroups(grades: Record<string, { rows: RotationEntry[] }>) {
+  return ROTATION_GRADES.flatMap(grade => {
+    const rows = grades[grade]?.rows ?? [];
+    return rows.some(r => r.classes.length || r.teacher_id) ? [{ grade, rows }] : [];
+  });
 }
 
 /** عدد تكليفات المعلم في اليوم عبر كل جداول الصفوف (حد الحصتين يوميًا) */

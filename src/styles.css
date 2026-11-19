@@ -69,6 +69,28 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .cf-signatures td { height:9mm!important; }
 .cf-content tr, .cf-content .cf-block { break-inside:avoid; }
 
+.rotation-unified-sheet { position:fixed; top:0; left:-10000px; width:281mm; background:var(--print-paper); color:var(--print-ink); }
+.rotation-unified-content { width:281mm; font-size:9pt; line-height:1.4; }
+.rotation-unified-content .ph-hint { display:none; }
+.rotation-unified-content .ph-logo { height:18mm; }
+.rotation-unified-content .ph-side { font-size:9pt; }
+.rotation-unified-content .ph-title { font-size:13pt; margin:1mm 0; }
+.rotation-unified-content .ph-rule { margin:1mm 0; }
+.rotation-unified-date { text-align:center; font-weight:700; margin:2mm 0 3mm; }
+.rotation-unified-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:3mm; align-items:start; }
+.rotation-grade-print h3 { font-weight:800; text-align:center; margin:0; padding:1mm; background:var(--print-paper); border:1px solid var(--print-rule); border-bottom:0; }
+.rotation-grade-print table { width:100%; table-layout:fixed; border-collapse:collapse; font-size:inherit; }
+.rotation-grade-print th,.rotation-grade-print td { border:1px solid var(--print-rule); padding:1.2mm; text-align:right; vertical-align:middle; overflow-wrap:anywhere; }
+.rotation-grade-print th:first-child { width:12%; }
+.rotation-grade-print th:last-child { width:16%; }
+@media print {
+  body *:has(.rotation-unified-sheet) { margin:0!important; padding:0!important; min-height:0!important; gap:0!important; }
+  .merged-rotation-print { display:none!important; }
+  .rotation-unified-sheet { position:static!important; width:281mm!important; height:181mm!important; overflow:hidden; break-inside:avoid; }
+  .rotation-unified-content { transform-origin:top right; }
+  .rotation-grade-print { break-inside:avoid; }
+}
+
 
 /*
  * Design system definition.
