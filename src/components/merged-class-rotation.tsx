@@ -39,7 +39,7 @@ export function MergedClassRotation() {
   const [history, setHistory] = useState<RotationDay[]>(data.history);
   const [date, setDate] = useState(dateToday);
   const [year, setYear] = useState("1448");
-  const [grade, setGrade] = useState(ROTATION_GRADES[0]);
+  const [grade, setGrade] = useState<string>(ROTATION_GRADES[0]!);
   const [grades, setGrades] = useState<Record<string, GradeState>>(() => Object.fromEntries(ROTATION_GRADES.map(g => [g, initialGradeState(data.history, dateToday(), g, data.periods)])));
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
