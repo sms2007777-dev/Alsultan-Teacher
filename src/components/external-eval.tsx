@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./external-eval.css";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -10,7 +10,7 @@ import { reportPdfPages } from "@/lib/performance-reports";
 import { compressImage } from "@/lib/compress-image";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { currentEvidenceCount, evalDisplayState, evalNodeLabel } from "@/lib/eval-presentation";
+import { currentEvidenceCount, evalDisplayState, evalNodeLabel, evalPersonalScope, evalVisibleTab } from "@/lib/eval-presentation";
 import { extractEvalRequirements } from "@/lib/external-eval.functions";
 import { SelfEvaluation } from "@/components/self-evaluation";
 import { EvidenceThumbnail } from "@/components/evidence-thumbnail";
@@ -60,15 +60,19 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
   const [evs, setEvs] = useState<Ev[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const [notifs, setNotifs] = useState<Notif[]>([]);
-  const [reviewer, setReviewer] = useState(isAdmin);
+  const reviewer = isAdmin;
+  const loading = useRef(false);
   const [canApprove, setCanApprove] = useState(false);
-  const [tab, setTab] = useState<string>("mine");
+  const [tab, setTab] = useState<string>(isAdmin ? "dash" : "mine");
   const [open, setOpen] = useState<string | null>(null);
   const [edit, setEdit] = useState<Partial<Req> | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
   const [schoolInfo, setSchoolInfo] = useState<SchoolInfo>({ school: "", principal: "", edu: "", students: "", schoolDep: "" });
 
   const load = useCallback(async () => {
+    if (loading.current) return;
+    loading.current = true;
+    try {
     await supabase.rpc("eval_due_alerts");
     const [r1, r2, r3, r4, r5, r6, r7, rv, approval] = await Promise.all([
       supabase.from("eval_roles").select("*").order("sort"),
@@ -81,12 +85,15 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
       supabase.rpc("eval_is_reviewer"),
       supabase.rpc("eval_can_approve"),
     ]);
+    const failed = [r1, r2, r3, r4, r5, r6, r7, rv, approval].find((r) => r.error);
+    if (failed?.error) throw failed.error;
+    const scoped = evalPersonalScope((r4.data ?? []) as Req[], (r5.data ?? []) as Asg[], (r6.data ?? []) as Ev[], userId, isAdmin);
     setRoles((r1.data ?? []) as Role[]); setMembers((r2.data ?? []) as Member[]); setNodes((r3.data ?? []) as Node[]);
-    setReqs((r4.data ?? []) as Req[]); setAsg((r5.data ?? []) as Asg[]); setEvs((r6.data ?? []) as Ev[]); setNotifs((r7.data ?? []) as Notif[]);
-    const rev = Boolean(rv.data) || isAdmin; setReviewer(rev);
+    setReqs(scoped.requirements); setAsg(scoped.assignments); setEvs(scoped.evidence); setNotifs((r7.data ?? []) as Notif[]);
     setCanApprove(!approval.error && approval.data === true);
-    setTab((t) => (t === "mine" && rev ? "dash" : t));
-  }, [isAdmin]);
+    } catch { toast.error("تعذر تحديث التقويم؛ أبقينا العرض الحالي"); }
+    finally { loading.current = false; }
+  }, [isAdmin, userId]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
     const refresh = () => { if (document.visibilityState === "visible") void load(); };
@@ -118,12 +125,13 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
     ...(isAdmin ? [["roles", "الأدوار والمسؤوليات"]] : []),
     ...(reviewer ? [["reports", "التقارير"]] : []),
   ];
+  const visibleTab = evalVisibleTab(tab, isAdmin);
   const ctx = { roles, members, nodes, reqs: active, allReqs: reqs, asg, evs, people, isAdmin, reviewer, canApprove, userId, schoolInfo, reload: load, openReq: setOpen, editReq: setEdit };
 
   return (
     <div className="external-eval-shell">
       <Hero list={reviewer ? active : mine} mine={!reviewer} evs={evs} />
-      <div className="sticky top-0 z-20 -mx-1 mb-5 flex items-center gap-2 bg-background/85 px-1 py-2 backdrop-blur">
+      <div className="sticky top-16 z-20 -mx-1 mb-5 flex items-center gap-2 bg-background/85 px-1 py-2 backdrop-blur">
         <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto rounded-2xl border border-border bg-card p-1 shadow-sm [scrollbar-width:none]">
           {tabs.map(([k, l]) => <Button variant="ghost" key={k} onClick={() => setTab(k ?? "mine")} className={`shrink-0 rounded-xl px-4 py-2 text-sm font-bold transition-all ${tab === k ? "bg-primary text-primary-foreground shadow-md" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>{l}{k === "mine" && mine.length > 0 && <span className={`ms-1.5 rounded-full px-1.5 text-[11px] ${tab === k ? "bg-gold text-foreground" : "bg-muted"}`}>{mine.length}</span>}</Button>)}
         </div>
@@ -140,12 +148,12 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
           )}
         </div>
       </div>
-      {tab === "dash" && <Dashboard {...ctx} />}
-      {tab === "mine" && <ReqList {...ctx} list={mine} empty="لا توجد متطلبات مسندة إليك حاليًا." />}
-      {tab === "library" && <Library {...ctx} />}
-      {tab === "roles" && <Roles {...ctx} />}
-      {tab === "reports" && <Reports {...ctx} />}
-      {tab === "self" && canApprove && <SelfEvaluation nodes={nodes} requirements={active} evidence={evs} />}
+      {visibleTab === "dash" && <Dashboard {...ctx} />}
+      {visibleTab === "mine" && <ReqList {...ctx} list={mine} empty="لا توجد متطلبات مسندة إليك حاليًا." />}
+      {visibleTab === "library" && <Library {...ctx} />}
+      {visibleTab === "roles" && <Roles {...ctx} />}
+      {visibleTab === "reports" && <Reports {...ctx} />}
+      {visibleTab === "self" && canApprove && <SelfEvaluation nodes={nodes} requirements={active} evidence={evs} />}
       {open && <ReqDetail {...ctx} id={open} onClose={() => setOpen(null)} />}
       {edit && <ReqEditor {...ctx} init={edit} onClose={() => setEdit(null)} />}
     </div>
@@ -699,7 +707,6 @@ function Roles(ctx: Ctx) {
   const add = async () => { const name = prompt("اسم الدور الوظيفي")?.trim(); if (!name) return; await supabase.from("eval_roles").insert({ name, sort: ctx.roles.length + 1 }); await ctx.reload(); };
   const rename = async (r: Role) => { const name = prompt("اسم الدور", r.name)?.trim(); if (!name) return; await supabase.from("eval_roles").update({ name }).eq("id", r.id); await ctx.reload(); };
   const del = async (r: Role) => { if (!confirm(`حذف دور «${r.name}»؟ تبقى المتطلبات والإسنادات كما هي.`)) return; await supabase.from("eval_roles").delete().eq("id", r.id); await ctx.reload(); };
-  const toggle = async (r: Role) => { await supabase.from("eval_roles").update({ can_review: !r.can_review }).eq("id", r.id); await ctx.reload(); };
   const addM = async (r: Role) => { const u = pick[r.id]; if (!u) return; const p = ctx.people.find((x) => x.user_id === u); const { error } = await supabase.from("eval_role_members").insert({ role_id: r.id, user_id: u, name: p?.name ?? "" }); if (error) toast.error(error.code === "23505" ? "مرتبط مسبقًا" : error.message); else { const n = await syncRoleAssignees(ctx, [r.id]); if (n) toast.success(`أُسند ${n} متطلب إلى ${p?.name ?? "الموظف"}`); } setPick({ ...pick, [r.id]: "" }); await ctx.reload(); };
   const [order, setOrder] = useState<Role[] | null>(null); const [drag, setDrag] = useState<number | null>(null);
   const list = order ?? ctx.roles;
@@ -722,7 +729,7 @@ function Roles(ctx: Ctx) {
           ))}
         </div>
       </section>
-      <div className="mb-4 flex flex-wrap items-center gap-2"><button onClick={add} className={btnP}><Plus className="h-4 w-4" />دور جديد</button><button onClick={sync} className={btn}>إسناد المتطلبات لموظفي الأدوار</button>{order && <><button onClick={saveOrder} className={btnP}>تثبيت الترتيب</button><button onClick={() => setOrder(null)} className={btn}>إلغاء</button></>}<span className="text-xs text-muted-foreground">«صلاحية المراجعة» تتيح لموظفي الدور متابعة جميع المتطلبات واعتمادها أو إعادتها.</span></div>
+      <div className="mb-4 flex flex-wrap items-center gap-2"><button onClick={add} className={btnP}><Plus className="h-4 w-4" />دور جديد</button><button onClick={sync} className={btn}>إسناد المتطلبات لموظفي الأدوار</button>{order && <><button onClick={saveOrder} className={btnP}>تثبيت الترتيب</button><button onClick={() => setOrder(null)} className={btn}>إلغاء</button></>}</div>
       <div className="grid gap-3 sm:grid-cols-2">
         {list.map((r, idx) => {
           const ms = ctx.members.filter((m) => m.role_id === r.id); const n = ctx.reqs.filter((q) => q.role_id === r.id).length;
@@ -731,7 +738,6 @@ function Roles(ctx: Ctx) {
             <div key={r.id} draggable onDragStart={() => setDrag(idx)} onDragOver={(e) => e.preventDefault()} onDrop={() => { if (drag !== null) move(drag, idx); setDrag(null); }} className={`rounded-xl border bg-card p-4 ${drag === idx ? "border-gold opacity-60" : "border-border"}`}>
               <div className="flex items-center gap-2"><span className="cursor-grab select-none text-muted-foreground" title="اسحب لإعادة الترتيب">⋮⋮</span><button onClick={() => move(idx, idx - 1)} aria-label="أعلى" className="text-xs">▲</button><button onClick={() => move(idx, idx + 1)} aria-label="أسفل" className="text-xs">▼</button><b className="flex-1">{r.name}</b><span className="text-xs text-muted-foreground">{n} متطلب</span><button onClick={() => rename(r)} aria-label="تعديل"><Pencil className="h-4 w-4" /></button><button onClick={() => del(r)} aria-label="حذف" className="text-destructive"><Trash2 className="h-4 w-4" /></button></div>
               {holder && <div className="mt-1 text-xs text-primary">المسؤول من بيانات المنصة: {holder}</div>}
-              <label className="mt-2 flex items-center gap-2 text-xs"><input type="checkbox" checked={r.can_review} onChange={() => toggle(r)} />صلاحية المراجعة والمتابعة</label>
               <div className="mt-2 flex flex-wrap gap-1">{ms.map((m) => <span key={m.id} className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs">{m.name}<button onClick={() => delM(m)} aria-label="إزالة"><X className="h-3 w-3" /></button></span>)}</div>
               <div className="mt-2 flex gap-2"><select className={inp} value={pick[r.id] ?? ""} onChange={(e) => setPick({ ...pick, [r.id]: e.target.value })}><option value="">ربط موظف…</option>{ctx.people.filter((p) => !ms.some((m) => m.user_id === p.user_id)).map((p) => <option key={p.user_id} value={p.user_id}>{p.name} — {p.title}</option>)}</select><button onClick={() => addM(r)} className={btn}>إضافة</button></div>
             </div>
