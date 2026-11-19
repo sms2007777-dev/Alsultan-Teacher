@@ -2652,6 +2652,7 @@ export type Database = {
           academic_year: string
           created_at: string
           entries: Json
+          grade: string
           id: string
           rotation_date: string
           updated_at: string
@@ -2660,6 +2661,7 @@ export type Database = {
           academic_year?: string
           created_at?: string
           entries?: Json
+          grade?: string
           id?: string
           rotation_date: string
           updated_at?: string
@@ -2668,6 +2670,7 @@ export type Database = {
           academic_year?: string
           created_at?: string
           entries?: Json
+          grade?: string
           id?: string
           rotation_date?: string
           updated_at?: string
