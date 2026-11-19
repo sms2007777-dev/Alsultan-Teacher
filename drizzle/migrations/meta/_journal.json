@@ -1233,6 +1233,13 @@
       "when": 1794989435607,
       "tag": "0175_eval_member_removal_revokes_requirements",
       "breakpoints": true
+    },
+    {
+      "idx": 176,
+      "version": "7",
+      "when": 1795062417684,
+      "tag": "0176_merged_class_rotation",
+      "breakpoints": true
     }
   ]
 }

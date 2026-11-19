@@ -1,12 +1,13 @@
 import { escapeHtml } from "@/lib/html-escape";
 import { ClassTimetables } from "@/components/class-timetables";
+import { MergedClassRotation } from "@/components/merged-class-rotation";
 import { saveTimetable, normalizeClass, timetableClassKey } from "@/lib/school-timetable";
 import { Button } from "@/components/ui/button";
 import { printPage } from "@/lib/print";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, BarChart3, Search, CalendarClock, FileUp, Printer, Sparkles, Trash2, UserCog, UserMinus, Wand2, X, Save, Loader2, Ban, Send, MessageCircle } from "lucide-react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowDownUp, ArrowRight, BarChart3, Search, CalendarClock, FileUp, Printer, Sparkles, Trash2, UserCog, UserMinus, Wand2, X, Save, Loader2, Ban, Send, MessageCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconSchedule } from "@/components/sultan-icons";
 import moeLogo from "@/assets/moe-official-logo.png";
@@ -20,9 +21,9 @@ export const Route = createFileRoute("/_authenticated/schedule")({
   head: () => ({
     meta: [
       { title: "الجدول المدرسي | منصة السلطان الذكية" },
-      { name: "description", content: "جداول الفصول والمعلمين المترابطة، واستيراد حصص PDF بعد المراجعة، وجدول الانتظار." },
+      { name: "description", content: "جداول الفصول والمعلمين وجدول الانتظار ومداورة الفصول المدموجة مع سجل يومي واقتراحات عادلة." },
       { property: "og:title", content: "الجدول المدرسي | منصة السلطان الذكية" },
-      { property: "og:description", content: "جداول الفصول والمعلمين بتعديل مترابط واستيراد PDF وجدول الانتظار." },
+      { property: "og:description", content: "جداول الفصول والمعلمين والانتظار ومداورة عادلة للفصول المدموجة بسجل يومي محفوظ." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -44,11 +45,11 @@ const dayLine = (d: string) => `${schoolDay(d) !== null ? DAYS[schoolDay(d) as n
 
 function SchedulePage() {
   const { isAdmin, isTeacher, isStaff } = Route.useRouteContext();
-  const [tab, setTab] = useState<"teacher" | "classes" | "subs" | "load">("teacher");
+  const [tab, setTab] = useState<"teacher" | "classes" | "subs" | "load" | "rotation">("teacher");
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [slots, setSlots] = useState<Slot[]>([]);
-  const tabs: ReadonlyArray<readonly ["teacher" | "classes" | "subs" | "load", string, typeof CalendarClock]> = isAdmin
-    ? [["teacher", "جداول المعلمين", CalendarClock], ["classes", "جداول الفصول", CalendarClock], ["subs", "جدول الانتظار", UserMinus], ["load", "خريطة توزيع الأنصبة", BarChart3]]
+  const tabs: ReadonlyArray<readonly ["teacher" | "classes" | "subs" | "load" | "rotation", string, typeof CalendarClock]> = isAdmin
+    ? [["teacher", "جداول المعلمين", CalendarClock], ["classes", "جداول الفصول", CalendarClock], ["subs", "جدول الانتظار", UserMinus], ["rotation", "مداورة الفصول المدموجة", ArrowDownUp], ["load", "خريطة توزيع الأنصبة", BarChart3]]
     : [["teacher", "حصص المدرسة", CalendarClock], ["subs", "جدول الانتظار", UserMinus]];
 
   async function loadAll() {
@@ -111,18 +112,19 @@ function SchedulePage() {
             </div>
           </div>
           {(isAdmin || (isStaff && !isTeacher)) && (
-            <div className="flex flex-wrap rounded-xl border border-border bg-card p-1">
+            <div className="flex flex-wrap rounded-lg border border-border bg-card p-1">
               {tabs.map(([k, l, I]) => (
-                <button key={k} onClick={() => setTab(k)} className={`inline-flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-bold transition ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-primary"}`}><I className="h-4 w-4" />{l}</button>
+                <Button key={k} variant={tab === k ? "default" : "ghost"} onClick={() => setTab(k)} className="h-9 gap-2 px-4 text-sm font-bold"><I className="h-4 w-4" />{l}</Button>
               ))}
             </div>
           )}
         </div>
-        {isStaff && !isTeacher && !isAdmin ? <StaffScheduleView tab={tab} />
+        {isStaff && !isTeacher && !isAdmin ? <StaffScheduleView tab={tab === "rotation" ? "teacher" : tab} />
           : !isAdmin ? <TeacherSelfView teachers={teachers} slots={slots} />
           : tab === "teacher" ? <TeacherTab teachers={teachers} slots={slots} reload={loadAll} />
           : tab === "classes" ? <ClassTab teachers={teachers} slots={slots} reload={loadAll} />
           : tab === "load" ? <WorkloadTab teachers={teachers} slots={slots} />
+          : tab === "rotation" ? <Suspense fallback={<p className="p-8 text-center text-muted-foreground">جارٍ تحميل سجل المداورة…</p>}><MergedClassRotation /></Suspense>
           : <SubsTab teachers={teachers} slots={slots} reload={loadAll} />}
       </main>
     </div>

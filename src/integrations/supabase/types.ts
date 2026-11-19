@@ -2647,6 +2647,33 @@ export type Database = {
         }
         Relationships: []
       }
+      merged_class_rotations: {
+        Row: {
+          academic_year: string
+          created_at: string
+          entries: Json
+          id: string
+          rotation_date: string
+          updated_at: string
+        }
+        Insert: {
+          academic_year?: string
+          created_at?: string
+          entries?: Json
+          id?: string
+          rotation_date: string
+          updated_at?: string
+        }
+        Update: {
+          academic_year?: string
+          created_at?: string
+          entries?: Json
+          id?: string
+          rotation_date?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       morning_assembly: {
         Row: {
           absent: boolean
