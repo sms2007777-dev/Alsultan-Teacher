@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { ar, PERIODS } from "@/lib/schedule-utils";
-import { ROTATION_GRADES, resizeRotation, removeRotationPeriod, rotationPrintGroups, previousRotation, rankRotationTeachers, repeatsFirstPeriod, rotationErrors, suggestRotation, teacherDailyCount, type RotationDay, type RotationEntry } from "@/lib/merged-class-rotation";
+import { ROTATION_GRADES, resizeRotation, removeRotationPeriod, rotationAssignedPrintGroups, previousRotation, rankRotationTeachers, repeatsFirstPeriod, rotationErrors, suggestRotation, teacherDailyCount, type RotationDay, type RotationEntry } from "@/lib/merged-class-rotation";
 import type { Json } from "@/integrations/supabase/types";
 
 const emptyRows = (periods: number[]): RotationEntry[] => periods.map(period => ({ period, classes: [], teacher_id: "", teacher_name: "" }));
@@ -47,7 +47,7 @@ export function MergedClassRotation() {
   const locked = useRef(false);
   const current = grades[grade] ?? initialGradeState([], date, grade, data.periods);
   const printRef = useRef<HTMLDivElement>(null);
-  const printGroups = rotationPrintGroups(grades);
+  const printGroups = rotationAssignedPrintGroups(grades);
   const gradeIndex = ROTATION_GRADES.indexOf(grade);
   const otherDayEntries = useMemo(() => ROTATION_GRADES.filter(g => g !== grade).map(g => (grades[g]?.rows ?? [])), [grades, grade]);
   const previous = previousRotation(history, date, year, grade);

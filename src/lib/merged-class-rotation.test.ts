@@ -19,6 +19,16 @@ describe("merged rotation rules", () => {
     expect(groups[0]?.rows.map(r => r.period)).toEqual([3]);
     expect(groups[1]?.rows[0]?.teacher_id).toBe("b");
   });
+  it("print-all includes only periods with assigned teachers and skips grades without any", () => {
+    const groups = rotationAssignedPrintGroups({
+      أول: { rows: [e(1), { period: 2, classes: ["أول ٣"], teacher_id: "", teacher_name: "" }] },
+      ثاني: { rows: [{ period: 1, classes: [], teacher_id: "", teacher_name: "" }] },
+      ثالث: { rows: [e(1, "c")] },
+    });
+    expect(groups.map(g => g.grade)).toEqual(["أول", "ثالث"]);
+    expect(groups[0]?.rows.map(r => r.period)).toEqual([1]);
+    expect(groups[1]?.rows[0]?.teacher_name).toBe("c");
+  });
   it("shows all six grades with independently chosen one, two or four sections", () => {
     const groups = rotationClassGroups([4, 1, 2, 2, 1, 4]);
     expect(groups.map(g => g.classes.length)).toEqual([4, 1, 2, 2, 1, 4]);
