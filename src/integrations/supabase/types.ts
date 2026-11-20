@@ -4903,6 +4903,44 @@ export type Database = {
           },
         ]
       }
+      teacher_lateness_actions: {
+        Row: {
+          academic_year: number
+          completed_at: string
+          completed_by: string
+          id: string
+          minutes_snapshot: number
+          stage: number
+          teacher_id: string
+        }
+        Insert: {
+          academic_year?: number
+          completed_at?: string
+          completed_by: string
+          id?: string
+          minutes_snapshot: number
+          stage: number
+          teacher_id: string
+        }
+        Update: {
+          academic_year?: number
+          completed_at?: string
+          completed_by?: string
+          id?: string
+          minutes_snapshot?: number
+          stage?: number
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teacher_lateness_actions_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       teacher_performance_notes: {
         Row: {
           academic_year: string
@@ -5422,6 +5460,10 @@ export type Database = {
         }
         Returns: string
       }
+      complete_teacher_lateness_action: {
+        Args: { _date: string; _stage: number; _teacher: string; _year: number }
+        Returns: boolean
+      }
       create_lateness_deduction: {
         Args: { _data: Json }
         Returns: {
@@ -5494,6 +5536,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      lateness_followup_stage: { Args: { _minutes: number }; Returns: number }
       my_assignment_titles: { Args: never; Returns: string[] }
       my_committee_codes: { Args: never; Returns: string[] }
       my_curriculum_lesson_ids: { Args: never; Returns: string[] }
@@ -5663,6 +5706,10 @@ export type Database = {
           cnt: number
           name: string
         }[]
+      }
+      teacher_lateness_followup: {
+        Args: { _date: string; _year: number }
+        Returns: Json
       }
     }
     Enums: {

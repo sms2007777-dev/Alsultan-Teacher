@@ -5,6 +5,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { ar } from "@/lib/schedule-utils";
 import { PrincipalWeekly } from "@/components/principal-weekly";
 import { Button } from "@/components/ui/button";
+import { LatenessActions } from "@/components/lateness-followup";
+import type { LatenessFollowupRow } from "@/lib/lateness-followup";
+import { toast } from "sonner";
 import "./daily-followup.css";
 
 type Overview = {
@@ -15,7 +18,7 @@ type Overview = {
   overdue_plan_items: { plan: string; text: string; due: string; owner: string | null }[];
   open_actions: { teacher: string; title: string; due: string | null; kind: string }[];
 };
-type Key = "abs" | "sub" | "late" | "circ";
+type Key = "abs" | "sub" | "late" | "circ" | "actions";
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const hij = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
 const LATE_KIND: Record<string, string> = { morning: "تأخر صباحي", early_leave: "خروج قبل نهاية الدوام", late_entry: "تأخر عن دخول الحصة", early_exit: "خروج قبل نهاية الحصة", missed_standby: "عدم حضور الانتظار", missed_duty: "عدم تفعيل المناوبة" };
@@ -25,13 +28,22 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
   const [data, setData] = useState<Overview | null | undefined>(undefined);
   const [open, setOpen] = useState<Key | null>(null);
   const [busy, setBusy] = useState(false);
+  const [year, setYear] = useState(1448);
+  const [actions, setActions] = useState<{ rows: LatenessFollowupRow[]; from: string; to: string } | null>(null);
   const load = async () => {
     setBusy(true);
-    const { data: d, error } = await supabase.rpc("daily_followup_overview", { _date: date });
+    const [overview, followup] = await Promise.all([
+      supabase.rpc("daily_followup_overview", { _date: date }),
+      supabase.rpc("teacher_lateness_followup", { _year: year, _date: date }),
+    ]);
     setBusy(false);
-    setData(error ? null : (d as unknown as Overview | null));
+    if (!overview.error) setData(overview.data as unknown as Overview | null);
+    if (followup.error) {
+      setActions(null);
+      toast.error("تعذّر تحميل متابعة إجراءات التأخر؛ أعد التحديث");
+    } else setActions(followup.data as unknown as { rows: LatenessFollowupRow[]; from: string; to: string });
   };
-  useEffect(() => { void load(); }, [date]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { void load(); }, [date, year]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!data) return null;
 
   const uncovered = data.substitutions.filter((s) => !s.substitute).length;
@@ -43,6 +55,7 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
     { k: "late", icon: <CalendarClock className="h-5 w-5" />, n: data.lateness.length, label: "تأخر وخروج مبكر", sub: `${ar(data.lateness.reduce((m, l) => m + (l.minutes || 0), 0))} دقيقة`, alert: false },
     { k: "sub", icon: <ClipboardList className="h-5 w-5" />, n: data.substitutions.length, label: "حصص الانتظار", sub: uncovered ? `${ar(uncovered)} بلا بديل` : "كلها مغطاة", alert: uncovered > 0 },
     { k: "circ", icon: <FileSignature className="h-5 w-5" />, n: pendingSign, label: "توقيعات تعاميم ناقصة", sub: `في ${ar(data.circulars.length)} تعميم`, alert: pendingSign > 0 },
+    { k: "actions", icon: <CalendarClock className="h-5 w-5" />, n: actions?.rows.length ?? 0, label: "متابعة التأخر", sub: actions ? `إجراءات غير مستكملة · ${ar(year)}هـ` : "تعذّر تحميل المتابعة", alert: !actions || actions.rows.length > 0 },
   ];
   const go = (to: string, label: string) => isAdmin ? <Button asChild variant="link" size="sm"><Link to={to as never}>{label}<ArrowUpLeft /></Link></Button> : null;
 
@@ -58,7 +71,7 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
         <Button onClick={load} disabled={busy} variant="outline" size="icon" aria-label="تحديث" title="تحديث"><RefreshCw className={busy ? "animate-spin" : ""} /></Button></div>
       </div>
 
-      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
         {tiles.map((t) => (
           <Button variant="ghost" key={t.k} onClick={() => setOpen(open === t.k ? null : t.k)} aria-expanded={open === t.k} aria-controls="daily-followup-details"
             data-tone={t.k} data-active={open === t.k} className="daily-metric">
@@ -72,6 +85,7 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
 
       {open && <div id="daily-followup-details" className="daily-details mt-4 text-sm">
         <h3 className="mb-3 flex items-center gap-2 font-bold text-primary">{tiles.find(t => t.k === open)?.icon}{tiles.find(t => t.k === open)?.label}</h3>
+        {open === "actions" && (actions ? <LatenessActions rows={actions.rows} year={year} date={date} from={actions.from} to={actions.to} onYear={setYear} onComplete={load} /> : <p className="text-destructive">تعذّر تحميل متابعة التأخر. اضغط تحديث لإعادة المحاولة.</p>)}
         {open === "abs" && <List empty="لا يوجد غياب مسجل لهذا اليوم." action={go("/discipline/attendance", "فتح سجل الدوام")}>
           {data.absences.map((a, i) => <Row key={i} a={a.name} b={`${a.kind === "staff" ? "إداري" : "معلم"} · ${a.excused ? `بعذر${a.note ? ` (${a.note})` : ""}` : "بدون عذر"}`} warn={!a.excused} />)}
         </List>}

@@ -2,6 +2,7 @@
 .daily-heading-icon { display: grid; place-items: center; width: 48px; height: 48px; flex-shrink: 0; border-radius: 8px; background: var(--primary); color: var(--primary-foreground); }
 .daily-metric { --metric-tone: var(--primary); display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; height: auto; min-height: 186px; white-space: normal; gap: 0; padding: 18px; border: 1px solid var(--border); border-top: 3px solid var(--metric-tone); border-radius: 8px; background: var(--card); text-align: start; box-shadow: var(--shadow-soft); transition: transform 200ms ease, border-color 200ms ease, box-shadow 200ms ease; }
 .daily-metric[data-tone="late"] { --metric-tone: var(--gold); }
+.daily-metric[data-tone="actions"] { --metric-tone: var(--destructive); }
 .daily-metric[data-tone="sub"] { --metric-tone: var(--success); }
 .daily-metric[data-tone="circ"] { --metric-tone: var(--chart-2); }
 .daily-metric:hover, .daily-metric[data-active="true"] { background: var(--card); border-color: var(--metric-tone); box-shadow: var(--shadow-lift); transform: translateY(-3px); }
