@@ -104,11 +104,9 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
   useEffect(() => { void supabase.from("school_profile").select("school_name,principal_name,deputy_education_name,deputy_students_name,deputy_school_name").eq("id", 1).maybeSingle().then(({ data }) => setSchoolInfo({ school: data?.school_name ?? "", principal: data?.principal_name ?? "", edu: data?.deputy_education_name ?? "", students: data?.deputy_students_name ?? "", schoolDep: data?.deputy_school_name ?? "" })); }, []);
   useEffect(() => {
     if (!isAdmin) return;
-    void Promise.all([supabase.from("teachers").select("user_id,full_name,specialization"), supabase.from("staff").select("user_id,full_name,position,is_active")]).then(([t, s]) => {
-      const m = new Map<string, Person>();
-      for (const x of t.data ?? []) if (x.user_id) m.set(x.user_id, { user_id: x.user_id, name: x.full_name, title: "معلم" });
-      for (const x of s.data ?? []) if (x.user_id && x.is_active !== false) { const p = m.get(x.user_id); m.set(x.user_id, { user_id: x.user_id, name: x.full_name, title: p ? `${p.title} · ${x.position}` : x.position || "إداري" }); }
-      setPeople([...m.values()].sort((a, b) => a.name.localeCompare(b.name, "ar")));
+    void supabase.rpc("platform_people_directory", {}).then(({data,error}) => {
+      if (error) { toast.error('تعذّر تحميل قائمة حسابات المنصة'); return; }
+      setPeople((data ?? []).flatMap(p => p.user_id ? [{user_id:p.user_id,name:p.full_name,title:p.job_title}] : []));
     });
   }, [isAdmin]);
 

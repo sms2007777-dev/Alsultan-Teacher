@@ -3,6 +3,12 @@ import { pendingLatenessStage, reachedLatenessStage } from './lateness-followup'
 
 describe('مراحل متابعة التأخر', () => {
   it('لا إجراء تحت ١٢٠', () => expect(reachedLatenessStage(119)).toBe(0));
+  it('انخفاض الدقائق بعد قبول العذر يخفض المرحلة أو يلغي الاستحقاق دون إلغاء التنفيذ السابق', () => {
+    expect(pendingLatenessStage(180, 0)).toBe(180);
+    expect(pendingLatenessStage(120, 0)).toBe(120);
+    expect(pendingLatenessStage(119, 0)).toBe(0);
+    expect(pendingLatenessStage(120, 180)).toBe(0);
+  });
   it.each([120, 180, 240, 300, 360, 420, 840])('يظهر عند بلوغ %i دقيقة', stage => {
     expect(pendingLatenessStage(stage, 0)).toBe(stage);
     expect(reachedLatenessStage(stage - 1)).not.toBe(stage);

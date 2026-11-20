@@ -1275,6 +1275,13 @@
       "when": 1795176437687,
       "tag": "0181_restrict_lateness_action_direct_access",
       "breakpoints": true
+    },
+    {
+      "idx": 182,
+      "version": "7",
+      "when": 1795177136085,
+      "tag": "0182_platform_people_selection_directory",
+      "breakpoints": true
     }
   ]
 }

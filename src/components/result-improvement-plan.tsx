@@ -48,6 +48,10 @@ export function ResultImprovementPlan({ plan, onBack, onSaved }: { plan: PlanRow
   const [busy, setBusy] = useState<"" | "read" | "gen" | "follow">("");
   const [saving, setSaving] = useState(false);
   const [ready, setReady] = useState(false);
+  const [people, setPeople] = useState<{person_key:string;full_name:string;job_title:string}[]>([]);
+  useEffect(() => { void supabase.rpc('platform_people_directory', {_category:'improvement'}).then(({data,error}) => {
+    if (error) toast.error('تعذّر تحميل قائمة المسؤولين'); else setPeople(data ?? []);
+  }); }, []);
   const extract = useServerFn(extractResultCriteria);
   const generate = useServerFn(generateResultPlan);
   useEffect(() => setReady(true), []);
@@ -197,7 +201,7 @@ export function ResultImprovementPlan({ plan, onBack, onSaved }: { plan: PlanRow
           </div>
           <textarea aria-label="الإجراء" value={a.text} onChange={(e) => updAct(g.id, a.id, { text: e.target.value })} rows={2} placeholder="الإجراء" className={inp} />
           <div className="grid gap-2 sm:grid-cols-4">
-            <input aria-label="المسؤول" value={a.owner} onChange={(e) => updAct(g.id, a.id, { owner: e.target.value })} placeholder="المسؤول" className={inp} />
+            <select aria-label="المسؤول" value={a.owner} onChange={(e) => updAct(g.id, a.id, { owner: e.target.value })} className={inp}><option value="">اختر المسؤول</option>{a.owner && !people.some(p => p.full_name === a.owner) && <option value={a.owner}>{a.owner}</option>}{people.map(p => <option key={p.person_key} value={p.full_name}>{p.full_name} — {p.job_title}</option>)}</select>
             <input aria-label="الموعد" value={a.due} onChange={(e) => updAct(g.id, a.id, { due: e.target.value })} placeholder="الموعد" className={inp} />
             <input aria-label="المؤشر" value={a.indicator} onChange={(e) => updAct(g.id, a.id, { indicator: e.target.value })} placeholder="مؤشر القياس" className={inp} />
             <input aria-label="الشاهد" value={a.evidence} onChange={(e) => updAct(g.id, a.id, { evidence: e.target.value })} placeholder="الشاهد المطلوب" className={inp} />

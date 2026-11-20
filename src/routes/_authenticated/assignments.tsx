@@ -151,12 +151,12 @@ function AssignmentsPage() {
   const { print, portal } = usePrint();
 
   useEffect(() => {
-    Promise.all([supabase.from("school_profile").select("*").eq("id", 1).maybeSingle(), supabase.from("teachers").select("full_name"), supabase.from("staff").select("full_name,position")]).then(([p, t, s]) => {
-      const staffRows = s.data ?? [];
-      const principal = staffRows.find((x) => x.position === "مدير المدرسة");
+    Promise.all([supabase.from("school_profile").select("*").eq("id", 1).maybeSingle(), supabase.rpc("platform_people_directory", {})]).then(([p, directory]) => {
+      if (directory.error) toast.error('تعذّر تحميل جميع أسماء المنصة');
+      const principal = directory.data?.find((x) => x.job_title === "مدير المدرسة");
       if (p.data) setProfile({ ...p.data, principal_name: p.data.principal_name || principal?.full_name || "" });
       else if (principal) setProfile((c) => ({ ...c, principal_name: principal.full_name }));
-      const list = [...(t.data ?? []).map((x) => ({ name: x.full_name, hint: "معلم" })), ...staffRows.map((x) => ({ name: x.full_name, hint: x.position }))];
+      const list = (directory.data ?? []).map(x => ({name:x.full_name,hint:x.job_title}));
       const pn = p.data?.principal_name?.trim();
       if (pn && !list.some((x) => x.name.trim() === pn)) list.push({ name: pn, hint: "مدير المدرسة" });
       setNames(list);

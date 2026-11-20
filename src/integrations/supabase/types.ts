@@ -5569,6 +5569,15 @@ export type Database = {
         Args: { _name: string; _write?: boolean }
         Returns: boolean
       }
+      platform_people_directory: {
+        Args: { _category?: string }
+        Returns: {
+          full_name: string
+          job_title: string
+          person_key: string
+          user_id: string
+        }[]
+      }
       recognition_log: {
         Args: never
         Returns: {

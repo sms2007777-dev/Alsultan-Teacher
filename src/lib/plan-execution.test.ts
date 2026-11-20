@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { assignPlanItem, executionPatch, usesUploadedEditor } from "./plan-execution";
+import { assignPlanItem, executionPatch, planSelectedPerson, usesUploadedEditor } from "./plan-execution";
 import { mergePlanRows } from "./school-plan-import";
 
 describe("مسؤوليات الخطط", () => {
+  it('يحفظ اختيار مدير بلا حساب كمسؤول دون منحه صلاحيات حساب ويسترجع اختياره', () => {
+    const people = [{person_key:'staff:principal',user_id:null,full_name:'عبدالحكيم سعيد الأحمري',job_title:'مدير المدرسة'}];
+    const item = assignPlanItem({id:'i',text:'تحسين',status:null},'staff:principal',people);
+    expect(item.owner).toBe('عبدالحكيم سعيد الأحمري');
+    expect(item.assignee_id).toBe('');
+    expect(planSelectedPerson(item,people)).toBe('staff:principal');
+  });
   it("لا يربط الاسم الوارد بالملف تلقائيًا بحساب", () => {
     const items = mergePlanRows([], [{ text: "تنفيذ لقاء", owner: "أحمد", target_group: "", due: "", indicator: "", done_on: "", status: null, progress: null, evidence: "", note: "" }], () => "item");
     expect(items[0]?.assignee_id).toBeUndefined();

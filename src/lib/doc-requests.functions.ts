@@ -58,15 +58,9 @@ export type DocPerson = { user_id: string; name: string; group: "teachers" | "st
 /** قائمة المعلمين والإداريين أصحاب الحسابات (للمدير فقط) */
 export const docRequestDirectory = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }): Promise<DocPerson[]> => {
   await requireAdmin(context);
-  const db = await admin();
-  const [t, s] = await Promise.all([
-    db.from("teachers").select("user_id,full_name").not("user_id", "is", null),
-    db.from("staff").select("user_id,full_name,is_active").not("user_id", "is", null),
-  ]);
-  if (t.error || s.error) throw new Error("تعذر تحميل القائمة");
-  const out: DocPerson[] = [];
-  for (const r of t.data ?? []) if (r.user_id) out.push({ user_id: r.user_id, name: r.full_name, group: "teachers" });
-  for (const r of s.data ?? []) if (r.user_id && r.is_active !== false) out.push({ user_id: r.user_id, name: r.full_name, group: "staff" });
+  const {data:people,error} = await context.supabase.rpc('platform_people_directory', {});
+  if (error) throw new Error("تعذر تحميل القائمة");
+  const out: DocPerson[] = (people ?? []).flatMap(r => r.user_id ? [{user_id:r.user_id,name:r.full_name,group:r.job_title === 'معلم' ? 'teachers' as const : 'staff' as const}] : []);
   return out.sort((a, b) => a.name.localeCompare(b.name, "ar"));
 });
 

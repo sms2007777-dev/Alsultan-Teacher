@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Activity, ArrowUpLeft, AlertTriangle, CalendarClock, CheckCircle2, ChevronDown, ClipboardList, FileSignature, RefreshCw, UserX } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -30,20 +30,39 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
   const [busy, setBusy] = useState(false);
   const [year, setYear] = useState(1448);
   const [actions, setActions] = useState<{ rows: LatenessFollowupRow[]; from: string; to: string } | null>(null);
-  const load = async () => {
-    setBusy(true);
-    const [overview, followup] = await Promise.all([
-      supabase.rpc("daily_followup_overview", { _date: date }),
-      supabase.rpc("teacher_lateness_followup", { _year: year, _date: date }),
-    ]);
-    setBusy(false);
-    if (!overview.error) setData(overview.data as unknown as Overview | null);
-    if (followup.error) {
-      setActions(null);
-      toast.error("تعذّر تحميل متابعة إجراءات التأخر؛ أعد التحديث");
-    } else setActions(followup.data as unknown as { rows: LatenessFollowupRow[]; from: string; to: string });
-  };
-  useEffect(() => { void load(); }, [date, year]); // eslint-disable-line react-hooks/exhaustive-deps
+  const requestId = useRef(0);
+  const load = useCallback(async (silent = false) => {
+    const current = ++requestId.current;
+    if (!silent) setBusy(true);
+    try {
+      const [overview, followup] = await Promise.all([
+        supabase.rpc("daily_followup_overview", { _date: date }),
+        supabase.rpc("teacher_lateness_followup", { _year: year, _date: date }),
+      ]);
+      if (current !== requestId.current) return;
+      if (!overview.error) setData(overview.data as unknown as Overview | null);
+      if (followup.error) {
+        if (!silent) toast.error("تعذّر تحميل متابعة إجراءات التأخر؛ أعد التحديث");
+      } else setActions(followup.data as unknown as { rows: LatenessFollowupRow[]; from: string; to: string });
+    } catch {
+      if (current === requestId.current && !silent) toast.error("تعذّر تحديث المتابعة؛ أعد المحاولة");
+    } finally {
+      if (current === requestId.current) setBusy(false);
+    }
+  }, [date, year]);
+  useEffect(() => {
+    void load();
+    const refresh = () => { if (document.visibilityState === "visible") void load(true); };
+    const timer = window.setInterval(refresh, 15000);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      ++requestId.current;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [load]);
   if (!data) return null;
 
   const uncovered = data.substitutions.filter((s) => !s.substitute).length;
@@ -68,7 +87,7 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
           <p className="mt-1 text-xs text-muted-foreground">{hij(date)}</p>
         </div>
         <div className="daily-date flex items-center gap-2"><input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="min-w-0 rounded-md border border-input bg-card px-3 py-2 text-sm" aria-label="تاريخ المتابعة" />
-        <Button onClick={load} disabled={busy} variant="outline" size="icon" aria-label="تحديث" title="تحديث"><RefreshCw className={busy ? "animate-spin" : ""} /></Button></div>
+        <Button onClick={() => void load()} disabled={busy} variant="outline" size="icon" aria-label="تحديث" title="تحديث"><RefreshCw className={busy ? "animate-spin" : ""} /></Button></div>
       </div>
 
       <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
