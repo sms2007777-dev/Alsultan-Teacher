@@ -1,0 +1,1 @@
+ALTER TABLE public.agenda_tasks ADD COLUMN cancelled boolean NOT NULL DEFAULT false;

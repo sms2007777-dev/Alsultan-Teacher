@@ -1289,6 +1289,20 @@
       "when": 1795179565380,
       "tag": "0183_school_agenda",
       "breakpoints": true
+    },
+    {
+      "idx": 184,
+      "version": "7",
+      "when": 1795179660119,
+      "tag": "0184_agenda_week_occurrences",
+      "breakpoints": true
+    },
+    {
+      "idx": 185,
+      "version": "7",
+      "when": 1795179820257,
+      "tag": "0185_agenda_occurrence_cancellation",
+      "breakpoints": true
     }
   ]
 }

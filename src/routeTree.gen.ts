@@ -16,6 +16,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ReturnRouteImport } from './routes/return'
 import { Route as AuthenticatedAdminFollowupRouteImport } from './routes/_authenticated/admin-followup'
+import { Route as AuthenticatedAgendaRouteImport } from './routes/_authenticated/agenda'
 import { Route as AuthenticatedAssignmentsRouteImport } from './routes/_authenticated/assignments'
 import { Route as AuthenticatedCircularsRouteImport } from './routes/_authenticated/circulars'
 import { Route as AuthenticatedCommunityPartnershipRouteImport } from './routes/_authenticated/community-partnership'
@@ -110,6 +111,11 @@ const AuthenticatedAdminFollowupRoute =
     path: '/admin-followup',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAgendaRoute = AuthenticatedAgendaRouteImport.update({
+  id: '/agenda',
+  path: '/agenda',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAssignmentsRoute =
   AuthenticatedAssignmentsRouteImport.update({
     id: '/assignments',
@@ -445,6 +451,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/return': typeof ReturnRoute
   '/admin-followup': typeof AuthenticatedAdminFollowupRoute
+  '/agenda': typeof AuthenticatedAgendaRoute
   '/assignments': typeof AuthenticatedAssignmentsRoute
   '/circulars': typeof AuthenticatedCircularsRoute
   '/community-partnership': typeof AuthenticatedCommunityPartnershipRouteWithChildren
@@ -511,6 +518,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/return': typeof ReturnRoute
   '/admin-followup': typeof AuthenticatedAdminFollowupRoute
+  '/agenda': typeof AuthenticatedAgendaRoute
   '/assignments': typeof AuthenticatedAssignmentsRoute
   '/circulars': typeof AuthenticatedCircularsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
@@ -578,6 +586,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/return': typeof ReturnRoute
   '/_authenticated/admin-followup': typeof AuthenticatedAdminFollowupRoute
+  '/_authenticated/agenda': typeof AuthenticatedAgendaRoute
   '/_authenticated/assignments': typeof AuthenticatedAssignmentsRoute
   '/_authenticated/circulars': typeof AuthenticatedCircularsRoute
   '/_authenticated/community-partnership': typeof AuthenticatedCommunityPartnershipRouteWithChildren
@@ -646,6 +655,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/return'
     | '/admin-followup'
+    | '/agenda'
     | '/assignments'
     | '/circulars'
     | '/community-partnership'
@@ -712,6 +722,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/return'
     | '/admin-followup'
+    | '/agenda'
     | '/assignments'
     | '/circulars'
     | '/dashboard'
@@ -778,6 +789,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/return'
     | '/_authenticated/admin-followup'
+    | '/_authenticated/agenda'
     | '/_authenticated/assignments'
     | '/_authenticated/circulars'
     | '/_authenticated/community-partnership'
@@ -905,6 +917,13 @@ declare module '@tanstack/react-router' {
       path: '/admin-followup'
       fullPath: '/admin-followup'
       preLoaderRoute: typeof AuthenticatedAdminFollowupRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/agenda': {
+      id: '/_authenticated/agenda'
+      path: '/agenda'
+      fullPath: '/agenda'
+      preLoaderRoute: typeof AuthenticatedAgendaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/assignments': {
@@ -1336,6 +1355,7 @@ const AuthenticatedCommunityPartnershipRouteWithChildren =
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminFollowupRoute: typeof AuthenticatedAdminFollowupRoute
+  AuthenticatedAgendaRoute: typeof AuthenticatedAgendaRoute
   AuthenticatedAssignmentsRoute: typeof AuthenticatedAssignmentsRoute
   AuthenticatedCircularsRoute: typeof AuthenticatedCircularsRoute
   AuthenticatedCommunityPartnershipRoute: typeof AuthenticatedCommunityPartnershipRouteWithChildren
@@ -1387,6 +1407,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminFollowupRoute: AuthenticatedAdminFollowupRoute,
+  AuthenticatedAgendaRoute: AuthenticatedAgendaRoute,
   AuthenticatedAssignmentsRoute: AuthenticatedAssignmentsRoute,
   AuthenticatedCircularsRoute: AuthenticatedCircularsRoute,
   AuthenticatedCommunityPartnershipRoute:

@@ -1,0 +1,21 @@
+.agenda-day { border-block-start:3px solid var(--gold); background:var(--card); }
+.agenda-note { background:repeating-linear-gradient(transparent,transparent 30px,var(--border) 31px,transparent 32px); line-height:32px; resize:vertical; }
+.agenda-task { border-inline-start:3px solid var(--primary); transition:transform .2s; }
+.agenda-task:hover { transform:translateY(-2px); }
+.agenda-task[data-priority="urgent"],.agenda-task[data-state="late"] { border-inline-start-color:var(--destructive); }
+.agenda-task[data-priority="high"] { border-inline-start-color:var(--gold); }
+.agenda-task[data-state="done"] { border-inline-start-color:var(--success); }
+.agenda-print { display:none; }
+@media(prefers-reduced-motion:reduce) { .agenda-task { transition:none; }.agenda-task:hover { transform:none; } }
+@media print {
+ @page { size:A4 portrait; margin:12mm; }
+ body:has(.agenda-print) * { visibility:hidden; }
+ body:has(.agenda-print) .agenda-print,body:has(.agenda-print) .agenda-print * { visibility:visible; }
+ .agenda-screen { display:none!important; }
+ .agenda-print { display:block;position:absolute;inset:0;color:var(--print-ink);background:var(--print-paper);font-size:10pt; }
+ .agenda-print table { width:100%;border-collapse:collapse;table-layout:fixed;margin:4mm 0; }
+ .agenda-print th,.agenda-print td { border:1px solid var(--print-rule);padding:2mm;text-align:right;overflow-wrap:anywhere; }
+ .agenda-print tr { break-inside:avoid; }
+ .agenda-print .ph-hint { display:none; }
+ .agenda-print h3 { font-weight:800;margin:4mm 0 2mm; }
+}

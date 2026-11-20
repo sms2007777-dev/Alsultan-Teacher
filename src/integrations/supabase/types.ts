@@ -297,6 +297,7 @@ export type Database = {
       }
       agenda_tasks: {
         Row: {
+          cancelled: boolean
           completed_at: string | null
           created_by: string
           due_date: string
@@ -314,6 +315,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          cancelled?: boolean
           completed_at?: string | null
           created_by?: string
           due_date: string
@@ -331,6 +333,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          cancelled?: boolean
           completed_at?: string | null
           created_by?: string
           due_date?: string
@@ -5549,6 +5552,7 @@ export type Database = {
         Args: { _comment: string; _id: string }
         Returns: string
       }
+      agenda_open_week: { Args: { _start: string }; Returns: undefined }
       asg_match: { Args: { _a: string; _b: string }; Returns: boolean }
       asg_norm: { Args: { _t: string }; Returns: string }
       build_principal_weekly_report: {
