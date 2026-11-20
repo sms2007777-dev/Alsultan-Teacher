@@ -277,6 +277,128 @@ export type Database = {
         }
         Relationships: []
       }
+      agenda_notes: {
+        Row: {
+          day: string
+          note: string
+          updated_at: string
+        }
+        Insert: {
+          day: string
+          note?: string
+          updated_at?: string
+        }
+        Update: {
+          day?: string
+          note?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      agenda_tasks: {
+        Row: {
+          completed_at: string | null
+          created_by: string
+          due_date: string
+          files: Json
+          id: string
+          kind: string
+          link: string
+          owner_name: string
+          person_key: string
+          priority: string
+          report: string
+          status: string
+          template_id: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          completed_at?: string | null
+          created_by?: string
+          due_date: string
+          files?: Json
+          id?: string
+          kind?: string
+          link?: string
+          owner_name?: string
+          person_key?: string
+          priority?: string
+          report?: string
+          status?: string
+          template_id?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_by?: string
+          due_date?: string
+          files?: Json
+          id?: string
+          kind?: string
+          link?: string
+          owner_name?: string
+          person_key?: string
+          priority?: string
+          report?: string
+          status?: string
+          template_id?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_tasks_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agenda_templates: {
+        Row: {
+          created_by: string
+          ends_on: string | null
+          id: string
+          kind: string
+          owner_name: string
+          person_key: string
+          priority: string
+          starts_on: string
+          title: string
+          updated_at: string
+          weekday: number
+        }
+        Insert: {
+          created_by?: string
+          ends_on?: string | null
+          id?: string
+          kind?: string
+          owner_name?: string
+          person_key?: string
+          priority?: string
+          starts_on: string
+          title: string
+          updated_at?: string
+          weekday: number
+        }
+        Update: {
+          created_by?: string
+          ends_on?: string | null
+          id?: string
+          kind?: string
+          owner_name?: string
+          person_key?: string
+          priority?: string
+          starts_on?: string
+          title?: string
+          updated_at?: string
+          weekday?: number
+        }
+        Relationships: []
+      }
       ai_cache: {
         Row: {
           created_at: string
