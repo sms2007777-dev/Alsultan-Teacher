@@ -1,6 +1,10 @@
 type RequirementState = { status: string; due_date: string | null };
 type EvidenceState = { req_id: string; superseded: boolean };
 
+export function evalRequirementPage<T>(rows: T[], page: number, allRows = false) {
+  return allRows ? rows : rows.slice(page * 9, page * 9 + 9);
+}
+
 /** Personal views never inherit global review from a role or another assignee. */
 export function evalPersonalScope<R extends { id: string }, A extends { req_id: string; user_id: string }, E extends { req_id: string; user_id: string }>(requirements: R[], assignments: A[], evidence: E[], userId: string, isAdmin: boolean) {
   if (isAdmin) return { requirements, assignments, evidence };

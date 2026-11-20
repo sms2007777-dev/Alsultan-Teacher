@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { currentEvidenceCount, evalDisplayState } from "./eval-presentation";
+import { currentEvidenceCount, evalDisplayState, evalRequirementPage } from "./eval-presentation";
+
+it("يعرض جميع سجلات الشخص المختار دون الاكتفاء بأول تسعة", () => {
+  const rows = Array.from({ length: 15 }, (_, id) => ({ id }));
+  expect(evalRequirementPage(rows, 0, true)).toEqual(rows);
+  expect(evalRequirementPage(rows, 0)).toHaveLength(9);
+});
 
 describe("حالة الشواهد دون اعتماد تلقائي", () => {
   it("يميّز رفع الشواهد عن مجرد بدء التنفيذ", () => {

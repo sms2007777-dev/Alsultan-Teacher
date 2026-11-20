@@ -2,3 +2,4 @@
 - Occasion dates and scope live in the shared occasion registry; Saudi and international events use the same Riyadh-date alert calculation to keep the list and notifications consistent.
 - Merged-class rotations use separate date-unique admin-only snapshots with version-checked writes and database-enforced daily host limits; shared pure ranking rules keep history-based suggestions independent of timetable/substitution balances.
 - External-evaluation personal views share an assignment-scoped projection backed by own-row RLS for assignees, evidence, events and private files; refreshes preserve selected tabs and retained data on failure so access and page position cannot drift.
+- Evaluation deputy propagation matches explicit deputy specialties; assignees must belong to the responsible deputy role, so generic deputy titles cannot cross-link student and teacher affairs.

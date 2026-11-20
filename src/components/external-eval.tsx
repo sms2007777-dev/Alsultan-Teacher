@@ -10,7 +10,7 @@ import { reportPdfPages } from "@/lib/performance-reports";
 import { compressImage } from "@/lib/compress-image";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { currentEvidenceCount, evalDisplayState, evalNodeLabel, evalPersonalScope, evalVisibleTab } from "@/lib/eval-presentation";
+import { currentEvidenceCount, evalDisplayState, evalNodeLabel, evalPersonalScope, evalRequirementPage, evalVisibleTab } from "@/lib/eval-presentation";
 import { extractEvalRequirements } from "@/lib/external-eval.functions";
 import { SelfEvaluation } from "@/components/self-evaluation";
 import { EvidenceThumbnail } from "@/components/evidence-thumbnail";
@@ -241,7 +241,7 @@ function Filters({ ctx, f, setF }: { ctx: Ctx; f: Record<string, string>; setF: 
   return (
     <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
       <div className="relative col-span-2 sm:col-span-4 lg:col-span-1"><Search className="absolute end-3 top-2.5 h-4 w-4 text-muted-foreground" /><input className={inp} placeholder="بحث" value={f["q"] ?? ""} onChange={s("q")} /></div>
-      <select className={inp} value={f["user"] ?? ""} onChange={s("user")}><option value="">كل الموظفين</option>{names.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select>
+      <select aria-label="الموظف" className={inp} value={f["user"] ?? ""} onChange={(e) => setF({ ...f, user: e.target.value, domain: "", standard: "", role: "" })}><option value="">كل الموظفين</option>{names.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select>
       <select className={inp} value={f["role"] ?? ""} onChange={s("role")}><option value="">كل الأدوار</option>{ctx.roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
       <select className={inp} value={f["domain"] ?? ""} onChange={(e) => setF({ ...f, domain: e.target.value, standard: "" })}><option value="">كل المجالات</option>{domains.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}</select>
       <select className={inp} value={f["standard"] ?? ""} onChange={s("standard")}><option value="">كل المعايير</option>{standards.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}</select>
@@ -287,7 +287,10 @@ function Dashboard(ctx: Ctx) {
   return (
     <div>
       <Filters ctx={ctx} f={f} setF={setF} />
-      <section aria-label="الإنجاز حسب المجال والمعيار والمؤشر" className="border-y border-border py-5">
+      {f["user"] ? <section aria-label="جميع سجلات الموظف" className="border-y border-border py-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h3 className="font-display font-bold">سجلات {ctx.people.find((p) => p.user_id === f["user"])?.name ?? ctx.asg.find((a) => a.user_id === f["user"])?.name}</h3><span className="text-sm text-muted-foreground">{list.length} متطلب · {pct(list)}٪ معتمد</span></div>
+        <ReqList key={f["user"]} {...ctx} list={list} allRows empty="لا توجد متطلبات مسندة لهذا الموظف." />
+      </section> : <section aria-label="الإنجاز حسب المجال والمعيار والمؤشر" className="border-y border-border py-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h3 className="flex items-center gap-2 font-display font-bold"><Layers3 className="h-5 w-5 text-primary" />الإنجاز حسب المجال والمعيار والمؤشر</h3>
           <span className="text-xs text-muted-foreground">{domains.length} مجال · {list.length} متطلب</span>
@@ -313,7 +316,7 @@ function Dashboard(ctx: Ctx) {
           <div className="mb-3 mt-5 flex items-center justify-between gap-2"><h4 className="text-sm font-bold">متطلبات {current.title}</h4><span className="text-xs text-muted-foreground">{focused.length} متطلب</span></div>
           <ReqList key={current.id + JSON.stringify(f)} {...ctx} list={focused} empty="لا توجد متطلبات مطابقة في هذا المجال." />
         </div> : <p className="py-5 text-sm text-muted-foreground">لا توجد مجالات مسجلة.</p>}
-      </section>
+      </section>}
       <section className="py-5">
         <h3 className="mb-4 flex items-center gap-2 font-bold"><Users className="h-5 w-5 text-primary" />الإنجاز لكل موظف</h3>
         <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">{people.map((p) => <div key={p.id}><div className="mb-2 flex items-start justify-between gap-3 text-sm"><span className="min-w-0">{p.name}<span className="mt-1 block text-xs text-muted-foreground">{p.rows.filter((r) => r.status === "completed").length} من {p.rows.length} معتمد</span></span><b className="text-primary">{pct(p.rows)}٪</b></div><ProgressBar value={pct(p.rows)} /></div>)}</div>
@@ -324,12 +327,12 @@ function Dashboard(ctx: Ctx) {
   );
 }
 
-function ReqList(ctx: Ctx & { list: Req[]; empty: string }) {
+function ReqList(ctx: Ctx & { list: Req[]; empty: string; allRows?: boolean }) {
   const [st, setSt] = useState(""); const [q, setQ] = useState(""); const [page, setPage] = useState(0);
   if (!ctx.list.length) return <div className="rounded-3xl border-2 border-dashed border-gold/50 bg-card p-10 text-center"><div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-gold/15"><Check className="h-7 w-7 text-gold" /></div><p className="text-sm text-muted-foreground">{ctx.empty}</p></div>;
   const counts = (k: string) => ctx.list.filter((r) => displayState(r, ctx.evs) === k).length;
   const list = ctx.list.filter((r) => (!st || displayState(r, ctx.evs) === st) && (!q || r.title.includes(q)));
-  const pages = Math.ceil(list.length / 9);
+  const pages = ctx.allRows ? 1 : Math.ceil(list.length / 9);
   const safePage = Math.min(page, Math.max(0, pages - 1));
   return (
     <div>
@@ -338,7 +341,7 @@ function ReqList(ctx: Ctx & { list: Req[]; empty: string }) {
       </div>
       {ctx.list.length > 6 && <div className="relative mb-3"><Search className="absolute end-3 top-2.5 h-4 w-4 text-muted-foreground" /><input className={`${inp} rounded-xl`} placeholder="ابحث في المتطلبات…" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} /></div>}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {list.slice(safePage * 9, safePage * 9 + 9).map((r) => {
+        {evalRequirementPage(list, safePage, ctx.allRows).map((r) => {
           const path = nodePath(ctx.nodes, r.node_id).map((n) => n.title).join(" › ");
           const a = ctx.asg.filter((x) => x.req_id === r.id);
           const n = ctx.evs.filter((e) => e.req_id === r.id && !e.superseded).length;
@@ -349,6 +352,7 @@ function ReqList(ctx: Ctx & { list: Req[]; empty: string }) {
               <span className={`absolute inset-y-0 start-0 w-1 ${es === "completed" ? "bg-gold" : es === "late" || es === "needs_completion" ? "bg-destructive" : "bg-primary"}`} />
               <div className="flex flex-wrap items-start justify-between gap-2"><b className="min-w-0 flex-1 basis-40 break-words leading-7">{r.title}</b><span className="shrink-0"><Badge s={es} /></span></div>
               {path && <div className="mt-1 truncate text-xs text-muted-foreground">{path}</div>}
+              {r.role_id && <div className="mt-1 text-xs font-bold text-primary">{ctx.roles.find((role) => role.id === r.role_id)?.name}</div>}
               <div className="mt-3"><Steps s={es === "uploaded" ? "in_progress" : es} /></div>
               <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
                 <span className={`rounded-full px-2 py-0.5 ${r.kind === "official" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>{r.kind === "official" ? "رسمي موثق" : "داخلي"}</span>

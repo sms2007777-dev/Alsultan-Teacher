@@ -5471,6 +5471,10 @@ export type Database = {
         Args: { _expected: string; _id: string }
         Returns: boolean
       }
+      eval_assignment_role_match: {
+        Args: { _role: string; _title: string }
+        Returns: boolean
+      }
       eval_can_approve: { Args: never; Returns: boolean }
       eval_due_alerts: { Args: never; Returns: undefined }
       eval_is_reviewer: { Args: never; Returns: boolean }
