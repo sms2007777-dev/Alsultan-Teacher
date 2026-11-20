@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { analyzeLibraryPage } from "@/lib/educational-library.functions";
-import { draftStore, digest, GRADES, SUBJECTS, splitRegion, librarySaveIssues, libraryDraftsForKind, libraryReadingPages, type DraftSheet, type LibraryDraft, type LibraryKind, type Region } from "@/lib/educational-library";
+import { draftStore, digest, GRADES, SUBJECTS, splitRegion, librarySaveIssues, libraryDraftsForKind, libraryProcessingPages, type LibraryReadingMode, type DraftSheet, type LibraryDraft, type LibraryKind, type Region } from "@/lib/educational-library";
 import { cropThumbnail, exportLibrarySheet, openLibraryPdf, renderLibraryPage } from "@/lib/library-pdf";
 
 const selectCls = "h-10 min-w-0 w-full rounded-md border border-input bg-background px-2 text-sm";
@@ -16,6 +16,7 @@ export function LibraryImport({ kind, subject, grade, semester, onSaved, onRevie
   const [drafts, setDrafts] = useState<LibraryDraft[]>([]);
   const [active, setActive] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [readingMode, setReadingMode] = useState<LibraryReadingMode>("local");
   const [status, setStatus] = useState("");
   const [crop, setCrop] = useState<{ draft: LibraryDraft; sheet: DraftSheet; region: Region; image: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -36,16 +37,26 @@ export function LibraryImport({ kind, subject, grade, semester, onSaved, onRevie
     setDrafts(next);
     await draftStore("write", draft);
   }
-  async function run(draft: LibraryDraft) {
+  async function run(draft: LibraryDraft, mode: LibraryReadingMode) {
     const doc = await openLibraryPdf(draft.file);
-    let next = { ...draft, sheets: [...draft.sheets], total: doc.numPages };
+    let next = { ...draft, sheets: [...draft.sheets], total: doc.numPages, readingMode:mode };
     try {
       await commit(next);
-      const pages = libraryReadingPages(next);
+      const pages = libraryProcessingPages(next,mode);
       for (const p of pages) {
         if (stop.current) break;
         setStatus(`${draft.file.name} · الصفحة ${p} من ${doc.numPages}`);
         const { canvas, image, text } = await renderLibraryPage(doc,p);
+        if (mode === "local") {
+          const region = {page:p,x:0,y:0,width:1,height:1};
+          next = {...next,processed:Math.max(next.processed,p),readingError:"",sheets:[...next.sheets,{
+            id:crypto.randomUUID(),title:"",subject:next.subject,grade:next.grade,semester:next.semester,
+            regions:[region],thumbnail:cropThumbnail(canvas,region),selected:true,warning:"عنوان بانتظار المراجعة",
+          }]};
+          await commit(next);
+          (await doc.getPage(p)).cleanup();
+          continue;
+        }
         const result = await analyze({ data: { image, text, kind: next.kind, previousTitle: next.sheets.filter(s=>s.regions.every(r=>r.page<p)).at(-1)?.title ?? "" } });
         // Replace only unresolved placeholders after a successful analysis; never discard manual or saved sheets.
         const unresolved = (s: DraftSheet) => s.selected && !s.saved && !s.title.trim() && s.regions.some(r=>r.page===p);
@@ -90,10 +101,10 @@ export function LibraryImport({ kind, subject, grade, semester, onSaved, onRevie
         const sourceHash = await digest(await file.arrayBuffer());
         if (known.has(sourceHash)) { const existing=latest.current.find(d=>d.sourceHash===sourceHash); if(existing?.kind===kind)setActive(existing.id); toast.info(`${file.name}: فُتحت المراجعة السابقة؛ لا حاجة لإعادة رفعه`); continue; }
         known.add(sourceHash);
-        const d: LibraryDraft = {id:crypto.randomUUID(),file,sourceHash,kind,subject,grade,semester,processed:0,total:0,sheets:[]};
+        const d: LibraryDraft = {id:crypto.randomUUID(),file,sourceHash,kind,subject,grade,semester,processed:0,total:0,sheets:[],readingMode};
         await commit(d); queue.push(d);
       }
-      for (const d of queue) { if (stop.current) break; setActive(d.id); await run(d); }
+      for (const d of queue) { if (stop.current) break; setActive(d.id); await run(d,readingMode); }
     } catch(e) { toast.error(e instanceof Error ? e.message : "تعذر معالجة الملفات؛ المسودات السابقة محفوظة"); }
     finally { setBusy(false); setStatus(""); }
   }
@@ -103,7 +114,7 @@ export function LibraryImport({ kind, subject, grade, semester, onSaved, onRevie
     try {
       for (const draft of libraryDraftsForKind(latest.current,kind)) {
         if (stop.current) break;
-        if (!draft.total || libraryReadingPages(draft).length) { setActive(draft.id); await run(draft); }
+        if (!draft.total || libraryProcessingPages(draft,readingMode).length || draft.readingError) { setActive(draft.id); await run(draft,readingMode); }
       }
     } catch(e) { toast.error(e instanceof Error ? e.message : "تعذر الاستكمال؛ المراجعة محفوظة"); }
     finally { setBusy(false); setStatus(""); }
@@ -168,11 +179,15 @@ export function LibraryImport({ kind, subject, grade, semester, onSaved, onRevie
   }
   const visibleDrafts=libraryDraftsForKind(drafts,kind);
   const current=visibleDrafts.find(d=>d.id===active);
-  const pending = visibleDrafts.some(d=>!d.total || libraryReadingPages(d).length>0);
+  const pending = visibleDrafts.some(d=>!d.total || libraryProcessingPages(d,readingMode).length>0 || d.readingError);
   return <section className="border-y border-border py-5 space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-bold text-lg">إضافة المصادر ومراجعتها</h2><Button onClick={()=>input.current?.click()} disabled={busy}><Upload className="h-4 w-4"/>رفع ملفات PDF</Button><input ref={input} type="file" accept="application/pdf" multiple className="hidden" onChange={e=>{void upload(Array.from(e.target.files??[]));e.target.value="";}}/></div>
+    <div className="flex flex-wrap gap-2" role="group" aria-label="طريقة معالجة الملفات">
+      <Button variant={readingMode==="local"?"default":"outline"} aria-pressed={readingMode==="local"} disabled={busy} onClick={()=>setReadingMode("local")}><Scissors className="h-4 w-4"/>تقسيم على الجهاز — دون ذكاء اصطناعي</Button>
+      <Button variant={readingMode==="smart"?"default":"outline"} aria-pressed={readingMode==="smart"} disabled={busy} onClick={()=>setReadingMode("smart")}><Play className="h-4 w-4"/>قراءة ذكية — تستهلك الرصيد</Button>
+    </div>
     {kind==="worksheet"&&<div className="grid gap-3 sm:grid-cols-3"><label className="text-sm">الصف<Input readOnly value={grade?`الصف ${GRADES[grade-1]}`:"غير محدد"}/></label><label className="text-sm">الفصل الدراسي<Input readOnly value={semester===1?"الأول":semester===2?"الثاني":"غير محدد"}/></label><label className="text-sm">المادة<Input readOnly value={subject??"غير محددة"}/></label></div>}
-    <div className="flex flex-wrap items-center gap-3"><h3 className="font-bold">المراجعة · {visibleDrafts.length} ملف</h3>{pending&&<Button variant="outline" disabled={busy} onClick={()=>void resumeAll()}><Play className="h-4 w-4"/>استكمال القراءة لجميع الملفات</Button>}</div>
+    <div className="flex flex-wrap items-center gap-3"><h3 className="font-bold">المراجعة · {visibleDrafts.length} ملف</h3>{pending&&<Button variant="outline" disabled={busy} onClick={()=>void resumeAll()}><Play className="h-4 w-4"/>{readingMode==="local"?"استكمال التقسيم لجميع الملفات":"استكمال القراءة لجميع الملفات"}</Button>}</div>
     {restored&&!visibleDrafts.length&&<p className="text-sm text-muted-foreground">لا توجد ملفات بانتظار المراجعة</p>}
     {busy && <div className="flex items-center gap-3 rounded-md bg-muted p-3 text-sm" role="status"><LoaderCircle className="h-4 w-4 shrink-0 animate-spin"/><span className="min-w-0 flex-1 break-words">{status || "تجهيز الملفات…"}</span><Button size="icon" variant="outline" title="إيقاف بعد الصفحة الحالية" aria-label="إيقاف بعد الصفحة الحالية" onClick={()=>{stop.current=true;}}><Pause className="h-4 w-4"/></Button></div>}
     <div className="flex flex-wrap gap-2">{visibleDrafts.map(d=><Button key={d.id} variant={active===d.id?"default":"outline"} className="max-w-full h-auto text-start whitespace-normal" onClick={()=>setActive(d.id)}>{d.file.name} · {d.processed}/{d.total||"—"}</Button>)}</div>

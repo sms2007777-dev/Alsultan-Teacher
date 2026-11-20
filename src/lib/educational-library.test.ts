@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectionSchema, validClassification, splitRegion, librarySaveIssues, libraryDraftsForKind, libraryReadingPages, worksheetSelectionReady, type DraftSheet, type LibraryDraft } from "./educational-library";
+import { detectionSchema, validClassification, splitRegion, librarySaveIssues, libraryDraftsForKind, libraryReadingPages, libraryProcessingPages, worksheetSelectionReady, type DraftSheet, type LibraryDraft } from "./educational-library";
 describe("library rules", () => {
   it("worksheets require one of six grades, one of two semesters and a known subject", () => {
     expect(validClassification("worksheet","الرياضيات",1,1)).toBe(true);
@@ -12,6 +12,12 @@ describe("library rules", () => {
   });
   it("strategies do not require subject or class", () => expect(validClassification("strategy",null,null,null)).toBe(true));
   const sheet: DraftSheet = { id:"test", title:"التعلم التعاوني", subject:null, grade:null, semester:null, regions:[{page:1,x:0,y:0,width:1,height:1}], thumbnail:"", selected:true };
+  it("local splitting retains manual and saved pages even without titles", () => {
+    const draft = {processed:0,total:3,sheets:[{...sheet,title:""},{...sheet,id:"saved",saved:true,regions:[{page:2,x:0,y:0,width:1,height:1}]}]} as LibraryDraft;
+    expect(libraryProcessingPages(draft,"local")).toEqual([3]);
+    expect(libraryProcessingPages({...draft,total:2},"local")).toEqual([]);
+    expect(libraryProcessingPages(draft,"smart")).toEqual([1,2,3]);
+  });
   it("only shows worksheets after grade, semester and subject are selected",()=>{
     expect(worksheetSelectionReady(1,1,null)).toBe(false);
     expect(worksheetSelectionReady(1,null,"الرياضيات")).toBe(false);

@@ -3,6 +3,7 @@ import { z } from "zod";
 export const GRADES = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
 export const SUBJECTS = ["لغتي", "الرياضيات", "العلوم", "الدراسات الإسلامية", "الدراسات الاجتماعية", "اللغة الإنجليزية", "المهارات الرقمية", "التربية الفنية", "التربية البدنية"];
 export type LibraryKind = "strategy" | "worksheet";
+export type LibraryReadingMode = "local" | "smart";
 export type Region = { page: number; x: number; y: number; width: number; height: number };
 export const detectedSheetSchema = z.object({
   title: z.string(), subject: z.string().nullable(),
@@ -14,7 +15,12 @@ export const detectedSheetSchema = z.object({
 }).refine(s => s.x + s.width <= 1.005 && s.y + s.height <= 1.005, "حدود الورقة خارج الصفحة");
 export const detectionSchema = z.object({ cover: z.boolean(), sheets: z.array(detectedSheetSchema) });
 export type DraftSheet = { id: string; title: string; subject: string | null; grade: number | null; semester: number | null; regions: Region[]; thumbnail: string; selected: boolean; saved?: boolean; warning?: string };
-export type LibraryDraft = { id: string; file: File; sourceHash: string; kind: LibraryKind; subject: string | null; grade: number | null; semester: number | null; processed: number; total: number; sheets: DraftSheet[]; readingError?: string };
+export type LibraryDraft = { id: string; file: File; sourceHash: string; kind: LibraryKind; subject: string | null; grade: number | null; semester: number | null; processed: number; total: number; sheets: DraftSheet[]; readingError?: string; readingMode?: LibraryReadingMode };
+export function libraryProcessingPages(draft: LibraryDraft, mode: LibraryReadingMode): number[] {
+  if (mode === "smart") return libraryReadingPages(draft);
+  const covered = new Set(draft.sheets.flatMap(sheet => sheet.regions.map(region => region.page)));
+  return Array.from({length:draft.total}, (_, i) => i + 1).filter(page => !covered.has(page));
+}
 export function validClassification(kind: LibraryKind, subject: string | null, grade: number | null, semester: number | null) {
   return kind === "strategy" || (subject !== null && SUBJECTS.includes(subject) && grade !== null && grade >= 1 && grade <= 6 && semester !== null && [1,2].includes(semester));
 }
