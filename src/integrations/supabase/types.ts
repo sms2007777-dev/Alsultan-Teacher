@@ -4978,6 +4978,77 @@ export type Database = {
           },
         ]
       }
+      staff_performance_reviews: {
+        Row: {
+          academic_year: string
+          acknowledged_at: string | null
+          approved_at: string | null
+          approved_by: string | null
+          competencies: Json
+          employee_comment: string
+          feedback: string
+          goals: Json
+          growth: Json
+          id: string
+          improvements: string
+          job_title: string
+          objectives_share: number | null
+          period: string
+          staff_id: string
+          status: string
+          strengths: string
+          updated_at: string
+        }
+        Insert: {
+          academic_year?: string
+          acknowledged_at?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          competencies?: Json
+          employee_comment?: string
+          feedback?: string
+          goals?: Json
+          growth?: Json
+          id?: string
+          improvements?: string
+          job_title?: string
+          objectives_share?: number | null
+          period?: string
+          staff_id: string
+          status?: string
+          strengths?: string
+          updated_at?: string
+        }
+        Update: {
+          academic_year?: string
+          acknowledged_at?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          competencies?: Json
+          employee_comment?: string
+          feedback?: string
+          goals?: Json
+          growth?: Json
+          id?: string
+          improvements?: string
+          job_title?: string
+          objectives_share?: number | null
+          period?: string
+          staff_id?: string
+          status?: string
+          strengths?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_performance_reviews_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       staff_volunteering: {
         Row: {
           academic_year: string
@@ -5807,6 +5878,10 @@ export type Database = {
         Args: { _comment: string; _id: string }
         Returns: string
       }
+      acknowledge_staff_performance: {
+        Args: { _comment?: string; _id: string }
+        Returns: string
+      }
       agenda_open_week: { Args: { _start: string }; Returns: undefined }
       asg_match: { Args: { _a: string; _b: string }; Returns: boolean }
       asg_norm: { Args: { _t: string }; Returns: string }
@@ -6090,11 +6165,46 @@ export type Database = {
         Args: { _delete_ids: string[]; _expected: Json; _rows: Json }
         Returns: undefined
       }
+      save_staff_performance: {
+        Args: {
+          _approve?: boolean
+          _data: Json
+          _expected: string
+          _id: string
+        }
+        Returns: {
+          academic_year: string
+          acknowledged_at: string | null
+          approved_at: string | null
+          approved_by: string | null
+          competencies: Json
+          employee_comment: string
+          feedback: string
+          goals: Json
+          growth: Json
+          id: string
+          improvements: string
+          job_title: string
+          objectives_share: number | null
+          period: string
+          staff_id: string
+          status: string
+          strengths: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "staff_performance_reviews"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       schedule_class_key: {
         Args: { _grade: string; _section: string }
         Returns: string
       }
       school_participation_info: { Args: { _token: string }; Returns: Json }
+      staff_performance_eligible: { Args: { _staff: string }; Returns: boolean }
       staff_school_schedule: {
         Args: { _date: string; _day: number }
         Returns: Json
