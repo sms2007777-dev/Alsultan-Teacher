@@ -1317,6 +1317,13 @@
       "when": 1795263473483,
       "tag": "0187_committee_guard_table_branches",
       "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1795264145392,
+      "tag": "0188_committee_assignment_member_validation",
+      "breakpoints": true
     }
   ]
 }

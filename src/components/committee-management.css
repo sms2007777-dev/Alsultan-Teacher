@@ -31,4 +31,5 @@
  body.printing-committee-report h3,body.printing-committee-report h4{break-after:avoid}
  body.printing-committee-report .ph-hint{display:none}
  body.printing-committee-report [role=dialog]>div{max-height:none!important;overflow:visible!important}
+ body.printing-committee-report [role=dialog] *:has(#committee-export-report){max-height:none!important;height:auto!important;overflow:visible!important;position:static!important;border:0!important}
 }

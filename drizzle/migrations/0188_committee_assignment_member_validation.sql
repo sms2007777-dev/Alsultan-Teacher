@@ -1,0 +1,1 @@
+ALTER FUNCTION public.committee_write_guard() SECURITY DEFINER;
