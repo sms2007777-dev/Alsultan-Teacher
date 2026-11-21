@@ -35,6 +35,7 @@ import { Route as AuthenticatedRecognitionRouteImport } from './routes/_authenti
 import { Route as AuthenticatedReportsCenterRouteImport } from './routes/_authenticated/reports-center'
 import { Route as AuthenticatedScheduleRouteImport } from './routes/_authenticated/schedule'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as AuthenticatedStaffPerformanceRouteImport } from './routes/_authenticated/staff-performance'
 import { Route as AuthenticatedSurveysRouteImport } from './routes/_authenticated/surveys'
 import { Route as AuthenticatedTeacherWorkRouteImport } from './routes/_authenticated/teacher-work'
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
@@ -215,6 +216,12 @@ const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedStaffPerformanceRoute =
+  AuthenticatedStaffPerformanceRouteImport.update({
+    id: '/staff-performance',
+    path: '/staff-performance',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedSurveysRoute = AuthenticatedSurveysRouteImport.update({
   id: '/surveys',
   path: '/surveys',
@@ -470,6 +477,7 @@ export interface FileRoutesByFullPath {
   '/reports-center': typeof AuthenticatedReportsCenterRoute
   '/schedule': typeof AuthenticatedScheduleRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/staff-performance': typeof AuthenticatedStaffPerformanceRoute
   '/surveys': typeof AuthenticatedSurveysRoute
   '/teacher-work': typeof AuthenticatedTeacherWorkRoute
   '/users': typeof AuthenticatedUsersRoute
@@ -536,6 +544,7 @@ export interface FileRoutesByTo {
   '/reports-center': typeof AuthenticatedReportsCenterRoute
   '/schedule': typeof AuthenticatedScheduleRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/staff-performance': typeof AuthenticatedStaffPerformanceRoute
   '/surveys': typeof AuthenticatedSurveysRoute
   '/teacher-work': typeof AuthenticatedTeacherWorkRoute
   '/users': typeof AuthenticatedUsersRoute
@@ -605,6 +614,7 @@ export interface FileRoutesById {
   '/_authenticated/reports-center': typeof AuthenticatedReportsCenterRoute
   '/_authenticated/schedule': typeof AuthenticatedScheduleRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/_authenticated/staff-performance': typeof AuthenticatedStaffPerformanceRoute
   '/_authenticated/surveys': typeof AuthenticatedSurveysRoute
   '/_authenticated/teacher-work': typeof AuthenticatedTeacherWorkRoute
   '/_authenticated/users': typeof AuthenticatedUsersRoute
@@ -674,6 +684,7 @@ export interface FileRouteTypes {
     | '/reports-center'
     | '/schedule'
     | '/settings'
+    | '/staff-performance'
     | '/surveys'
     | '/teacher-work'
     | '/users'
@@ -740,6 +751,7 @@ export interface FileRouteTypes {
     | '/reports-center'
     | '/schedule'
     | '/settings'
+    | '/staff-performance'
     | '/surveys'
     | '/teacher-work'
     | '/users'
@@ -808,6 +820,7 @@ export interface FileRouteTypes {
     | '/_authenticated/reports-center'
     | '/_authenticated/schedule'
     | '/_authenticated/settings'
+    | '/_authenticated/staff-performance'
     | '/_authenticated/surveys'
     | '/_authenticated/teacher-work'
     | '/_authenticated/users'
@@ -1050,6 +1063,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof AuthenticatedSettingsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/staff-performance': {
+      id: '/_authenticated/staff-performance'
+      path: '/staff-performance'
+      fullPath: '/staff-performance'
+      preLoaderRoute: typeof AuthenticatedStaffPerformanceRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/surveys': {
@@ -1374,6 +1394,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedReportsCenterRoute: typeof AuthenticatedReportsCenterRoute
   AuthenticatedScheduleRoute: typeof AuthenticatedScheduleRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+  AuthenticatedStaffPerformanceRoute: typeof AuthenticatedStaffPerformanceRoute
   AuthenticatedSurveysRoute: typeof AuthenticatedSurveysRoute
   AuthenticatedTeacherWorkRoute: typeof AuthenticatedTeacherWorkRoute
   AuthenticatedUsersRoute: typeof AuthenticatedUsersRoute
@@ -1427,6 +1448,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedReportsCenterRoute: AuthenticatedReportsCenterRoute,
   AuthenticatedScheduleRoute: AuthenticatedScheduleRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedStaffPerformanceRoute: AuthenticatedStaffPerformanceRoute,
   AuthenticatedSurveysRoute: AuthenticatedSurveysRoute,
   AuthenticatedTeacherWorkRoute: AuthenticatedTeacherWorkRoute,
   AuthenticatedUsersRoute: AuthenticatedUsersRoute,

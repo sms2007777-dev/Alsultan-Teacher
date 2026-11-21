@@ -1,0 +1,14 @@
+.staff-performance-print { width: 210mm; max-width: 100%; margin: 0 auto; padding: 10mm; background: var(--background); color: var(--foreground); font-size: 10pt; }
+.staff-performance-print table { width: 100%; border-collapse: collapse; margin: 5mm 0; table-layout: fixed; }
+.staff-performance-print th,.staff-performance-print td { border: 1px solid var(--border); padding: 4px; overflow-wrap: anywhere; text-align: right; vertical-align: top; }
+.staff-performance-print th { background: var(--muted); color: var(--primary); }
+.staff-performance-print tr { break-inside: avoid; }
+.staff-performance-print h2 { font-weight: 700; margin-top: 5mm; }
+.staff-performance-print p { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media print {
+  @page { size: A4 portrait; margin: 10mm; }
+  body:has(.staff-performance-print) > * { display: none !important; }
+  body:has(.staff-performance-print) > #staff-performance-print-root { display: block !important; }
+  .staff-performance-print { width: 100%; max-width: none; padding: 0; }
+  .staff-performance-print-controls { display: none !important; }
+}
