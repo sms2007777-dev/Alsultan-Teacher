@@ -11,6 +11,7 @@ import { generateCommitteeTasks, generateMeetingContent } from "@/lib/meetings-a
 import { IconCommittees } from "@/components/sultan-icons";
 import { JobDescriptions } from "@/components/job-descriptions";
 import { TemporaryAssignments } from "@/components/temporary-assignments";
+import { CommitteeManagement } from "@/components/committee-management";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/assignments")({
@@ -144,7 +145,8 @@ function Signature({ label, name }: { label: string; name: string }) {
 }
 
 function AssignmentsPage() {
-  const [tab, setTab] = useState<"assign" | "committees" | "jobs" | "temporary">("assign");
+  const { user } = Route.useRouteContext();
+  const [tab, setTab] = useState<"manage" | "assign" | "committees" | "jobs" | "temporary">("manage");
   const [profile, setProfile] = useState<Profile>({ school_name: "", edu_dept: "", principal_name: "" });
   const [editProfile, setEditProfile] = useState<Profile | null>(null);
   const [names, setNames] = useState<{ name: string; hint: string }[]>([]);
@@ -184,18 +186,17 @@ function AssignmentsPage() {
           <div className="ds-glyph"><IconCommittees className="h-6 w-6" /></div>
           <div>
             <h1 className="font-display text-3xl sm:text-4xl">التكليفات واللجان</h1>
-            <p className="mt-2 text-sm text-muted-foreground">قرارات رسمية جاهزة للطباعة والتوقيع، ولجان منظمة وفق الدليل التنظيمي</p>
           </div>
         </div>
         {!profile.school_name && <button onClick={() => setEditProfile(profile)} className="w-full rounded-xl border border-dashed border-gold/60 bg-gold/5 p-4 text-right text-sm">أكمل بيانات الترويسة (اسم المدرسة وإدارة التعليم واسم المدير) لتظهر في القرارات المطبوعة ←</button>}
 
         <div className="flex flex-wrap gap-2 border-b border-border pb-3">
-          {([["assign", "التكليفات", FileSignature], ["temporary", "التكليفات المؤقتة", CalendarDays], ["committees", "اللجان", Users], ["jobs", "الوصف الوظيفي", BookOpen]] as const).map(([k, l, I]) => (
+          {([["manage", "متابعة اللجان", ListChecks], ["assign", "قرارات التكليف", FileSignature], ["temporary", "التكليفات المؤقتة", CalendarDays], ["committees", "السجل السابق للجان", Users], ["jobs", "الوصف الوظيفي", BookOpen]] as const).map(([k, l, I]) => (
             <Button key={k} onClick={() => setTab(k)} variant={tab === k ? "default" : "outline"} aria-pressed={tab === k}><I className="h-4 w-4" />{l}</Button>
           ))}
         </div>
 
-        {tab === "temporary" ? <TemporaryAssignments print={print} principal={profile.principal_name} /> : tab === "assign" ? <AssignTab profile={profile} names={names} print={print} /> : tab === "committees" ? <CommitteesTab profile={profile} names={names} print={print} /> : <JobDescriptions print={print} header={(t) => <DocHeader p={profile} date={today()} title={t} />} />}
+        {tab === "manage" ? <CommitteeManagement admin userId={user.id} principal={profile.principal_name} /> : tab === "temporary" ? <TemporaryAssignments print={print} principal={profile.principal_name} /> : tab === "assign" ? <AssignTab profile={profile} names={names} print={print} /> : tab === "committees" ? <CommitteesTab profile={profile} names={names} print={print} /> : <JobDescriptions print={print} header={(t) => <DocHeader p={profile} date={today()} title={t} />} />}
       </main>
 
       <datalist id="people">{names.map((n, i) => <option key={i} value={n.name}>{n.hint}</option>)}</datalist>
@@ -846,6 +847,7 @@ function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, 
 }
 
 function MyAssignments() {
+  const { user } = Route.useRouteContext();
   const [rows, setRows] = useState<Assignment[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [custom, setCustom] = useState<CustomCommittee[]>([]);
@@ -882,6 +884,7 @@ function MyAssignments() {
         </div>
       </header>
       <main className="mx-auto max-w-4xl space-y-8 px-5 pb-16 pt-6">
+        <CommitteeManagement admin={false} userId={user.id} principal={profile.principal_name} />
         <section>
           <h2 className="mb-3 flex items-center gap-2 font-display text-lg"><FileSignature className="h-5 w-5 text-gold" />قرارات تكليفي</h2>
           {loading ? <p className="text-sm text-muted-foreground">جارٍ التحميل…</p> : rows.length ? <div className="space-y-3">{rows.map((a) => (

@@ -5,14 +5,26 @@
 .committee-report th,.committee-report td{border:1px solid var(--print-rule);padding:6px;text-align:right;vertical-align:top}
 .committee-report p{margin:7px 0}
 .committee-report section{position:relative}
+.committee-report .ph-hint{display:none}
+.committee-report .ph-in{background:transparent;border:0}
+.committee-summary{position:relative}
+.committee-report section{position:static}
+.committee-report h3,.committee-report h4{break-after:avoid}
+.committee-report tr{break-inside:avoid}
+.committee-system progress{border:0;border-radius:4px;overflow:hidden;background:var(--muted)}
+.committee-system progress::-webkit-progress-bar{background:var(--muted)}
+.committee-system progress::-webkit-progress-value{background:var(--success)}
+.committee-system progress::-moz-progress-bar{background:var(--success)}
 .committee-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--border);border:1px solid var(--border)}
 .committee-calendar-day{background:var(--background);min-height:110px;padding:8px;min-width:0}
 @media(max-width:640px){.committee-calendar-day{min-height:80px;padding:4px}.committee-calendar-day button{font-size:10px}}
 @media print{
  @page{size:A4 portrait;margin:12mm}
- body.printing-committee-report *{visibility:hidden}
+ body.printing-committee-report>*:not([role=dialog]){display:none!important}
+ body.printing-committee-report [role=dialog]>*:not(:has(#committee-export-report)){display:none!important}
+ body.printing-committee-report [role=dialog]>div:has(#committee-export-report)>*:not(:has(#committee-export-report)){display:none!important}
  body.printing-committee-report #committee-export-report,body.printing-committee-report #committee-export-report *{visibility:visible}
- body.printing-committee-report #committee-export-report{position:absolute;top:0;right:0;width:100%;height:auto;overflow:visible}
+ body.printing-committee-report #committee-export-report{position:static;width:100%;height:auto;overflow:visible}
  body.printing-committee-report [role=dialog]{position:static;transform:none;max-height:none;overflow:visible;border:0;padding:0}
  body.printing-committee-report #committee-export-report .committee-report{width:100%;padding:0}
  body.printing-committee-report tr{break-inside:avoid}
