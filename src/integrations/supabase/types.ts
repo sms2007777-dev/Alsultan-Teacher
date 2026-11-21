@@ -907,6 +907,199 @@ export type Database = {
           },
         ]
       }
+      committee_actions: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          cycle_id: string
+          due_date: string
+          files: Json
+          id: string
+          link: string
+          owner_id: string | null
+          owner_name: string
+          person_key: string
+          report: string
+          session_id: string | null
+          status: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          cycle_id: string
+          due_date: string
+          files?: Json
+          id?: string
+          link?: string
+          owner_id?: string | null
+          owner_name: string
+          person_key: string
+          report?: string
+          session_id?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          cycle_id?: string
+          due_date?: string
+          files?: Json
+          id?: string
+          link?: string
+          owner_id?: string | null
+          owner_name?: string
+          person_key?: string
+          report?: string
+          session_id?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "committee_actions_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "committee_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "committee_actions_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "committee_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      committee_closing_reports: {
+        Row: {
+          created_at: string
+          created_by: string
+          cycle_id: string
+          id: string
+          snapshot: Json
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string
+          cycle_id: string
+          id?: string
+          snapshot: Json
+          title: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          cycle_id?: string
+          id?: string
+          snapshot?: Json
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "committee_closing_reports_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "committee_cycles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      committee_cycle_members: {
+        Row: {
+          created_at: string
+          cycle_id: string
+          id: string
+          job_title: string
+          member_role: string
+          person_key: string
+          person_name: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          cycle_id: string
+          id?: string
+          job_title?: string
+          member_role?: string
+          person_key: string
+          person_name: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          cycle_id?: string
+          id?: string
+          job_title?: string
+          member_role?: string
+          person_key?: string
+          person_name?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "committee_cycle_members_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "committee_cycles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      committee_cycles: {
+        Row: {
+          academic_year: number
+          active: boolean
+          cadence: string
+          committee_code: string
+          created_at: string
+          duties: string
+          ends_on: string | null
+          goals: Json
+          id: string
+          name: string
+          required_meetings: number
+          starts_on: string | null
+          updated_at: string
+        }
+        Insert: {
+          academic_year?: number
+          active?: boolean
+          cadence?: string
+          committee_code: string
+          created_at?: string
+          duties?: string
+          ends_on?: string | null
+          goals?: Json
+          id?: string
+          name: string
+          required_meetings?: number
+          starts_on?: string | null
+          updated_at?: string
+        }
+        Update: {
+          academic_year?: number
+          active?: boolean
+          cadence?: string
+          committee_code?: string
+          created_at?: string
+          duties?: string
+          ends_on?: string | null
+          goals?: Json
+          id?: string
+          name?: string
+          required_meetings?: number
+          starts_on?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       committee_meetings: {
         Row: {
           agenda: string
@@ -963,6 +1156,68 @@ export type Database = {
           person_name?: string
         }
         Relationships: []
+      }
+      committee_sessions: {
+        Row: {
+          agenda: string
+          attendees: Json
+          created_at: string
+          cycle_id: string
+          decisions: string
+          duration_minutes: number
+          files: Json
+          id: string
+          legacy_id: string | null
+          meeting_no: number
+          minutes: string
+          starts_at: string
+          status: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          agenda?: string
+          attendees?: Json
+          created_at?: string
+          cycle_id: string
+          decisions?: string
+          duration_minutes?: number
+          files?: Json
+          id?: string
+          legacy_id?: string | null
+          meeting_no?: number
+          minutes?: string
+          starts_at: string
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          agenda?: string
+          attendees?: Json
+          created_at?: string
+          cycle_id?: string
+          decisions?: string
+          duration_minutes?: number
+          files?: Json
+          id?: string
+          legacy_id?: string | null
+          meeting_no?: number
+          minutes?: string
+          starts_at?: string
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "committee_sessions_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "committee_cycles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       committee_tasks: {
         Row: {
@@ -5560,8 +5815,10 @@ export type Database = {
         Returns: string
       }
       can_access_plan_file: { Args: { _name: string }; Returns: boolean }
+      can_manage_committee_cycle: { Args: { _cycle: string }; Returns: boolean }
       can_manage_community: { Args: never; Returns: boolean }
       can_manage_participation: { Args: never; Returns: boolean }
+      can_read_committee_cycle: { Args: { _cycle: string }; Returns: boolean }
       can_view_daily_followup: { Args: never; Returns: boolean }
       circ_norm: { Args: { _t: string }; Returns: string }
       circular_log: {
@@ -5575,6 +5832,19 @@ export type Database = {
       circular_sign: {
         Args: { _id: string; _save?: boolean; _signature: string }
         Returns: Json
+      }
+      committee_cycle_directory: {
+        Args: { _cycle: string }
+        Returns: {
+          full_name: string
+          job_title: string
+          person_key: string
+          user_id: string
+        }[]
+      }
+      committee_file_access: {
+        Args: { _name: string; _write: boolean }
+        Returns: boolean
       }
       community_survey_info: { Args: { _hash: string }; Returns: Json }
       community_survey_submit: {
@@ -5717,6 +5987,10 @@ export type Database = {
         }[]
       }
       remedial_plan_snapshot: { Args: { p: Json }; Returns: Json }
+      save_committee_closing_report: {
+        Args: { _cycle: string; _title: string }
+        Returns: string
+      }
       save_lateness_deduction: {
         Args: {
           _data: Json
