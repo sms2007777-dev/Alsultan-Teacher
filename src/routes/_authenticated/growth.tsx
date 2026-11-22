@@ -16,6 +16,7 @@ import { ProfessionalLicenses } from "@/components/professional-licenses";
 import { Button } from "@/components/ui/button";
 import { ar } from "@/lib/schedule-utils";
 import { QUESTIONS_BY_AUDIENCE } from "@/lib/growth-questions";
+import { initialGrowthPlan } from "@/lib/growth-plan-template";
 import { AUD, ALL_AUDIENCES, type Audience } from "@/lib/survey-audiences";
 import { analyzeGrowthResponse, analyzeGrowthSurvey, generateGrowthPlan, generateRoleGrowthSurvey, type OverallAnalysis, type PersonAnalysis, type PlanItem, type Question } from "@/lib/growth-ai.functions";
 
@@ -54,6 +55,8 @@ function GrowthPage() {
   const [surveys, setSurveys] = useState<Survey[]>([]);
   const [resps, setResps] = useState<Resp[]>([]);
   const [plan, setPlan] = useState<Plan[]>([]);
+  const [planLoading, setPlanLoading] = useState(true);
+  const [proposed, setProposed] = useState(false);
   const [sel, setSel] = useState<string>("");
   const [busy, setBusy] = useState("");
   const [open, setOpen] = useState<string | null>(null);
@@ -64,7 +67,7 @@ function GrowthPage() {
   const genPlan = useServerFn(generateGrowthPlan);
   const genRoleSurvey = useServerFn(generateRoleGrowthSurvey);
 
-  async function load() {
+  async function load(refreshPlan = false) {
     const [s, r, p] = await Promise.all([
       supabase.from("pd_surveys").select("*").order("created_at"),
       supabase.from("pd_responses").select("*").order("created_at", { ascending: false }),
@@ -73,10 +76,18 @@ function GrowthPage() {
     const ss = (s.data ?? []) as unknown as Survey[];
     setSurveys(ss);
     setResps((r.data ?? []) as unknown as Resp[]);
-    setPlan((p.data ?? []) as Plan[]);
+    if (refreshPlan) {
+      if (p.error) toast.error("تعذّر تحميل الخطة المحفوظة؛ أعد فتح الصفحة للمحاولة مجددًا");
+      else {
+        const saved = (p.data ?? []) as Plan[];
+        setPlan(initialGrowthPlan(saved));
+        setProposed(!saved.length);
+      }
+      setPlanLoading(false);
+    }
     setSel((cur) => cur || ss[0]?.id || "");
   }
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { void load(true); }, []);
   // فتح الطباعة تلقائيًا عند القدوم من المعاينة المضمّنة (?autoprint=...)
   const [autoDone, setAutoDone] = useState(false);
   useEffect(() => {
@@ -157,15 +168,16 @@ function GrowthPage() {
   async function makePlan() {
     if (plan.length && !confirm("سيتم استبدال الخطة الحالية بخطة جديدة. متابعة؟")) return;
     setBusy("plan");
-    try { const items = await genPlan({ data: { year } }); setPlan(items); toast.success("وُلّدت الخطة — راجعها ثم احفظ"); }
+    try { const items = await genPlan({ data: { year } }); setPlan(items); setProposed(false); toast.success("وُلّدت الخطة — راجعها ثم احفظ"); }
     catch (e) { toast.error((e as Error).message); }
     setBusy("");
   }
   async function savePlan() {
     setBusy("save");
-    await supabase.from("pd_plan_items").delete().not("id", "is", null);
-    const { error } = await supabase.from("pd_plan_items").insert(plan.map(({ id: _id, ...p }, i) => ({ ...p, sort: i })));
-    setBusy(""); error ? toast.error("تعذّر حفظ الخطة") : (toast.success("حُفظت الخطة"), void load());
+    const removed = await supabase.from("pd_plan_items").delete().not("id", "is", null);
+    if (removed.error) { setBusy(""); toast.error("تعذّر حفظ الخطة"); return; }
+    const { error } = await supabase.from("pd_plan_items").insert(plan.map((p, i) => ({ task: p.task, activity_type: p.activity_type, exec_date: p.exec_date, method: p.method, targets: p.targets, owner: p.owner, indicator: p.indicator, sort: i })));
+    setBusy(""); error ? toast.error("تعذّر حفظ الخطة") : (toast.success("حُفظت الخطة"), void load(true));
   }
 
   const navBtn = "grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition hover:border-gold hover:text-gold";
@@ -450,17 +462,22 @@ function GrowthPage() {
 
         {tab === "plan" && (
           <div className="space-y-4">
-            <div className="ds-card flex flex-wrap items-center gap-3 p-4">
-              <label className="text-sm">العام الدراسي</label>
-              <input value={year} onChange={(e) => setYear(e.target.value)} className={`${input} w-28`} />
-              <button onClick={makePlan} disabled={!!busy} className={primary}>{busy === "plan" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} توليد الخطة تلقائيًا</button>
-              <button onClick={() => setPlan([...plan, { task: "", activity_type: "", exec_date: "", method: "", targets: "", owner: "", indicator: "" }])} className={ghost}><Plus className="h-4 w-4" /> بند يدوي</button>
-              <button onClick={savePlan} disabled={!!busy} className={`${primary} ms-auto`}>{busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} حفظ</button>
-              <button onClick={() => setPrint({ kind: "plan" })} disabled={!plan.length} className={ghost}><Printer className="h-4 w-4" /> طباعة</button>
+            <div className="flex flex-wrap items-center gap-3 border-b border-border pb-4">
+              <label htmlFor="growth-plan-year" className="text-sm">العام الدراسي</label>
+              <input id="growth-plan-year" value={year} onChange={(e) => setYear(e.target.value)} className={`${input} w-28`} />
+              <Button variant="outline" disabled={!!busy || planLoading} onClick={() => {
+                if (plan.length && !confirm("استبدال البنود المعروضة بمسودة الخطة المقترحة؟ لن تتغير الخطة المحفوظة إلا عند الضغط على حفظ.")) return;
+                setPlan(initialGrowthPlan([])); setProposed(true);
+              }}><FileText className="h-4 w-4" /> خطة مقترحة جاهزة</Button>
+              <Button onClick={makePlan} disabled={!!busy || planLoading} variant="outline">{busy === "plan" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} توليد من الاستبيانات</Button>
+              <Button onClick={() => setPlan([...plan, { task: "", activity_type: "", exec_date: "", method: "", targets: "", owner: "", indicator: "" }])} disabled={!!busy || planLoading} variant="outline"><Plus className="h-4 w-4" /> بند يدوي</Button>
+              <Button onClick={savePlan} disabled={!!busy || planLoading || !plan.length} className="ms-auto">{busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} حفظ</Button>
+              <Button onClick={() => setPrint({ kind: "plan" })} disabled={!plan.length || planLoading} variant="outline"><Printer className="h-4 w-4" /> طباعة</Button>
             </div>
+            {proposed && <p className="text-sm font-medium text-gold">خطة مقترحة — مسودة غير محفوظة</p>}
             {busy === "plan" && <p className="text-sm text-muted-foreground">يجري بناء الخطة من نتائج التحليل…</p>}
-            {!plan.length ? (
-              <div className="rounded-2xl border border-border bg-card shadow-sm p-10 text-center text-sm text-muted-foreground">حلّل الاستجابات أولًا ثم اضغط «توليد الخطة تلقائيًا»، أو أضف بنودًا يدويًا.</div>
+            {planLoading ? <p className="text-sm text-muted-foreground">جارٍ تحميل الخطة…</p> : !plan.length ? (
+              <div className="py-8 text-center"><Button variant="outline" disabled={!!busy} onClick={() => { setPlan(initialGrowthPlan([])); setProposed(true); }}><FileText className="h-4 w-4" /> إضافة الخطة المقترحة</Button></div>
             ) : (
               <div className="rounded-2xl border border-border bg-card shadow-sm overflow-x-auto p-2">
                 <table className="w-full min-w-[1100px] text-sm">
@@ -470,9 +487,9 @@ function GrowthPage() {
                       <tr key={i} className="border-t border-border align-top">
                         <td className="p-2 text-center font-bold text-primary">{ar(i + 1)}</td>
                         {COLS.map((c) => (
-                          <td key={c.k} className="p-1"><textarea value={p[c.k]} onChange={(e) => setPlan(plan.map((x, j) => (j === i ? { ...x, [c.k]: e.target.value } : x)))} rows={c.k === "task" || c.k === "indicator" ? 3 : 2} className="w-full resize-y rounded border border-transparent bg-transparent p-1.5 text-xs hover:border-border focus:border-primary focus:bg-background" /></td>
+                          <td key={c.k} className="p-1"><textarea aria-label={`${c.label} — البند ${ar(i + 1)}`} disabled={!!busy} value={p[c.k]} onChange={(e) => setPlan(plan.map((x, j) => (j === i ? { ...x, [c.k]: e.target.value } : x)))} rows={c.k === "task" || c.k === "indicator" ? 3 : 2} className="w-full resize-y rounded border border-transparent bg-transparent p-1.5 text-xs hover:border-border focus:border-primary focus:bg-background" /></td>
                         ))}
-                        <td className="p-1"><button onClick={() => setPlan(plan.filter((_, j) => j !== i))} className="grid h-8 w-8 place-items-center rounded text-destructive hover:bg-destructive/10" aria-label="حذف البند"><Trash2 className="h-4 w-4" /></button></td>
+                        <td className="p-1"><Button variant="ghost" size="icon" disabled={!!busy} onClick={() => setPlan(plan.filter((_, j) => j !== i))} className="h-8 w-8 text-destructive hover:bg-destructive/10" aria-label="حذف البند"><Trash2 className="h-4 w-4" /></Button></td>
                       </tr>
                     ))}
                   </tbody>
