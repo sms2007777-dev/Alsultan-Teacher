@@ -9,6 +9,7 @@ import { PrintHeader } from "@/components/print-header";
 import { dayOffMap, type SchoolCalendar } from "@/lib/school-weeks";
 import { DutySemester } from "@/components/duty-semester";
 import { dutySemesterQuery } from "@/lib/duty-semester-data";
+import { missedDutyMinutes } from "@/lib/missed-duty";
 
 export const Route = createFileRoute("/_authenticated/discipline_/duty")({
   beforeLoad: ({ context }) => {
@@ -180,13 +181,25 @@ function DutyPage() {
     const r = roster[date]; if (!r) return;
     const prev = r.status ?? "done"; if (prev === status) status = "done";
     const NOTE = "مناوبة نهاية الدوام";
-    const lt = r.is_staff ? "staff_lateness" : "teacher_lateness";
     const ab = r.is_staff ? "staff_absences" : "teacher_absences";
+    if (status === "inactive") {
+      const entered = window.prompt("عدد دقائق عدم حضور المناوبة لهذه الحالة:");
+      if (entered === null) return;
+      const minutes = missedDutyMinutes(entered);
+      if (minutes === null) { setMsg("أدخل دقائق صحيحة من ١ إلى ١٤٤٠"); return; }
+      const { error } = await supabase.rpc("record_missed_duty", { _date: date, _minutes: minutes, _note: NOTE });
+      if (error) { setMsg(error.message); return; }
+      setRoster({ ...roster, [date]: { ...r, status } });
+      setMsg(`سُجل عدم حضور ${r.person_name} وأضيفت ${ar(minutes)} دقيقة إلى التأخر`);
+      return;
+    }
     // remove previous auto records
-    if (prev === "inactive") await supabase.from(lt as any).delete().eq("teacher_id", r.person_id).eq("late_date", date).eq("kind", "missed_duty");
+    if (prev === "inactive") {
+      const { error } = await supabase.rpc("record_missed_duty", { _date: date, _minutes: 0, _remove: true });
+      if (error) { setMsg(error.message); return; }
+    }
     if (prev === "absent") await supabase.from(ab as any).delete().eq("teacher_id", r.person_id).eq("absence_date", date);
     let err: any = null;
-    if (status === "inactive") ({ error: err } = await supabase.from(lt as any).insert({ teacher_id: r.person_id, late_date: date, kind: "missed_duty", minutes: 0, excused: false, note: NOTE }));
     if (status === "absent") {
       const ex = await supabase.from(ab as any).select("id").eq("teacher_id", r.person_id).eq("absence_date", date).maybeSingle();
       if (!ex.data) ({ error: err } = await supabase.from(ab as any).insert({ teacher_id: r.person_id, absence_date: date }));
@@ -195,7 +208,7 @@ function DutyPage() {
     const e = err || e2;
     if (e) { setMsg("تعذّر التحديث: " + e.message); return; }
     setRoster({ ...roster, [date]: { ...r, status } });
-    setMsg(status === "inactive" ? `سُجّل ${r.person_name} غير فعّال — أُضيف تلقائيًا إلى سجل التأخر` : status === "absent" ? `سُجّل ${r.person_name} غائبًا — أُضيف تلقائيًا إلى سجل الغياب` : "أُعيدت الحالة: ناوب");
+    setMsg(status === "absent" ? `سُجّل ${r.person_name} غائبًا — أُضيف تلقائيًا إلى سجل الغياب` : "أُعيدت الحالة: ناوب");
   }
 
   const doPrint = (d: "roster" | "swap" | "report" | "monthly") => { setPrintDoc(d); setTimeout(() => printPage(), 150); };

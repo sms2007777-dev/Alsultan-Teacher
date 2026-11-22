@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { DAYS, ar, classLabel, compareClasses } from "@/lib/schedule-utils";
+import { MissedDuty } from "@/components/missed-duty";
 
 export const Route = createFileRoute("/_authenticated/discipline_/periods")({
   beforeLoad: ({ context }) => {
@@ -48,6 +49,7 @@ function PeriodsPage() {
   const [q, setQ] = useState({ teacher: "", from: "", to: "" });
   const [printMode, setPrintMode] = useState<"form" | "report" | null>(null);
   const [printRec, setPrintRec] = useState<Form | null>(null);
+  const [duties, setDuties] = useState<{id:string;teacher_id:string;late_date:string;minutes:number;excused:boolean;note:string;person_name:string}[]>([]);
 
   async function load() {
     const [t, c, r] = await Promise.all([
@@ -59,6 +61,13 @@ function PeriodsPage() {
     const seen = new Set<string>();
     setClasses((c.data ?? []).filter((x) => { const k = x.grade + "|" + x.section; if (seen.has(k)) return false; seen.add(k); return true; }).sort(compareClasses));
     setRecs((r.data ?? []) as Rec[]);
+    const [tl,sl,dr] = await Promise.all([
+      supabase.from("teacher_lateness").select("id,teacher_id,late_date,minutes,excused,note").eq("kind","missed_duty"),
+      supabase.from("staff_lateness").select("id,teacher_id,late_date,minutes,excused,note").eq("kind","missed_duty"),
+      supabase.from("duty_roster").select("duty_date,person_id,person_name,is_staff"),
+    ]);
+    if(tl.error||sl.error||dr.error)toast.error("تعذر تحميل تفاصيل عدم حضور المناوبة");
+    setDuties([...(tl.data??[]).map(x=>({...x,person_name:dr.data?.find(d=>!d.is_staff&&d.person_id===x.teacher_id&&d.duty_date===x.late_date)?.person_name??t.data?.find(p=>p.id===x.teacher_id)?.full_name??"—"})),...(sl.data??[]).map(x=>({...x,person_name:dr.data?.find(d=>d.is_staff&&d.person_id===x.teacher_id&&d.duty_date===x.late_date)?.person_name??"—"}))]);
   }
   useEffect(() => { void load(); }, []);
 
@@ -92,16 +101,19 @@ function PeriodsPage() {
   function edit(r: Rec) { const { id, ...rest } = r; setF(rest); setEditId(id); window.scrollTo({ top: 0, behavior: "smooth" }); }
 
   const filtered = recs.filter((r) => (!q.teacher || r.teacher_id === q.teacher) && (!q.from || r.followup_date >= q.from) && (!q.to || r.followup_date <= q.to));
+  const filteredDuties = duties.filter(r=>(!q.teacher||r.teacher_id===q.teacher)&&(!q.from||r.late_date>=q.from)&&(!q.to||r.late_date<=q.to));
+  const dutyMinutes = filteredDuties.reduce((sum,r)=>sum+r.minutes,0);
   const stats = useMemo(() => {
     const by = new Map<string, { count: number; minutes: number }>();
     filtered.forEach((r) => { const s = by.get(r.teacher_id) ?? { count: 0, minutes: 0 }; s.count++; s.minutes += r.minutes; by.set(r.teacher_id, s); });
+    filteredDuties.forEach(r=>{const s=by.get(r.teacher_id)??{count:0,minutes:0};s.count++;s.minutes+=r.minutes;by.set(r.teacher_id,s);});
     const pool = q.teacher ? teachers.filter((t) => t.id === q.teacher) : teachers;
     return {
       bad: pool.filter((t) => by.has(t.id)).map((t) => ({ ...t, ...by.get(t.id)! })).sort((a, b) => b.minutes - a.minutes),
       good: pool.filter((t) => !by.has(t.id)),
       total: filtered.length, minutes: filtered.reduce((s, r) => s + r.minutes, 0),
     };
-  }, [filtered, teachers, q.teacher]);
+  }, [filtered, filteredDuties, teachers, q.teacher]);
 
   function doPrint(mode: "form" | "report", rec?: Form) {
     setPrintRec(rec ?? null); setPrintMode(mode);
@@ -160,6 +172,7 @@ function PeriodsPage() {
           </div>
         </section>
 
+        <MissedDuty onSaved={()=>void load()} />
         <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
           <div className="mb-4 flex flex-wrap items-end gap-3">
             <h2 className="ml-auto text-lg font-bold">التقارير والإحصائيات</h2>
@@ -172,8 +185,8 @@ function PeriodsPage() {
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="المنضبطون" v={stats.good.length} />
             <Stat label="غير المنضبطين" v={stats.bad.length} />
-            <Stat label="عدد المخالفات" v={stats.total} />
-            <Stat label="مجموع الدقائق" v={stats.minutes} />
+            <Stat label="عدد المخالفات" v={stats.total+filteredDuties.length} />
+            <Stat label="مجموع الدقائق" v={stats.minutes+dutyMinutes} />
           </div>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <div className="rounded-xl border border-border p-3"><h3 className="mb-2 font-bold">غير المنضبطين</h3>
@@ -204,6 +217,8 @@ function PeriodsPage() {
               </tbody>
             </table>
           </div>
+          <h3 className="mt-5 mb-3 font-bold">عدم حضور المناوبة · {ar(dutyMinutes)} دقيقة</h3>
+          <DutyDetails rows={filteredDuties} />
         </section>
       </main>
 
@@ -225,12 +240,14 @@ function PeriodsPage() {
             <>
               <PrintHeader title="تقرير متابعة الحصص" sub={range} />
               <table style={{ marginTop: "3mm" }}><tbody><tr>
-                <th>المنضبطون</th><td>{ar(stats.good.length)}</td><th>غير المنضبطين</th><td>{ar(stats.bad.length)}</td><th>عدد المخالفات</th><td>{ar(stats.total)}</td><th>مجموع الدقائق</th><td>{ar(stats.minutes)}</td>
+                <th>المنضبطون</th><td>{ar(stats.good.length)}</td><th>غير المنضبطين</th><td>{ar(stats.bad.length)}</td><th>عدد المخالفات</th><td>{ar(stats.total+filteredDuties.length)}</td><th>مجموع الدقائق</th><td>{ar(stats.minutes+dutyMinutes)}</td>
               </tr></tbody></table>
               <h3>تفاصيل المخالفات</h3>
               <table><thead><tr><th style={{ width: "4%" }}>م</th><th style={{ width: "13%" }}>التاريخ</th><th style={{ width: "17%" }}>المعلم</th><th style={{ width: "9%" }}>الفصل</th><th style={{ width: "12%" }}>المخالفة</th><th style={{ width: "7%" }}>الحصة</th><th style={{ width: "6%" }}>الدقائق</th><th style={{ width: "18%" }}>الإجراء</th><th>ملاحظات</th></tr></thead>
                 <tbody>{filtered.map((r, i) => <tr key={r.id}><td>{ar(i + 1)}</td><td>{r.day_name} {hijri(r.followup_date)}</td><td>{name(r.teacher_id)}</td><td>{classLabel(r.grade, r.section)}</td><td>{VIOLATIONS[r.violation]}</td><td>{LESSONS[r.lesson_type]}</td><td>{ar(r.minutes)}</td><td>{actionText(r)}</td><td>{r.notes}</td></tr>)}
                   {!filtered.length && <tr><td colSpan={9}>لا توجد مخالفات</td></tr>}</tbody></table>
+              <h3>عدم حضور المناوبة · {ar(dutyMinutes)} دقيقة</h3>
+              <DutyDetails rows={filteredDuties} />
               <h3>غير المنضبطين</h3>
               <p>{stats.bad.map((t) => `${t.full_name} (${ar(t.count)} مخالفة، ${ar(t.minutes)} دقيقة)`).join("، ") || "لا يوجد"}</p>
               <h3>المنضبطون</h3>
@@ -258,4 +275,7 @@ function Choice<T extends string>({ label, opts, value, onChange }: { label: str
 }
 function Stat({ label, v }: { label: string; v: number }) {
   return <div className="rounded-xl border border-border bg-background p-4 text-center"><div className="font-display text-2xl font-extrabold text-primary">{ar(v)}</div><div className="mt-1 text-xs text-muted-foreground">{label}</div></div>;
+}
+function DutyDetails({rows}:{rows:{id:string;late_date:string;person_name:string;minutes:number;excused:boolean;note:string}[]}) {
+  return <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr>{["اليوم والتاريخ","المنسوب","الدقائق","العذر","الملاحظات"].map(t=><th className="p-2 text-start" key={t}>{t}</th>)}</tr></thead><tbody>{rows.map(r=><tr key={r.id} className="border-b border-border"><td className="p-2">{dayOf(r.late_date)} {hijri(r.late_date)}</td><td className="p-2">{r.person_name}</td><td className="p-2">{ar(r.minutes)}</td><td className="p-2">{r.excused?"بعذر":"بدون عذر"}</td><td className="p-2">{r.note||"—"}</td></tr>)}{!rows.length&&<tr><td className="p-4 text-center text-muted-foreground" colSpan={5}>لا توجد سجلات</td></tr>}</tbody></table></div>;
 }

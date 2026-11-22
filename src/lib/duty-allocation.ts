@@ -4,7 +4,7 @@ import { buildWeeks, dayOffMap, isoDate, parseDate, type SchoolCalendar } from '
 export const DUTY_LOW_LOAD_LIMIT = 10;
 export type DutyPerson = { id: string; full_name: string; staff: boolean; role: string; teacherIds: string[] };
 export type DutySchedule = { teacher_id: string; day: number; period: number };
-export type SemesterDuty = { duty_date: string; person_id: string; person_name: string; is_staff: boolean; status: string; assignment_mode: 'manual' | 'auto' };
+export type SemesterDuty = { duty_date: string; person_id: string; person_name: string; is_staff: boolean; status: 'done' | 'inactive' | 'absent'; assignment_mode: 'manual' | 'auto' };
 export type DutyTargets = Record<string, number>;
 export const dutyPersonKey = (p: { id: string; staff: boolean }) => `${p.staff ? 'staff' : 'teacher'}:${p.id}`;
 export const dutyRowKey = (p: { person_id: string; is_staff: boolean }) => `${p.is_staff ? 'staff' : 'teacher'}:${p.person_id}`;

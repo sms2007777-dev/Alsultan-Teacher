@@ -5032,6 +5032,7 @@ export type Database = {
           created_at: string
           event_time: string | null
           excused: boolean
+          followup_source: string | null
           id: string
           kind: string
           late_date: string
@@ -5046,6 +5047,7 @@ export type Database = {
           created_at?: string
           event_time?: string | null
           excused?: boolean
+          followup_source?: string | null
           id?: string
           kind?: string
           late_date: string
@@ -5060,6 +5062,7 @@ export type Database = {
           created_at?: string
           event_time?: string | null
           excused?: boolean
+          followup_source?: string | null
           id?: string
           kind?: string
           late_date?: string
@@ -5408,6 +5411,7 @@ export type Database = {
           created_at: string
           event_time: string | null
           excused: boolean
+          followup_source: string | null
           id: string
           kind: string
           late_date: string
@@ -5422,6 +5426,7 @@ export type Database = {
           created_at?: string
           event_time?: string | null
           excused?: boolean
+          followup_source?: string | null
           id?: string
           kind: string
           late_date: string
@@ -5436,6 +5441,7 @@ export type Database = {
           created_at?: string
           event_time?: string | null
           excused?: boolean
+          followup_source?: string | null
           id?: string
           kind?: string
           late_date?: string
@@ -6162,6 +6168,15 @@ export type Database = {
           rec_date: string
           teacher_name: string
         }[]
+      }
+      record_missed_duty: {
+        Args: {
+          _date: string
+          _minutes: number
+          _note?: string
+          _remove?: boolean
+        }
+        Returns: undefined
       }
       remedial_plan_snapshot: { Args: { p: Json }; Returns: Json }
       save_committee_closing_report: {
