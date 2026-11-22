@@ -33,7 +33,7 @@ type Form = Omit<Rec, "id">;
 
 const coll = new Intl.Collator("ar-SA");
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-const dayOf = (d: string) => { const w = new Date(d + "T12:00:00").getDay(); return w <= 4 ? DAYS[w]! : ""; };
+const dayOf = (d: string) => { const w = new Date(d + "T12:00:00").getDay(); return w <= 4 ? DAYS[w] ?? "" : ""; };
 const hijri = (d: string) => new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d + "T12:00:00"));
 const blank = (): Form => ({ teacher_id: "", followup_date: today(), day_name: dayOf(today()), grade: "", section: "", violation: "late_entry", lesson_type: "basic", minutes: 0, action: "alert_sign", action_note: "", signature: "", notes: "" });
 const actionText = (r: Pick<Rec, "action" | "action_note">) => (r.action === "manual" ? r.action_note || "—" : ACTIONS[r.action]);
@@ -101,19 +101,20 @@ function PeriodsPage() {
   function edit(r: Rec) { const { id, ...rest } = r; setF(rest); setEditId(id); window.scrollTo({ top: 0, behavior: "smooth" }); }
 
   const filtered = recs.filter((r) => (!q.teacher || r.teacher_id === q.teacher) && (!q.from || r.followup_date >= q.from) && (!q.to || r.followup_date <= q.to));
+  const reportPeople = [...new Map([...teachers,...duties.map(r=>({id:r.teacher_id,full_name:r.person_name}))].map(p=>[p.id,p])).values()].sort((a,b)=>coll.compare(a.full_name,b.full_name));
   const filteredDuties = duties.filter(r=>(!q.teacher||r.teacher_id===q.teacher)&&(!q.from||r.late_date>=q.from)&&(!q.to||r.late_date<=q.to));
   const dutyMinutes = filteredDuties.reduce((sum,r)=>sum+r.minutes,0);
   const stats = useMemo(() => {
     const by = new Map<string, { count: number; minutes: number }>();
     filtered.forEach((r) => { const s = by.get(r.teacher_id) ?? { count: 0, minutes: 0 }; s.count++; s.minutes += r.minutes; by.set(r.teacher_id, s); });
     filteredDuties.forEach(r=>{const s=by.get(r.teacher_id)??{count:0,minutes:0};s.count++;s.minutes+=r.minutes;by.set(r.teacher_id,s);});
-    const pool = q.teacher ? teachers.filter((t) => t.id === q.teacher) : teachers;
+    const pool = q.teacher ? reportPeople.filter((t) => t.id === q.teacher) : reportPeople;
     return {
-      bad: pool.filter((t) => by.has(t.id)).map((t) => ({ ...t, ...by.get(t.id)! })).sort((a, b) => b.minutes - a.minutes),
+      bad: pool.filter((t) => by.has(t.id)).map((t) => ({ ...t, ...(by.get(t.id)??{count:0,minutes:0}) })).sort((a, b) => b.minutes - a.minutes),
       good: pool.filter((t) => !by.has(t.id)),
       total: filtered.length, minutes: filtered.reduce((s, r) => s + r.minutes, 0),
     };
-  }, [filtered, filteredDuties, teachers, q.teacher]);
+  }, [filtered, filteredDuties, reportPeople, q.teacher]);
 
   function doPrint(mode: "form" | "report", rec?: Form) {
     setPrintRec(rec ?? null); setPrintMode(mode);
@@ -176,7 +177,7 @@ function PeriodsPage() {
         <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
           <div className="mb-4 flex flex-wrap items-end gap-3">
             <h2 className="ml-auto text-lg font-bold">التقارير والإحصائيات</h2>
-            <Fld label="المعلم"><select className={inp + " min-w-48"} value={q.teacher} onChange={(e) => setQ({ ...q, teacher: e.target.value })}><option value="">جميع المعلمين</option>{teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select></Fld>
+            <Fld label="المنسوب"><select className={inp + " min-w-48"} value={q.teacher} onChange={(e) => setQ({ ...q, teacher: e.target.value })}><option value="">جميع المنسوبين</option>{reportPeople.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select></Fld>
             <Fld label="من"><input type="date" className={inp} value={q.from} onChange={(e) => setQ({ ...q, from: e.target.value })} /></Fld>
             <Fld label="إلى"><input type="date" className={inp} value={q.to} onChange={(e) => setQ({ ...q, to: e.target.value })} /></Fld>
             <Button variant="outline" onClick={() => setQ({ teacher: "", from: "", to: "" })}><Search className="ml-1 h-4 w-4" />الكل</Button>
