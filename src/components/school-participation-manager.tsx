@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PrintHeader } from '@/components/print-header';
 import { printPage } from '@/lib/print';
+import { safeSpreadsheetRows } from '@/lib/spreadsheet-security';
 import { supabase } from '@/integrations/supabase/client';
 import { AUDIENCES, KINDS, STATES, TEMPLATES, boxSchema, receptionState, processedCount, participationReportRows, type Box, type BoxInput, type Participation } from '@/lib/school-participation';
 import { listParticipationBoxes, saveParticipationBox, updateParticipation, deleteParticipationBox } from '@/lib/school-participation.functions';
@@ -48,7 +49,7 @@ export function ParticipationManager() {
     finally { setBusy(false); }
   }
   async function excel(full = false) {
-    const XLSX = await import('xlsx'); const sheet = XLSX.utils.json_to_sheet((full ? allReportRows : shown).map(r => ({ 'الاسم': r.name || 'مجهول', 'المشاركة': r.body, 'الحالة': r.status, 'التصنيف': r.category, 'الملاحظة الداخلية': r.internal_note, 'وقت الإرسال': new Date(r.created_at).toLocaleString('ar-SA', { timeZone: 'Asia/Riyadh' }) })));
+    const XLSX = await import('xlsx'); const sheet = XLSX.utils.json_to_sheet(safeSpreadsheetRows((full ? allReportRows : shown).map(r => ({ 'الاسم': r.name || 'مجهول', 'المشاركة': r.body, 'الحالة': r.status, 'التصنيف': r.category, 'الملاحظة الداخلية': r.internal_note, 'وقت الإرسال': new Date(r.created_at).toLocaleString('ar-SA', { timeZone: 'Asia/Riyadh' }) }))));
     const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, sheet, 'المشاركات'); book.Workbook = { Views: [{ RTL: true }] }; XLSX.writeFile(book, full ? 'تقرير-جميع-الردود.xlsx' : 'مشاركات-الصندوق.xlsx');
   }
   async function pdf(full = false) {

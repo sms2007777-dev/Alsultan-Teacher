@@ -1,3 +1,4 @@
+import { safeSpreadsheetCell } from './spreadsheet-security';
 export type CircularAttachment = { path: string; name: string; mime: string };
 export function circularAttachments(value: unknown): CircularAttachment[] {
   if (!Array.isArray(value)) return [];
@@ -43,7 +44,7 @@ export async function deliverFile(blob: Blob, filename: string) {
 }
 
 export function exportCsv(name: string, rows: string[][]) {
-  const csv = "\uFEFF" + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+  const csv = "\uFEFF" + rows.map((r) => r.map((c) => `"${String(safeSpreadsheetCell(c)).replace(/"/g, '""')}"`).join(",")).join("\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   a.download = `${name}.csv`; a.click();

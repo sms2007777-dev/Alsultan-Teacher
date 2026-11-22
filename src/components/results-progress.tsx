@@ -9,6 +9,7 @@ import { ar, normName } from "@/lib/schedule-utils";
 import { byGrade, gradeSectionLabel, gradeDisplay } from "@/lib/grade-order";
 import { buildPlans, buildResults, buildTracks, periodLabel, PERIODS, responseOf, type AnalysisLike, type PeriodKey, type PRes, type Track } from "@/lib/results-progress";
 import { ResultsPeriodSummary } from "@/components/results-period-summary";
+import { safeSpreadsheetRows } from '@/lib/spreadsheet-security';
 
 type Tab = "link" | "strug" | "teacher" | "charts" | "rem";
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -26,7 +27,7 @@ function Kpi({ l, v, danger }: { l: string; v: string; danger?: boolean }) {
   return <div className="rounded-xl border border-border bg-background p-3 text-center"><p className="text-[11px] text-muted-foreground">{l}</p><p className={`text-xl font-extrabold ${danger ? "text-destructive" : "text-primary"}`}>{v}</p></div>;
 }
 function exportXlsx(name: string, rows: Record<string, unknown>[]) {
-  const ws = XLSX.utils.json_to_sheet(rows); (ws as any)["!views"] = [{ RTL: true }];
+  const ws = XLSX.utils.json_to_sheet(safeSpreadsheetRows(rows)); (ws as any)["!views"] = [{ RTL: true }];
   const wb = XLSX.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] } as any; XLSX.utils.book_append_sheet(wb, ws, "تقرير");
   XLSX.writeFile(wb, `${name}.xlsx`);
 }

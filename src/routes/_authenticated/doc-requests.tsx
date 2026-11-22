@@ -6,6 +6,7 @@ import { ArrowRight, BellRing, CalendarPlus, Check, Copy, Download, FileSpreadsh
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { safeSpreadsheetRows } from '@/lib/spreadsheet-security';
 import { supabase } from "@/integrations/supabase/client";
 import { docRequestDirectory, docRequestLink, type DocPerson } from "@/lib/doc-requests.functions";
 import { whatsappShare, linkState, type DocLinkScope } from "@/lib/doc-requests";
@@ -198,7 +199,7 @@ function RequestBoard({ req, subs, people, onBack, reload }: { req: DocRequest; 
   }
   async function downloadAll() { const all = subs.flatMap((s) => s.files); if (!all.length) { toast.error("لا توجد ملفات"); return; } for (const f of all) { await openFile(f, true); await new Promise((r) => setTimeout(r, 400)); } }
   const reportRows = () => rows.map((r, i) => ({ "م": i + 1, "الاسم": r.name, "البيانات": r.extra, "الحالة": STATUS_LABEL[r.sub?.status ?? "none"], "وقت الرفع": r.sub ? fmt(r.sub.submitted_at) : "", "عدد الملفات": r.sub?.files.length ?? 0, "الملاحظة": r.sub?.review_note ?? "" }));
-  async function excel() { const XLSX = await import("xlsx"); const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(reportRows()), "الاستجابات"); book.Workbook = { Views: [{ RTL: true }] }; XLSX.writeFile(book, `${req.title}.xlsx`); }
+  async function excel() { const XLSX = await import("xlsx"); const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(safeSpreadsheetRows(reportRows())), "الاستجابات"); book.Workbook = { Views: [{ RTL: true }] }; XLSX.writeFile(book, `${req.title}.xlsx`); }
   function pdf() {
     const w = window.open("", "_blank"); if (!w) return;
     const esc = (s: unknown) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);

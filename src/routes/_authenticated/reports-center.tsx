@@ -208,16 +208,21 @@ function Editor({ init, isAdmin, userId, teachers, school, onBack, onSaved }: {
     return () => clearTimeout(t);
   }, [r, dirty, save]);
 
-  // روابط الصور الموقعة
+  // Read through current file permissions; never issue reusable signed links.
   useEffect(() => {
-    const paths = r.galleries.flatMap((g) => g.items.map((i) => i.path)).filter((p) => !urls[p]);
-    if (!paths.length) return;
-    void supabase.storage.from("school-reports").createSignedUrls(paths, 3600).then(({ data }) => {
-      const m: Record<string, string> = {};
-      (data ?? []).forEach((d) => { if (d.path && d.signedUrl) m[d.path] = d.signedUrl; });
-      setUrls((u) => ({ ...u, ...m }));
-    });
-  }, [r.galleries, urls]);
+    const paths = [...new Set(r.galleries.flatMap((g) => g.items.map((i) => i.path)))];
+    const localUrls: string[] = [];
+    let active = true;
+    setUrls({});
+    void Promise.all(paths.map(async path => {
+      const { data, error } = await supabase.storage.from("school-reports").download(path);
+      if (!active || error || !data) return;
+      const url = URL.createObjectURL(data);
+      localUrls.push(url);
+      setUrls(current => ({ ...current, [path]: url }));
+    }));
+    return () => { active = false; localUrls.forEach(url => URL.revokeObjectURL(url)); };
+  }, [r.galleries]);
 
   const chooseType = (name: string) => {
     const t = REPORT_TYPES[r.category].find((x) => x.name === name);

@@ -10,6 +10,7 @@ import { ar, classLabel } from "@/lib/schedule-utils";
 import { STATUS_OPTIONS, STATUS_LABELS, aheadDetail, credit, cumulative, groupClasses, groupTargets, isDone, teacherWeek, type Dated, type WExec, type WStatus } from "@/lib/curriculum-weekly";
 
 import { useAheadReview } from "@/components/curriculum-ahead-review";
+import { safeSpreadsheetRows } from '@/lib/spreadsheet-security';
 
 type Plan = { id: string; academic_year: string; semester: number; teacher_id: string; subject: string; grade: string; section: string; is_approved: boolean };
 type Lesson = { id: string; plan_id: string; seq: number; week_no: number | null; lesson_date: string | null; unit: string; title: string; pages: string; periods: number };
@@ -28,7 +29,7 @@ const btnP = "inline-flex h-10 items-center gap-1.5 rounded-lg bg-primary px-3 t
 const card = "rounded-xl border border-border bg-card p-4";
 const tbl = "w-full border-collapse text-xs [&_td]:border [&_td]:border-border [&_td]:p-1.5 [&_th]:border [&_th]:border-border [&_th]:bg-primary [&_th]:p-1.5 [&_th]:text-primary-foreground";
 const fmt = (s: string | null) => (s ? new Date(s).toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "short" }) : "—");
-const xlsx = (name: string, rows: Record<string, unknown>[]) => { const ws = XLSX.utils.json_to_sheet(rows); const wb = XLSX.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] } as any; XLSX.utils.book_append_sheet(wb, ws, "تقرير"); XLSX.writeFile(wb, `${name}.xlsx`); };
+const xlsx = (name: string, rows: Record<string, unknown>[]) => { const ws = XLSX.utils.json_to_sheet(safeSpreadsheetRows(rows)); const wb = XLSX.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] } as any; XLSX.utils.book_append_sheet(wb, ws, "تقرير"); XLSX.writeFile(wb, `${name}.xlsx`); };
 
 export function useCurriculumWeeks({ plans, lessons, sch, now }: { plans: Plan[]; lessons: Lesson[]; sch: Sch; now: string }) {
   return useMemo(() => {
