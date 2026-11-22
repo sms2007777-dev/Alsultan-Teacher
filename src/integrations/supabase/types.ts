@@ -1998,6 +1998,7 @@ export type Database = {
       }
       duty_roster: {
         Row: {
+          assignment_mode: string
           created_at: string
           duty_date: string
           id: string
@@ -2007,6 +2008,7 @@ export type Database = {
           status: string
         }
         Insert: {
+          assignment_mode?: string
           created_at?: string
           duty_date: string
           id?: string
@@ -2016,6 +2018,7 @@ export type Database = {
           status?: string
         }
         Update: {
+          assignment_mode?: string
           created_at?: string
           duty_date?: string
           id?: string
@@ -2023,6 +2026,30 @@ export type Database = {
           person_id?: string
           person_name?: string
           status?: string
+        }
+        Relationships: []
+      }
+      duty_semester_settings: {
+        Row: {
+          academic_year: string
+          id: string
+          semester: number
+          targets: Json
+          updated_at: string
+        }
+        Insert: {
+          academic_year?: string
+          id?: string
+          semester?: number
+          targets?: Json
+          updated_at?: string
+        }
+        Update: {
+          academic_year?: string
+          id?: string
+          semester?: number
+          targets?: Json
+          updated_at?: string
         }
         Relationships: []
       }
@@ -6140,6 +6167,18 @@ export type Database = {
       save_committee_closing_report: {
         Args: { _cycle: string; _title: string }
         Returns: string
+      }
+      save_duty_semester: {
+        Args: {
+          _actor: string
+          _days: Json
+          _expected_rows: Json
+          _expected_settings?: string
+          _rows: Json
+          _targets: Json
+          _year: string
+        }
+        Returns: undefined
       }
       save_lateness_deduction: {
         Args: {
