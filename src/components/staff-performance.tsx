@@ -44,7 +44,7 @@ export function StaffPerformance({ userId }: { userId: string }) {
   const years = [...new Set(['1448', '1447', '1446', ...reviews.map(r => r.academic_year)])].sort().reverse();
   return <div className="min-h-screen bg-background text-foreground" dir="rtl">
     <header className="border-b border-border"><div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-4 sm:px-8">
-      <Button asChild variant="outline" size="icon"><Link to="/dashboard" aria-label="العودة إلى الرئيسية"><ArrowRight /></Link></Button>
+      <Button asChild variant="outline" size="icon"><Link to="/visits" aria-label="العودة إلى إدارة الأداء الوظيفي"><ArrowRight /></Link></Button>
       <div><h1 className="font-display text-2xl">أداء الهيئة الإدارية</h1><p className="mt-1 text-xs text-muted-foreground">الأهداف والجدارات والنمو المهني</p></div>
     </div></header>
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-8">
