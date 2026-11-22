@@ -9,21 +9,23 @@ import { IconVisits } from "@/components/sultan-icons";
 import { PrintHeader } from "@/components/print-header";
 import { VisitPlan } from "@/components/visit-plan";
 import { MyVisits } from "@/components/self-views";
-import { MyPerformance, PerformanceManager } from "@/components/teacher-performance";
+import { SchoolPerformanceHub } from "@/components/school-performance";
+import { schoolPerformanceQuery } from "@/lib/school-performance-data";
 import { safePrint, printPage } from "@/lib/print";
 import { ar, classLabel, gradeIndex, pdfToImages } from "@/lib/schedule-utils";
 import { analyzeVisit, extractVisitTemplate, generateVisitNotes, type VisitAnalysis, type VisitTemplate } from "@/lib/visits-ai.functions";
 
 export const Route = createFileRoute("/_authenticated/visits")({
   beforeLoad: ({ context }) => {
-    if (!context.isAdmin && !context.isTeacher) throw redirect({ to: "/dashboard" });
+    if (!context.isAdmin && !context.isTeacher && !context.isStaff) throw redirect({ to: "/dashboard" });
   },
+  loader: ({ context }) => context.queryClient.ensureQueryData(schoolPerformanceQuery(context.user.id)),
   head: () => ({
     meta: [
-      { title: "إدارة أداء المعلم | منصة السلطان الذكية" },
-      { name: "description", content: "إدارة أداء المعلم والزيارات الصفية وربط الأداء بنتائج الطلاب والتقدم وأثر الخطط العلاجية بعد المراجعة والاعتماد." },
-      { property: "og:title", content: "إدارة أداء المعلم | منصة السلطان الذكية" },
-      { property: "og:description", content: "متابعة الأداء والزيارات ونتائج الطلاب والتغذية الراجعة دون تعديل تلقائي لدرجات الأداء." },
+      { title: "إدارة الأداء الوظيفي | منصة السلطان الذكية" },
+      { name: "description", content: "إدارة تقييم أداء المعلم والوكيل والموجه الطلابي ومنسوبي المدرسة وفق نماذج وزارة التعليم، مع حفظ واعتماد ومتابعة الزيارات الصفية." },
+      { property: "og:title", content: "إدارة الأداء الوظيفي | منصة السلطان الذكية" },
+      { property: "og:description", content: "نماذج أداء مستقلة حسب الوظيفة بأوزان موثقة، وتقييمات محفوظة ومراجعة واعتماد واطلاع خاص لكل منسوب." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -32,12 +34,13 @@ export const Route = createFileRoute("/_authenticated/visits")({
 });
 
 function TeacherHub() {
+  const { user, isTeacher } = Route.useRouteContext();
   const [view, setView] = useState<"perf" | "visits">("perf");
   return <>
-    {view === "visits" ? <MyVisits /> : <div className="min-h-screen bg-background text-foreground" dir="rtl"><header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md"><div className="mx-auto flex h-16 max-w-4xl items-center gap-3 px-5"><Link to="/dashboard" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary" aria-label="العودة إلى الرئيسية"><ArrowRight className="h-5 w-5" /></Link><h1 className="font-display text-xl">أدائي الوظيفي</h1></div></header><main className="mx-auto max-w-4xl px-5 pb-24 pt-6"><MyPerformance /></main></div>}
-    <div className="fixed inset-x-0 bottom-3 z-30 mx-auto flex w-fit gap-1 rounded-full border border-border bg-card p-1 shadow-lg">
+    {view === "visits" ? <MyVisits /> : <div className="min-h-screen bg-background text-foreground" dir="rtl"><header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md"><div className="mx-auto flex h-16 max-w-4xl items-center gap-3 px-5"><Link to="/dashboard" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary" aria-label="العودة إلى الرئيسية"><ArrowRight className="h-5 w-5" /></Link><h1 className="font-display text-xl">أدائي الوظيفي</h1></div></header><main className="mx-auto max-w-4xl px-5 pb-24 pt-6"><SchoolPerformanceHub userId={user.id} isTeacher={isTeacher} /></main></div>}
+    {isTeacher && <div className="fixed inset-x-0 bottom-3 z-30 mx-auto flex w-fit gap-1 rounded-full border border-border bg-card p-1 shadow-lg">
       {([["perf", "أدائي الوظيفي"], ["visits", "زياراتي الصفية"]] as const).map(([k, l]) => <button key={k} onClick={() => setView(k)} className={`rounded-full px-4 py-2 text-xs font-bold ${view === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{l}</button>)}
-    </div>
+    </div>}
   </>;
 }
 
@@ -73,6 +76,7 @@ function calc(t: VisitTemplate, scores: Record<string, number>) {
 const grade = (pct: number) => pct >= 90 ? "ممتاز" : pct >= 80 ? "جيد جدًا" : pct >= 70 ? "جيد" : pct >= 60 ? "مقبول" : "يحتاج إلى دعم";
 
 function VisitsPage() {
+  const { user, isTeacher } = Route.useRouteContext();
   const [section, setSection] = useState<"perf" | "visits">("perf");
   const [tab, setTab] = useState<Tab>("new");
   const [tpl, setTpl] = useState<Tpl | null>(null);
@@ -238,23 +242,23 @@ function VisitsPage() {
       <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-8">
           <Link to="/dashboard" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold hover:text-gold" aria-label="العودة إلى الرئيسية"><ArrowRight className="h-5 w-5" /></Link>
-          <div className="text-sm text-muted-foreground">الرئيسية <span className="mx-1">/</span> <span className="font-medium text-foreground">إدارة أداء المعلم</span></div>
+          <div className="text-sm text-muted-foreground">الرئيسية <span className="mx-1">/</span> <span className="font-medium text-foreground">إدارة الأداء الوظيفي</span></div>
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 pb-24 pt-8 sm:px-8">
         <div className="ds-rise mb-6 flex flex-wrap items-center gap-4">
           <div className="ds-glyph"><IconVisits className="h-6 w-6" /></div>
           <div className="min-w-0 flex-1">
-            <h1 className="font-display text-3xl sm:text-4xl">إدارة أداء المعلم</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{tpl ? `الاستمارة المعتمدة: ${tpl.title}` : "ابدأ برفع استمارة الزيارة الصفية (PDF أو Excel)"}</p>
+            <h1 className="font-display text-3xl sm:text-4xl">إدارة الأداء الوظيفي</h1>
+            <p className="mt-1 text-sm text-muted-foreground">{section === "visits" ? (tpl ? `الاستمارة المعتمدة: ${tpl.title}` : "الزيارات الصفية") : "تقييم أداء منسوبي المدرسة حسب العمل المسند"}</p>
           </div>
-          <button onClick={() => { setDraft(null); setTimeout(startNew); }} className={gold}><Plus className="h-4 w-4" /> زيارة جديدة</button>
+          {section === "visits" && <button onClick={() => { setDraft(null); setTimeout(startNew); }} className={gold}><Plus className="h-4 w-4" /> زيارة جديدة</button>}
         </div>
 
         <div className="mb-4 grid grid-cols-2 gap-2">
-          {([["perf", "إدارة الأداء الوظيفي"], ["visits", "الزيارات الصفية"]] as const).map(([k, l]) => <button key={k} onClick={() => setSection(k)} className={`rounded-xl border-2 px-3 py-3 text-sm font-bold transition ${section === k ? "border-gold bg-primary text-primary-foreground" : "border-border bg-card text-primary hover:border-gold"}`}>{l}</button>)}
+          {([["perf", "الأداء الوظيفي"], ["visits", "الزيارات الصفية"]] as const).map(([k, l]) => <button key={k} onClick={() => setSection(k)} className={`rounded-xl border-2 px-3 py-3 text-sm font-bold transition ${section === k ? "border-gold bg-primary text-primary-foreground" : "border-border bg-card text-primary hover:border-gold"}`}>{l}</button>)}
         </div>
-        {section === "perf" ? <PerformanceManager teachers={teachers} /> : <>
+        {section === "perf" ? <SchoolPerformanceHub userId={user.id} isTeacher={isTeacher} teachers={teachers} /> : <>
         <div className="mb-6 grid grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1 sm:grid-cols-4">
           {([["new", "نموذج الزيارة"], ["records", `سجلات الزيارات (${ar(visits.length)})`], ["plan", "خطة الزيارات"], ["form", "الاستمارة"]] as [Tab, string][]).map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-2 py-2.5 text-xs font-bold transition sm:text-sm ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-primary"}`}>{l}</button>

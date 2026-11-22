@@ -21,4 +21,10 @@ describe('official school performance models', () => {
     expect(schoolWeightedScore(elements, Object.fromEntries(elements.map(e => [e.id, 4])))).toBe(4);
     expect(schoolWeightedScore(elements, Object.fromEntries(elements.map(e => [e.id, 6])))).toBeNull();
   });
+  it('matches counselor and deputy jobs independently', () => {
+    const p = { person_key: 'staff:a', user_id: null, full_name: 'أ', job_title: 'موجه طلابي', is_teacher: false };
+    expect(eligibleSchoolModel(p, 'counselor')).toBe(true);
+    expect(eligibleSchoolModel(p, 'deputy')).toBe(false);
+    expect(eligibleSchoolModel({ ...p, job_title: 'وكيل الشؤون المدرسية' }, 'deputy')).toBe(true);
+  });
 });
