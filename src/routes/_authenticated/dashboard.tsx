@@ -53,7 +53,7 @@ const sections = [
   { title: "المكتبة التعليمية الذكية", description: "استراتيجيات التدريس وأوراق العمل", icon: LibraryBig, group: "التعليم" },
   { title: "أعمال المعلم", description: "متابعة الممارسات التعليمية", icon: IconTeacher, group: "التعليم" },
   { title: "النمو المهني", description: "التطوير المستمر للكفاءات", icon: IconGrowth, group: "التعليم" },
-  { title: "إدارة أداء المعلم", description: "التقييم والزيارات الصفية والتغذية الراجعة", icon: IconVisits, group: "التعليم" },
+  { title: "إدارة الأداء الوظيفي", description: "تقييم أداء منسوبي المدرسة والزيارات والتغذية الراجعة", icon: IconVisits, group: "التعليم" },
   { title: "أداء الهيئة الإدارية", description: "الأهداف والجدارات والنمو المهني الفردي", icon: IconAdmins, group: "الإدارة" },
   { title: "التحفيز والتكريم", description: "تقدير الإنجاز والتميّز", icon: IconAward, group: "الجودة" },
   { title: "شواهد الأداء والتقارير", description: "توثيق الأثر والإنجاز", icon: IconEvidence, group: "الجودة" },

@@ -124,7 +124,7 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
         <ul className="space-y-1.5 text-xs">
           {data.overdue_plan_items.slice(0, 8).map((p, i) => <li key={`p${i}`} className="flex flex-wrap justify-between gap-2"><span><b>{p.plan}:</b> {p.text}</span><span className="text-destructive">متأخر منذ {p.due}{p.owner ? ` · ${p.owner}` : ""}</span></li>)}
           {data.overdue_plan_items.length > 8 && <li className="text-muted-foreground">و{ar(data.overdue_plan_items.length - 8)} بنود متأخرة أخرى {go("/plans", "فتح الخطط")}</li>}
-          <li className="pt-1">إجراءات وخطط تطوير المعلمين المفتوحة: <b>{ar(data.open_actions.length)}</b>{lateActions.length ? <span className="text-destructive"> · منها {ar(lateActions.length)} متأخرة</span> : null} {go("/visits", "فتح إدارة أداء المعلم")}</li>
+          <li className="pt-1">إجراءات وخطط تطوير المعلمين المفتوحة: <b>{ar(data.open_actions.length)}</b>{lateActions.length ? <span className="text-destructive"> · منها {ar(lateActions.length)} متأخرة</span> : null} {go("/visits", "فتح إدارة الأداء الوظيفي")}</li>
           {lateActions.slice(0, 5).map((a, i) => <li key={`a${i}`} className="text-muted-foreground">• {a.teacher}: {a.title} (حتى {a.due})</li>)}
         </ul>
       </div>}

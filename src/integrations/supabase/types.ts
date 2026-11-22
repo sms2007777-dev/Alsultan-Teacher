@@ -4807,6 +4807,81 @@ export type Database = {
         }
         Relationships: []
       }
+      school_role_performance_reviews: {
+        Row: {
+          academic_year: string
+          approved_at: string | null
+          approved_by: string | null
+          created_at: string
+          created_by: string
+          elements: Json
+          feedback: string
+          id: string
+          improvements: string
+          job_title: string
+          model: string
+          notes: Json
+          owner_user_id: string | null
+          period: string
+          person_key: string
+          person_name: string
+          scores: Json
+          source_page: number
+          source_url: string
+          status: string
+          strengths: string
+          updated_at: string
+        }
+        Insert: {
+          academic_year?: string
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          created_by: string
+          elements?: Json
+          feedback?: string
+          id?: string
+          improvements?: string
+          job_title: string
+          model: string
+          notes?: Json
+          owner_user_id?: string | null
+          period?: string
+          person_key: string
+          person_name: string
+          scores?: Json
+          source_page: number
+          source_url: string
+          status?: string
+          strengths?: string
+          updated_at?: string
+        }
+        Update: {
+          academic_year?: string
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          created_by?: string
+          elements?: Json
+          feedback?: string
+          id?: string
+          improvements?: string
+          job_title?: string
+          model?: string
+          notes?: Json
+          owner_user_id?: string | null
+          period?: string
+          person_key?: string
+          person_name?: string
+          scores?: Json
+          source_page?: number
+          source_url?: string
+          status?: string
+          strengths?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       staff: {
         Row: {
           created_at: string
@@ -6161,6 +6236,39 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      save_school_role_performance: {
+        Args: { _actor: string; _expected?: string; _row: Json }
+        Returns: {
+          academic_year: string
+          approved_at: string | null
+          approved_by: string | null
+          created_at: string
+          created_by: string
+          elements: Json
+          feedback: string
+          id: string
+          improvements: string
+          job_title: string
+          model: string
+          notes: Json
+          owner_user_id: string | null
+          period: string
+          person_key: string
+          person_name: string
+          scores: Json
+          source_page: number
+          source_url: string
+          status: string
+          strengths: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "school_role_performance_reviews"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       save_school_schedule: {
         Args: { _delete_ids: string[]; _expected: Json; _rows: Json }
         Returns: undefined
@@ -6204,6 +6312,16 @@ export type Database = {
         Returns: string
       }
       school_participation_info: { Args: { _token: string }; Returns: Json }
+      school_performance_people: {
+        Args: never
+        Returns: {
+          full_name: string
+          is_teacher: boolean
+          job_title: string
+          person_key: string
+          user_id: string
+        }[]
+      }
       staff_performance_eligible: { Args: { _staff: string }; Returns: boolean }
       staff_school_schedule: {
         Args: { _date: string; _day: number }
