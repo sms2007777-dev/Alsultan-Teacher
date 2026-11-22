@@ -19,7 +19,7 @@ import {
 } from '@/lib/staff-performance';
 import './staff-performance.css';
 
-const number = (n: number | null | undefined) => n == null ? '—' : n.toLocaleString('ar-SA', { maximumFractionDigits: 2 });
+const number = (n: number | null | undefined) => n == null ? '—' : n.toLocaleString('ar-SA', { maximumFractionDigits: 2, useGrouping: false });
 const selectClass = 'h-10 w-full rounded-md border border-input bg-background px-3 text-sm';
 const periodName = (key: string) => key === 'final' ? STAFF_PERIODS.final : STAFF_PERIODS.midterm;
 type Person = { id: string; full_name: string; position: string; user_id: string | null };
@@ -55,7 +55,7 @@ export function StaffPerformance({ userId }: { userId: string }) {
       </div>
       <nav className="flex flex-wrap gap-2 border-b border-border pb-3" aria-label="أقسام أداء الهيئة الإدارية">{([
         ['overview', 'لوحة المتابعة', ClipboardCheck], ['evaluate', data.isAdmin ? 'بطاقة الموظف' : 'بطاقتي المعتمدة', Target], ['growth', data.isAdmin ? 'خطة النمو للهيئة الإدارية' : 'خطتي المهنية', BookOpen],
-      ] as const).map(([key, title, Icon]) => <Button key={key} variant={tab === key ? 'default' : 'outline'} onClick={() => setTab(key)}><Icon />{title}</Button>)}</nav>
+      ] as const).map(([key, title, Icon]) => <Button key={key} variant={tab === key ? 'default' : 'outline'} onClick={() => { if (key === tab || mayLeave()) { setDirty(false); setTab(key); } }}><Icon />{title}</Button>)}</nav>
       {tab === 'overview' && <>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{[
           [data.people.length, data.isAdmin ? 'موظفو الهيئة المساندة' : 'ملفي الوظيفي'],

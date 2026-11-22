@@ -14,6 +14,7 @@ import { LivePeriods } from "@/components/live-periods";
 import { DashboardPerfWidget } from "@/components/perf-celebrate";
 import { DailyFollowup } from "@/components/daily-followup";
 import { WorldOccasions } from "@/components/world-occasions";
+import { supportingStaff } from "@/lib/staff-performance";
 
 type MyTask = { id: string; task: string; start_date: string | null; end_date: string | null };
 
@@ -53,6 +54,7 @@ const sections = [
   { title: "أعمال المعلم", description: "متابعة الممارسات التعليمية", icon: IconTeacher, group: "التعليم" },
   { title: "النمو المهني", description: "التطوير المستمر للكفاءات", icon: IconGrowth, group: "التعليم" },
   { title: "إدارة أداء المعلم", description: "التقييم والزيارات الصفية والتغذية الراجعة", icon: IconVisits, group: "التعليم" },
+  { title: "أداء الهيئة الإدارية", description: "الأهداف والجدارات والنمو المهني الفردي", icon: IconAdmins, group: "الإدارة" },
   { title: "التحفيز والتكريم", description: "تقدير الإنجاز والتميّز", icon: IconAward, group: "الجودة" },
   { title: "شواهد الأداء والتقارير", description: "توثيق الأثر والإنجاز", icon: IconEvidence, group: "الجودة" },
   { title: "متابعة الإداريين", description: "الفاعلية والأداء الإداري", icon: IconAdmins, group: "الجودة" },
@@ -80,6 +82,7 @@ function Index() {
   const [pendingEmail, setPendingEmail] = useState("");
   const [hasPlans, setHasPlans] = useState(false);
   const [hasFollowup, setHasFollowup] = useState(false);
+  const [hasStaffPerformance, setHasStaffPerformance] = useState(false);
   const [hasCommunity, setHasCommunity] = useState(false);
   const [hasParticipation, setHasParticipation] = useState(false);
   const [showCurrent, setShowCurrent] = useState(false);
@@ -101,6 +104,7 @@ function Index() {
     || (path === "/plans" && hasPlans)
     || (path === "/admin-followup" && hasFollowup);
   const showSection = (title: string, group: string) => group !== ""
+    && (title !== "أداء الهيئة الإدارية" || isAdmin || hasStaffPerformance)
     && (title !== "أجندة المتابعة المدرسية" || isAdmin)
     && (title !== "صندوق المشاركة المدرسية" || hasParticipation)
     && (title !== "الشراكة المجتمعية" || isAdmin || hasCommunity)
@@ -155,6 +159,7 @@ function Index() {
         const today = new Date().toISOString().slice(0, 10);
         setMyTasks((myAsg ?? []).filter((a) => a.task && (!a.end_date || a.end_date >= today)) as MyTask[]);
         const base = [...(t ? ["معلم"] : []), ...(st ? [st.position] : [])];
+        setHasStaffPerformance(Boolean(st && supportingStaff(st.position)));
         setCapacities([...new Set([...base, ...(((asg as string[] | null) ?? []).filter((x) => (myAsg ?? []).some((a) => a.task === x)))])]);
       }
     });
@@ -248,6 +253,7 @@ function Index() {
                       const c = (<><Icon className="h-8 w-8 shrink-0 transition-colors group-hover:text-gold" strokeWidth={2.2} />{s.title}</>);
                       let lt: string | null = s.title === "أجندة المتابعة المدرسية" ? "/agenda" : s.title === "المكتبة التعليمية الذكية" ? "/educational-library" : s.title === "الشراكة المجتمعية" ? "/community-partnership" : s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : s.title === "منصة مدرستي" ? "/madrasati" : s.title === "أعمال المعلم" ? "/teacher-work" : s.title === "النمو المهني" ? "/growth" : s.title === "إدارة أداء المعلم" ? "/visits" : s.title === "التحفيز والتكريم" ? "/recognition" : s.title === "شواهد الأداء والتقارير" ? "/performance" : s.title === "متابعة الإداريين" ? "/admin-followup" : s.title === "الخطط والمتابعة" ? "/plans" : s.title === "الاختبارات والكنترول" ? "/exams" : s.title === "الاستبانات" ? "/surveys" : s.title === "التعاميم" ? "/circulars" : s.title === "طلبات المستندات والملفات" ? "/doc-requests" : s.title === "التقويم الخارجي" ? "/external-eval" : s.title === "مركز التقارير المدرسية الذكي" ? "/reports-center" : null;
                       
+                      if (s.title === "أداء الهيئة الإدارية") return <Link to="/staff-performance" className={cls}>{c}</Link>;
                       if (s.title === "صندوق المشاركة المدرسية") return <Link to="/participation" className={cls}>{c}</Link>;
                       return lt && canOpen(lt) ? <Link to={lt as "/discipline"} className={cls}>{c}</Link> : <span className={cls}>{c}</span>;
                     })()}
@@ -436,6 +442,7 @@ function Index() {
                     </>);
                         let lt2: string | null = s.title === "أجندة المتابعة المدرسية" ? "/agenda" : s.title === "المكتبة التعليمية الذكية" ? "/educational-library" : s.title === "الشراكة المجتمعية" ? "/community-partnership" : s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : s.title === "منصة مدرستي" ? "/madrasati" : s.title === "أعمال المعلم" ? "/teacher-work" : s.title === "النمو المهني" ? "/growth" : s.title === "إدارة أداء المعلم" ? "/visits" : s.title === "التحفيز والتكريم" ? "/recognition" : s.title === "شواهد الأداء والتقارير" ? "/performance" : s.title === "متابعة الإداريين" ? "/admin-followup" : s.title === "الخطط والمتابعة" ? "/plans" : s.title === "الاختبارات والكنترول" ? "/exams" : s.title === "الاستبانات" ? "/surveys" : s.title === "التعاميم" ? "/circulars" : s.title === "طلبات المستندات والملفات" ? "/doc-requests" : s.title === "التقويم الخارجي" ? "/external-eval" : s.title === "مركز التقارير المدرسية الذكي" ? "/reports-center" : null;
                         
+                      if (s.title === "أداء الهيئة الإدارية") return <Link key={s.title} to="/staff-performance" className={cls} style={st}>{content}</Link>;
                       if (s.title === "صندوق المشاركة المدرسية") return <Link key={s.title} to="/participation" className={cls} style={st}>{content}</Link>;
                       return lt2 && canOpen(lt2)
                           ? <Link key={s.title} to={lt2} className={cls} style={st}>{content}</Link>
