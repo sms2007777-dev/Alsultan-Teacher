@@ -477,6 +477,57 @@ export type Database = {
         }
         Relationships: []
       }
+      attendance_import_entries: {
+        Row: {
+          arrival_time: string | null
+          attendance_date: string
+          created_at: string
+          id: string
+          imported_by: string
+          is_staff: boolean
+          minutes: number
+          person_id: string
+          person_name: string
+          season: string
+          shift_start: string
+          source_hash: string
+          source_name: string
+          status: string
+        }
+        Insert: {
+          arrival_time?: string | null
+          attendance_date: string
+          created_at?: string
+          id?: string
+          imported_by: string
+          is_staff: boolean
+          minutes?: number
+          person_id: string
+          person_name: string
+          season: string
+          shift_start: string
+          source_hash: string
+          source_name: string
+          status: string
+        }
+        Update: {
+          arrival_time?: string | null
+          attendance_date?: string
+          created_at?: string
+          id?: string
+          imported_by?: string
+          is_staff?: boolean
+          minutes?: number
+          person_id?: string
+          person_name?: string
+          season?: string
+          shift_start?: string
+          source_hash?: string
+          source_name?: string
+          status?: string
+        }
+        Relationships: []
+      }
       attendance_settings: {
         Row: {
           active_season: string
@@ -6114,12 +6165,23 @@ export type Database = {
         Args: { _id: string; _note?: string; _status: string }
         Returns: undefined
       }
+      hadouri_day_state: { Args: { _date: string }; Returns: Json }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
         Returns: boolean
+      }
+      import_hadouri_day: {
+        Args: {
+          _date: string
+          _expected: Json
+          _rows: Json
+          _source_hash: string
+          _source_name: string
+        }
+        Returns: Json
       }
       lateness_followup_stage: { Args: { _minutes: number }; Returns: number }
       my_assignment_titles: { Args: never; Returns: string[] }
