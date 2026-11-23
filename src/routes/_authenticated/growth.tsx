@@ -1,7 +1,7 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { HeartHandshake, BadgeCheck, GraduationCap, ShieldCheck, Network, ArrowRight, ClipboardList, Copy, FileText, Loader2, Lock, Plus, Printer, Save, Sparkles, Trash2, Unlock, Users, Wand2, X } from "lucide-react";
+import { HeartHandshake, BadgeCheck, GraduationCap, ShieldCheck, Network, ArrowRight, ClipboardList, Copy, FileText, Loader2, Lock, Pencil, Plus, Printer, Save, Sparkles, Trash2, Unlock, Users, Wand2, X } from "lucide-react";
 import { toast } from "sonner";
 import { MyGrowth } from "@/components/self-views";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,6 +14,8 @@ import { Plc } from "@/components/plc";
 import { MandatoryCourses } from "@/components/mandatory-courses";
 import { ProfessionalLicenses } from "@/components/professional-licenses";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { ar } from "@/lib/schedule-utils";
 import { QUESTIONS_BY_AUDIENCE } from "@/lib/growth-questions";
 import { initialGrowthPlan } from "@/lib/growth-plan-template";
@@ -57,6 +59,7 @@ function GrowthPage() {
   const [plan, setPlan] = useState<Plan[]>([]);
   const [planLoading, setPlanLoading] = useState(true);
   const [proposed, setProposed] = useState(false);
+  const [editingItem, setEditingItem] = useState<{ index: number; row: Plan } | null>(null);
   const [sel, setSel] = useState<string>("");
   const [busy, setBusy] = useState("");
   const [open, setOpen] = useState<string | null>(null);
@@ -485,7 +488,7 @@ function GrowthPage() {
                   <tbody>
                     {plan.map((p, i) => (
                       <tr key={i} className="border-t border-border align-top">
-                        <td className="p-2 text-center font-bold text-primary">{ar(i + 1)}</td>
+                        <td className="p-2 text-center font-bold text-primary">{ar(i + 1)}<Button variant="ghost" size="icon" className="mt-2 h-8 w-8" disabled={!!busy} aria-label={`تعديل البند ${ar(i + 1)}`} title="تعديل البند" onClick={() => setEditingItem({ index: i, row: { ...p } })}><Pencil className="h-4 w-4" /></Button></td>
                         {COLS.map((c) => (
                           <td key={c.k} className="p-1"><textarea aria-label={`${c.label} — البند ${ar(i + 1)}`} disabled={!!busy} value={p[c.k]} onChange={(e) => setPlan(plan.map((x, j) => (j === i ? { ...x, [c.k]: e.target.value } : x)))} rows={c.k === "task" || c.k === "indicator" ? 3 : 2} className="w-full resize-y rounded border border-transparent bg-transparent p-1.5 text-xs hover:border-border focus:border-primary focus:bg-background" /></td>
                         ))}
@@ -499,6 +502,19 @@ function GrowthPage() {
           </div>
         )}
       </main>
+      <Dialog open={editingItem !== null} onOpenChange={(opened) => { if (!opened) setEditingItem(null); }}>
+        <DialogContent dir="rtl" className="max-h-[90vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>تعديل بند الخطة {editingItem ? ar(editingItem.index + 1) : ""}</DialogTitle></DialogHeader>
+          {editingItem && <form className="space-y-4" onSubmit={(event) => {
+            event.preventDefault();
+            setPlan((items) => items.map((item, index) => index === editingItem.index ? editingItem.row : item));
+            setEditingItem(null);
+          }}>
+            {COLS.map((column) => <label key={column.k} className="block space-y-1 text-sm"><span>{column.label}</span><Textarea aria-label={column.label} rows={column.k === "task" || column.k === "indicator" ? 3 : 2} value={editingItem.row[column.k]} onChange={(event) => setEditingItem({ ...editingItem, row: { ...editingItem.row, [column.k]: event.target.value } })} /></label>)}
+            <div className="flex flex-wrap gap-2"><Button type="submit"><Save />تطبيق التعديل</Button><Button variant="outline" type="button" onClick={() => setEditingItem(null)}>إلغاء</Button></div>
+          </form>}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
