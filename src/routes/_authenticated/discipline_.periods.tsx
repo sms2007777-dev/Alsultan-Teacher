@@ -149,7 +149,7 @@ function PeriodsPage() {
 
         <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
           <h2 className="mb-4 text-lg font-bold">{editId ? "تعديل استمارة متابعة" : "استمارة متابعة جديدة"}</h2>
-          <DayOffBanner date={f.followup_date} />
+          <DayOffBanner date={f.followup_date} note="لا يُسمح بالإدخال في أيام الإجازات حسب التقويم المدرسي." />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Fld label="المعلم"><select className={inp} value={f.teacher_id} onChange={(e) => set("teacher_id", e.target.value)}><option value="">اختر المعلم</option>{teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select></Fld>
             <Fld label="التاريخ"><input type="date" className={inp} value={f.followup_date} onChange={(e) => setF((p) => ({ ...p, followup_date: e.target.value, day_name: dayOf(e.target.value) || p.day_name }))} /></Fld>

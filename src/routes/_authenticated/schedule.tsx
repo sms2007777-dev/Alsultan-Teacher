@@ -1,4 +1,5 @@
 import { escapeHtml } from "@/lib/html-escape";
+import { DayOffBanner } from "@/hooks/use-school-day-off";
 import { ClassTimetables } from "@/components/class-timetables";
 import { MergedClassRotation } from "@/components/merged-class-rotation";
 import { saveTimetable, normalizeClass, timetableClassKey } from "@/lib/school-timetable";
@@ -148,6 +149,7 @@ function StaffScheduleView({ tab }: { tab: "teacher" | "classes" | "subs" | "loa
       <div className="no-print flex flex-wrap items-end justify-between gap-3">
         <div><h2 className="font-display text-2xl">{tab === "subs" ? "جدول الانتظار" : "حصص المدرسة"}</h2><p className="mt-1 text-sm text-muted-foreground">عرض فقط حسب اليوم المحدد</p></div>
         <label className="text-xs text-muted-foreground">التاريخ<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={`${inputCls} mt-1 w-44`} /></label>
+        <div className="basis-full"><DayOffBanner date={date} note="لا يُسمح بالإدخال في أيام الإجازات حسب التقويم المدرسي." /></div>
       </div>
       <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full min-w-[680px] text-sm"><thead className="bg-muted/50 text-muted-foreground"><tr><th className="p-3 text-right">الحصة</th><th className="p-3 text-right">{tab === "subs" ? "المعلم الغائب" : "المعلم"}</th><th className="p-3 text-right">الصف</th><th className="p-3 text-right">المادة</th>{tab === "subs" && <th className="p-3 text-right">المنتظر</th>}</tr></thead>
@@ -985,6 +987,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
         <PrintHead title="جدول الانتظار اليومي" sub={dayLine(date)} />
         <div className="no-print mb-4 grid gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[200px_1fr]">
           <label><span className="mb-1 block text-xs font-bold text-primary">التاريخ</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} /><span className="mt-1 block text-xs text-muted-foreground">{day !== null ? DAYS[day] : "عطلة نهاية الأسبوع"} · {hijri(date)}</span></label>
+          <div className="col-span-full"><DayOffBanner date={date} note="لا يُسمح بالإدخال في أيام الإجازات حسب التقويم المدرسي." /></div>
           <div>
             <span className="mb-1 block text-xs font-bold text-primary">المعلمون الغائبون (يُجلب الغياب المسجّل تلقائيًا)</span>
             <div className="flex flex-wrap items-center gap-1.5">

@@ -6433,6 +6433,7 @@ export type Database = {
         Args: { _grade: string; _section: string }
         Returns: string
       }
+      school_day_off_label: { Args: { _d: string }; Returns: string }
       school_participation_info: { Args: { _token: string }; Returns: Json }
       school_performance_people: {
         Args: never

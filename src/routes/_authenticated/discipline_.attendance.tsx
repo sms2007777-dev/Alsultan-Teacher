@@ -287,7 +287,7 @@ function Absence({ teachers, initialDate = '' }: { teachers: Teacher[]; initialD
       <div className="flex flex-wrap items-start gap-3">
         <label className="text-xs text-muted-foreground">التاريخ<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={`${inputCls} mt-1 w-44`} /><Hj d={date} /></label>
         <AttendanceDayModeControl key={date} date={date} onModeChange={setDayMode} />
-        <div className="basis-full"><DayOffBanner date={date} note="لا يُسجل غياب في أيام الإجازات حسب التقويم المدرسي." /></div>
+        <div className="basis-full"><DayOffBanner date={date} note="لا يُسمح بالإدخال في أيام الإجازات حسب التقويم المدرسي." /></div>
         <div className="relative min-w-52 flex-1"><Search className="absolute right-3 top-3.5 h-4 w-4 text-muted-foreground" /><input placeholder="بحث باسم المعلم" value={q} onChange={(e) => setQ(e.target.value)} className={`${inputCls} pr-9`} /></div>
         <div className="flex gap-2 text-xs">
           <span className="rounded-full bg-primary/10 px-3 py-1.5 text-primary">حاضر: {ar(teachers.length - absent.size)}</span>

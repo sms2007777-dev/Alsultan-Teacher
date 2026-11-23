@@ -1,4 +1,5 @@
 import { mergeDual } from "@/lib/people";
+import { DayOffBanner } from "@/hooks/use-school-day-off";
 import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { createPortal } from "react-dom";
@@ -510,6 +511,7 @@ function ReportTab({ roster, userId, myName, onPrint, printing }: { roster: Reco
       <div className="space-y-4 rounded-2xl border border-border bg-card p-5 lg:col-span-3">
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-sm">تاريخ المناوبة<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-1 block rounded-xl border border-border bg-background px-3 py-2 text-sm" /></label>
+          <div className="basis-full"><DayOffBanner date={date} note="لا يُسمح بالإدخال في أيام الإجازات حسب التقويم المدرسي." /></div>
           <div className="flex-1 text-sm"><div className="text-xs text-muted-foreground">{hFull.format(asDate(date))}</div>المناوب: <b>{duty || "—"}</b></div>
           <button onClick={auto} className="inline-flex items-center gap-2 rounded-xl border border-gold bg-gold/10 px-4 py-2 text-sm hover:bg-gold/20"><Wand2 className="h-4 w-4" />توليد تلقائي</button>
         </div>

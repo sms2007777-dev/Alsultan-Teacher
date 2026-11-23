@@ -102,7 +102,7 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
   return <section className="space-y-5">
     <div className="flex flex-wrap items-end gap-3">
       <label className="text-xs text-muted-foreground">تاريخ الكشف والسجل<input aria-label="تاريخ كشف حضوري" type="date" max={riyadhToday()} value={date} disabled={busy || printing} onChange={e => selectDate(e.target.value)} className={`${field} mt-1 w-44`} /></label>
-      <div className="basis-full"><DayOffBanner date={date} note="تأكد من تاريخ الكشف؛ هذا اليوم إجازة في التقويم المدرسي." /></div>
+      <div className="basis-full"><DayOffBanner date={date} note="لا يُسمح برفع كشف ليوم إجازة حسب التقويم المدرسي." /></div>
       <Button disabled={busy || loading || !day || !shift} onClick={() => fileInput.current?.click()}><FileUp className="h-4 w-4" />رفع كشف حضوري PDF</Button>
       <Button variant="outline" disabled={busy || loading || !day || printing} onClick={() => setPrinting(true)}><Printer className="h-4 w-4" />طباعة سجل اليوم / PDF</Button>
       <Button variant="outline" size="icon" title="تحديث سجل اليوم" aria-label="تحديث سجل اليوم" disabled={busy || loading} onClick={() => { setRows(prev => prev.map(r => ({ ...r, reviewed: false }))); setDateReviewed(false); setReload(n => n + 1); }}><RotateCcw className="h-4 w-4" /></Button>
