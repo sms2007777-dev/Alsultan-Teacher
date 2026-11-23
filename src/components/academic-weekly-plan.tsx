@@ -9,7 +9,8 @@ import { printPage } from "@/lib/print";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { buildWeeks, DEFAULT_CALENDAR, isoDate, weekOrdinal, type SchoolCalendar } from "@/lib/school-weeks";
-import { generateAcademicWeeklyWork } from "@/lib/academic-weekly.functions";
+import { generateAcademicWeeklyWork, loadWeeklyPlanCounts } from "@/lib/academic-weekly.functions";
+import { calendarForYear, linkedWeeklyMetric, type WeeklyCounts } from "@/lib/weekly-plan-counts";
 
 type Mark = "done" | "not" | null;
 type Task = { id: string; text: string; marks: Mark[]; counts?: string[] };
@@ -47,7 +48,7 @@ export function AcademicWeeklyPlan({ plan, onBack, onSaved, variant = "academic"
 }) {
   const numericTask = (t: Task) => variant === "school"
     ? ["source-9", "source-10"].includes(t.id) || t.text.trim().startsWith("عدد ")
-    : ["source-10", "source-11"].includes(t.id);
+    : variant === "academic" && ["source-9", "source-10", "source-11"].includes(t.id);
   const blankWeekV = () => blankWeek(variant);
   const initial = plan.weekly_data as WeeklyData | undefined;
   const [saved, setSaved] = useState<WeeklyData>({ version: 1, weeks: initial?.weeks ?? {} });
@@ -67,6 +68,9 @@ export function AcademicWeeklyPlan({ plan, onBack, onSaved, variant = "academic"
   const [generating, setGenerating] = useState(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
   const generateWork = useServerFn(generateAcademicWeeklyWork);
+  const loadCounts = useServerFn(loadWeeklyPlanCounts);
+  const [linked, setLinked] = useState<{ key: string; days: WeeklyCounts } | null>(null);
+  const [linkError, setLinkError] = useState("");
   const [ready, setReady] = useState(false);
   useEffect(() => {
     setReady(true);
@@ -74,8 +78,20 @@ export function AcademicWeeklyPlan({ plan, onBack, onSaved, variant = "academic"
       if (data) setCalendar({ ...data, holidays: (data.holidays as unknown as SchoolCalendar["holidays"]) ?? [], week_overrides: (data.week_overrides as unknown as SchoolCalendar["week_overrides"]) ?? {} });
     });
   }, []);
-  const weeks = buildWeeks(calendar);
+  const weeks = buildWeeks(calendarForYear(calendar, Number(year) || 1448));
   const week = weeks.find((w) => w.start === start);
+  useEffect(() => {
+    if (variant === "students" || !week) { setLinked(null); return; }
+    let alive = true; setLinkError("");
+    const load = () => void loadCounts({ data: { planId: plan.id, role: variant, year: Number(year), start } }).then((r) => { if (alive) setLinked({ key, days: r.days }); }).catch(() => { if (alive) setLinkError("تعذر تحديث الأعداد التلقائية؛ تظهر آخر أعداد محفوظة"); });
+    load(); const timer = window.setInterval(() => { if (document.visibilityState === "visible") load(); }, 15000);
+    return () => { alive = false; window.clearInterval(timer); };
+  }, [key, week?.start, variant]);
+  const liveCount = (t: Task, n: number) => { const metric = linkedWeeklyMetric(variant, t.id); return metric && linked?.key === key ? String(linked.days[n]?.[metric] ?? 0) : null; };
+  useEffect(() => {
+    if (!linked || linked.key !== key) return;
+    setDraft((d) => ({ ...d, tasks: d.tasks.map((t) => linkedWeeklyMetric(variant, t.id) ? { ...t, marks: DAYS.map(() => null), counts: DAYS.map((_, n) => liveCount(t, n) ?? "") } : t) }));
+  }, [linked]);
   const label = week?.number ? `الأسبوع ${weekOrdinal(week.number)}` : "الأسبوع المحدد";
   const dirty = JSON.stringify(draft) !== JSON.stringify(weekFor(key));
   const switchWeek = (nextYear: string, nextStart: string) => {
@@ -110,7 +126,8 @@ export function AcademicWeeklyPlan({ plan, onBack, onSaved, variant = "academic"
     {(["done", "not"] as const).map((s) => <Button key={s} size="sm" variant="outline" aria-label={`${s === "done" ? "نفذ" : "لم ينفذ"} — ${name}`} aria-pressed={value === s} onClick={() => change(s)} className={`h-8 px-2 text-xs ${value === s ? s === "done" ? "border-success bg-success/15 text-success" : "border-destructive bg-destructive/15 text-destructive" : "text-muted-foreground"}`}>{s === "done" ? "نفذ" : "لم ينفذ"}</Button>)}
   </div>;
   const countInput = (t: Task, day: string, n: number) => <label className="block min-w-0">
-    <input type="number" min={0} step={1} inputMode="numeric" aria-label={`${t.text} — ${day}`} value={t.counts?.[n] ?? ""} className={`${inputClass} text-center`} onChange={(e) => {
+    <input type="number" min={0} step={1} inputMode="numeric" readOnly={!!linkedWeeklyMetric(variant, t.id)} title={linkedWeeklyMetric(variant, t.id) ? "عدد تلقائي من سجلات المنصة" : undefined} aria-label={`${t.text} — ${day}`} value={t.counts?.[n] ?? ""} className={`${inputClass} text-center ${linkedWeeklyMetric(variant, t.id) ? "bg-muted font-bold" : ""}`} onChange={(e) => {
+      if (linkedWeeklyMetric(variant, t.id)) return;
       const value = e.target.value;
       if (value !== "" && (!Number.isInteger(Number(value)) || Number(value) < 0)) return;
       setDraft((d) => ({ ...d, tasks: d.tasks.map((x) => x.id === t.id ? { ...x, counts: DAYS.map((_, k) => k === n ? value : x.counts?.[k] ?? "") } : x) }));
@@ -153,6 +170,7 @@ export function AcademicWeeklyPlan({ plan, onBack, onSaved, variant = "academic"
           {!week && <option value={start}>{label} — {start}</option>}{weeks.map((w) => <option value={w.start} key={w.start}>{w.number ? `الأسبوع ${weekOrdinal(w.number)}` : w.holiday} — {w.start}</option>)}
         </select></label><span className="text-sm text-muted-foreground">{label} · {arabic(Number(year))}هـ</span>
       </div>
+      {variant !== "students" && <p className={`mb-4 text-sm ${linkError ? "text-destructive" : "text-muted-foreground"}`}>{linkError || (variant === "academic" ? "حصص الانتظار وعدد المعلمين المنتظرين تُسحب تلقائيًا لكل يوم من سجلات الانتظار؛ عدد المواد يدوي." : "عدد المعلمين المتأخرين والغائبين يُسحب تلقائيًا لكل يوم، بعذر وبدون عذر، دون الدورات التدريبية.")}</p>}
       {variant === "students" ? <div className="grid gap-4 lg:grid-cols-2">
         {DAYS.map((day, dayIndex) => {
           const dayTasks = draft.tasks.filter((t) => t.id.startsWith(`student-${dayIndex}-`));

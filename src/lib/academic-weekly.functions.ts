@@ -20,7 +20,7 @@ export const loadWeeklyPlanCounts = createServerFn({ method: 'POST' })
       supabaseAdmin.from('substitutions').select('absent_teacher_id,sub_date,period,substitute_teacher_id').gte('sub_date', data.start).lte('sub_date', to),
     ]);
     if (c.error || !c.data || a.error || l.error || s.error) throw new Error('تعذر تحميل أعداد الأسبوع؛ لم تُغير الأعداد المحفوظة');
-    const calendar = calendarForYear({ ...c.data, holidays: c.data.holidays as unknown as SchoolCalendar['holidays'], week_overrides: c.data.week_overrides as unknown as SchoolCalendar['week_overrides'] }, data.year);
+    const calendar = calendarForYear({ ...c.data, holidays: c.data.holidays as unknown as SchoolCalendar['holidays'], week_overrides: (c.data.week_overrides ?? {}) as unknown as Record<string, { number?: number; note?: string }> }, data.year);
     return { start: data.start, year: data.year, days: weeklyPlanCounts(data.start, calendar, a.data ?? [], l.data ?? [], s.data ?? []) };
   });
 
