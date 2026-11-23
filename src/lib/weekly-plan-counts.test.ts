@@ -30,7 +30,7 @@ describe('weekly deputy linked counts', () => {
   it('keeps the materials field manual and changes only linked task ids', () => {
     expect(linkedWeeklyMetric('academic','source-9')).toBe('waitingPeriods');
     expect(linkedWeeklyMetric('academic','source-10')).toBe('waitingTeachers');
-    expect(linkedWeeklyMetric('academic','source-11')).toBeNull();
+    expect(linkedWeeklyMetric('academic','source-11')).toBe('waitingSubjects');
     expect(linkedWeeklyMetric('school','source-9')).toBe('lateTeachers');
     expect(linkedWeeklyMetric('school','source-10')).toBe('absences');
     expect(linkedWeeklyMetric('students','source-10')).toBeNull();
