@@ -2141,6 +2141,7 @@ export type Database = {
           created_at: string
           created_by: string
           file_path: string
+          folder: string | null
           grade: number | null
           id: string
           kind: string
@@ -2158,6 +2159,7 @@ export type Database = {
           created_at?: string
           created_by?: string
           file_path: string
+          folder?: string | null
           grade?: number | null
           id?: string
           kind: string
@@ -2175,6 +2177,7 @@ export type Database = {
           created_at?: string
           created_by?: string
           file_path?: string
+          folder?: string | null
           grade?: number | null
           id?: string
           kind?: string

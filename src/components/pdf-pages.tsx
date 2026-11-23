@@ -1,3 +1,4 @@
+import "@/lib/pdf-stream-polyfill";
 import { useEffect, useRef, useState } from "react";
 
 /** Renders every PDF page as a canvas so it works on mobile browsers (iframes show only a blank "open" stub there). */

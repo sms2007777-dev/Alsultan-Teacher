@@ -1,3 +1,4 @@
+import "@/lib/pdf-stream-polyfill";
 import { digest, type Region } from "./educational-library";
 
 export async function openLibraryPdf(file: File) {

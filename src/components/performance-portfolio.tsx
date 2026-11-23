@@ -1,3 +1,4 @@
+import "@/lib/pdf-stream-polyfill";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Eye, FileDown, Loader2, Palette, Printer, RefreshCw } from "lucide-react";
 import { toast } from "sonner";

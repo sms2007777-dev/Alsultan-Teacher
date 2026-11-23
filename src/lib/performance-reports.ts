@@ -1,3 +1,4 @@
+import "@/lib/pdf-stream-polyfill";
 import type { Database } from '@/integrations/supabase/types';
 
 export type ReportSection = { id: string; title: string; body: string };

@@ -1,3 +1,4 @@
+import "@/lib/pdf-stream-polyfill";
 /** المساءلات: قوالب PDF تُعبأ بتركيب النصوص فوق صفحات الملف الأصلي دون تغيير تصميمه. */
 export type Kind = "absence" | "lateness" | "statement" | "minutes";
 export type Field = { key: string; label: string; page: number; x: number; y: number; size: number; custom?: boolean };

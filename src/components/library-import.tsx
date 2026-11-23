@@ -17,6 +17,9 @@ export function LibraryImport({ kind, subject, grade, semester, onSaved, onRevie
   const [active, setActive] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [readingMode, setReadingMode] = useState<LibraryReadingMode>("local");
+  const [folderName, setFolderName] = useState("");
+  const folderInput = useRef<HTMLInputElement>(null);
+  const folderFor = (file: File) => folderName.trim() || file.name.replace(/\.pdf$/i, "");
   const [status, setStatus] = useState("");
   const [crop, setCrop] = useState<{ draft: LibraryDraft; sheet: DraftSheet; region: Region; image: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -108,6 +111,33 @@ export function LibraryImport({ kind, subject, grade, semester, onSaved, onRevie
     } catch(e) { toast.error(e instanceof Error ? e.message : "تعذر معالجة الملفات؛ المسودات السابقة محفوظة"); }
     finally { setBusy(false); setStatus(""); }
   }
+  async function uploadFolder(files: File[]) {
+    if (!files.length || busy || kind !== "worksheet") return;
+    if (!subject || !grade || !semester) { toast.error("اختر الصف والفصل والمادة أولًا"); return; }
+    setBusy(true); stop.current = false; let count = 0, duplicates = 0;
+    try {
+      for (const file of files) {
+        if (!file.name.toLowerCase().endsWith(".pdf")) { toast.error(`${file.name}: يُقبل PDF فقط`); continue; }
+        const folder = folderFor(file), sourceHash = await digest(await file.arrayBuffer());
+        const doc = await openLibraryPdf(file); const total = doc.numPages; await doc.loadingTask.destroy();
+        for (let p = 1; p <= total; p++) {
+          if (stop.current) break;
+          setStatus(`${folder} · حفظ الصفحة ${p} من ${total}`);
+          const { blob, hash } = await exportLibrarySheet(file, [{ page: p, x: 0, y: 0, width: 1, height: 1 }]);
+          const { data: exists, error: lookupError } = await supabase.from("educational_resources").select("id").eq("content_hash", hash).maybeSingle();
+          if (lookupError) throw lookupError;
+          if (exists) { duplicates++; continue; }
+          const path = `${crypto.randomUUID()}.pdf`;
+          const { error: uploadError } = await supabase.storage.from("educational-library").upload(path, blob, { contentType: "application/pdf" });
+          if (uploadError) throw uploadError;
+          const { error } = await supabase.from("educational_resources").insert({ title: `ورقة ${p}`, kind: "worksheet", subject, grade, semester, file_path: path, content_hash: hash, source_hash: sourceHash, source_name: file.name, page_count: 1, folder });
+          if (error) { await supabase.storage.from("educational-library").remove([path]); if (error.code === "23505") duplicates++; else throw error; } else count++;
+        }
+      }
+      toast.success(`حُفظت ${count} ورقة في المجلد${duplicates ? `؛ استُبعد ${duplicates} مكرر` : ""}`);
+    } catch (e) { toast.error(e instanceof Error ? e.message : "تعذر رفع المجلد؛ ما حُفظ يبقى كما هو"); }
+    finally { onSaved(); setBusy(false); setStatus(""); }
+  }
   async function resumeAll() {
     if (busy) return;
     setBusy(true); stop.current = false;
@@ -142,7 +172,7 @@ export function LibraryImport({ kind, subject, grade, semester, onSaved, onRevie
           const path = `${crypto.randomUUID()}.pdf`;
           const {error:uploadError}=await supabase.storage.from("educational-library").upload(path,blob,{contentType:"application/pdf"});
           if(uploadError) throw uploadError;
-          const {error}=await supabase.from("educational_resources").insert({title:s.title.trim(),kind:d.kind,subject:d.kind==="worksheet"?s.subject:null,grade:d.kind==="worksheet"?s.grade:null,semester:d.kind==="worksheet"?s.semester:null,file_path:path,content_hash:hash,source_hash:d.sourceHash,source_name:d.file.name,page_count:s.regions.length});
+          const {error}=await supabase.from("educational_resources").insert({title:s.title.trim(),kind:d.kind,subject:d.kind==="worksheet"?s.subject:null,grade:d.kind==="worksheet"?s.grade:null,semester:d.kind==="worksheet"?s.semester:null,file_path:path,content_hash:hash,source_hash:d.sourceHash,source_name:d.file.name,page_count:s.regions.length,folder:d.kind==="worksheet"?folderFor(d.file):null});
           if(error) {
             const {error:cleanupError}=await supabase.storage.from("educational-library").remove([path]);
             if(cleanupError) throw new Error("تعذر حفظ المصدر وتنظيف الملف؛ أعد المحاولة لاحقًا");
@@ -186,6 +216,7 @@ export function LibraryImport({ kind, subject, grade, semester, onSaved, onRevie
       <Button variant={readingMode==="local"?"default":"outline"} aria-pressed={readingMode==="local"} disabled={busy} onClick={()=>setReadingMode("local")}><Scissors className="h-4 w-4"/>تقسيم على الجهاز — دون ذكاء اصطناعي</Button>
       <Button variant={readingMode==="smart"?"default":"outline"} aria-pressed={readingMode==="smart"} disabled={busy} onClick={()=>setReadingMode("smart")}><Play className="h-4 w-4"/>قراءة ذكية — تستهلك الرصيد</Button>
     </div>
+    {kind==="worksheet"&&<div className="flex flex-wrap items-end gap-2 rounded-md border border-border p-3"><label className="min-w-0 flex-1 basis-56 text-sm">اسم المجلد<Input aria-label="اسم مجلد أوراق العمل" placeholder="يُستخدم اسم الملف إن تُرك فارغًا" value={folderName} onChange={e=>setFolderName(e.target.value)}/></label><Button variant="outline" disabled={busy} onClick={()=>folderInput.current?.click()}><Upload className="h-4 w-4"/>رفع الملف كمجلد — كل صفحة ورقة</Button><input ref={folderInput} type="file" accept="application/pdf" multiple className="hidden" onChange={e=>{void uploadFolder(Array.from(e.target.files??[]));e.target.value="";}}/></div>}
     {kind==="worksheet"&&<div className="grid gap-3 sm:grid-cols-3"><label className="text-sm">الصف<Input readOnly value={grade?`الصف ${GRADES[grade-1]}`:"غير محدد"}/></label><label className="text-sm">الفصل الدراسي<Input readOnly value={semester===1?"الأول":semester===2?"الثاني":"غير محدد"}/></label><label className="text-sm">المادة<Input readOnly value={subject??"غير محددة"}/></label></div>}
     <div className="flex flex-wrap items-center gap-3"><h3 className="font-bold">المراجعة · {visibleDrafts.length} ملف</h3>{pending&&<Button variant="outline" disabled={busy} onClick={()=>void resumeAll()}><Play className="h-4 w-4"/>{readingMode==="local"?"استكمال التقسيم لجميع الملفات":"استكمال القراءة لجميع الملفات"}</Button>}</div>
     {restored&&!visibleDrafts.length&&<p className="text-sm text-muted-foreground">لا توجد ملفات بانتظار المراجعة</p>}

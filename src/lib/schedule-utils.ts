@@ -1,3 +1,4 @@
+import "@/lib/pdf-stream-polyfill";
 export const DAYS = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس"] as const;
 export const PERIODS = [1, 2, 3, 4, 5, 6, 7] as const;
 export const ar = (n: number) => n.toLocaleString("ar-SA", { useGrouping: false });
