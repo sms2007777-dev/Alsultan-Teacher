@@ -29,7 +29,7 @@ export function HadouriImport() {
   const printRef = useRef<HTMLDivElement>(null);
   useEffect(() => { setDate(riyadhToday()); }, []);
   useEffect(() => {
-    if (!date || !validHadouriDate(date, riyadhToday())) return;
+    if (!date || !validHadouriDate(date, riyadhToday())) { setDay(null); setLoading(false); return; }
     let alive = true; setLoading(true); setDay(null); setMessage('');
     void loadDay({ data: { date } }).then(result => { if (alive) setDay(result); }).catch(e => { if (alive) setMessage(e instanceof Error ? e.message : 'تعذر تحميل اليوم'); }).finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
@@ -90,7 +90,7 @@ export function HadouriImport() {
   }
   function selectDate(next: string) {
     if (rows.length && !window.confirm('تغيير اليوم يُلغي مراجعة الكشف الحالي دون حفظ؛ هل تتابع؟')) return;
-    setRows([]); setSource(null); setSuccess(''); setDateReviewed(false); setDate(next);
+    setRows([]); setSource(null); setSuccess(''); setDateReviewed(false); setDay(null); setDate(next);
   }
   const table = <table className="w-full min-w-[680px] text-sm"><thead><tr className="border-b border-border bg-muted/50 text-right text-xs">{['م', 'الاسم', 'العمل', 'الحالة', 'وقت الحضور', 'دقائق التأخر', 'ملاحظات'].map(h => <th key={h} className="px-3 py-3 font-semibold">{h}</th>)}</tr></thead><tbody>{daily.map((p, i) => <tr key={personKey(p)} className="border-b border-border"><td className="px-3 py-3">{ar(i + 1)}</td><td className="px-3 py-3 font-medium">{p.full_name}</td><td className="px-3 py-3">{p.role}</td><td className="px-3 py-3">{p.status}</td><td dir="ltr" className="px-3 py-3 text-right">{p.arrival}</td><td className="px-3 py-3">{ar(p.minutes)}</td><td className="px-3 py-3">{p.note || '—'}</td></tr>)}</tbody></table>;
   return <section className="space-y-5">
