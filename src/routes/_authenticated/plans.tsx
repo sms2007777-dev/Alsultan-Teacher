@@ -16,12 +16,14 @@ import { ResultImprovementPlan, blankResultData } from "@/components/result-impr
 
 export const Route = createFileRoute("/_authenticated/plans")({
   beforeLoad: async ({ context }) => {
-    if (context.isAdmin) return { myCats: null as string[] | null };
+    if (context.isAdmin) return { myCats: null as string[] | null, hasAdminFollowup: true };
     const { data } = await supabase.rpc("my_plan_categories");
     const myCats = (data as string[] | null) ?? [];
     const { data: tasks } = await supabase.rpc("my_plan_execution_tasks");
-    if (!myCats.length && (!Array.isArray(tasks) || !tasks.length)) throw redirect({ to: "/dashboard" });
-    return { myCats };
+    const { data: codes } = await supabase.rpc("my_followup_codes");
+    const hasAdminFollowup = Array.isArray(codes) && codes.length > 0;
+    if (!myCats.length && (!Array.isArray(tasks) || !tasks.length) && !hasAdminFollowup) throw redirect({ to: "/dashboard" });
+    return { myCats, hasAdminFollowup };
   },
   head: () => ({
     meta: [
@@ -71,7 +73,7 @@ async function deletePlanRow(p: Plan) {
 const pct = (items: Item[]) => items.length ? Math.round(items.reduce((a, i) => a + (i.status === "done" ? 100 : i.status === "progress" ? 50 : 0), 0) / items.length) : 0;
 
 function PlansPage() {
-  const { myCats } = Route.useRouteContext();
+  const { myCats, hasAdminFollowup } = Route.useRouteContext();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [loading, setLoading] = useState(true);
   const [cat, setCat] = useState<string | null>(null);
@@ -151,6 +153,7 @@ function PlansPage() {
       {loading ? <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
         : !cat ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {hasAdminFollowup && <Button asChild variant="ghost" className="section-nav-card h-auto justify-start whitespace-normal p-4 text-right"><Link to="/admin-followup"><ClipboardList className="section-nav-glyph h-6 w-6" /><span className="flex-1 text-lg font-extrabold">متابعة الإداريين</span><ChevronLeft className="h-4 w-4" /></Link></Button>}
             {!mine && (
               <Link to="/plans/delivery" className="section-nav-card group min-h-0 p-4 text-right">
                 <div className="section-nav-glyph h-10 w-10"><ClipboardList className="h-5 w-5" /></div>

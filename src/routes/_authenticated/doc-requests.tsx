@@ -31,7 +31,7 @@ const fmt = (iso: string) => new Date(iso).toLocaleString("ar-SA", { timeZone: "
 function Page() {
   const { isAdmin } = Route.useRouteContext();
   return <main dir="rtl" className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-    <Link to="/dashboard" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowRight className="size-4" />الرئيسية</Link>
+    <Link to="/participation" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowRight className="size-4" />الصندوق والطلبات</Link>
     <header className="mb-6 flex items-center gap-3"><span className="grid size-12 place-items-center rounded-2xl bg-primary text-primary-foreground"><FolderUp className="size-6" /></span>
       <div><h1 className="text-2xl font-bold">طلبات المستندات والملفات</h1><p className="text-sm text-muted-foreground">{isAdmin ? "أنشئ طلبًا وتابع الاستجابات واعتمدها" : "الطلبات الموجهة إليك"}</p></div></header>
     {isAdmin ? <AdminView /> : <MyRequests />}

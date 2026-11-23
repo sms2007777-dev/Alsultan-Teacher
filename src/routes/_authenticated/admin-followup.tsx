@@ -127,8 +127,8 @@ function AdminFollowupPage() {
     <div className="min-h-screen bg-background font-sans text-foreground">
       <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-8">
-          <Link to="/dashboard" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold hover:text-gold" aria-label="العودة إلى الرئيسية"><ArrowRight className="h-5 w-5" /></Link>
-          <div className="text-sm text-muted-foreground">الرئيسية / <span className="font-medium text-foreground">متابعة الإداريين</span></div>
+          <Link to="/plans" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold hover:text-gold" aria-label="العودة إلى الخطط والمتابعة"><ArrowRight className="h-5 w-5" /></Link>
+          <div className="text-sm text-muted-foreground">الخطط والمتابعة / <span className="font-medium text-foreground">متابعة الإداريين</span></div>
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-8">
