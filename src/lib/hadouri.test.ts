@@ -1,9 +1,52 @@
 import { describe, expect, it } from 'vitest';
 import { dailyHadouriRows, draftFromLine, mergeHadouriPeople, morningMinutes, parseArrival, personKey, rowProblem, shiftForDate, validHadouriDate, type HadouriState } from './hadouri';
+import { automaticAbsenceRecords, absenceRecordStatus } from './attendance-links';
+import { matchesFollowup } from './absence-followup';
+import { pendingLatenessStage } from './lateness-followup';
+import { latenessEntitlement } from './lateness-deduction';
 const teacher = { id: 't', full_name: 'أحمد علي محمد', staff: false, role: 'معلم', national_id: '1234567890' };
 const shift = { active_season: 'winter', summer_start: '06:45', winter_start: '07:00', summer_from: '2026-08-01', winter_from: '2026-11-08' };
 const state: HadouriState = { teacher_absences: [], staff_absences: [], teacher_lateness: [], staff_lateness: [], entries: [], shift };
 describe('Hadouri reviewed daily import', () => {
+  it('projects accepted absence excuses from source without changing the imported absence', () => {
+    const imported = { person_id: 't', is_staff: false, status: 'absent', arrival_time: null, minutes: 0 };
+    const accepted = { teacher_id: 't', excused: true, excuse_note: 'إجازة مرضية', leave_uploaded: true };
+    expect(dailyHadouriRows([teacher], { ...state, entries: [imported], teacher_absences: [accepted] })[0]?.status).toBe('غياب بعذر');
+    const absence = { ...accepted, id: 'a', absence_date: '2026-11-23', accountability_done: false, tbl: 'teacher_absences' as const };
+    expect(matchesFollowup(absence, 'accountability', new Set())).toBe(false);
+    expect(matchesFollowup(absence, 'uploaded', new Set())).toBe(true);
+    const issued = automaticAbsenceRecords([{ ...absence, excused: false, leave_uploaded: false }], [], [{ id: 't', name: teacher.full_name, nid: teacher.national_id, position: 'معلم', specialty: '', staff: false }])[0];
+    if (!issued) throw new Error('missing accountability');
+    expect(absenceRecordStatus(issued, [absence])).toBe('بعذر — إجازة مرضية');
+    expect(automaticAbsenceRecords([absence], [issued], [])).toHaveLength(0);
+    expect(imported.status).toBe('absent');
+  });
+  it('keeps training exempt under the existing absence rules', () => {
+    const training = { teacher_id: 't', excused: true, excuse_note: 'دورة تدريبية', leave_uploaded: false };
+    expect(dailyHadouriRows([teacher], { ...state, teacher_absences: [training] })[0]?.status).toBe('دورة تدريبية');
+    expect(automaticAbsenceRecords([{ ...training, absence_date: '2026-11-23' }], [], [])).toHaveLength(0);
+  });
+  it('accepts lateness excuses without rewriting arrival or minutes and removes eligibility', () => {
+    const entry = { person_id: 't', is_staff: false, status: 'present', arrival_time: '14:00', minutes: 420 };
+    const late = { teacher_id: 't', minutes: 420, event_time: '14:00', excused: true };
+    const daily = dailyHadouriRows([teacher], { ...state, entries: [entry], teacher_lateness: [late] })[0];
+    if (!daily) throw new Error('missing daily projection');
+    expect(daily.status).toBe('متأخر بعذر');
+    expect(daily.minutes).toBe(420);
+    expect(daily.excusedMinutes).toBe(420);
+    expect(daily.netMinutes).toBe(0);
+    expect(pendingLatenessStage(daily.netMinutes, 120)).toBe(0);
+    expect(latenessEntitlement(daily.netMinutes, 1).dueDays).toBe(0);
+    expect(entry.arrival_time).toBe('14:00');
+  });
+  it('includes imported unexcused minutes in the saved lateness stages and 420-minute deduction rule', () => {
+    const daily = dailyHadouriRows([teacher], { ...state, teacher_lateness: [{ teacher_id: 't', minutes: 420, event_time: '14:00', excused: false }] })[0];
+    if (!daily) throw new Error('missing daily projection');
+    expect(daily.netMinutes).toBe(420);
+    expect(pendingLatenessStage(daily.netMinutes, 360)).toBe(420);
+    expect(latenessEntitlement(daily.netMinutes, 0).dueDays).toBe(1);
+    expect(latenessEntitlement(daily.netMinutes, 1).dueDays).toBe(0);
+  });
   it('merges dual identities only by national id and checks both attendance sources', () => {
     const people = mergeHadouriPeople([teacher, { ...teacher, id: 's', staff: true, role: 'وكيل' }]);
     expect(people).toHaveLength(1);

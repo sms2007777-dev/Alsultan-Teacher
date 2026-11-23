@@ -168,6 +168,7 @@ function MyAttendance() {
 
 function AttendancePage() {
   const [tab, setTab] = useState<"hadouri" | "absence" | "deductions" | "rates" | "followup" | "late" | "reports" | "insights" | "fairness" | "staffSubs" | "subsReport" | "subsNotifs" | "archive">("absence");
+  const [recordDate, setRecordDate] = useState('');
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [people, setPeople] = useState<Teacher[]>([]);
   useEffect(() => {
@@ -189,17 +190,17 @@ function AttendancePage() {
         <h1 className="ds-rise font-display text-3xl sm:text-4xl">سجل الدوام</h1>
         <div className="mt-6 flex w-fit max-w-full overflow-x-auto rounded-xl border border-border bg-card p-1">
           {([["absence", "الغياب"], ["hadouri", "حضوري والسجل اليومي"], ["deductions", "قرارات الحسم"], ["rates", "نسب الغياب"], ["followup", "متابعة الغياب"], ["late", "التأخر"], ["reports", "التقارير"], ["fairness", "ميزان العدالة"], ["staffSubs", "سند غير المعلمين"], ["subsReport", "تقرير السند"], ["subsNotifs", "إشعارات الانتظار"], ["insights", "التحليل الذكي"], ["archive", "الأرشيف"]] as const).map(([k, l]) => (
-            <Button key={k} variant={tab === k ? "default" : "ghost"} onClick={() => setTab(k)} className="px-3 sm:px-6">{l}</Button>
+            <Button key={k} variant={tab === k ? "default" : "ghost"} onClick={() => { if (k !== 'hadouri') setRecordDate(''); setTab(k); }} className="px-3 sm:px-6">{l}</Button>
           ))}
         </div>
-        <div className="mt-6">{tab === "hadouri" ? <HadouriImport /> : tab === "absence" ? <Absence teachers={people} /> : tab === "deductions" ? <AttendanceDeductions /> : tab === "rates" ? <AttendanceRates /> : tab === "followup" ? <AbsenceFollowup teachers={people} /> : tab === "late" ? <Lateness teachers={people} /> : tab === "reports" ? <Reports teachers={people} /> : tab === "fairness" ? <FairnessReport /> : tab === "staffSubs" ? <StaffSubsLog /> : tab === "subsReport" ? <SubsReport /> : tab === "subsNotifs" ? <SubsNotifs /> : tab === "archive" ? <Archive teachers={people} /> : <Insights goToLate={() => setTab("late")} />}</div>
+        <div className="mt-6">{tab === "hadouri" ? <HadouriImport initialDate={recordDate} onOpenRecords={(next, date) => { setRecordDate(date); setTab(next); }} /> : tab === "absence" ? <Absence teachers={people} initialDate={recordDate} /> : tab === "deductions" ? <AttendanceDeductions /> : tab === "rates" ? <AttendanceRates /> : tab === "followup" ? <AbsenceFollowup teachers={people} initialDate={recordDate} /> : tab === "late" ? <Lateness teachers={people} initialDate={recordDate} /> : tab === "reports" ? <Reports teachers={people} /> : tab === "fairness" ? <FairnessReport /> : tab === "staffSubs" ? <StaffSubsLog /> : tab === "subsReport" ? <SubsReport /> : tab === "subsNotifs" ? <SubsNotifs /> : tab === "archive" ? <Archive teachers={people} /> : <Insights goToLate={() => setTab("late")} />}</div>
       </main>
     </div>
   );
 }
 
-function Absence({ teachers }: { teachers: Teacher[] }) {
-  const [date, setDate] = useState(today());
+function Absence({ teachers, initialDate = '' }: { teachers: Teacher[]; initialDate?: string }) {
+  const [date, setDate] = useState(initialDate || today());
   const [dayMode, setDayMode] = useState<AttendanceDayMode>("onsite");
   const [absent, setAbsent] = useState<Set<string>>(new Set());
   const [saved, setSaved] = useState<Set<string>>(new Set());
@@ -404,10 +405,10 @@ function LateAlerts({ names, refresh }: { names: Record<string, string>; refresh
   );
 }
 
-function Lateness({ teachers }: { teachers: Teacher[] }) {
+function Lateness({ teachers, initialDate = '' }: { teachers: Teacher[]; initialDate?: string }) {
   const [rows, setRows] = useState<Late[]>([]);
-  const [from, setFrom] = useState(today().slice(0, 8) + "01");
-  const [to, setTo] = useState(today());
+  const [from, setFrom] = useState(initialDate || today().slice(0, 8) + "01");
+  const [to, setTo] = useState(initialDate || today());
   const [form, setForm] = useState<Omit<Late, "id"> | null>(null);
   const [msg, setMsg] = useState("");
   const [editId, setEditId] = useState<string | null>(null);
@@ -1631,7 +1632,8 @@ function SubsNotifs() {
 }
 
 type FRow = { tbl: "teacher_absences" | "staff_absences"; id: string; teacher_id: string; absence_date: string; excused: boolean; excuse_note: string | null; accountability_done: boolean; leave_uploaded: boolean };
-function AbsenceFollowup({ teachers }: { teachers: Teacher[] }) {
+function AbsenceFollowup({ teachers, initialDate = '' }: { teachers: Teacher[]; initialDate?: string }) {
+  const [selectedDate, setSelectedDate] = useState(initialDate);
   const [filter, setFilter] = useState<FollowupFilter>('all');
   const [decisions, setDecisions] = useState<FollowupDecision[]>([]);
   const [loadError, setLoadError] = useState(false);
@@ -1645,8 +1647,8 @@ function AbsenceFollowup({ teachers }: { teachers: Teacher[] }) {
   useEffect(() => {
     const cols = "id, teacher_id, absence_date, excused, excuse_note, accountability_done, leave_uploaded";
     Promise.all([
-      supabase.from("teacher_absences").select(cols).gte("absence_date", yStart(CUR_YEAR)).lte("absence_date", yEnd(CUR_YEAR)).limit(5000),
-      supabase.from("staff_absences").select(cols).gte("absence_date", yStart(CUR_YEAR)).lte("absence_date", yEnd(CUR_YEAR)).limit(5000),
+      supabase.from("teacher_absences").select(cols).gte("absence_date", selectedDate || yStart(CUR_YEAR)).lte("absence_date", selectedDate || yEnd(CUR_YEAR)).limit(5000),
+      supabase.from("staff_absences").select(cols).gte("absence_date", selectedDate || yStart(CUR_YEAR)).lte("absence_date", selectedDate || yEnd(CUR_YEAR)).limit(5000),
       supabase.from("absence_deduction_decisions").select("person_id,is_staff,absence_dates").limit(5000),
     ]).then(([a, b, d]) => {
       if (a.error || b.error || d.error) { setLoadError(true); setLoading(false); return; }
@@ -1655,7 +1657,7 @@ function AbsenceFollowup({ teachers }: { teachers: Teacher[] }) {
       all.sort((x, y) => y.absence_date.localeCompare(x.absence_date));
       setRows(all); setLoading(false);
     });
-  }, []);
+  }, [selectedDate]);
   const [manual, setManual] = useState<Record<string, string>>({});
   const save = async (r: FRow, patch: Partial<FRow>) => {
     setRows((rs) => rs.map((x) => (x.id === r.id ? { ...x, ...patch } : x)));
@@ -1679,6 +1681,7 @@ function AbsenceFollowup({ teachers }: { teachers: Teacher[] }) {
   const summaries: { value: FollowupFilter; label: string }[] = [{ value: 'all', label: 'إجمالي الغيابات' }, { value: 'accountability', label: 'مساءلة غير منجزة' }, { value: 'leave', label: 'إجازة لم تُرفع' }, { value: 'uploaded', label: 'تم رفع الإجازة' }, { value: 'deducted', label: 'تم الحسم' }];
   return (
     <div className="grid gap-4">
+      {selectedDate && <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">متابعة غياب يوم {selectedDate}</h2><Button variant="outline" onClick={() => { setLoading(true); setLoadError(false); setSelectedDate(''); }}>عرض متابعة العام الحالي</Button></div>}
       {leaveForm && <div role="dialog" aria-modal="true" aria-label="تحديد نوع الإجازة" className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/50 p-4"><div className="w-full max-w-md space-y-4 rounded-lg border border-border bg-card p-5"><h2 className="font-display text-xl">تحديد نوع الإجازة</h2><p className="text-sm">{names[leaveForm.row.teacher_id]} · {leaveForm.row.absence_date}</p><select aria-label="نوع الإجازة" value={leaveForm.type} onChange={e => setLeaveForm({ ...leaveForm, type: e.target.value })} className={inputCls}><option value="">اختر نوع الإجازة</option>{LEAVE_TYPES.map(type => <option key={type}>{type}</option>)}<option value="manual">كتابة يدوية</option></select>{leaveForm.type === "manual" && <input aria-label="نوع الإجازة يدويًا" value={leaveForm.note} onChange={e => setLeaveForm({ ...leaveForm, note: e.target.value })} className={inputCls} placeholder="اكتب نوع الإجازة" />}<div className="flex gap-2"><Button disabled={leaveBusy || !leaveForm.type || (leaveForm.type === "manual" && !leaveForm.note.trim())} onClick={async () => { setLeaveBusy(true); const ok = await save(leaveForm.row, { leave_uploaded: true, excused: true, excuse_note: leaveForm.type === "manual" ? leaveForm.note.trim() : leaveForm.type }); setLeaveBusy(false); if (ok) setLeaveForm(null); }}>تأكيد رفع الإجازة</Button><Button variant="outline" disabled={leaveBusy} onClick={() => setLeaveForm(null)}>إلغاء</Button></div></div></div>}
       <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-3 lg:grid-cols-5">
         {summaries.map(s => <Button key={s.value} variant="outline" disabled={loading || loadError} aria-pressed={filter === s.value} onClick={() => { setFilter(s.value); setQ(''); }} className={`h-auto min-h-24 flex-col whitespace-normal p-3 ${filter === s.value ? 'border-primary bg-primary/10' : 'bg-card'}`}><span className="text-2xl font-bold text-primary">{count(s.value)}</span><span className="text-xs text-muted-foreground">{s.label}</span></Button>)}

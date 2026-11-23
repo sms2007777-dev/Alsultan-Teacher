@@ -1,3 +1,5 @@
+import { isTrainingAbsence } from './absence-accountability';
+
 export type HadouriPerson = { id: string; full_name: string; staff: boolean; role: string; national_id: string; aliases?: { id: string; staff: boolean; full_name: string }[] };
 export type HadouriShift = { active_season: string; summer_start: string; winter_start: string; summer_from: string | null; winter_from: string | null };
 export type HadouriDraft = { key: string; source: string; page: number; personKey: string; status: 'present' | 'absent' | ''; arrival: string; excluded: boolean; reviewed: boolean };
@@ -87,6 +89,7 @@ export function dailyHadouriRows(people: HadouriPerson[], state: HadouriState) {
     const entry = entries[0];
     const minutes = late.reduce((s, l) => s + l.minutes, 0);
     const conflict = (abs.length > 0 && (late.length > 0 || entry?.status === 'present')) || (entry?.status === 'absent' && late.length > 0) || (entry?.status === 'present' && late.some(l => l.minutes !== entry.minutes || (!!l.event_time && l.event_time.slice(0, 5) !== entry.arrival_time)));
-    return { ...p, status: conflict ? 'تعارض يحتاج مراجعة' : abs.length ? (abs.some(a => a.excused || a.leave_uploaded) ? 'غياب بعذر' : 'غياب') : late.length ? (late.every(l => l.excused) ? 'متأخر بعذر' : 'متأخر') : entry?.status === 'present' ? 'حاضر' : entry?.status === 'absent' ? 'غياب' : 'لم يُرصد وقت الحضور', arrival: entry?.status === 'present' ? entry.arrival_time ?? '—' : late[0]?.event_time ?? '—', minutes, note: abs.map(a => a.excuse_note).filter(Boolean).join('، ') };
+    const excusedMinutes = late.filter(l => l.excused).reduce((s, l) => s + l.minutes, 0);
+    return { ...p, status: conflict ? 'تعارض يحتاج مراجعة' : abs.length ? (abs.every(isTrainingAbsence) ? 'دورة تدريبية' : abs.some(a => a.excused || a.leave_uploaded) ? 'غياب بعذر' : 'غياب') : late.length ? (late.every(l => l.excused) ? 'متأخر بعذر' : 'متأخر') : entry?.status === 'present' ? 'حاضر' : entry?.status === 'absent' ? 'غياب' : 'لم يُرصد وقت الحضور', arrival: entry?.status === 'present' ? entry.arrival_time ?? '—' : late[0]?.event_time ?? '—', minutes, excusedMinutes, netMinutes: minutes - excusedMinutes, note: abs.map(a => a.excuse_note).filter(Boolean).join('، ') };
   });
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useServerFn } from '@tanstack/react-start';
-import { Check, FileUp, Printer, RotateCcw, X } from 'lucide-react';
+import { CalendarMinus, Check, Clock, FileUp, ListChecks, Printer, RotateCcw, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PrintHeader } from '@/components/print-header';
 import { PdfPages } from '@/components/pdf-pages';
@@ -9,11 +9,12 @@ import { printPage } from '@/lib/print';
 import { loadHadouriDay, saveHadouriDay, riyadhToday } from '@/lib/hadouri.functions';
 import { dailyHadouriRows, draftFromLine, morningMinutes, parseArrival, personKey, rowProblem, shiftForDate, validHadouriDate, type HadouriDraft } from '@/lib/hadouri';
 import { readHadouriLines } from '@/lib/hadouri-pdf';
+import { useAttendanceRefresh } from '@/hooks/use-attendance-refresh';
 
 const field = 'h-10 w-full min-w-0 rounded-lg border border-border bg-background px-2 text-sm';
 const ar = (n: number) => n.toLocaleString('ar-SA', { useGrouping: false });
 type Day = Awaited<ReturnType<typeof loadHadouriDay>>;
-export function HadouriImport() {
+export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate?: string; onOpenRecords: (tab: 'absence' | 'followup' | 'late', date: string) => void }) {
   const loadDay = useServerFn(loadHadouriDay), saveDay = useServerFn(saveHadouriDay);
   const [date, setDate] = useState('');
   const [day, setDay] = useState<Day | null>(null);
@@ -27,7 +28,11 @@ export function HadouriImport() {
   const [filter, setFilter] = useState<'all' | 'pending' | 'excluded'>('all');
   const fileInput = useRef<HTMLInputElement>(null);
   const printRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { setDate(riyadhToday()); }, []);
+  useEffect(() => { setDate(initialDate || riyadhToday()); }, [initialDate]);
+  useAttendanceRefresh(() => {
+    if (!date || busy || loading || rows.length || printing) return;
+    setReload(n => n + 1);
+  });
   useEffect(() => {
     if (!date || !validHadouriDate(date, riyadhToday())) { setDay(null); setLoading(false); return; }
     let alive = true; setLoading(true); setDay(null); setMessage('');
@@ -124,7 +129,7 @@ export function HadouriImport() {
       })}</div>
       <div className="sticky bottom-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-3"><span className="text-xs text-muted-foreground">جاهز للحفظ: {ar(selected.length - pending.length)} من {ar(selected.length)}</span><Button disabled={busy || loading || !dateReviewed || pending.length > 0 || !selected.length || !shift} onClick={() => void save()}><Check className="h-4 w-4" />حفظ الكشف بعد المراجعة</Button></div>
     </div>}
-    {day && <><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-display text-xl">سجل الدوام اليومي — {date}</h2><span className="text-xs text-muted-foreground">إجمالي التأخر الصباحي: {ar(daily.reduce((s, p) => s + p.minutes, 0))} دقيقة</span></div><div className="overflow-x-auto rounded-lg border border-border">{table}</div></>}
-    {printing && createPortal(<div ref={printRef} className="hadouri-print" dir="rtl"><PrintHeader title="سجل الدوام اليومي" /><p className="hadouri-print-date">{new Intl.DateTimeFormat('ar-SA', { weekday: 'long' }).format(new Date(`${date}T12:00:00`))} · {date} · {new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${date}T12:00:00`))}</p><p>عدد المنسوبين: {ar(daily.length)} · غياب: {ar(daily.filter(p => p.status.startsWith('غياب')).length)} · تأخر صباحي: {ar(daily.filter(p => p.minutes > 0).length)} · مجموع الدقائق: {ar(daily.reduce((s, p) => s + p.minutes, 0))}</p>{table}</div>, document.body)}
+    {day && <><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-display text-xl">سجل الدوام اليومي — {date}</h2><span className="text-xs text-muted-foreground">التأخر الصباحي: {ar(daily.reduce((s, p) => s + p.minutes, 0))} دقيقة · بعذر: {ar(daily.reduce((s, p) => s + p.excusedMinutes, 0))} · المحتسب بدون عذر: {ar(daily.reduce((s, p) => s + p.netMinutes, 0))}</span></div><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy || loading || rows.length > 0} onClick={() => onOpenRecords('absence', date)}><CalendarMinus className="h-4 w-4" />غياب اليوم وتعديل العذر</Button><Button variant="outline" disabled={busy || loading || rows.length > 0} onClick={() => onOpenRecords('followup', date)}><ListChecks className="h-4 w-4" />متابعة غياب اليوم والإجازات</Button><Button variant="outline" disabled={busy || loading || rows.length > 0} onClick={() => onOpenRecords('late', date)}><Clock className="h-4 w-4" />تأخر اليوم وتعديل العذر</Button></div><div className="overflow-x-auto rounded-lg border border-border">{table}</div></>}
+    {printing && createPortal(<div ref={printRef} className="hadouri-print" dir="rtl"><PrintHeader title="سجل الدوام اليومي" /><p className="hadouri-print-date">{new Intl.DateTimeFormat('ar-SA', { weekday: 'long' }).format(new Date(`${date}T12:00:00`))} · {date} · {new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${date}T12:00:00`))}</p><p>عدد المنسوبين: {ar(daily.length)} · غياب: {ar(daily.filter(p => p.status.startsWith('غياب')).length)} · تأخر صباحي: {ar(daily.filter(p => p.minutes > 0).length)} · مجموع الدقائق: {ar(daily.reduce((s, p) => s + p.minutes, 0))} · بعذر: {ar(daily.reduce((s, p) => s + p.excusedMinutes, 0))} · المحتسب بدون عذر: {ar(daily.reduce((s, p) => s + p.netMinutes, 0))}</p>{table}</div>, document.body)}
   </section>;
 }
