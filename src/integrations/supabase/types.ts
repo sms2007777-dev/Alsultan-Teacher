@@ -5161,6 +5161,7 @@ export type Database = {
           activity_name: string
           created_at: string
           created_by: string
+          end_date: string | null
           hours: number
           id: string
           notes: string
@@ -5173,6 +5174,7 @@ export type Database = {
           activity_name?: string
           created_at?: string
           created_by?: string
+          end_date?: string | null
           hours: number
           id?: string
           notes?: string
@@ -5185,6 +5187,7 @@ export type Database = {
           activity_name?: string
           created_at?: string
           created_by?: string
+          end_date?: string | null
           hours?: number
           id?: string
           notes?: string
@@ -5728,6 +5731,7 @@ export type Database = {
           activity_name: string
           created_at: string
           created_by: string
+          end_date: string | null
           hours: number
           id: string
           notes: string
@@ -5740,6 +5744,7 @@ export type Database = {
           activity_name?: string
           created_at?: string
           created_by?: string
+          end_date?: string | null
           hours: number
           id?: string
           notes?: string
@@ -5752,6 +5757,7 @@ export type Database = {
           activity_name?: string
           created_at?: string
           created_by?: string
+          end_date?: string | null
           hours?: number
           id?: string
           notes?: string

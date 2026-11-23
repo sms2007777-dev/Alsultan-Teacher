@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { validVolunteerHours, volunteerSummary, type VolunteerEntry } from './volunteering';
+import { validVolunteerDates, validVolunteerHours, volunteerSummary, type VolunteerEntry } from './volunteering';
 const teachers = [{ id: 'a', full_name: 'أحمد' }, { id: 'b', full_name: 'خالد' }];
 const row = (hours: number, year = '1448هـ'): VolunteerEntry => ({ id: String(hours), teacher_id: 'a', academic_year: year, hours, activity_name: '', organization: '', activity_date: null, notes: '' });
 describe('ساعات العمل التطوعي', () => {
+  it('يحفظ فترة من إلى مرتبة ويقبل السجلات السابقة بلا نهاية', () => {
+    expect(validVolunteerDates('2026-11-23', '2026-11-25')).toBe(true);
+    expect(validVolunteerDates('2026-11-23', '2026-11-23')).toBe(true);
+    expect(validVolunteerDates('2026-11-25', '2026-11-23')).toBe(false);
+    expect(validVolunteerDates('', '2026-11-23')).toBe(false);
+    expect(validVolunteerDates('2026-11-23', '')).toBe(true);
+  });
   it('يجمع ساعات الأنشطة الفعلية بدقة', () => expect(volunteerSummary(teachers, [row(2.5), row(3.25)], '1448هـ')[0]?.hours).toBe(5.75));
   it('لا يخلط الأعوام', () => expect(volunteerSummary(teachers, [row(2), row(10, '1447هـ')], '1448هـ')[0]?.hours).toBe(2));
   it('يظهر جميع المعلمين دون اختلاق ساعات لغير المرصودين', () => expect(volunteerSummary(teachers, [row(2)], '1448هـ').map(x => [x.id, x.hours])).toEqual([['a', 2], ['b', 0]]));

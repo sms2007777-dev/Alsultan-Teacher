@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { PrintHeader } from '@/components/print-header';
 import { printPage } from '@/lib/print';
-import { validVolunteerHours, volunteerSummary, type VolunteerEntry } from '@/lib/volunteering';
+import { validVolunteerDates, validVolunteerHours, volunteerSummary, type VolunteerEntry } from '@/lib/volunteering';
 
 const options = queryOptions({ queryKey: ['teacher-volunteering'], queryFn: async () => {
   const [teachers, entries, staff, staffEntries] = await Promise.all([
@@ -41,7 +41,7 @@ export const Route = createFileRoute('/_authenticated/growth_/volunteering')({
     { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' },
   ] }), component: VolunteerPage,
 });
-type Form = { id?: string; teacher_id: string; academic_year: string; activity_name: string; organization: string; activity_date: string; hours: string; notes: string };
+type Form = { id?: string; teacher_id: string; academic_year: string; activity_name: string; organization: string; activity_date: string; end_date: string; hours: string; notes: string };
 const number = (n: number) => n.toLocaleString('ar-SA', { maximumFractionDigits: 2 });
 function VolunteerPage() {
   const { data } = useSuspenseQuery(options);
@@ -58,12 +58,13 @@ function VolunteerPage() {
   const participants = rows.filter(r => r.hours > 0).length;
   const total = Math.round(rows.reduce((n, r) => n + r.hours, 0) * 100) / 100;
   const years = [...new Set(['1448هـ', ...data.entries.map(r => r.academic_year), year])];
-  function add(teacher_id = '') { setForm({ teacher_id, academic_year: year, activity_name: '', organization: '', activity_date: '', hours: '', notes: '' }); }
+  function add(teacher_id = '') { setForm({ teacher_id, academic_year: year, activity_name: '', organization: '', activity_date: '', end_date: '', hours: '', notes: '' }); }
   async function save() {
     if (!form || busy) return;
     if (!form.teacher_id || !form.academic_year.trim() || !validVolunteerHours(Number(form.hours))) { toast.error('اختر المنسوب والعام واكتب ساعات صحيحة أكبر من صفر، حتى منزلتين عشريتين'); return; }
+    if (!validVolunteerDates(form.activity_date, form.end_date)) { toast.error('حدد تاريخ البداية، ويجب ألا تكون النهاية قبله'); return; }
     setBusy(true);
-    const row = { ...form, academic_year: form.academic_year.trim(), hours: Number(form.hours), activity_date: form.activity_date || null };
+    const row = { ...form, academic_year: form.academic_year.trim(), hours: Number(form.hours), activity_date: form.activity_date || null, end_date: form.end_date || null };
     const { id, ...values } = row;
     const table = values.teacher_id.startsWith('s:') ? 'staff_volunteering' : 'teacher_volunteering';
     const payload = { ...values, teacher_id: values.teacher_id.slice(2) };
@@ -107,8 +108,8 @@ function VolunteerPage() {
     <Dialog open={!!form} onOpenChange={open => { if (!open && !busy) setForm(null); }}><DialogContent dir="rtl" className="max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>{form?.id ? 'تعديل الساعات' : 'تسجيل ساعات العمل التطوعي'}</DialogTitle></DialogHeader>{form && <form className="space-y-4" onSubmit={e => { e.preventDefault(); void save(); }}>
       <label className="block space-y-1 text-sm"><span>المنسوب (معلم أو إداري)</span><select className="h-10 w-full rounded-md border border-input bg-background px-3" required value={form.teacher_id} onChange={e => setForm({ ...form, teacher_id: e.target.value })}><option value="">اختر المنسوب</option><optgroup label="المعلمون">{data.teachers.filter(t => t.kind === 'معلم').map(t => <option key={t.id} value={t.id}>{t.full_name}</option>)}</optgroup><optgroup label="الإداريون">{data.teachers.filter(t => t.kind === 'إداري').map(t => <option key={t.id} value={t.id}>{t.full_name}</option>)}</optgroup></select></label>
       <div className="grid grid-cols-2 gap-3"><label className="space-y-1 text-sm"><span>عدد الساعات</span><Input type="number" min="0.01" step="0.01" required value={form.hours} onChange={e => setForm({ ...form, hours: e.target.value })} /></label><label className="space-y-1 text-sm"><span>العام الدراسي</span><Input required value={form.academic_year} onChange={e => setForm({ ...form, academic_year: e.target.value })} /></label></div>
-      <label className="block space-y-1 text-sm"><span>العمل التطوعي (اختياري)</span><Input value={form.activity_name} onChange={e => setForm({ ...form, activity_name: e.target.value })} /></label><label className="block space-y-1 text-sm"><span>الجهة (اختياري)</span><Input value={form.organization} onChange={e => setForm({ ...form, organization: e.target.value })} /></label><label className="block space-y-1 text-sm"><span>تاريخ العمل (اختياري)</span><Input type="date" value={form.activity_date} onChange={e => setForm({ ...form, activity_date: e.target.value })} /></label><label className="block space-y-1 text-sm"><span>ملاحظات</span><Textarea value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} /></label><Button disabled={busy} type="submit"><Save />{busy ? 'جارٍ الحفظ' : 'حفظ الساعات'}</Button>
+      <label className="block space-y-1 text-sm"><span>عنوان الفرصة التطوعية</span><Input aria-label="عنوان الفرصة التطوعية" value={form.activity_name} onChange={e => setForm({ ...form, activity_name: e.target.value })} /></label><label className="block space-y-1 text-sm"><span>الجهة</span><Input aria-label="الجهة" value={form.organization} onChange={e => setForm({ ...form, organization: e.target.value })} /></label><div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><label className="min-w-0 space-y-1 text-sm"><span>التاريخ من</span><Input aria-label="التاريخ من" className="min-w-0" type="date" value={form.activity_date} onChange={e => setForm({ ...form, activity_date: e.target.value })} /></label><label className="min-w-0 space-y-1 text-sm"><span>التاريخ إلى</span><Input aria-label="التاريخ إلى" className="min-w-0" type="date" min={form.activity_date || undefined} value={form.end_date} onChange={e => setForm({ ...form, end_date: e.target.value })} /></label></div><label className="block space-y-1 text-sm"><span>ملاحظات</span><Textarea value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} /></label><Button disabled={busy} type="submit"><Save />{busy ? 'جارٍ الحفظ' : 'حفظ الساعات'}</Button>
     </form>}</DialogContent></Dialog>
-    <Dialog open={!!active} onOpenChange={open => { if (!open) setDetails(null); }}><DialogContent dir="rtl" className="max-h-[85vh] overflow-y-auto"><DialogHeader><DialogTitle>سجل {active?.full_name}</DialogTitle></DialogHeader><p className="text-primary">{number(active?.hours ?? 0)} ساعة · {year}</p>{active?.records.map(r => <div key={r.id} className="border-b border-border py-3"><b>{r.activity_name || 'ساعات عمل تطوعي'}</b><p className="my-2 text-sm text-muted-foreground">{number(Number(r.hours))} ساعة{r.organization && ` · ${r.organization}`}{r.activity_date && ` · ${r.activity_date}`}</p>{r.notes && <p className="mb-2 whitespace-pre-wrap text-sm">{r.notes}</p>}<div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => { setDetails(null); setForm({ ...r, hours: String(r.hours), activity_date: r.activity_date ?? '' }); }}><Pencil />تعديل</Button><Button variant="outline" size="sm" className="text-destructive" onClick={() => void remove(r)}><Trash2 />حذف</Button></div></div>)}{!active?.records.length && <p className="text-muted-foreground">لا توجد ساعات مسجلة لهذا العام.</p>}</DialogContent></Dialog>
+    <Dialog open={!!active} onOpenChange={open => { if (!open) setDetails(null); }}><DialogContent dir="rtl" className="max-h-[85vh] overflow-y-auto"><DialogHeader><DialogTitle>سجل {active?.full_name}</DialogTitle></DialogHeader><p className="text-primary">{number(active?.hours ?? 0)} ساعة · {year}</p>{active?.records.map(r => <div key={r.id} className="border-b border-border py-3"><b>{r.activity_name || 'ساعات عمل تطوعي'}</b><p className="my-2 text-sm text-muted-foreground">{number(Number(r.hours))} ساعة{r.organization && ` · ${r.organization}`}{r.activity_date && ` · من ${r.activity_date}`}{r.end_date && ` إلى ${r.end_date}`}</p>{r.notes && <p className="mb-2 whitespace-pre-wrap text-sm">{r.notes}</p>}<div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => { setDetails(null); setForm({ ...r, hours: String(r.hours), activity_date: r.activity_date ?? '', end_date: r.end_date ?? '' }); }}><Pencil />تعديل</Button><Button variant="outline" size="sm" className="text-destructive" onClick={() => void remove(r)}><Trash2 />حذف</Button></div></div>)}{!active?.records.length && <p className="text-muted-foreground">لا توجد ساعات مسجلة لهذا العام.</p>}</DialogContent></Dialog>
   </div>;
 }
