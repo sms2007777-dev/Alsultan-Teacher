@@ -17,7 +17,7 @@ export const loadWeeklyPlanCounts = createServerFn({ method: 'POST' })
       context.supabase.from('school_calendar').select('first_week_start,total_weeks,holidays,second_semester_start,week_overrides').eq('id', 1).single(),
       supabaseAdmin.from('teacher_absences').select('teacher_id,absence_date,excused,excuse_note').gte('absence_date', data.start).lte('absence_date', to),
       supabaseAdmin.from('teacher_lateness').select('teacher_id,late_date,kind,minutes').eq('kind', 'morning').gte('late_date', data.start).lte('late_date', to),
-      supabaseAdmin.from('substitutions').select('absent_teacher_id,sub_date,period,substitute_teacher_id').gte('sub_date', data.start).lte('sub_date', to),
+      supabaseAdmin.from('substitutions').select('absent_teacher_id,sub_date,period,substitute_teacher_id,subject').gte('sub_date', data.start).lte('sub_date', to),
     ]);
     if (c.error || !c.data || a.error || l.error || s.error) throw new Error('تعذر تحميل أعداد الأسبوع؛ لم تُغير الأعداد المحفوظة');
     const calendar = calendarForYear({ ...c.data, holidays: c.data.holidays as unknown as SchoolCalendar['holidays'], week_overrides: (c.data.week_overrides ?? {}) as unknown as Record<string, { number?: number; note?: string }> }, data.year);

@@ -170,7 +170,7 @@ export function AcademicWeeklyPlan({ plan, onBack, onSaved, variant = "academic"
           {!week && <option value={start}>{label} — {start}</option>}{weeks.map((w) => <option value={w.start} key={w.start}>{w.number ? `الأسبوع ${weekOrdinal(w.number)}` : w.holiday} — {w.start}</option>)}
         </select></label><span className="text-sm text-muted-foreground">{label} · {arabic(Number(year))}هـ</span>
       </div>
-      {variant !== "students" && <p className={`mb-4 text-sm ${linkError ? "text-destructive" : "text-muted-foreground"}`}>{linkError || (variant === "academic" ? "حصص الانتظار وعدد المعلمين المنتظرين تُسحب تلقائيًا لكل يوم من سجلات الانتظار؛ عدد المواد يدوي." : "عدد المعلمين المتأخرين والغائبين يُسحب تلقائيًا لكل يوم، بعذر وبدون عذر، دون الدورات التدريبية.")}</p>}
+      {variant !== "students" && <p className={`mb-4 text-sm ${linkError ? "text-destructive" : "text-muted-foreground"}`}>{linkError || (variant === "academic" ? "حصص الانتظار وعدد المعلمين المنتظرين وعدد المواد تُسحب تلقائيًا لكل يوم من جدول الانتظار المسند في اليوم نفسه." : "عدد المعلمين المتأخرين والغائبين يُسحب تلقائيًا لكل يوم، بعذر وبدون عذر، دون الدورات التدريبية.")}</p>}
       {variant === "students" ? <div className="grid gap-4 lg:grid-cols-2">
         {DAYS.map((day, dayIndex) => {
           const dayTasks = draft.tasks.filter((t) => t.id.startsWith(`student-${dayIndex}-`));

@@ -39,3 +39,8 @@ describe('weekly deputy linked counts', () => {
     expect(calendarForYear(calendar,1449).first_week_start).toBe('2027-08-23');
   });
 });
+import { weeklyPlanCounts as wpc2, linkedWeeklyMetric as lwm2 } from './weekly-plan-counts';
+import { describe as d2, it as i2, expect as e2 } from 'vitest';
+d2('waiting subjects', () => {
+  i2('maps عدد المواد to waitingSubjects', () => { e2(lwm2('academic', 'source-11')).toBe('waitingSubjects'); });
+});
