@@ -18,6 +18,7 @@ import { filterLatenessReport } from "@/lib/lateness-report";
 import { Button } from "@/components/ui/button";
 import { isTrainingAbsence, requiresAbsenceAccountability, trainingAbsencePatch } from "@/lib/absence-accountability";
 import { AttendanceDayModeControl } from "@/components/attendance-day-mode";
+import { HadouriImport } from "@/components/hadouri-import";
 import { LEAVE_TYPES } from "@/lib/attendance-links";
 import { deductedAbsenceKeys, isDeductedAbsence, matchesFollowup, type FollowupDecision, type FollowupFilter } from "@/lib/absence-followup";
 import { AttendanceDeductions } from "@/components/attendance-deductions";
@@ -166,7 +167,7 @@ function MyAttendance() {
 }
 
 function AttendancePage() {
-  const [tab, setTab] = useState<"absence" | "deductions" | "rates" | "followup" | "late" | "reports" | "insights" | "fairness" | "staffSubs" | "subsReport" | "subsNotifs" | "archive">("absence");
+  const [tab, setTab] = useState<"hadouri" | "absence" | "deductions" | "rates" | "followup" | "late" | "reports" | "insights" | "fairness" | "staffSubs" | "subsReport" | "subsNotifs" | "archive">("absence");
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [people, setPeople] = useState<Teacher[]>([]);
   useEffect(() => {
@@ -187,11 +188,11 @@ function AttendancePage() {
       <main className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8">
         <h1 className="ds-rise font-display text-3xl sm:text-4xl">سجل الدوام</h1>
         <div className="mt-6 flex w-fit max-w-full overflow-x-auto rounded-xl border border-border bg-card p-1">
-          {([["absence", "الغياب"], ["deductions", "قرارات الحسم"], ["rates", "نسب الغياب"], ["followup", "متابعة الغياب"], ["late", "التأخر"], ["reports", "التقارير"], ["fairness", "ميزان العدالة"], ["staffSubs", "سند غير المعلمين"], ["subsReport", "تقرير السند"], ["subsNotifs", "إشعارات الانتظار"], ["insights", "التحليل الذكي"], ["archive", "الأرشيف"]] as const).map(([k, l]) => (
+          {([["absence", "الغياب"], ["hadouri", "حضوري والسجل اليومي"], ["deductions", "قرارات الحسم"], ["rates", "نسب الغياب"], ["followup", "متابعة الغياب"], ["late", "التأخر"], ["reports", "التقارير"], ["fairness", "ميزان العدالة"], ["staffSubs", "سند غير المعلمين"], ["subsReport", "تقرير السند"], ["subsNotifs", "إشعارات الانتظار"], ["insights", "التحليل الذكي"], ["archive", "الأرشيف"]] as const).map(([k, l]) => (
             <Button key={k} variant={tab === k ? "default" : "ghost"} onClick={() => setTab(k)} className="px-3 sm:px-6">{l}</Button>
           ))}
         </div>
-        <div className="mt-6">{tab === "absence" ? <Absence teachers={people} /> : tab === "deductions" ? <AttendanceDeductions /> : tab === "rates" ? <AttendanceRates /> : tab === "followup" ? <AbsenceFollowup teachers={people} /> : tab === "late" ? <Lateness teachers={people} /> : tab === "reports" ? <Reports teachers={people} /> : tab === "fairness" ? <FairnessReport /> : tab === "staffSubs" ? <StaffSubsLog /> : tab === "subsReport" ? <SubsReport /> : tab === "subsNotifs" ? <SubsNotifs /> : tab === "archive" ? <Archive teachers={people} /> : <Insights goToLate={() => setTab("late")} />}</div>
+        <div className="mt-6">{tab === "hadouri" ? <HadouriImport /> : tab === "absence" ? <Absence teachers={people} /> : tab === "deductions" ? <AttendanceDeductions /> : tab === "rates" ? <AttendanceRates /> : tab === "followup" ? <AbsenceFollowup teachers={people} /> : tab === "late" ? <Lateness teachers={people} /> : tab === "reports" ? <Reports teachers={people} /> : tab === "fairness" ? <FairnessReport /> : tab === "staffSubs" ? <StaffSubsLog /> : tab === "subsReport" ? <SubsReport /> : tab === "subsNotifs" ? <SubsNotifs /> : tab === "archive" ? <Archive teachers={people} /> : <Insights goToLate={() => setTab("late")} />}</div>
       </main>
     </div>
   );

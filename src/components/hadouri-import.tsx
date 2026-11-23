@@ -1,0 +1,130 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useServerFn } from '@tanstack/react-start';
+import { Check, FileUp, Printer, RotateCcw, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { PrintHeader } from '@/components/print-header';
+import { PdfPages } from '@/components/pdf-pages';
+import { printPage } from '@/lib/print';
+import { loadHadouriDay, saveHadouriDay, riyadhToday } from '@/lib/hadouri.functions';
+import { dailyHadouriRows, draftFromLine, morningMinutes, parseArrival, personKey, rowProblem, shiftForDate, validHadouriDate, type HadouriDraft } from '@/lib/hadouri';
+import { readHadouriLines } from '@/lib/hadouri-pdf';
+
+const field = 'h-10 w-full min-w-0 rounded-lg border border-border bg-background px-2 text-sm';
+const ar = (n: number) => n.toLocaleString('ar-SA', { useGrouping: false });
+type Day = Awaited<ReturnType<typeof loadHadouriDay>>;
+export function HadouriImport() {
+  const loadDay = useServerFn(loadHadouriDay), saveDay = useServerFn(saveHadouriDay);
+  const [date, setDate] = useState('');
+  const [day, setDay] = useState<Day | null>(null);
+  const [loading, setLoading] = useState(false), [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState(''), [success, setSuccess] = useState('');
+  const [rows, setRows] = useState<HadouriDraft[]>([]);
+  const [source, setSource] = useState<{ name: string; hash: string; url: string } | null>(null);
+  const [dateReviewed, setDateReviewed] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [printing, setPrinting] = useState(false);
+  const [filter, setFilter] = useState<'all' | 'pending' | 'excluded'>('all');
+  const fileInput = useRef<HTMLInputElement>(null);
+  const printRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { setDate(riyadhToday()); }, []);
+  useEffect(() => {
+    if (!date || !validHadouriDate(date, riyadhToday())) return;
+    let alive = true; setLoading(true); setDay(null); setMessage('');
+    void loadDay({ data: { date } }).then(result => { if (alive) setDay(result); }).catch(e => { if (alive) setMessage(e instanceof Error ? e.message : 'تعذر تحميل اليوم'); }).finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [date, reload]);
+  useEffect(() => { return () => { if (source) URL.revokeObjectURL(source.url); }; }, [source]);
+  useEffect(() => {
+    if (!printing) return;
+    let active = true;
+    const clear = () => { document.body.classList.remove('printing-hadouri'); setPrinting(false); };
+    const ready = async () => {
+      await document.fonts.ready;
+      await Promise.all(Array.from(printRef.current?.querySelectorAll('img') ?? []).map(img => img.decode().catch(() => undefined)));
+      if (!active) return;
+      document.body.classList.add('printing-hadouri');
+      printPage();
+    };
+    window.addEventListener('afterprint', clear, { once: true });
+    const timeout = setTimeout(clear, 15000);
+    void ready();
+    return () => { active = false; clearTimeout(timeout); document.body.classList.remove('printing-hadouri'); window.removeEventListener('afterprint', clear); };
+  }, [printing]);
+  const byKey = useMemo(() => new Map(day?.people.map(p => [personKey(p), p]) ?? []), [day]);
+  const selected = rows.filter(r => !r.excluded);
+  const duplicateKeys = new Set(selected.filter((r, i) => r.personKey && selected.findIndex(x => x.personKey === r.personKey) !== i).map(r => r.personKey));
+  const problem = (r: HadouriDraft) => day ? duplicateKeys.has(r.personKey) ? 'المنسوب مكرر؛ استبعد السطر الزائد' : rowProblem(r, byKey.get(r.personKey), day.state, date) : 'لم يكتمل تحميل سجل اليوم';
+  const pending = selected.filter(r => !r.reviewed || problem(r));
+  const daily = day ? dailyHadouriRows(day.people, day.state) : [];
+  const display = rows.filter(r => filter === 'excluded' ? r.excluded : filter === 'pending' ? !r.excluded && (!r.reviewed || problem(r)) : true);
+  let shift: { season: string; start: string } | null = null;
+  try { if (day?.state.shift) shift = shiftForDate(day.state.shift, date); } catch { /* saving remains blocked */ }
+  const change = (key: string, patch: Partial<HadouriDraft>) => { setRows(prev => prev.map(r => r.key === key ? { ...r, ...patch, reviewed: false } : r)); setSuccess(''); };
+  async function read(file: File) {
+    if (!day) return;
+    setBusy(true); setMessage(''); setSuccess(''); setRows([]); setSource(null); setDateReviewed(false);
+    try {
+      const lines = await readHadouriLines(file);
+      const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()))).map(b => b.toString(16).padStart(2, '0')).join('');
+      setSource({ name: file.name, hash, url: URL.createObjectURL(file) });
+      setRows(lines.map((line, i) => draftFromLine(line.source, line.page, i, day.people)));
+    } catch (e) { setMessage(e instanceof Error ? e.message : 'تعذر قراءة الكشف؛ لم تُسجل أي بيانات'); }
+    finally { setBusy(false); if (fileInput.current) fileInput.current.value = ''; }
+  }
+  async function save() {
+    if (!day || !source || !dateReviewed || pending.length || !selected.length || !shift) return;
+    setBusy(true); setMessage(''); setSuccess('');
+    try {
+      const prepared = selected.map(r => {
+        const p = byKey.get(r.personKey);
+        if (!p || !r.status) throw new Error('سطر غير مكتمل');
+        return { person_id: p.id, is_staff: p.staff, status: r.status, arrival_time: r.status === 'present' ? parseArrival(r.arrival) : null };
+      });
+      const result = await saveDay({ data: { date, rows: prepared, expected: day.state, sourceName: source.name, sourceHash: source.hash } });
+      const fresh = await loadDay({ data: { date } });
+      setDay(fresh); setRows([]); setSource(null); setDateReviewed(false);
+      setSuccess(`تم الحفظ والتحقق: ${ar(result.absences)} غياب جديد، ${ar(result.lates)} تأخر صباحي جديد، ${ar(result.entries)} وقت/حالة محفوظة؛ السابق بقي دون تغيير.`);
+    } catch (e) { setMessage(e instanceof Error ? e.message : 'تعذر الحفظ؛ أعد مراجعة سجل اليوم'); }
+    finally { setBusy(false); }
+  }
+  function selectDate(next: string) {
+    if (rows.length && !window.confirm('تغيير اليوم يُلغي مراجعة الكشف الحالي دون حفظ؛ هل تتابع؟')) return;
+    setRows([]); setSource(null); setSuccess(''); setDateReviewed(false); setDate(next);
+  }
+  const table = <table className="w-full min-w-[680px] text-sm"><thead><tr className="border-b border-border bg-muted/50 text-right text-xs">{['م', 'الاسم', 'العمل', 'الحالة', 'وقت الحضور', 'دقائق التأخر', 'ملاحظات'].map(h => <th key={h} className="px-3 py-3 font-semibold">{h}</th>)}</tr></thead><tbody>{daily.map((p, i) => <tr key={personKey(p)} className="border-b border-border"><td className="px-3 py-3">{ar(i + 1)}</td><td className="px-3 py-3 font-medium">{p.full_name}</td><td className="px-3 py-3">{p.role}</td><td className="px-3 py-3">{p.status}</td><td dir="ltr" className="px-3 py-3 text-right">{p.arrival}</td><td className="px-3 py-3">{ar(p.minutes)}</td><td className="px-3 py-3">{p.note || '—'}</td></tr>)}</tbody></table>;
+  return <section className="space-y-5">
+    <div className="flex flex-wrap items-end gap-3">
+      <label className="text-xs text-muted-foreground">تاريخ الكشف والسجل<input aria-label="تاريخ كشف حضوري" type="date" max={riyadhToday()} value={date} disabled={busy || printing} onChange={e => selectDate(e.target.value)} className={`${field} mt-1 w-44`} /></label>
+      <Button disabled={busy || loading || !day || !shift} onClick={() => fileInput.current?.click()}><FileUp className="h-4 w-4" />رفع كشف حضوري PDF</Button>
+      <Button variant="outline" disabled={busy || loading || !day || printing} onClick={() => setPrinting(true)}><Printer className="h-4 w-4" />طباعة سجل اليوم / PDF</Button>
+      <Button variant="outline" size="icon" title="تحديث سجل اليوم" aria-label="تحديث سجل اليوم" disabled={busy || loading} onClick={() => { setRows(prev => prev.map(r => ({ ...r, reviewed: false }))); setDateReviewed(false); setReload(n => n + 1); }}><RotateCcw className="h-4 w-4" /></Button>
+      <input ref={fileInput} type="file" accept="application/pdf,.pdf" className="hidden" aria-label="ملف كشف حضوري" onChange={e => { const f = e.target.files?.[0]; if (f) void read(f); }} />
+    </div>
+    {shift && <p className="text-sm text-muted-foreground">بداية الدوام لهذا التاريخ: <strong dir="ltr" className="text-foreground">{shift.start}</strong> · {shift.season === 'summer' ? 'صيفي' : 'شتوي'}</p>}
+    {loading && <p role="status" className="text-sm text-muted-foreground">جارٍ تحميل سجل اليوم…</p>}
+    {busy && <p role="status" className="text-sm text-muted-foreground">جارٍ معالجة الكشف…</p>}
+    {message && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{message}</p>}
+    {success && <p role="status" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm text-primary">{success}</p>}
+    {day && !shift && <p className="text-sm text-destructive">لا توجد بداية دوام صالحة؛ احفظ إعدادات الدوام من تبويب التأخر أولًا.</p>}
+    {source && <div className="space-y-4 border-y border-border py-5">
+      <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-display text-xl">مراجعة الكشف: {source.name}</h2><a href={source.url} target="_blank" rel="noreferrer" className="text-sm text-primary underline">فتح الأصل</a></div>
+      <details><summary className="cursor-pointer text-sm text-primary">عرض صفحات الكشف الأصلي</summary><PdfPages url={source.url} title="كشف حضوري" /></details>
+      <label className="flex items-start gap-2 text-sm"><input aria-label="تأكيد تاريخ الكشف" type="checkbox" className="mt-1 h-4 w-4" checked={dateReviewed} disabled={busy} onChange={e => setDateReviewed(e.target.checked)} /><span>راجعت أن الكشف يخص يوم <strong>{date}</strong>، وأن توقيت الحضور من عمود الحضور وليس الانصراف.</span></label>
+      <div className="flex flex-wrap items-center gap-2"><span className="text-xs text-muted-foreground">متبقي للمراجعة: {ar(pending.length)} · مستبعد: {ar(rows.length - selected.length)}</span>{([['all', 'كل الأسطر'], ['pending', 'تحتاج مراجعة'], ['excluded', 'المستبعدة']] as const).map(([v, label]) => <Button key={v} size="sm" variant={filter === v ? 'default' : 'outline'} onClick={() => setFilter(v)}>{label}</Button>)}</div>
+      <div className="space-y-3">{display.map(r => { const issue = problem(r); const person = byKey.get(r.personKey); const minutes = r.status === 'present' && parseArrival(r.arrival) && shift ? morningMinutes(r.arrival, shift.start) : 0;
+        return <div key={r.key} className={`rounded-lg border p-3 ${r.excluded ? 'border-border bg-muted/30' : issue ? 'border-destructive/30' : 'border-border'}`}>
+          <div className="mb-3 flex items-start justify-between gap-3"><div className="min-w-0"><span className="text-[11px] text-muted-foreground">صفحة {ar(r.page)}</span><p className="mt-1 whitespace-pre-wrap break-words text-sm" dir="auto">{r.source}</p></div><Button variant="ghost" size="icon" disabled={busy} title={r.excluded ? 'إرجاع السطر' : 'استبعاد السطر من الاستيراد'} aria-label={`${r.excluded ? 'إرجاع' : 'استبعاد'} السطر ${r.key}`} onClick={() => change(r.key, { excluded: !r.excluded })}>{r.excluded ? <RotateCcw className="h-4 w-4" /> : <X className="h-4 w-4" />}</Button></div>
+          {!r.excluded && <><div className="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr_1fr]">
+            <label className="text-xs text-muted-foreground">الاسم في المنصة<select aria-label={`منسوب السطر ${r.key}`} value={r.personKey} disabled={busy} onChange={e => change(r.key, { personKey: e.target.value })} className={`${field} mt-1`}><option value="">اختر الاسم أو استبعد السطر</option>{day?.people.map(p => <option key={personKey(p)} value={personKey(p)}>{p.full_name} — {p.staff ? 'إداري' : 'معلم'} · {p.role}</option>)}</select></label>
+            <label className="text-xs text-muted-foreground">الحالة<select aria-label={`حالة السطر ${r.key}`} className={`${field} mt-1`} disabled={busy} value={r.status} onChange={e => change(r.key, { status: e.target.value as HadouriDraft['status'], ...(e.target.value === 'absent' ? { arrival: '' } : {}) })}><option value="">تحتاج تحديدًا</option><option value="present">حاضر ببصمة</option><option value="absent">غياب / لا بصمة حضور</option></select></label>
+            <label className="text-xs text-muted-foreground">وقت الحضور<input aria-label={`وقت السطر ${r.key}`} type="time" className={`${field} mt-1`} disabled={busy || r.status === 'absent'} value={r.arrival} onChange={e => change(r.key, { arrival: e.target.value })} /></label>
+          </div><div className="mt-3 flex flex-wrap items-center justify-between gap-3"><span className={`text-xs ${issue ? 'text-destructive' : 'text-muted-foreground'}`}>{issue || (r.status === 'present' ? `التأخر الصباحي: ${ar(minutes)} دقيقة` : 'سيُسجل الغياب دون تغيير أي عذر سابق')}</span><label className="flex items-center gap-2 text-sm"><input aria-label={`راجعت السطر ${r.key}`} type="checkbox" className="h-4 w-4" checked={r.reviewed} disabled={busy || !!issue || !person} onChange={e => setRows(prev => prev.map(x => x.key === r.key ? { ...x, reviewed: e.target.checked } : x))} />راجعت هذا السطر</label></div>{issue.startsWith('تعارض') && <Button className="mt-2" size="sm" variant="outline" disabled={busy} onClick={() => change(r.key, { excluded: true })}>إبقاء السابق واستبعاد هذا السطر</Button>}</>}
+        </div>;
+      })}</div>
+      <div className="sticky bottom-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-3"><span className="text-xs text-muted-foreground">جاهز للحفظ: {ar(selected.length - pending.length)} من {ar(selected.length)}</span><Button disabled={busy || loading || !dateReviewed || pending.length > 0 || !selected.length || !shift} onClick={() => void save()}><Check className="h-4 w-4" />حفظ الكشف بعد المراجعة</Button></div>
+    </div>}
+    {day && <><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-display text-xl">سجل الدوام اليومي — {date}</h2><span className="text-xs text-muted-foreground">إجمالي التأخر الصباحي: {ar(daily.reduce((s, p) => s + p.minutes, 0))} دقيقة</span></div><div className="overflow-x-auto rounded-lg border border-border">{table}</div></>}
+    {printing && createPortal(<div ref={printRef} className="hadouri-print" dir="rtl"><PrintHeader title="سجل الدوام اليومي" /><p className="hadouri-print-date">{new Intl.DateTimeFormat('ar-SA', { weekday: 'long' }).format(new Date(`${date}T12:00:00`))} · {date} · {new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${date}T12:00:00`))}</p><p>عدد المنسوبين: {ar(daily.length)} · غياب: {ar(daily.filter(p => p.status.startsWith('غياب')).length)} · تأخر صباحي: {ar(daily.filter(p => p.minutes > 0).length)} · مجموع الدقائق: {ar(daily.reduce((s, p) => s + p.minutes, 0))}</p>{table}</div>, document.body)}
+  </section>;
+}

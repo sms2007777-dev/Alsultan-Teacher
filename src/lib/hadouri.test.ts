@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { dailyHadouriRows, draftFromLine, morningMinutes, parseArrival, personKey, rowProblem, shiftForDate, validHadouriDate, type HadouriState } from './hadouri';
+import { dailyHadouriRows, draftFromLine, mergeHadouriPeople, morningMinutes, parseArrival, personKey, rowProblem, shiftForDate, validHadouriDate, type HadouriState } from './hadouri';
 const teacher = { id: 't', full_name: 'أحمد علي محمد', staff: false, role: 'معلم', national_id: '1234567890' };
 const shift = { active_season: 'winter', summer_start: '06:45', winter_start: '07:00', summer_from: '2026-08-01', winter_from: '2026-11-08' };
 const state: HadouriState = { teacher_absences: [], staff_absences: [], teacher_lateness: [], staff_lateness: [], entries: [], shift };
 describe('Hadouri reviewed daily import', () => {
+  it('merges dual identities only by national id and checks both attendance sources', () => {
+    const people = mergeHadouriPeople([teacher, { ...teacher, id: 's', staff: true, role: 'وكيل' }]);
+    expect(people).toHaveLength(1);
+    const prior = { ...state, staff_absences: [{ teacher_id: 's', excused: false, excuse_note: '', leave_uploaded: false }] };
+    const row = draftFromLine('أحمد علي محمد 07:20', 1, 0, people);
+    expect(row.personKey).toBe('teacher:t');
+    expect(rowProblem(row, people[0], prior, '2026-11-23')).toContain('تعارض');
+    expect(dailyHadouriRows(people, prior)[0]?.status).toBe('غياب');
+  });
   it('calculates morning lateness from saved season start for report date', () => {
     expect(morningMinutes('07:20', shiftForDate(shift, '2026-11-23').start)).toBe(20);
     expect(morningMinutes('07:20', shiftForDate(shift, '2026-09-01').start)).toBe(35);

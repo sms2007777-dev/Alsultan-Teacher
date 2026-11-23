@@ -14,6 +14,20 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .deduction-sign { margin:9mm 0; break-inside:avoid; }
 .deduction-document .ph-hint { display:none; }
 .deduction-print { display:none; }
+.hadouri-print { display:none; background:var(--print-paper); color:var(--print-ink); font-family:var(--font-sans); }
+.hadouri-print-date { margin:3mm 0; text-align:center; font-weight:700; }
+@media print {
+  body.printing-hadouri > *:not(.hadouri-print) { display:none!important; }
+  body.printing-hadouri .hadouri-print { display:block!important; }
+  .hadouri-print table { width:100%; min-width:0!important; table-layout:fixed; border-collapse:collapse; font-size:8pt; margin-top:3mm; }
+  .hadouri-print th,.hadouri-print td { border:1px solid var(--print-rule); padding:1.5mm; white-space:normal; overflow-wrap:anywhere; vertical-align:middle; }
+  .hadouri-print th:first-child { width:5%; }
+  .hadouri-print th:nth-child(2) { width:24%; }
+  .hadouri-print th:nth-child(5),.hadouri-print th:nth-child(6) { width:11%; }
+  .hadouri-print thead { display:table-header-group; }
+  .hadouri-print tr { break-inside:avoid; }
+  .hadouri-print .ph-hint { display:none; }
+}
 @media print {
   @page { size:A4 portrait; margin:12mm; }
   body.printing-deduction > *:not(.deduction-print) { display:none!important; }

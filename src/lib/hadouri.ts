@@ -1,4 +1,4 @@
-export type HadouriPerson = { id: string; full_name: string; staff: boolean; role: string; national_id: string };
+export type HadouriPerson = { id: string; full_name: string; staff: boolean; role: string; national_id: string; aliases?: { id: string; staff: boolean; full_name: string }[] };
 export type HadouriShift = { active_season: string; summer_start: string; winter_start: string; summer_from: string | null; winter_from: string | null };
 export type HadouriDraft = { key: string; source: string; page: number; personKey: string; status: 'present' | 'absent' | ''; arrival: string; excluded: boolean; reviewed: boolean };
 export type HadouriSaved = { person_id: string; is_staff: boolean; status: string; arrival_time: string | null; minutes: number };
@@ -6,6 +6,23 @@ export type HadouriAbsence = { teacher_id: string; excused: boolean; excuse_note
 export type HadouriLate = { teacher_id: string; minutes: number; event_time: string | null; excused: boolean };
 export type HadouriState = { teacher_absences: HadouriAbsence[]; staff_absences: HadouriAbsence[]; teacher_lateness: HadouriLate[]; staff_lateness: HadouriLate[]; entries: HadouriSaved[]; shift: HadouriShift | null };
 export const personKey = (p: Pick<HadouriPerson, 'id' | 'staff'>) => `${p.staff ? 'staff' : 'teacher'}:${p.id}`;
+export function mergeHadouriPeople(people: HadouriPerson[]) {
+  const out: HadouriPerson[] = [];
+  for (const p of [...people].sort((a, b) => Number(a.staff) - Number(b.staff))) {
+    const primary = p.staff && p.national_id.trim() ? out.find(t => !t.staff && t.national_id.trim() === p.national_id.trim()) : undefined;
+    if (primary) { primary.aliases = [...(primary.aliases ?? []), { id: p.id, staff: p.staff, full_name: p.full_name }]; primary.role = [...new Set([primary.role, p.role])].join(' · '); }
+    else out.push({ ...p });
+  }
+  return out.sort((a, b) => a.full_name.localeCompare(b.full_name, 'ar'));
+}
+function recordsFor(person: HadouriPerson, state: HadouriState) {
+  const identities = [person, ...(person.aliases ?? [])];
+  return {
+    abs: identities.flatMap(p => (p.staff ? state.staff_absences : state.teacher_absences).filter(a => a.teacher_id === p.id)),
+    late: identities.flatMap(p => (p.staff ? state.staff_lateness : state.teacher_lateness).filter(a => a.teacher_id === p.id)),
+    entries: state.entries.filter(e => identities.some(p => e.person_id === p.id && e.is_staff === p.staff)),
+  };
+}
 export function latinDigits(value: string) {
   return value.replace(/[٠-٩۰-۹]/g, c => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c) >= 0 ? '٠١٢٣٤٥٦٧٨٩'.indexOf(c) : '۰۱۲۳۴۵۶۷۸۹'.indexOf(c)));
 }
@@ -44,7 +61,7 @@ export function validHadouriDate(value: string, today: string) {
 }
 export function draftFromLine(source: string, page: number, index: number, people: HadouriPerson[]): HadouriDraft {
   const normalized = normalizeHadouriName(source);
-  const matches = people.filter(p => (` ${normalized} `).includes(` ${normalizeHadouriName(p.full_name)} `) || (!!p.national_id && latinDigits(source).split(/\D+/).includes(latinDigits(p.national_id))));
+  const matches = people.filter(p => [p.full_name, ...(p.aliases ?? []).map(a => a.full_name)].some(n => (` ${normalized} `).includes(` ${normalizeHadouriName(n)} `)) || (!!p.national_id && latinDigits(source).split(/\D+/).includes(latinDigits(p.national_id))));
   const times = latinDigits(source).match(/\b\d{1,2}:\d{2}(?::\d{2})?\s*(?:ص|م|AM|PM)?/gi) ?? [];
   const arrival = times.length === 1 ? parseArrival(times[0] ?? '') ?? '' : '';
   const absent = /(?:^|\s)(?:غياب|غائب|لم يحضر|عدم البصمة|لا توجد بصمة)(?:\s|$)/.test(normalized);
@@ -57,10 +74,8 @@ export function rowProblem(row: HadouriDraft, person: HadouriPerson | undefined,
   if (row.status === 'absent' && row.arrival) return 'يوجد وقت حضور مع الغياب؛ راجع الحالة';
   if (!state.shift) return 'إعدادات الدوام غير موجودة';
   const minutes = row.status === 'present' ? morningMinutes(row.arrival, shiftForDate(state.shift, date).start) : 0;
-  const abs = (person.staff ? state.staff_absences : state.teacher_absences).filter(a => a.teacher_id === person.id);
-  const late = (person.staff ? state.staff_lateness : state.teacher_lateness).filter(a => a.teacher_id === person.id);
-  const entry = state.entries.find(e => e.person_id === person.id && e.is_staff === person.staff);
-  if (entry && (entry.status !== row.status || entry.arrival_time !== (row.arrival || null))) return 'تعارض مع كشف محفوظ سابقًا؛ السابق لن يتغير';
+  const { abs, late, entries } = recordsFor(person, state);
+  if (entries.some(entry => entry.status !== row.status || entry.arrival_time !== (parseArrival(row.arrival) || null) || entry.minutes !== minutes)) return 'تعارض مع كشف محفوظ سابقًا؛ السابق لن يتغير';
   if (row.status === 'present' && abs.length) return 'تعارض: يوجد غياب مسجل في هذا اليوم';
   if (row.status === 'absent' && late.length) return 'تعارض: يوجد تأخر صباحي مسجل في هذا اليوم';
   if (row.status === 'present' && (late.length > 1 || late.some(l => l.minutes !== minutes || (!!l.event_time && l.event_time.slice(0, 5) !== parseArrival(row.arrival))))) return 'تعارض مع توقيت أو دقائق التأخر المحفوظة';
@@ -68,11 +83,10 @@ export function rowProblem(row: HadouriDraft, person: HadouriPerson | undefined,
 }
 export function dailyHadouriRows(people: HadouriPerson[], state: HadouriState) {
   return people.map(p => {
-    const abs = (p.staff ? state.staff_absences : state.teacher_absences).filter(a => a.teacher_id === p.id);
-    const late = (p.staff ? state.staff_lateness : state.teacher_lateness).filter(a => a.teacher_id === p.id);
-    const entry = state.entries.find(e => e.person_id === p.id && e.is_staff === p.staff);
+    const { abs, late, entries } = recordsFor(p, state);
+    const entry = entries[0];
     const minutes = late.reduce((s, l) => s + l.minutes, 0);
-    const conflict = abs.length > 0 && (late.length > 0 || entry?.status === 'present');
+    const conflict = (abs.length > 0 && (late.length > 0 || entry?.status === 'present')) || (entry?.status === 'absent' && late.length > 0) || (entry?.status === 'present' && late.some(l => l.minutes !== entry.minutes || (!!l.event_time && l.event_time.slice(0, 5) !== entry.arrival_time)));
     return { ...p, status: conflict ? 'تعارض يحتاج مراجعة' : abs.length ? (abs.some(a => a.excused || a.leave_uploaded) ? 'غياب بعذر' : 'غياب') : late.length ? (late.every(l => l.excused) ? 'متأخر بعذر' : 'متأخر') : entry?.status === 'present' ? 'حاضر' : entry?.status === 'absent' ? 'غياب' : 'لم يُرصد وقت الحضور', arrival: entry?.status === 'present' ? entry.arrival_time ?? '—' : late[0]?.event_time ?? '—', minutes, note: abs.map(a => a.excuse_note).filter(Boolean).join('، ') };
   });
 }

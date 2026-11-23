@@ -1,0 +1,34 @@
+import { createServerFn } from '@tanstack/react-start';
+import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { z } from 'zod';
+import { mergeHadouriPeople, validHadouriDate, type HadouriPerson, type HadouriState } from './hadouri';
+import type { Json } from '@/integrations/supabase/types';
+
+export function riyadhToday() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+const dateSchema = z.string().refine(d => validHadouriDate(d, riyadhToday()), 'اختر يومًا سابقًا أو اليوم الحالي');
+export const loadHadouriDay = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ date: dateSchema })).handler(async ({ data, context }) => {
+  const role = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
+  if (role.error || role.data !== true) throw new Error('استيراد حضوري متاح للمدير فقط');
+  const [t, s, day] = await Promise.all([
+    context.supabase.from('teachers').select('id,full_name,national_id,specialization').order('full_name'),
+    context.supabase.from('staff').select('id,full_name,national_id,position').eq('is_active', true).order('full_name'),
+    context.supabase.rpc('hadouri_day_state', { _date: data.date }),
+  ]);
+  if (t.error || s.error || day.error || !day.data) throw new Error('تعذر تحميل سجل اليوم؛ أعد المحاولة قبل الاستيراد');
+  const people: HadouriPerson[] = [
+    ...(t.data ?? []).map(p => ({ id: p.id, full_name: p.full_name, national_id: p.national_id, role: p.specialization || 'معلم', staff: false })),
+    ...(s.data ?? []).map(p => ({ id: p.id, full_name: p.full_name, national_id: p.national_id, role: p.position, staff: true })),
+  ];
+  return { people: mergeHadouriPeople(people), state: day.data as unknown as HadouriState };
+});
+export const saveHadouriDay = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({
+  date: dateSchema,
+  rows: z.array(z.object({ person_id: z.string().uuid(), is_staff: z.boolean(), status: z.enum(['present', 'absent']), arrival_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable() })).min(1).max(1000),
+  expected: z.unknown(), sourceName: z.string().min(1).max(250), sourceHash: z.string().regex(/^[a-f0-9]{64}$/),
+})).handler(async ({ data, context }) => {
+  const result = await context.supabase.rpc('import_hadouri_day', { _date: data.date, _rows: data.rows as Json, _expected: data.expected as Json, _source_name: data.sourceName, _source_hash: data.sourceHash });
+  if (result.error) throw new Error(result.error.message);
+  return result.data as { absences: number; lates: number; entries: number };
+});

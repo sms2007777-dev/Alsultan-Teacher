@@ -2,7 +2,8 @@ import { loadPdfjs } from './schedule-utils';
 export async function readHadouriLines(file: File): Promise<{ source: string; page: number }[]> {
   if (file.size > 20 * 1024 * 1024) throw new Error('حجم الكشف أكبر من ٢٠ ميجابايت');
   const pdfjs = await loadPdfjs();
-  const doc = await pdfjs.getDocument({ data: await file.arrayBuffer(), disableFontFace: true, useSystemFonts: false }).promise;
+  const loading = pdfjs.getDocument({ data: await file.arrayBuffer(), disableFontFace: true, useSystemFonts: false });
+  const doc = await loading.promise;
   try {
     if (doc.numPages > 50) throw new Error('الكشف أكثر من ٥٠ صفحة؛ قسمه إلى ملفات يومية أصغر');
     const out: { source: string; page: number }[] = [];
@@ -22,5 +23,5 @@ export async function readHadouriLines(file: File): Promise<{ source: string; pa
       if (out.length > 2000) throw new Error('الكشف يحتوي أسطرًا كثيرة؛ قسمه حسب اليوم');
     }
     return out;
-  } finally { await doc.destroy(); }
+  } finally { await loading.destroy(); }
 }
