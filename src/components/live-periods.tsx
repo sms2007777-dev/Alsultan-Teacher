@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Radio, Clock, Repeat2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useSchoolDayOff } from "@/hooks/use-school-day-off";
 import { classLabel, compareClasses } from "@/lib/schedule-utils";
 
 type Period = { period_no: number; label: string; start_time: string; end_time: string; season: string };
@@ -29,6 +30,7 @@ export function LivePeriods({ mine = false, staffView = false }: { mine?: boolea
   const [picked, setPicked] = useState<number | null>(null);
   const day = now.getDay();
   const dateKey = iso(now);
+  const offLabel = useSchoolDayOff(dateKey);
 
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(t); }, []);
 
@@ -72,14 +74,14 @@ export function LivePeriods({ mine = false, staffView = false }: { mine?: boolea
   }, [periods, season]);
   const cur = now.getHours() * 60 + now.getMinutes();
   const state = useMemo(() => {
-    if (day > 4) return { kind: "off" as const };
+    if (day > 4 || offLabel) return { kind: "off" as const };
     if (!list.length) return { kind: "none" as const };
     const live = list.find((p) => cur >= mins(p.start_time) && cur < mins(p.end_time));
     if (live) return { kind: "live" as const, p: live };
     const next = list.find((p) => cur < mins(p.start_time));
     if (next) return { kind: "next" as const, p: next };
     return { kind: "done" as const };
-  }, [list, cur, day]);
+  }, [list, cur, day, offLabel]);
 
   const autoP = state.kind === "live" || state.kind === "next" ? state.p : null;
   const pickedP = picked != null ? list.find((x) => x.period_no === picked) ?? null : null;
@@ -130,7 +132,7 @@ export function LivePeriods({ mine = false, staffView = false }: { mine?: boolea
             {state.kind === "live" && <>الحصة {ORD[p!.period_no] ?? ar(p!.period_no)} الآن · {ar(rows.length)} فصلًا{subCount ? ` · ${ar(subCount)} انتظار` : ""}</>}
             {state.kind === "next" && <>تبدأ الحصة {ORD[p!.period_no] ?? ar(p!.period_no)} بعد {ar(remaining)} دقيقة</>}
             {state.kind === "done" && "انتهى اليوم الدراسي — شكرًا لجهودكم"}
-            {state.kind === "off" && "عطلة نهاية الأسبوع"}
+            {state.kind === "off" && `إجازة اليوم: ${offLabel ?? "عطلة نهاية الأسبوع"}`}
             {state.kind === "none" && "لم تُحدَّد أوقات الحصص في المنصة بعد"}
           </p>
         </div>
