@@ -27,9 +27,9 @@ export const Route = createFileRoute("/_authenticated/plans")({
   },
   head: () => ({
     meta: [
-      { title: "الخطط والمتابعة | منصة السلطان الذكية" },
+      { title: "الخطط والمتابعة | منصة السلطان المدرسية" },
       { name: "description", content: "خطط المدرسة وبنودها ومتابعة حالة إنجاز كل بند." },
-      { property: "og:title", content: "الخطط والمتابعة | منصة السلطان الذكية" },
+      { property: "og:title", content: "الخطط والمتابعة | منصة السلطان المدرسية" },
       { property: "og:description", content: "رفع الخطط ومتابعة إنجاز بنودها بسهولة." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

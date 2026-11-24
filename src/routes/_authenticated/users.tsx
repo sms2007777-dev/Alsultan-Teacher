@@ -8,9 +8,9 @@ export const Route = createFileRoute("/_authenticated/users")({
   },
   head: () => ({
     meta: [
-      { title: "إدارة المستخدمين | منصة السلطان الذكية" },
-      { name: "description", content: "إدارة المستخدمين في منصة السلطان الذكية: المعلمون والهيئة الإدارية والفصول." },
-      { property: "og:title", content: "إدارة المستخدمين | منصة السلطان الذكية" },
+      { title: "إدارة المستخدمين | منصة السلطان المدرسية" },
+      { name: "description", content: "إدارة المستخدمين في منصة السلطان المدرسية: المعلمون والهيئة الإدارية والفصول." },
+      { property: "og:title", content: "إدارة المستخدمين | منصة السلطان المدرسية" },
       { property: "og:description", content: "المعلمون والهيئة الإدارية والفصول في مكان واحد." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

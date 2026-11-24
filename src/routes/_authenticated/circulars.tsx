@@ -15,9 +15,9 @@ import { type CEvent, type Circular, type Recipient, circularAttachments, fmtNo,
 export const Route = createFileRoute("/_authenticated/circulars")({
   head: () => ({
     meta: [
-      { title: "التعاميم | منصة السلطان الذكية" },
+      { title: "التعاميم | منصة السلطان المدرسية" },
       { name: "description", content: "إدارة التعاميم والتوقيع الإلكتروني ومتابعة المستلمين." },
-      { property: "og:title", content: "التعاميم | منصة السلطان الذكية" },
+      { property: "og:title", content: "التعاميم | منصة السلطان المدرسية" },
       { property: "og:description", content: "تعاميم بتوقيع إلكتروني وسجل متابعة محمي." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

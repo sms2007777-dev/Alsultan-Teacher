@@ -12,9 +12,9 @@ import { generateConductAnalysis } from "@/lib/conduct-ai.functions";
 export const Route = createFileRoute("/_authenticated/discipline_/conduct")({
   beforeLoad: ({ context }) => { if (!context.isAdmin) throw redirect({ to: "/discipline" }); },
   head: () => ({ meta: [
-    { title: "السلوك الوظيفي | منصة السلطان الذكية" },
+    { title: "السلوك الوظيفي | منصة السلطان المدرسية" },
     { name: "description", content: "استمارة متابعة السلوك الوظيفي للمعلمين مع التوصيات الذكية والطباعة." },
-    { property: "og:title", content: "السلوك الوظيفي | منصة السلطان الذكية" },
+    { property: "og:title", content: "السلوك الوظيفي | منصة السلطان المدرسية" },
     { property: "og:description", content: "متابعة السلوك الوظيفي وتقييم البنود والتوصيات." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },

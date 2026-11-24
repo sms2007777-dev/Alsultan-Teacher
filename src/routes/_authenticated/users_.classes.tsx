@@ -11,9 +11,9 @@ export const Route = createFileRoute("/_authenticated/users_/classes")({
   },
   head: () => ({
     meta: [
-      { title: "الفصول | منصة السلطان الذكية" },
+      { title: "الفصول | منصة السلطان المدرسية" },
       { name: "description", content: "إنشاء الفصول الدراسية وتعديلها وربطها بالعام الدراسي." },
-      { property: "og:title", content: "الفصول | منصة السلطان الذكية" },
+      { property: "og:title", content: "الفصول | منصة السلطان المدرسية" },
       { property: "og:description", content: "إنشاء الفصول الدراسية وتعديلها وربطها بالعام الدراسي." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

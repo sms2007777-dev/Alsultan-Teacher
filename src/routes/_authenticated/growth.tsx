@@ -28,9 +28,9 @@ export const Route = createFileRoute("/_authenticated/growth")({
   },
   head: () => ({
     meta: [
-      { title: "النمو المهني | منصة السلطان الذكية" },
+      { title: "النمو المهني | منصة السلطان المدرسية" },
       { name: "description", content: "استبيان الاحتياجات التدريبية للمعلمين والإداريين وتحليلها ذكيًا وبناء خطة النمو المهني." },
-      { property: "og:title", content: "النمو المهني | منصة السلطان الذكية" },
+      { property: "og:title", content: "النمو المهني | منصة السلطان المدرسية" },
       { property: "og:description", content: "احتياجات تدريبية وتحليل ذكي وخطة نمو مهني للمدرسة." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

@@ -22,8 +22,8 @@ export const Route = createFileRoute('/_authenticated/performance_/nafes')({
   beforeLoad: async () => { if (!(await canManagePerformanceTools())) throw redirect({ to: '/performance' }); },
   loader: ({ context }) => context.queryClient.ensureQueryData(options(context.user.id, context.isAdmin)),
   head: () => ({ meta: [
-    { title: 'شواهد نافس | منصة السلطان الذكية' }, { name: 'description', content: 'تقارير تنفيذ نافس التي يرفعها المعلمون، منظمة حسب الصف الدراسي.' },
-    { property: 'og:title', content: 'شواهد نافس | منصة السلطان الذكية' }, { property: 'og:description', content: 'شواهد وتقارير نافس مصنفة من الصف الأول إلى السادس.' },
+    { title: 'شواهد نافس | منصة السلطان المدرسية' }, { name: 'description', content: 'تقارير تنفيذ نافس التي يرفعها المعلمون، منظمة حسب الصف الدراسي.' },
+    { property: 'og:title', content: 'شواهد نافس | منصة السلطان المدرسية' }, { property: 'og:description', content: 'شواهد وتقارير نافس مصنفة من الصف الأول إلى السادس.' },
     { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' },
   ] }), component: NafesPage,
 });

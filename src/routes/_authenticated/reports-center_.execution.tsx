@@ -14,7 +14,7 @@ import { draftExecution, type ExecDraft } from "@/lib/execution-ai.functions";
 export const Route = createFileRoute("/_authenticated/reports-center_/execution")({
   head: () => ({
     meta: [
-      { title: "تقارير التنفيذ | منصة السلطان الذكية" },
+      { title: "تقارير التنفيذ | منصة السلطان المدرسية" },
       { name: "description", content: "إعداد تقارير تنفيذ البرامج والورش والمبادرات المدرسية موثقة بالصور والشواهد بمقاس A4." },
       { property: "og:title", content: "تقارير التنفيذ" },
       { property: "og:description", content: "تقرير تنفيذ متكامل وموثق خلال دقائق." },

@@ -21,9 +21,9 @@ import { classLabel, DAYS, PERIODS, ar, compareClasses, matchTeacher, pdfToImage
 export const Route = createFileRoute("/_authenticated/schedule")({
   head: () => ({
     meta: [
-      { title: "الجدول المدرسي | منصة السلطان الذكية" },
+      { title: "الجدول المدرسي | منصة السلطان المدرسية" },
       { name: "description", content: "جداول الفصول والمعلمين وجدول الانتظار ومداورة الفصول المدموجة مع سجل يومي واقتراحات عادلة." },
-      { property: "og:title", content: "الجدول المدرسي | منصة السلطان الذكية" },
+      { property: "og:title", content: "الجدول المدرسي | منصة السلطان المدرسية" },
       { property: "og:description", content: "جداول الفصول والمعلمين والانتظار ومداورة عادلة للفصول المدموجة بسجل يومي محفوظ." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

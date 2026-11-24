@@ -31,9 +31,9 @@ export const Route = createFileRoute("/_authenticated/discipline_/attendance")({
   },
   head: () => ({
     meta: [
-      { title: "سجل الدوام | منصة السلطان الذكية" },
+      { title: "سجل الدوام | منصة السلطان المدرسية" },
       { name: "description", content: "سجل دوام الموظفين ونسب الغياب الفعلية مع استبعاد الإجازات والجمعة والسبت." },
-      { property: "og:title", content: "سجل الدوام | منصة السلطان الذكية" },
+      { property: "og:title", content: "سجل الدوام | منصة السلطان المدرسية" },
       { property: "og:description", content: "متابعة دوام الموظفين ونسب غيابهم من أيام العمل المستحقة دون الإجازات وعطلة نهاية الأسبوع." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

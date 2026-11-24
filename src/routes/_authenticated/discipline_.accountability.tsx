@@ -16,9 +16,9 @@ export const Route = createFileRoute("/_authenticated/discipline_/accountability
   beforeLoad: ({ context }) => { if (!context.isAdmin) throw redirect({ to: "/discipline" }); },
   head: () => ({
     meta: [
-      { title: "المساءلات | منصة السلطان الذكية" },
+      { title: "المساءلات | منصة السلطان المدرسية" },
       { name: "description", content: "مساءلات الغياب والتأخر والإفادات والمحاضر على نماذج PDF الرسمية." },
-      { property: "og:title", content: "المساءلات | منصة السلطان الذكية" },
+      { property: "og:title", content: "المساءلات | منصة السلطان المدرسية" },
       { property: "og:description", content: "تعبئة نماذج المساءلة الرسمية وحفظها وطباعتها." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

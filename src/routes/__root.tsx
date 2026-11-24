@@ -100,10 +100,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "منصة السلطان الذكية" },
+      { title: "منصة السلطان المدرسية" },
       { name: "description", content: "منصة قيادية متكاملة لإدارة الشؤون التعليمية" },
       { name: "author", content: "منصة السلطان" },
-      { property: "og:title", content: "منصة السلطان الذكية" },
+      { property: "og:title", content: "منصة السلطان المدرسية" },
       { property: "og:description", content: "منصة قيادية متكاملة لإدارة الشؤون التعليمية" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

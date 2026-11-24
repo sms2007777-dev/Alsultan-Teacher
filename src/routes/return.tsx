@@ -6,10 +6,10 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/return")({
   ssr: false,
   head: () => ({ meta: [
-    { title: "العودة إلى منصة السلطان الذكية" },
-    { name: "description", content: "الانتقال من المنصة الأخرى إلى حسابك في منصة السلطان الذكية." },
-    { property: "og:title", content: "العودة إلى منصة السلطان الذكية" },
-    { property: "og:description", content: "الانتقال من المنصة الأخرى إلى حسابك في منصة السلطان الذكية." },
+    { title: "العودة إلى منصة السلطان المدرسية" },
+    { name: "description", content: "الانتقال من المنصة الأخرى إلى حسابك في منصة السلطان المدرسية." },
+    { property: "og:title", content: "العودة إلى منصة السلطان المدرسية" },
+    { property: "og:description", content: "الانتقال من المنصة الأخرى إلى حسابك في منصة السلطان المدرسية." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),

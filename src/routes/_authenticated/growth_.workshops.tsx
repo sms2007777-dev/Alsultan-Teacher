@@ -14,9 +14,9 @@ export const Route = createFileRoute("/_authenticated/growth_/workshops")({
   beforeLoad: ({ context }) => { if (!context.isAdmin) throw redirect({ to: "/growth" }); },
   head: () => ({
     meta: [
-      { title: "الورش والدورات التدريبية | منصة السلطان الذكية" },
+      { title: "الورش والدورات التدريبية | منصة السلطان المدرسية" },
       { name: "description", content: "إدارة الورش والدورات التدريبية وسجلات الحضور وطباعتها رسميًا." },
-      { property: "og:title", content: "الورش والدورات التدريبية | منصة السلطان الذكية" },
+      { property: "og:title", content: "الورش والدورات التدريبية | منصة السلطان المدرسية" },
       { property: "og:description", content: "سجل حضور رسمي للورش والدورات التدريبية بالمدرسة." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

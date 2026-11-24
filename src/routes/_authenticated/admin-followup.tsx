@@ -20,9 +20,9 @@ export const Route = createFileRoute("/_authenticated/admin-followup")({
   },
   head: () => ({
     meta: [
-      { title: "متابعة الإداريين | منصة السلطان الذكية" },
+      { title: "متابعة الإداريين | منصة السلطان المدرسية" },
       { name: "description", content: "رصد مهام الإداريين واستخراجها من ملفات المهام وقياس نسب الإنجاز." },
-      { property: "og:title", content: "متابعة الإداريين | منصة السلطان الذكية" },
+      { property: "og:title", content: "متابعة الإداريين | منصة السلطان المدرسية" },
       { property: "og:description", content: "استمارات متابعة ذكية لكل دور إداري مع نسب الإنجاز والسجل." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

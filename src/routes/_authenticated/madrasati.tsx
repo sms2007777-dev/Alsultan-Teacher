@@ -19,9 +19,9 @@ export const Route = createFileRoute("/_authenticated/madrasati")({
   },
   head: () => ({
     meta: [
-      { title: "منصة مدرستي | منصة السلطان الذكية" },
+      { title: "منصة مدرستي | منصة السلطان المدرسية" },
       { name: "description", content: "رصد سريع لأعمال المعلمين: التحضير والواجبات والإثراءات والاختبارات وأعمال المنصة." },
-      { property: "og:title", content: "منصة مدرستي | منصة السلطان الذكية" },
+      { property: "og:title", content: "منصة مدرستي | منصة السلطان المدرسية" },
       { property: "og:description", content: "متابعة أسبوعية سريعة لأعمال المعلمين في مكان واحد." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

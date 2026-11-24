@@ -12,9 +12,9 @@ export const Route = createFileRoute("/_authenticated/discipline_/today")({
   },
   head: () => ({
     meta: [
-      { title: "أعمالي اليوم | منصة السلطان الذكية" },
+      { title: "أعمالي اليوم | منصة السلطان المدرسية" },
       { name: "description", content: "مناوب اليوم ومشرفو الفسحة وجدول الانتظار مع الإرسال عبر واتساب والطباعة." },
-      { property: "og:title", content: "أعمالي اليوم | منصة السلطان الذكية" },
+      { property: "og:title", content: "أعمالي اليوم | منصة السلطان المدرسية" },
       { property: "og:description", content: "مناوبة وإشراف وانتظار اليوم في رسالة واحدة." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

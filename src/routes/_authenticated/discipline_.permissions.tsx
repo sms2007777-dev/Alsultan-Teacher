@@ -16,9 +16,9 @@ export const Route = createFileRoute("/_authenticated/discipline_/permissions")(
     if (!context.isAdmin && !context.isTeacher && !context.isStaff) throw redirect({ to: "/dashboard" });
   },
   head: () => ({ meta: [
-    { title: "الاستئذان | منصة السلطان الذكية" },
+    { title: "الاستئذان | منصة السلطان المدرسية" },
     { name: "description", content: "تسجيل واعتماد الاستئذان بدون حصص أو مع تأمين الحصص." },
-    { property: "og:title", content: "الاستئذان | منصة السلطان الذكية" },
+    { property: "og:title", content: "الاستئذان | منصة السلطان المدرسية" },
     { property: "og:description", content: "نماذج الاستئذان وتأمين الحصص والاعتماد." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },

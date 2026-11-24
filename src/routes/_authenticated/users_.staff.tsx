@@ -16,9 +16,9 @@ export const Route = createFileRoute("/_authenticated/users_/staff")({
   },
   head: () => ({
     meta: [
-      { title: "الهيئة الإدارية | منصة السلطان الذكية" },
+      { title: "الهيئة الإدارية | منصة السلطان المدرسية" },
       { name: "description", content: "إضافة حسابات الهيئة الإدارية وتعديلها وتعطيلها مع تحديد الأدوار والصلاحيات." },
-      { property: "og:title", content: "الهيئة الإدارية | منصة السلطان الذكية" },
+      { property: "og:title", content: "الهيئة الإدارية | منصة السلطان المدرسية" },
       { property: "og:description", content: "حسابات الهيئة الإدارية وأدوارها وصلاحياتها." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

@@ -34,9 +34,9 @@ export const Route = createFileRoute('/_authenticated/growth_/volunteering')({
   beforeLoad: ({ context }) => { if (!context.isAdmin) throw redirect({ to: '/growth' }); },
   loader: ({ context }) => context.queryClient.ensureQueryData(options),
   head: () => ({ meta: [
-    { title: 'العمل التطوعي | منصة السلطان الذكية' },
+    { title: 'العمل التطوعي | منصة السلطان المدرسية' },
     { name: 'description', content: 'سجل ساعات العمل التطوعي للمعلمين والإداريين ومتابعة المشاركة وتقاريرها السنوية.' },
-    { property: 'og:title', content: 'العمل التطوعي | منصة السلطان الذكية' },
+    { property: 'og:title', content: 'العمل التطوعي | منصة السلطان المدرسية' },
     { property: 'og:description', content: 'جهود المعلمين التطوعية وساعات العطاء المسجلة.' },
     { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' },
   ] }), component: VolunteerPage,

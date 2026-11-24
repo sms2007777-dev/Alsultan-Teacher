@@ -14,9 +14,9 @@ export const Route = createFileRoute("/_authenticated/surveys")({
   beforeLoad: ({ context }) => { if (!context.isAdmin) throw redirect({ to: "/dashboard" }); },
   head: () => ({
     meta: [
-      { title: "الاستبانات | منصة السلطان الذكية" },
+      { title: "الاستبانات | منصة السلطان المدرسية" },
       { name: "description", content: "استبانات الجودة المدرسية: بناء البنود بالذكاء الاصطناعي ونشرها وتحليل نتائجها." },
-      { property: "og:title", content: "الاستبانات — منصة السلطان الذكية" },
+      { property: "og:title", content: "الاستبانات — منصة السلطان المدرسية" },
       { property: "og:description", content: "قياس الرضا والأثر وتحليل النتائج باحترافية." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

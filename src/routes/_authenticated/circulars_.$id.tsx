@@ -13,9 +13,9 @@ import { type CEvent, type Circular, type Recipient, deliverFile, exportCsv, fmt
 export const Route = createFileRoute("/_authenticated/circulars_/$id")({
   head: () => ({
     meta: [
-      { title: "تعميم | منصة السلطان الذكية" },
+      { title: "تعميم | منصة السلطان المدرسية" },
       { name: "description", content: "الإقرار والتوقيع الإلكتروني قبل فتح ملف التعميم." },
-      { property: "og:title", content: "تعميم | منصة السلطان الذكية" },
+      { property: "og:title", content: "تعميم | منصة السلطان المدرسية" },
       { property: "og:description", content: "وقّع إلكترونيًا على التعميم." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

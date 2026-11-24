@@ -20,12 +20,12 @@ type MyTask = { id: string; task: string; start_date: string | null; end_date: s
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
     meta: [
-      { title: "الرئيسية | منصة السلطان الذكية" },
+      { title: "الرئيسية | منصة السلطان المدرسية" },
       {
         name: "description",
-        content: "الواجهة القيادية لوكيل الشؤون التعليمية في منصة السلطان الذكية.",
+        content: "الواجهة القيادية لوكيل الشؤون التعليمية في منصة السلطان المدرسية.",
       },
-      { property: "og:title", content: "منصة السلطان الذكية – وكيل الشؤون التعليمية" },
+      { property: "og:title", content: "منصة السلطان المدرسية – وكيل الشؤون التعليمية" },
       {
         property: "og:description",
         content: "تجربة قيادية متقدمة لتنظيم ومتابعة الشؤون التعليمية.",
@@ -225,7 +225,7 @@ function Index() {
   const rail = (
     <div className="rail-grid flex h-full flex-col bg-rail text-rail-foreground">
       <div className="flex items-center gap-3 px-6 pb-8 pt-7">
-        <div className="rail-logo-frame"><img src={sultanLogo.url} alt="منصة السلطان الذكية" className="h-auto w-36" /></div>
+        <div className="rail-logo-frame"><img src={sultanLogo.url} alt="منصة السلطان المدرسية" className="h-auto w-36" /></div>
       </div>
       <nav className="flex-1 space-y-6 overflow-y-auto px-4 pb-6" aria-label="الأقسام">
         {groups.map((g) => (
@@ -330,7 +330,7 @@ function Index() {
             <IconCrown className="pointer-events-none absolute -top-8 start-1/3 h-56 w-56 text-gold opacity-[0.07]" strokeWidth={0.8} />
             <div className="relative grid gap-8 p-7 sm:p-10 lg:grid-cols-[1fr_auto] lg:items-end">
               <div>
-                <img src={sultanLogo.url} alt="منصة السلطان الذكية" className="mb-7 h-auto w-32 rounded-xl bg-white p-2 shadow-[0_14px_30px_-16px_oklch(0.08_0.04_264/0.5)] ring-1 ring-white/40 sm:w-36 lg:hidden" />
+                <img src={sultanLogo.url} alt="منصة السلطان المدرسية" className="mb-7 h-auto w-32 rounded-xl bg-white p-2 shadow-[0_14px_30px_-16px_oklch(0.08_0.04_264/0.5)] ring-1 ring-white/40 sm:w-36 lg:hidden" />
                 <h1 className="font-display text-2xl leading-[1.5] sm:text-3xl lg:text-4xl">
                   مرحبًا، {profile.display_name.split(" ")[0]}
                 </h1>

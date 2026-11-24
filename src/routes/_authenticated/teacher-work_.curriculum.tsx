@@ -20,9 +20,9 @@ export const Route = createFileRoute("/_authenticated/teacher-work_/curriculum")
   },
   head: () => ({
     meta: [
-      { title: "متابعة تنفيذ المنهج | منصة السلطان الذكية" },
+      { title: "متابعة تنفيذ المنهج | منصة السلطان المدرسية" },
       { name: "description", content: "رفع توزيع المنهج وربطه بالجدول المدرسي ومتابعة تنفيذ الدروس ونسب الموافقة ومبررات المعلمين." },
-      { property: "og:title", content: "متابعة تنفيذ المنهج | منصة السلطان الذكية" },
+      { property: "og:title", content: "متابعة تنفيذ المنهج | منصة السلطان المدرسية" },
       { property: "og:description", content: "متابعة ذكية لتنفيذ توزيع المنهج لكل معلم ومادة وفصل." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

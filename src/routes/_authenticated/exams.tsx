@@ -14,9 +14,9 @@ import { readDecision } from "@/lib/exam-committees";
 export const Route = createFileRoute("/_authenticated/exams")({
   beforeLoad: ({ context }) => { if (!context.isAdmin) throw redirect({ to: "/dashboard" }); },
   head: () => ({ meta: [
-    { title: "الاختبارات والكنترول | منصة السلطان الذكية" },
+    { title: "الاختبارات والكنترول | منصة السلطان المدرسية" },
     { name: "description", content: "إنهاء المنهج وتكليف الأسئلة ولجان الاختبارات والملاحظين ومكتبة النماذج." },
-    { property: "og:title", content: "الاختبارات والكنترول | منصة السلطان الذكية" },
+    { property: "og:title", content: "الاختبارات والكنترول | منصة السلطان المدرسية" },
     { property: "og:description", content: "إدارة الاختبارات واللجان والملاحظين والنماذج بتقارير قابلة للطباعة." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },

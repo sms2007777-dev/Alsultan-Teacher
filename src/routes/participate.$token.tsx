@@ -22,7 +22,7 @@ function PublicParticipation() {
   const [name, setName] = useState(''), [body, setBody] = useState(''), [website, setWebsite] = useState(''), [busy, setBusy] = useState(false), [done, setDone] = useState(false), [error, setError] = useState(''), [submissionId, setSubmissionId] = useState('');
   const state = receptionState(box);
   return <div dir="rtl" className="min-h-screen bg-background text-foreground">
-    <header className="border-b border-gold/30 bg-rail text-rail-foreground"><div className="mx-auto flex max-w-2xl items-center gap-4 px-5 py-5"><img src={box.school_logo || logo.url} alt={box.school_logo ? 'شعار المدرسة' : 'منصة السلطان الذكية'} className="h-16 w-24 shrink-0 rounded-md bg-card object-contain p-2" /><div className="min-w-0"><p className="font-display text-lg font-bold leading-8">{box.school_name}</p><p className="text-xs text-gold">صندوق المشاركة المدرسية</p></div></div></header>
+    <header className="border-b border-gold/30 bg-rail text-rail-foreground"><div className="mx-auto flex max-w-2xl items-center gap-4 px-5 py-5"><img src={box.school_logo || logo.url} alt={box.school_logo ? 'شعار المدرسة' : 'منصة السلطان المدرسية'} className="h-16 w-24 shrink-0 rounded-md bg-card object-contain p-2" /><div className="min-w-0"><p className="font-display text-lg font-bold leading-8">{box.school_name}</p><p className="text-xs text-gold">صندوق المشاركة المدرسية</p></div></div></header>
     <main className="mx-auto max-w-2xl px-5 py-10 sm:px-8">
       {done ? <section role="status" className="py-12 text-center"><CheckCircle2 className="mx-auto mb-6 size-16 text-status" /><h1 className="text-2xl font-bold leading-10">شكراً لمساهمتك، تم استلام مشاركتك بنجاح</h1></section> : <>
         <p className="mb-3 text-sm font-bold text-gold">{box.kind} · {box.audience}</p><h1 className="break-words font-display text-3xl font-bold leading-10">{box.title}</h1><p className="mt-5 whitespace-pre-wrap break-words leading-8 text-muted-foreground">{box.description}</p>
@@ -41,6 +41,6 @@ function PublicParticipation() {
           <Button className="h-12 w-full sm:w-auto" disabled={busy} type="submit"><Send className="size-4" />{busy ? 'جارٍ الإرسال…' : 'إرسال المشاركة'}</Button>
         </form>}
       </>}
-    </main><footer className="mx-auto max-w-2xl border-t border-border px-5 py-6 text-center text-xs text-muted-foreground">منصة السلطان الذكية</footer>
+    </main><footer className="mx-auto max-w-2xl border-t border-border px-5 py-6 text-center text-xs text-muted-foreground">منصة السلطان المدرسية</footer>
   </div>;
 }

@@ -8,7 +8,7 @@ import type { QQuestion } from "@/lib/quality-surveys";
 export const Route = createFileRoute("/q/$token")({
   head: () => ({
     meta: [
-      { title: "استبانة المدرسة | منصة السلطان الذكية" },
+      { title: "استبانة المدرسة | منصة السلطان المدرسية" },
       { name: "description", content: "شارك برأيك في استبانة المدرسة لتحسين جودة الأداء." },
       { property: "og:title", content: "استبانة المدرسة" },
       { property: "og:description", content: "رأيك يساعدنا على تطوير المدرسة." },

@@ -12,9 +12,9 @@ export const Route = createFileRoute("/_authenticated/discipline_/supervision")(
   },
   head: () => ({
     meta: [
-      { title: "الإشراف على الفسحة | منصة السلطان الذكية" },
+      { title: "الإشراف على الفسحة | منصة السلطان المدرسية" },
       { name: "description", content: "جدول أسبوعي لمشرفي الفسحة بتوليد تلقائي عادل أو اختيار يدوي." },
-      { property: "og:title", content: "الإشراف على الفسحة | منصة السلطان الذكية" },
+      { property: "og:title", content: "الإشراف على الفسحة | منصة السلطان المدرسية" },
       { property: "og:description", content: "جدول مشرفي الفسحة الأسبوعي." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

@@ -20,7 +20,7 @@ import { fetchBlock } from "@/lib/school-reports-data";
 export const Route = createFileRoute("/_authenticated/reports-center")({
   head: () => ({
     meta: [
-      { title: "مركز التقارير المدرسية الذكي | منصة السلطان الذكية" },
+      { title: "مركز التقارير المدرسية الذكي | منصة السلطان المدرسية" },
       { name: "description", content: "إنشاء التقارير المدرسية الموثقة بالصور والشواهد والإحصاءات من بيانات المنصة." },
       { property: "og:title", content: "مركز التقارير المدرسية الذكي" },
       { property: "og:description", content: "تقارير رسمية للطلاب والمعلمين والبرامج والإدارة جاهزة للطباعة." },
@@ -520,7 +520,7 @@ function ReportDoc({ r, blocks, analysis, urls, school, teachers }: {
       <section className="rep-page rep-cover">
         <div style={{ display: "flex", width: "100%", justifyContent: "space-between", alignItems: "center" }}>
           <img src={moeLogo} alt="وزارة التعليم" style={{ height: 80 }} />
-          <img src={sultanLogo.url} alt="منصة السلطان الذكية" style={{ height: 95 }} />
+          <img src={sultanLogo.url} alt="منصة السلطان المدرسية" style={{ height: 95 }} />
         </div>
         <div>
           <div style={{ fontSize: "14pt", fontWeight: 700, color: th.a }}>{school.name}</div>

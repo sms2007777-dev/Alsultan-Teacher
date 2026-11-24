@@ -13,7 +13,7 @@ const options = (token: string) => queryOptions({ queryKey: ["doc-request-public
 export const Route = createFileRoute("/doc-request/$token")({
   loader: ({ params, context }) => context.queryClient.ensureQueryData(options(params.token)),
   head: () => ({ meta: [
-    { title: "رفع مستند مطلوب | منصة السلطان الذكية" },
+    { title: "رفع مستند مطلوب | منصة السلطان المدرسية" },
     { name: "description", content: "ارفع المستند المطلوب من المدرسة بأمان." },
     { property: "og:title", content: "رفع مستند مطلوب – منصة السلطان" },
     { property: "og:description", content: "نموذج آمن لرفع المستندات والصور المطلوبة من المدرسة." },
@@ -52,7 +52,7 @@ function PublicUpload() {
   }
   return <main dir="rtl" className="mx-auto max-w-2xl px-4 py-10 sm:px-8">
     <FileUp className="mb-4 size-12 text-gold" />
-    <p className="text-sm text-muted-foreground">منصة السلطان الذكية · آخر موعد {data.due_date}</p>
+    <p className="text-sm text-muted-foreground">منصة السلطان المدرسية · آخر موعد {data.due_date}</p>
     <h1 className="mt-2 text-3xl font-bold leading-10">{data.title}</h1>
     {data.description && <p className="mt-4 whitespace-pre-line leading-8 text-muted-foreground">{data.description}</p>}
     {data.state !== "open" ? <Closed info={data} /> :
@@ -102,7 +102,7 @@ function MemberUpload({ token, info }: { token: string; info: Info }) {
       setDone(true);
     } catch (err) { setError(err instanceof Error ? err.message : "تعذر الرفع"); } finally { setBusy(false); }
   }
-  const head = <><FileUp className="mb-4 size-12 text-gold" /><p className="text-sm text-muted-foreground">منصة السلطان الذكية · {AUDIENCES[info.audience]} · آخر موعد {info.due_date}</p><h1 className="mt-2 text-3xl font-bold leading-10">{info.title}</h1>{info.description && <p className="mt-4 whitespace-pre-line leading-8 text-muted-foreground">{info.description}</p>}</>;
+  const head = <><FileUp className="mb-4 size-12 text-gold" /><p className="text-sm text-muted-foreground">منصة السلطان المدرسية · {AUDIENCES[info.audience]} · آخر موعد {info.due_date}</p><h1 className="mt-2 text-3xl font-bold leading-10">{info.title}</h1>{info.description && <p className="mt-4 whitespace-pre-line leading-8 text-muted-foreground">{info.description}</p>}</>;
   const box = "mt-8 rounded-2xl border border-border bg-card p-5 text-center shadow-sm";
   let body: React.ReactNode;
   if (done) body = <div className={box}><CheckCircle2 className="mx-auto mb-3 size-14 text-primary" /><p className="text-xl font-bold">تم رفع المستند بنجاح</p></div>;

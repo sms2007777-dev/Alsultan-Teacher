@@ -24,9 +24,9 @@ import { EvidenceThumbnail } from "@/components/evidence-thumbnail";
 export const Route = createFileRoute("/_authenticated/performance")({
   head: () => ({
     meta: [
-      { title: "شواهد الأداء والتقارير | منصة السلطان الذكية" },
+      { title: "شواهد الأداء والتقارير | منصة السلطان المدرسية" },
       { name: "description", content: "السيرة وشواهد الأداء والتقارير العربية مع تنظيم البنود وفهرس وطباعة وتصدير PDF." },
-      { property: "og:title", content: "شواهد الأداء والتقارير | منصة السلطان الذكية" },
+      { property: "og:title", content: "شواهد الأداء والتقارير | منصة السلطان المدرسية" },
       { property: "og:description", content: "شواهد الأداء والتقارير والبنود والشواهد المحفوظة." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

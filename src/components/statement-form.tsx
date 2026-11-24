@@ -82,7 +82,7 @@ export async function renderStatement(record: Rec) {
         <section className="statement-response"><h3>رد المعلم</h3><div className="statement-writing" /><div className="statement-sign"><span>اسم المعلم: {record.person_name}</span><span>التوقيع: ……………</span><span>تاريخ الرد: …………… هـ</span></div></section>
       </>}
       {(chunk.some(l => l.opinion && l.text) || i === chunks.length - 1) && <section className="statement-director"><h3>رأي مدير المدرسة</h3><div className="statement-body">{chunk.filter(l => l.opinion).map((l, n) => <div key={n}>{l.text || "\u00a0"}</div>)}</div>{i === chunks.length - 1 && <><div className="statement-writing short" /><div className="statement-sign"><span>الاسم: {record.values["principal_name"] || "……………"}</span><span>التوقيع: ……………</span><span>التاريخ: {hijri(record.values["principal_date"]) || "…………… هـ"}</span></div></>}</section>}
-      <footer>منصة السلطان الذكية · {ar(i + 1)} / {ar(chunks.length)}</footer>
+      <footer>منصة السلطان المدرسية · {ar(i + 1)} / {ar(chunks.length)}</footer>
     </article>)}</>));
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     await Promise.all(Array.from(host.querySelectorAll("img")).map(img => img.decode()));

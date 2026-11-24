@@ -13,9 +13,9 @@ export const Route = createFileRoute("/_authenticated/users_/classes_/$classId")
   },
   head: () => ({
     meta: [
-      { title: "إسناد الفصل | منصة السلطان الذكية" },
+      { title: "إسناد الفصل | منصة السلطان المدرسية" },
       { name: "description", content: "المواد المسندة لفصل دراسي وعدد حصصها ومعلميها مع تقرير قابل للطباعة." },
-      { property: "og:title", content: "إسناد الفصل | منصة السلطان الذكية" },
+      { property: "og:title", content: "إسناد الفصل | منصة السلطان المدرسية" },
       { property: "og:description", content: "المواد المسندة لفصل دراسي وعدد حصصها ومعلميها." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

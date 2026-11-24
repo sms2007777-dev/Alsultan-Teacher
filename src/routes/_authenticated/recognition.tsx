@@ -15,9 +15,9 @@ export const Route = createFileRoute("/_authenticated/recognition")({
   },
   head: () => ({
     meta: [
-      { title: "التحفيز والتكريم | منصة السلطان الذكية" },
+      { title: "التحفيز والتكريم | منصة السلطان المدرسية" },
       { name: "description", content: "نظام ذكي يحدد المعلمين المستحقين للتحفيز تلقائيًا من بيانات المنصة، مع سجل موحد للتكريم." },
-      { property: "og:title", content: "التحفيز والتكريم | منصة السلطان الذكية" },
+      { property: "og:title", content: "التحفيز والتكريم | منصة السلطان المدرسية" },
       { property: "og:description", content: "المستحقون للتحفيز وسجل التكريم بشكل آلي." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

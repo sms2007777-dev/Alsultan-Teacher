@@ -18,7 +18,7 @@ export const Route = createFileRoute("/_authenticated/madrasati_/analysis")({
   },
   head: () => ({
     meta: [
-      { title: "التحليل الذكي لتقارير مدرستي | منصة السلطان الذكية" },
+      { title: "التحليل الذكي لتقارير مدرستي | منصة السلطان المدرسية" },
       { name: "description", content: "تحليل تقارير منصة مدرستي من ملفات PDF وExcel وتفريغها في سجل أسبوعي وشهري مع مقارنة المعلمين." },
       { property: "og:title", content: "التحليل الذكي لتقارير مدرستي" },
       { property: "og:description", content: "رفع التقارير الأسبوعية وتحليلها ودمجها وطباعتها ومقارنة أداء المعلمين." },

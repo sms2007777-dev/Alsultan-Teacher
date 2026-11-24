@@ -9,9 +9,9 @@ export const Route = createFileRoute("/_authenticated/discipline")({
   },
   head: () => ({
     meta: [
-      { title: "الانضباط المدرسي | منصة السلطان الذكية" },
+      { title: "الانضباط المدرسي | منصة السلطان المدرسية" },
       { name: "description", content: "متابعة انضباط المعلمين: سجل الدوام والغياب والتأخر." },
-      { property: "og:title", content: "الانضباط المدرسي | منصة السلطان الذكية" },
+      { property: "og:title", content: "الانضباط المدرسي | منصة السلطان المدرسية" },
       { property: "og:description", content: "سجل الدوام والغياب والتأخر للمعلمين." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

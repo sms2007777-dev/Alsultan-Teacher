@@ -12,9 +12,9 @@ export const Route = createFileRoute("/_authenticated/discipline_/calendar")({
   },
   head: () => ({
     meta: [
-      { title: "التقويم المدرسي | منصة السلطان الذكية" },
+      { title: "التقويم المدرسي | منصة السلطان المدرسية" },
       { name: "description", content: "توزيع الأسابيع الدراسية والإجازات وملف التقويم المدرسي مع جدول الحصص اليومية." },
-      { property: "og:title", content: "التقويم المدرسي | منصة السلطان الذكية" },
+      { property: "og:title", content: "التقويم المدرسي | منصة السلطان المدرسية" },
       { property: "og:description", content: "أسابيع العام الدراسي وإجازاته وتوزيع الفصلين وملف التقويم الرسمي." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

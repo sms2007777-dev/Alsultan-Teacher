@@ -13,9 +13,9 @@ export const Route = createFileRoute("/_authenticated/performance_/impact")({
   beforeLoad: async () => { if (!(await canManagePerformanceTools())) throw redirect({ to: "/performance" }); },
   head: () => ({
     meta: [
-      { title: "أداة قياس الأثر | منصة السلطان الذكية" },
+      { title: "أداة قياس الأثر | منصة السلطان المدرسية" },
       { name: "description", content: "قياس الأثر القبلي والبعدي للبرامج والاختبارات التشخيصية مع تقرير A4 جاهز للطباعة." },
-      { property: "og:title", content: "أداة قياس الأثر | منصة السلطان الذكية" },
+      { property: "og:title", content: "أداة قياس الأثر | منصة السلطان المدرسية" },
       { property: "og:description", content: "احسب النسب ومقدار التغيّر ومستوى الأثر واطبع التقرير." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

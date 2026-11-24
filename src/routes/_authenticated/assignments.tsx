@@ -20,9 +20,9 @@ export const Route = createFileRoute("/_authenticated/assignments")({
   },
   head: () => ({
     meta: [
-      { title: "التكليفات واللجان | منصة السلطان الذكية" },
+      { title: "التكليفات واللجان | منصة السلطان المدرسية" },
       { name: "description", content: "إصدار قرارات تكليف منسوبي المدرسة وطباعتها، وإدارة اللجان المدرسية الرسمية." },
-      { property: "og:title", content: "التكليفات واللجان | منصة السلطان الذكية" },
+      { property: "og:title", content: "التكليفات واللجان | منصة السلطان المدرسية" },
       { property: "og:description", content: "قرارات التكليف واللجان المدرسية: الأعضاء والمهام والاجتماعات." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

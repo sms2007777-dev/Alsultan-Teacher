@@ -8,9 +8,9 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/forgot-password")({
   head: () => ({ meta: [
     { title: "استعادة كلمة المرور | منصة السلطان" },
-    { name: "description", content: "استعادة آمنة لكلمة مرور منصة السلطان الذكية." },
+    { name: "description", content: "استعادة آمنة لكلمة مرور منصة السلطان المدرسية." },
     { property: "og:title", content: "استعادة كلمة المرور | منصة السلطان" },
-    { property: "og:description", content: "استعادة آمنة لكلمة مرور منصة السلطان الذكية." },
+    { property: "og:description", content: "استعادة آمنة لكلمة مرور منصة السلطان المدرسية." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },
   ] }),

@@ -14,9 +14,9 @@ export const Route = createFileRoute("/_authenticated/plans_/delivery")({
   beforeLoad: ({ context }) => { if (!context.isAdmin) throw redirect({ to: "/plans" }); },
   head: () => ({
     meta: [
-      { title: "متابعة الإنجاز والتسليم | منصة السلطان الذكية" },
+      { title: "متابعة الإنجاز والتسليم | منصة السلطان المدرسية" },
       { name: "description", content: "متابعة إنجاز وتسليم بنود المتابعة لجميع مستخدمي المنصة مع تقرير فوري." },
-      { property: "og:title", content: "متابعة الإنجاز والتسليم | منصة السلطان الذكية" },
+      { property: "og:title", content: "متابعة الإنجاز والتسليم | منصة السلطان المدرسية" },
       { property: "og:description", content: "حالة كل مستخدم ونسبة الإنجاز وطباعة التقرير." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

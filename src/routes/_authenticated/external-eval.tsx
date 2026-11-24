@@ -6,9 +6,9 @@ import { ExternalEval } from "@/components/external-eval";
 export const Route = createFileRoute("/_authenticated/external-eval")({
   head: () => ({
     meta: [
-      { title: "التقويم الخارجي | منصة السلطان الذكية" },
+      { title: "التقويم الخارجي | منصة السلطان المدرسية" },
       { name: "description", content: "التقويم المدرسي الخارجي والذاتي: المؤشرات والشواهد ونقاط القوة وفرص التحسين وخطط المتابعة." },
-      { property: "og:title", content: "التقويم الخارجي | منصة السلطان الذكية" },
+      { property: "og:title", content: "التقويم الخارجي | منصة السلطان المدرسية" },
       { property: "og:description", content: "متابعة الجاهزية والتقويم الذاتي للمدرسة وخطة التحسين وتقرير المؤشرات والشواهد." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

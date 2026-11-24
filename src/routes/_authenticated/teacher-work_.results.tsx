@@ -36,9 +36,9 @@ export const Route = createFileRoute("/_authenticated/teacher-work_/results")({
   },
   head: () => ({
     meta: [
-      { title: "تحليل النتائج | منصة السلطان الذكية" },
+      { title: "تحليل النتائج | منصة السلطان المدرسية" },
       { name: "description", content: "تحليل نتائج الطلاب وتصنيفهم وبناء خطط علاجية وإثرائية ومتابعة أثرها." },
-      { property: "og:title", content: "تحليل النتائج | منصة السلطان الذكية" },
+      { property: "og:title", content: "تحليل النتائج | منصة السلطان المدرسية" },
       { property: "og:description", content: "تشخيص النتائج وخطط علاجية وإثرائية وتقرير قابل للطباعة." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

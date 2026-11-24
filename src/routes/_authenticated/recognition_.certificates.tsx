@@ -13,9 +13,9 @@ export const Route = createFileRoute("/_authenticated/recognition_/certificates"
   beforeLoad: ({ context }) => { if (!context.isAdmin) throw redirect({ to: "/recognition" }); },
   head: () => ({
     meta: [
-      { title: "شهادات الشكر والتقدير | منصة السلطان الذكية" },
+      { title: "شهادات الشكر والتقدير | منصة السلطان المدرسية" },
       { name: "description", content: "إصدار شهادات شكر وتقدير بعشرة تصاميم، إصدار جماعي، صياغة ذكية، ورقم تسلسلي لكل شهادة." },
-      { property: "og:title", content: "شهادات الشكر والتقدير | منصة السلطان الذكية" },
+      { property: "og:title", content: "شهادات الشكر والتقدير | منصة السلطان المدرسية" },
       { property: "og:description", content: "إصدار وطباعة شهادات الشكر والتقدير لمنسوبي المدرسة." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

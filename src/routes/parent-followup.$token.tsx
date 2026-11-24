@@ -7,7 +7,7 @@ import type { ParentFollowup } from '@/lib/parent-followup';
 import { ParentFollowupDoc } from '@/components/parent-followup-doc';
 import { Button } from '@/components/ui/button';
 export const Route=createFileRoute('/parent-followup/$token')({
- head:()=>({meta:[{title:'متابعة ولي الأمر | منصة السلطان الذكية'},{name:'description',content:'متابعة فردية معتمدة للخطة العلاجية وأهداف التعلم ودرجات الاختبارات.'},{property:'og:title',content:'متابعة ولي الأمر | منصة السلطان الذكية'},{property:'og:description',content:'نسخة خاصة ومعتمدة من متابعة الخطة العلاجية.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary'},{name:'robots',content:'noindex, nofollow, noarchive'},{name:'referrer',content:'no-referrer'}]}),component:ParentPage,
+ head:()=>({meta:[{title:'متابعة ولي الأمر | منصة السلطان المدرسية'},{name:'description',content:'متابعة فردية معتمدة للخطة العلاجية وأهداف التعلم ودرجات الاختبارات.'},{property:'og:title',content:'متابعة ولي الأمر | منصة السلطان المدرسية'},{property:'og:description',content:'نسخة خاصة ومعتمدة من متابعة الخطة العلاجية.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary'},{name:'robots',content:'noindex, nofollow, noarchive'},{name:'referrer',content:'no-referrer'}]}),component:ParentPage,
 });
 function ParentPage(){
  const {token}=Route.useParams(),read=useServerFn(readParentFollowup);

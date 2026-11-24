@@ -15,9 +15,9 @@ export const Route = createFileRoute("/_authenticated/discipline_/periods")({
     if (!context.isAdmin) throw redirect({ to: "/discipline" });
   },
   head: () => ({ meta: [
-    { title: "متابعة الحصص | منصة السلطان الذكية" },
+    { title: "متابعة الحصص | منصة السلطان المدرسية" },
     { name: "description", content: "استمارة متابعة تأخر دخول الحصص والخروج قبل انتهائها مع التقارير والإحصائيات." },
-    { property: "og:title", content: "متابعة الحصص | منصة السلطان الذكية" },
+    { property: "og:title", content: "متابعة الحصص | منصة السلطان المدرسية" },
     { property: "og:description", content: "رصد مخالفات الحصص والإجراءات المتخذة وتقارير الانضباط." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },

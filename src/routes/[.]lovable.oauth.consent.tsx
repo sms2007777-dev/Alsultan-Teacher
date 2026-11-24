@@ -14,10 +14,10 @@ const oauth = () => (supabase.auth as unknown as { oauth: OAuthApi }).oauth;
 export const Route = createFileRoute("/.lovable/oauth/consent")({
   ssr: false,
   head: () => ({ meta: [
-    { title: "تأكيد الدخول | منصة السلطان الذكية" },
-    { name: "description", content: "تأكيد الدخول إلى منصة مرتبطة بحساب منصة السلطان الذكية." },
-    { property: "og:title", content: "تأكيد الدخول | منصة السلطان الذكية" },
-    { property: "og:description", content: "تأكيد الدخول إلى منصة مرتبطة بحساب منصة السلطان الذكية." },
+    { title: "تأكيد الدخول | منصة السلطان المدرسية" },
+    { name: "description", content: "تأكيد الدخول إلى منصة مرتبطة بحساب منصة السلطان المدرسية." },
+    { property: "og:title", content: "تأكيد الدخول | منصة السلطان المدرسية" },
+    { property: "og:description", content: "تأكيد الدخول إلى منصة مرتبطة بحساب منصة السلطان المدرسية." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),
@@ -29,7 +29,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-5" dir="rtl">
       <div className="w-full max-w-md rounded-2xl border border-border bg-card p-7 text-center shadow-lg">
-        <img src={sultanLogo.url} alt="منصة السلطان الذكية" className="mx-auto mb-5 w-24" />
+        <img src={sultanLogo.url} alt="منصة السلطان المدرسية" className="mx-auto mb-5 w-24" />
         {children}
       </div>
     </main>
@@ -84,7 +84,7 @@ function Consent() {
     <Shell>
       <h1 className="font-display text-2xl font-extrabold">الدخول إلى {name}</h1>
       <p className="mt-3 text-sm leading-7 text-muted-foreground">
-        تطلب «{name}» الدخول بحسابك في منصة السلطان الذكية، وستحصل على اسمك وبريدك الإلكتروني فقط.
+        تطلب «{name}» الدخول بحسابك في منصة السلطان المدرسية، وستحصل على اسمك وبريدك الإلكتروني فقط.
       </p>
       {email && <p className="mt-3 rounded-lg bg-muted px-3 py-2 text-xs" dir="ltr">{email}</p>}
       <div className="mt-6 flex gap-3">

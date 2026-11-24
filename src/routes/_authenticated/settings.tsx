@@ -11,9 +11,9 @@ export const Route = createFileRoute("/_authenticated/settings")({
   },
   head: () => ({
     meta: [
-      { title: "الإعدادات العامة | منصة السلطان الذكية" },
+      { title: "الإعدادات العامة | منصة السلطان المدرسية" },
       { name: "description", content: "التقويم المدرسي والأسابيع الدراسية للعام 1448هـ." },
-      { property: "og:title", content: "الإعدادات العامة | منصة السلطان الذكية" },
+      { property: "og:title", content: "الإعدادات العامة | منصة السلطان المدرسية" },
       { property: "og:description", content: "ضبط التقويم المدرسي والأسابيع الدراسية." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

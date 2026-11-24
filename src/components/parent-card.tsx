@@ -132,7 +132,7 @@ export function ParentCards({ plan, students, max, info, analysisId, analyses = 
           {excellence ? <div ref={ref} data-parent-card className="relative overflow-hidden rounded-2xl border-4 border-gold bg-primary p-1 text-primary-foreground">
             <div className="relative overflow-hidden rounded-xl border border-gold/60 px-6 py-7 text-center" style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in oklab, var(--gold) 35%, transparent), transparent 60%)" }}>
               <span aria-hidden className="absolute start-4 top-4 text-2xl text-gold">✦</span><span aria-hidden className="absolute end-5 top-10 text-lg text-gold">✧</span><span aria-hidden className="absolute bottom-6 start-6 text-lg text-gold">✧</span><span aria-hidden className="absolute bottom-10 end-4 text-2xl text-gold">✦</span>
-              <p className="text-xs tracking-wide text-gold">{info.school || "منصة السلطان الذكية"}</p>
+              <p className="text-xs tracking-wide text-gold">{info.school || "منصة السلطان المدرسية"}</p>
               <div className="mx-auto mt-4 grid size-20 place-items-center rounded-full border-4 border-gold bg-gold text-4xl shadow-lg">🏆</div>
               <p className="mt-4 text-sm text-gold">شهادة فخر واعتزاز</p>
               <h3 className="mt-1 font-display text-2xl font-extrabold">بطلٌ متميّز</h3>
@@ -145,7 +145,7 @@ export function ParentCards({ plan, students, max, info, analysisId, analyses = 
               <div className="mt-5 flex justify-between gap-2 border-t border-gold/50 pt-3 text-xs opacity-90"><span className="w-full text-center font-bold">وكيل المدرسة / سلطان الخيبري</span></div>
             </div>
           </div> :           <div ref={ref} data-parent-card className="overflow-hidden rounded-lg border border-gold bg-card text-card-foreground">
-            <div className="border-b-4 border-gold bg-primary p-5 text-primary-foreground"><p className="text-xs">{info.school || "منصة السلطان الذكية"}</p><h3 className="mt-2 text-xl font-extrabold">{excellence ? "تميّزك يضيء المستقبل" : "معًا نحو خطوة أجمل"}</h3><p className="mt-1 text-sm">{excellence ? "بطاقة تحفيز وتميّز" : "بطاقة دعم التعلّم"} · {info.subject}</p></div>
+            <div className="border-b-4 border-gold bg-primary p-5 text-primary-foreground"><p className="text-xs">{info.school || "منصة السلطان المدرسية"}</p><h3 className="mt-2 text-xl font-extrabold">{excellence ? "تميّزك يضيء المستقبل" : "معًا نحو خطوة أجمل"}</h3><p className="mt-1 text-sm">{excellence ? "بطاقة تحفيز وتميّز" : "بطاقة دعم التعلّم"} · {info.subject}</p></div>
             <div className="space-y-5 p-5 text-sm [overflow-wrap:anywhere]">
               <div><p className="text-xs text-muted-foreground">نجم هذا الأسبوع</p><h4 className="mt-1 text-xl font-extrabold text-primary">{name}</h4><p className="mt-1 text-xs text-muted-foreground">{excellence ? gradeSectionLabel(successGrade(info.grade ?? ''),successSection(measured.section)) : gradeSectionLabel(info.grade ?? "", measured.section)}</p></div>
               <div className="border-s-4 border-gold ps-3"><b className="text-primary">هدفي</b><p className="mt-1 whitespace-pre-wrap">{draft.goal || "لم يحدد الهدف بعد"}</p></div>

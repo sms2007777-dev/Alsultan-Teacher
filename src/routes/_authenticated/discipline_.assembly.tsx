@@ -16,9 +16,9 @@ export const Route = createFileRoute("/_authenticated/discipline_/assembly")({
   },
   head: () => ({
     meta: [
-      { title: "الطابور الصباحي | منصة السلطان الذكية" },
+      { title: "الطابور الصباحي | منصة السلطان المدرسية" },
       { name: "description", content: "تسجيل حضور المعلمين وفاعليتهم في الطابور الصباحي بضغطة واحدة." },
-      { property: "og:title", content: "الطابور الصباحي | منصة السلطان الذكية" },
+      { property: "og:title", content: "الطابور الصباحي | منصة السلطان المدرسية" },
       { property: "og:description", content: "حضور وفاعلية المعلمين في الطابور الصباحي." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

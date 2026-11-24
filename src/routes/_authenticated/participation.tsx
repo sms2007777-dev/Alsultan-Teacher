@@ -7,7 +7,7 @@ import { participationAccess } from '@/lib/school-participation.functions';
 export const Route = createFileRoute('/_authenticated/participation')({
   beforeLoad: async () => ({ canManageBoxes: await participationAccess() }),
   loader: ({ context }) => context.canManageBoxes ? context.queryClient.ensureQueryData(participationOptions) : undefined,
-  head: () => ({ meta: [{ title: 'الصندوق والطلبات | منصة السلطان الذكية' }, { name: 'description', content: 'صناديق المشاركة المدرسية وطلبات المستندات والملفات ومتابعة الاستجابات.' }, { property: 'og:title', content: 'الصندوق والطلبات | منصة السلطان الذكية' }, { property: 'og:description', content: 'المشاركات المدرسية وطلبات المستندات في مكان واحد.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
+  head: () => ({ meta: [{ title: 'الصندوق والطلبات | منصة السلطان المدرسية' }, { name: 'description', content: 'صناديق المشاركة المدرسية وطلبات المستندات والملفات ومتابعة الاستجابات.' }, { property: 'og:title', content: 'الصندوق والطلبات | منصة السلطان المدرسية' }, { property: 'og:description', content: 'المشاركات المدرسية وطلبات المستندات في مكان واحد.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
   component: Page,
 });
 

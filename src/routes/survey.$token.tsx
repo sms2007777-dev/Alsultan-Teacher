@@ -10,7 +10,7 @@ import { getSurveyDirectory } from "@/lib/survey-directory.functions";
 export const Route = createFileRoute("/survey/$token")({
   head: () => ({
     meta: [
-      { title: "استبيان الاحتياجات التدريبية | منصة السلطان الذكية" },
+      { title: "استبيان الاحتياجات التدريبية | منصة السلطان المدرسية" },
       { name: "description", content: "استبيان لتحديد الاحتياجات التدريبية والنمو المهني لمنسوبي المدرسة." },
       { property: "og:title", content: "استبيان الاحتياجات التدريبية" },
       { property: "og:description", content: "شاركنا احتياجاتك التدريبية لنبني خطة النمو المهني للمدرسة." },

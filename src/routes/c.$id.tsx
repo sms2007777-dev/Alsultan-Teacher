@@ -7,9 +7,9 @@ export const Route = createFileRoute("/c/$id")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "تعميم رسمي | منصة السلطان الذكية" },
+      { title: "تعميم رسمي | منصة السلطان المدرسية" },
       { name: "description", content: "رابط تعميم رسمي يتطلب الدخول والتوقيع قبل الاطلاع." },
-      { property: "og:title", content: "تعميم رسمي | منصة السلطان الذكية" },
+      { property: "og:title", content: "تعميم رسمي | منصة السلطان المدرسية" },
       { property: "og:description", content: "سجّل دخولك ووقّع للاطلاع على التعميم." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

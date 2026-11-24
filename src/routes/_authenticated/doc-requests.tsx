@@ -14,7 +14,7 @@ import { AUDIENCES, acceptedMime, canSubmit, fileIssue, isPublicAudience, reques
 
 export const Route = createFileRoute("/_authenticated/doc-requests")({
   head: () => ({ meta: [
-    { title: "طلبات المستندات والملفات | منصة السلطان الذكية" },
+    { title: "طلبات المستندات والملفات | منصة السلطان المدرسية" },
     { name: "description", content: "إنشاء طلبات رفع المستندات ومتابعة الاستجابات واعتمادها." },
     { property: "og:title", content: "طلبات المستندات والملفات – منصة السلطان" },
     { property: "og:description", content: "طلبات رفع مستندات موجهة مع لوحة متابعة لكل طلب." },

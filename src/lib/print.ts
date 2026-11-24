@@ -7,7 +7,7 @@ function isEmbedded() {
   try { return window.self !== window.top; } catch { return true; }
 }
 
-const BRAND = "منصة السلطان الذكية";
+const BRAND = "منصة السلطان المدرسية";
 const FOOTER_ID = "sultan-print-footer";
 
 function footerHtml() {

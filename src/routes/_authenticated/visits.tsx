@@ -22,9 +22,9 @@ export const Route = createFileRoute("/_authenticated/visits")({
   loader: ({ context }) => context.queryClient.ensureQueryData(schoolPerformanceQuery(context.user.id)),
   head: () => ({
     meta: [
-      { title: "إدارة الأداء الوظيفي | منصة السلطان الذكية" },
+      { title: "إدارة الأداء الوظيفي | منصة السلطان المدرسية" },
       { name: "description", content: "إدارة تقييم أداء المعلم والوكيل والموجه الطلابي ومنسوبي المدرسة وفق نماذج وزارة التعليم، مع حفظ واعتماد ومتابعة الزيارات الصفية." },
-      { property: "og:title", content: "إدارة الأداء الوظيفي | منصة السلطان الذكية" },
+      { property: "og:title", content: "إدارة الأداء الوظيفي | منصة السلطان المدرسية" },
       { property: "og:description", content: "نماذج أداء مستقلة حسب الوظيفة بأوزان موثقة، وتقييمات محفوظة ومراجعة واعتماد واطلاع خاص لكل منسوب." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

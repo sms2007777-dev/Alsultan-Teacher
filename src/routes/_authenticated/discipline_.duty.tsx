@@ -19,9 +19,9 @@ export const Route = createFileRoute("/_authenticated/discipline_/duty")({
   loader: ({ context }) => context.isAdmin ? context.queryClient.ensureQueryData(dutySemesterQuery(context.user.id)) : null,
   head: () => ({
     meta: [
-      { title: "مناوبة نهاية الدوام | منصة السلطان الذكية" },
+      { title: "مناوبة نهاية الدوام | منصة السلطان المدرسية" },
       { name: "description", content: "مناوبة الفصل الثاني حسب التقويم وجدول الحصة السادسة، بأعداد فردية وتوزيع يدوي وتلقائي عادل وتقارير المناوبين." },
-      { property: "og:title", content: "مناوبة نهاية الدوام | منصة السلطان الذكية" },
+      { property: "og:title", content: "مناوبة نهاية الدوام | منصة السلطان المدرسية" },
       { property: "og:description", content: "توزيع المناوبة وفق الأعداد والجداول مع الحفاظ على الإسناد اليدوي والمتابعة الشهرية." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
