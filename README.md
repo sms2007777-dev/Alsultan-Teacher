@@ -1,14 +1,93 @@
-# Welcome to your Lovable project
+# منصة السلطان المدرسية
+
+أنشئ تصميمًا جديدًا بالكامل من الصفر لـ «منصة السلطان الذكية – وكيل الشؤون التعليمية»، بهوية بصرية عالمية وفاخرة تعكس القيادة التعليمية، التنظيم، الابتكار، الجودة، والتميز.
+
+أريد تجربة بصرية استثنائية وغير تقليدية بمستوى منصات SaaS العالمية والمنتجات التقنية الفاخرة، وليست واجهة مدرسية عادية.
+
+الهوية البصرية
+
+هوية عالمية متكاملة ومميزة للمنصة.
+
+ألوان أساسية: الأزرق الملكي + الذهبي بتوظيف راقٍ ومتوازن.
+
+تصميم حديث Premium مع لمسات هندسية وإبداعية.
+
+شعار «منصة السلطان» بأسلوب أنيق ومميز.
+
+خط عربي حديث وفخم وواضح.
+
+أيقونات موحدة، عصرية، هندسية، وذات شخصية بصرية واضحة.
+
+استخدام المساحات البيضاء والتباعد بشكل احترافي.
+
+ظلال وتأثيرات بصرية ناعمة جدًا.
+
+تجنب القوالب الجاهزة والتصاميم التقليدية والمظهر المزدحم.
+
+الصفحة الرئيسية
+
+أنشئ Dashboard رئيسية فاخرة ومنظمة تعرض الأقسام التالية على شكل بطاقات رئيسية كبيرة وأنيقة، لكل بطاقة أيقونة وهوية بصرية خاصة:
+
+إدارة المستخدمين
+
+الانضباط المدرسي
+
+التكليفات واللجان
+
+الجدول المدرسي
+
+منصة مدرستي
+
+أعمال المعلم
+
+النمو المهني
+
+الزيارات الصفية
+
+التحفيز والتكريم
+
+شواهد الأداء الوظيفي
+
+متابعة الإداريين
+
+الاختبارات والكنترول
+
+أسلوب التصميم
+
+RTL كامل.
+
+Responsive باحتراف للجوال والآيباد والكمبيوتر.
+
+واجهة نظيفة وفاخرة وسهلة الاستخدام.
+
+ترتيب بصري متوازن جدًا.
+
+بطاقات حديثة بحواف أنيقة وتفاصيل دقيقة.
+
+Micro-interactions وحركات انتقالية راقية.
+
+إبراز الهوية القيادية والتعليمية للمنصة.
+
+اجعل الصفحة تعطي انطباعًا فوريًا بأنها منصة تقنية احترافية متقدمة وليست نظامًا مدرسيًا تقليديًا.
+
+اجعل جميع العناصر متناسقة بصريًا وكأنها صُممت ضمن Design System عالمي واحد.
+
+مهم جدًا:
+لا تنشئ أي تفاصيل أو وظائف داخل الأقسام المذكورة. هذه الصفحة مخصصة للهوية البصرية والواجهة الرئيسية فقط، وسيتم بناء كل قسم بشكل مستقل لاحقًا.
+
+لا تستخدم تصميمًا جاهزًا أو نمطًا مكررًا. ابتكر هوية بصرية جديدة ومميزة لمنصة السلطان من الصفر.
 
 This project was built with [Lovable](https://lovable.dev).
 
+**Live app**: https://sultan-vision-platform.lovable.app
+
 ## Build with Lovable
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+Continue developing this project in the [Lovable editor](https://lovable.dev/projects/ea11f5de-45f0-4afc-bc41-fb4ac5ee46c7).
 
 - **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+- **Stay in sync**: every change made in Lovable is committed straight to this repository.
+- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
 
 ## Development
 
@@ -20,10 +99,3 @@ cd <repository-name>
 npm i
 npm run dev
 ```
-
-## Built with
-
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
