@@ -209,7 +209,7 @@ function Results({ s, all, resps, reload }: { s: Survey; all: Survey[]; resps: R
     const items = plan.map((p) => ({ id: crypto.randomUUID(), text: `${p.action} — المسؤول: ${p.owner} — الموعد: ${p.due} — المؤشر: ${p.indicator}`, status: null }));
     const { error } = await supabase.from("school_plans").insert({ category: "improvement", title: `خطة تحسين — ${s.title}`, items: items as never });
     setSending(false);
-    if (error) toast.error("تعذر الترحيل"); else toast.success("رُحّلت الخطة إلى «الخطط والمتابعة» ضمن خطط التحسين");
+    if (error) toast.error("تعذر الترحيل"); else toast.success("رُحّلت الخطة إلى «الخطط والمتابعة والتقارير» ضمن خطط التحسين");
   }
 
   async function runAll() {
@@ -294,7 +294,7 @@ function Results({ s, all, resps, reload }: { s: Survey; all: Survey[]; resps: R
             {!!a.plan?.length && (
               <div className="avoid mt-3">
                 <div className="flex items-center justify-between gap-2"><h3 className="font-bold text-primary">خطة التحسين المقترحة</h3>
-                  <button onClick={() => void toPlan()} disabled={sending} className="rounded-lg bg-primary px-3 py-1.5 text-xs text-primary-foreground print:hidden">{sending ? "جارٍ الترحيل…" : "ترحيل إلى الخطط والمتابعة"}</button></div>
+                  <button onClick={() => void toPlan()} disabled={sending} className="rounded-lg bg-primary px-3 py-1.5 text-xs text-primary-foreground print:hidden">{sending ? "جارٍ الترحيل…" : "ترحيل إلى الخطط والمتابعة والتقارير"}</button></div>
                 <table className="mt-2 w-full border-collapse text-xs">
                   <thead><tr className="bg-muted"><th className="border border-border p-1.5">م</th><th className="border border-border p-1.5 text-right">الجانب المستهدف</th><th className="border border-border p-1.5 text-right">الإجراء</th><th className="border border-border p-1.5">المسؤول</th><th className="border border-border p-1.5">الموعد</th><th className="border border-border p-1.5 text-right">مؤشر النجاح</th></tr></thead>
                   <tbody>{a.plan.map((p, i) => <tr key={i}><td className="border border-border p-1.5 text-center">{ar(i + 1)}</td><td className="border border-border p-1.5">{p.weakness}</td><td className="border border-border p-1.5">{p.action}</td><td className="border border-border p-1.5 text-center">{p.owner}</td><td className="border border-border p-1.5 text-center">{p.due}</td><td className="border border-border p-1.5">{p.indicator}</td></tr>)}</tbody>

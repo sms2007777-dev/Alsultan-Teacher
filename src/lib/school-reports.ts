@@ -22,7 +22,7 @@ export const SOURCES: { key: SourceKey; label: string; from: string }[] = [
   { key: "recognition", label: "التحفيز والتكريم", from: "التحفيز والتكريم" },
   { key: "meetings", label: "الاجتماعات واللقاءات", from: "اللجان ومجتمعات التعلم" },
   { key: "assignments", label: "التكليفات واللجان", from: "التكليفات واللجان" },
-  { key: "delivery", label: "متابعة الإنجاز والتسليم", from: "الخطط والمتابعة" },
+  { key: "delivery", label: "متابعة الإنجاز والتسليم", from: "الخطط والمتابعة والتقارير" },
   { key: "circulars", label: "التعاميم", from: "التعاميم" },
 ];
 

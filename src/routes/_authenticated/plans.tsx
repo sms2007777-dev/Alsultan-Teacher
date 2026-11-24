@@ -1,11 +1,11 @@
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { SchoolPlanPdf } from "@/components/school-plan-pdf";
 import { MyPlanExecution, PlanEvidence } from "@/components/plan-execution";
 import { assignPlanItem, planPersonKey, planSelectedPerson, usesUploadedEditor, type PlanPerson, type PlanTask } from "@/lib/plan-execution";
 import type { SchoolPlanItem } from "@/lib/school-plan-import";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Check, CheckCircle2, ClipboardList, Printer, ChevronLeft, Eye, FileUp, Loader2, Pencil, Plus, Save, Trash2, X } from "lucide-react";
+import { ArrowRight, Check, CheckCircle2, ClipboardList, FileText, Printer, ChevronLeft, Eye, FileUp, Loader2, Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { IconPlans } from "@/components/sultan-icons";
@@ -13,6 +13,7 @@ import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { AcademicWeeklyPlan, type WeeklyData } from "@/components/academic-weekly-plan";
 import { ResultImprovementPlan, blankResultData } from "@/components/result-improvement-plan";
+import { ReportsCenterPage } from "./reports-center";
 
 export const Route = createFileRoute("/_authenticated/plans")({
   beforeLoad: async ({ context }) => {
@@ -22,15 +23,14 @@ export const Route = createFileRoute("/_authenticated/plans")({
     const { data: tasks } = await supabase.rpc("my_plan_execution_tasks");
     const { data: codes } = await supabase.rpc("my_followup_codes");
     const hasAdminFollowup = Array.isArray(codes) && codes.length > 0;
-    if (!myCats.length && (!Array.isArray(tasks) || !tasks.length) && !hasAdminFollowup) throw redirect({ to: "/dashboard" });
     return { myCats, hasAdminFollowup };
   },
   head: () => ({
     meta: [
-      { title: "الخطط والمتابعة | منصة السلطان المدرسية" },
-      { name: "description", content: "خطط المدرسة وبنودها ومتابعة حالة إنجاز كل بند." },
-      { property: "og:title", content: "الخطط والمتابعة | منصة السلطان المدرسية" },
-      { property: "og:description", content: "رفع الخطط ومتابعة إنجاز بنودها بسهولة." },
+      { title: "الخطط والمتابعة والتقارير | منصة السلطان المدرسية" },
+      { name: "description", content: "خطط المدرسة وبنودها ومتابعة إنجازها ومركز التقارير المدرسية الموثقة." },
+      { property: "og:title", content: "الخطط والمتابعة والتقارير | منصة السلطان المدرسية" },
+      { property: "og:description", content: "رفع الخطط ومتابعة إنجاز بنودها وإنشاء تقارير موثقة بالصور والإحصاءات." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -73,11 +73,12 @@ async function deletePlanRow(p: Plan) {
 const pct = (items: Item[]) => items.length ? Math.round(items.reduce((a, i) => a + (i.status === "done" ? 100 : i.status === "progress" ? 50 : 0), 0) / items.length) : 0;
 
 function PlansPage() {
-  const { myCats, hasAdminFollowup } = Route.useRouteContext();
+  const { myCats, hasAdminFollowup, isAdmin, user } = Route.useRouteContext();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [loading, setLoading] = useState(true);
   const [cat, setCat] = useState<string | null>(null);
   const [showMine, setShowMine] = useState(false);
+  const [showReports, setShowReports] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [tasks, setTasks] = useState<PlanTask[]>([]);
 
@@ -139,19 +140,20 @@ function PlansPage() {
   return (
     <div dir="rtl" className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
       <div className="mb-6 flex min-w-0 items-center gap-3">
-        {cat || showMine
-          ? <button onClick={() => { setCat(null); setShowMine(false); }} className="rounded-lg border border-border p-2 hover:border-primary" aria-label="رجوع"><ArrowRight className="h-4 w-4" /></button>
+        {cat || showMine || showReports
+          ? <button onClick={() => { setCat(null); setShowMine(false); setShowReports(false); }} className="rounded-lg border border-border p-2 hover:border-primary" aria-label="رجوع"><ArrowRight className="h-4 w-4" /></button>
           : <Link to="/dashboard" className="rounded-lg border border-border p-2 hover:border-primary" aria-label="الرئيسية"><ArrowRight className="h-4 w-4" /></Link>}
         <div className="section-nav-glyph h-11 w-11"><IconPlans className="h-6 w-6" /></div>
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-extrabold">{catInfo ? catInfo.name : showMine ? "مسؤولياتي في تنفيذ الخطط" : "الخطط والمتابعة"}</h1>
-          <p className="text-xs text-muted-foreground">{catInfo?.hint ?? (mine ? "خطتك حسب وظيفتك في المدرسة" : "خطط المدرسة ومتابعة إنجاز بنودها")}</p>
+          <h1 className="text-2xl font-extrabold">{catInfo ? catInfo.name : showReports ? "مركز التقارير المدرسية الذكية" : showMine ? "مسؤولياتي في تنفيذ الخطط" : "الخطط والمتابعة والتقارير"}</h1>
+          <p className="text-xs text-muted-foreground">{catInfo?.hint ?? (showReports ? "تقارير موثقة بالصور والشواهد والإحصاءات من بيانات المنصة الفعلية" : mine ? "خطتك حسب وظيفتك في المدرسة" : "خطط المدرسة ومتابعة إنجاز بنودها")}</p>
         </div>
       </div>
 
       {showMine && !cat && !loading && <MyPlanExecution tasks={tasks} onSaved={() => void load()} />}
-      {!showMine && !cat && !loading && (myCats === null || myCats.length > 0) && <div className="mb-5 flex flex-wrap items-center gap-2 border-b border-border pb-4"><span className="text-sm font-bold">رفع خطة جديدة</span><select aria-label="نوع الخطة الجديدة" value={uploadCategory} onChange={(e) => setUploadCategory(e.target.value)} className="h-10 rounded-md border border-input bg-background px-2 text-sm">{visibleCats.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select><Button asChild disabled={importing}><label className="cursor-pointer"><FileUp />رفع PDF<input type="file" hidden accept="application/pdf" disabled={importing} onChange={(e) => { const f = e.target.files?.[0]; if (f) void importNew(f, uploadCategory); e.target.value = ""; }} /></label></Button></div>}
+      {!showMine && !showReports && !cat && !loading && (myCats === null || myCats.length > 0) && <div className="mb-5 flex flex-wrap items-center gap-2 border-b border-border pb-4"><span className="text-sm font-bold">رفع خطة جديدة</span><select aria-label="نوع الخطة الجديدة" value={uploadCategory} onChange={(e) => setUploadCategory(e.target.value)} className="h-10 rounded-md border border-input bg-background px-2 text-sm">{visibleCats.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select><Button asChild disabled={importing}><label className="cursor-pointer"><FileUp />رفع PDF<input type="file" hidden accept="application/pdf" disabled={importing} onChange={(e) => { const f = e.target.files?.[0]; if (f) void importNew(f, uploadCategory); e.target.value = ""; }} /></label></Button></div>}
       {loading ? <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+        : showReports ? <ReportsCenterPage embedded isAdmin={isAdmin} userId={user.id} />
         : showMine ? null : !cat ? (
           <div className="function-grid">
             {tasks.length > 0 && (
@@ -165,6 +167,14 @@ function PlansPage() {
               </button>
             )}
             {hasAdminFollowup && <Button asChild variant="ghost" className="section-nav-card h-auto justify-start whitespace-normal p-4 text-right"><Link to="/admin-followup"><ClipboardList className="section-nav-glyph h-6 w-6" /><span className="flex-1 text-lg font-extrabold">متابعة الإداريين</span><ChevronLeft className="h-4 w-4" /></Link></Button>}
+            <button onClick={() => setShowReports(true)} className="section-nav-card group min-h-0 p-4 text-right">
+              <div className="section-nav-glyph h-10 w-10"><FileText className="h-5 w-5" /></div>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-lg font-extrabold leading-7">مركز التقارير المدرسية الذكية</h3>
+                <p className="text-xs text-muted-foreground">تقارير موثقة بالصور والشواهد والإحصاءات من بيانات المنصة</p>
+              </div>
+              <ChevronLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </button>
             {!mine && (
               <Link to="/plans/delivery" className="section-nav-card group min-h-0 p-4 text-right">
                 <div className="section-nav-glyph h-10 w-10"><ClipboardList className="h-5 w-5" /></div>

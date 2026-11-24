@@ -28,7 +28,7 @@ export const Route = createFileRoute("/_authenticated/reports-center")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: Page,
+  component: ReportsCenterRoute,
 });
 
 type Item = { id: string; path: string; kind: "image" | "pdf"; name: string; caption: string; size: "s" | "m" | "l" };
@@ -61,8 +61,13 @@ async function sha(file: File) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
 }
 
-function Page() {
+function ReportsCenterRoute() {
   const { isAdmin, user } = Route.useRouteContext();
+  return <ReportsCenterPage isAdmin={isAdmin} userId={user.id} />;
+}
+
+/** Reports centre screen. `embedded` hides its own page header so it can open inside another section. */
+export function ReportsCenterPage({ embedded = false, isAdmin, userId }: { embedded?: boolean; isAdmin: boolean; userId: string }) {
   const [list, setList] = useState<Rep[]>([]);
   const [loading, setLoading] = useState(true);
   const [cur, setCur] = useState<Rep | null>(null);
@@ -76,7 +81,7 @@ function Page() {
       const [{ data: reps }, { data: ts }, { data: prof }, { data: sp }] = await Promise.all([
         supabase.from("school_reports").select("*").order("updated_at", { ascending: false }),
         supabase.from("teachers").select("id, full_name").order("full_name"),
-        supabase.from("profiles").select("display_name").eq("user_id", user.id).maybeSingle(),
+        supabase.from("profiles").select("display_name").eq("user_id", userId).maybeSingle(),
         supabase.from("school_profile").select("school_name, print_school, principal_name").eq("id", 1).maybeSingle(),
       ]);
       setList((reps ?? []) as unknown as Rep[]);
@@ -85,7 +90,7 @@ function Page() {
       setSchool({ name: sp?.print_school || sp?.school_name || "", principal: sp?.principal_name || "" });
       setLoading(false);
     })();
-  }, [user.id]);
+  }, [userId]);
 
   const shown = useMemo(() => list.filter((r) =>
     (!fy || r.academic_year === fy) && (!fs || r.semester === fs) && (!fc || r.category === fc)
@@ -94,7 +99,7 @@ function Page() {
   const upsertLocal = (r: Rep) => setList((l) => [r, ...l.filter((x) => x.id !== r.id)]);
 
   const copy = async (r: Rep) => {
-    const { data, error } = await supabase.from("school_reports").insert({ ...(toRow({ ...r, title: `${r.title} (نسخة)`, status: "draft", shared: false, snapshot: null }) as object), owner_id: user.id } as never).select().single();
+    const { data, error } = await supabase.from("school_reports").insert({ ...(toRow({ ...r, title: `${r.title} (نسخة)`, status: "draft", shared: false, snapshot: null }) as object), owner_id: userId } as never).select().single();
     if (error) { toast.error("تعذر النسخ"); return; }
     upsertLocal(data as unknown as Rep); toast.success("تم إنشاء نسخة جديدة");
   };
@@ -105,19 +110,19 @@ function Page() {
     setList((l) => l.filter((x) => x.id !== r.id));
   };
 
-  if (cur) return <Editor init={cur} isAdmin={isAdmin} userId={user.id} teachers={teachers} school={school} onBack={() => setCur(null)} onSaved={upsertLocal} />;
+  if (cur) return <Editor init={cur} isAdmin={isAdmin} userId={userId} teachers={teachers} school={school} onBack={() => setCur(null)} onSaved={upsertLocal} />;
 
   const years = [...new Set(["1448", ...list.map((r) => r.academic_year)])];
   return (
     <div dir="rtl" className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-      <div className="mb-6 flex items-center gap-3">
+      {!embedded && <div className="mb-6 flex items-center gap-3">
         <Link to="/dashboard" className="rounded-lg border border-border p-2 hover:border-primary" aria-label="رجوع"><ArrowRight className="h-4 w-4" /></Link>
         <div className="section-nav-glyph h-11 w-11"><FileText className="h-6 w-6" /></div>
         <div>
           <h1 className="text-2xl font-extrabold">مركز التقارير المدرسية الذكي</h1>
           <p className="text-xs text-muted-foreground">تقارير موثقة بالصور والشواهد والإحصاءات من بيانات المنصة الفعلية</p>
         </div>
-      </div>
+      </div>}
 
       <div className="function-grid mb-4">
         {CATEGORIES.map((c) => (
@@ -144,7 +149,7 @@ function Page() {
       {loading ? <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
         : !shown.length ? <p className="rounded-xl border border-dashed border-border p-10 text-center text-muted-foreground">لا توجد تقارير في الأرشيف بعد — اختر تصنيفًا بالأعلى لإنشاء تقرير</p>
         : <div className="grid gap-3 md:grid-cols-2">{shown.map((r) => {
-          const mine = r.owner_id === user.id || isAdmin;
+          const mine = r.owner_id === userId || isAdmin;
           return (
             <div key={r.id} className="flex items-start gap-3 rounded-xl border border-border bg-card p-4">
               <button onClick={() => setCur(r)} className="min-w-0 flex-1 text-right">
