@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Award, Loader2, Medal, Plus, Printer, Search, Sparkles, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { Logo } from "@/components/school-logo";
 import moeLogo from "@/assets/moe-official-logo.png";
 import { printPage } from "@/lib/print";
 import { CERT_DESIGNS, designOf, fillName, type CertDesign } from "@/lib/certificate-designs";
@@ -212,7 +213,7 @@ function Certificate({ c, school }: { c: Cert; school: string }) {
         <div style={{ height: "100%", border: `1.5px solid ${d.inner}`, padding: "28px 60px", boxSizing: "border-box", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
           <div style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "flex-start", fontSize: 14 }}>
             <div style={{ textAlign: "right", lineHeight: 1.7 }}>المملكة العربية السعودية<br />وزارة التعليم<br />{school}</div>
-            <img src={moeLogo} alt="" style={{ height: 80, filter: d.key === "night" ? "invert(1) brightness(1.6)" : undefined }} />
+            <div className="flex items-center gap-5"><img src={moeLogo} alt="وزارة التعليم" style={{ height: 64, filter: d.key === "night" ? "invert(1) brightness(1.6)" : undefined }} /><Logo print onBrand={d.key === "night"} className="h-14 w-32" /></div>
             <div style={{ textAlign: "left", lineHeight: 1.7 }}>الرقم: {num(c.serial)}<br />التاريخ: {HIJ(c.cert_date)}</div>
           </div>
           {d.ornament && <div style={{ color: d.accent, fontSize: 22, marginTop: 8 }}>{d.ornament}</div>}

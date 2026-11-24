@@ -7,7 +7,7 @@ export type CertDesign = {
 };
 
 export const CERT_DESIGNS: CertDesign[] = [
-  { key: "royal", label: "الشاملة الملكية", desc: "إطار مزدوج وزخرفة ذهبية", ink: "#173c78", accent: "#c6a047", bg: "#fffdf7", frame: "#173c78", inner: "#c6a047", frameWidth: 10, style: "double", ornament: "❖ ✦ ❖", titleFont: "var(--font-sans)" },
+  { key: "royal", label: "الشاملة الملكية", desc: "إطار مزدوج وزخرفة ذهبية", ink: "var(--royal-700)", accent: "var(--gold-700)", bg: "var(--print-paper)", frame: "var(--gold-500)", inner: "var(--gold-300)", frameWidth: 10, style: "double", ornament: "❖ ✦ ❖", titleFont: "var(--font-sans)" },
   { key: "official", label: "الرسمية الأنيقة", desc: "تصميم رسمي موحّد هادئ", ink: "#1f2937", accent: "#0f5132", bg: "#ffffff", frame: "#0f5132", inner: "#9ca3af", frameWidth: 6, style: "solid", ornament: "— ✧ —", titleFont: "var(--font-sans)" },
   { key: "open", label: "المفتوحة لأي موضوع", desc: "مساحة نص واسعة لأي مناسبة", ink: "#3b2f2f", accent: "#8b5e34", bg: "#fbf6ee", frame: "#8b5e34", inner: "#d4b483", frameWidth: 8, style: "ridge", ornament: "✿ ✿ ✿", titleFont: "var(--font-sans)" },
   { key: "short1", label: "المختصرة ١", desc: "سريعة بسطرين", ink: "#0c4a6e", accent: "#0284c7", bg: "#f8fcff", frame: "#0284c7", inner: "#bae6fd", frameWidth: 5, style: "solid", ornament: "•", titleFont: "var(--font-sans)", compact: true },

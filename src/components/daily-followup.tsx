@@ -11,6 +11,8 @@ import { toast } from "sonner";
 import "./daily-followup.css";
 import { DashboardAttendance } from '@/components/dashboard-attendance';
 import { useSchoolDayOff } from '@/hooks/use-school-day-off';
+import { dailyMetrics, metricChange } from '@/lib/dashboard-metrics';
+import { MetricTrend } from '@/components/metric-trend';
 
 type Overview = {
   absences: { name: string; kind: string; excused: boolean; note: string }[];
@@ -31,6 +33,17 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
   const [data, setData] = useState<Overview | null | undefined>(undefined);
   const [open, setOpen] = useState<Key | null>(null);
   const [busy, setBusy] = useState(false);
+  const [history, setHistory] = useState<ReturnType<typeof dailyMetrics>[]>([]);
+  useEffect(() => {
+    let active = true;
+    setHistory([]);
+    const dates = Array.from({ length: 5 }, (_, i) => { const day = new Date(date + 'T12:00:00'); day.setDate(day.getDate() - (5 - i)); return iso(day); });
+    void Promise.all(dates.map(d => supabase.rpc('daily_followup_overview', { _date: d }))).then(results => {
+      if (!active || results.some(r => r.error || !r.data)) return;
+      setHistory(results.map(r => dailyMetrics(r.data as unknown as Overview)));
+    });
+    return () => { active = false; };
+  }, [date]);
   const [year, setYear] = useState(1448);
   const [actions, setActions] = useState<{ rows: LatenessFollowupRow[]; from: string; to: string } | null>(null);
   const requestId = useRef(0);
@@ -95,15 +108,21 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
       </div>
 
       <div className="mt-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {tiles.filter(t => t.k !== "actions").map((t) => (
+        {tiles.filter(t => t.k !== "actions").map((t) => {
+          const key = t.k === 'actions' ? 'late' : t.k;
+          const previous = history.at(-1)?.[key];
+          const change = previous == null ? null : metricChange(t.n, previous);
+          return (
           <Button variant="ghost" key={t.k} onClick={() => setOpen(open === t.k ? null : t.k)} aria-expanded={open === t.k} aria-controls="daily-followup-details"
             data-tone={t.k} data-active={open === t.k} className="daily-metric">
             <div className="flex w-full items-center justify-between"><span className="daily-metric-icon">{t.icon}</span><ChevronDown className={`text-muted-foreground transition-transform ${open === t.k ? "rotate-180" : ""}`} /></div>
             <div className="daily-metric-number">{ar(t.n)}</div>
             <div className="text-sm font-bold leading-relaxed">{t.label}</div>
             <div className={`mt-2 flex items-center gap-1.5 text-xs ${t.alert ? "text-destructive" : "text-muted-foreground"}`}>{t.alert ? <AlertTriangle /> : <CheckCircle2 />}{t.sub}</div>
+            {change !== null && <div className={`mt-2 text-xs ${change > 0 ? 'text-warning' : change < 0 ? 'text-success' : 'text-muted-foreground'}`}>{change > 0 ? '+' : ''}{ar(change)}٪ عن اليوم السابق</div>}
+            <div className="mt-auto w-full pt-3"><MetricTrend values={[...history.map(h => h[key]), t.n]} /></div>
           </Button>
-        ))}
+        ); })}
       </div>
 
       <Button variant="outline" className="mt-4 h-auto w-full justify-between whitespace-normal p-5 text-start" onClick={() => setOpen(open === "actions" ? null : "actions")} aria-expanded={open === "actions"} aria-controls="daily-followup-details"><span className="flex items-center gap-3"><CalendarClock /><span>متابعة التأخر</span></span><span className="text-destructive">{actions ? ar(actions.rows.length) : "—"}</span><ChevronDown /></Button>

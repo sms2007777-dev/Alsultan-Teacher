@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { supabase } from '@/integrations/supabase/client';
 import { PrintHeader } from '@/components/print-header';
+import { BrandPrintHeader } from '@/components/brand-print-header';
 import { printPage } from '@/lib/print';
 import { reportNumber, reportPdfPages, type Report, type ReportFile } from '@/lib/performance-reports';
 import navy from '@/assets/portfolio-cover-navy-gold.jpeg.asset.json';
@@ -41,6 +42,7 @@ export function ReportDocument({ report, files, selected, onClose }: { report: R
   const meta = [['اسم التقرير', report.title], ['إعداد', report.teacher_name], ['الصف والفصل', report.grade_class], ['تاريخ التنفيذ', report.exec_date ? new Date(report.exec_date).toLocaleDateString('ar-SA-u-ca-islamic-umalqura') : ''], ['عدد المستهدفين', report.target_count != null ? reportNumber(report.target_count) : ''], ['العام الدراسي', report.academic_year ? `${report.academic_year} هـ` : '']].filter(([, v]) => v);
   const goals = report.goals.split('\n').map(l => l.replace(/^\s*[\d٠-٩]+[.)\-–]\s*|^\s*[-•]\s*/, '').trim()).filter(Boolean);
   const doc = images && <section className="rep-doc" dir="rtl">
+    <BrandPrintHeader />
     <PrintHeader title={report.title} />
     <table className="rep-meta"><tbody>{meta.map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}</tbody></table>
     {goals.length > 0 && <><h3>أهداف التقرير</h3><ol>{goals.map((g, i) => <li key={i}>{g}</li>)}</ol></>}

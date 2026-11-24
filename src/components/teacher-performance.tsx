@@ -3,6 +3,7 @@ import { CheckCircle2, Eye, EyeOff, Loader2, Plus, Printer, Save, Send, Trash2, 
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
+import { BrandPrintHeader } from '@/components/brand-print-header';
 import { printPage } from "@/lib/print";
 import { ar } from "@/lib/schedule-utils";
 import {
@@ -306,7 +307,7 @@ function PrintSheet({ children, onClose }: { children: ReactNode; onClose: () =>
       <button onClick={onClose} className={ghost}><X className="h-4 w-4" /> إغلاق</button>
       <button onClick={() => printPage()} className={primary}><Printer className="h-4 w-4" /> طباعة</button>
     </div>
-    <div className="tp-doc">{children}</div>
+    <div className="tp-doc"><BrandPrintHeader />{children}</div>
   </div>;
 }
 function SchoolSheet({ year, period, reviews, name }: { year: string; period: Period; reviews: Review[]; name: (id: string) => string }) {

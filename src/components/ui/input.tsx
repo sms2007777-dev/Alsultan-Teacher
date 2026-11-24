@@ -2,10 +2,14 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
-  ({ className, type, ...props }, ref) => {
+const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input"> & { error?: string }>(
+  ({ className, type, error, id, ...props }, ref) => {
+    const generatedId = React.useId();
+    const errorId = `${id ?? generatedId}-error`;
     return (
+      <>
       <input
+        id={id}
         type={type}
         className={cn(
           "flex h-9 w-full rounded-[var(--radius-field)] border border-input bg-background px-3 py-1 text-base shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
@@ -13,7 +17,11 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
         )}
         ref={ref}
         {...props}
+        aria-invalid={error ? true : props['aria-invalid']}
+        aria-describedby={error ? [props['aria-describedby'], errorId].filter(Boolean).join(' ') : props['aria-describedby']}
       />
+      {error && <p id={errorId} role="alert" className="mt-1 text-xs text-destructive">{error}</p>}
+      </>
     );
   },
 );
