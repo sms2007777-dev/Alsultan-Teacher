@@ -110,8 +110,8 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2 text-center text-sm">
           <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-2"><b className="block text-lg text-destructive">{low.length}</b>متعثر</div>
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-2"><b className="block text-lg text-amber-700">{nearL.length}</b>يحتاج دعمًا</div>
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-2"><b className="block text-lg text-emerald-700">{top.length}</b>متميز</div>
+          <div className="rounded-xl border border-warning/30 bg-warning/5 p-2"><b className="block text-lg text-warning">{nearL.length}</b>يحتاج دعمًا</div>
+          <div className="rounded-xl border border-success/30 bg-success/5 p-2"><b className="block text-lg text-success">{top.length}</b>متميز</div>
         </div>
       </section>
 
@@ -120,7 +120,7 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
           {plans.map((p) => { const pr = Math.min(100, Math.round((p.sessions.length / (p.sessionsPlanned || 1)) * 100)); const g = planGain(p, scoreOf, max); return (
             <div key={p.id} className={`${card} border-s-4 ${p.type === "rem" ? "border-s-destructive" : "border-s-emerald-600"} ${p.status === "done" ? "opacity-75" : ""}`}>
               <div className="flex flex-wrap gap-1 text-[11px] font-bold">
-                <span className={`rounded-full px-2 py-0.5 ${p.type === "rem" ? "bg-destructive/10 text-destructive" : "bg-emerald-500/10 text-emerald-700"}`}>{p.type === "rem" ? "علاجية" : "إثرائية"}</span>
+                <span className={`rounded-full px-2 py-0.5 ${p.type === "rem" ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success"}`}>{p.type === "rem" ? "علاجية" : "إثرائية"}</span>
                 <span className="rounded-full bg-muted px-2 py-0.5">{p.status === "done" ? "مكتملة" : "نشطة"}</span>
                 <span className="rounded-full bg-muted px-2 py-0.5">{p.students.length === 1 ? "فردية" : "جماعية"}</span>
               </div>
@@ -130,7 +130,7 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
               <p className="text-xs text-muted-foreground">📅 {p.start} ← {p.end} · {p.weeks} أسابيع · 🧠 {p.strategy}</p>
               {p.students.length > 1 && <p className="mt-1 text-xs">👥 {p.students.length} طالب: {p.students.slice(0, 4).join("، ")}{p.students.length > 4 ? " ..." : ""}</p>}
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${pr}%` }} /></div>
-              <p className="mt-1 text-xs">الجلسات: {p.sessions.length} / {p.sessionsPlanned}{g != null && <b className={`ms-2 ${g >= 0 ? "text-emerald-700" : "text-destructive"}`}>الأثر: {g >= 0 ? "+" : ""}{r1(g)}%</b>}</p>
+              <p className="mt-1 text-xs">الجلسات: {p.sessions.length} / {p.sessionsPlanned}{g != null && <b className={`ms-2 ${g >= 0 ? "text-success" : "text-destructive"}`}>الأثر: {g >= 0 ? "+" : ""}{r1(g)}%</b>}</p>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 <button onClick={() => setFollow(follow === p.id ? null : p.id)} className={`${btn} border border-primary text-primary`}>📈 الجلسات</button>
                 <button onClick={() => setMeasure(measure === p.id ? null : p.id)} className={`${btn} border border-border`}><RotateCcw className="h-3.5 w-3.5" /> إعادة القياس</button>
@@ -156,7 +156,7 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
                         <input className="flex-1 rounded border border-input bg-background px-1" placeholder="موضوع الجلسة / المهارة" value={s.topic} onChange={(e) => upd(p.id, { sessions: p.sessions.map((x) => (x.id === s.id ? { ...x, topic: e.target.value } : x)) })} />
                         <button onClick={() => upd(p.id, { sessions: p.sessions.filter((x) => x.id !== s.id) })} className="text-destructive" aria-label="حذف"><Trash2 className="h-3.5 w-3.5" /></button></div>
                       <div className="mt-1 flex flex-wrap gap-1">{p.students.map((n) => { const ab = s.absent.includes(n); return (
-                        <button key={n} onClick={() => upd(p.id, { sessions: p.sessions.map((x) => (x.id === s.id ? { ...x, absent: ab ? x.absent.filter((y) => y !== n) : [...x.absent, n] } : x)) })} className={`rounded-full px-2 py-0.5 ${ab ? "bg-destructive/10 text-destructive line-through" : "bg-emerald-500/10 text-emerald-700"}`}>{n}</button>); })}</div>
+                        <button key={n} onClick={() => upd(p.id, { sessions: p.sessions.map((x) => (x.id === s.id ? { ...x, absent: ab ? x.absent.filter((y) => y !== n) : [...x.absent, n] } : x)) })} className={`rounded-full px-2 py-0.5 ${ab ? "bg-destructive/10 text-destructive line-through" : "bg-success/10 text-success"}`}>{n}</button>); })}</div>
                     </div>
                   ))}
                   <button onClick={() => upd(p.id, { sessions: [...p.sessions, { id: uid(), date: today(), topic: "", absent: [] }] })} className={`${btn} bg-primary text-primary-foreground`}><Plus className="h-3.5 w-3.5" /> تسجيل جلسة</button>
@@ -171,7 +171,7 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
                     <tbody>{p.students.map((n) => { const a = scoreOf(n), b = p.post[n]; return (
                       <tr key={n}><td>{n}</td><td className="text-center">{isG(a) ? a : "—"}</td>
                         <td className="text-center"><input className="h-7 w-16 rounded border border-input bg-background text-center" defaultValue={isG(b) ? String(b) : ""} onBlur={(e) => { const v = e.target.value.trim() === "" ? null : +e.target.value; upd(p.id, { post: { ...p.post, [n]: isG(v) ? v : null } }); }} /></td>
-                        <td className={`text-center font-bold ${isG(a) && isG(b) ? (b - a >= 0 ? "text-emerald-700" : "text-destructive") : ""}`}>{isG(a) && isG(b) ? `${b - a > 0 ? "+" : ""}${r1(b - a)}` : "—"}</td></tr>); })}</tbody></table>
+                        <td className={`text-center font-bold ${isG(a) && isG(b) ? (b - a >= 0 ? "text-success" : "text-destructive") : ""}`}>{isG(a) && isG(b) ? `${b - a > 0 ? "+" : ""}${r1(b - a)}` : "—"}</td></tr>); })}</tbody></table>
                 </div>
               )}
             </div>

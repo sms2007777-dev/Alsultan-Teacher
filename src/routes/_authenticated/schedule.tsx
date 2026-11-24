@@ -1006,7 +1006,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
           <button onClick={generate} disabled={!needs.length} className="inline-flex h-10 items-center gap-2 rounded-lg bg-gold px-4 text-sm font-bold text-primary-foreground transition hover:-translate-y-0.5 disabled:opacity-50"><Wand2 className="h-4 w-4" />توليد تلقائي بعدالة</button>
           <button onClick={save} disabled={!dirty} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50"><Save className="h-4 w-4" />حفظ</button>
           <button onClick={() => printPage()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary hover:border-gold"><Printer className="h-4 w-4" />طباعة للتوقيع</button>
-          <button onClick={sharePdf} disabled={sharing || !needs.length} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[hsl(var(--success,142_70%_35%))] px-4 text-sm font-bold text-primary-foreground disabled:opacity-50" style={{ background: "var(--success)" }}>{sharing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}إرسال PDF عبر واتساب</button>
+          <button onClick={sharePdf} disabled={sharing || !needs.length} className="inline-flex h-10 items-center gap-2 rounded-lg bg-success px-4 text-sm font-bold text-primary-foreground disabled:opacity-50">{sharing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}إرسال PDF عبر واتساب</button>
           <button onClick={() => setNotifyPanel(!notifyPanel)} disabled={!myList.length} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary hover:border-gold disabled:opacity-50"><MessageCircle className="h-4 w-4" />إبلاغ كل منتظر</button>
           {dirty && <span className="self-center text-xs text-gold">تغييرات غير محفوظة</span>}
         </div>
@@ -1029,7 +1029,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
               {myList.map((g) => (
                 <div key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
                   <div><span className="font-bold">{g.name}</span><span className="ms-2 text-xs text-muted-foreground">{g.items.map((i) => `الحصة ${ar(i.period)}`).join("، ")}</span>{!g.phone && <span className="ms-2 text-[10px] text-destructive">لا يوجد رقم جوال</span>}</div>
-                  <a href={waLink(g.phone, teacherMsg(g))} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold text-primary-foreground" style={{ background: "var(--success)" }}><Send className="h-3 w-3" />إرسال</a>
+                  <a href={waLink(g.phone, teacherMsg(g))} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold text-on-brand bg-success"><Send className="h-3 w-3" />إرسال</a>
                 </div>
               ))}
             </div>

@@ -11,7 +11,7 @@ import { PrintHeader } from "@/components/print-header";
 type St = "attended" | "absent" | "exempt";
 const LBL: Record<St, string> = { attended: "تم الحضور", absent: "لم يتم الحضور", exempt: "غير ملزمة" };
 const CLS: Record<St, string> = {
-  attended: "bg-sky-500 text-white",
+  attended: "bg-info text-on-brand",
   absent: "bg-destructive text-destructive-foreground",
   exempt: "bg-muted-foreground text-background",
 };
@@ -105,7 +105,7 @@ export function MandatoryCourses() {
             <div className="text-xs text-muted-foreground">تاريخ التعميم: {cur.circular_date || "—"} · الجهة: {cur.provider || "—"}</div>
           </div>
           <div className="flex flex-wrap gap-2 text-xs">
-            <span className="rounded-full bg-sky-100 px-2 py-1 text-sky-800">حضر: {ar(counts.attended)}</span>
+            <span className="rounded-full bg-info px-2 py-1 text-info">حضر: {ar(counts.attended)}</span>
             <span className="rounded-full bg-destructive/10 px-2 py-1 text-destructive">لم يحضر: {ar(counts.absent)}</span>
             <span className="rounded-full bg-muted px-2 py-1">غير ملزمة: {ar(counts.exempt)}</span>
             <span className="rounded-full bg-muted px-2 py-1">غير مرصود: {ar(counts.none)}</span>

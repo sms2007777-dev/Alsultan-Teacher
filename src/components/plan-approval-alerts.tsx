@@ -51,7 +51,7 @@ export function PlanApprovalAlerts({ groups }: { groups: G[] }) {
       </div>
       <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
         <div className="rounded-xl bg-muted/40 p-2"><p className="text-xl font-extrabold text-primary">{all.length}</p><p className="text-[11px] text-muted-foreground">إجمالي الخطط</p></div>
-        <div className="rounded-xl bg-emerald-500/10 p-2"><p className="text-xl font-extrabold text-emerald-700">{approved}</p><p className="text-[11px] text-muted-foreground">معتمدة</p></div>
+        <div className="rounded-xl bg-success/10 p-2"><p className="text-xl font-extrabold text-success">{approved}</p><p className="text-[11px] text-muted-foreground">معتمدة</p></div>
         <div className="rounded-xl bg-destructive/10 p-2"><p className="text-xl font-extrabold text-destructive">{pending}</p><p className="text-[11px] text-muted-foreground">بانتظار الاعتماد</p></div>
         <div className="rounded-xl bg-accent/15 p-2"><p className="text-xl font-extrabold text-primary">{active} / {byT.length}</p><p className="text-[11px] text-muted-foreground">معلمون بدؤوا الاعتماد</p></div>
       </div>
@@ -61,16 +61,16 @@ export function PlanApprovalAlerts({ groups }: { groups: G[] }) {
       <div className="mt-3 flex flex-wrap gap-1.5">{tabBtn("t", "حسب المعلم")}{tabBtn("recent", `آخر الحركات (${recent.length})`)}{tabBtn("pending", `المتبقية (${pending})`)}</div>
 
       {tab === "t" && <div className="mt-2 max-h-72 overflow-auto"><table className="w-full text-xs"><thead><tr className="bg-muted text-primary"><th className="p-1.5 text-start">المعلم</th><th>الخطط</th><th>معتمدة</th><th>متبقية</th><th>النسبة</th><th>آخر اعتماد</th></tr></thead><tbody>
-        {byT.map((t) => <tr key={t.name} className="border-b border-border text-center"><td className="p-1.5 text-start font-bold"><button className="hover:underline" onClick={() => { setWho(t.name); setTab("pending"); }}>{t.name}</button></td><td>{t.total}</td><td className="text-emerald-700">{t.ok}</td><td className="text-destructive">{t.total - t.ok}</td>
-          <td><div className="flex items-center gap-1"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><div className={`h-full ${t.pct === 100 ? "bg-emerald-600" : "bg-accent"}`} style={{ width: `${t.pct}%` }} /></div>{t.pct}%</div></td>
+        {byT.map((t) => <tr key={t.name} className="border-b border-border text-center"><td className="p-1.5 text-start font-bold"><button className="hover:underline" onClick={() => { setWho(t.name); setTab("pending"); }}>{t.name}</button></td><td>{t.total}</td><td className="text-success">{t.ok}</td><td className="text-destructive">{t.total - t.ok}</td>
+          <td><div className="flex items-center gap-1"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><div className={`h-full ${t.pct === 100 ? "bg-success" : "bg-accent"}`} style={{ width: `${t.pct}%` }} /></div>{t.pct}%</div></td>
           <td>{t.last ? dt(t.last) : <span className="text-muted-foreground">لم يبدأ</span>}</td></tr>)}
       </tbody></table></div>}
 
-      {tab === "recent" && <div className="mt-2">{recent.length ? <ul className="max-h-60 space-y-1 overflow-auto text-xs">{recent.map((r) => <li key={r.plan_id} className="flex items-center gap-1.5 rounded-lg bg-muted/30 px-2 py-1"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />اعتمد <b>{r.teacher_name}</b> خطة <b>{stu.get(r.plan_id)?.p.students[0] ?? ""}</b>{stu.get(r.plan_id)?.subject ? ` · ${stu.get(r.plan_id)?.subject}` : ""} · {dt(r.approved_at)}</li>)}</ul> : <p className="text-xs text-muted-foreground">لا توجد اعتمادات خلال آخر ٧ أيام.</p>}</div>}
+      {tab === "recent" && <div className="mt-2">{recent.length ? <ul className="max-h-60 space-y-1 overflow-auto text-xs">{recent.map((r) => <li key={r.plan_id} className="flex items-center gap-1.5 rounded-lg bg-muted/30 px-2 py-1"><CheckCircle2 className="h-3.5 w-3.5 text-success" />اعتمد <b>{r.teacher_name}</b> خطة <b>{stu.get(r.plan_id)?.p.students[0] ?? ""}</b>{stu.get(r.plan_id)?.subject ? ` · ${stu.get(r.plan_id)?.subject}` : ""} · {dt(r.approved_at)}</li>)}</ul> : <p className="text-xs text-muted-foreground">لا توجد اعتمادات خلال آخر ٧ أيام.</p>}</div>}
 
       {tab === "pending" && <div className="mt-2">
         <div className="mb-2 flex items-center gap-2 text-xs"><Users className="h-4 w-4 text-primary" /><select className="h-8 rounded-lg border border-border bg-background px-2" value={who} onChange={(e) => setWho(e.target.value)}><option value="">كل المعلمين</option>{byT.map((t) => <option key={t.name} value={t.name}>{t.name}</option>)}</select><span className="text-muted-foreground">{pendList.length} خطة</span></div>
-        {pendList.length ? <ul className="max-h-60 space-y-1 overflow-auto text-xs">{pendList.slice(0, 200).map((x) => <li key={x.p.id} className="flex items-center gap-1.5 rounded-lg bg-destructive/5 px-2 py-1"><Clock className="h-3.5 w-3.5 text-destructive" /><b>{x.p.students[0] ?? x.p.title}</b> · {x.subject} · {x.teacher}</li>)}</ul> : <p className="text-xs text-emerald-700">كل الخطط معتمدة 🎉</p>}
+        {pendList.length ? <ul className="max-h-60 space-y-1 overflow-auto text-xs">{pendList.slice(0, 200).map((x) => <li key={x.p.id} className="flex items-center gap-1.5 rounded-lg bg-destructive/5 px-2 py-1"><Clock className="h-3.5 w-3.5 text-destructive" /><b>{x.p.students[0] ?? x.p.title}</b> · {x.subject} · {x.teacher}</li>)}</ul> : <p className="text-xs text-success">كل الخطط معتمدة 🎉</p>}
       </div>}
     </div>
   );

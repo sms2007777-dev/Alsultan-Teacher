@@ -102,7 +102,7 @@ function RecognitionPage() {
   useEffect(() => { const f = () => { setPrinting(false); setBoardPrint(false); }; window.addEventListener("afterprint", f); return () => window.removeEventListener("afterprint", f); }, []);
 
   if (boardPrint) return (
-    <div dir="rtl" className="rc-print bg-white p-6 text-black">
+    <div dir="rtl" className="rc-print bg-print-paper p-6 text-print-ink">
       <style>{`@media print{@page{size:A4 landscape;margin:10mm}.no-print{display:none!important}} .rc-print table{width:100%;border-collapse:collapse;font-size:11px}.rc-print th,.rc-print td{border:1px solid var(--print-rule);padding:5px;text-align:center}.rc-print th{background:var(--royal-100)}`}</style>
       <div className="no-print mb-4 flex gap-2"><button onClick={() => setBoardPrint(false)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={() => printPage()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button></div>
       <PrintHeader title="تقرير الأداء والتقدير العام للمعلمين" sub={`الفترة: ${period === "day" ? "يومي" : period === "week" ? "أسبوعي" : "شهري"}`} />
@@ -112,7 +112,7 @@ function RecognitionPage() {
     </div>
   );
   if (printing) return (
-    <div dir="rtl" className="rc-print bg-white p-6 text-black">
+    <div dir="rtl" className="rc-print bg-print-paper p-6 text-print-ink">
       <style>{`@media print{@page{size:A4 landscape;margin:10mm}.no-print{display:none!important}} .rc-print table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}.rc-print th,.rc-print td{border:1px solid var(--print-rule);padding:5px;vertical-align:top;overflow-wrap:break-word}.rc-print th{background:var(--royal-100)}`}</style>
       <div className="no-print mb-4 flex gap-2"><button onClick={() => setPrinting(false)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={() => printPage()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button></div>
       <PrintHeader title="سجل التحفيز والتكريم" />
@@ -243,7 +243,7 @@ function RecognitionPage() {
       </main>
 
       {form && (
-        <div className="fixed inset-0 z-50 grid place-items-end bg-black/40 sm:place-items-center" onClick={() => setForm(null)}>
+        <div className="fixed inset-0 z-50 grid place-items-end bg-overlay sm:place-items-center" onClick={() => setForm(null)}>
           <div onClick={(e) => e.stopPropagation()} className="w-full max-w-lg space-y-3 rounded-t-2xl bg-card p-5 sm:rounded-2xl">
             <div className="flex items-center"><h2 className="font-display text-lg">{form.id ? "تعديل التكريم" : "تكريم معلم 🎖️"}</h2><button onClick={() => setForm(null)} className="ms-auto rounded p-1 hover:bg-muted" aria-label="إغلاق"><X className="h-5 w-5" /></button></div>
             <select value={form.teacher_id} onChange={(e) => setForm({ ...form, teacher_id: e.target.value })} className={inp}><option value="">اختر المعلم</option>{teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select>

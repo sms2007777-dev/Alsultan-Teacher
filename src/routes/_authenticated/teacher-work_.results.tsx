@@ -57,9 +57,9 @@ const blank = (): Analysis => ({ title: "", plan_title: "", subject: "", grade: 
 
 const LEVELS = [
   { key: "struggling", label: "متعثرون", tone: "bg-destructive/10 text-destructive border-destructive/30" },
-  { key: "low", label: "منخفضو التحصيل", tone: "bg-amber-500/10 text-amber-700 border-amber-500/30" },
+  { key: "low", label: "منخفضو التحصيل", tone: "bg-warning/10 text-warning border-warning/30" },
   { key: "mid", label: "متوسطو التحصيل", tone: "bg-primary/10 text-primary border-primary/30" },
-  { key: "high", label: "متميزون", tone: "bg-emerald-500/10 text-emerald-700 border-emerald-500/30" },
+  { key: "high", label: "متميزون", tone: "bg-success/10 text-success border-success/30" },
 ] as const;
 type LevelKey = (typeof LEVELS)[number]["key"];
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -457,7 +457,7 @@ function PlansHub({ onEnrich, groups: allGroups, onBack, onPrint, onOpen, onPare
                 {g.plans.map((p) => (
                   <div key={p.id} data-plan-id={p.id} data-analysis-id={g.a.id} className="flex flex-col justify-between rounded-xl border border-border bg-muted/30 p-3">
                     <div>
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${p.type === "rem" ? "bg-destructive/10 text-destructive" : "bg-emerald-500/10 text-emerald-700"}`}>{p.type === "rem" ? (isSupportPlan(p) ? "دعم" : "علاجية") : "إثرائية"}{p.students.length === 1 ? " — فردية" : " — جماعية"}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${p.type === "rem" ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success"}`}>{p.type === "rem" ? (isSupportPlan(p) ? "دعم" : "علاجية") : "إثرائية"}{p.students.length === 1 ? " — فردية" : " — جماعية"}</span>
                       <b className="mt-2 block text-sm">{p.title}</b>
                       {p.students.length === 1 && <p className="mt-1 rounded-lg bg-primary/10 px-2 py-1 text-sm font-extrabold text-primary">👤 الطالب: {p.students[0]}</p>}
                       {p.type === 'rem' && <PlanApprovalLabel analysisId={g.a.id} plan={p} />}
@@ -531,11 +531,11 @@ function AISections({ ai, onChange, card }: { ai: ResultsAI; onChange: (a: Resul
       <section className={card}>
         <h2 className="mb-2 font-extrabold text-primary">البرامج والحصص الإضافية المقترحة</h2>
         <ul className="space-y-1.5">{sugg.map((s, i) => (
-          <li key={i} className={`flex items-start gap-2 rounded-lg border p-2 ${s.approved ? "border-emerald-500/40 bg-emerald-500/5" : "border-border"}`}>
+          <li key={i} className={`flex items-start gap-2 rounded-lg border p-2 ${s.approved ? "border-success/40 bg-success/5" : "border-border"}`}>
             <span className="mt-1.5 shrink-0 rounded bg-muted px-1.5 text-[10px] font-bold">{s.kind || "اقتراح"}</span>
             <textarea rows={1} className="flex-1 rounded border border-input bg-background px-2 py-1 text-sm [field-sizing:content]" value={s.text} onChange={(e) => onChange({ ...ai, suggestions: sugg.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })} />
-            {s.approved ? <span className="mt-1.5 text-[11px] font-bold text-emerald-700">معتمد</span> : null}
-            <button className="no-print mt-1 text-emerald-700" title="اعتماد" onClick={() => onChange({ ...ai, suggestions: sugg.map((x, j) => (j === i ? { ...x, approved: !x.approved } : x)) })}><Check className="h-4 w-4" /></button>
+            {s.approved ? <span className="mt-1.5 text-[11px] font-bold text-success">معتمد</span> : null}
+            <button className="no-print mt-1 text-success" title="اعتماد" onClick={() => onChange({ ...ai, suggestions: sugg.map((x, j) => (j === i ? { ...x, approved: !x.approved } : x)) })}><Check className="h-4 w-4" /></button>
             <button className="no-print mt-1 text-muted-foreground hover:text-destructive" title="حذف" onClick={() => onChange({ ...ai, suggestions: sugg.filter((_, j) => j !== i) })}><X className="h-4 w-4" /></button>
           </li>
         ))}</ul>

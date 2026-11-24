@@ -15,7 +15,6 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
-import regularFont from '@/assets/thmanyahsans-Regular.woff2.asset.json';
 import { AppearanceProvider } from '@/components/appearance-switch';
 
 function NotFoundComponent() {
@@ -111,7 +110,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
-      { rel: 'preload', href: regularFont.url, as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' },
+      { rel: 'preload', href: '/fonts/thmanyahsans-Regular.woff2', as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' },
       {
         rel: "stylesheet",
         href: appCss,

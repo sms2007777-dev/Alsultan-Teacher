@@ -233,7 +233,7 @@ function TeacherWorkPage() {
               <div key={l} className="ds-card p-4 text-center"><div className="text-xs text-muted-foreground">{l}</div><div className="mt-1 font-display text-2xl text-primary">{x}</div></div>
             ))}
           </div>
-          <section className="tw-print ds-card overflow-x-auto bg-white p-5 text-black">
+          <section className="tw-print ds-card overflow-x-auto bg-print-paper p-5 text-print-ink">
             <div className="text-center">
               <PrintHeader title="تقرير تحليل ممارسات التعليم الأسبوعي" />
               <p className="mb-3 text-xs">{weekTitle} · {gDate(week)} – {gDate(addDays(week, 4))} · البنود: {activeRubric.map((i) => i.label).join("، ")}</p>
@@ -325,7 +325,7 @@ function TeacherWorkPage() {
         </header>
         <main className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8">
           {groups.map((g, gi) => (
-          <section key={gi} style={gi ? { breakBefore: "page" } : undefined} className="mb-6 tw-print ds-card overflow-x-auto bg-white p-5 text-black">
+          <section key={gi} style={gi ? { breakBefore: "page" } : undefined} className="mb-6 tw-print ds-card overflow-x-auto bg-print-paper p-5 text-print-ink">
            <div className="w-full">
             <div className="text-center">
               <PrintHeader title={isPlan ? "بيان متابعة إرسال الخطة الأسبوعية" : "بيان تسليم توزيع المنهج"} />
@@ -502,7 +502,7 @@ function TeacherWorkPage() {
         </section>
 
         {solo && (
-          <section className="tw-print hidden print-only bg-white text-black">
+          <section className="tw-print hidden print-only bg-print-paper text-print-ink">
             <PrintHeader title="سجل متابعة عمل المعلم" />
             <table className="mb-3 w-full text-sm">
               <tbody>

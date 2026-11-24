@@ -85,7 +85,7 @@ export function PdAnnualTracker() {
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Stat l="عدد المنسوبين" v={ar(rows.length)} cls="border-border" />
-        <Stat l="منجز" v={ar(doneN)} cls="border-sky-300 bg-sky-50 text-sky-800 dark:bg-sky-950/40 dark:text-sky-200" />
+        <Stat l="منجز" v={ar(doneN)} cls="border-info bg-info text-info dark:bg-info/40 dark:text-info" />
         <Stat l="لم ينجز" v={ar(rows.length - doneN)} cls="border-destructive/40 bg-destructive/10 text-destructive" />
         <Stat l="مجتمعات منجزة هذا العام" v={ar(meets.length)} cls="border-gold/50 bg-gold/10" />
       </div>
@@ -95,12 +95,12 @@ export function PdAnnualTracker() {
       </div>
       <div className="grid gap-2 md:grid-cols-2">
         {shown.map((r) => (
-          <div key={r.id} className={`rounded-xl border p-3 transition ${r.done ? "border-sky-300 bg-sky-50 dark:bg-sky-950/30" : "border-destructive/40 bg-destructive/5"}`}>
+          <div key={r.id} className={`rounded-xl border p-3 transition ${r.done ? "border-info bg-info dark:bg-info/30" : "border-destructive/40 bg-destructive/5"}`}>
             <div className="flex items-start justify-between gap-2">
               <div className="font-bold leading-snug">{r.full_name}</div>
-              <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold ${r.done ? "bg-sky-500 text-white" : "bg-destructive text-destructive-foreground"}`}>{r.done ? "منجز" : "لم ينجز"}</span>
+              <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold ${r.done ? "bg-info text-on-brand" : "bg-destructive text-destructive-foreground"}`}>{r.done ? "منجز" : "لم ينجز"}</span>
             </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className={`h-full ${r.done ? "bg-sky-500" : "bg-destructive"}`} style={{ width: `${Math.min(100, (r.hours / PD_ANNUAL_TARGET) * 100)}%` }} /></div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className={`h-full ${r.done ? "bg-info" : "bg-destructive"}`} style={{ width: `${Math.min(100, (r.hours / PD_ANNUAL_TARGET) * 100)}%` }} /></div>
             <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs">
               <div className="rounded-lg bg-background/70 p-1.5"><div className="text-muted-foreground">الساعات</div><b className="text-sm">{ar(+r.hours.toFixed(1))} / {ar(PD_ANNUAL_TARGET)}</b></div>
               <button onClick={() => setOpen(open === r.id ? null : r.id)} className="rounded-lg bg-background/70 p-1.5 hover:ring-1 hover:ring-primary/40"><div className="flex items-center justify-center gap-1 text-muted-foreground"><Users className="h-3 w-3" />المجتمعات</div><b className="text-sm">{ar(r.mine.length)}</b></button>

@@ -251,7 +251,7 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId, analyse
     <>{title && <h3 className="mb-2 mt-3 font-extrabold text-primary">{title}</h3>}
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-9">
         {[[st.total, "عدد الطلاب", ""], [st.n, "المختبرون", "inf"], [st.abs, "الغائبون", ""], [pc(st.rate), `نسبة النجاح (${st.pass})`, "ok"], [st.fail, "دون حد النجاح", "bad"], [fmt(st.mean), `المتوسط (${pc(st.meanP)})`, "inf"], [fmt(st.med), "الوسيط", ""], [`${fmt(st.max)} / ${fmt(st.min)}`, "أعلى / أدنى", ""], [fmt(st.sd), "الانحراف المعياري", ""]].map(([v, l, t], i) => (
-          <div key={i} className={`rounded-xl border p-2 text-center ${t === "ok" ? "border-emerald-500/30 bg-emerald-500/5" : t === "bad" ? "border-destructive/30 bg-destructive/5" : t === "inf" ? "border-primary/30 bg-primary/5" : "border-border bg-muted/40"}`}>
+          <div key={i} className={`rounded-xl border p-2 text-center ${t === "ok" ? "border-success/30 bg-success/5" : t === "bad" ? "border-destructive/30 bg-destructive/5" : t === "inf" ? "border-primary/30 bg-primary/5" : "border-border bg-muted/40"}`}>
             <div className="text-lg font-extrabold text-primary">{v}</div><div className="text-[11px] text-muted-foreground">{l}</div></div>
         ))}
       </div></>
@@ -274,18 +274,18 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId, analyse
   const ClassTable = () => (
     <div className="overflow-x-auto"><table className={tbl}><thead><tr><th>الفصل</th><th>العدد</th><th>المختبرون</th>{C.CMP ? <><th>متوسط {W.set.t1}</th><th>متوسط {W.set.t2}</th><th>التغير</th><th>نسبة النجاح</th></> : <><th>المتوسط</th><th>نسبة النجاح</th></>}{BANDS.map((b) => <th key={b}>{b}</th>)}<th>الترتيب</th></tr></thead>
       <tbody>{classRows().map((r) => { const X = C.CMP ? r.B : r.A; const d = r.B.mean - r.A.mean; return (
-        <tr key={r.name}><td><b>{r.name}</b></td><td>{r.A.total}</td><td>{X.n}</td>{C.CMP ? <><td>{fmt(r.A.mean)}</td><td>{fmt(r.B.mean)}</td><td className={d >= 0 ? "text-emerald-700" : "text-destructive"}>{d > 0 ? "+" : ""}{fmt(d)}</td><td>{pc(r.B.rate)}</td></> : <><td>{fmt(r.A.mean)}</td><td>{pc(r.A.rate)}</td></>}{X.bands.map((v, i) => <td key={i}>{v}</td>)}<td><b>{r.rank}</b></td></tr>); })}</tbody></table></div>
+        <tr key={r.name}><td><b>{r.name}</b></td><td>{r.A.total}</td><td>{X.n}</td>{C.CMP ? <><td>{fmt(r.A.mean)}</td><td>{fmt(r.B.mean)}</td><td className={d >= 0 ? "text-success" : "text-destructive"}>{d > 0 ? "+" : ""}{fmt(d)}</td><td>{pc(r.B.rate)}</td></> : <><td>{fmt(r.A.mean)}</td><td>{pc(r.A.rate)}</td></>}{X.bands.map((v, i) => <td key={i}>{v}</td>)}<td><b>{r.rank}</b></td></tr>); })}</tbody></table></div>
   );
   const LvlTable = ({ list, diff }: { list: Flat[]; diff?: boolean }) => !list.length ? <p className="py-2 text-center text-xs text-muted-foreground">لا يوجد</p> : (
     <div className="overflow-x-auto"><table className={tbl}><thead><tr><th>م</th><th>الاسم</th><th>الفصل</th>{C.CMP ? <><th>{W.set.t1}</th><th>{W.set.t2}</th></> : <th>الدرجة</th>}<th>{diff ? "الفرق" : "البعد عن حد النجاح"}</th></tr></thead>
       <tbody>{list.map((s, i) => { const d = diff ? s.b! - s.a! : (s[k] ?? 0) - C.P; return (
-        <tr key={i}><td>{i + 1}</td><td style={{ textAlign: "right" }}>{s.n || "(بدون اسم)"}</td><td>{s.c}</td>{C.CMP ? <><td>{isG(s.a) ? fmt(s.a) : "غ"}</td><td>{isG(s.b) ? fmt(s.b) : "غ"}</td></> : <td><b>{isG(s.a) ? fmt(s.a) : "غ"}</b></td>}<td className={`font-bold ${d >= 0 ? "text-emerald-700" : "text-destructive"}`}>{isG(s[k]) ? (d > 0 ? "+" : "") + fmt(d) : "—"}</td></tr>); })}</tbody></table></div>
+        <tr key={i}><td>{i + 1}</td><td style={{ textAlign: "right" }}>{s.n || "(بدون اسم)"}</td><td>{s.c}</td>{C.CMP ? <><td>{isG(s.a) ? fmt(s.a) : "غ"}</td><td>{isG(s.b) ? fmt(s.b) : "غ"}</td></> : <td><b>{isG(s.a) ? fmt(s.a) : "غ"}</b></td>}<td className={`font-bold ${d >= 0 ? "text-success" : "text-destructive"}`}>{isG(s[k]) ? (d > 0 ? "+" : "") + fmt(d) : "—"}</td></tr>); })}</tbody></table></div>
   );
   const Levels = ({ list }: { list: Flat[] }) => { const Lv = C.levels(list); const box = "mb-3 rounded-xl border p-3"; return (<>
     <div className={`${box} border-destructive/30 bg-destructive/5`} style={{ breakInside: "avoid" }}><h3 className="mb-2 font-extrabold text-destructive">🔴 يحتاجون متابعة وخطة علاجية (دون حد النجاح {fmt(C.P)}) — {Lv.low.length}</h3><LvlTable list={Lv.low} /></div>
-    <div className={`${box} border-amber-500/30 bg-amber-500/5`} style={{ breakInside: "avoid" }}><h3 className="mb-2 font-extrabold text-amber-700">🟠 القريبون من حد النجاح (±{fmt(Lv.nr)} درجة) — {Lv.near.length}</h3><LvlTable list={Lv.near} /></div>
+    <div className={`${box} border-warning/30 bg-warning/5`} style={{ breakInside: "avoid" }}><h3 className="mb-2 font-extrabold text-warning">🟠 القريبون من حد النجاح (±{fmt(Lv.nr)} درجة) — {Lv.near.length}</h3><LvlTable list={Lv.near} /></div>
     {C.CMP && <div className={`${box} border-primary/30 bg-primary/5`} style={{ breakInside: "avoid" }}><h3 className="mb-2 font-extrabold text-primary">📉 تراجع أداؤهم بين الاختبارين — {Lv.down.length}</h3><LvlTable list={Lv.down} diff /></div>}
-    <div className={`${box} border-emerald-500/30 bg-emerald-500/5`} style={{ breakInside: "avoid" }}><h3 className="mb-2 font-extrabold text-emerald-700">🟢 المتفوقون (90% فأعلى) — برامج إثرائية — {Lv.top.length}</h3><LvlTable list={Lv.top} /></div>
+    <div className={`${box} border-success/30 bg-success/5`} style={{ breakInside: "avoid" }}><h3 className="mb-2 font-extrabold text-success">🟢 المتفوقون (90% فأعلى) — برامج إثرائية — {Lv.top.length}</h3><LvlTable list={Lv.top} /></div>
     <div className={`${box} border-border`} style={{ breakInside: "avoid" }}><h3 className="mb-2 font-extrabold text-muted-foreground">⚪ الغائبون / لم تُرصد درجاتهم — {Lv.abs.length}</h3>{Lv.abs.length ? <p className="text-sm">{Lv.abs.map((s) => `${s.n || "(بدون اسم)"} (${s.c})`).join("، ")}</p> : <p className="text-center text-xs text-muted-foreground">لا يوجد</p>}</div>
   </>); };
   const Dash = ({ list }: { list: Flat[] }) => { const A = C.stats(list, "a"); const B = C.stats(list, "b"); const X = C.cmpStats(list); return (<>
@@ -300,7 +300,7 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId, analyse
       <tbody>{top10(list).map((s, i) => <tr key={i}><td>{i + 1}</td><td style={{ textAlign: "right" }}>{s.n || "(بدون اسم)"}</td><td>{s.c}</td><td><b>{fmt(s[k] as number)}</b></td><td><Badge v={s[k]} /></td></tr>)}</tbody></table></div>
   );
   const Badge = ({ v }: { v: number | null }) => !isG(v) ? <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">غائب / لم يُرصد</span>
-    : <span className="rounded-full px-2 py-0.5 text-[11px] font-bold text-white" style={{ background: BCOL[C.band(v)], printColorAdjust: "exact" }}>{BANDS[C.band(v)]}</span>;
+    : <span className="rounded-full px-2 py-0.5 text-[11px] font-bold text-on-brand" style={{ background: BCOL[C.band(v)], printColorAdjust: "exact" }}>{BANDS[C.band(v)]}</span>;
 
   const k0 = W.classes[cur] ?? W.classes[0]!;
   const I = W.info;
@@ -399,7 +399,7 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId, analyse
                 <table className={tbl}><thead className="sticky top-0"><tr><th>م</th><th>اسم الطالب</th>{C.CMP ? <><th>{W.set.t1}</th><th>{W.set.t2}</th><th>الفرق</th></> : <th>الدرجة</th>}<th>التقدير</th><th /></tr></thead>
                   <tbody>{k0.st.map((s, i) => { const up = (p: Partial<WStudent>) => setClass(cur, { st: k0.st.map((x, j) => (j === i ? { ...x, ...p } : x)) }); const G = (f: "a" | "b") => (<td>
                     <input className={`${inp} h-8 w-20 text-center ${isG(s[f]) && s[f]! > C.M ? "border-destructive bg-destructive/10" : ""}`} defaultValue={isG(s[f]) ? String(s[f]) : ""} placeholder="غ" onBlur={(e) => { const v = parseGrade(e.target.value); if (isG(v) && v > C.M) toast.error("الدرجة أكبر من الدرجة العظمى"); up({ [f]: v }); }} /></td>); return (
-                    <tr key={i + ":" + s.n}><td>{i + 1}</td><td><input className={`${inp} h-8`} defaultValue={s.n} onBlur={(e) => up({ n: e.target.value.trim() })} /></td>{G("a")}{C.CMP && <>{G("b")}<td>{isG(s.a) && isG(s.b) ? <b className={s.b - s.a >= 0 ? "text-emerald-700" : "text-destructive"}>{s.b - s.a > 0 ? "+" : ""}{fmt(s.b - s.a)}</b> : "—"}</td></>}<td><Badge v={s[k]} /></td>
+                    <tr key={i + ":" + s.n}><td>{i + 1}</td><td><input className={`${inp} h-8`} defaultValue={s.n} onBlur={(e) => up({ n: e.target.value.trim() })} /></td>{G("a")}{C.CMP && <>{G("b")}<td>{isG(s.a) && isG(s.b) ? <b className={s.b - s.a >= 0 ? "text-success" : "text-destructive"}>{s.b - s.a > 0 ? "+" : ""}{fmt(s.b - s.a)}</b> : "—"}</td></>}<td><Badge v={s[k]} /></td>
                       <td><button onClick={() => setClass(cur, { st: k0.st.filter((_, j) => j !== i) })} className="text-muted-foreground hover:text-destructive" aria-label="حذف"><X className="h-4 w-4" /></button></td></tr>); })}</tbody></table>)}
             </div>
             <p className="mt-2 text-xs text-muted-foreground">اكتب «غ» أو اترك الخانة فارغة للغائب.</p>

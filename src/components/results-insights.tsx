@@ -37,7 +37,7 @@ export function flatten(list: Row[]): Res[] {
   return out;
 }
 
-const tone = (x: Res) => (x.fail ? "text-destructive" : x.near ? "text-gold" : "text-emerald-700");
+const tone = (x: Res) => (x.fail ? "text-destructive" : x.near ? "text-gold" : "text-success");
 const status = (x: Res) => (x.fail ? "متعثر" : x.near ? "يحتاج دعمًا" : "مجتاز");
 const studentRows = (all: Res[], key: string) => all.filter((r) => normName(r.name) === key).sort((a, b) => a.subject.localeCompare(b.subject, "ar") || a.date.localeCompare(b.date));
 const bySubjectOf = (rows: Res[]): SubjView[] => {
@@ -46,7 +46,7 @@ const bySubjectOf = (rows: Res[]): SubjView[] => {
   return [...m.entries()].map(([subject, rs]) => { const last = rs[rs.length - 1]!; const prev = rs.length > 1 ? rs[rs.length - 2]! : null; return { subject, last, trend: prev ? last.pct - prev.pct : null, history: rs, teachers: [...new Set(rs.flatMap((x) => x.teachers))] }; })
     .sort((a, b) => a.last.pct - b.last.pct);
 };
-const riskOf = (failing: number) => (failing >= 3 ? { l: "مرتفع", c: "text-destructive" } : failing >= 1 ? { l: "متوسط", c: "text-gold" } : { l: "منخفض", c: "text-emerald-700" });
+const riskOf = (failing: number) => (failing >= 3 ? { l: "مرتفع", c: "text-destructive" } : failing >= 1 ? { l: "متوسط", c: "text-gold" } : { l: "منخفض", c: "text-success" });
 /** مطابقة مرنة بين اسم دليل المعلمين والاسم المكتوب في التحليل */
 const matchT = (a: string, b: string) => { const x = normName(a), y = normName(b); return !!x && !!y && (x.includes(y) || y.includes(x)); };
 
@@ -108,7 +108,7 @@ function StudentDoc({ cur, subj, ai }: { cur: StudentAgg; subj: SubjView[]; ai?:
             <td className="border border-border p-2 text-center text-xs">{s.last.type || "—"}</td>
             <td className="border border-border p-2 text-center">{ar(s.last.score)} / {ar(s.last.max)}</td>
             <td className="border border-border p-2"><div className="flex items-center gap-2"><span className="w-10 text-xs">{ar(r1(s.last.pct))}٪</span><Bar v={s.last.pct} danger={s.last.fail} gold={s.last.near} /></div></td>
-            <td className="border border-border p-2 text-center text-xs">{s.trend == null ? "—" : s.trend >= 0 ? <span className="inline-flex items-center gap-1 text-emerald-700"><TrendingUp className="h-3.5 w-3.5" />{ar(r1(s.trend))}</span> : <span className="inline-flex items-center gap-1 text-destructive"><TrendingDown className="h-3.5 w-3.5" />{ar(r1(-s.trend))}</span>}</td>
+            <td className="border border-border p-2 text-center text-xs">{s.trend == null ? "—" : s.trend >= 0 ? <span className="inline-flex items-center gap-1 text-success"><TrendingUp className="h-3.5 w-3.5" />{ar(r1(s.trend))}</span> : <span className="inline-flex items-center gap-1 text-destructive"><TrendingDown className="h-3.5 w-3.5" />{ar(r1(-s.trend))}</span>}</td>
             <td className={`border border-border p-2 text-center font-bold ${tone(s.last)}`}>{status(s.last)}</td>
           </tr>
         ))}</tbody>
@@ -224,7 +224,7 @@ function StudentReport({ all, inp, isAdmin }: { all: Res[]; inp: string; isAdmin
             <span><b className="block text-primary">{s.name}</b><span className="text-[11px] text-muted-foreground">{gradeSectionLabel(s.grade, s.cls)}</span></span>
             <span className="flex shrink-0 flex-col items-end gap-1">
               {s.fails ? <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-bold text-destructive">{ar(s.fails)} مادة</span> : null}
-              {sent.has(s.key) ? <span className="text-[10px] font-bold text-emerald-700">أُحيل للموجه ✓</span> : null}
+              {sent.has(s.key) ? <span className="text-[10px] font-bold text-success">أُحيل للموجه ✓</span> : null}
             </span>
           </button></li>
         ))}{!shown.length ? <li className="py-6 text-center text-xs text-muted-foreground">لا نتائج</li> : null}</ul>
@@ -238,8 +238,8 @@ function StudentReport({ all, inp, isAdmin }: { all: Res[]; inp: string; isAdmin
               <button onClick={() => printPage()} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground"><Printer className="h-4 w-4" /> طباعة التقرير</button>
             </div>
             {ai ? (
-              <div className="no-print space-y-2 rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-3">
-                <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-700"><Check className="h-4 w-4" /> صياغة ذكية جاهزة — راجعها وحرّرها قبل الطباعة، وتُطبع مكان التوصيات الافتراضية.</p>
+              <div className="no-print space-y-2 rounded-xl border border-success/40 bg-success/5 p-3">
+                <p className="flex items-center gap-1.5 text-xs font-bold text-success"><Check className="h-4 w-4" /> صياغة ذكية جاهزة — راجعها وحرّرها قبل الطباعة، وتُطبع مكان التوصيات الافتراضية.</p>
                 <label className="block text-[11px] font-bold text-muted-foreground">التشخيص (سطر لكل ملاحظة)
                   <textarea rows={3} className="mt-1 w-full rounded-lg border border-input bg-background px-2 py-1.5 text-sm [field-sizing:content]" value={ai.diagnosis.join("\n")} onChange={(e) => setAiMap((m) => ({ ...m, [cur.key]: { ...ai, diagnosis: e.target.value.split("\n") } }))} />
                 </label>
@@ -380,8 +380,8 @@ function TeacherReport({ all, inp }: { all: Res[]; inp: string }) {
             )}
           </div>
           {ai ? (
-            <div className="no-print space-y-2 rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-3">
-              <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-700"><Check className="h-4 w-4" /> صياغة ذكية جاهزة — راجعها وحرّرها قبل الطباعة.</p>
+            <div className="no-print space-y-2 rounded-xl border border-success/40 bg-success/5 p-3">
+              <p className="flex items-center gap-1.5 text-xs font-bold text-success"><Check className="h-4 w-4" /> صياغة ذكية جاهزة — راجعها وحرّرها قبل الطباعة.</p>
               <label className="block text-[11px] font-bold text-muted-foreground">التشخيص (سطر لكل ملاحظة)
                 <textarea rows={3} className="mt-1 w-full rounded-lg border border-input bg-background px-2 py-1.5 text-sm [field-sizing:content]" value={ai.diagnosis.join("\n")} onChange={(e) => setAi({ ...ai, diagnosis: e.target.value.split("\n") })} />
               </label>

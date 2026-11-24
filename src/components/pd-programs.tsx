@@ -230,7 +230,7 @@ export function PdPrograms() {
   };
 
   if (printing && teacher) return createPortal(
-    <div className="pdp-host pdp-print fixed inset-0 z-[100] overflow-auto bg-white p-6 text-black" dir="rtl">
+    <div className="pdp-host pdp-print fixed inset-0 z-[100] overflow-auto bg-print-paper p-6 text-print-ink" dir="rtl">
       <style>{`@media print{@page{size:A4 portrait;margin:12mm}html,body{background:var(--print-paper)!important}body>*:not(.pdp-host){display:none!important} .no-print{display:none!important} .pdp-print{position:static!important;padding:0!important;overflow:visible!important;inset:auto!important}} .pdp-print{font-family:inherit} .pdp-print table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed;margin-top:6px} .pdp-print thead{display:table-header-group} .pdp-print tr{break-inside:avoid;page-break-inside:avoid} .pdp-print th,.pdp-print td{border:1px solid var(--print-rule);padding:5px 4px;overflow-wrap:break-word;text-align:center;vertical-align:middle;line-height:1.6}.pdp-print th{background:var(--royal-100);font-weight:700}.pdp-print tbody tr:nth-child(even) td{background:var(--royal-100)}.pdp-year{break-inside:avoid;page-break-inside:avoid;margin-top:14px}.pdp-sign{break-inside:avoid;page-break-inside:avoid}.pdp-print svg{display:none}`}</style>
       <div className="no-print mb-4 flex gap-2"><button onClick={() => setPrinting(false)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={runPrint} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button></div>
       <PrintHeader title={printing === "analysis" ? "تحليل نقاط القوة والاحتياج — التطوير المهني" : "سجل التطوير المهني المستمر"} />
@@ -340,7 +340,7 @@ export function PdPrograms() {
       </section>
 
       {draft && (
-        <div className="fixed inset-0 z-50 grid place-items-end bg-black/40 sm:place-items-center" onClick={() => setDraft(null)}>
+        <div className="fixed inset-0 z-50 grid place-items-end bg-overlay sm:place-items-center" onClick={() => setDraft(null)}>
           <div onClick={(e) => e.stopPropagation()} className="max-h-[92vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-t-2xl bg-card p-5 sm:rounded-2xl" dir="rtl">
             <div className="flex items-center"><h2 className="font-display text-lg">{draft.id ? "تعديل برنامج" : "إضافة برنامج تدريبي"}</h2><button onClick={() => setDraft(null)} className="ms-auto rounded p-1 hover:bg-muted" aria-label="إغلاق"><X className="h-5 w-5" /></button></div>
             <select value={tid} onChange={(e) => selectTeacher(e.target.value)} className={inp}>{teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select>

@@ -21,7 +21,7 @@ const levelOf = (p: number) => (p < 50 ? "متعثر" : p < 70 ? "منخفض" : 
 
 function Trend({ v }: { v: number | null }) {
   if (v == null) return <span className="text-muted-foreground">—</span>;
-  return v >= 0 ? <span className="inline-flex items-center gap-1 text-emerald-700"><TrendingUp className="h-3.5 w-3.5" />{ar(r1(v))}</span> : <span className="inline-flex items-center gap-1 text-destructive"><TrendingDown className="h-3.5 w-3.5" />{ar(r1(-v))}</span>;
+  return v >= 0 ? <span className="inline-flex items-center gap-1 text-success"><TrendingUp className="h-3.5 w-3.5" />{ar(r1(v))}</span> : <span className="inline-flex items-center gap-1 text-destructive"><TrendingDown className="h-3.5 w-3.5" />{ar(r1(-v))}</span>;
 }
 function Kpi({ l, v, danger }: { l: string; v: string; danger?: boolean }) {
   return <div className="rounded-xl border border-border bg-background p-3 text-center"><p className="text-[11px] text-muted-foreground">{l}</p><p className={`text-xl font-extrabold ${danger ? "text-destructive" : "text-primary"}`}>{v}</p></div>;
@@ -186,7 +186,7 @@ function ChartsTab({ tracks, plans, tracksAll, card }: any) {
 function RemTab({ plans, tracksAll, SName, card, onPrint }: any) {
   const P = (plans as ReturnType<typeof buildPlans>).filter((p) => p.type === "rem");
   const rows = P.flatMap((p) => p.students.map((n) => ({ n, p, ...responseOf(p, n, tracksAll) })));
-  const lab = { improved: ["تحسّن", "text-emerald-700"], noresponse: ["لم يستجب", "text-destructive"], pending: ["بانتظار القياس", "text-muted-foreground"] } as const;
+  const lab = { improved: ["تحسّن", "text-success"], noresponse: ["لم يستجب", "text-destructive"], pending: ["بانتظار القياس", "text-muted-foreground"] } as const;
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4"><Kpi l="خطط علاجية" v={ar(P.length)} /><Kpi l="طلاب مشمولون" v={ar(rows.length)} /><Kpi l="تحسّنوا" v={ar(rows.filter((x) => x.r === "improved").length)} /><Kpi l="لم يستجيبوا" v={ar(rows.filter((x) => x.r === "noresponse").length)} danger /></div>
@@ -224,9 +224,9 @@ function StudentModal({ name, tracks, plans, tracksAll, onClose }: { name: strin
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4"><Kpi l="المواد" v={ar(tracks.length)} /><Kpi l="متقنة" v={ar(mastered.length)} /><Kpi l="متعثرة" v={ar(weak.length)} danger={!!weak.length} />
           <Kpi l="متوسط التغير" v={multi.length ? `${ar(r1(multi.reduce((n, t) => n + t.change!, 0) / multi.length))}` : "—"} /></div>
         <table className={tbl}><thead><tr><th>المادة</th>{PERIODS.slice(0, 3).map((p) => <th key={p.key}>{p.label}</th>)}<th>نسبة التحسن / التراجع</th><th>الحالة</th></tr></thead>
-          <tbody>{tracks.map((t) => <tr key={t.subject}><td className="font-bold">{t.subject}</td>{PERIODS.slice(0, 3).map((p) => <td key={p.key} className={`text-center ${t.by[p.key]?.fail ? "text-destructive" : ""}`}>{t.by[p.key] ? `${ar(t.by[p.key]!.score)}/${ar(t.by[p.key]!.max)} (${pc(t.by[p.key]!.pct)})` : "—"}</td>)}<td className="text-center"><Trend v={t.change} /></td><td className={`text-center font-bold ${t.last.fail ? "text-destructive" : "text-emerald-700"}`}>{t.last.fail ? (t.repeatedFail ? "متعثر (متكرر)" : "متعثر") : "متقن"}</td></tr>)}</tbody></table>
+          <tbody>{tracks.map((t) => <tr key={t.subject}><td className="font-bold">{t.subject}</td>{PERIODS.slice(0, 3).map((p) => <td key={p.key} className={`text-center ${t.by[p.key]?.fail ? "text-destructive" : ""}`}>{t.by[p.key] ? `${ar(t.by[p.key]!.score)}/${ar(t.by[p.key]!.max)} (${pc(t.by[p.key]!.pct)})` : "—"}</td>)}<td className="text-center"><Trend v={t.change} /></td><td className={`text-center font-bold ${t.last.fail ? "text-destructive" : "text-success"}`}>{t.last.fail ? (t.repeatedFail ? "متعثر (متكرر)" : "متعثر") : "متقن"}</td></tr>)}</tbody></table>
         <div className="grid gap-2 sm:grid-cols-2 text-sm">
-          <div className="rounded-xl border border-emerald-600/30 p-3"><b className="text-emerald-700">المواد / المهارات المتقنة</b><p>{mastered.map((t) => t.subject).join("، ") || "—"}</p></div>
+          <div className="rounded-xl border border-success/30 p-3"><b className="text-success">المواد / المهارات المتقنة</b><p>{mastered.map((t) => t.subject).join("، ") || "—"}</p></div>
           <div className="rounded-xl border border-destructive/30 p-3"><b className="text-destructive">المواد / المهارات المتعثرة</b><p>{weak.map((t) => t.subject).join("، ") || "—"}</p>{myPlans.length ? <p className="mt-1 text-xs">المهارات المستهدفة: {[...new Set(myPlans.map((p) => p.skills))].join("، ")}</p> : null}</div>
         </div>
         {myPlans.length > 0 && <table className={tbl}><thead><tr><th>الخطة العلاجية</th><th>التنفيذ</th><th>الأثر</th></tr></thead><tbody>{myPlans.map((p) => { const r = responseOf(p, p.students.find((n) => normName(n) === key)!, tracksAll); return <tr key={p.id}><td>{p.title}</td><td className="text-center">{ar(p.done)} / {ar(p.planned)}</td><td className="text-center"><Trend v={r.gain} /></td></tr>; })}</tbody></table>}

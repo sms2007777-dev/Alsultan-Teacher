@@ -170,7 +170,7 @@ function AssemblyPage() {
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
       <style>{`@media print{@page{size:A4 landscape;margin:5mm}html,body{background:var(--print-paper)!important}.assembly-screen{display:none!important}.assembly-week-print{display:block!important;background:var(--print-paper)!important;color:var(--print-ink)!important}.assembly-week-print table{width:100%!important;border-collapse:collapse!important;table-layout:fixed!important}.assembly-week-print th,.assembly-week-print td{border:1px solid var(--print-rule)!important;padding:.55mm .8mm!important;text-align:center!important;font-size:7pt!important;line-height:1!important}.assembly-week-print thead{display:table-header-group}.assembly-week-print tr{break-inside:avoid}.assembly-week-print .ph-logo{height:54px!important;max-width:130px!important}.assembly-week-print .ph-title{margin-top:1mm!important}.assembly-week-sign{margin-top:2.5mm!important;padding-inline:8mm!important;font-size:7.5pt!important;break-inside:avoid!important}}`}</style>
-      <section className="assembly-week-print hidden bg-white text-black">
+      <section className="assembly-week-print hidden bg-print-paper text-print-ink">
         <PrintHeader title="تقرير حضور الطابور الصباحي الأسبوعي" sub={`${shortDate(weekDates[0] ?? date)} – ${shortDate(weekDates[4] ?? date)}`} />
         <table>
           <thead><tr><th style={{ width: 34 }}>م</th><th style={{ width: 190, textAlign: "right" }}>الاسم</th>{weekDates.map((d) => <th key={d}>{dayLabel(d)}<span style={{ display: "block", fontSize: "8pt", fontWeight: 400 }}>{shortDate(d)}</span></th>)}<th>حضور</th><th>غياب</th><th>التوقيع</th></tr></thead>

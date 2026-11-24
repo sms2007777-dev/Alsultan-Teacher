@@ -121,8 +121,8 @@ export function MyGrowth() {
           {!plc.length ? <p className="text-sm text-muted-foreground">لست مدرجًا في أي مجتمع تعلم حاليًا.</p> : <ul className="space-y-2">{plc.map((m) => <li key={m.id} className="rounded-lg border border-border bg-muted/40 p-3 text-sm"><div className="flex flex-wrap justify-between gap-2"><b>{m.title}</b><span className={`rounded-full px-2 py-0.5 text-[11px] ${m.status === "done" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>{m.status === "done" ? "منجز" : "مجدول"}</span></div><div className="mt-1 text-xs text-muted-foreground">{m.day_name} {hij(m.meeting_date)} · صفتك: {personIds.includes(m.leader_id ?? "") ? "قائد المجتمع" : "عضو"}</div>{m.notes && <p className="mt-1 text-xs">{m.notes}</p>}</li>)}</ul>}
         </Card>
         <Card title="التطوير المهني المستمر">
-          <div className={`mb-3 grid grid-cols-2 gap-2 rounded-lg border p-3 text-center text-sm sm:grid-cols-4 ${done ? "border-sky-300 bg-sky-50 dark:bg-sky-950/30" : "border-destructive/40 bg-destructive/5"}`}>
-            <div><div className="text-xs text-muted-foreground">الحالة</div><b className={done ? "text-sky-700 dark:text-sky-300" : "text-destructive"}>{done ? "منجز" : "لم ينجز"}</b></div>
+          <div className={`mb-3 grid grid-cols-2 gap-2 rounded-lg border p-3 text-center text-sm sm:grid-cols-4 ${done ? "border-info bg-info dark:bg-info/30" : "border-destructive/40 bg-destructive/5"}`}>
+            <div><div className="text-xs text-muted-foreground">الحالة</div><b className={done ? "text-info dark:text-info" : "text-destructive"}>{done ? "منجز" : "لم ينجز"}</b></div>
             <div><div className="text-xs text-muted-foreground">الساعات</div><b>{ar(+yearHours.toFixed(1))} / {ar(PD_ANNUAL_TARGET)}</b></div>
             <div><div className="text-xs text-muted-foreground">المجتمعات المهنية</div><b>{ar(myComms)}</b></div>
             <div><div className="text-xs text-muted-foreground">النقاط</div><b className="text-gold">{ar(pdPoints(yearHours, myComms))}</b></div>

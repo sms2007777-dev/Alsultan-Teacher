@@ -787,7 +787,7 @@ function Reports(ctx: Ctx) {
   const c = (s: string) => list.filter((r) => displayState(r, ctx.evs) === s).length;
 
   if (show) return (
-    <div className="ee-host ee-print fixed inset-0 z-[100] overflow-auto bg-white p-6 text-black" dir="rtl">
+    <div className="ee-host ee-print fixed inset-0 z-[100] overflow-auto bg-print-paper p-6 text-print-ink" dir="rtl">
       <style>{`@media print{@page{size:A4 portrait;margin:14mm 12mm 16mm;@bottom-left{content:"صفحة " counter(page) " من " counter(pages);font-size:9pt}}html,body{background:var(--print-paper)!important}body>*:not(.ee-host){display:none!important}.no-print{display:none!important}.ee-print{position:static!important;padding:0!important;overflow:visible!important;inset:auto!important}}
       .ee-print table{width:100%;border-collapse:collapse;font-size:11px}.ee-print th,.ee-print td{border:1px solid var(--print-rule);padding:4px 6px;text-align:right;vertical-align:top}.ee-print th{background:var(--royal-100)}.ee-print tr{break-inside:avoid}.ee-print .pg{break-after:page}.ee-print h2{font-size:15px;font-weight:800;margin:14px 0 6px;color:var(--royal-700)}`}</style>
       <div className="no-print mb-4 flex gap-2"><button onClick={() => setShow(false)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={() => printPage()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground"><Printer className="inline h-4 w-4" /> طباعة / حفظ PDF</button></div>
