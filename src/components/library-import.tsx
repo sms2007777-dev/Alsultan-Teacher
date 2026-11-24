@@ -49,7 +49,7 @@ export function LibraryImport({ kind, subject, grade, semester, onSaved, onRevie
       for (const p of pages) {
         if (stop.current) break;
         setStatus(`${draft.file.name} · الصفحة ${p} من ${doc.numPages}`);
-        const { canvas, image, text } = await renderLibraryPage(doc,p);
+        const { canvas, image, text } = await renderLibraryPage(doc,p,mode!=="local");
         if (mode === "local") {
           const region = {page:p,x:0,y:0,width:1,height:1};
           next = {...next,processed:Math.max(next.processed,p),readingError:"",sheets:[...next.sheets,{
