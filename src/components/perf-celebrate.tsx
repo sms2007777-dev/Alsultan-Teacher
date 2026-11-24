@@ -208,10 +208,10 @@ export function DashboardPerfWidget({ uid }: { uid: string }) {
   if (!state) return null;
   const lvl = levelFor(state.pct);
   return (
-    <Link to="/performance" className="ds-rise mt-6 flex items-center gap-5 rounded-2xl border border-gold/40 bg-card p-5 transition hover:-translate-y-0.5 hover:border-gold">
+    <Link to="/performance" className={`ds-rise mt-6 flex items-center gap-5 rounded-2xl border border-gold/40 bg-card p-5 transition hover:border-gold ${state.pct >= 100 ? "achievement-complete" : ""}`}>
       <GoldRing pct={state.pct} size={104} />
       <div className="min-w-0 flex-1">
-        <div className="text-xs font-bold text-gold">مؤشر إنجاز شواهد الأداء</div>
+        <div className="flex items-center gap-2 text-xs font-bold text-gold">{state.pct >= 100 && <Sparkles aria-label="هدف مكتمل" />}مؤشر إنجاز شواهد الأداء</div>
         <div className="mt-1 font-display text-lg font-extrabold">{lvl.title}</div>
         <div className="text-sm text-muted-foreground">{ar(state.done)} من {ar(state.total)} بنود مكتملة — {lvl.message}</div>
       </div>

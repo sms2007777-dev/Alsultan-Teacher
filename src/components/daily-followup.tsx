@@ -9,6 +9,8 @@ import { LatenessActions } from "@/components/lateness-followup";
 import type { LatenessFollowupRow } from "@/lib/lateness-followup";
 import { toast } from "sonner";
 import "./daily-followup.css";
+import { DashboardAttendance } from '@/components/dashboard-attendance';
+import { useSchoolDayOff } from '@/hooks/use-school-day-off';
 
 type Overview = {
   absences: { name: string; kind: string; excused: boolean; note: string }[];
@@ -25,6 +27,7 @@ const LATE_KIND: Record<string, string> = { morning: "تأخر صباحي", earl
 
 export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
   const [date, setDate] = useState(() => iso(new Date()));
+  const off = useSchoolDayOff(date);
   const [data, setData] = useState<Overview | null | undefined>(undefined);
   const [open, setOpen] = useState<Key | null>(null);
   const [busy, setBusy] = useState(false);
@@ -85,13 +88,14 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-lg font-extrabold sm:text-xl">لوحة المتابعة اليومية</h2>
           <p className="mt-1 text-xs text-muted-foreground">{hij(date)}</p>
+          {off && <p className="mt-1 text-xs font-bold text-info">{off}</p>}
         </div>
         <div className="daily-date flex items-center gap-2"><input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="min-w-0 rounded-md border border-input bg-card px-3 py-2 text-sm" aria-label="تاريخ المتابعة" />
         <Button onClick={() => void load()} disabled={busy} variant="outline" size="icon" aria-label="تحديث" title="تحديث"><RefreshCw className={busy ? "animate-spin" : ""} /></Button></div>
       </div>
 
-      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
-        {tiles.map((t) => (
+      <div className="mt-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {tiles.filter(t => t.k !== "actions").map((t) => (
           <Button variant="ghost" key={t.k} onClick={() => setOpen(open === t.k ? null : t.k)} aria-expanded={open === t.k} aria-controls="daily-followup-details"
             data-tone={t.k} data-active={open === t.k} className="daily-metric">
             <div className="flex w-full items-center justify-between"><span className="daily-metric-icon">{t.icon}</span><ChevronDown className={`text-muted-foreground transition-transform ${open === t.k ? "rotate-180" : ""}`} /></div>
@@ -101,6 +105,9 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
           </Button>
         ))}
       </div>
+
+      <Button variant="outline" className="mt-4 h-auto w-full justify-between whitespace-normal p-5 text-start" onClick={() => setOpen(open === "actions" ? null : "actions")} aria-expanded={open === "actions"} aria-controls="daily-followup-details"><span className="flex items-center gap-3"><CalendarClock /><span>متابعة التأخر</span></span><span className="text-destructive">{actions ? ar(actions.rows.length) : "—"}</span><ChevronDown /></Button>
+      {isAdmin && <DashboardAttendance date={date} />}
 
       {open && <div id="daily-followup-details" className="daily-details mt-4 text-sm">
         <h3 className="mb-3 flex items-center gap-2 font-bold text-primary">{tiles.find(t => t.k === open)?.icon}{tiles.find(t => t.k === open)?.label}</h3>

@@ -1,9 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowUpLeft, Bell, Check, ChevronLeft, Eye, FolderUp, EyeOff, HeartHandshake, Inbox, LibraryBig, LogOut, Menu, NotebookPen, Send, Settings, Type, UserCog, X, ZoomIn, ZoomOut } from "lucide-react";
-import {
-  IconAdmins, IconAward, IconCommittees, IconCrown, IconDiscipline, IconEvidence, IconExams,
-  IconGrowth, IconMadrasati, IconPlans, IconSchedule, IconTeacher, IconUsers, IconVisits,
-} from "@/components/sultan-icons";
+import { Home, Grid2X2, Users, ShieldCheck, BriefcaseBusiness, CalendarDays, FileText, ClipboardList, School, GraduationCap, ChartNoAxesCombined, Eye as PerformanceEye, Award, FlaskConical, Crown, ArrowUpLeft, Bell, Check, ChevronLeft, Eye, FolderUp, EyeOff, HeartHandshake, Inbox, LibraryBig, LogOut, Menu, NotebookPen, Send, Settings, Type, UserCog, X, ZoomIn, ZoomOut } from "lucide-react";
+import { AxisIcon } from "@/components/axis-icon";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,29 +39,30 @@ const sections = [
   { title: "أجندة المتابعة المدرسية", description: "كشكول الأسبوع والمهام الثابتة والمستجدة", icon: NotebookPen, group: "الإدارة" },
   { title: "الصندوق والطلبات", description: "المشاركات وطلبات المستندات والملفات", icon: Inbox, group: "الجودة" },
   { title: "الشراكة المجتمعية", description: "الشراكات والبرامج ورضا المجتمع", icon: HeartHandshake, group: "الجودة" },
-  { title: "إدارة المستخدمين", description: "المستخدمون والصلاحيات", icon: IconUsers, group: "الإدارة" },
-  { title: "الانضباط المدرسي", description: "متابعة الحضور والانضباط", icon: IconDiscipline, group: "الإدارة" },
-  { title: "التكليفات واللجان", description: "التكليف والمتابعة المؤسسية", icon: IconCommittees, group: "الإدارة" },
-  { title: "الجدول المدرسي", description: "تنظيم اليوم الدراسي", icon: IconSchedule, group: "الإدارة" },
-  { title: "التعاميم", description: "التعاميم والاطلاع الإلزامي بالتوقيع", icon: IconEvidence, group: "الإدارة" },
-  { title: "التقويم الخارجي", description: "متطلبات التقويم والشواهد والجاهزية", icon: IconPlans, group: "الإدارة" },
-  { title: "منصة مدرستي", description: "تكامل الخدمات التعليمية", icon: IconMadrasati, group: "التعليم" },
+  { title: "إدارة المستخدمين", description: "المستخدمون والصلاحيات", icon: Users, group: "الإدارة" },
+  { title: "الانضباط المدرسي", description: "متابعة الحضور والانضباط", icon: ShieldCheck, group: "الإدارة" },
+  { title: "التكليفات واللجان", description: "التكليف والمتابعة المؤسسية", icon: BriefcaseBusiness, group: "الإدارة" },
+  { title: "الجدول المدرسي", description: "تنظيم اليوم الدراسي", icon: CalendarDays, group: "الإدارة" },
+  { title: "التعاميم", description: "التعاميم والاطلاع الإلزامي بالتوقيع", icon: FileText, group: "الإدارة" },
+  { title: "التقويم الخارجي", description: "متطلبات التقويم والشواهد والجاهزية", icon: ClipboardList, group: "الإدارة" },
+  { title: "منصة مدرستي", description: "تكامل الخدمات التعليمية", icon: School, group: "التعليم" },
   { title: "المكتبة التعليمية الذكية", description: "استراتيجيات التدريس وأوراق العمل", icon: LibraryBig, group: "التعليم" },
-  { title: "أعمال المعلم", description: "متابعة الممارسات التعليمية", icon: IconTeacher, group: "التعليم" },
-  { title: "النمو المهني", description: "التطوير المستمر للكفاءات", icon: IconGrowth, group: "التعليم" },
-  { title: "إدارة الأداء الوظيفي", description: "تقييم أداء منسوبي المدرسة والزيارات والتغذية الراجعة", icon: IconVisits, group: "التعليم" },
-  { title: "التحفيز والتكريم", description: "تقدير الإنجاز والتميّز", icon: IconAward, group: "الجودة" },
-  { title: "شواهد الأداء والتقارير", description: "توثيق الأثر والإنجاز", icon: IconEvidence, group: "الجودة" },
-  { title: "الاختبارات والكنترول", description: "إدارة الاختبارات والنتائج", icon: IconExams, group: "الجودة" },
-  { title: "الخطط والمتابعة", description: "خطط المدرسة ومتابعة إنجازها", icon: IconPlans, group: "الجودة" },
-  { title: "الاستبانات", description: "قياس الرضا والأثر وتحليل النتائج", icon: IconEvidence, group: "الجودة" },
-  { title: "مركز التقارير المدرسية الذكي", description: "تقارير موثقة بالصور والإحصاءات", icon: IconEvidence, group: "الجودة" },
+  { title: "أعمال المعلم", description: "متابعة الممارسات التعليمية", icon: GraduationCap, group: "التعليم" },
+  { title: "النمو المهني", description: "التطوير المستمر للكفاءات", icon: ChartNoAxesCombined, group: "التعليم" },
+  { title: "إدارة الأداء الوظيفي", description: "تقييم أداء منسوبي المدرسة والزيارات والتغذية الراجعة", icon: PerformanceEye, group: "التعليم" },
+  { title: "التحفيز والتكريم", description: "تقدير الإنجاز والتميّز", icon: Award, group: "الجودة" },
+  { title: "شواهد الأداء والتقارير", description: "توثيق الأثر والإنجاز", icon: FileText, group: "الجودة" },
+  { title: "الاختبارات والكنترول", description: "إدارة الاختبارات والنتائج", icon: FlaskConical, group: "الجودة" },
+  { title: "الخطط والمتابعة", description: "خطط المدرسة ومتابعة إنجازها", icon: ClipboardList, group: "الجودة" },
+  { title: "الاستبانات", description: "قياس الرضا والأثر وتحليل النتائج", icon: FileText, group: "الجودة" },
+  { title: "مركز التقارير المدرسية الذكي", description: "تقارير موثقة بالصور والإحصاءات", icon: FileText, group: "الجودة" },
 ] as const;
 const groups = ["الإدارة", "التعليم", "الجودة"] as const;
 const arabicDigits = (n: number) => String(n).padStart(2, "0").replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩".charAt(Number(d)));
 
 function Index() {
   const navigate = useNavigate();
+  const [mobileTab, setMobileTab] = useState("الرئيسية");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [profile, setProfile] = useState({ display_name: "سلطان العفري", job_title: "وكيل الشؤون التعليمية" });
@@ -223,7 +221,7 @@ function Index() {
                   <li key={s.title}>
                     {(() => {
                       const cls = "group flex cursor-pointer items-center gap-3.5 rounded-lg px-2.5 py-2.5 text-[15px] font-bold text-rail-muted transition-colors duration-300 hover:bg-rail-active hover:text-rail-foreground";
-                      const c = (<><Icon className="h-8 w-8 shrink-0 transition-colors group-hover:text-tech" strokeWidth={2.2} />{s.title}</>);
+                      const c = (<><AxisIcon icon={Icon} axis={s.group} />{s.title}</>);
                       let lt: string | null = s.title === "أجندة المتابعة المدرسية" ? "/agenda" : s.title === "المكتبة التعليمية الذكية" ? "/educational-library" : s.title === "الشراكة المجتمعية" ? "/community-partnership" : s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : s.title === "منصة مدرستي" ? "/madrasati" : s.title === "أعمال المعلم" ? "/teacher-work" : s.title === "النمو المهني" ? "/growth" : s.title === "إدارة الأداء الوظيفي" ? "/visits" : s.title === "التحفيز والتكريم" ? "/recognition" : s.title === "شواهد الأداء والتقارير" ? "/performance" : s.title === "الخطط والمتابعة" ? "/plans" : s.title === "الاختبارات والكنترول" ? "/exams" : s.title === "الاستبانات" ? "/surveys" : s.title === "التعاميم" ? "/circulars" : s.title === "التقويم الخارجي" ? "/external-eval" : s.title === "مركز التقارير المدرسية الذكي" ? "/reports-center" : null;
                       
                       if (s.title === "الصندوق والطلبات") return <Link to="/participation" className={cls}>{c}</Link>;
@@ -252,7 +250,15 @@ function Index() {
   );
 
   return (
-    <div className="min-h-screen bg-background font-sans text-foreground">
+    <div className="min-h-screen bg-background pb-20 font-sans text-foreground md:pb-0">
+      <aside className="dashboard-tablet-rail fixed inset-y-0 start-0 z-30 hidden w-20 flex-col items-center gap-4 border-e border-rail-border bg-rail py-5 text-rail-foreground md:flex lg:hidden" aria-label="تنقل التابلت">
+        <Button variant="ghost" size="icon" title="الأقسام" aria-label="الأقسام" onClick={() => setNavOpen(true)}><Menu /></Button>
+        {groups.map((g, i) => <Button key={g} variant="ghost" size="icon" title={g} aria-label={g} onClick={() => document.getElementById(`services-${i}`)?.scrollIntoView({ behavior: 'smooth' })}>{i === 0 ? <BriefcaseBusiness /> : i === 1 ? <GraduationCap /> : <Award />}</Button>)}
+        <Button variant="ghost" size="icon" className="mt-auto" title="حسابي" aria-label="حسابي" onClick={() => setSettingsOpen(true)}><UserCog /></Button>
+      </aside>
+      <nav className="dashboard-mobile-tabs fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-border bg-card md:hidden" aria-label="تنقل الجوال">
+        {([{ label: 'الرئيسية', icon: Home }, { label: 'الخدمات', icon: Grid2X2 }, { label: 'التنبيهات', icon: Bell }, { label: 'حسابي', icon: UserCog }] as const).map(item => <Button key={item.label} variant="ghost" className={`relative h-16 flex-col gap-1 rounded-none text-[11px] ${mobileTab === item.label ? 'text-primary bg-secondary' : 'text-muted-foreground'}`} aria-current={mobileTab === item.label ? 'page' : undefined} onClick={() => { setMobileTab(item.label); if (item.label === 'حسابي') setSettingsOpen(true); else if (item.label === 'الخدمات') document.getElementById('services-0')?.scrollIntoView({ behavior: 'smooth' }); else { window.scrollTo({ top: 0, behavior: 'smooth' }); setNotifOpen(item.label === 'التنبيهات'); } }}><item.icon />{item.label}</Button>)}
+      </nav>
       <aside className="fixed inset-y-0 start-0 z-30 hidden w-[272px] lg:block">{rail}</aside>
       {navOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
@@ -261,7 +267,7 @@ function Index() {
         </div>
       )}
 
-      <div className="lg:ps-[272px]">
+      <div className="md:ps-20 lg:ps-[272px]">
         <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
           <div className="flex h-16 items-center justify-between px-5 sm:px-8 lg:px-10">
             <div className="flex items-center gap-3">
@@ -275,7 +281,7 @@ function Index() {
             <div className="flex items-center gap-2">
             <div className="hidden sm:block"><AppearanceSwitch /></div>
             <WorldOccasions userId={user.id} />
-            {isAdmin && (
+            {(
               <div className="relative">
                 <button onClick={() => setNotifOpen(!notifOpen)} className="relative grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition-all duration-300 hover:-translate-y-0.5 hover:border-tech hover:text-tech" aria-label="الإشعارات" title="الإشعارات">
                   <Bell className="h-5 w-5" />
@@ -309,13 +315,13 @@ function Index() {
           </div>
         </header>
 
-        <main className="px-5 pb-16 pt-8 sm:px-8 lg:px-10 lg:pt-10">
+        <main id="dashboard-top" className="px-5 pb-16 pt-6 sm:px-8 lg:px-10 lg:pt-8">
           <section className="brand-banner ds-rise relative overflow-hidden rounded-2xl bg-rail text-rail-foreground">
             <div className="rail-grid absolute inset-0" aria-hidden="true" />
-            <IconCrown className="pointer-events-none absolute -top-8 start-1/3 h-56 w-56 text-tech opacity-[0.07]" strokeWidth={0.8} />
-            <div className="relative grid gap-8 p-7 sm:p-10 lg:grid-cols-[1fr_auto] lg:items-end">
+            <Crown className="pointer-events-none absolute -top-8 start-1/3 h-56 w-56 text-tech opacity-[0.07]" strokeWidth={0.8} />
+            <div className="relative grid gap-4 p-6 sm:p-8 lg:grid-cols-[1fr_auto] lg:items-end">
               <div>
-                <SchoolLogo onBrand className="mb-7 max-w-64 lg:hidden" />
+                <SchoolLogo onBrand className="mb-4 max-w-48 lg:hidden" />
                 <h1 className="font-display text-2xl leading-[1.5] sm:text-3xl lg:text-4xl">
                   منصة السلطان المدرسية
                 </h1>
@@ -328,14 +334,7 @@ function Index() {
                 )}
                 <p className="mt-4 max-w-xl text-sm leading-7 text-rail-muted">منظومة موحّدة تجمع أدوات القيادة والتنظيم والجودة في تجربة رقمية متقدمة.</p>
               </div>
-              <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-rail-border bg-rail-border text-center">
-                {[["١٢", "مجالًا"], ["٣", "محاور"], ["١", "منصة موحّدة"]].map(([n, l]) => (
-                  <div key={l} className="bg-rail px-5 py-4">
-                    <dt className="font-display text-2xl text-on-brand">{n}</dt>
-                    <dd className="mt-1 text-[11px] text-rail-muted">{l}</dd>
-                  </div>
-                ))}
-              </dl>
+
             </div>
           </section>
           <DailyFollowup isAdmin={isAdmin} />
@@ -392,7 +391,7 @@ function Index() {
           )}
 
           {groups.map((g, gi) => (
-            <section key={g} className="mt-10">
+            <section key={g} id={`services-${gi}`} className="mt-10 scroll-mt-20">
               <div className="mb-4 flex items-center gap-3">
                 <h2 className="font-display text-xl">{g}</h2>
                 <span className="h-px flex-1 bg-border" />
@@ -407,7 +406,7 @@ function Index() {
                         const cls = "section-nav-card ds-rise group min-h-0 p-4";
                         const st = { animationDelay: `${120 + (gi * 4 + i) * 45}ms` };
                         const content = (<>
-                      <div className="section-nav-glyph h-10 w-10"><Icon className="h-5 w-5" /></div>
+                      <AxisIcon icon={Icon} axis={s.group} />
                       <div className="min-w-0 flex-1">
                         <div className="text-[10px] font-medium text-muted-foreground">{arabicDigits(idx + 1)}</div>
                         <h3 className="mt-0.5 text-xl font-extrabold leading-7">{s.title}</h3>
@@ -445,7 +444,7 @@ function Index() {
       </div>
         {settingsOpen && (
           <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-overlay px-5 py-8" role="dialog" aria-modal="true">
-            <section className="ds-rise w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-2xl sm:p-8">
+            <section className="ds-rise w-full max-w-lg rounded-[var(--radius-dialog)] border border-border bg-card p-6 shadow-2xl sm:p-8">
               <div className="mb-6 flex items-start justify-between">
                 <div>
                   <h2 className="font-display text-2xl">إعدادات الحساب</h2>
