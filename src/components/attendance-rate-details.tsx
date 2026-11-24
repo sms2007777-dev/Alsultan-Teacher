@@ -1,0 +1,7 @@
+import { attendanceRateDetails, type RateAbsence } from '@/lib/attendance-rate';
+import type { SchoolCalendar } from '@/lib/school-weeks';
+
+export function AttendanceRateDetails({ calendar, from, to, asOf, records }: { calendar: SchoolCalendar; from: string; to: string; asOf: string; records: RateAbsence[] }) {
+  const days = attendanceRateDetails(calendar, from, to, asOf, records);
+  return <div className="space-y-3"><h3 className="font-display text-lg">تفاصيل الغياب والإجازات المسجلة</h3><div className="overflow-x-auto"><table className="w-full text-right text-sm"><thead className="bg-muted"><tr>{['اليوم والتاريخ', 'حالة اليوم واحتسابه', 'العذر / نوع الإجازة'].map(h => <th key={h} className="border border-border p-3">{h}</th>)}</tr></thead><tbody>{days.map(d => <tr key={d.date}><td className="border border-border p-3">{new Date(`${d.date}T12:00:00`).toLocaleDateString('ar-SA', { weekday: 'long' })}<span className="block" dir="ltr">{d.date}</span></td><td className="border border-border p-3">{d.status}</td><td className="border border-border p-3">{d.note || '—'}</td></tr>)}{!days.length && <tr><td colSpan={3} className="p-4 text-center">لا يوجد غياب أو إجازات مسجلة في الفترة المحددة.</td></tr>}</tbody></table></div></div>;
+}
