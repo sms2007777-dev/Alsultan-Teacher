@@ -11,15 +11,16 @@ import { useServerFn } from "@tanstack/react-start";
 import { getCircularRecipients } from "@/lib/circular-recipients.functions";
 import { recipientIds, type CircularPerson } from "@/lib/circular-recipients";
 import { IconEvidence } from "@/components/sultan-icons";
+import { SurveysPage } from "./surveys";
 import { type CEvent, type Circular, type Recipient, circularAttachments, fmtNo, hasCircularContent, shareUrl, statusOf, whatsappUrl } from "@/lib/circulars";
 
 export const Route = createFileRoute("/_authenticated/circulars")({
   head: () => ({
     meta: [
-      { title: "التعاميم | منصة السلطان المدرسية" },
-      { name: "description", content: "إدارة التعاميم والتوقيع الإلكتروني ومتابعة المستلمين." },
-      { property: "og:title", content: "التعاميم | منصة السلطان المدرسية" },
-      { property: "og:description", content: "تعاميم بتوقيع إلكتروني وسجل متابعة محمي." },
+      { title: "التعاميم والاستبانات | منصة السلطان المدرسية" },
+      { name: "description", content: "إدارة التعاميم والتوقيع الإلكتروني ومتابعة المستلمين واستبانات الجودة." },
+      { property: "og:title", content: "التعاميم والاستبانات | منصة السلطان المدرسية" },
+      { property: "og:description", content: "تعاميم بتوقيع إلكتروني وسجل متابعة محمي واستبانات الجودة." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -39,7 +40,7 @@ function CircularsPage() {
   const [edit, setEdit] = useState<CircularDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [q, setQ] = useState("");
-  const [tab, setTab] = useState<"circ" | "letters">("circ");
+  const [tab, setTab] = useState<"circ" | "letters" | "surveys">("circ");
   const [sharingLetter, setSharingLetter] = useState<string | null>(null);
   const [letterLink, setLetterLink] = useState<string | null>(null);
   const fetchRecipients = useServerFn(getCircularRecipients);
@@ -160,16 +161,16 @@ function CircularsPage() {
       <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5 sm:px-8">
           <Link to="/dashboard" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold hover:text-gold" aria-label="الرئيسية"><ArrowRight className="h-5 w-5" /></Link>
-          <div className="text-sm text-muted-foreground">الرئيسية / <span className="font-medium text-foreground">التعاميم</span></div>
+          <div className="text-sm text-muted-foreground">الرئيسية / <span className="font-medium text-foreground">التعاميم والاستبانات</span></div>
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8">
         <div className="mb-8 flex flex-wrap items-center gap-4">
           <div className="ds-glyph"><IconEvidence className="h-6 w-6" /></div>
-          <div className="flex-1"><h1 className="font-display text-3xl">التعاميم</h1><p className="mt-1 text-sm text-muted-foreground">{isAdmin ? "رفع التعاميم وتحديد المستلمين ومتابعة التوقيع" : "التعاميم الموجهة إليك — قم بالتوقيع"}</p></div>
+          <div className="flex-1"><h1 className="font-display text-3xl">التعاميم والاستبانات</h1><p className="mt-1 text-sm text-muted-foreground">{isAdmin ? "رفع التعاميم وتحديد المستلمين ومتابعة التوقيع وإدارة الاستبانات" : "التعاميم الموجهة إليك — قم بالتوقيع"}</p></div>
           {isAdmin && <button onClick={() => setEdit({ audience: "all", circular_date: new Date().toISOString().slice(0, 10), selected: [] })} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground hover:opacity-90"><Plus className="h-4 w-4" />تعميم جديد</button>}
         </div>
-        {isAdmin && <FunctionGrid label="التعاميم والخطابات" className="mb-5">{([["circ", "التعاميم"], ["letters", "الخطابات"]] as const).map(([k, t]) => <FunctionCard key={k} onClick={() => setTab(k)} active={tab === k}>{t}</FunctionCard>)}</FunctionGrid>}
+        {isAdmin && <FunctionGrid label="التعاميم والخطابات والاستبانات" className="mb-5">{([["circ", "التعاميم"], ["letters", "الخطابات"], ["surveys", "الاستبانات"]] as const).map(([k, t]) => <FunctionCard key={k} onClick={() => setTab(k)} active={tab === k}>{t}</FunctionCard>)}</FunctionGrid>}
         {tab === "circ" && <>
         <div className="mb-4 flex flex-wrap gap-2">{CATS.map(([k, t]) => <button key={k} onClick={() => setCat(k)} className={`rounded-full border px-4 py-1.5 text-sm font-bold ${cat === k ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:border-gold"}`}>{t} ({k === "any" ? list.length : list.filter((c) => catsOf(c).has(k)).length})</button>)}</div>
         <div className="relative mb-4 max-w-sm"><Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث بعنوان التعميم" className="w-full rounded-lg border border-border bg-card py-2 pe-3 ps-3 pr-9 text-sm" /></div>
@@ -199,6 +200,7 @@ function CircularsPage() {
           })}
         </div>
         </>}
+        {isAdmin && tab === "surveys" && <SurveysPage embedded />}
         {isAdmin && tab === "letters" && <>
           {letterLink && <label className="mb-4 block text-sm font-bold">رابط الخطاب<input readOnly dir="ltr" value={letterLink} onFocus={(e) => e.target.select()} className="mt-2 w-full rounded-md border border-border bg-card p-3 font-normal" /></label>}
           <CircularLetters sharedIds={list.map((c) => c.id)} onSend={(file, title, date, letterId) => { setSharingLetter(letterId); setEdit({ id: letterId, audience: "all", title, circular_date: date, selected: [], file }); }} />

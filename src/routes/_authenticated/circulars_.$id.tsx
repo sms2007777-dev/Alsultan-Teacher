@@ -132,8 +132,8 @@ function CircularView() {
     <div dir="rtl" className="min-h-screen bg-background font-sans text-foreground">
       <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md print:hidden">
         <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-5 sm:px-8">
-          <Link to="/circulars" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold" aria-label="التعاميم"><ArrowRight className="h-5 w-5" /></Link>
-          <div className="truncate text-sm text-muted-foreground">التعاميم / <span className="font-medium text-foreground">{c.title}</span></div>
+          <Link to="/circulars" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold" aria-label="التعاميم والاستبانات"><ArrowRight className="h-5 w-5" /></Link>
+          <div className="truncate text-sm text-muted-foreground">التعاميم والاستبانات / <span className="font-medium text-foreground">{c.title}</span></div>
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-5 pb-16 pt-8 sm:px-8 print:hidden">

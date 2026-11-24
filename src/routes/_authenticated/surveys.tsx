@@ -66,7 +66,7 @@ export function SurveysPage({ embedded = false }: { embedded?: boolean }) {
       <main className={embedded ? "" : "mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8"}>
         {!cur ? (
           <>
-            <h1 className="mb-1 font-display text-3xl">الاستبانات</h1>
+            {!embedded && <h1 className="mb-1 font-display text-3xl">الاستبانات</h1>}
             <p className="mb-6 text-sm text-muted-foreground">اختر استبانة لإنشاء نسخة منها، أو أضف استبانة جديدة.</p>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {QUALITY_TEMPLATES.map((t) => {
