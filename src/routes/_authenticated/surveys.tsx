@@ -31,7 +31,7 @@ type Resp = { id: string; survey_id: string; respondent_name: string; answers: R
 
 const inp = "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm";
 
-function SurveysPage() {
+export function SurveysPage({ embedded = false }: { embedded?: boolean }) {
   const [surveys, setSurveys] = useState<Survey[]>([]);
   const [resps, setResps] = useState<Resp[]>([]);
   const [sel, setSel] = useState<string | null>(null);
@@ -54,15 +54,16 @@ function SurveysPage() {
   const navBtn = "grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition hover:border-gold hover:text-gold";
 
   return (
-    <div className="min-h-screen bg-background" dir="rtl">
-      <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md print:hidden">
+    <div className={embedded ? "" : "min-h-screen bg-background"} dir="rtl">
+      {!embedded && <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md print:hidden">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5 sm:px-8">
           {cur ? <button onClick={() => setSel(null)} className={navBtn} aria-label="رجوع"><ArrowRight className="h-5 w-5" /></button>
             : <Link to="/dashboard" className={navBtn} aria-label="العودة إلى الرئيسية"><ArrowRight className="h-5 w-5" /></Link>}
           <div className="text-sm text-muted-foreground">الرئيسية <span className="mx-1">/</span> <span className="font-medium text-foreground">الاستبانات</span></div>
         </div>
-      </header>
-      <main className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8">
+      </header>}
+      {embedded && cur && <button onClick={() => setSel(null)} className="mb-4 inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-bold text-primary hover:border-gold" aria-label="رجوع"><ArrowRight className="h-4 w-4" /> رجوع لقائمة الاستبانات</button>}
+      <main className={embedded ? "" : "mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8"}>
         {!cur ? (
           <>
             <h1 className="mb-1 font-display text-3xl">الاستبانات</h1>
