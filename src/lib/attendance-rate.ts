@@ -34,5 +34,6 @@ export function attendanceRate(calendar: SchoolCalendar, from: string, to: strin
   const absent = new Set(records.filter(r => days.has(r.absence_date) && !leave.has(r.absence_date)).map(r => r.absence_date));
   const excused = new Set(records.filter(r => r.excused && absent.has(r.absence_date)).map(r => r.absence_date));
   const eligible = days.size - leave.size;
-  return { eligible, absent: absent.size, excused: excused.size, unexcused: absent.size - excused.size, leave: leave.size, holidays, weekends, rate: eligible ? absent.size / eligible * 100 : null };
+  const unexcused = absent.size - excused.size;
+  return { eligible, absent: absent.size, excused: excused.size, unexcused, leave: leave.size, holidays, weekends, rate: eligible ? absent.size / eligible * 100 : null, unexcusedRate: eligible ? unexcused / eligible * 100 : null };
 }

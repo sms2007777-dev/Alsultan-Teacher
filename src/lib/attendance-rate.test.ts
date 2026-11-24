@@ -14,4 +14,7 @@ describe('نسبة الغياب', () => {
   it('لا يحتسب أيام المستقبل', () => { const result = calc([row('2026-11-05')], cal, '2026-11-03'); expect(result.eligible).toBe(3); expect(result.absent).toBe(0); });
   it('لا يقسم على صفر في النطاق المعكوس', () => { expect(attendanceRate(cal, '2026-11-04', '2026-11-01', '2026-11-07', []).rate).toBeNull(); });
   it('يبقي النسبة صفرًا عند عدم وجود غياب في أيام عمل', () => { expect(calc([]).rate).toBe(0); });
+  it('تحسب نسبة الغياب دون عذر منفصلة عن النسبة الإجمالية', () => { const result = calc([row('2026-11-02', false, true), row('2026-11-03'), row('2026-11-04')]); expect(result.absent).toBe(3); expect(result.unexcused).toBe(2); expect(result.rate).toBe(60); expect(result.unexcusedRate).toBe(40); });
+  it('تكون نسبة الغياب دون عذر صفرًا عندما يكون الغياب كله بعذر', () => { const result = calc([row('2026-11-02', false, true)]); expect(result.rate).toBe(20); expect(result.unexcusedRate).toBe(0); });
+  it('لا تحسب الإجازة المرفوعة في نسبة الغياب دون عذر', () => { const result = calc([row('2026-11-01', true, false), row('2026-11-02')]); expect(result.unexcusedRate).toBe(25); });
 });
