@@ -378,8 +378,8 @@ function LateAlerts({ names, refresh }: { names: Record<string, string>; refresh
         const name = names[printAlert.tid] ?? "—";
         const recs = all.filter((r) => r.teacher_id === printAlert.tid && r.late_date <= printAlert.date);
         const total = recs.reduce((s, r) => s + r.minutes, 0);
-        const B = { border: "1px solid #000", padding: "4px 6px", textAlign: "center" as const };
-        const H = { ...B, background: "#e8eef8", color: "#173c78" };
+        const B = { border: "1px solid var(--print-ink)", padding: "4px 6px", textAlign: "center" as const };
+        const H = { ...B, background: "var(--royal-100)", color: "var(--royal-700)" };
         return createPortal(
           <section className="alert-print-doc" dir="rtl" style={{ fontSize: "10.5pt" }}>
             <PrintHeader title="خطاب تنبيه تأخر" sub={name} />
@@ -396,11 +396,11 @@ function LateAlerts({ names, refresh }: { names: Record<string, string>; refresh
               </tbody>
             </table>
             <p style={{ marginTop: 8, fontSize: "9pt" }}>يُعد هذا الخطاب شاهدًا رسميًا لبلوغ الحد المذكور، ويُحفظ في ملف المنسوب مع توقيعه بالاطلاع.</p>
-            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 28, fontSize: "10pt", fontWeight: 700, color: "#173c78" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 28, fontSize: "10pt", fontWeight: 700, color: "var(--royal-700)" }}>
               <div>توقيع المنسوب بالاطلاع: ....................</div>
               <div>مدير المدرسة: ....................</div>
             </div>
-            <style>{`.alert-print-doc{display:none}@media print{@page{size:A4 portrait;margin:12mm}body *{visibility:hidden}header{display:none!important}.alert-print-doc,.alert-print-doc *{visibility:visible}.alert-print-doc{display:block;position:absolute;inset:0;background:#fff;color:#000}.no-print{display:none!important}}`}</style>
+            <style>{`.alert-print-doc{display:none}@media print{@page{size:A4 portrait;margin:12mm}body *{visibility:hidden}header{display:none!important}.alert-print-doc,.alert-print-doc *{visibility:visible}.alert-print-doc{display:block;position:absolute;inset:0;background:var(--print-paper);color:var(--print-ink)}.no-print{display:none!important}}`}</style>
           </section>, document.body);
       })()}
     </div>
@@ -970,20 +970,20 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
           <p className="mb-3 border border-foreground p-2 text-center text-sm font-semibold">ملخص الغياب: {ar(absences.length)} يوم · بعذر: {ar(absEx.size)} · بدون عذر: {ar(absences.length - absEx.size)}</p>
           <h3 className="mb-2 font-display text-base font-semibold">تفاصيل أيام الغياب</h3>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead><tr>{["م", "اليوم", "التاريخ", "التاريخ الهجري", "الحالة", "سبب العذر", "التوقيع"].map((h) => <th key={h} style={{ border: "1px solid #000", background: "#eee", padding: "4px 6px" }}>{h}</th>)}</tr></thead>
+            <thead><tr>{["م", "اليوم", "التاريخ", "التاريخ الهجري", "الحالة", "سبب العذر", "التوقيع"].map((h) => <th key={h} style={{ border: "1px solid var(--print-ink)", background: "var(--royal-100)", padding: "4px 6px" }}>{h}</th>)}</tr></thead>
             <tbody>
               {absences.map((d, i) => (
                 <tr key={d} style={{ breakInside: "avoid" }}>
-                  <td style={{ border: "1px solid #000", padding: "4px 6px", textAlign: "center", width: "5%" }}>{ar(i + 1)}</td>
-                  <td style={{ border: "1px solid #000", padding: "4px 6px", textAlign: "center", width: "12%" }}>{weekday(d)}</td>
-                  <td style={{ border: "1px solid #000", padding: "4px 6px", textAlign: "center", width: "13%" }}>{d}</td>
-                  <td style={{ border: "1px solid #000", padding: "4px 6px", textAlign: "center", width: "16%" }}>{hijri(d)}</td>
-                  <td style={{ border: "1px solid #000", padding: "4px 6px", textAlign: "center", width: "13%" }}>{absEx.has(d) ? "غائب بعذر" : "غائب بدون عذر"}</td>
-                  <td style={{ border: "1px solid #000", padding: "4px 6px", width: "27%" }}>{absEx.has(d) ? (absNotes.get(d) || "—") : "—"}</td>
-                  <td style={{ border: "1px solid #000", padding: "4px 6px", width: "14%" }}></td>
+                  <td style={{ border: "1px solid var(--print-ink)", padding: "4px 6px", textAlign: "center", width: "5%" }}>{ar(i + 1)}</td>
+                  <td style={{ border: "1px solid var(--print-ink)", padding: "4px 6px", textAlign: "center", width: "12%" }}>{weekday(d)}</td>
+                  <td style={{ border: "1px solid var(--print-ink)", padding: "4px 6px", textAlign: "center", width: "13%" }}>{d}</td>
+                  <td style={{ border: "1px solid var(--print-ink)", padding: "4px 6px", textAlign: "center", width: "16%" }}>{hijri(d)}</td>
+                  <td style={{ border: "1px solid var(--print-ink)", padding: "4px 6px", textAlign: "center", width: "13%" }}>{absEx.has(d) ? "غائب بعذر" : "غائب بدون عذر"}</td>
+                  <td style={{ border: "1px solid var(--print-ink)", padding: "4px 6px", width: "27%" }}>{absEx.has(d) ? (absNotes.get(d) || "—") : "—"}</td>
+                  <td style={{ border: "1px solid var(--print-ink)", padding: "4px 6px", width: "14%" }}></td>
                 </tr>
               ))}
-              {!absences.length && <tr><td colSpan={7} style={{ border: "1px solid #000", padding: "6px", textAlign: "center" }}>لا توجد غيابات مسجلة</td></tr>}
+              {!absences.length && <tr><td colSpan={7} style={{ border: "1px solid var(--print-ink)", padding: "6px", textAlign: "center" }}>لا توجد غيابات مسجلة</td></tr>}
             </tbody>
           </table>
           <table className="mt-2 w-full border-collapse text-center text-sm">
@@ -991,7 +991,7 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
             <tbody><tr>{[absEx.size, absences.length - absEx.size, absences.length].map((n, i) => <td key={i} className="border border-foreground p-2 font-bold">{ar(n)}</td>)}</tr></tbody>
           </table>
           {absences.length - absEx.size === 0 && (
-            <p style={{ marginTop: 10, fontSize: "10.5pt", fontWeight: 700, textAlign: "center", border: "1px solid #000", padding: "6px 10px" }}>
+            <p style={{ marginTop: 10, fontSize: "10.5pt", fontWeight: 700, textAlign: "center", border: "1px solid var(--print-ink)", padding: "6px 10px" }}>
               بيان: لا يوجد غياب بدون عذر{absences.length ? " خلال هذه الفترة — جميع أيام الغياب بعذر" : " مسجل لهذا المعلم"}.
             </p>
           )}
@@ -1156,8 +1156,8 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
         </section>, document.body)}
       </div>}
       {report !== "late_detailed" && (teacherId === "all" || report === "late") && teacherId && (() => {
-        const B = { border: "1px solid #000", padding: "4px 6px", textAlign: "center" as const };
-        const H = { ...B, background: "#e8eef8", color: "#173c78" };
+        const B = { border: "1px solid var(--print-ink)", padding: "4px 6px", textAlign: "center" as const };
+        const H = { ...B, background: "var(--royal-100)", color: "var(--royal-700)" };
         const period = (from || to) ? `الفترة: ${from ? hijri(from) : "بداية العام"} — ${to ? hijri(to) : "حتى تاريخه"}` : undefined;
         const isAll = teacherId === "all";
         const title = report === "absence" ? "تقرير غياب جميع المعلمين" : isAll ? "تقرير تأخر جميع المعلمين" : "تقرير تأخر معلم";
@@ -1188,10 +1188,10 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
               </>)}
             </table>
             {report === "absence" && <AbsenceReportDetails printed rows={allAbs.filter((r) => matchQ(r.teacher_id))} nameOf={nameOf} weekday={weekday} hijri={hijri} />}
-            {report !== "absence" && <p style={{ marginTop: 6, fontSize: "9pt", textAlign: "right", color: "#1a1a1a" }}><b>بيان:</b> «مجموع الدقائق بدون عذر» هو مجموع دقائق التأخر المسجَّلة دون عذر مقبول، وهو المعتمد في خصم مؤشر الانضباط. «مجموع الدقائق بعذر» لا يدخل في الخصم. «مجموع الدقائق الكلي» يجمع الاثنين للاطلاع فقط.</p>}
+            {report !== "absence" && <p style={{ marginTop: 6, fontSize: "9pt", textAlign: "right", color: "var(--print-ink)" }}><b>بيان:</b> «مجموع الدقائق بدون عذر» هو مجموع دقائق التأخر المسجَّلة دون عذر مقبول، وهو المعتمد في خصم مؤشر الانضباط. «مجموع الدقائق بعذر» لا يدخل في الخصم. «مجموع الدقائق الكلي» يجمع الاثنين للاطلاع فقط.</p>}
 
             <p style={{ marginTop: 8, fontSize: "10pt", fontWeight: 700 }}>{report === "absence" ? `إجمالي أيام الغياب: ${ar(absByTeacher.reduce((a, r) => a + r.count, 0))} · عدد المعلمين المتغيبين: ${ar(absByTeacher.length)}` : isAll ? `مجموع دقائق التأخر: ${ar(lateByTeacher.reduce((a, r) => a + r.u + r.e, 0))} دقيقة — بدون عذر: ${ar(lateByTeacher.reduce((a, r) => a + r.u, 0))} دقيقة · بعذر: ${ar(lateByTeacher.reduce((a, r) => a + r.e, 0))} دقيقة · عدد المعلمين: ${ar(lateByTeacher.length)}` : `مجموع دقائق التأخر: ${ar(unexcusedTotal + excusedTotal)} دقيقة — بدون عذر: ${ar(unexcusedTotal)} دقيقة · بعذر: ${ar(excusedTotal)} دقيقة`}</p>
-            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 24, fontSize: "10pt", fontWeight: 700, color: "#173c78" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 24, fontSize: "10pt", fontWeight: 700, color: "var(--royal-700)" }}>
               {!isAll && <div>توقيع المعلم: ....................</div>}
               <div>مدير المدرسة: ....................</div>
             </div>
@@ -1416,7 +1416,7 @@ function FairnessReport() {
           </table>
           <div className="fairness-print-signatures"><span>المسؤول عن المتابعة: ........................</span><span>مدير المدرسة: ........................</span></div>
         </section>, document.body)}
-      <style>{`.fairness-print-doc{display:none}@media print{@page{size:A4 portrait;margin:10mm}html,body{height:auto!important;min-height:0!important;overflow:visible!important}body:has(>.fairness-print-doc)>*:not(.fairness-print-doc){display:none!important}.fairness-print-doc{display:block!important;width:100%;height:auto;min-height:0;margin:0;background:#fff!important;color:#000!important;font-size:9pt;box-sizing:border-box;overflow:hidden;break-inside:avoid;page-break-inside:avoid}.fairness-print-summary{display:flex;justify-content:space-between;gap:4mm;margin:0 0 3mm;padding:2.5mm;border:1px solid #9fb9c8}.fairness-print-doc table{width:100%;border-collapse:collapse;table-layout:fixed}.fairness-print-doc th,.fairness-print-doc td{border:1px solid #777;padding:1.6mm 2mm;text-align:center;line-height:1.25}.fairness-print-doc th{background:#e8eef8!important;color:#173c78!important}.fairness-print-doc th:nth-child(1){width:7%}.fairness-print-doc th:nth-child(2){width:31%;text-align:right}.fairness-print-doc td:nth-child(2){text-align:right}.fairness-print-doc th:nth-child(3),.fairness-print-doc th:nth-child(4){width:13%}.fairness-print-doc th:nth-child(5){width:18%}.fairness-print-doc th:nth-child(6){width:18%}.fairness-print-doc tr{break-inside:avoid;page-break-inside:avoid}.fairness-print-signatures{display:flex;justify-content:space-between;margin-top:6mm;font-weight:700;color:#173c78}}`}</style>
+      <style>{`.fairness-print-doc{display:none}@media print{@page{size:A4 portrait;margin:10mm}html,body{height:auto!important;min-height:0!important;overflow:visible!important}body:has(>.fairness-print-doc)>*:not(.fairness-print-doc){display:none!important}.fairness-print-doc{display:block!important;width:100%;height:auto;min-height:0;margin:0;background:var(--print-paper)!important;color:var(--print-ink)!important;font-size:9pt;box-sizing:border-box;overflow:hidden;break-inside:avoid;page-break-inside:avoid}.fairness-print-summary{display:flex;justify-content:space-between;gap:4mm;margin:0 0 3mm;padding:2.5mm;border:1px solid var(--royal-500)}.fairness-print-doc table{width:100%;border-collapse:collapse;table-layout:fixed}.fairness-print-doc th,.fairness-print-doc td{border:1px solid var(--print-rule);padding:1.6mm 2mm;text-align:center;line-height:1.25}.fairness-print-doc th{background:var(--royal-100)!important;color:var(--royal-700)!important}.fairness-print-doc th:nth-child(1){width:7%}.fairness-print-doc th:nth-child(2){width:31%;text-align:right}.fairness-print-doc td:nth-child(2){text-align:right}.fairness-print-doc th:nth-child(3),.fairness-print-doc th:nth-child(4){width:13%}.fairness-print-doc th:nth-child(5){width:18%}.fairness-print-doc th:nth-child(6){width:18%}.fairness-print-doc tr{break-inside:avoid;page-break-inside:avoid}.fairness-print-signatures{display:flex;justify-content:space-between;margin-top:6mm;font-weight:700;color:var(--royal-700)}}`}</style>
     </section>
   );
 }

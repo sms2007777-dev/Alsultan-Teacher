@@ -1,5 +1,5 @@
 import lightLogo from '@/assets/sultan-school-light.png.asset.json';
-import darkLogo from '@/assets/sultan-school-dark.png.asset.json';
+import darkLogo from '@/assets/sultan-school-dark-transparent.png.asset.json';
 import { cn } from '@/lib/utils';
 
 export function SchoolLogo({ className, onBrand = false }: { className?: string; onBrand?: boolean }) {

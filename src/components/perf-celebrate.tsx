@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Award, Crown, Download, Sparkles, Trophy, X } from "lucide-react";
 import { toPng } from "html-to-image";
 import { supabase } from "@/integrations/supabase/client";
-import sultanLogo from "@/assets/sultan-platform-logo.png.asset.json";
+import sultanLogo from "@/assets/sultan-school-light.png.asset.json";
 import { rankRows } from "@/lib/leaderboard-rank";
 import { type CelebrationKind, computeProgress, detectPerfCat, LEVELS, levelFor, lineFor, type PerfCat } from "@/lib/perf-progress";
 

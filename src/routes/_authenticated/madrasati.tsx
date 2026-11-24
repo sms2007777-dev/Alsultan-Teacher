@@ -184,11 +184,11 @@ function MadrasatiPage() {
     <div className="md-page min-h-screen bg-background font-sans text-foreground">
       <style>{`@media print{
         @page{size:A4 landscape;margin:8mm}
-        html,body{width:100%!important;height:auto!important;min-height:0!important;background:#fff!important;overflow:visible!important}
-        body{font-size:9px;color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+        html,body{width:100%!important;height:auto!important;min-height:0!important;background:var(--print-paper)!important;overflow:visible!important}
+        body{font-size:9px;color:var(--print-ink)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
         .md-page{min-height:0!important}
         .md-page > :not(.md-print){display:none!important}
-        .md-print{display:block!important;width:94%!important;max-width:264mm!important;margin:0 auto!important;background:#fff!important;color:#000!important;padding:0!important;box-sizing:border-box!important;direction:rtl}
+        .md-print{display:block!important;width:94%!important;max-width:264mm!important;margin:0 auto!important;background:var(--print-paper)!important;color:var(--print-ink)!important;padding:0!important;box-sizing:border-box!important;direction:rtl}
         .md-print .ph-wrap{break-inside:avoid;break-after:avoid}
         .md-print .ph-row{padding:0 0 2mm!important}
         .md-print .ph-logo{height:22mm!important}
@@ -198,7 +198,7 @@ function MadrasatiPage() {
         .md-print table{width:100%!important;max-width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:8pt!important}
         .md-print thead{display:table-header-group!important}
         .md-print tr{break-inside:avoid;page-break-inside:avoid}
-        .md-print th,.md-print td{border:1px solid #999!important;padding:1mm 0.7mm!important;overflow-wrap:anywhere!important;vertical-align:middle!important;text-align:center!important;line-height:1.3!important}
+        .md-print th,.md-print td{border:1px solid var(--border)!important;padding:1mm 0.7mm!important;overflow-wrap:anywhere!important;vertical-align:middle!important;text-align:center!important;line-height:1.3!important}
       }`}</style>
 
       <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">

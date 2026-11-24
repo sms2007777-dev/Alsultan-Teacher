@@ -291,7 +291,7 @@ function Report({ d, progs, tc }: { d: Doc; progs: { p: Prog; c: ReturnType<type
   const cell = "border border-border p-1.5 text-center";
   return (
     <div dir="rtl" className="impact-print mx-auto max-w-[210mm] bg-background p-6 font-sans text-foreground">
-      <style>{`@media print{@page{size:A4 portrait;margin:10mm}html,body{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.impact-print{padding:0!important;max-width:none!important}.impact-print tr,.impact-print .avoid{break-inside:avoid}}`}</style>
+      <style>{`@media print{@page{size:A4 portrait;margin:10mm}html,body{background:var(--print-paper)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.impact-print{padding:0!important;max-width:none!important}.impact-print tr,.impact-print .avoid{break-inside:avoid}}`}</style>
       <PrintHeader title={`تقرير قياس الأثر${d.info.title ? ` — ${d.info.title}` : ""}`} />
       {info.length > 0 && <table className="mt-3 w-full border-collapse text-sm"><tbody>{info.map(([k, v]) => <tr key={k}><th className="w-40 border border-border bg-muted p-1.5 text-right">{k}</th><td className="border border-border p-1.5">{v}</td></tr>)}</tbody></table>}
       {d.mode === "programs" ? (<>

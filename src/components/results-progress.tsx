@@ -14,7 +14,7 @@ import { safeSpreadsheetRows } from '@/lib/spreadsheet-security';
 type Tab = "link" | "strug" | "teacher" | "charts" | "rem";
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const pc = (n: number | null | undefined) => (n == null ? "—" : `${ar(r1(n))}٪`);
-const C = { p: "var(--primary)", g: "var(--gold)", d: "var(--destructive)", e: "hsl(152 60% 35%)", m: "var(--muted-foreground)" };
+const C = { p: "var(--primary)", g: "var(--gold)", d: "var(--destructive)", e: "var(--success)", m: "var(--muted-foreground)" };
 const tbl = "w-full border-collapse text-xs [&_td]:border [&_td]:border-border [&_td]:p-1.5 [&_th]:border [&_th]:border-border [&_th]:bg-primary [&_th]:p-1.5 [&_th]:text-primary-foreground";
 const matchT = (a: string, b: string) => { const x = normName(a), y = normName(b); return !!x && !!y && (x.includes(y) || y.includes(x)); };
 const levelOf = (p: number) => (p < 50 ? "متعثر" : p < 70 ? "منخفض" : p < 90 ? "متوسط" : "متميز");

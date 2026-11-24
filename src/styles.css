@@ -1,12 +1,12 @@
 @import "tailwindcss" source(none);
-@source "../src";
 @import "tw-animate-css";
+@source "../src";
 
-@font-face { font-family:"Thmanyah Sans"; src:url("/fonts/thmanyahsans-Light.woff2") format("woff2"); font-weight:300; font-style:normal; font-display:swap; }
-@font-face { font-family:"Thmanyah Sans"; src:url("/fonts/thmanyahsans-Regular.woff2") format("woff2"); font-weight:400; font-style:normal; font-display:swap; }
-@font-face { font-family:"Thmanyah Sans"; src:url("/fonts/thmanyahsans-Medium.woff2") format("woff2"); font-weight:500; font-style:normal; font-display:swap; }
-@font-face { font-family:"Thmanyah Sans"; src:url("/fonts/thmanyahsans-Bold.woff2") format("woff2"); font-weight:700; font-style:normal; font-display:swap; }
-@font-face { font-family:"Thmanyah Sans"; src:url("/fonts/thmanyahsans-Black.woff2") format("woff2"); font-weight:900; font-style:normal; font-display:swap; }
+@font-face { font-family:"Thmanyah Sans"; src:url("/__l5e/assets-v1/b9c001a9-172a-4d11-a3cb-430eb0d762fa/thmanyahsans-Light.woff2") format("woff2"); font-weight:300; font-style:normal; font-display:swap; }
+@font-face { font-family:"Thmanyah Sans"; src:url("/__l5e/assets-v1/0f84cbb5-61c0-4ef2-aaf7-2aee9c660463/thmanyahsans-Regular.woff2") format("woff2"); font-weight:400; font-style:normal; font-display:swap; }
+@font-face { font-family:"Thmanyah Sans"; src:url("/__l5e/assets-v1/df83c461-52e2-4230-b40a-9184c06a647b/thmanyahsans-Medium.woff2") format("woff2"); font-weight:500; font-style:normal; font-display:swap; }
+@font-face { font-family:"Thmanyah Sans"; src:url("/__l5e/assets-v1/44dbe70a-752e-4700-82dc-d3f8e8125aa8/thmanyahsans-Bold.woff2") format("woff2"); font-weight:700; font-style:normal; font-display:swap; }
+@font-face { font-family:"Thmanyah Sans"; src:url("/__l5e/assets-v1/2a76bfb7-bc8f-4eb7-afdf-669161b75b18/thmanyahsans-Black.woff2") format("woff2"); font-weight:900; font-style:normal; font-display:swap; }
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -127,9 +127,6 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
  */
 
 @theme inline {
-  --radius-card: var(--radius-card);
-  --radius-btn: var(--radius-btn);
-  --radius-field: var(--radius-field);
   --color-tech: var(--accent-tech);
   --color-tech-soft: var(--turq-50);
   --color-warning: var(--warning);
@@ -253,12 +250,13 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   --section-surface:var(--surface); --section-surface-strong:var(--royal-50); --section-accent:var(--primary); --section-royal:var(--primary); --section-border:var(--border); --section-shadow:var(--shadow);
   --sky-bg:var(--turq-50); --sky-fg:var(--text); --sky-muted-c:var(--text-2); --sky-accent-c:var(--accent-tech);
   --print-paper:#FFFFFF; --print-ink:#0F1B3D; --print-rule:#53617F;
+  --achievement-ink:var(--gold-700);
 }
 .dark {
   --bg:#050C26; --bg-2:#0A1438; --surface:#0C1844; --border:rgba(143,170,255,.16);
   --text:#EAF0FF; --text-2:#A8B5D8; --text-3:#8493BA;
   --primary:#8FB2FF; --primary-fg:#06123B;
-  --accent-tech:#37D3DE; --accent-gold:#E3BE65; --sidebar:#0F2A8F;
+  --accent-tech:#37D3DE; --accent-gold:#E3BE65; --sidebar:#0F2A8F; --achievement-ink:var(--accent-gold);
   --shadow:0 12px 30px -16px rgba(0,0,0,.65);
   --royal-50:var(--bg-2); --turq-50:color-mix(in srgb,var(--accent-tech) 10%,var(--surface)); --gold-50:color-mix(in srgb,var(--accent-gold) 10%,var(--surface));
 }
@@ -906,3 +904,7 @@ input,textarea,select,button { font-family:inherit; }
 @media print {
   html { --bg:var(--print-paper); --bg-2:var(--royal-100); --surface:var(--print-paper); --text:var(--print-ink); --text-2:var(--print-rule); --primary:var(--royal-700); --border:var(--print-rule); }
 }
+
+.text-gold { color:var(--achievement-ink); }
+.brand-banner .text-gold,.bg-rail .text-gold { color:var(--accent-gold); }
+@media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:0.01ms!important; animation-iteration-count:1!important; transition-duration:0.01ms!important; scroll-behavior:auto!important; } }

@@ -206,7 +206,7 @@ function CircularView() {
           <Table rows={rows} />
         </div>
       )}
-      <style>{`@media print { @page { size: A4 portrait; margin: 12mm; } body { background: #fff; } .circ-print table { font-size: 11px; } }`}</style>
+      <style>{`@media print { @page { size: A4 portrait; margin: 12mm; } body { background: var(--print-paper); } .circ-print table { font-size: 11px; } }`}</style>
     </div>
   );
 }

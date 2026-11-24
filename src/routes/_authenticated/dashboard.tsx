@@ -223,7 +223,7 @@ function Index() {
                   <li key={s.title}>
                     {(() => {
                       const cls = "group flex cursor-pointer items-center gap-3.5 rounded-lg px-2.5 py-2.5 text-[15px] font-bold text-rail-muted transition-colors duration-300 hover:bg-rail-active hover:text-rail-foreground";
-                      const c = (<><Icon className="h-8 w-8 shrink-0 transition-colors group-hover:text-gold" strokeWidth={2.2} />{s.title}</>);
+                      const c = (<><Icon className="h-8 w-8 shrink-0 transition-colors group-hover:text-tech" strokeWidth={2.2} />{s.title}</>);
                       let lt: string | null = s.title === "أجندة المتابعة المدرسية" ? "/agenda" : s.title === "المكتبة التعليمية الذكية" ? "/educational-library" : s.title === "الشراكة المجتمعية" ? "/community-partnership" : s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : s.title === "منصة مدرستي" ? "/madrasati" : s.title === "أعمال المعلم" ? "/teacher-work" : s.title === "النمو المهني" ? "/growth" : s.title === "إدارة الأداء الوظيفي" ? "/visits" : s.title === "التحفيز والتكريم" ? "/recognition" : s.title === "شواهد الأداء والتقارير" ? "/performance" : s.title === "الخطط والمتابعة" ? "/plans" : s.title === "الاختبارات والكنترول" ? "/exams" : s.title === "الاستبانات" ? "/surveys" : s.title === "التعاميم" ? "/circulars" : s.title === "التقويم الخارجي" ? "/external-eval" : s.title === "مركز التقارير المدرسية الذكي" ? "/reports-center" : null;
                       
                       if (s.title === "الصندوق والطلبات") return <Link to="/participation" className={cls}>{c}</Link>;
@@ -237,13 +237,14 @@ function Index() {
         ))}
       </nav>
       <div className="border-t border-rail-border p-4">
+        <div className="mb-3 flex justify-center lg:hidden"><AppearanceSwitch /></div>
         <div className="flex items-center gap-3 rounded-xl bg-rail-active p-3">
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gold font-display text-lg text-rail">{initials}</div>
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-tech font-display text-lg text-rail">{initials}</div>
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium">{profile.display_name}</div>
             <div className="truncate text-[11px] text-rail-muted">{profile.job_title}</div>
           </div>
-          <button onClick={() => { setNavOpen(false); setSettingsOpen(true); }} className="grid h-8 w-8 place-items-center rounded-md text-rail-muted transition-colors hover:bg-rail hover:text-gold" aria-label="إعدادات الحساب"><UserCog className="h-4 w-4" /></button>
+          <button onClick={() => { setNavOpen(false); setSettingsOpen(true); }} className="grid h-8 w-8 place-items-center rounded-md text-rail-muted transition-colors hover:bg-rail hover:text-tech" aria-label="إعدادات الحساب"><UserCog className="h-4 w-4" /></button>
           <button onClick={signOut} className="grid h-8 w-8 place-items-center rounded-md text-rail-muted transition-colors hover:bg-rail hover:text-rail-foreground" aria-label="تسجيل الخروج"><LogOut className="h-4 w-4" /></button>
         </div>
       </div>
@@ -267,7 +268,7 @@ function Index() {
               <button onClick={() => setNavOpen(true)} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary lg:hidden" aria-label="القائمة"><Menu className="h-5 w-5" /></button>
               <div className="whitespace-nowrap text-sm text-muted-foreground font-medium text-foreground">الرئيسية</div>
               <div className="leading-tight text-[11px] text-muted-foreground" suppressHydrationWarning>
-                <div className="text-gold">{new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date())}</div>
+                <div className="text-tech">{new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date())}</div>
                 <div>{new Intl.DateTimeFormat("ar-SA-u-ca-gregory", { day: "numeric", month: "long", year: "numeric" }).format(new Date())}</div>
               </div>
             </div>
@@ -276,9 +277,9 @@ function Index() {
             <WorldOccasions userId={user.id} />
             {isAdmin && (
               <div className="relative">
-                <button onClick={() => setNotifOpen(!notifOpen)} className="relative grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition-all duration-300 hover:-translate-y-0.5 hover:border-gold hover:text-gold" aria-label="الإشعارات" title="الإشعارات">
+                <button onClick={() => setNotifOpen(!notifOpen)} className="relative grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition-all duration-300 hover:-translate-y-0.5 hover:border-tech hover:text-tech" aria-label="الإشعارات" title="الإشعارات">
                   <Bell className="h-5 w-5" />
-                  {unread > 0 && <span className="absolute -top-1 -end-1 grid h-5 min-w-5 place-items-center rounded-full bg-gold px-1 text-[10px] font-bold text-primary-foreground">{unread}</span>}
+                  {unread > 0 && <span className="absolute -top-1 -end-1 grid h-5 min-w-5 place-items-center rounded-full bg-tech px-1 text-[10px] font-bold text-primary-foreground">{unread}</span>}
                 </button>
                 {notifOpen && (
                   <div className="absolute end-0 top-12 z-40 w-80 max-w-[85vw] rounded-xl border border-border bg-card p-3 shadow-xl">
@@ -289,8 +290,8 @@ function Index() {
                     <div className="max-h-80 space-y-2 overflow-y-auto">
                       {!notifs.length && <p className="py-4 text-center text-xs text-muted-foreground">لا توجد إشعارات بعد</p>}
                       {notifs.map((n) => (
-                        <div key={n.id} className={`rounded-lg border p-2.5 text-xs ${n.is_read ? "border-border bg-background" : "border-gold/50 bg-gold/5"}`}>
-                          <div className="flex items-center gap-1.5 font-bold text-foreground">{!n.is_read && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />}{n.title}</div>
+                        <div key={n.id} className={`rounded-lg border p-2.5 text-xs ${n.is_read ? "border-border bg-background" : "border-tech/50 bg-tech/5"}`}>
+                          <div className="flex items-center gap-1.5 font-bold text-foreground">{!n.is_read && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-tech" />}{n.title}</div>
                           <p className="mt-1 leading-5 text-muted-foreground">{n.body}</p>
                           <div className="mt-1 text-[10px] text-muted-foreground">{new Date(n.created_at).toLocaleString("ar-SA")}</div>
                         </div>
@@ -300,7 +301,7 @@ function Index() {
                 )}
               </div>
             )}
-            <button onClick={() => setSettingsOpen(true)} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition-all duration-300 hover:-translate-y-0.5 hover:border-gold hover:text-gold hover:shadow-[0_8px_20px_-8px] hover:shadow-gold/40" aria-label="الإعدادات" title="الإعدادات"><UserCog className="h-5 w-5" /></button>
+            <button onClick={() => setSettingsOpen(true)} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary transition-all duration-300 hover:-translate-y-0.5 hover:border-tech hover:text-tech hover:shadow-[0_8px_20px_-8px] hover:shadow-brand" aria-label="الإعدادات" title="الإعدادات"><UserCog className="h-5 w-5" /></button>
             <div className="hidden items-center gap-2 whitespace-nowrap rounded-full sm:flex border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground">
               <span className="h-1.5 w-1.5 rounded-full bg-status" /> العام الدراسي ١٤٤٨ هـ
             </div>
@@ -311,7 +312,7 @@ function Index() {
         <main className="px-5 pb-16 pt-8 sm:px-8 lg:px-10 lg:pt-10">
           <section className="brand-banner ds-rise relative overflow-hidden rounded-2xl bg-rail text-rail-foreground">
             <div className="rail-grid absolute inset-0" aria-hidden="true" />
-            <IconCrown className="pointer-events-none absolute -top-8 start-1/3 h-56 w-56 text-gold opacity-[0.07]" strokeWidth={0.8} />
+            <IconCrown className="pointer-events-none absolute -top-8 start-1/3 h-56 w-56 text-tech opacity-[0.07]" strokeWidth={0.8} />
             <div className="relative grid gap-8 p-7 sm:p-10 lg:grid-cols-[1fr_auto] lg:items-end">
               <div>
                 <SchoolLogo onBrand className="mb-7 max-w-64 lg:hidden" />
@@ -322,7 +323,7 @@ function Index() {
                 {capacities.length > 1 && (
                   <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
                     <span className="text-rail-muted">صفاتك في المنصة:</span>
-                    {capacities.map((c) => <span key={c} className="rounded-full border border-gold/60 bg-gold/15 px-3 py-1 font-bold text-gold">{c}</span>)}
+                    {capacities.map((c) => <span key={c} className="rounded-full border border-tech/60 bg-tech/15 px-3 py-1 font-bold text-tech">{c}</span>)}
                   </div>
                 )}
                 <p className="mt-4 max-w-xl text-sm leading-7 text-rail-muted">منظومة موحّدة تجمع أدوات القيادة والتنظيم والجودة في تجربة رقمية متقدمة.</p>
@@ -341,7 +342,7 @@ function Index() {
           <DashboardPerfWidget uid={user.id} />
 
           {!isAdmin && myTasks.length > 0 && (
-            <section className="ds-card mt-6 rounded-2xl border border-gold/40 bg-card p-5">
+            <section className="ds-card mt-6 rounded-2xl border border-tech/40 bg-card p-5">
               <h2 className="font-display text-lg font-extrabold">تكاليفي</h2>
               <p className="mt-1 text-xs text-muted-foreground">تظهر لك خطط ومتابعة ومتطلبات وتعاميم كل تكليف تلقائيًا في أقسام المنصة.</p>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -364,14 +365,14 @@ function Index() {
                     <span className="text-[11px] font-bold text-brand-muted">مباشر الآن</span>
                   </div>
                   <h2 className="mt-1.5 font-display text-2xl sm:text-3xl">أعمالي اليوم</h2>
-                  <p className="mt-1 text-sm text-primary-foreground/75">مناوب اليوم ومشرفوه · الطابور · إرسال عبر واتساب</p>
+                  <p className="mt-1 text-sm text-brand-muted">مناوب اليوم ومشرفوه · الطابور · إرسال عبر واتساب</p>
                 </div>
                 <div className="hidden items-center gap-4 sm:flex">
-                  <div className="rounded-lg border border-primary-foreground/20 bg-primary-foreground/10 px-4 py-2 text-center backdrop-blur-sm" suppressHydrationWarning>
+                  <div className="rounded-lg border border-on-brand/20 bg-on-brand/10 px-4 py-2 text-center backdrop-blur-sm" suppressHydrationWarning>
                     <div className="font-display text-sm font-bold">{["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"][new Date().getDay()]}</div>
-                    <div className="mt-0.5 text-[11px] text-primary-foreground/70">{new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(new Date())}</div>
+                    <div className="mt-0.5 text-[11px] text-brand-muted">{new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(new Date())}</div>
                   </div>
-                  <ChevronLeft className="hero-arrow h-7 w-7 text-gold" />
+                  <ChevronLeft className="hero-arrow h-7 w-7 text-tech" />
                 </div>
               </Link>
               <a
@@ -434,7 +435,7 @@ function Index() {
             <span className="flex items-center gap-3">
               منظومة القيادة التعليمية
               {isAdmin && (
-                <Link to="/settings" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 font-bold text-primary transition-colors hover:border-gold hover:text-gold" aria-label="الإعدادات العامة">
+                <Link to="/settings" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 font-bold text-primary transition-colors hover:border-tech hover:text-tech" aria-label="الإعدادات العامة">
                   <Settings className="h-4 w-4" /> الإعدادات العامة
                 </Link>
               )}

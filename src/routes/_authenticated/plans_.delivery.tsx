@@ -409,7 +409,7 @@ function PrintDoc({ r }: { r: Rec }) {
   const cell = "border border-foreground/60 p-1.5";
   return (
     <div dir="rtl" className="dl-print mx-auto max-w-[210mm] bg-background p-6 text-foreground">
-      <style>{`@media print{@page{size:A4 ${pc.length > 2 ? "landscape" : "portrait"};margin:10mm}html,body{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.dl-print{padding:0!important;max-width:none!important}.dl-print tr{break-inside:avoid}}`}</style>
+      <style>{`@media print{@page{size:A4 ${pc.length > 2 ? "landscape" : "portrait"};margin:10mm}html,body{background:var(--print-paper)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.dl-print{padding:0!important;max-width:none!important}.dl-print tr{break-inside:avoid}}`}</style>
       <PrintHeader title="تقرير متابعة الإنجاز والتسليم" />
       <table className="mb-3 w-full border-collapse text-sm"><tbody>
         <tr><td className={`${cell} w-[20%] font-bold bg-muted`}>بند المتابعة</td><td className={cell} colSpan={3}>{r.title}</td></tr>

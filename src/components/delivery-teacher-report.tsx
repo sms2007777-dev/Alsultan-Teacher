@@ -34,7 +34,7 @@ export function DeliveryTeacherReport({ list, users, onBack }: { list: DRec[]; u
       const el = docRef.current;
       let blob: Blob | null = null;
       for (const [ratio, qq] of [[2, 0.85], [1.5, 0.75], [1.1, 0.65]] as const) {
-        const url = await toJpeg(el, { pixelRatio: ratio, quality: qq, backgroundColor: "#ffffff" });
+        const url = await toJpeg(el, { pixelRatio: ratio, quality: qq, backgroundColor: getComputedStyle(document.documentElement).getPropertyValue("--print-paper").trim() });
         const pdf = new jsPDF({ unit: "mm", format: "a4", compress: true });
         const w = 186, h = Math.min(273, (el.offsetHeight / el.offsetWidth) * w);
         pdf.addImage(url, "JPEG", 12, 12, w, h, undefined, "FAST");
@@ -75,7 +75,7 @@ export function DeliveryTeacherReport({ list, users, onBack }: { list: DRec[]; u
         </div>
       </div>
     );
-    if (printing) return <div><style>{`@media print{@page{size:A4 portrait;margin:8mm}html,body{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.dtr-doc{padding:0!important}}`}</style>{doc}</div>;
+    if (printing) return <div><style>{`@media print{@page{size:A4 portrait;margin:8mm}html,body{background:var(--print-paper)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.dtr-doc{padding:0!important}}`}</style>{doc}</div>;
     return (
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">

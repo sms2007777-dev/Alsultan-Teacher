@@ -242,7 +242,7 @@ function CurriculumPage() {
 
   return (
     <div className="min-h-screen bg-background" dir="rtl">
-      <style>{`@media print{@page{size:A4 ${printMode === "board" ? "landscape" : "portrait"};margin:9mm}.cur-print table{font-size:9pt}.cur-print th,.cur-print td{border:1px solid #9fb2c4!important;padding:3px 5px!important}.cur-print tr{break-inside:avoid}}`}</style>
+      <style>{`@media print{@page{size:A4 ${printMode === "board" ? "landscape" : "portrait"};margin:9mm}.cur-print table{font-size:9pt}.cur-print th,.cur-print td{border:1px solid var(--royal-500)!important;padding:3px 5px!important}.cur-print tr{break-inside:avoid}}`}</style>
       <header className="no-print print:hidden sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-8">
           <Link to="/teacher-work" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold hover:text-gold" aria-label="العودة"><ArrowRight className="h-5 w-5" /></Link>

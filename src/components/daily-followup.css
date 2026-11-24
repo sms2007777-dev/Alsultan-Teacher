@@ -1,7 +1,7 @@
 .daily-followup { min-width: 0; padding-top: 24px; border-top: 1px solid var(--border); }
 .daily-heading-icon { display: grid; place-items: center; width: 48px; height: 48px; flex-shrink: 0; border-radius: 8px; background: var(--primary); color: var(--primary-foreground); }
 .daily-metric { --metric-tone: var(--primary); display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; height: auto; min-height: 186px; white-space: normal; gap: 0; padding: 18px; border: 1px solid var(--border); border-top: 3px solid var(--metric-tone); border-radius: 8px; background: var(--card); text-align: start; box-shadow: var(--shadow-soft); transition: transform 200ms ease, border-color 200ms ease, box-shadow 200ms ease; }
-.daily-metric[data-tone="late"] { --metric-tone: var(--gold); }
+.daily-metric[data-tone="late"] { --metric-tone: var(--warning); }
 .daily-metric[data-tone="actions"] { --metric-tone: var(--destructive); }
 .daily-metric[data-tone="sub"] { --metric-tone: var(--success); }
 .daily-metric[data-tone="circ"] { --metric-tone: var(--chart-2); }
@@ -9,7 +9,7 @@
 .daily-metric-icon { display: grid; place-items: center; height: 36px; width: 36px; border-radius: 8px; color: var(--metric-tone); background: color-mix(in oklch, var(--metric-tone) 10%, var(--card)); }
 .daily-metric-number { margin: 12px 0 6px; font-size: 32px; line-height: 1.2; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--foreground); }
 .daily-details { padding: 20px 0; border-block: 1px solid var(--border); animation: followup-reveal 200ms ease-out; }
-.daily-attention { padding: 16px 20px; border-inline-start: 3px solid var(--gold); background: color-mix(in oklch, var(--gold) 7%, var(--background)); }
+.daily-attention { padding: 16px 20px; border-inline-start: 3px solid var(--warning); background: color-mix(in oklch, var(--warning) 7%, var(--background)); }
 .daily-followup li { overflow-wrap: anywhere; }
 @keyframes followup-reveal { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 @media (max-width: 640px) { .daily-date { width: 100%; margin-top: 4px; } .daily-date input { flex: 1; } .daily-metric { padding: 14px; min-height: 190px; } .daily-metric-number { font-size: 28px; } }

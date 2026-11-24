@@ -90,10 +90,10 @@ export function ProfessionalLicenses() {
         @page{size:A4 portrait;margin:10mm}
         body *{visibility:hidden!important}
         .pl-print,.pl-print *{visibility:visible!important}
-        .pl-print{display:block!important;position:absolute;inset:0;width:100%;color:#000;font-size:10pt}
+        .pl-print{display:block!important;position:absolute;inset:0;width:100%;color:var(--print-ink);font-size:10pt}
         .pl-print table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:3mm}
-        .pl-print th,.pl-print td{border:1px solid #6b7f95;padding:3px 5px;text-align:center;word-break:break-word}
-        .pl-print th{background:#e8eef5!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+        .pl-print th,.pl-print td{border:1px solid var(--print-rule);padding:3px 5px;text-align:center;word-break:break-word}
+        .pl-print th{background:var(--royal-100)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
         .pl-print thead{display:table-header-group}.pl-print tr{break-inside:avoid}
       }`}</style>
 

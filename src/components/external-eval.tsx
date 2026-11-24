@@ -788,14 +788,14 @@ function Reports(ctx: Ctx) {
 
   if (show) return (
     <div className="ee-host ee-print fixed inset-0 z-[100] overflow-auto bg-white p-6 text-black" dir="rtl">
-      <style>{`@media print{@page{size:A4 portrait;margin:14mm 12mm 16mm;@bottom-left{content:"صفحة " counter(page) " من " counter(pages);font-size:9pt}}html,body{background:#fff!important}body>*:not(.ee-host){display:none!important}.no-print{display:none!important}.ee-print{position:static!important;padding:0!important;overflow:visible!important;inset:auto!important}}
-      .ee-print table{width:100%;border-collapse:collapse;font-size:11px}.ee-print th,.ee-print td{border:1px solid #555;padding:4px 6px;text-align:right;vertical-align:top}.ee-print th{background:#e8eef8}.ee-print tr{break-inside:avoid}.ee-print .pg{break-after:page}.ee-print h2{font-size:15px;font-weight:800;margin:14px 0 6px;color:#173c78}`}</style>
+      <style>{`@media print{@page{size:A4 portrait;margin:14mm 12mm 16mm;@bottom-left{content:"صفحة " counter(page) " من " counter(pages);font-size:9pt}}html,body{background:var(--print-paper)!important}body>*:not(.ee-host){display:none!important}.no-print{display:none!important}.ee-print{position:static!important;padding:0!important;overflow:visible!important;inset:auto!important}}
+      .ee-print table{width:100%;border-collapse:collapse;font-size:11px}.ee-print th,.ee-print td{border:1px solid var(--print-rule);padding:4px 6px;text-align:right;vertical-align:top}.ee-print th{background:var(--royal-100)}.ee-print tr{break-inside:avoid}.ee-print .pg{break-after:page}.ee-print h2{font-size:15px;font-weight:800;margin:14px 0 6px;color:var(--royal-700)}`}</style>
       <div className="no-print mb-4 flex gap-2"><button onClick={() => setShow(false)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={() => printPage()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground"><Printer className="inline h-4 w-4" /> طباعة / حفظ PDF</button></div>
       <div className="pg flex min-h-[250mm] flex-col">
         <PrintHeader />
         <div className="flex flex-1 flex-col items-center justify-center text-center">
-          <div className="text-sm text-[#c6a047]">التقويم المدرسي الخارجي</div>
-          <h1 className="mt-3 text-3xl font-extrabold text-[#173c78]">{title}</h1>
+          <div className="text-sm text-[var(--accent-gold)]">التقويم المدرسي الخارجي</div>
+          <h1 className="mt-3 text-3xl font-extrabold text-[var(--royal-700)]">{title}</h1>
           <div className="mt-6 text-lg">{school}</div>
           <div className="mt-2 text-sm">العام الدراسي 1448هـ — تاريخ الإصدار {new Date().toLocaleDateString("ar-SA-u-ca-islamic")}</div>
           <div className="mt-8 grid grid-cols-3 gap-4 text-sm"><div>الإجمالي<br /><b className="text-2xl">{list.length}</b></div><div>المكتمل<br /><b className="text-2xl">{c("completed")}</b></div><div>نسبة الإنجاز<br /><b className="text-2xl">{pct(list)}٪</b></div></div>

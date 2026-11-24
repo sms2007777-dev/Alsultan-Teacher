@@ -85,16 +85,16 @@ function ClassAssignmentsPage() {
     <div className="min-h-screen bg-background font-sans text-foreground">
       <style>{`@media print {
         @page{size:A4 portrait;margin:12mm 14mm}
-        html,body{width:100%!important;height:auto!important;background:#fff!important;overflow:visible!important}
-        body{color:#000!important;font-size:10pt!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+        html,body{width:100%!important;height:auto!important;background:var(--print-paper)!important;overflow:visible!important}
+        body{color:var(--print-ink)!important;font-size:10pt!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
         .no-print{display:none!important}.print-only{display:block!important}
         main{width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
-        .class-print-page{width:100%!important;max-width:100%!important;border:1px solid #777!important;background:#fff!important;color:#000!important;padding:8mm!important;box-sizing:border-box!important}
-        .class-print-page>div,.class-print-page table,.class-print-page thead,.class-print-page tbody,.class-print-page tfoot,.class-print-page tr{background:#fff!important}
-        .class-print-head{margin:0 0 5mm!important;padding-bottom:3mm!important;border-bottom:1px solid #777!important}
+        .class-print-page{width:100%!important;max-width:100%!important;border:1px solid var(--print-rule)!important;background:var(--print-paper)!important;color:var(--print-ink)!important;padding:8mm!important;box-sizing:border-box!important}
+        .class-print-page>div,.class-print-page table,.class-print-page thead,.class-print-page tbody,.class-print-page tfoot,.class-print-page tr{background:var(--print-paper)!important}
+        .class-print-head{margin:0 0 5mm!important;padding-bottom:3mm!important;border-bottom:1px solid var(--print-rule)!important}
         .class-print-head img{height:14mm!important;width:auto!important}
         .class-print-page table{width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important}
-        .class-print-page th,.class-print-page td{border:1px solid #777!important;padding:2.5mm!important;color:#000!important;font-size:9pt!important;white-space:normal!important;overflow-wrap:anywhere!important}
+        .class-print-page th,.class-print-page td{border:1px solid var(--print-rule)!important;padding:2.5mm!important;color:var(--print-ink)!important;font-size:9pt!important;white-space:normal!important;overflow-wrap:anywhere!important}
         .class-print-page th:first-child{width:10%!important}.class-print-page th:last-child{width:18%!important}
       }`}</style>
       <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">

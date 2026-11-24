@@ -129,10 +129,10 @@ function PeriodsPage() {
         @page{size:A4 ${printMode === "report" ? "landscape" : "portrait"};margin:10mm}
         body *{visibility:hidden!important}
         .pf-print,.pf-print *{visibility:visible!important}
-        .pf-print{display:block!important;position:absolute;inset:0;width:100%;font-size:10.5pt;color:#000}
+        .pf-print{display:block!important;position:absolute;inset:0;width:100%;font-size:10.5pt;color:var(--print-ink)}
         .pf-print table{width:100%;border-collapse:collapse;table-layout:fixed}
-        .pf-print th,.pf-print td{border:1px solid #6b7f95;padding:4px 5px;text-align:center;word-break:break-word;vertical-align:middle}
-        .pf-print th{background:#e8eef5!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+        .pf-print th,.pf-print td{border:1px solid var(--print-rule);padding:4px 5px;text-align:center;word-break:break-word;vertical-align:middle}
+        .pf-print th{background:var(--royal-100)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
         .pf-print tr{break-inside:avoid}
         .pf-print h3{font-size:11.5pt;font-weight:800;margin:4mm 0 2mm}
       }`}</style>

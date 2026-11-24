@@ -603,7 +603,7 @@ function TemplatePreview({ t }: { t: VisitTemplate }) {
 function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose: () => void }) {
   const t = v.template_snapshot;
   const c = calc(t, v.scores);
-  const cell = { border: "1px solid #555", padding: "2px 4px" } as const;
+  const cell = { border: "1px solid var(--print-rule)", padding: "2px 4px" } as const;
   const info = v.info ?? {};
   const extra = Object.entries(info).filter(([k, x]) => x && !BASIC.test(k.trim()));
   const total = v.students_total ?? toN(info["عدد الطلاب الكلي"]);
@@ -626,7 +626,7 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
           const heading = row.section !== lastSection;
           lastSection = row.section;
           return [
-            heading && <tr key={`h-${row.si}-${row.ii}`}><td style={{ ...cell, background: "#f3f4f6", fontWeight: 700 }} colSpan={4}>{row.section}{row.ii > 0 ? " (تابع)" : ""}</td></tr>,
+            heading && <tr key={`h-${row.si}-${row.ii}`}><td style={{ ...cell, background: "var(--royal-100)", fontWeight: 700 }} colSpan={4}>{row.section}{row.ii > 0 ? " (تابع)" : ""}</td></tr>,
             <tr key={`r-${row.si}-${row.ii}`}><td style={{ ...cell, textAlign: "center" }}>{row.ii + 1}</td><td style={cell}>{row.item.text}</td><td style={{ ...cell, textAlign: "center" }}>{row.item.max}</td><td style={{ ...cell, textAlign: "center", fontWeight: 700 }}>{v.scores[key(row.si, row.ii)] ?? "—"}</td></tr>,
           ];
         })}
@@ -636,18 +636,18 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
   return (
     <div className="min-h-screen bg-background" dir="rtl">
       <style>{`
-        .vp{box-sizing:border-box;width:210mm;margin-inline:auto;color:#000;font-size:8.5pt;background:#fff;padding:8mm}
-        .vp-page{box-sizing:border-box;width:194mm;height:258mm;background:#fff;position:relative;display:flex;flex-direction:column;overflow:hidden}
+        .vp{box-sizing:border-box;width:210mm;margin-inline:auto;color:var(--print-ink);font-size:8.5pt;background:var(--print-paper);padding:8mm}
+        .vp-page{box-sizing:border-box;width:194mm;height:258mm;background:var(--print-paper);position:relative;display:flex;flex-direction:column;overflow:hidden}
         .vp-growth{flex:1 0 auto;display:flex;flex-direction:column}
         .vp-growth>.vp-scores{flex:1 0 auto}
         .vp table{width:100%;border-collapse:collapse;table-layout:fixed}
-        .vp th{background:#e8eef8;color:#173c78;font-weight:800}
+        .vp th{background:var(--royal-100);color:var(--royal-700);font-weight:800}
         .vp-scores td,.vp-scores th{line-height:1.25;padding:2px 5px!important}
-        .vp-scores tbody tr:nth-child(even) td{background:#f8fafc}
-        .vp-line{border-bottom:1px dotted #9aa6b2;height:5mm}
-        .vp-sig{flex:0 0 auto;margin-top:6mm!important;padding-top:3mm;border-top:1px solid #9fb9c8;color:#173c78}
+        .vp-scores tbody tr:nth-child(even) td{background:var(--royal-100)}
+        .vp-line{border-bottom:1px dotted var(--border);height:5mm}
+        .vp-sig{flex:0 0 auto;margin-top:6mm!important;padding-top:3mm;border-top:1px solid var(--royal-500);color:var(--royal-700)}
         @media print{@page{size:A4 portrait;margin:10mm}
-          html,body,.min-h-screen{background:#fff!important}
+          html,body,.min-h-screen{background:var(--print-paper)!important}
           body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
           .no-print{display:none!important}
           .vp{width:auto!important;margin:0!important;padding:0!important;box-shadow:none!important}
@@ -677,12 +677,12 @@ function PrintView({ v, teacher, onClose }: { v: Visit; teacher: string; onClose
             </tbody>
             </table>
             <div className="vp-growth"><ScoreTable pageRows={rows} /></div>
-            <table style={{ marginTop: 5 }}><tbody><tr><td style={{ ...cell, fontWeight: 800, background: "#e8eef8" }} colSpan={2}>الإجمالي</td><td style={{ ...cell, textAlign: "center", fontWeight: 800 }}>{c.max}</td><td style={{ ...cell, textAlign: "center", fontWeight: 800 }}>{c.total} ({c.pct}٪ — {grade(c.pct)})</td></tr></tbody></table>
+            <table style={{ marginTop: 5 }}><tbody><tr><td style={{ ...cell, fontWeight: 800, background: "var(--royal-100)" }} colSpan={2}>الإجمالي</td><td style={{ ...cell, textAlign: "center", fontWeight: 800 }}>{c.max}</td><td style={{ ...cell, textAlign: "center", fontWeight: 800 }}>{c.total} ({c.pct}٪ — {grade(c.pct)})</td></tr></tbody></table>
           {(() => {
             const text = (v.notes ?? "").trim();
             return <table style={{ marginTop: 5 }}>
               <tbody>
-                <tr><td style={{ ...cell, padding: "2px 5px", fontWeight: 800, background: "#e8eef8", color: "#173c78" }}>الملاحظات والتوصيات</td></tr>
+                <tr><td style={{ ...cell, padding: "2px 5px", fontWeight: 800, background: "var(--royal-100)", color: "var(--royal-700)" }}>الملاحظات والتوصيات</td></tr>
                 <tr><td style={{ ...cell, padding: "4px 6px" }}>
                   {text ? <div style={{ whiteSpace: "pre-wrap" }}>{text}</div> : null}
                   {Array.from({ length: text ? 2 : 8 }, (_, i) => <div key={i} className="vp-line" />)}

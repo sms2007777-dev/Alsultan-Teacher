@@ -67,21 +67,21 @@ function SchedulePage() {
     <div className="min-h-screen bg-background font-sans text-foreground">
       <style>{`@media print{
         @page{size:A4 landscape;margin:8mm}
-        html,body{width:100%!important;height:auto!important;min-height:0!important;background:#fff!important;overflow:visible!important}
-        body{font-size:9px;color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+        html,body{width:100%!important;height:auto!important;min-height:0!important;background:var(--print-paper)!important;overflow:visible!important}
+        body{font-size:9px;color:var(--print-ink)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
         .no-print{display:none!important}
         .print-only{display:block!important}
         main{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
         main>div,.schedule-print-layout{display:block!important;width:100%!important;max-width:none!important}
-        .schedule-print-page{display:block!important;width:100%!important;max-width:100%!important;border:1px solid #777!important;background:#fff!important;color:#000!important;padding:5mm!important;box-sizing:border-box!important;break-inside:avoid!important;page-break-inside:avoid!important}
-        .schedule-print-head{margin:0 0 3mm!important;padding-bottom:2mm!important;border-bottom:1px solid #777!important}
+        .schedule-print-page{display:block!important;width:100%!important;max-width:100%!important;border:1px solid var(--print-rule)!important;background:var(--print-paper)!important;color:var(--print-ink)!important;padding:5mm!important;box-sizing:border-box!important;break-inside:avoid!important;page-break-inside:avoid!important}
+        .schedule-print-head{margin:0 0 3mm!important;padding-bottom:2mm!important;border-bottom:1px solid var(--print-rule)!important}
         .schedule-print-head img{height:72px!important;width:auto!important;max-width:150px!important}
         .schedule-print-head h2{margin:1mm 0 0!important;font-size:13px!important;line-height:16px!important}
         .schedule-print-head p{margin:0!important;font-size:8px!important;line-height:11px!important}
-        .schedule-print-head .ph-sub{font-size:10.5px!important;font-weight:800!important;line-height:14px!important;color:#1f4e6b!important}
-        .schedule-print-grid{width:100%!important;max-width:100%!important;overflow:visible!important;border:0!important;border-radius:0!important;background:#fff!important;box-shadow:none!important}
+        .schedule-print-head .ph-sub{font-size:10.5px!important;font-weight:800!important;line-height:14px!important;color:var(--royal-700)!important}
+        .schedule-print-grid{width:100%!important;max-width:100%!important;overflow:visible!important;border:0!important;border-radius:0!important;background:var(--print-paper)!important;box-shadow:none!important}
         .schedule-print-grid table{width:100%!important;max-width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important;border-spacing:0!important;padding:0!important;font-size:8px!important}
-        .schedule-print-grid th,.schedule-print-grid td{border:1px solid #999!important;padding:1.5mm 1mm!important;overflow:hidden!important;overflow-wrap:anywhere!important;word-break:normal!important;vertical-align:middle!important}
+        .schedule-print-grid th,.schedule-print-grid td{border:1px solid var(--border)!important;padding:1.5mm 1mm!important;overflow:hidden!important;overflow-wrap:anywhere!important;word-break:normal!important;vertical-align:middle!important}
         .schedule-print-grid thead th:first-child{width:14%!important}
         .schedule-print-grid thead th:last-child{width:6%!important}
         .schedule-print-grid thead span{height:auto!important;width:auto!important;border:0!important;font-size:8px!important}
@@ -91,11 +91,11 @@ function SchedulePage() {
         .schedule-print-sign{margin-top:4mm!important}
         .schedule-print-sign>div{font-size:8.5px!important}
         .schedule-print-sign .signature-line{margin-top:7mm!important;width:42mm!important}
-        .substitution-print-table{width:100%!important;max-width:100%!important;overflow:visible!important;border-radius:0!important;background:#fff!important}
+        .substitution-print-table{width:100%!important;max-width:100%!important;overflow:visible!important;border-radius:0!important;background:var(--print-paper)!important}
         .substitution-print-table table{width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:8.5px!important}
-        .substitution-print-table th,.substitution-print-table td{border:1px solid #777!important;padding:2mm!important;white-space:normal!important;overflow-wrap:anywhere!important;vertical-align:middle!important}
+        .substitution-print-table th,.substitution-print-table td{border:1px solid var(--print-rule)!important;padding:2mm!important;white-space:normal!important;overflow-wrap:anywhere!important;vertical-align:middle!important}
         .substitution-print-table th:nth-child(1){width:21%!important}.substitution-print-table th:nth-child(2){width:14%!important}.substitution-print-table th:nth-child(3){width:8%!important}.substitution-print-table th:nth-child(4){width:18%!important}.substitution-print-table th:nth-child(5){width:23%!important}.substitution-print-table th:nth-child(6){width:16%!important}
-        .substitution-print-table .sub-period-badge{color:#000!important;border-color:#000!important;font-weight:800!important}
+        .substitution-print-table .sub-period-badge{color:var(--print-ink)!important;border-color:var(--print-ink)!important;font-weight:800!important}
       }`}</style>
       <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-5 sm:px-8">
@@ -212,25 +212,25 @@ function WorkloadTab({ teachers, slots }: { teachers: Teacher[]; slots: Slot[] }
         .schedule-print-page.wl-page{border:0!important;padding:0!important;break-inside:auto!important;page-break-inside:auto!important}
         .wl-page .wl-grid{display:block!important;column-count:3!important;column-gap:3mm!important}
         .wl-page .wl-grid>.wl-card{display:block!important;margin:0 0 3mm!important}
-        .wl-card{break-inside:avoid!important;page-break-inside:avoid!important;border:1px solid #555!important;border-right:2.5px solid #000!important;border-radius:1.5mm!important;box-shadow:none!important;transform:none!important;background:#fff!important;color:#000!important}
-        .wl-head{background:#e4e9f1!important;color:#000!important;border-bottom:1px solid #555!important;padding:1.6mm 2.5mm!important;gap:2mm!important}
-        .wl-head .wl-idx{background:#fff!important;border:1px solid #555!important;color:#000!important;width:5mm!important;height:5mm!important;font-size:7px!important}
-        .wl-name{font-size:9.5px!important;line-height:12px!important;white-space:normal!important;color:#000!important}
-        .wl-spec{font-size:7.5px!important;opacity:1!important;color:#333!important}
-        .wl-total{background:#fff!important;border:1px solid #000!important;color:#000!important;padding:0.6mm 2mm!important}
+        .wl-card{break-inside:avoid!important;page-break-inside:avoid!important;border:1px solid var(--print-rule)!important;border-right:2.5px solid var(--print-ink)!important;border-radius:1.5mm!important;box-shadow:none!important;transform:none!important;background:var(--print-paper)!important;color:var(--print-ink)!important}
+        .wl-head{background:var(--royal-100)!important;color:var(--print-ink)!important;border-bottom:1px solid var(--print-rule)!important;padding:1.6mm 2.5mm!important;gap:2mm!important}
+        .wl-head .wl-idx{background:var(--print-paper)!important;border:1px solid var(--print-rule)!important;color:var(--print-ink)!important;width:5mm!important;height:5mm!important;font-size:7px!important}
+        .wl-name{font-size:9.5px!important;line-height:12px!important;white-space:normal!important;color:var(--print-ink)!important}
+        .wl-spec{font-size:7.5px!important;opacity:1!important;color:var(--print-rule)!important}
+        .wl-total{background:var(--print-paper)!important;border:1px solid var(--print-ink)!important;color:var(--print-ink)!important;padding:0.6mm 2mm!important}
         .wl-total div:first-child{font-size:11px!important}.wl-total div:last-child{font-size:6.5px!important}
         .wl-body{padding:2mm 2.5mm!important}.wl-body>*+*{margin-top:1.6mm!important}
-        .wl-sub{padding-top:1.2mm!important;border-color:#999!important}
-        .wl-sub h4{font-size:8.5px!important;color:#000!important}.wl-sub h4 span:first-child{background:#000!important}
-        .wl-subtotal{font-size:7.5px!important;color:#333!important}
+        .wl-sub{padding-top:1.2mm!important;border-color:var(--border)!important}
+        .wl-sub h4{font-size:8.5px!important;color:var(--print-ink)!important}.wl-sub h4 span:first-child{background:var(--print-ink)!important}
+        .wl-subtotal{font-size:7.5px!important;color:var(--print-rule)!important}
         .wl-classes{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:1mm!important}
-        .wl-chip{border:1px solid #999!important;background:#fff!important;color:#000!important;padding:0.4mm 1.2mm!important;border-radius:1mm!important}
+        .wl-chip{border:1px solid var(--border)!important;background:var(--print-paper)!important;color:var(--print-ink)!important;padding:0.4mm 1.2mm!important;border-radius:1mm!important}
         .wl-chip span:first-child{font-size:7.5px!important}
-        .wl-n{background:#eee!important;border:1px solid #666!important;color:#000!important;font-size:7.5px!important;padding:0 1mm!important}
-        .wl-foot{background:#f3f3f3!important;border-top:1px solid #999!important;padding:1mm 2.5mm!important;font-size:7.5px!important;color:#000!important}
+        .wl-n{background:var(--royal-100)!important;border:1px solid var(--print-rule)!important;color:var(--print-ink)!important;font-size:7.5px!important;padding:0 1mm!important}
+        .wl-foot{background:var(--royal-100)!important;border-top:1px solid var(--border)!important;padding:1mm 2.5mm!important;font-size:7.5px!important;color:var(--print-ink)!important}
         .wl-bar{display:none!important}
-        .wl-total-row{border:1px solid #555!important;background:#f3f3f3!important;color:#000!important;font-size:9px!important;padding:1.5mm 3mm!important;break-inside:avoid!important}
-        .wl-total-row span{color:#000!important}
+        .wl-total-row{border:1px solid var(--print-rule)!important;background:var(--royal-100)!important;color:var(--print-ink)!important;font-size:9px!important;padding:1.5mm 3mm!important;break-inside:avoid!important}
+        .wl-total-row span{color:var(--print-ink)!important}
       }`}</style>
 
       <div className="no-print grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -829,14 +829,14 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
     try {
       const [{ toPng }, { jsPDF }] = await Promise.all([import("html-to-image"), import("jspdf")]);
       const wrap = document.createElement("div");
-      wrap.dir = "rtl"; wrap.style.cssText = "position:fixed;left:0;top:0;z-index:-9999;width:1000px;background:#fff;color:#000;padding:24px;font-family:inherit";
+      wrap.dir = "rtl"; wrap.style.cssText = "position:fixed;left:0;top:0;z-index:-9999;width:1000px;background:var(--print-paper);color:var(--print-ink);padding:24px;font-family:inherit";
       const st = (() => { try { return JSON.parse(localStorage.getItem("sultan-print-header-v1") || "{}") as { dept?: string; school?: string }; } catch { return {}; } })();
-      wrap.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;gap:20px;padding:4px 0 8px;direction:rtl"><img src="${moeLogo}" style="height:92px;max-width:190px;object-fit:contain" alt="شعار وزارة التعليم" /><span style="width:2px;align-self:stretch;background:#9fb9c8;min-height:82px"></span><div style="font-size:13px;line-height:1.75;font-weight:800;color:#1f4e6b;text-align:right;direction:rtl"><div>المملكة العربية السعودية</div><div>وزارة التعليم</div><div>الإدارة العامة للتعليم ${escapeHtml(st.dept?.trim() || "بالمنطقة الشرقية")}</div><div>${escapeHtml(st.school?.trim() || "مدرسة طارق بن زياد")}</div></div></div><div style="text-align:center;font-weight:700;font-size:18px;color:#1f4e6b;margin:6px 0 4px">جدول الانتظار اليومي</div><div style="height:0;border-top:1.5px solid #a9c7d6;margin:4px 0 10px"></div>`;
+      wrap.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;gap:20px;padding:4px 0 8px;direction:rtl"><img src="${moeLogo}" style="height:92px;max-width:190px;object-fit:contain" alt="شعار وزارة التعليم" /><span style="width:2px;align-self:stretch;background:var(--royal-500);min-height:82px"></span><div style="font-size:13px;line-height:1.75;font-weight:800;color:var(--royal-700);text-align:right;direction:rtl"><div>المملكة العربية السعودية</div><div>وزارة التعليم</div><div>الإدارة العامة للتعليم ${escapeHtml(st.dept?.trim() || "بالمنطقة الشرقية")}</div><div>${escapeHtml(st.school?.trim() || "مدرسة طارق بن زياد")}</div></div></div><div style="text-align:center;font-weight:700;font-size:18px;color:var(--royal-700);margin:6px 0 4px">جدول الانتظار اليومي</div><div style="height:0;border-top:1.5px solid var(--accent-tech);margin:4px 0 10px"></div>`;
       const rows = needs.map((n) => { const c = subOf(n); const sb = c?.substitute_teacher_id ? name(c.substitute_teacher_id) : c?.substitute_staff_id ? name(c.substitute_staff_id) : "—"; return `<tr><td>${escapeHtml(ar(n.period))}</td><td>${escapeHtml(name(n.teacher_id))}</td><td>${escapeHtml(classLabel(n.grade, n.section))}</td><td>${escapeHtml(n.subject)}</td><td style="font-weight:700">${escapeHtml(sb)}</td></tr>`; }).join("");
-      wrap.innerHTML += `<style>.wa-t td,.wa-t th{border:1px solid #333;padding:8px}</style><table class="wa-t" style="width:100%;border-collapse:collapse;font-size:15px" border="1" cellpadding="8"><thead style="background:#e5e7eb"><tr><th>الحصة</th><th>المعلم الغائب</th><th>الفصل</th><th>المادة</th><th>المعلم المنتظر</th></tr></thead><tbody style="text-align:center">${rows}</tbody></table>`;
+      wrap.innerHTML += `<style>.wa-t td,.wa-t th{border:1px solid var(--print-rule);padding:8px}</style><table class="wa-t" style="width:100%;border-collapse:collapse;font-size:15px" border="1" cellpadding="8"><thead style="background:var(--royal-100)"><tr><th>الحصة</th><th>المعلم الغائب</th><th>الفصل</th><th>المادة</th><th>المعلم المنتظر</th></tr></thead><tbody style="text-align:center">${rows}</tbody></table>`;
       document.body.appendChild(wrap);
       await new Promise((r) => requestAnimationFrame(() => r(null)));
-      const opts = { pixelRatio: 2, backgroundColor: "#fff", width: wrap.offsetWidth, height: wrap.offsetHeight, style: { position: "static", left: "0", top: "0", zIndex: "auto" }, skipFonts: true } as any;
+      const opts = { pixelRatio: 2, backgroundColor: getComputedStyle(document.documentElement).getPropertyValue("--print-paper").trim(), width: wrap.offsetWidth, height: wrap.offsetHeight, style: { position: "static", left: "0", top: "0", zIndex: "auto" }, skipFonts: true } as any;
       await toPng(wrap, opts); const img = await toPng(wrap, opts);
       const h = wrap.offsetHeight / wrap.offsetWidth; document.body.removeChild(wrap);
       const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -1006,7 +1006,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
           <button onClick={generate} disabled={!needs.length} className="inline-flex h-10 items-center gap-2 rounded-lg bg-gold px-4 text-sm font-bold text-primary-foreground transition hover:-translate-y-0.5 disabled:opacity-50"><Wand2 className="h-4 w-4" />توليد تلقائي بعدالة</button>
           <button onClick={save} disabled={!dirty} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50"><Save className="h-4 w-4" />حفظ</button>
           <button onClick={() => printPage()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary hover:border-gold"><Printer className="h-4 w-4" />طباعة للتوقيع</button>
-          <button onClick={sharePdf} disabled={sharing || !needs.length} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[hsl(var(--success,142_70%_35%))] px-4 text-sm font-bold text-primary-foreground disabled:opacity-50" style={{ background: "#25D366" }}>{sharing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}إرسال PDF عبر واتساب</button>
+          <button onClick={sharePdf} disabled={sharing || !needs.length} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[hsl(var(--success,142_70%_35%))] px-4 text-sm font-bold text-primary-foreground disabled:opacity-50" style={{ background: "var(--success)" }}>{sharing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}إرسال PDF عبر واتساب</button>
           <button onClick={() => setNotifyPanel(!notifyPanel)} disabled={!myList.length} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary hover:border-gold disabled:opacity-50"><MessageCircle className="h-4 w-4" />إبلاغ كل منتظر</button>
           {dirty && <span className="self-center text-xs text-gold">تغييرات غير محفوظة</span>}
         </div>
@@ -1029,7 +1029,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
               {myList.map((g) => (
                 <div key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
                   <div><span className="font-bold">{g.name}</span><span className="ms-2 text-xs text-muted-foreground">{g.items.map((i) => `الحصة ${ar(i.period)}`).join("، ")}</span>{!g.phone && <span className="ms-2 text-[10px] text-destructive">لا يوجد رقم جوال</span>}</div>
-                  <a href={waLink(g.phone, teacherMsg(g))} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold text-primary-foreground" style={{ background: "#25D366" }}><Send className="h-3 w-3" />إرسال</a>
+                  <a href={waLink(g.phone, teacherMsg(g))} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold text-primary-foreground" style={{ background: "var(--success)" }}><Send className="h-3 w-3" />إرسال</a>
                 </div>
               ))}
             </div>

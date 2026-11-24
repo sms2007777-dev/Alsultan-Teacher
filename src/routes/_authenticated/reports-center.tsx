@@ -10,7 +10,7 @@ import { printPage } from "@/lib/print";
 import { hijri } from "@/lib/accountability";
 import { PdfPages } from "@/components/pdf-pages";
 import moeLogo from "@/assets/moe-official-logo.png";
-import sultanLogo from "@/assets/sultan-platform-logo.png.asset.json";
+import sultanLogo from "@/assets/sultan-school-light.png.asset.json";
 import {
   analyze, CATEGORIES, previousRange, REPORT_TYPES, SOURCES, TEMPLATES,
   type Analysis, type Block, type Category, type SourceKey,
@@ -471,10 +471,10 @@ function List({ title, items, empty = "لا يوجد" }: { title: string; items:
 }
 
 const THEMES: Record<string, { a: string; b: string; bg: string }> = {
-  royal: { a: "#173c78", b: "#c6a047", bg: "#f7f3e8" },
-  classic: { a: "#1f2937", b: "#6b7280", bg: "#f3f4f6" },
-  green: { a: "#0f6b4f", b: "#1aa37a", bg: "#ecf7f2" },
-  minimal: { a: "#1f4e6b", b: "#9fb9c8", bg: "#ffffff" },
+  royal: { a: "var(--royal-700)", b: "var(--accent-gold)", bg: "var(--royal-100)" },
+  classic: { a: "var(--royal-700)", b: "var(--print-rule)", bg: "var(--royal-100)" },
+  green: { a: "var(--success)", b: "var(--success)", bg: "var(--royal-100)" },
+  minimal: { a: "var(--royal-700)", b: "var(--royal-500)", bg: "var(--print-paper)" },
 };
 
 function ReportDoc({ r, blocks, analysis, urls, school, teachers }: {
@@ -489,25 +489,25 @@ function ReportDoc({ r, blocks, analysis, urls, school, teachers }: {
   return (
     <div className="rep-doc" dir="rtl">
       <style>{`
-        .rep-doc{font-family:inherit;color:#1a2433;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-        .rep-page{width:210mm;min-height:297mm;padding:16mm 15mm 20mm;margin:0 auto 8mm;background:#fff;box-sizing:border-box;position:relative;box-shadow:0 1px 6px rgba(0,0,0,.08)}
+        .rep-doc{font-family:inherit;color:var(--royal-700);background:var(--print-paper);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+        .rep-page{width:210mm;min-height:297mm;padding:16mm 15mm 20mm;margin:0 auto 8mm;background:var(--print-paper);box-sizing:border-box;position:relative;box-shadow:0 1px 6px color-mix(in srgb,var(--print-ink) 8%,transparent)}
         .rep-cover{display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;background:${th.bg};border:3px double ${th.b}}
         .rep-h2{color:${th.a};font-size:13pt;font-weight:800;border-bottom:2px solid ${th.b};padding-bottom:3px;margin:12px 0 8px;break-after:avoid}
         .rep-doc table{width:100%;border-collapse:collapse;font-size:9.5pt;margin:4px 0 8px}
-        .rep-doc th{background:${th.a};color:#fff;padding:4px;border:1px solid ${th.a}}
-        .rep-doc td{border:1px solid #c9d3dd;padding:4px;text-align:center}
+        .rep-doc th{background:${th.a};color:var(--print-paper);padding:4px;border:1px solid ${th.a}}
+        .rep-doc td{border:1px solid var(--royal-500);padding:4px;text-align:center}
         .rep-kpis{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
         .rep-kpi{border:1px solid ${th.b};border-radius:6px;padding:4px 8px;font-size:9pt}
         .rep-kpi b{color:${th.a};font-size:11pt}
         .rep-doc .rep-bar{background:${th.a} !important}
         .rep-fig{display:inline-block;vertical-align:top;margin:0 0.6% 8px;break-inside:avoid;text-align:center}
-        .rep-fig img{width:100%;max-height:120mm;object-fit:contain;border:1px solid #d6dde4;border-radius:4px}
-        .rep-fig figcaption{font-size:8.5pt;color:#44556a;margin-top:2px}
+        .rep-fig img{width:100%;max-height:120mm;object-fit:contain;border:1px solid var(--royal-500);border-radius:4px}
+        .rep-fig figcaption{font-size:8.5pt;color:var(--royal-700);margin-top:2px}
         .rep-block{break-inside:avoid;margin-bottom:8px}
         .rep-sign{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:24px;font-size:10.5pt;text-align:center;break-inside:avoid}
-        .rep-foot{position:absolute;bottom:8mm;left:15mm;right:15mm;display:flex;justify-content:space-between;font-size:8pt;color:#5a6b7d;border-top:1px solid ${th.b};padding-top:3px}
+        .rep-foot{position:absolute;bottom:8mm;left:15mm;right:15mm;display:flex;justify-content:space-between;font-size:8pt;color:var(--print-rule);border-top:1px solid ${th.b};padding-top:3px}
         @media print{
-          @page{size:A4 portrait;margin:0 0 9mm 0;@bottom-center{content:"صفحة " counter(page);font-size:8pt;color:#5a6b7d}}
+          @page{size:A4 portrait;margin:0 0 9mm 0;@bottom-center{content:"صفحة " counter(page);font-size:8pt;color:var(--print-rule)}}
           body *{visibility:hidden}
           .rep-doc,.rep-doc *{visibility:visible}
           .rep-doc{position:absolute;inset:0 auto auto 0;width:100%}
@@ -526,9 +526,9 @@ function ReportDoc({ r, blocks, analysis, urls, school, teachers }: {
           <div style={{ fontSize: "14pt", fontWeight: 700, color: th.a }}>{school.name}</div>
           <div style={{ width: 120, height: 3, background: th.b, margin: "18px auto" }} />
           <h1 style={{ fontSize: "26pt", fontWeight: 900, color: th.a, lineHeight: 1.4 }}>{r.title || "تقرير"}</h1>
-          {r.report_type && r.report_type !== r.title && <p style={{ fontSize: "12pt", color: "#44556a" }}>{r.report_type}</p>}
+          {r.report_type && r.report_type !== r.title && <p style={{ fontSize: "12pt", color: "var(--royal-700)" }}>{r.report_type}</p>}
           <p style={{ fontSize: "13pt", marginTop: 16 }}>الفصل الدراسي {r.semester} — العام الدراسي {r.academic_year}هـ</p>
-          {(r.date_from || r.date_to) && <p style={{ fontSize: "10.5pt", color: "#44556a" }}>الفترة: {r.date_from ? hijri(r.date_from) : "—"} إلى {r.date_to ? hijri(r.date_to) : "—"}</p>}
+          {(r.date_from || r.date_to) && <p style={{ fontSize: "10.5pt", color: "var(--royal-700)" }}>الفترة: {r.date_from ? hijri(r.date_from) : "—"} إلى {r.date_to ? hijri(r.date_to) : "—"}</p>}
         </div>
         <div style={{ fontSize: "10.5pt" }}>
           <p>إعداد: {r.responsible || "—"}</p>
@@ -549,8 +549,8 @@ function ReportDoc({ r, blocks, analysis, urls, school, teachers }: {
             {b.chart.length > 0 && !b.table && <Bars data={b.chart} />}
           </div>
         ))}
-        {analysis && analysis.warnings.length > 0 && <p style={{ fontSize: "9pt", color: "#8a6d1f" }}>{analysis.warnings.join(" ")}</p>}
-        {!blocks && !r.manual_rows.length && <p style={{ fontSize: "9.5pt", color: "#8a6d1f" }}>لم يُولَّد التحليل بعد، لذا لا تظهر أرقام في التقرير.</p>}
+        {analysis && analysis.warnings.length > 0 && <p style={{ fontSize: "9pt", color: "var(--accent-gold)" }}>{analysis.warnings.join(" ")}</p>}
+        {!blocks && !r.manual_rows.length && <p style={{ fontSize: "9.5pt", color: "var(--accent-gold)" }}>لم يُولَّد التحليل بعد، لذا لا تظهر أرقام في التقرير.</p>}
 
         {r.manual_rows.filter((m) => m.label).length > 0 && <>
           <h2 className="rep-h2">بيانات إضافية</h2>

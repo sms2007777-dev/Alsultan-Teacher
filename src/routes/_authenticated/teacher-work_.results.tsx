@@ -251,7 +251,7 @@ function ResultsPage() {
 
   return (
     <div className="min-h-screen bg-background" dir="rtl">
-      <style>{`@media print{@page{size:A4 portrait;margin:10mm}body{-webkit-print-color-adjust:exact;print-color-adjust:exact;background:#fff!important}.no-print{display:none!important}.print-only{display:block!important}.ra-print{padding:0!important;max-width:none!important}.ra-print section{break-inside:avoid;box-shadow:none!important}table{font-size:10.5px}tr{break-inside:avoid}textarea,input{border:none!important;resize:none}}.print-only{display:none}@media print{.ra-screen{display:none!important}.ra-quick{display:block!important}}.ra-quick{display:none}`}</style>
+      <style>{`@media print{@page{size:A4 portrait;margin:10mm}body{-webkit-print-color-adjust:exact;print-color-adjust:exact;background:var(--print-paper)!important}.no-print{display:none!important}.print-only{display:block!important}.ra-print{padding:0!important;max-width:none!important}.ra-print section{break-inside:avoid;box-shadow:none!important}table{font-size:10.5px}tr{break-inside:avoid}textarea,input{border:none!important;resize:none}}.print-only{display:none}@media print{.ra-screen{display:none!important}.ra-quick{display:block!important}}.ra-quick{display:none}`}</style>
       <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-8">
           {cur ? <button className={navBtn} onClick={() => setCur(null)} aria-label="رجوع"><ArrowRight className="h-5 w-5" /></button>

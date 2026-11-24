@@ -174,7 +174,7 @@ function PrintDoc({ w }: { w: W }) {
   useEffect(() => { void supabase.from("school_profile").select("principal_name").eq("id", 1).maybeSingle().then(({ data }) => setPrincipal(data?.principal_name ?? "")); }, []);
   return (
     <div dir="rtl" className="ws-print mx-auto max-w-[210mm] bg-background p-6 text-foreground">
-      <style>{`@media print{@page{size:A4 portrait;margin:10mm}html,body{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ws-print{padding:0!important;max-width:none!important}.ws-print tr{break-inside:avoid}}`}</style>
+      <style>{`@media print{@page{size:A4 portrait;margin:10mm}html,body{background:var(--print-paper)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ws-print{padding:0!important;max-width:none!important}.ws-print tr{break-inside:avoid}}`}</style>
       <PrintHeader title={`سجل حضور ${w.kind}`} />
       <table className="mb-4 w-full border-collapse text-sm"><tbody>
         <tr><td className={`${cell} w-[18%] font-bold`}>عنوان النشاط</td><td className={cell} colSpan={3}>{w.title}</td></tr>

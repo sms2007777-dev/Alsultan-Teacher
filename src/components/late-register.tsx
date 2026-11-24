@@ -217,7 +217,7 @@ export function LateRegister() {
             <div className="lr-sign"><span></span><span>مدير المدرسة: ................</span></div>
           </>)}
         </div>, document.body)}
-      <style>{`.lr-print{display:none}@media print{@page{size:A4 portrait;margin:10mm}body:has(>.lr-print)>*:not(.lr-print){display:none!important}.lr-print{display:block!important;background:#fff;color:#000;font-size:10.5pt}.lr-print table{width:100%;border-collapse:collapse;margin-top:3mm}.lr-print th,.lr-print td{border:1px solid #6b7f95;padding:4px 5px;text-align:center}.lr-print th{background:#e8eef5!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.lr-print tr{break-inside:avoid}.lr-print h3{font-weight:800;margin:5mm 0 1mm}.lr-sign{display:flex;justify-content:space-between;margin-top:12mm;font-weight:700}}`}</style>
+      <style>{`.lr-print{display:none}@media print{@page{size:A4 portrait;margin:10mm}body:has(>.lr-print)>*:not(.lr-print){display:none!important}.lr-print{display:block!important;background:var(--print-paper);color:var(--print-ink);font-size:10.5pt}.lr-print table{width:100%;border-collapse:collapse;margin-top:3mm}.lr-print th,.lr-print td{border:1px solid var(--print-rule);padding:4px 5px;text-align:center}.lr-print th{background:var(--royal-100)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.lr-print tr{break-inside:avoid}.lr-print h3{font-weight:800;margin:5mm 0 1mm}.lr-sign{display:flex;justify-content:space-between;margin-top:12mm;font-weight:700}}`}</style>
     </section>
   );
 }

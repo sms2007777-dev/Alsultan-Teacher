@@ -127,24 +127,24 @@ function SupervisionPage() {
 
   return (
     <div className="min-h-screen bg-background pb-28" dir="rtl">
-      <style>{`.sup-doc{display:none}@media print{@page{size:A4 portrait;margin:10mm 12mm} body *{visibility:hidden} header{display:none!important} .sup-doc,.sup-doc *{visibility:visible} .sup-doc{display:block;position:absolute;inset:0;background:#fff;color:#000} .no-print{display:none!important}}`}</style>
+      <style>{`.sup-doc{display:none}@media print{@page{size:A4 portrait;margin:10mm 12mm} body *{visibility:hidden} header{display:none!important} .sup-doc,.sup-doc *{visibility:visible} .sup-doc{display:block;position:absolute;inset:0;background:var(--print-paper);color:var(--print-ink)} .no-print{display:none!important}}`}</style>
       <datalist id="sup-locs">{["الساحة الرئيسية", "المقصف", "الممرات", "دورات المياه", "البوابة", "الملاعب", "المصلى", "الدور العلوي"].map((l) => <option key={l} value={l} />)}</datalist>
       <div className="sup-doc" dir="rtl" style={{ fontSize: "10.5pt" }}>
           <PrintHeader />
         <h2 style={{ textAlign: "center", fontSize: "14pt", fontWeight: 700, margin: "4px 0 8px" }}>جدول الإشراف على الفسحة</h2>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead><tr>{["اليوم", "م", "اسم المشرف", "الصفة", "مكان الإشراف", "التوقيع"].map((h) => <th key={h} style={{ border: "1px solid #000", background: "#eee", padding: "4px 6px" }}>{h}</th>)}</tr></thead>
+          <thead><tr>{["اليوم", "م", "اسم المشرف", "الصفة", "مكان الإشراف", "التوقيع"].map((h) => <th key={h} style={{ border: "1px solid var(--print-ink)", background: "var(--royal-100)", padding: "4px 6px" }}>{h}</th>)}</tr></thead>
           <tbody>
             {DAYS.map((dn, d) => {
               const rows = grid[d]!.length ? grid[d]! : [null];
               return rows.map((s, i) => (
                 <tr key={dn + i} style={{ breakInside: "avoid" }}>
-                  {i === 0 && <td rowSpan={rows.length} style={{ border: "1px solid #000", padding: "4px 6px", fontWeight: 700, textAlign: "center", width: "12%" }}>{dn}</td>}
-                  <td style={{ border: "1px solid #000", padding: "4px 6px", textAlign: "center", width: "5%" }}>{s ? ar(i + 1) : ""}</td>
-                  <td style={{ border: "1px solid #000", padding: "4px 6px" }}>{s?.person_name ?? "—"}</td>
-                  <td style={{ border: "1px solid #000", padding: "4px 6px", width: "13%" }}>{s ? (s.is_staff ? people.find((p) => p.id === s.person_id)?.role ?? "إداري" : "معلم") : ""}</td>
-                  <td style={{ border: "1px solid #000", padding: "4px 6px", width: "20%" }}>{s?.location ?? ""}</td>
-                  <td style={{ border: "1px solid #000", padding: "4px 6px", width: "20%", height: 26 }}></td>
+                  {i === 0 && <td rowSpan={rows.length} style={{ border: "1px solid var(--print-ink)", padding: "4px 6px", fontWeight: 700, textAlign: "center", width: "12%" }}>{dn}</td>}
+                  <td style={{ border: "1px solid var(--print-ink)", padding: "4px 6px", textAlign: "center", width: "5%" }}>{s ? ar(i + 1) : ""}</td>
+                  <td style={{ border: "1px solid var(--print-ink)", padding: "4px 6px" }}>{s?.person_name ?? "—"}</td>
+                  <td style={{ border: "1px solid var(--print-ink)", padding: "4px 6px", width: "13%" }}>{s ? (s.is_staff ? people.find((p) => p.id === s.person_id)?.role ?? "إداري" : "معلم") : ""}</td>
+                  <td style={{ border: "1px solid var(--print-ink)", padding: "4px 6px", width: "20%" }}>{s?.location ?? ""}</td>
+                  <td style={{ border: "1px solid var(--print-ink)", padding: "4px 6px", width: "20%", height: 26 }}></td>
                 </tr>
               ));
             })}

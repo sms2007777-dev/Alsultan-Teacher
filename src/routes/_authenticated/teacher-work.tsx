@@ -183,25 +183,25 @@ function TeacherWorkPage() {
   const printStyle = <style>{`.tw-print{display:block!important;align-items:initial!important}
       @media print{
         @page{size:A4 landscape;margin:8mm}
-        body{color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+        body{color:var(--print-ink)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
         .no-print{display:none!important}
         .print-only{display:block!important}
-        .tw-print{border:none!important;box-shadow:none!important;padding:0!important;background:#fff!important}
-        html,body{background:#fff!important}
-        .min-h-screen{min-height:0!important;background:#fff!important}
+        .tw-print{border:none!important;box-shadow:none!important;padding:0!important;background:var(--print-paper)!important}
+        html,body{background:var(--print-paper)!important}
+        .min-h-screen{min-height:0!important;background:var(--print-paper)!important}
         main{padding:0!important;max-width:none!important;margin:0!important}
         .tw-print{border-radius:0!important;overflow:visible!important}
         .tw-print::before,.tw-print::after{display:none!important}
         .tw-print table{width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:9px!important}
         .tw-print td button,.tw-print td span{font-size:9px!important;font-weight:600!important}
         .tw-sign{break-inside:avoid;margin-top:4mm!important;font-size:8pt!important}
-        .tw-print th,.tw-print td{border:1px solid #999!important;padding:.55mm .8mm!important;line-height:1.05!important;text-align:center!important;overflow-wrap:anywhere!important}
-        .tw-print td button{border:none!important;background:none!important;padding:0!important;min-width:0!important;color:#000!important}
+        .tw-print th,.tw-print td{border:1px solid var(--border)!important;padding:.55mm .8mm!important;line-height:1.05!important;text-align:center!important;overflow-wrap:anywhere!important}
+        .tw-print td button{border:none!important;background:none!important;padding:0!important;min-width:0!important;color:var(--print-ink)!important}
         .tw-print tr{break-inside:avoid}
         .tw-print thead{display:table-header-group}
         .tw-print .overflow-x-auto{overflow:visible!important}
-        .tw-print .text-muted-foreground{color:#000!important}
-        .tw-print thead tr{background:#e8e8e8!important}
+        .tw-print .text-muted-foreground{color:var(--print-ink)!important}
+        .tw-print thead tr{background:var(--royal-100)!important}
         .tw-print .ph-logo{height:64px!important;max-width:145px!important}
       }`}</style>;
 
@@ -257,8 +257,8 @@ function TeacherWorkPage() {
                       <td className="p-1 text-center">{ar(r.vg)}</td>
                       <td className="p-1 text-center">{ar(r.gd)}</td>
                       <td className="p-1 text-center">{ar(r.no)}</td>
-                      <td className="p-1 text-center font-bold" style={{ color: "#15803d" }}>{r.n ? `${ar(r.exP)}٪` : "—"}</td>
-                      <td className="p-1 text-center font-bold" style={{ color: "#1d4ed8" }}>{r.n ? `${ar(r.gdP)}٪` : "—"}</td>
+                      <td className="p-1 text-center font-bold" style={{ color: "var(--success)" }}>{r.n ? `${ar(r.exP)}٪` : "—"}</td>
+                      <td className="p-1 text-center font-bold" style={{ color: "var(--royal-700)" }}>{r.n ? `${ar(r.gdP)}٪` : "—"}</td>
                       <td className="p-1 text-center font-bold">{r.score == null ? "—" : `${ar(r.score)}٪${r.score >= 85 ? " ★" : ""}`}</td>
                     </tr>
                   ))}
@@ -297,8 +297,8 @@ function TeacherWorkPage() {
       : stmtMonth === "*" ? months.map((m) => ({ title: m, weeks: monthWeeks(m) })) : [{ title: stmtMonth, weeks: monthWeeks(stmtMonth) }];
     const st = (tid: string, k: string) => stmt.recs[`${tid}|${k}`] ?? "";
     const SYM: Record<string, { t: string; c: string }> = isPlan
-      ? { sent: { t: "✓", c: "#15803d" }, late: { t: "ت", c: "#b45309" }, not: { t: "✗", c: "#b91c1c" } }
-      : { done: { t: "✓", c: "#15803d" }, not: { t: "✗", c: "#b91c1c" } };
+      ? { sent: { t: "✓", c: "var(--success)" }, late: { t: "ت", c: "var(--royal-700)" }, not: { t: "✗", c: "var(--danger)" } }
+      : { done: { t: "✓", c: "var(--success)" }, not: { t: "✗", c: "var(--danger)" } };
     const goodKey = isPlan ? "sent" : "done";
     const head = (k: string, i: number) => {
       if (!isPlan) return { top: k.startsWith("sem2") ? "الفصل الثاني" : "الفصل الأول", sub: "" };
@@ -369,7 +369,7 @@ function TeacherWorkPage() {
                             <td className="p-1 text-center font-bold">{ar(pct)}٪</td>
                           </>
                         ) : (
-                          <td className="p-1 text-center font-bold" style={{ color: cnt("done") === g.weeks.length ? "#15803d" : cnt("not") ? "#b91c1c" : undefined }}>
+                          <td className="p-1 text-center font-bold" style={{ color: cnt("done") === g.weeks.length ? "var(--success)" : cnt("not") ? "var(--danger)" : undefined }}>
                             {cnt("done") === g.weeks.length ? "سلّم الفصلين" : cnt("done") ? "سلّم فصلًا واحدًا" : cnt("not") ? "لم يُسلّم" : "لم يُرصد"}
                           </td>
                         )}

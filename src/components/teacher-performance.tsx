@@ -299,8 +299,8 @@ function Analysis({ teachers, year, reviews, notes, onChanged, onOpen }: { teach
 /* ------------------ الطباعة ------------------ */
 function PrintSheet({ children, onClose }: { children: ReactNode; onClose: () => void }) {
   return <div className="fixed inset-0 z-50 overflow-auto bg-background" dir="rtl">
-    <style>{`.tp-doc{box-sizing:border-box;width:210mm;margin:0 auto;background:#fff;color:#000;padding:10mm;font-size:10pt}
-      .tp-doc table{width:100%;border-collapse:collapse}.tp-doc td,.tp-doc th{border:1px solid #555;padding:3px 5px}.tp-doc th{background:#e8eef8;color:#173c78}
+    <style>{`.tp-doc{box-sizing:border-box;width:210mm;margin:0 auto;background:var(--print-paper);color:var(--print-ink);padding:10mm;font-size:10pt}
+      .tp-doc table{width:100%;border-collapse:collapse}.tp-doc td,.tp-doc th{border:1px solid var(--print-rule);padding:3px 5px}.tp-doc th{background:var(--royal-100);color:var(--royal-700)}
       @media print{@page{size:A4 portrait;margin:10mm}body *{visibility:hidden}.tp-doc,.tp-doc *{visibility:visible}.tp-doc{position:absolute;inset:0 auto auto 0;width:100%;padding:0}.no-print{display:none!important}}`}</style>
     <div className="no-print sticky top-0 flex gap-2 border-b border-border bg-background p-3">
       <button onClick={onClose} className={ghost}><X className="h-4 w-4" /> إغلاق</button>
@@ -327,7 +327,7 @@ function ReviewSheet({ review, teacher }: { review: Review; teacher: string }) {
     <table style={{ marginTop: 6 }}><thead><tr><th>م</th><th>العنصر</th><th>الوزن</th><th>الدرجة (من ٥)</th><th>ملاحظات</th></tr></thead>
       <tbody>{PERF_ELEMENTS.map((e, i) => <tr key={e.id}><td>{ar(i + 1)}</td><td>{e.name}</td><td style={{ textAlign: "center" }}>{ar(e.weight)}٪</td><td style={{ textAlign: "center" }}>{review.scores[e.id] ?? "—"}</td><td>{review.element_notes[e.id] ?? ""}</td></tr>)}
         <tr><td colSpan={3}><b>المتوسط الموزون والتقدير العام</b></td><td style={{ textAlign: "center" }}><b>{fmt(avg)}</b></td><td><b>{overallRating(avg)}</b></td></tr></tbody></table>
-    {[["مواطن القوة", review.strengths], ["فرص التحسين", review.improvements], ["التغذية الراجعة", review.feedback], ["تعليق المعلم", review.teacher_comment]].map(([l, v]) => v ? <div key={l} style={{ marginTop: 8 }}><b>{l}:</b><div style={{ whiteSpace: "pre-line", border: "1px solid #999", padding: 6, minHeight: 30 }}>{v}</div></div> : null)}
+    {[["مواطن القوة", review.strengths], ["فرص التحسين", review.improvements], ["التغذية الراجعة", review.feedback], ["تعليق المعلم", review.teacher_comment]].map(([l, v]) => v ? <div key={l} style={{ marginTop: 8 }}><b>{l}:</b><div style={{ whiteSpace: "pre-line", border: "1px solid var(--border)", padding: 6, minHeight: 30 }}>{v}</div></div> : null)}
     <div style={{ marginTop: "12mm", display: "flex", justifyContent: "space-between" }}>
       <span>المعلم: {teacher}<br />الاطلاع: {review.acknowledged_at ? hij(review.acknowledged_at) : "............"}</span><span>مدير المدرسة<br />التوقيع: ............................</span>
     </div>

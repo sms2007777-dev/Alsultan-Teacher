@@ -350,7 +350,7 @@ function Editor({ init, userId, types, custom, isAdmin, addType, delType, lists,
 }
 
 function ExecDoc({ r, urls, school, interactive = true }: { r: Rep; urls: Record<string, string>; school: { name: string; principal: string }; interactive?: boolean }) {
-  const a = "#173c78", b = "#c6a047";
+  const a = "var(--royal-700)", b = "var(--accent-gold)";
   const imgs = r.items.filter((i) => i.kind === "image"); const pdfs = r.items.filter((i) => i.kind === "pdf");
   const pageRef = useRef<HTMLElement>(null);
   const [zoomState, setZoomState] = useState<{ z: number; w: number } | null>(null);
@@ -398,16 +398,16 @@ function ExecDoc({ r, urls, school, interactive = true }: { r: Rep; urls: Record
   return (
     <div className={`exec-doc${imgs.length > 0 && imgs.length <= 2 ? " exec-compact" : ""}`} dir="rtl">
       <style>{`
-        .exec-doc{color:#1a2433;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-        .exec-page{width:210mm;min-height:297mm;padding:12mm 14mm 16mm;margin:0 auto;background:#fff;box-sizing:border-box}
+        .exec-doc{color:var(--royal-700);background:var(--print-paper);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+        .exec-page{width:210mm;min-height:297mm;padding:12mm 14mm 16mm;margin:0 auto;background:var(--print-paper);box-sizing:border-box}
         .exec-h2{color:${a};font-size:12.5pt;font-weight:800;border-right:4px solid ${b};padding-right:6px;margin:12px 0 6px;break-after:avoid}
         .exec-doc table{width:100%;border-collapse:collapse;font-size:10pt}
-        .exec-doc th{background:${a};color:#fff;padding:5px;border:1px solid ${a};width:30%;text-align:right}
-        .exec-doc td{border:1px solid #c9d3dd;padding:5px}
+        .exec-doc th{background:${a};color:var(--print-paper);padding:5px;border:1px solid ${a};width:30%;text-align:right}
+        .exec-doc td{border:1px solid var(--royal-500);padding:5px}
         .exec-imgs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
         .exec-imgs figure{break-inside:avoid;margin:0;text-align:center}
-        .exec-imgs img{width:100%;height:62mm;object-fit:cover;border:1px solid #d6dde4;border-radius:4px}
-        .exec-imgs figcaption{font-size:8.5pt;color:#44556a}
+        .exec-imgs img{width:100%;height:62mm;object-fit:cover;border:1px solid var(--royal-500);border-radius:4px}
+        .exec-imgs figcaption{font-size:8.5pt;color:var(--royal-700)}
         .exec-compact .exec-page{padding:9mm 12mm 10mm}
         .exec-compact .exec-h2{font-size:11.5pt;margin:7px 0 4px}
         .exec-compact table{font-size:9.5pt}
@@ -415,8 +415,8 @@ function ExecDoc({ r, urls, school, interactive = true }: { r: Rep; urls: Record
         .exec-compact ul{line-height:1.6 !important;font-size:10pt !important}
         .exec-compact .exec-imgs img{height:48mm}
         .exec-compact .exec-gallery{break-inside:avoid}
-        .exec-fit-bar{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid ${b};border-radius:999px;padding:6px 12px;box-shadow:0 6px 20px rgba(23,60,120,.18);font-size:12px;font-weight:700;color:${a}}
-        .exec-fit-bar button{border:1px solid #c9d3dd;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:700;background:#f6f8fb;color:${a}}
+        .exec-fit-bar{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:8px;background:var(--print-paper);border:1px solid ${b};border-radius:999px;padding:6px 12px;box-shadow:0 6px 20px color-mix(in srgb,var(--royal-700) 18%,transparent);font-size:12px;font-weight:700;color:${a}}
+        .exec-fit-bar button{border:1px solid var(--royal-500);border-radius:999px;padding:3px 10px;font-size:11px;font-weight:700;background:var(--royal-100);color:${a}}
         .exec-fit-bar button:disabled{opacity:.5}
         @media print{
           @page{size:A4 portrait;margin:0}
@@ -435,7 +435,7 @@ function ExecDoc({ r, urls, school, interactive = true }: { r: Rep; urls: Record
           <div style={{ textAlign: "left", lineHeight: 1.6 }}><div>العام الدراسي {r.academic_year}هـ</div><div>الفصل الدراسي {r.semester}</div></div>
         </div>
         <h1 style={{ textAlign: "center", color: a, fontSize: "17pt", fontWeight: 900, margin: "10px 0 2px" }}>{r.report_type || "تقرير تنفيذ"}</h1>
-        <p style={{ textAlign: "center", fontSize: "12pt", fontWeight: 700, color: "#44556a", marginBottom: 8 }}>{r.title}</p>
+        <p style={{ textAlign: "center", fontSize: "12pt", fontWeight: 700, color: "var(--royal-700)", marginBottom: 8 }}>{r.title}</p>
         <table><tbody>{rows.filter(([, v]) => v).map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}</tbody></table>
         {r.intro.trim() && <><h2 className="exec-h2">المقدمة</h2><p style={{ whiteSpace: "pre-wrap", fontSize: "10.5pt", lineHeight: 1.9 }}>{r.intro}</p></>}
         {r.objectives.trim() && <><h2 className="exec-h2">الأهداف</h2><List t={r.objectives} /></>}

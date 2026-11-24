@@ -81,7 +81,7 @@ async function lookupNationalId(name: string) {
 function DecisionDoc({ a, nid, principal }: { a: Assignment; nid: string; principal: string }) {
   const body = a.body && a.body.trim() ? a.body : decisionText(a);
   const duration = a.end_date ? `من ${hijri(a.start_date || a.decision_date)} إلى ${hijri(a.end_date)}` : "عام دراسي";
-  const red = { color: "#b42318" };
+  const red = { color: "var(--danger)" };
   return (
     <div className="assignment-decision ad-form">
       <PrintHeader />
@@ -89,7 +89,7 @@ function DecisionDoc({ a, nid, principal }: { a: Assignment; nid: string; princi
       <p style={{ ...red, margin: "0 0 3mm 0" }}>بشــأن: تكليف {a.category === "معلم" ? "المعلمين" : a.category}</p>
       <div className="ad-meta"><span>اليوم: {dayName(a.decision_date)}</span><span>التاريخ: {hijriNum(a.decision_date)} هـ</span><span>المدة: {duration}</span></div>
       <table className="ad-table"><thead><tr><th style={{ width: "35%" }}>رقم السجل المدني</th><th>الاسم</th></tr></thead><tbody><tr><td>{nid || " "}</td><td>{a.person_name}</td></tr></tbody></table>
-      <p style={{ margin: "2mm 0 0" }}><span style={{ color: "#2e6b6b" }}>إن مدير المدرسة :</span> {principal || "……………………………………"}</p>
+      <p style={{ margin: "2mm 0 0" }}><span style={{ color: "var(--accent-tech)" }}>إن مدير المدرسة :</span> {principal || "……………………………………"}</p>
       <p className="ad-just">بناء على الصلاحيات الممنوحة لنا والواردة بقرار معالي وزير التعليم رقم 37617168 وتاريخ 1/ 4/ 1437هـ ، والقاضي بمنح مديري المدارس الصلاحيات المرفقة بالقرار واستنادًا إلى ما ورد في الدليل التنظيمي لمدارس التعليم العام الصادر ١٤٤٢هـ وبمقتضى النظام ، نقرر بمشيئة الله ما يلي :</p>
       <p className="ad-just" style={{ marginTop: "3mm", whiteSpace: "pre-wrap" }}><span style={red}>تكليف الأستاذ/ </span><b>{a.person_name}</b> {body}</p>
       <p className="ad-just"><u>بهدف</u> الإسهام في بناء شخصية الطالب بكافة جوانبها والارتقاء بمستواه التربوي والتعليمي من خلال توفير بيئة تعليمية وتعلمية محفزة - جميع الرتب التعليمية ودعم المعلمين في تحسين عملية التعليم والتعلم - المعلم المتقدم والخبير - وتطوير الممارسات الإبداعية والمبتكرة التي تحسن من عملية التعليم والتعلم - المعلم الخبير..</p>

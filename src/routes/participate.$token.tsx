@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { getParticipationBox, submitParticipation } from '@/lib/school-participation.functions';
 import { receptionState, submissionSchema } from '@/lib/school-participation';
-import logo from '@/assets/sultan-platform-logo.png.asset.json';
+import logo from '@/assets/sultan-school-light.png.asset.json';
 
 const options = (token: string) => queryOptions({ queryKey: ['public-participation', token], queryFn: () => getParticipationBox({ data: { token } }) });
 export const Route = createFileRoute('/participate/$token')({

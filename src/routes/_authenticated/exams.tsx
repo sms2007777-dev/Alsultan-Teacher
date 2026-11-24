@@ -146,10 +146,10 @@ function ExamsPage() {
         @page{size:A4 portrait;margin:10mm}
         body *{visibility:hidden!important}
         .ex-print,.ex-print *{visibility:visible!important}
-        .ex-print{display:block!important;position:absolute;inset:0;width:100%;font-size:10.5pt;color:#000}
+        .ex-print{display:block!important;position:absolute;inset:0;width:100%;font-size:10.5pt;color:var(--print-ink)}
         .ex-print table{width:100%;border-collapse:collapse}
-        .ex-print th,.ex-print td{border:1px solid #6b7f95;padding:4px 5px;text-align:center;word-break:break-word}
-        .ex-print th{background:#e8eef5!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+        .ex-print th,.ex-print td{border:1px solid var(--print-rule);padding:4px 5px;text-align:center;word-break:break-word}
+        .ex-print th{background:var(--royal-100)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
         .ex-print tr{break-inside:avoid}
         .ex-decision{break-after:page;padding-top:2mm;font-size:12pt;line-height:2}
         .ex-decision:last-child{break-after:auto}

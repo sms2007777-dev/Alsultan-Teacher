@@ -207,7 +207,7 @@ function Swatch({ d }: { d: CertDesign }) {
 function Certificate({ c, school }: { c: Cert; school: string }) {
   const d = designOf(c.design);
   return (
-    <div dir="rtl" style={{ width: "100%", height: "100%", minHeight: 794, background: d.bg, color: d.ink, padding: 28, boxSizing: "border-box", fontFamily: "'Cairo', 'Tajawal', sans-serif" }}>
+    <div dir="rtl" style={{ width: "100%", height: "100%", minHeight: 794, background: d.bg, color: d.ink, padding: 28, boxSizing: "border-box", fontFamily: "var(--font-sans)" }}>
       <div style={{ height: "100%", border: `${d.frameWidth}px ${d.style} ${d.frame}`, padding: 10, boxSizing: "border-box" }}>
         <div style={{ height: "100%", border: `1.5px solid ${d.inner}`, padding: "28px 60px", boxSizing: "border-box", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
           <div style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "flex-start", fontSize: 14 }}>

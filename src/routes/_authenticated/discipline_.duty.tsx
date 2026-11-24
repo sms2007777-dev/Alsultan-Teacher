@@ -216,17 +216,17 @@ function DutyPage() {
 
   return (
     <div className="min-h-screen bg-background pb-28" dir="rtl">
-      <style>{`.duty-doc{display:none}@media print{@page{size:A4 portrait;margin:10mm 12mm} html,body{height:auto!important;min-height:0!important;overflow:visible!important;background:#fff!important} body > *:not(.duty-doc){display:none!important} .duty-doc{display:block;position:static;background:#fff;color:#000} .no-print{display:none!important} .duty-doc td,.duty-doc th{border:1px solid #000;padding:5px 6px} .duty-doc thead{display:table-header-group} .duty-doc tr{break-inside:avoid;page-break-inside:avoid} .duty-doc.fit td,.duty-doc.fit th{padding:4.5px 5px;line-height:1.3} .duty-doc.fit{font-size:10pt} .duty-doc .duty-roster td,.duty-doc .duty-roster th{padding:0 5px;line-height:1.2;vertical-align:middle}}`}</style>
+      <style>{`.duty-doc{display:none}@media print{@page{size:A4 portrait;margin:10mm 12mm} html,body{height:auto!important;min-height:0!important;overflow:visible!important;background:var(--print-paper)!important} body > *:not(.duty-doc){display:none!important} .duty-doc{display:block;position:static;background:var(--print-paper);color:var(--print-ink)} .no-print{display:none!important} .duty-doc td,.duty-doc th{border:1px solid var(--print-ink);padding:5px 6px} .duty-doc thead{display:table-header-group} .duty-doc tr{break-inside:avoid;page-break-inside:avoid} .duty-doc.fit td,.duty-doc.fit th{padding:4.5px 5px;line-height:1.3} .duty-doc.fit{font-size:10pt} .duty-doc .duty-roster td,.duty-doc .duty-roster th{padding:0 5px;line-height:1.2;vertical-align:middle}}`}</style>
 
       {printDoc === "roster" && (
         <Doc fit title={`جدول مناوبة نهاية الدوام — شهر ${HMONTHS[month - 1]} ${ar(HYEAR)}هـ`}>
           {(() => { const rowH = Math.min(11, 200 / (allDays.length + 1)); let seq = 0; return (
           <table className="duty-roster" style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontSize: "9.5pt" }}>
             <colgroup>{["6%", "11%", "17%", "14%", "28%", "11%", "13%"].map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
-            <thead><tr style={{ background: "#d9d9d9", height: `${rowH}mm` }}>{["م", "اليوم", "التاريخ الهجري", "الميلادي", "اسم المناوب", "الصفة", "التوقيع"].map((h) => <th key={h} style={{ textAlign: "center", whiteSpace: "nowrap" }}>{h}</th>)}</tr></thead>
+            <thead><tr style={{ background: "var(--border)", height: `${rowH}mm` }}>{["م", "اليوم", "التاريخ الهجري", "الميلادي", "اسم المناوب", "الصفة", "التوقيع"].map((h) => <th key={h} style={{ textAlign: "center", whiteSpace: "nowrap" }}>{h}</th>)}</tr></thead>
             <tbody>
               {allDays.map((d, i) => { const r = roster[d]; const h = off.get(d); return (
-                <tr key={d} style={{ breakInside: "avoid", height: `${rowH}mm`, background: h ? "#e6e6e6" : i % 2 ? "#f4f4f4" : "#fff" }}>
+                <tr key={d} style={{ breakInside: "avoid", height: `${rowH}mm`, background: h ? "var(--royal-100)" : i % 2 ? "var(--royal-100)" : "var(--print-paper)" }}>
                   <td style={{ textAlign: "center" }}>{h ? "" : ar(++seq)}</td>
                   <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>{WD[asDate(d).getUTCDay()]}</td>
                   <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>{hShort.format(asDate(d))}</td>
@@ -403,7 +403,7 @@ function SwapDoc({ s }: { s: Swap }) {
   return (
     <Doc title="نموذج تغيير مناوبة نهاية الدوام">
       <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: 14 }}>
-        <thead><tr style={{ background: "#eee" }}><th></th><th>المناوب الأول (صاحب الطلب)</th><th>المناوب الثاني (البديل)</th></tr></thead>
+        <thead><tr style={{ background: "var(--royal-100)" }}><th></th><th>المناوب الأول (صاحب الطلب)</th><th>المناوب الثاني (البديل)</th></tr></thead>
         <tbody>
           <tr><td style={{ fontWeight: 700 }}>الاسم</td><td>{s.from_name}</td><td>{s.to_name}</td></tr>
           <tr><td style={{ fontWeight: 700 }}>يوم المناوبة الأصلي</td><td>{WD[asDate(s.from_date).getUTCDay()]} {hFull.format(asDate(s.from_date))}</td><td>{WD[asDate(s.to_date).getUTCDay()]} {hFull.format(asDate(s.to_date))}</td></tr>
@@ -411,7 +411,7 @@ function SwapDoc({ s }: { s: Swap }) {
           <tr><td style={{ fontWeight: 700, height: 44 }}>التوقيع</td><td></td><td></td></tr>
         </tbody>
       </table>
-      <div style={{ border: "1px solid #000", padding: 10, minHeight: 70 }}><b>سبب التغيير:</b> {s.reason}</div>
+      <div style={{ border: "1px solid var(--print-ink)", padding: 10, minHeight: 70 }}><b>سبب التغيير:</b> {s.reason}</div>
       <p style={{ marginTop: 10, fontSize: "9.5pt" }}>أقرّ المناوبان أعلاه بالموافقة على تبادل المناوبة، ويتحمل كل منهما مسؤولية المناوبة في اليوم الجديد.</p>
       <Sigs />
     </Doc>
@@ -500,11 +500,11 @@ function ReportTab({ roster, userId, myName, onPrint, printing }: { roster: Reco
             <tr><td style={{ fontWeight: 700, width: "20%" }}>المناوب</td><td>{duty}</td><td style={{ fontWeight: 700, width: "14%" }}>اليوم</td><td>{WD[asDate(date).getUTCDay()]} {hFull.format(asDate(date))}</td></tr>
           </tbody></table>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead><tr style={{ background: "#eee" }}><th>م</th><th>البند</th><th>تم</th><th>لم يتم</th></tr></thead>
+            <thead><tr style={{ background: "var(--royal-100)" }}><th>م</th><th>البند</th><th>تم</th><th>لم يتم</th></tr></thead>
             <tbody>{CHECKS.map((c, i) => <tr key={c}><td style={{ textAlign: "center", width: "6%" }}>{ar(i + 1)}</td><td>{c}</td><td style={{ textAlign: "center", width: "10%" }}>{checks[c] ? "✓" : ""}</td><td style={{ textAlign: "center", width: "10%" }}>{checks[c] ? "" : "✗"}</td></tr>)}</tbody>
           </table>
-          <div style={{ border: "1px solid #000", padding: 8, minHeight: 60, marginTop: 10 }}><b>الملاحظات:</b> {notes}</div>
-          <div style={{ border: "1px solid #000", padding: 8, minHeight: 60, marginTop: 8 }}><b>المقترحات:</b> {sugg}</div>
+          <div style={{ border: "1px solid var(--print-ink)", padding: 8, minHeight: 60, marginTop: 10 }}><b>الملاحظات:</b> {notes}</div>
+          <div style={{ border: "1px solid var(--print-ink)", padding: 8, minHeight: 60, marginTop: 8 }}><b>المقترحات:</b> {sugg}</div>
           <div style={{ display: "flex", justifyContent: "space-between", marginTop: 24 }}><div>توقيع المناوب: ....................</div><div>مدير المدرسة: ....................</div></div>
         </Doc>
       )}
@@ -563,7 +563,7 @@ const dayLabel = (d: string) => `${WD[asDate(d).getUTCDay()]} ${hFull.format(asD
 function MonthlyTable({ rows }: { rows: MRow[] }) {
   return (
     <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "10pt" }}>
-      <thead><tr style={{ background: "#eee" }}>{["م", "الاسم", "الصفة", "المناوبات", "الأيام", "المفقودة"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+      <thead><tr style={{ background: "var(--royal-100)" }}>{["م", "الاسم", "الصفة", "المناوبات", "الأيام", "المفقودة"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
       <tbody>
         {rows.filter((r) => r.days.length).map((r, i) => (
           <tr key={r.p.id}>

@@ -125,7 +125,7 @@ function AnalysisPage() {
     return { week: w, ...acc };
   });
 
-  const delta = (d: number | null) => d == null ? "—" : <span style={{ color: d > 0 ? "#15803d" : d < 0 ? "#b91c1c" : undefined, fontWeight: 700 }}>{d > 0 ? "▲ " : d < 0 ? "▼ " : ""}{ar(Math.abs(d))}</span>;
+  const delta = (d: number | null) => d == null ? "—" : <span style={{ color: d > 0 ? "var(--success)" : d < 0 ? "var(--danger)" : undefined, fontWeight: 700 }}>{d > 0 ? "▲ " : d < 0 ? "▼ " : ""}{ar(Math.abs(d))}</span>;
   const wInfo = weekInfo(cal, week);
   const weekLabel = (w: string) => { const i = weekInfo(cal, w); return i?.number ? `الأسبوع ${weekOrdinal(i.number)}` : gDate(w); };
   const periodLabel = mode === "week" ? `${wInfo?.number ? `الأسبوع ${weekOrdinal(wInfo.number)} · ` : ""}${gDate(week)} – ${gDate(addDays(week, 4))}` : mode === "compare" ? `مقارنة بين جميع الأسابيع المرفوعة (${ar(weeksInRange.length)} أسبوعًا)` : `شهر ${monthName(month)}`;
@@ -183,12 +183,12 @@ function AnalysisPage() {
     <div className="min-h-screen bg-background" dir="rtl">
       <style>{`@media print{
         @page{size:A4 portrait;margin:10mm}
-        body{color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+        body{color:var(--print-ink)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
         .no-print{display:none!important}
         .print-only{display:block!important}
-        .an-print{display:block!important;width:100%!important;background:#fff!important;color:#000!important}
+        .an-print{display:block!important;width:100%!important;background:var(--print-paper)!important;color:var(--print-ink)!important}
         .an-print table{width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:9px!important}
-        .an-print th,.an-print td{border:1px solid #999!important;padding:1.5mm 1mm!important;text-align:center!important;overflow-wrap:anywhere!important}
+        .an-print th,.an-print td{border:1px solid var(--border)!important;padding:1.5mm 1mm!important;text-align:center!important;overflow-wrap:anywhere!important}
         .an-print tr{break-inside:avoid}
       }`}</style>
 

@@ -58,7 +58,7 @@ export function CircularLetters({ onSend, sharedIds = [] }: { onSend?: (file: Fi
       let blob: Blob | null = null;
       // JPEG مضغوط بدل PNG الثقيل؛ يخفّض الدقة تدريجيًا حتى يكون أقل من ١٠ ميجا
       for (const [ratio, q] of [[2, 0.9], [1.6, 0.8], [1.2, 0.7]] as const) {
-        const url = await toJpeg(el, { pixelRatio: ratio, quality: q, backgroundColor: "#ffffff" });
+        const url = await toJpeg(el, { pixelRatio: ratio, quality: q, backgroundColor: getComputedStyle(document.documentElement).getPropertyValue("--print-paper").trim() });
         const pdf = new jsPDF({ unit: "mm", format: "a4", compress: true });
         pdf.addImage(url, "JPEG", 12, 12, w, h, undefined, "FAST");
         blob = pdf.output("blob");

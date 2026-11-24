@@ -103,7 +103,7 @@ function RecognitionPage() {
 
   if (boardPrint) return (
     <div dir="rtl" className="rc-print bg-white p-6 text-black">
-      <style>{`@media print{@page{size:A4 landscape;margin:10mm}.no-print{display:none!important}} .rc-print table{width:100%;border-collapse:collapse;font-size:11px}.rc-print th,.rc-print td{border:1px solid #333;padding:5px;text-align:center}.rc-print th{background:#e8eef8}`}</style>
+      <style>{`@media print{@page{size:A4 landscape;margin:10mm}.no-print{display:none!important}} .rc-print table{width:100%;border-collapse:collapse;font-size:11px}.rc-print th,.rc-print td{border:1px solid var(--print-rule);padding:5px;text-align:center}.rc-print th{background:var(--royal-100)}`}</style>
       <div className="no-print mb-4 flex gap-2"><button onClick={() => setBoardPrint(false)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={() => printPage()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button></div>
       <PrintHeader title="تقرير الأداء والتقدير العام للمعلمين" sub={`الفترة: ${period === "day" ? "يومي" : period === "week" ? "أسبوعي" : "شهري"}`} />
       <table className="mt-3"><thead><tr><th>م</th><th>اسم المعلم</th><th>التقدير العام</th><th>الانضباط /٢٠٠</th><th>أيام الغياب (مساءلات)</th><th>ساعات التأخر / الهدر</th><th>نقاط المجتمعات</th><th>اكتمال الشواهد</th><th>مؤشرات التميز</th></tr></thead>
@@ -113,7 +113,7 @@ function RecognitionPage() {
   );
   if (printing) return (
     <div dir="rtl" className="rc-print bg-white p-6 text-black">
-      <style>{`@media print{@page{size:A4 landscape;margin:10mm}.no-print{display:none!important}} .rc-print table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}.rc-print th,.rc-print td{border:1px solid #333;padding:5px;vertical-align:top;overflow-wrap:break-word}.rc-print th{background:#e8eef8}`}</style>
+      <style>{`@media print{@page{size:A4 landscape;margin:10mm}.no-print{display:none!important}} .rc-print table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}.rc-print th,.rc-print td{border:1px solid var(--print-rule);padding:5px;vertical-align:top;overflow-wrap:break-word}.rc-print th{background:var(--royal-100)}`}</style>
       <div className="no-print mb-4 flex gap-2"><button onClick={() => setPrinting(false)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={() => printPage()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button></div>
       <PrintHeader title="سجل التحفيز والتكريم" />
       <table className="mt-3"><thead><tr><th style={{ width: "4%" }}>م</th><th style={{ width: "17%" }}>اسم المعلم</th><th style={{ width: "8%" }}>اليوم</th><th style={{ width: "15%" }}>التاريخ</th><th style={{ width: "28%" }}>سبب التميز</th><th style={{ width: "12%" }}>نوع التحفيز</th><th>الملاحظات</th></tr></thead>
@@ -159,7 +159,7 @@ function RecognitionPage() {
                 <div key={r.id} className={`group relative overflow-hidden rounded-2xl border bg-card p-5 transition hover:-translate-y-0.5 hover:shadow-lg ${r.eligible ? "border-accent/60" : "border-border"}`}>
                   {r.eligible && <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-l from-accent to-primary" />}
                   <div className="flex items-start gap-3">
-                    <div className="relative grid h-16 w-16 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(var(--color-primary, #1e3a8a) ${r.pct * 3.6}deg, var(--muted) 0)` }}>
+                    <div className="relative grid h-16 w-16 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(var(--color-primary, var(--royal-700)) ${r.pct * 3.6}deg, var(--muted) 0)` }}>
                       <div className="grid h-12 w-12 place-items-center rounded-full bg-card font-display text-sm text-primary">{r.pct}٪</div>
                     </div>
                     <div className="min-w-0 flex-1">
