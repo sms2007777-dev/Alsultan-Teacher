@@ -9,11 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import sultanLogo from "@/assets/sultan-platform-logo.png.asset.json";
+import { SchoolLogo } from '@/components/school-logo';
 import { LivePeriods } from "@/components/live-periods";
 import { DashboardPerfWidget } from "@/components/perf-celebrate";
 import { DailyFollowup } from "@/components/daily-followup";
 import { WorldOccasions } from "@/components/world-occasions";
+import { AppearanceSwitch } from '@/components/appearance-switch';
 
 type MyTask = { id: string; task: string; start_date: string | null; end_date: string | null };
 
@@ -60,17 +61,11 @@ const sections = [
   { title: "مركز التقارير المدرسية الذكي", description: "تقارير موثقة بالصور والإحصاءات", icon: IconEvidence, group: "الجودة" },
 ] as const;
 const groups = ["الإدارة", "التعليم", "الجودة"] as const;
-const fontThemes = [
-  { id: "kufi", name: "الكوفي الحديث" },
-  { id: "reem", name: "الملكي الفخم" },
-  { id: "cairo", name: "العصري الواضح" },
-] as const;
 const arabicDigits = (n: number) => String(n).padStart(2, "0").replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩".charAt(Number(d)));
 
 function Index() {
   const navigate = useNavigate();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [fontTheme, setFontTheme] = useState("kufi");
   const [navOpen, setNavOpen] = useState(false);
   const [profile, setProfile] = useState({ display_name: "سلطان العفري", job_title: "وكيل الشؤون التعليمية" });
   const [message, setMessage] = useState("");
@@ -108,19 +103,7 @@ function Index() {
       setZoom(saved);
       document.documentElement.style.zoom = saved === 1 ? "" : String(saved);
     }
-    const savedFont = localStorage.getItem("sultan-font-theme");
-    if (savedFont === "reem" || savedFont === "cairo") {
-      setFontTheme(savedFont);
-      document.documentElement.dataset["fontTheme"] = savedFont;
-    }
   }, []);
-
-  function chooseFont(id: string) {
-    setFontTheme(id);
-    localStorage.setItem("sultan-font-theme", id);
-    if (id === "kufi") delete document.documentElement.dataset["fontTheme"];
-    else document.documentElement.dataset["fontTheme"] = id;
-  }
 
 
   function changeZoom(delta: number) {
@@ -225,13 +208,13 @@ function Index() {
   const rail = (
     <div className="rail-grid flex h-full flex-col bg-rail text-rail-foreground">
       <div className="flex items-center gap-3 px-6 pb-8 pt-7">
-        <div className="rail-logo-frame"><img src={sultanLogo.url} alt="منصة السلطان المدرسية" className="h-auto w-36" /></div>
+        <SchoolLogo onBrand />
       </div>
       <nav className="flex-1 space-y-6 overflow-y-auto px-4 pb-6" aria-label="الأقسام">
         {groups.map((g) => (
           <div key={g}>
-            <div className="mb-2 flex items-center gap-2 px-2 text-[10px] font-semibold tracking-wide text-gold">
-              <span className="h-px w-3 bg-gold" />{g}
+            <div className="mb-2 flex items-center gap-2 px-2 text-[10px] font-semibold tracking-wide text-rail-muted">
+              <span className="h-px w-3 bg-rail-muted" />{g}
             </div>
             <ul className="space-y-0.5">
               {sections.filter((s) => s.group === g && showSection(s.title, s.group)).map((s) => {
@@ -289,6 +272,7 @@ function Index() {
               </div>
             </div>
             <div className="flex items-center gap-2">
+            <div className="hidden sm:block"><AppearanceSwitch /></div>
             <WorldOccasions userId={user.id} />
             {isAdmin && (
               <div className="relative">
@@ -325,15 +309,16 @@ function Index() {
         </header>
 
         <main className="px-5 pb-16 pt-8 sm:px-8 lg:px-10 lg:pt-10">
-          <section className="ds-rise relative overflow-hidden rounded-2xl bg-rail text-rail-foreground">
+          <section className="brand-banner ds-rise relative overflow-hidden rounded-2xl bg-rail text-rail-foreground">
             <div className="rail-grid absolute inset-0" aria-hidden="true" />
             <IconCrown className="pointer-events-none absolute -top-8 start-1/3 h-56 w-56 text-gold opacity-[0.07]" strokeWidth={0.8} />
             <div className="relative grid gap-8 p-7 sm:p-10 lg:grid-cols-[1fr_auto] lg:items-end">
               <div>
-                <img src={sultanLogo.url} alt="منصة السلطان المدرسية" className="mb-7 h-auto w-32 rounded-xl bg-white p-2 shadow-[0_14px_30px_-16px_oklch(0.08_0.04_264/0.5)] ring-1 ring-white/40 sm:w-36 lg:hidden" />
+                <SchoolLogo onBrand className="mb-7 max-w-64 lg:hidden" />
                 <h1 className="font-display text-2xl leading-[1.5] sm:text-3xl lg:text-4xl">
-                  مرحبًا، {profile.display_name.split(" ")[0]}
+                  منصة السلطان المدرسية
                 </h1>
+                <p className="mt-3 text-base text-brand-muted">مرحبًا، {profile.display_name.split(" ")[0]}</p>
                 {capacities.length > 1 && (
                   <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
                     <span className="text-rail-muted">صفاتك في المنصة:</span>
@@ -345,7 +330,7 @@ function Index() {
               <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-rail-border bg-rail-border text-center">
                 {[["١٢", "مجالًا"], ["٣", "محاور"], ["١", "منصة موحّدة"]].map(([n, l]) => (
                   <div key={l} className="bg-rail px-5 py-4">
-                    <dt className="font-display text-2xl text-gold">{n}</dt>
+                    <dt className="font-display text-2xl text-on-brand">{n}</dt>
                     <dd className="mt-1 text-[11px] text-rail-muted">{l}</dd>
                   </div>
                 ))}
@@ -376,7 +361,7 @@ function Index() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="hero-dot" aria-hidden="true" />
-                    <span className="text-[11px] font-bold tracking-widest text-gold">مباشر الآن</span>
+                    <span className="text-[11px] font-bold text-brand-muted">مباشر الآن</span>
                   </div>
                   <h2 className="mt-1.5 font-display text-2xl sm:text-3xl">أعمالي اليوم</h2>
                   <p className="mt-1 text-sm text-primary-foreground/75">مناوب اليوم ومشرفوه · الطابور · إرسال عبر واتساب</p>
@@ -423,7 +408,7 @@ function Index() {
                         const content = (<>
                       <div className="section-nav-glyph h-10 w-10"><Icon className="h-5 w-5" /></div>
                       <div className="min-w-0 flex-1">
-                        <div className="text-[10px] font-medium text-gold">{arabicDigits(idx + 1)}</div>
+                        <div className="text-[10px] font-medium text-muted-foreground">{arabicDigits(idx + 1)}</div>
                         <h3 className="mt-0.5 text-xl font-extrabold leading-7">{s.title}</h3>
                         <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{s.description}</p>
                       </div>
@@ -482,15 +467,8 @@ function Index() {
                 {pendingEmail && <p className="rounded-md bg-muted p-2 text-xs text-muted-foreground">بانتظار تأكيد: <span dir="ltr">{pendingEmail}</span> — افتح الرابط المرسل للبريد الجديد لاعتماده.</p>}
                 <Input name="newEmail" type="email" dir="ltr" placeholder="البريد الجديد (اختياري)" maxLength={255} className="h-11" autoComplete="email" />
                 <div className="my-5 border-t border-border" />
-                <div className="text-sm font-black">الخط وحجم النص</div>
-                <div className="grid grid-cols-3 gap-2">
-                  {fontThemes.map((f) => (
-                    <button key={f.id} type="button" onClick={() => chooseFont(f.id)} aria-pressed={fontTheme === f.id} className={`flex flex-col items-center justify-center gap-1 rounded-lg border px-2 py-3 text-xs font-medium transition-all duration-300 ${fontTheme === f.id ? "border-gold bg-gold/10 text-gold" : "border-border bg-background text-foreground hover:border-gold/50 hover:text-primary"}`}>
-                      <span className="font-display text-sm">{f.name}</span>
-                      {fontTheme === f.id && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
-                    </button>
-                  ))}
-                </div>
+                <div className="text-sm font-black">المظهر وحجم النص</div>
+                <AppearanceSwitch />
                 <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2">
                   <span className="text-xs text-muted-foreground">حجم النص</span>
                   <div className="flex items-center gap-1">

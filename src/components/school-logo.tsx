@@ -1,0 +1,8 @@
+import lightLogo from '@/assets/sultan-school-light.png.asset.json';
+import darkLogo from '@/assets/sultan-school-dark.png.asset.json';
+import { cn } from '@/lib/utils';
+
+export function SchoolLogo({ className, onBrand = false }: { className?: string; onBrand?: boolean }) {
+  if (onBrand) return <img src={darkLogo.url} alt="منصة السلطان المدرسية" className={cn('h-auto w-full object-contain', className)} />;
+  return <><img src={lightLogo.url} alt="منصة السلطان المدرسية" className={cn('h-auto w-full object-contain dark:hidden', className)} /><img src={darkLogo.url} alt="منصة السلطان المدرسية" className={cn('hidden h-auto w-full object-contain dark:block', className)} /></>;
+}

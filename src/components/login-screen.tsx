@@ -4,7 +4,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
-import sultanLogo from "@/assets/sultan-platform-logo.png.asset.json";
+import { SchoolLogo } from '@/components/school-logo';
+import { AppearanceSwitch } from '@/components/appearance-switch';
 
 // يسمح فقط بالعودة إلى صفحة تأكيد الدخول داخل المنصة نفسها.
 function safeRedirect(): string | null {
@@ -52,6 +53,7 @@ export function LoginScreen({ staff = false }: { staff?: boolean }) {
 
   return (
     <main className="auth-shell min-h-screen overflow-hidden text-auth-foreground">
+      <div className="absolute end-5 top-4 z-20"><AppearanceSwitch /></div>
       <div className="auth-grid fixed inset-0" aria-hidden="true" />
       <div className="auth-halo auth-halo-top" aria-hidden="true" />
       <div className="auth-halo auth-halo-bottom" aria-hidden="true" />
@@ -60,7 +62,7 @@ export function LoginScreen({ staff = false }: { staff?: boolean }) {
           <div className="auth-form-panel order-2 flex items-center justify-center p-6 sm:p-10 lg:order-1 lg:p-14">
             <div className="w-full max-w-md">
               <div className="mb-8">
-                <div className="mb-3 flex items-center gap-3 text-xs font-bold text-primary"><span className="h-px w-8 bg-gold" />{staff ? "بوابة المعلمين والإداريين" : "بوابة المسؤول"}</div>
+                <div className="mb-3 flex items-center gap-3 text-xs font-bold text-primary"><span className="h-px w-8 bg-primary" />{staff ? "بوابة المعلمين والإداريين" : "بوابة المسؤول"}</div>
                 <h1 className="font-display text-3xl font-black leading-relaxed sm:text-4xl">مرحبًا بعودتك</h1>
                 <p className="mt-2 text-sm leading-7 text-auth-muted">{staff ? "ادخل ببريدك الإلكتروني وكلمة المرور التي زوّدك بها وكيل المدرسة." : "سجّل الدخول للوصول إلى مساحة القيادة التعليمية."}</p>
               </div>
@@ -77,17 +79,18 @@ export function LoginScreen({ staff = false }: { staff?: boolean }) {
                 <Button className="auth-submit h-13 w-full text-base font-black" disabled={loading}>{loading ? "جارٍ التحقق..." : "دخول المنصة"}</Button>
               </form>
               {!staff && <Link to="/login" className="mt-5 block text-center text-sm font-bold text-primary underline-offset-4 hover:underline">دخول المعلمين والإداريين</Link>}
-              <div className="mt-7 flex items-center justify-center gap-2 text-xs text-auth-muted"><LockKeyhole className="h-4 w-4 text-gold" /> اتصال آمن ومشفّر</div>
+              <div className="mt-7 flex items-center justify-center gap-2 text-xs text-auth-muted"><LockKeyhole className="h-4 w-4 text-tech" /> اتصال آمن ومشفّر</div>
             </div>
           </div>
 
           <div className="auth-brand-panel order-1 flex min-h-[360px] flex-col items-center justify-center p-7 text-center sm:p-10 lg:order-2 lg:min-h-[720px] lg:p-14">
-            <div className="auth-logo-frame ds-rise">
-              <img src={sultanLogo.url} alt="منصة السلطان المدرسية" className="h-auto w-40 sm:w-48" />
+            <div className="ds-rise w-full max-w-sm">
+              <SchoolLogo onBrand />
             </div>
             <div className="my-9 max-w-xl ds-rise">
               <div className="mx-auto mb-6 h-px w-14 bg-gold" />
-              <h2 className="font-display text-4xl font-black leading-[1.55] sm:text-5xl">قيادة تعليمية<br /><span className="text-gold">برؤية أكثر ذكاءً</span></h2>
+              <h2 className="font-display text-3xl font-black leading-[1.55] sm:text-4xl">منصة السلطان المدرسية</h2>
+              <p className="mt-4 text-lg text-brand-muted">قيادة تعليمية برؤية أكثر ذكاءً</p>
             </div>
           </div>
         </section>
