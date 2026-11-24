@@ -1,3 +1,4 @@
+import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
@@ -87,9 +88,9 @@ function SurveysPage() {
           </>
         ) : (
           <>
-            <div className="mb-4 flex gap-1 rounded-2xl border border-border bg-card p-1.5 print:hidden">
-              {(["edit", "results"] as const).map((k) => <button key={k} onClick={() => setTab(k)} className={`flex-1 rounded-lg px-3 py-2.5 text-sm font-medium ${tab === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{k === "edit" ? "البنود والنشر" : `النتائج والتحليل (${ar(resps.filter((r) => r.survey_id === cur.id).length)})`}</button>)}
-            </div>
+            <FunctionGrid label="وظائف الاستبانات" className="mb-4">
+              {(["edit", "results"] as const).map((k) => <FunctionCard key={k} onClick={() => setTab(k)} active={tab === k}>{k === "edit" ? "البنود والنشر" : `النتائج والتحليل (${ar(resps.filter((r) => r.survey_id === cur.id).length)})`}</FunctionCard>)}
+            </FunctionGrid>
             {tab === "edit" ? <Editor key={cur.id} s={cur} onSaved={load} onDeleted={() => { setSel(null); void load(); }} />
               : <Results s={cur} all={surveys} resps={resps.filter((r) => r.survey_id === cur.id)} reload={load} />}
           </>

@@ -46,10 +46,10 @@ function UsersPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="function-grid">
           {items.map((it, i) => {
             const Icon = it.icon;
-            const cls = `section-nav-card ds-rise group ${i === 0 ? "section-nav-featured sm:col-span-2" : ""}`;
+            const cls = `section-nav-card ds-rise group ${i === 0 ? "section-nav-featured" : ""}`;
             const st = { animationDelay: `${120 + i * 70}ms` };
             const body = (<>
                 <div className="section-nav-glyph"><Icon className="h-8 w-8" /></div>

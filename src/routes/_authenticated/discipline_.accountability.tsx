@@ -6,6 +6,7 @@ import { ArrowRight, Download, Eye, FileUp, MapPin, Pencil, Plus, Printer, Save,
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { useAttendanceRefresh } from "@/hooks/use-attendance-refresh";
 import { automaticAbsenceRecords, absenceRecordStatus, type LinkedAbsence } from "@/lib/attendance-links";
 import { MinutesFields, minutesAttendees, renderMinutes } from "@/components/minutes-form";
@@ -180,11 +181,11 @@ function AccountabilityPage() {
       </header>
       <main className="mx-auto max-w-5xl space-y-5 px-4 pb-16 pt-6 sm:px-8">
         <h1 className="font-display text-3xl font-extrabold">المساءلات</h1>
-        <div className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-card p-1.5 sm:grid-cols-5">
+        <FunctionGrid label="وظائف المساءلات">
           {[...KINDS.map((k) => ({ key: k.key as Kind | "log", label: k.label })), { key: "log" as const, label: `السجلات (${ar(recs.length + automatic.length)})` }].map((k) => (
-            <button key={k.key} onClick={() => switchKind(k.key)} className={`rounded-lg px-2 py-2.5 text-sm font-semibold transition ${kind === k.key ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}>{k.label}</button>
+            <FunctionCard key={k.key} onClick={() => switchKind(k.key)} active={kind === k.key}>{k.label}</FunctionCard>
           ))}
-        </div>
+        </FunctionGrid>
 
         {kind === "absence" && <section className="space-y-2"><h2 className="font-display text-lg">مساءلات الغياب التلقائية ({ar(automatic.length)})</h2>{automatic.filter(r => !q || r.person_name.includes(q)).map(r => <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3"><div className="min-w-0 flex-1"><b>{r.person_name}</b><div className="text-xs text-muted-foreground">{hijri(r.record_date)}</div><div className="text-xs text-primary">{absenceRecordStatus(r, absences)}</div></div><Button size="sm" variant="outline" onClick={() => openRecord(r)}><Pencil />فتح المساءلة</Button></div>)}</section>}
 

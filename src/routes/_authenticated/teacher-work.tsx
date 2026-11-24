@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { IconTeacher } from "@/components/sultan-icons";
 import { PrintHeader } from "@/components/print-header";
 import { Button } from "@/components/ui/button";
+import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { ar } from "@/lib/schedule-utils";
 import { DEFAULT_CALENDAR, semesterOf, weekInfo, weekOrdinal, type Holiday, type SchoolCalendar } from "@/lib/school-weeks";
 
@@ -171,9 +172,7 @@ function TeacherWorkPage() {
   const title = del ? del.title : tab === "plan" ? "متابعة إرسال الخطة الأسبوعية" : tab === "curriculum" ? "متابعة تسليم توزيع المنهج" : "متابعة أنشطة وأعمال المعلم";
 
   const tabBtn = (k: Tab, label: string, Icon: typeof BookOpen) => (
-    <button onClick={() => setTab(k)} className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-all ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-primary"}`}>
-      <Icon className="h-4 w-4" /> {label}
-    </button>
+    <FunctionCard active={tab === k} icon={Icon} axis="التعليم" onClick={() => setTab(k)}>{label}</FunctionCard>
   );
   const chip = (cls: string, label: string, onClick: () => void, title?: string) => (
     <button onClick={onClick} title={title} className={`min-w-24 rounded-full border px-3 py-1.5 text-xs font-bold transition-all duration-200 hover:-translate-y-0.5 ${cls}`}>{label}</button>
@@ -399,9 +398,9 @@ function TeacherWorkPage() {
       {printStyle}
 
       <header className="no-print sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5 sm:px-8">
+        <div className="mx-auto grid min-h-16 max-w-6xl grid-cols-[auto_minmax(0,1fr)] items-center gap-3 px-5 py-3 sm:flex sm:px-8">
           <Link to="/dashboard" className={navBtn} aria-label="العودة إلى الرئيسية"><ArrowRight className="h-5 w-5" /></Link>
-          <div className="text-sm text-muted-foreground">الرئيسية <span className="mx-1">/</span> <span className="font-medium text-foreground">أعمال المعلم</span></div>
+          <div className="min-w-0 text-sm text-muted-foreground">الرئيسية <span className="mx-1">/</span> <span className="font-medium text-foreground">أعمال المعلم</span></div>
           {saving && <span className="ms-auto flex items-center gap-1.5 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> جارٍ الحفظ…</span>}
           <Link to="/teacher-work/results" className={`${saving ? "" : "ms-auto"} inline-flex h-10 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground`}><BarChart3 className="h-4 w-4" /> تحليل النتائج</Link>
           <Link to="/teacher-work/curriculum" className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-gold/60 bg-gold/10 px-3 text-sm font-bold text-foreground hover:bg-gold/20"><BookOpen className="h-4 w-4 text-gold" /> متابعة تنفيذ المنهج</Link>
@@ -409,7 +408,7 @@ function TeacherWorkPage() {
       </header>
 
       <main className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8">
-        <div className="no-print ds-rise mb-6 flex items-center gap-4">
+        <div className="no-print ds-rise mb-6 flex flex-wrap items-center gap-4">
           <div className="ds-glyph"><IconTeacher className="h-6 w-6" /></div>
           <div>
             <h1 className="font-display text-3xl sm:text-4xl">أعمال المعلم</h1>
@@ -418,12 +417,12 @@ function TeacherWorkPage() {
           {tab === "plan" && <Button onClick={() => printPage()} className="ms-auto"><Printer />طباعة تقرير الأسبوع</Button>}
         </div>
 
-        <nav className="no-print ds-card mb-5 flex flex-wrap gap-1 p-1.5">
+        <FunctionGrid label="وظائف أعمال المعلم" className="no-print mb-5">
           {tabBtn("plan", "الخطة الأسبوعية", CalendarCheck)}
           {tabBtn("curriculum", "توزيع المنهج", BookOpen)}
           {(Object.keys(DELIV) as DelTab[]).map((k) => <span key={k} className="contents">{tabBtn(k, DELIV[k].label, FileText)}</span>)}
           {tabBtn("rubric", "أنشطة وأعمال المعلم", ClipboardList)}
-        </nav>
+        </FunctionGrid>
 
         {/* الفترة */}
         <section className="no-print ds-card mb-5 flex flex-wrap items-center gap-3 p-4">

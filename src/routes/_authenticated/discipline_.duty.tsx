@@ -1,3 +1,4 @@
+import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { mergeDual } from "@/lib/people";
 import { DayOffBanner } from "@/hooks/use-school-day-off";
 import { printPage } from "@/lib/print";
@@ -259,15 +260,16 @@ function DutyPage() {
             <p className="text-xs text-muted-foreground">العام الدراسي {ar(HYEAR)}هـ · مناوب واحد لكل يوم</p>
           </div>
         </div>
-        <div className="mx-auto flex max-w-6xl gap-2 overflow-x-auto px-4 pb-3">
-          {isAdmin && <button onClick={() => { if (!dirty || confirm("لديك تعديلات شهرية غير محفوظة؛ متابعة؟")) setTab("semester"); }} className={`inline-flex shrink-0 items-center gap-2 rounded-xl border px-4 py-2 text-sm ${tab === "semester" ? "border-gold bg-primary text-primary-foreground" : "border-border bg-card"}`}><Wand2 className="h-4 w-4" />مناوبة الفصل الثاني</button>}
-          {([["roster", "الجدول الشهري", CalendarDays], ["swap", "تغيير المناوبة", Repeat], ["report", "تقرير المناوبة", ClipboardList], ["monthly", "التقرير الشهري", BarChart3]] as const).map(([k, l, I]) => (
-            <button key={k} onClick={() => setTab(k)} className={`inline-flex shrink-0 items-center gap-2 rounded-xl border px-4 py-2 text-sm transition ${tab === k ? "border-gold bg-primary text-primary-foreground shadow" : "border-border bg-card hover:border-gold"}`}><I className="h-4 w-4" />{l}</button>
-          ))}
-        </div>
+        
       </header>
 
       <main className="no-print mx-auto max-w-6xl space-y-5 px-4 py-6">
+        <FunctionGrid label="وظائف المناوبة" className="">
+          {isAdmin && <FunctionCard onClick={() => { if (!dirty || confirm("لديك تعديلات شهرية غير محفوظة؛ متابعة؟")) setTab("semester"); }} active={tab === "semester"}><Wand2 className="h-4 w-4" />مناوبة الفصل الثاني</FunctionCard>}
+          {([["roster", "الجدول الشهري", CalendarDays], ["swap", "تغيير المناوبة", Repeat], ["report", "تقرير المناوبة", ClipboardList], ["monthly", "التقرير الشهري", BarChart3]] as const).map(([k, l, I]) => (
+            <FunctionCard key={k} onClick={() => setTab(k)} active={tab === k}><I className="h-4 w-4" />{l}</FunctionCard>
+          ))}
+        </FunctionGrid>
         {tab === "semester" && isAdmin && <DutySemester userId={user.id} onSaved={() => { void supabase.from("duty_roster").select("duty_date,person_id,person_name,is_staff,status").then(({ data }) => { if (data) { setRoster(Object.fromEntries(data.map(r => [r.duty_date, r]))); setDirty(false); } }); }} />}
         {tab === "roster" && (
           <>

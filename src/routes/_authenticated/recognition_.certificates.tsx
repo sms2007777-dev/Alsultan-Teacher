@@ -1,3 +1,4 @@
+import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Award, Loader2, Medal, Plus, Printer, Search, Sparkles, Trash2, X } from "lucide-react";
@@ -128,9 +129,9 @@ function CertificatesPage() {
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8">
-        <div className="mb-5 grid grid-cols-2 gap-2 rounded-xl border border-border bg-muted/40 p-1">
-          {([["new", "إصدار شهادات"], ["log", `السجل (${num(log.length)})`]] as const).map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-2 py-2.5 text-sm font-medium transition ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>)}
-        </div>
+        <FunctionGrid label="وظائف التكريم والشهادات" className="mb-5">
+          {([["new", "إصدار شهادات"], ["log", `السجل (${num(log.length)})`]] as const).map(([k, l]) => <FunctionCard key={k} onClick={() => setTab(k)} active={tab === k}>{l}</FunctionCard>)}
+        </FunctionGrid>
 
         {tab === "new" ? (<div className="space-y-5">
           <section className="rounded-2xl border border-border bg-card p-4">

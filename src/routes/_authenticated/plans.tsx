@@ -138,12 +138,12 @@ function PlansPage() {
 
   return (
     <div dir="rtl" className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
-      <div className="mb-6 flex items-center gap-3">
+      <div className="mb-6 flex min-w-0 items-center gap-3">
         {cat || showMine
           ? <button onClick={() => { setCat(null); setShowMine(false); }} className="rounded-lg border border-border p-2 hover:border-primary" aria-label="رجوع"><ArrowRight className="h-4 w-4" /></button>
           : <Link to="/dashboard" className="rounded-lg border border-border p-2 hover:border-primary" aria-label="الرئيسية"><ArrowRight className="h-4 w-4" /></Link>}
         <div className="section-nav-glyph h-11 w-11"><IconPlans className="h-6 w-6" /></div>
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-extrabold">{catInfo ? catInfo.name : showMine ? "مسؤولياتي في تنفيذ الخطط" : "الخطط والمتابعة"}</h1>
           <p className="text-xs text-muted-foreground">{catInfo?.hint ?? (mine ? "خطتك حسب وظيفتك في المدرسة" : "خطط المدرسة ومتابعة إنجاز بنودها")}</p>
         </div>
@@ -153,7 +153,7 @@ function PlansPage() {
       {!showMine && !cat && !loading && (myCats === null || myCats.length > 0) && <div className="mb-5 flex flex-wrap items-center gap-2 border-b border-border pb-4"><span className="text-sm font-bold">رفع خطة جديدة</span><select aria-label="نوع الخطة الجديدة" value={uploadCategory} onChange={(e) => setUploadCategory(e.target.value)} className="h-10 rounded-md border border-input bg-background px-2 text-sm">{visibleCats.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select><Button asChild disabled={importing}><label className="cursor-pointer"><FileUp />رفع PDF<input type="file" hidden accept="application/pdf" disabled={importing} onChange={(e) => { const f = e.target.files?.[0]; if (f) void importNew(f, uploadCategory); e.target.value = ""; }} /></label></Button></div>}
       {loading ? <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
         : showMine ? null : !cat ? (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="function-grid">
             {tasks.length > 0 && (
               <button onClick={() => setShowMine(true)} className="section-nav-card group min-h-0 p-4 text-right">
                 <div className="section-nav-glyph h-10 w-10"><CheckCircle2 className="h-5 w-5" /></div>

@@ -1,3 +1,4 @@
+import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
@@ -190,11 +191,11 @@ function AssignmentsPage() {
         </div>
         {!profile.school_name && <button onClick={() => setEditProfile(profile)} className="w-full rounded-xl border border-dashed border-gold/60 bg-gold/5 p-4 text-right text-sm">أكمل بيانات الترويسة (اسم المدرسة وإدارة التعليم واسم المدير) لتظهر في القرارات المطبوعة ←</button>}
 
-        <div className="flex flex-wrap gap-2 border-b border-border pb-3">
+        <FunctionGrid label="وظائف التكليفات واللجان" className="">
           {([["manage", "متابعة اللجان", ListChecks], ["assign", "قرارات التكليف", FileSignature], ["temporary", "التكليفات المؤقتة", CalendarDays], ["committees", "السجل السابق للجان", Users], ["jobs", "الوصف الوظيفي", BookOpen]] as const).map(([k, l, I]) => (
-            <Button key={k} onClick={() => setTab(k)} variant={tab === k ? "default" : "outline"} aria-pressed={tab === k}><I className="h-4 w-4" />{l}</Button>
+            <FunctionCard key={k} onClick={() => setTab(k)} active={tab === k}><I className="h-4 w-4" />{l}</FunctionCard>
           ))}
-        </div>
+        </FunctionGrid>
 
         {tab === "manage" ? <CommitteeManagement admin userId={user.id} principal={profile.principal_name} /> : tab === "temporary" ? <TemporaryAssignments print={print} principal={profile.principal_name} /> : tab === "assign" ? <AssignTab profile={profile} names={names} print={print} /> : tab === "committees" ? <CommitteesTab profile={profile} names={names} print={print} /> : <JobDescriptions print={print} header={(t) => <DocHeader p={profile} date={today()} title={t} />} />}
       </main>

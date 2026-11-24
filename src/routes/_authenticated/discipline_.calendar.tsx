@@ -1,3 +1,4 @@
+import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -127,7 +128,7 @@ function CalendarPage() {
           <div className="ds-glyph"><CalendarClock className="h-6 w-6" /></div>
           <div><h1 className="font-display text-3xl">التقويم المدرسي</h1><p className="mt-1 text-sm text-muted-foreground">الأسابيع الدراسية والإجازات والحصص اليومية</p></div>
         </div>
-        <div className="flex gap-2 border-b border-border pb-3"><Button variant={tab === "weeks" ? "default" : "ghost"} onClick={() => setTab("weeks")}>توزيع الأسابيع والإجازات</Button><Button variant={tab === "periods" ? "default" : "ghost"} onClick={() => setTab("periods")}>الحصص اليومية</Button></div>
+        <FunctionGrid label="وظائف التقويم المدرسي" className=""><FunctionCard onClick={() => setTab("weeks")} active={tab === "weeks"}>توزيع الأسابيع والإجازات</FunctionCard><FunctionCard onClick={() => setTab("periods")} active={tab === "periods"}>الحصص اليومية</FunctionCard></FunctionGrid>
         {tab === "weeks" ? <SchoolCalendarBoard isAdmin={isAdmin} /> : <>
         <div className="flex flex-wrap items-start gap-3">
           {isAdmin ? (

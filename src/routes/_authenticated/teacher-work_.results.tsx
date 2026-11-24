@@ -19,6 +19,7 @@ import { prunePlansByScores, supportCeiling } from "@/lib/individual-plans";
 import { RemedialOfficialEditor, PlanApprovalLabel } from "@/components/remedial-official-editor";
 import { ParentCards } from "@/components/parent-card";
 import { Button } from "@/components/ui/button";
+import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { ResultsInsights } from "@/components/results-insights";
 import { ResultsProgress } from "@/components/results-progress";
 import { ResultsPeriodSummary } from "@/components/results-period-summary";
@@ -306,10 +307,17 @@ function ResultsPage() {
           <div className="ra-screen">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div><h1 className="text-2xl font-extrabold text-primary">تحليل النتائج</h1><p className="text-sm text-muted-foreground">حوّل نتائج الطلاب إلى تشخيص وخطط علاجية وإثرائية قابلة للمتابعة.</p></div>
-              <Button variant="outline" onClick={() => setSuccess(true)}>تميّز الطلاب ومتابعة التقدم</Button>
-              {isAdmin && <Button variant="outline" onClick={() => setSessionNeeds(true)}><ClipboardList className="h-4 w-4" />احتياج الحصص العلاجية والإثرائية</Button>}
-              <div className="flex flex-wrap gap-2"><button onClick={() => setProg(true)} className="inline-flex h-11 items-center gap-2 rounded-lg bg-gold px-4 font-bold text-primary">التحليل الشامل والمتابعة</button><button onClick={() => setInsight("student")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">تقرير الطالب المتعثر</button><button onClick={() => setInsight("teacher")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">تقرير المعلم</button><button onClick={() => setStrug(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold px-4 font-bold text-primary">الطلاب المتعثرون حسب الصف</button><button onClick={() => setShowPlans(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold bg-gold/10 px-4 font-bold text-primary"><ClipboardList className="h-4 w-4" /> الخطط العلاجية والدعم{planTotal ? ` (${ar(planTotal)})` : ""}</button><button onClick={() => setCur(blank())} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 font-bold text-primary-foreground"><Plus className="h-4 w-4" /> تحليل جديد</button></div>
             </div>
+            <FunctionGrid label="وظائف تحليل النتائج" className="my-5">
+              <FunctionCard axis="الجودة" onClick={() => setSuccess(true)}>تميّز الطلاب ومتابعة التقدم</FunctionCard>
+              {isAdmin && <FunctionCard axis="التعليم" icon={ClipboardList} onClick={() => setSessionNeeds(true)}>احتياج الحصص العلاجية والإثرائية</FunctionCard>}
+              <FunctionCard axis="الجودة" onClick={() => setProg(true)}>التحليل الشامل والمتابعة</FunctionCard>
+              <FunctionCard axis="التعليم" onClick={() => setInsight("student")}>تقرير الطالب المتعثر</FunctionCard>
+              <FunctionCard axis="التعليم" onClick={() => setInsight("teacher")}>تقرير المعلم</FunctionCard>
+              <FunctionCard axis="التعليم" onClick={() => setStrug(true)}>الطلاب المتعثرون حسب الصف</FunctionCard>
+              <FunctionCard axis="التعليم" icon={ClipboardList} onClick={() => setShowPlans(true)}>الخطط العلاجية والدعم{planTotal ? ` (${ar(planTotal)})` : ""}</FunctionCard>
+              <FunctionCard axis="التعليم" icon={Plus} onClick={() => setCur(blank())}>تحليل جديد</FunctionCard>
+            </FunctionGrid>
             <TeacherFollowup ownOnly={!isAdmin} />
             <ResultsPeriodSummary list={list} />
             <div className="mt-4"><SearchBox q={q} setQ={setQ} ph="ابحث عن تحليل بالعنوان أو المادة أو الصف أو المعلم أو نوع الاختبار" /></div>

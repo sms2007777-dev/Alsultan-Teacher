@@ -11,6 +11,7 @@ import {
   type Period, type PerfScores, type Tier,
 } from "@/lib/teacher-performance";
 import { MyResultLinks, TeacherResultLink } from "@/components/teacher-result-link";
+import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 
 type Teacher = { id: string; full_name: string };
 type Review = {
@@ -78,11 +79,11 @@ export function PerformanceManager({ teachers }: { teachers: Teacher[] }) {
       <select value={year} onChange={(e) => setYear(e.target.value)} className={`${inp} w-auto`} aria-label="العام الدراسي">{YEARS.map((y) => <option key={y} value={y}>العام {y}هـ</option>)}</select>
       <select value={period} onChange={(e) => setPeriod(e.target.value as Period)} className={`${inp} w-auto`} aria-label="الفترة">{Object.entries(PERIODS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
     </div>
-    <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1 sm:grid-cols-4">
+    <FunctionGrid label="وظائف تقييم الأداء الوظيفي">
       {([["dash", "لوحة المؤشرات"], ["eval", "التقييم"], ["follow", "الرصد السريع والمتابعة"], ["analysis", "التحليل وخطط التطوير"], ["results", "الأداء ونتائج الطلاب"]] as [ATab, string][]).map(([k, l]) => (
-        <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-2 py-2.5 text-xs font-bold transition sm:text-sm ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-primary"}`}>{l}</button>
+        <FunctionCard key={k} active={tab === k} onClick={() => setTab(k)}>{l}</FunctionCard>
       ))}
-    </div>
+    </FunctionGrid>
     {tab === "dash" && <Dashboard teachers={teachers} reviews={periodReviews} notes={notes} onPrint={() => setPrint({ kind: "school" })} onOpen={(id) => { setEvalTeacher(id); setTab("eval"); }} />}
     {tab === "eval" && <Evaluate key={`${evalTeacher}-${period}-${year}`} teachers={teachers} teacherId={evalTeacher} setTeacherId={setEvalTeacher} year={year} period={period}
       review={periodReviews.find((r) => r.teacher_id === evalTeacher)} notes={notes.filter((n) => n.teacher_id === evalTeacher)} visits={visits.filter((v) => v.teacher_id === evalTeacher)}

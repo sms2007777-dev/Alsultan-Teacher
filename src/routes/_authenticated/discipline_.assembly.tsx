@@ -1,3 +1,4 @@
+import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { mergeDual } from "@/lib/people";
 import { DayOffBanner } from "@/hooks/use-school-day-off";
 import { printPage } from "@/lib/print";
@@ -195,9 +196,9 @@ function AssemblyPage() {
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-xs text-muted-foreground">اليوم<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-1 block h-11 w-44 rounded-lg border border-border bg-background px-3 text-sm" /><span className="mt-1 block text-[11px] text-gold">{hijri(date)}</span></label>
           <div className="basis-full"><DayOffBanner date={date} note="لا يُسمح بالإدخال في أيام الإجازات حسب التقويم المدرسي." /></div>
-          <div className="mr-auto flex gap-1 rounded-lg border border-border bg-card p-1">
-            {([["day", "تسجيل اليوم"], ["week", "التقرير الأسبوعي"], ["report", `تقرير ${ar(+y)}م`]] as const).map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`h-9 rounded-md px-4 text-sm ${tab === k ? "bg-primary text-primary-foreground" : ""}`}>{l}</button>)}
-          </div>
+          <FunctionGrid label="وظائف الطابور الصباحي">
+            {([["day", "تسجيل اليوم"], ["week", "التقرير الأسبوعي"], ["report", `تقرير ${ar(+y)}م`]] as const).map(([k, l]) => <FunctionCard key={k} onClick={() => setTab(k)} active={tab === k}>{l}</FunctionCard>)}
+          </FunctionGrid>
         </div>
 
         {tab === "day" && <>

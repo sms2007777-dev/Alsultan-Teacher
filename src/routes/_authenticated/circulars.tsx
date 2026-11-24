@@ -1,3 +1,4 @@
+import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { compressImage, MAX_UPLOAD } from "@/lib/compress-image";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -168,7 +169,7 @@ function CircularsPage() {
           <div className="flex-1"><h1 className="font-display text-3xl">التعاميم</h1><p className="mt-1 text-sm text-muted-foreground">{isAdmin ? "رفع التعاميم وتحديد المستلمين ومتابعة التوقيع" : "التعاميم الموجهة إليك — قم بالتوقيع"}</p></div>
           {isAdmin && <button onClick={() => setEdit({ audience: "all", circular_date: new Date().toISOString().slice(0, 10), selected: [] })} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground hover:opacity-90"><Plus className="h-4 w-4" />تعميم جديد</button>}
         </div>
-        {isAdmin && <div className="mb-5 inline-flex rounded-xl border border-border bg-card p-1 text-sm">{([["circ", "التعاميم"], ["letters", "الخطابات"]] as const).map(([k, t]) => <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-5 py-2 font-bold ${tab === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{t}</button>)}</div>}
+        {isAdmin && <FunctionGrid label="التعاميم والخطابات" className="mb-5">{([["circ", "التعاميم"], ["letters", "الخطابات"]] as const).map(([k, t]) => <FunctionCard key={k} onClick={() => setTab(k)} active={tab === k}>{t}</FunctionCard>)}</FunctionGrid>}
         {tab === "circ" && <>
         <div className="mb-4 flex flex-wrap gap-2">{CATS.map(([k, t]) => <button key={k} onClick={() => setCat(k)} className={`rounded-full border px-4 py-1.5 text-sm font-bold ${cat === k ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:border-gold"}`}>{t} ({k === "any" ? list.length : list.filter((c) => catsOf(c).has(k)).length})</button>)}</div>
         <div className="relative mb-4 max-w-sm"><Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث بعنوان التعميم" className="w-full rounded-lg border border-border bg-card py-2 pe-3 ps-3 pr-9 text-sm" /></div>

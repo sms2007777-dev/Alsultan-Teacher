@@ -1,3 +1,4 @@
+import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
@@ -321,7 +322,7 @@ function GrowthPage() {
   }
 
   const tabBtn = (k: Tab, label: string, Icon: typeof Users) => (
-    <button onClick={() => setTab(k)} className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-all ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-primary"}`}><Icon className="h-4 w-4" /> {label}</button>
+    <FunctionCard active={tab === k} icon={Icon} axis="التعليم" onClick={() => setTab(k)}>{label}</FunctionCard>
   );
   const cur = surveys.find((s) => s.id === sel);
   const curResps = resps.filter((r) => r.survey_id === sel);
@@ -339,7 +340,7 @@ function GrowthPage() {
           <div className="ds-glyph"><IconGrowth className="h-6 w-6" /></div>
           <div><h1 className="font-display text-3xl sm:text-4xl">النمو المهني</h1><p className="mt-1 text-sm text-muted-foreground">الاحتياجات التدريبية وخطة التطوير المهني</p></div>
         </div>
-        <nav className="mb-5 grid rounded-2xl border border-border bg-card grid-cols-2 gap-1 p-1.5 sm:grid-cols-4 lg:grid-cols-7">
+        <FunctionGrid label="وظائف النمو المهني" className="mb-5">
           {tabBtn("surveys", "استبيان الاحتياجات", ClipboardList)}
           {tabBtn("responses", `الاستجابات (${ar(resps.length)})`, Users)}
           {tabBtn("plan", "خطة النمو المهني", FileText)}
@@ -347,7 +348,7 @@ function GrowthPage() {
           {tabBtn("plc", "مجتمعات التعلم المهنية", Network)}
           {tabBtn("license", "الرخص المهنية", BadgeCheck)}
           {tabBtn("mandatory", "الدورات الإلزامية", ShieldCheck)}
-        </nav>
+        </FunctionGrid>
         <Link to="/growth/workshops" className="ds-card mb-5 flex items-center gap-3 p-4 hover:border-gold"><Users className="h-6 w-6 text-gold" /><b>الورش والدورات التدريبية</b><span className="text-xs text-muted-foreground">سجلات الحضور والطباعة الرسمية</span></Link>
         <Link to="/growth/volunteering" className="section-nav-card mb-5 flex items-center gap-3 p-4"><HeartHandshake className="section-nav-glyph h-6 w-6" /><b>العمل التطوعي</b><ArrowRight className="ms-auto h-4 w-4 rotate-180" /></Link>
 

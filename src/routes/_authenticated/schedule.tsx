@@ -1,3 +1,4 @@
+import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { escapeHtml } from "@/lib/html-escape";
 import { DayOffBanner } from "@/hooks/use-school-day-off";
 import { ClassTimetables } from "@/components/class-timetables";
@@ -113,11 +114,11 @@ function SchedulePage() {
             </div>
           </div>
           {(isAdmin || (isStaff && !isTeacher)) && (
-            <div className="flex flex-wrap rounded-lg border border-border bg-card p-1">
+            <FunctionGrid label="وظائف الجدول المدرسي" className="basis-full">
               {tabs.map(([k, l, I]) => (
-                <Button key={k} variant={tab === k ? "default" : "ghost"} onClick={() => setTab(k)} className="h-9 gap-2 px-4 text-sm font-bold"><I className="h-4 w-4" />{l}</Button>
+                <FunctionCard key={k} onClick={() => setTab(k)} active={tab === k}><I className="h-4 w-4" />{l}</FunctionCard>
               ))}
-            </div>
+            </FunctionGrid>
           )}
         </div>
         {isStaff && !isTeacher && !isAdmin ? <StaffScheduleView tab={tab === "rotation" ? "teacher" : tab} />

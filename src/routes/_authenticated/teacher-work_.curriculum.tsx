@@ -1,3 +1,4 @@
+import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -259,9 +260,9 @@ function CurriculumPage() {
           </div>
         </div>
         {!plan && (
-          <div className="mb-5 flex flex-wrap gap-2 print:hidden">
-            {tabs.map((t) => <button key={t.k} onClick={() => setTab(t.k)} className={`h-10 rounded-lg border px-4 text-sm font-bold ${tab === t.k ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:border-primary"}`}>{t.label}</button>)}
-          </div>
+          <FunctionGrid label="وظائف متابعة المنهج" className="mb-5">
+            {tabs.map((t) => <FunctionCard key={t.k} onClick={() => setTab(t.k)} active={tab === t.k}>{t.label}</FunctionCard>)}
+          </FunctionGrid>
         )}
 
         {plan ? (

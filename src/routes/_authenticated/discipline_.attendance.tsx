@@ -17,6 +17,7 @@ import { AbsenceReportDetails } from "@/components/absence-report-details";
 import { LatenessReportDetails } from "@/components/lateness-report-details";
 import { filterLatenessReport } from "@/lib/lateness-report";
 import { Button } from "@/components/ui/button";
+import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { isTrainingAbsence, requiresAbsenceAccountability, trainingAbsencePatch } from "@/lib/absence-accountability";
 import { AttendanceDayModeControl } from "@/components/attendance-day-mode";
 import { HadouriImport } from "@/components/hadouri-import";
@@ -189,11 +190,11 @@ function AttendancePage() {
       </header>
       <main className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8">
         <h1 className="ds-rise font-display text-3xl sm:text-4xl">سجل الدوام</h1>
-        <div className="mt-6 flex w-fit max-w-full overflow-x-auto rounded-xl border border-border bg-card p-1">
+        <FunctionGrid label="وظائف سجل الدوام" className="mt-6">
           {([["absence", "الغياب"], ["hadouri", "حضوري والسجل اليومي"], ["deductions", "قرارات الحسم"], ["rates", "نسب الغياب"], ["followup", "متابعة الغياب"], ["late", "التأخر"], ["reports", "التقارير"], ["fairness", "ميزان العدالة"], ["staffSubs", "سند غير المعلمين"], ["subsReport", "تقرير السند"], ["subsNotifs", "إشعارات الانتظار"], ["insights", "التحليل الذكي"], ["archive", "الأرشيف"]] as const).map(([k, l]) => (
-            <Button key={k} variant={tab === k ? "default" : "ghost"} onClick={() => { if (k !== 'hadouri') setRecordDate(''); setTab(k); }} className="px-3 sm:px-6">{l}</Button>
+            <FunctionCard key={k} active={tab === k} onClick={() => { if (k !== 'hadouri') setRecordDate(''); setTab(k); }}>{l}</FunctionCard>
           ))}
-        </div>
+        </FunctionGrid>
         <div className="mt-6">{tab === "hadouri" ? <HadouriImport initialDate={recordDate} onOpenRecords={(next, date) => { setRecordDate(date); setTab(next); }} /> : tab === "absence" ? <Absence teachers={people} initialDate={recordDate} /> : tab === "deductions" ? <AttendanceDeductions /> : tab === "rates" ? <AttendanceRates /> : tab === "followup" ? <AbsenceFollowup teachers={people} initialDate={recordDate} /> : tab === "late" ? <Lateness teachers={people} initialDate={recordDate} /> : tab === "reports" ? <Reports teachers={people} /> : tab === "fairness" ? <FairnessReport /> : tab === "staffSubs" ? <StaffSubsLog /> : tab === "subsReport" ? <SubsReport /> : tab === "subsNotifs" ? <SubsNotifs /> : tab === "archive" ? <Archive teachers={people} /> : <Insights goToLate={() => setTab("late")} />}</div>
       </main>
     </div>

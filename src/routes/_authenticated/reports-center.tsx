@@ -119,7 +119,7 @@ function Page() {
         </div>
       </div>
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="function-grid mb-4">
         {CATEGORIES.map((c) => (
           <button key={c.id} onClick={() => setCur({ ...blank(myName), category: c.id })} className="section-nav-card flex items-center gap-3 rounded-2xl border border-border bg-card p-4 text-right transition hover:-translate-y-0.5 hover:border-primary">
             <Plus className="h-5 w-5 text-gold" />

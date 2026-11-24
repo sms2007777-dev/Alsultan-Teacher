@@ -132,9 +132,9 @@ function PermissionsPage() {
 
       <section className="grid gap-6 lg:grid-cols-[1.1fr_.9fr]">
         <div className="space-y-5">
-          <div className="flex rounded-lg border border-border bg-card p-1">
-            <Button className="flex-1" variant={type === "without_classes" ? "default" : "ghost"} onClick={() => setType("without_classes")}><Clock3 />استئذان بدون حصص</Button>
-            <Button className="flex-1" variant={type === "with_secured_classes" ? "default" : "ghost"} onClick={() => setType("with_secured_classes")}><ShieldCheck />استئذان مع تأمين حصص</Button>
+          <div className="grid grid-cols-2 gap-2">
+            <Button className="h-auto min-h-16 min-w-0 whitespace-normal px-3 py-3" variant={type === "without_classes" ? "default" : "ghost"} onClick={() => setType("without_classes")}><Clock3 />استئذان بدون حصص</Button>
+            <Button className="h-auto min-h-16 min-w-0 whitespace-normal px-3 py-3" variant={type === "with_secured_classes" ? "default" : "ghost"} onClick={() => setType("with_secured_classes")}><ShieldCheck />استئذان مع تأمين حصص</Button>
           </div>
           <div className="space-y-4 rounded-lg border border-border bg-card p-5">
             <div className="grid gap-4 sm:grid-cols-2">

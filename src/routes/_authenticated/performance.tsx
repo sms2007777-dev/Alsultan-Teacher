@@ -12,6 +12,7 @@ import { PerformancePortfolio } from "@/components/performance-portfolio";
 import { noticeLine, type PerfNotice } from "@/lib/perf-notices";
 import { PerformanceReports } from "@/components/performance-reports";
 import { Button } from "@/components/ui/button";
+import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { deleteOwnEvidence } from "@/lib/evidence-deletion.functions";
 import { evidenceDeletionInput } from "@/lib/evidence-deletion";
@@ -223,11 +224,11 @@ function PerformancePage() {
                 <select value={open} onChange={(e) => setOpen(e.target.value as Cat)} className="h-9 rounded-lg border border-border bg-background px-2 text-xs">{CATS.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</select>
               </div>
             )}
-            <div className="mt-5 flex w-full flex-wrap rounded-xl border border-border bg-card p-1 print:hidden sm:w-fit">
+            <FunctionGrid label="وظائف شواهد الأداء" className="mt-5 print:hidden">
               {([["cv", "السيرة الذاتية"], ["ev", "الشواهد المهنية"], ["portfolio", "ملف الإنجاز الذكي"], ["reports", "التقارير"]] as const).filter(([k]) => k !== "reports" || canTools).map(([k, l]) => (
-                <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-5 py-2 text-sm font-medium ${tab === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{l}</button>
+                <FunctionCard key={k} active={tab === k} onClick={() => setTab(k)} axis="الجودة">{l}</FunctionCard>
               ))}
-            </div>
+            </FunctionGrid>
             <div className="mt-6">
               {tab === "cv" ? <CvPanel key={viewing?.uid ?? "me"} readOnly={!!viewing} uid={viewing?.uid ?? user.id} name={viewing?.name ?? name} nameOptions={nameOptions} onNameChange={viewing ? undefined : setPerformanceName} baseSpec={viewing?.spec ?? baseSpec} role={CATS.find((c) => c.key === open)!.label.replace("شواهد أداء ", "")} hidden={hidden} setHidden={setHidden} isAdmin={isAdmin} />
                 : tab === "ev" ? <EvidencePanel key={viewing?.uid ?? "me"} ownerName={viewing?.name ?? (performanceName || name)} roleLabel={CATS.find((c) => c.key === open)!.label.replace("شواهد أداء ", "")} readOnly={!!viewing} cat={open} uid={viewing?.uid ?? user.id} isAdmin={isAdmin} />

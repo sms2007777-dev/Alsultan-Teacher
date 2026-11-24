@@ -23,5 +23,5 @@ export const Route = createFileRoute("/_authenticated")({
     }
     return { user: data.user, isAdmin: Boolean(isAdmin), isTeacher: Boolean(isTeacher), isStaff: Boolean(isStaff) };
   },
-  component: () => <Outlet />,
+  component: () => <div className="internal-layout" dir="rtl"><Outlet /></div>,
 });

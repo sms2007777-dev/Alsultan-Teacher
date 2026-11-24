@@ -1,3 +1,4 @@
+import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -255,15 +256,15 @@ function VisitsPage() {
           {section === "visits" && <button onClick={() => { setDraft(null); setTimeout(startNew); }} className={gold}><Plus className="h-4 w-4" /> زيارة جديدة</button>}
         </div>
 
-        <div className="mb-4 grid grid-cols-2 gap-2">
-          {([["perf", "الأداء الوظيفي"], ["visits", "الزيارات الصفية"]] as const).map(([k, l]) => <button key={k} onClick={() => setSection(k)} className={`rounded-xl border-2 px-3 py-3 text-sm font-bold transition ${section === k ? "border-gold bg-primary text-primary-foreground" : "border-border bg-card text-primary hover:border-gold"}`}>{l}</button>)}
-        </div>
+        <FunctionGrid label="وظائف الأداء والزيارات" className="mb-4">
+          {([["perf", "الأداء الوظيفي"], ["visits", "الزيارات الصفية"]] as const).map(([k, l]) => <FunctionCard key={k} onClick={() => setSection(k)} active={section === k}>{l}</FunctionCard>)}
+        </FunctionGrid>
         {section === "perf" ? <SchoolPerformanceHub userId={user.id} isTeacher={isTeacher} teachers={teachers} /> : <>
-        <div className="mb-6 grid grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1 sm:grid-cols-4">
+        <FunctionGrid label="وظائف الأداء والزيارات" className="mb-6">
           {([["new", "نموذج الزيارة"], ["records", `سجلات الزيارات (${ar(visits.length)})`], ["plan", "خطة الزيارات"], ["form", "الاستمارة"]] as [Tab, string][]).map(([k, l]) => (
-            <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-2 py-2.5 text-xs font-bold transition sm:text-sm ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-primary"}`}>{l}</button>
+            <FunctionCard key={k} onClick={() => setTab(k)} active={tab === k}>{l}</FunctionCard>
           ))}
-        </div>
+        </FunctionGrid>
 
         {tab === "plan" && <VisitPlan teachers={teachers} />}
 

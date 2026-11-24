@@ -4,6 +4,7 @@ import { ArrowRight, Download, Eye, FileText, Pencil, Plus, Printer, RefreshCw, 
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { hijri, dayName, todayIso } from "@/lib/accountability";
@@ -167,11 +168,11 @@ function ExamsPage() {
         </div>
       </header>
       <main className="mx-auto max-w-6xl space-y-5 px-4 pb-16 pt-6 sm:px-8 print:hidden">
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        <FunctionGrid label="وظائف الاختبارات والكنترول">
           {TABS.map((t) => (
-            <button key={t.k} onClick={() => setTab(t.k)} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition ${tab === t.k ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-primary"}`}>{t.l}</button>
+            <FunctionCard key={t.k} active={tab === t.k} onClick={() => setTab(t.k)}>{t.l}</FunctionCard>
           ))}
-        </div>
+        </FunctionGrid>
         {tab === "board" && <Board rows={rows} />}
         {(tab === "completion" || tab === "questions") && (
           <RecordsTab key={tab} kind={tab} rows={of(tab)} allRows={rows} people={people} asg={asg} reload={load} onPrint={doPrint} />

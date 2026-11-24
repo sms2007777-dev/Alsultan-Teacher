@@ -1,3 +1,4 @@
+import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Award, Download, Loader2, Medal, Pencil, Printer, Search, Settings2, Sparkles, Trash2, X } from "lucide-react";
@@ -133,11 +134,11 @@ function RecognitionPage() {
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8">
-        <div className="mb-5 grid grid-cols-3 gap-2 rounded-xl border border-border bg-muted/40 p-1">
+        <FunctionGrid label="وظائف التكريم والشهادات" className="mb-5">
           {([["due", "المستحقون للتحفيز", Medal], ["log", "سجل التكريم", Award], ["rules", "المعايير", Settings2]] as const).map(([k, l, I]) => (
-            <button key={k} onClick={() => setTab(k)} className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-xs font-medium transition sm:text-sm ${tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}><I className="h-4 w-4" />{l}</button>
+            <FunctionCard key={k} onClick={() => setTab(k)} active={tab === k}><I className="h-4 w-4" />{l}</FunctionCard>
           ))}
-        </div>
+        </FunctionGrid>
 
         {tab === "due" && (<>
           <div className="mb-4 flex flex-wrap items-center gap-2">

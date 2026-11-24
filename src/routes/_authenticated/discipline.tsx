@@ -40,8 +40,8 @@ function DisciplinePage() {
             <p className="mt-2 text-sm text-muted-foreground">متابعة الحضور والانضباط</p>
           </div>
         </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Link to="/discipline/attendance" className="section-nav-card section-nav-featured ds-rise group sm:col-span-2" style={{ animationDelay: "80ms" }}>
+        <div className="function-grid">
+          <Link to="/discipline/attendance" className="section-nav-card section-nav-featured ds-rise group" style={{ animationDelay: "80ms" }}>
             <div className="section-nav-glyph"><ClipboardCheck className="h-8 w-8" /></div>
             <div>
               <h2 className="font-display text-xl font-extrabold">سجل الدوام</h2>
@@ -76,7 +76,7 @@ function DisciplinePage() {
               <p className="mt-1.5 text-sm leading-6 text-muted-foreground">مناوبة نهاية الدوام · جدول شهري وتقارير</p>
             </div>
           </Link>
-          <Link to="/discipline/permissions" className="section-nav-card section-nav-featured ds-rise group sm:col-span-2" style={{ animationDelay: "560ms" }}>
+          <Link to="/discipline/permissions" className="section-nav-card section-nav-featured ds-rise group" style={{ animationDelay: "560ms" }}>
             <div className="section-nav-glyph"><LogOut className="h-8 w-8" /></div>
             <div>
               <h2 className="font-display text-xl font-extrabold">الاستئذان</h2>
