@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { AuthShell } from '@/components/auth-shell';
 
 // العودة من المنصة الأخرى: يفتح حساب الشخص نفسه، وإن كان المتصفح مسجّلًا بحساب آخر يُخرجه ويطلب دخول صاحب البريد.
 export const Route = createFileRoute("/return")({
@@ -29,5 +30,5 @@ function ReturnPage() {
       window.location.replace(email ? `/login?email=${encodeURIComponent(email)}` : "/login");
     })();
   }, []);
-  return <main dir="rtl" className="grid min-h-screen place-items-center p-6 text-center text-lg font-bold">{msg}</main>;
+  return <AuthShell title="العودة إلى منصة السلطان المدرسية"><p role="status" className="text-center font-bold">{msg}</p></AuthShell>;
 }

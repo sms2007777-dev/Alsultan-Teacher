@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { AuthShell } from '@/components/auth-shell';
 
 // رابط مشاركة التعميم: يتحقق من الدخول ثم يوجّه إلى صفحة الاطلاع والتوقيع.
 export const Route = createFileRoute("/c/$id")({
@@ -28,5 +29,5 @@ function ShareGate() {
       else window.location.href = `/?redirect=${encodeURIComponent(target)}`;
     });
   }, [id, navigate]);
-  return <div dir="rtl" className="grid min-h-screen place-items-center bg-background text-muted-foreground">جارٍ التحقق من الحساب…</div>;
+  return <AuthShell title="تعميم رسمي"><p role="status" className="text-center text-muted-foreground">جارٍ التحقق من الحساب…</p></AuthShell>;
 }

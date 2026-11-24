@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { SchoolLogo } from "@/components/school-logo";
+import { AuthShell } from '@/components/auth-shell';
 
 type OAuthApi = {
   getAuthorizationDetails: (id: string) => Promise<{ data: any; error: any }>;
@@ -27,12 +27,11 @@ export const Route = createFileRoute("/.lovable/oauth/consent")({
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-5" dir="rtl">
-      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-7 text-center shadow-lg">
-        <div className="mx-auto mb-5 max-w-48"><SchoolLogo /></div>
+    <AuthShell title="تأكيد الدخول">
+      <div className="text-center">
         {children}
       </div>
-    </main>
+    </AuthShell>
   );
 }
 

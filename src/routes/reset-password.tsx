@@ -4,14 +4,14 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
-import { AuthShell } from "./forgot-password";
+import { AuthShell } from '@/components/auth-shell';
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({ meta: [
-    { title: "تعيين كلمة مرور جديدة | منصة السلطان" },
-    { name: "description", content: "تعيين كلمة مرور جديدة لحساب منصة السلطان." },
-    { property: "og:title", content: "تعيين كلمة مرور جديدة | منصة السلطان" },
-    { property: "og:description", content: "تعيين كلمة مرور جديدة لحساب منصة السلطان." },
+    { title: "تعيين كلمة مرور جديدة | منصة السلطان المدرسية" },
+    { name: "description", content: "تعيين كلمة مرور جديدة لحساب منصة السلطان المدرسية." },
+    { property: "og:title", content: "تعيين كلمة مرور جديدة | منصة السلطان المدرسية" },
+    { property: "og:description", content: "تعيين كلمة مرور جديدة لحساب منصة السلطان المدرسية." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },
   ] }), component: ResetPassword });
