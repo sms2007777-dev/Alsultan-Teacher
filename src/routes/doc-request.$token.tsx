@@ -8,8 +8,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { docRequestMemberInfo, docRequestMemberSubmit, docRequestMemberUpload, docRequestPublicInfo, docRequestPublicSubmit, docRequestPublicUpload } from "@/lib/doc-requests.functions";
 import { acceptedMime, AUDIENCES, fileIssue, GRADES, STATUS_LABEL, type DocStatus } from "@/lib/doc-requests";
 import { useEffect } from "react";
+import { readPublicToken } from '@/lib/public-token';
 
-const options = (token: string) => queryOptions({ queryKey: ["doc-request-public", token], queryFn: () => docRequestPublicInfo({ data: { token } }) });
+const options = (token: string) => queryOptions({ queryKey: ["doc-request-public", token], queryFn: () => readPublicToken(token, () => docRequestPublicInfo({ data: { token } }), 'الرابط غير صالح أو منتهي') });
 export const Route = createFileRoute("/doc-request/$token")({
   loader: ({ params, context }) => context.queryClient.ensureQueryData(options(params.token)),
   head: () => ({ meta: [
@@ -31,11 +32,13 @@ function PublicUpload() {
   const [form, setForm] = useState({ parentName: "", studentName: "", grade: "", section: "" });
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [done, setDone] = useState(false);
+  if (!data) return <main dir="rtl" className="p-10 text-center"><h1 className="text-xl font-bold">الرابط غير صالح أو منتهي</h1><p className="mt-3 text-muted-foreground">اطلب رابطًا جديدًا من المدرسة.</p></main>;
   const parents = data.audience === "parents";
   if (data.audience === "teachers" || data.audience === "staff") return <MemberUpload token={token} info={data} />;
   if (done) return <main dir="rtl" className="mx-auto max-w-xl px-6 py-20 text-center"><CheckCircle2 className="mx-auto mb-6 size-16 text-primary" /><h1 className="text-2xl font-bold">تم رفع المستند بنجاح</h1><p className="mt-3 text-muted-foreground">ستراجعه المدرسة، شكرًا لك.</p></main>;
   async function send(e: React.FormEvent) {
     e.preventDefault(); setError("");
+    if (!data) return;
     if (parents && form.parentName.trim().length < 3) return setError("اكتب اسم ولي الأمر");
     if (form.studentName.trim().length < 3 || !form.grade || !form.section.trim()) return setError("أكمل اسم الطالب والصف والفصل");
     const issue = fileIssue(data, files); if (issue) return setError(issue);
