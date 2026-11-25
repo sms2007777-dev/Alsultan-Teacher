@@ -1,3 +1,4 @@
+import { ServiceTile } from "@/components/record-presentation";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { ArrowRight, CalendarClock, ClipboardCheck, Flag, ShieldCheck, Moon, LogOut, Gavel, Timer, UserCheck } from "lucide-react";
 import { MyDiscipline } from "@/components/self-views";
@@ -41,74 +42,74 @@ function DisciplinePage() {
           </div>
         </div>
         <div className="function-grid">
-          <Link to="/discipline/attendance" className="section-nav-card section-nav-featured ds-rise group" style={{ animationDelay: "80ms" }}>
+          <ServiceTile asChild legacy><Link to="/discipline/attendance" className="section-nav-card section-nav-featured ds-rise group" style={{ animationDelay: "80ms" }}>
             <div className="section-nav-glyph"><ClipboardCheck className="h-8 w-8" /></div>
             <div>
               <h2 className="font-display text-xl font-extrabold">سجل الدوام</h2>
               <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{isAdmin ? "الغياب والتأخر والتقارير" : "عرض سجلاتي فقط"}</p>
             </div>
-          </Link>
-          <Link to="/discipline/calendar" className="section-nav-card ds-rise group" style={{ animationDelay: "240ms" }}>
+          </Link></ServiceTile>
+          <ServiceTile asChild legacy><Link to="/discipline/calendar" className="section-nav-card ds-rise group" style={{ animationDelay: "240ms" }}>
             <div className="section-nav-glyph"><CalendarClock className="h-8 w-8" /></div>
             <div>
               <h2 className="font-display text-xl font-extrabold">التقويم المدرسي</h2>
               <p className="mt-1.5 text-sm leading-6 text-muted-foreground">الحصص اليومية ومقارنتها بسجل الدوام</p>
             </div>
-          </Link>
-          <Link to="/discipline/assembly" className="section-nav-card ds-rise group" style={{ animationDelay: "320ms" }}>
+          </Link></ServiceTile>
+          <ServiceTile asChild legacy><Link to="/discipline/assembly" className="section-nav-card ds-rise group" style={{ animationDelay: "320ms" }}>
             <div className="section-nav-glyph"><Flag className="h-8 w-8" /></div>
             <div>
               <h2 className="font-display text-xl font-extrabold">الطابور الصباحي</h2>
               <p className="mt-1.5 text-sm leading-6 text-muted-foreground">الحضور والفاعلية بضغطة واحدة</p>
             </div>
-          </Link>
-          <Link to="/discipline/supervision" className="section-nav-card ds-rise group" style={{ animationDelay: "400ms" }}>
+          </Link></ServiceTile>
+          <ServiceTile asChild legacy><Link to="/discipline/supervision" className="section-nav-card ds-rise group" style={{ animationDelay: "400ms" }}>
             <div className="section-nav-glyph"><ShieldCheck className="h-8 w-8" /></div>
             <div>
               <h2 className="font-display text-xl font-extrabold">الإشراف</h2>
               <p className="mt-1.5 text-sm leading-6 text-muted-foreground">جدول مشرفي الفسحة الأسبوعي</p>
             </div>
-          </Link>
-          <Link to="/discipline/duty" className="section-nav-card ds-rise group" style={{ animationDelay: "480ms" }}>
+          </Link></ServiceTile>
+          <ServiceTile asChild legacy><Link to="/discipline/duty" className="section-nav-card ds-rise group" style={{ animationDelay: "480ms" }}>
             <div className="section-nav-glyph"><Moon className="h-8 w-8" /></div>
             <div>
               <h2 className="font-display text-xl font-extrabold">المناوبة</h2>
               <p className="mt-1.5 text-sm leading-6 text-muted-foreground">مناوبة نهاية الدوام · جدول شهري وتقارير</p>
             </div>
-          </Link>
-          <Link to="/discipline/permissions" className="section-nav-card section-nav-featured ds-rise group" style={{ animationDelay: "560ms" }}>
+          </Link></ServiceTile>
+          <ServiceTile asChild legacy><Link to="/discipline/permissions" className="section-nav-card section-nav-featured ds-rise group" style={{ animationDelay: "560ms" }}>
             <div className="section-nav-glyph"><LogOut className="h-8 w-8" /></div>
             <div>
               <h2 className="font-display text-xl font-extrabold">الاستئذان</h2>
               <p className="mt-1.5 text-sm leading-6 text-muted-foreground">بدون حصص · أو مع تأمين الحصص</p>
             </div>
-          </Link>
+          </Link></ServiceTile>
           {isAdmin && (
-            <Link to="/discipline/periods" className="section-nav-card ds-rise group" style={{ animationDelay: "600ms" }}>
+            <ServiceTile asChild legacy><Link to="/discipline/periods" className="section-nav-card ds-rise group" style={{ animationDelay: "600ms" }}>
               <div className="section-nav-glyph"><Timer className="h-8 w-8" /></div>
               <div>
                 <h2 className="font-display text-xl font-extrabold">متابعة الحصص</h2>
                 <p className="mt-1.5 text-sm leading-6 text-muted-foreground">تأخر الدخول والخروج المبكر والإجراءات</p>
               </div>
-            </Link>
+            </Link></ServiceTile>
           )}
           {isAdmin && (
-            <Link to="/discipline/accountability" className="section-nav-card ds-rise group" style={{ animationDelay: "640ms" }}>
+            <ServiceTile asChild legacy><Link to="/discipline/accountability" className="section-nav-card ds-rise group" style={{ animationDelay: "640ms" }}>
               <div className="section-nav-glyph"><Gavel className="h-8 w-8" /></div>
               <div>
                 <h2 className="font-display text-xl font-extrabold">المساءلات</h2>
                 <p className="mt-1.5 text-sm leading-6 text-muted-foreground">الغياب والتأخر والإفادات والمحاضر</p>
               </div>
-            </Link>
+            </Link></ServiceTile>
           )}
           {isAdmin && (
-            <Link to="/discipline/conduct" className="section-nav-card ds-rise group" style={{ animationDelay: "680ms" }}>
+            <ServiceTile asChild legacy><Link to="/discipline/conduct" className="section-nav-card ds-rise group" style={{ animationDelay: "680ms" }}>
               <div className="section-nav-glyph"><UserCheck className="h-8 w-8" /></div>
               <div>
                 <h2 className="font-display text-xl font-extrabold">السلوك الوظيفي</h2>
                 <p className="mt-1.5 text-sm leading-6 text-muted-foreground">تقييم البنود ونقاط القوة والتوصيات</p>
               </div>
-            </Link>
+            </Link></ServiceTile>
           )}
         </div>
       </main>

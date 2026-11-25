@@ -1,6 +1,7 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { IconClasses, IconStaff, IconTeachers, IconUsers } from "@/components/sultan-icons";
+import { ServiceTile, ServiceTileContent } from "@/components/record-presentation";
 
 export const Route = createFileRoute("/_authenticated/users")({
   beforeLoad: ({ context }) => {
@@ -49,17 +50,11 @@ function UsersPage() {
         <div className="function-grid">
           {items.map((it, i) => {
             const Icon = it.icon;
-            const cls = `section-nav-card ds-rise group ${i === 0 ? "section-nav-featured" : ""}`;
+            const cls = "ds-rise group";
             const st = { animationDelay: `${120 + i * 70}ms` };
-            const body = (<>
-                <div className="section-nav-glyph"><Icon className="h-8 w-8" /></div>
-                <div>
-                  <h2 className="font-display text-xl font-extrabold">{it.title}</h2>
-                  <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{it.description}</p>
-                </div>
-            </>);
+            const body = <ServiceTileContent icon={<div className="section-nav-glyph"><Icon className="h-8 w-8" /></div>} title={<h2>{it.title}</h2>} description={it.description} />;
             const to = it.title === "المعلمون" ? "/users/teachers" : it.title === "الهيئة الإدارية" ? "/users/staff" : "/users/classes";
-            return <Link key={it.title} to={to} className={cls} style={st}>{body}</Link>;
+            return <ServiceTile key={it.title} asChild><Link to={to} className={cls} style={st}>{body}</Link></ServiceTile>;
           })}
         </div>
       </main>

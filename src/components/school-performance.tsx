@@ -1,3 +1,4 @@
+import { ServiceTile } from "@/components/record-presentation";
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
@@ -60,13 +61,13 @@ export function SchoolPerformanceHub({ userId, isTeacher, teachers = [] }: { use
   }
   return <section aria-label="مسميات الأداء الوظيفي" className="space-y-5">
     <div className="flex items-center gap-3"><ClipboardCheck className="h-6 w-6 text-gold" /><h2 className="font-display text-xl font-bold">إدارة الأداء حسب الوظيفة</h2></div>
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{visible.map(r => r.id === 'staff' ? <Button key={r.id} asChild variant="ghost" className="section-nav-card h-auto min-h-28 justify-start whitespace-normal p-4 text-start"><Link to="/staff-performance">
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{visible.map(r => r.id === 'staff' ? <ServiceTile asChild legacy key={r.id}><Button key={r.id} asChild variant="ghost" className="section-nav-card h-auto min-h-28 justify-start whitespace-normal p-4 text-start"><Link to="/staff-performance">
       <span className="section-nav-glyph shrink-0"><r.icon className="h-6 w-6" /></span>
       <span className="min-w-0 flex-1"><span className="block text-base font-extrabold leading-7">{r.title}</span><span className="mt-1 block text-xs font-normal leading-6 text-muted-foreground">{r.detail}</span></span><ArrowUpLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
-    </Link></Button> : <Button key={r.id} variant="ghost" className="section-nav-card h-auto min-h-28 justify-start whitespace-normal p-4 text-start" onClick={() => setSelected(r.id)}>
+    </Link></Button></ServiceTile> : <ServiceTile asChild legacy key={r.id}><Button key={r.id} variant="ghost" className="section-nav-card h-auto min-h-28 justify-start whitespace-normal p-4 text-start" onClick={() => setSelected(r.id)}>
       <span className="section-nav-glyph shrink-0"><r.icon className="h-6 w-6" /></span>
       <span className="min-w-0 flex-1"><span className="block text-base font-extrabold leading-7">{r.title}</span><span className="mt-1 block text-xs font-normal leading-6 text-muted-foreground">{r.detail}</span></span><ArrowUpLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
-    </Button>)}</div>
+    </Button></ServiceTile>)}</div>
     {!visible.length && <p className="text-sm text-muted-foreground">لا يوجد مسمى وظيفي مرتبط بحسابك في بيانات المنصة.</p>}
   </section>;
 }

@@ -1,3 +1,4 @@
+import { ServiceTile } from "@/components/record-presentation";
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { ArrowRight, FolderUp, Inbox } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,6 @@ function Page() {
   return <main dir="rtl" className="mx-auto max-w-6xl space-y-6 px-5 py-8">
     <Button asChild variant="outline" size="icon"><Link to="/dashboard" aria-label="العودة إلى الرئيسية"><ArrowRight /></Link></Button>
     <h1 className="flex items-center gap-3 font-display text-2xl font-bold"><Inbox className="h-7 w-7 text-gold" />الصندوق والطلبات</h1>
-    <Button asChild variant="ghost" className="section-nav-card h-auto justify-start whitespace-normal p-4"><Link to="/doc-requests"><FolderUp className="section-nav-glyph h-6 w-6" /><span>طلبات المستندات والملفات</span></Link></Button>
+    <ServiceTile asChild legacy><Button asChild variant="ghost" className="section-nav-card h-auto justify-start whitespace-normal p-4"><Link to="/doc-requests"><FolderUp className="section-nav-glyph h-6 w-6" /><span>طلبات المستندات والملفات</span></Link></Button></ServiceTile>
   </main>;
 }

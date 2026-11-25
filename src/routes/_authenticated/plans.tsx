@@ -1,3 +1,4 @@
+import { ServiceTile } from "@/components/record-presentation";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { SchoolPlanPdf } from "@/components/school-plan-pdf";
@@ -157,39 +158,39 @@ function PlansPage() {
         : showMine ? null : !cat ? (
           <div className="function-grid">
             {tasks.length > 0 && (
-              <button onClick={() => setShowMine(true)} className="section-nav-card group min-h-0 p-4 text-right">
+              <ServiceTile asChild legacy><button onClick={() => setShowMine(true)} className="section-nav-card group min-h-0 p-4 text-right">
                 <div className="section-nav-glyph h-10 w-10"><CheckCircle2 className="h-5 w-5" /></div>
                 <div className="min-w-0 flex-1">
                   <h3 className="text-lg font-extrabold leading-7">مسؤولياتي في تنفيذ الخطط</h3>
                   <p className="text-xs text-muted-foreground">{ad(tasks.length)} بند مسند إليك</p>
                 </div>
                 <ChevronLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
-              </button>
+              </button></ServiceTile>
             )}
-            {hasAdminFollowup && <Button asChild variant="ghost" className="section-nav-card h-auto justify-start whitespace-normal p-4 text-right"><Link to="/admin-followup"><ClipboardList className="section-nav-glyph h-6 w-6" /><span className="flex-1 text-lg font-extrabold">متابعة الإداريين</span><ChevronLeft className="h-4 w-4" /></Link></Button>}
-            <button onClick={() => setShowReports(true)} className="section-nav-card group min-h-0 p-4 text-right">
+            {hasAdminFollowup && <ServiceTile asChild legacy><Button asChild variant="ghost" className="section-nav-card h-auto justify-start whitespace-normal p-4 text-right"><Link to="/admin-followup"><ClipboardList className="section-nav-glyph h-6 w-6" /><span className="flex-1 text-lg font-extrabold">متابعة الإداريين</span><ChevronLeft className="h-4 w-4" /></Link></Button></ServiceTile>}
+            <ServiceTile asChild legacy><button onClick={() => setShowReports(true)} className="section-nav-card group min-h-0 p-4 text-right">
               <div className="section-nav-glyph h-10 w-10"><FileText className="h-5 w-5" /></div>
               <div className="min-w-0 flex-1">
                 <h3 className="text-lg font-extrabold leading-7">مركز التقارير المدرسية الذكية</h3>
                 <p className="text-xs text-muted-foreground">تقارير موثقة بالصور والشواهد والإحصاءات من بيانات المنصة</p>
               </div>
               <ChevronLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
-            </button>
+            </button></ServiceTile>
             {!mine && (
-              <Link to="/plans/delivery" className="section-nav-card group min-h-0 p-4 text-right">
+              <ServiceTile asChild legacy><Link to="/plans/delivery" className="section-nav-card group min-h-0 p-4 text-right">
                 <div className="section-nav-glyph h-10 w-10"><ClipboardList className="h-5 w-5" /></div>
                 <div className="min-w-0 flex-1">
                   <h3 className="text-lg font-extrabold leading-7">متابعة الإنجاز والتسليم</h3>
                   <p className="text-xs text-muted-foreground">حالة جميع المستخدمين لكل بند ونسبة الإنجاز</p>
                 </div>
                 <ChevronLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
-              </Link>
+              </Link></ServiceTile>
             )}
             {visibleCats.map((c) => {
               const list = plans.filter((p) => p.category === c.code);
               const items = list.flatMap((p) => p.items);
               return (
-                <button key={c.code} onClick={() => void openCat(c)} className="section-nav-card group min-h-0 p-4 text-right">
+                <ServiceTile asChild legacy key={c.code}><button key={c.code} onClick={() => void openCat(c)} className="section-nav-card group min-h-0 p-4 text-right">
                   <div className="section-nav-glyph h-10 w-10"><IconPlans className="h-5 w-5" /></div>
                   <div className="min-w-0 flex-1">
                     <h3 className="text-lg font-extrabold leading-7">{c.name}</h3>
@@ -198,7 +199,7 @@ function PlansPage() {
                     </p>
                   </div>
                   <ChevronLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
-                </button>
+                </button></ServiceTile>
               );
             })}
           </div>
@@ -239,14 +240,14 @@ function MultiList({ cat, plans, onOpen, onCreate, onImport, onDelete, importing
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {plans.map((p) => (
             <div key={p.id} className="relative">
-            <button onClick={() => onOpen(p.id)} className="section-nav-card group min-h-0 w-full p-4 pl-12 text-right">
+            <ServiceTile asChild legacy><button onClick={() => onOpen(p.id)} className="section-nav-card group min-h-0 w-full p-4 pl-12 text-right">
               <div className="section-nav-glyph h-10 w-10"><IconPlans className="h-5 w-5" /></div>
               <div className="min-w-0 flex-1">
                 <h3 className="text-base font-extrabold">{p.title || "بدون عنوان"}</h3>
                 <p className="text-xs text-muted-foreground">{ad(p.items.length)} بند · إنجاز {ad(pct(p.items))}٪{p.file_name ? " · مرفق PDF" : ""}</p>
               </div>
               <ChevronLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
-            </button>
+            </button></ServiceTile>
             <button onClick={() => onDelete(p)} className="absolute left-2 top-2 rounded-md border border-border bg-card p-1.5 text-destructive hover:border-destructive" aria-label="حذف الخطة" title={isEmptyPlan(p) ? "حذف الخطة الفارغة" : "حذف الخطة"}><Trash2 className="h-4 w-4" /></button>
             </div>
           ))}

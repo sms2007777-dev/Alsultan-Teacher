@@ -1041,6 +1041,9 @@ input,textarea,select,button { font-family:inherit; }
   .record-day-count { border-radius:999px; background:var(--muted); padding:3px 9px; font-size:11px; font-weight:400; }
   .attendance-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:16px 0; }
   .attendance-search input { border-radius:16px!important; background:var(--surface); }
+  .internal-layout .attendance-search input { background:var(--surface); color:var(--text); }
+  .internal-layout .person-filter-chip { border-radius:999px; }
+  .dark .internal-layout input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),.dark .internal-layout select,.dark .internal-layout textarea { background-color:var(--surface); color:var(--text); }
   .attendance-save { position:sticky; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:15; margin:16px 12px 0; border:1px solid var(--border); border-radius:26px; background:color-mix(in srgb,var(--surface) 92%,transparent); padding:12px; box-shadow:var(--shadow); backdrop-filter:blur(18px); }
   .attendance-save button { min-height:44px; }
   .stat-card { --stat-tone:var(--primary); position:relative; display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:0; min-width:0; height:auto; padding:16px; border:1px solid var(--border); border-radius:24px; background:var(--surface); color:var(--text); box-shadow:var(--shadow); text-align:start; white-space:normal; }
@@ -1076,6 +1079,17 @@ input,textarea,select,button { font-family:inherit; }
   .function-grid,.internal-layout .function-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .function-card.service-tile { align-items:flex-start; justify-content:flex-start; }
   .service-tile .function-card-label { font-size:15px; text-align:start; }
+  .internal-layout .service-legacy.section-nav-card { flex-direction:column; align-items:flex-start; justify-content:flex-start; min-height:168px; padding:18px; gap:12px; background:var(--surface); border-radius:24px; }
+  .service-legacy.section-nav-card::before,.service-legacy.section-nav-card::after { display:none; }
+  .service-legacy > .section-nav-glyph { width:48px; height:48px; min-height:48px; border-radius:15px; background:color-mix(in srgb,var(--primary) 9%,var(--surface)); }
+  .service-legacy > div:last-of-type { flex:0 1 auto; width:100%; }
+  .internal-layout .service-legacy h2,.internal-layout .service-legacy h3,.internal-layout .service-legacy .font-display { font-size:15px; line-height:1.7; }
+  .service-legacy > .lucide:last-of-type:not(:first-child) { display:none; }
+  .service-legacy > .service-arrow { display:grid; }
+  .service-legacy p { font-size:12px; color:var(--text-2); }
+  .internal-layout .grid:has(> .service-tile) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .status-segment-button:disabled { opacity:.65; }
+  .status-segment .status-segment-button[data-selected=true]:disabled { color:var(--state-tone); background:color-mix(in srgb,var(--state-tone) 12%,var(--surface)); }
   .directory-card { border-radius:24px; box-shadow:var(--shadow); overflow:hidden; }
   .ds-card-hero-sky p,.ds-card-hero-sky .text-sky-muted { color:var(--text-2); }
   .live-period-picker { display:grid; grid-template-columns:repeat(6,minmax(44px,1fr)); gap:6px; align-items:center; }
@@ -1085,5 +1099,5 @@ input,textarea,select,button { font-family:inherit; }
   .ds-card::after { inset-block:16px; inset-inline-start:0; border-radius:999px; }
   .daily-attention { border-radius:16px; border-inline-start:0; box-shadow:inset -3px 0 var(--warning); }
   @media(max-width:380px) { .person-row { padding:12px; gap:8px; } .person-identity { gap:8px; } .person-actions { max-width:116px; } .person-avatar { width:44px; } .stat-card { padding:12px; } }
-  @media(min-width:1024px) { .function-grid,.internal-layout .function-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+  @media(min-width:1024px) { .function-grid,.internal-layout .function-grid,.internal-layout .grid:has(> .service-tile) { grid-template-columns:repeat(4,minmax(0,1fr)); } }
 }

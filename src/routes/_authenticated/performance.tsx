@@ -1,3 +1,4 @@
+import { ServiceTile } from "@/components/record-presentation";
 import { compressImage as compress, MAX_UPLOAD } from "@/lib/compress-image";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -178,20 +179,20 @@ function PerformancePage() {
             <h1 className="ds-rise font-display text-3xl sm:text-4xl">شواهد الأداء والتقارير</h1>
             <p className="mt-2 text-sm text-muted-foreground">السيرة الذاتية ← اختيار الشاهد ← البنود ← رفع الشواهد ← مراجعة</p>
             <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {canTools && <><Button variant="ghost" className="section-nav-card ds-rise h-auto whitespace-normal text-right" onClick={() => { setViewing(null); setOpen("reports"); }}><span className="section-nav-glyph"><FileText className="h-7 w-7" /></span><span className="font-display text-lg font-extrabold">التقارير</span></Button>
-              <Link to="/performance/impact" className="section-nav-card section-nav-featured ds-rise text-right"><span className="section-nav-glyph"><FileText className="h-7 w-7" /></span><span className="font-display text-lg font-extrabold">أداة قياس الأثر</span></Link>
-              <Link to="/performance/nafes" className="section-nav-card ds-rise text-right"><span className="section-nav-glyph"><FileText className="h-7 w-7" /></span><span className="font-display text-lg font-extrabold">شواهد نافس</span></Link>
+              {canTools && <><ServiceTile asChild legacy><Button variant="ghost" className="section-nav-card ds-rise h-auto whitespace-normal text-right" onClick={() => { setViewing(null); setOpen("reports"); }}><span className="section-nav-glyph"><FileText className="h-7 w-7" /></span><span className="font-display text-lg font-extrabold">التقارير</span></Button></ServiceTile>
+              <ServiceTile asChild legacy><Link to="/performance/impact" className="section-nav-card section-nav-featured ds-rise text-right"><span className="section-nav-glyph"><FileText className="h-7 w-7" /></span><span className="font-display text-lg font-extrabold">أداة قياس الأثر</span></Link></ServiceTile>
+              <ServiceTile asChild legacy><Link to="/performance/nafes" className="section-nav-card ds-rise text-right"><span className="section-nav-glyph"><FileText className="h-7 w-7" /></span><span className="font-display text-lg font-extrabold">شواهد نافس</span></Link></ServiceTile>
               </>}
               {CATS.filter((c) => isAdmin || myCats.includes(c.key)).map((c) => {
                 const mine = myCats.includes(c.key);
                 const allowed = isAdmin || mine;
                 return (
-                  <button key={c.key} disabled={!allowed} onClick={() => { setOpen(c.key); setTab("cv"); }}
+                  <ServiceTile asChild legacy key={c.key}><button key={c.key} disabled={!allowed} onClick={() => { setOpen(c.key); setTab("cv"); }}
                     className={`section-nav-card ds-rise text-right ${mine ? "section-nav-featured" : ""} ${allowed ? "" : "cursor-not-allowed opacity-50"}`}>
                     <span className="section-nav-glyph"><FileText className="h-7 w-7" /></span>
                     <div className="font-display text-lg font-extrabold">{c.label}</div>
                     {!allowed ? <Lock className="h-4 w-4 shrink-0 text-muted-foreground" />   : mine ? <span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-[11px] text-gold">ملفك</span> : null}
-                  </button>
+                  </button></ServiceTile>
                 );
               })}
             </div>

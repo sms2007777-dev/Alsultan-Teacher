@@ -1,3 +1,4 @@
+import { ServiceTile } from "@/components/record-presentation";
 import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -350,7 +351,7 @@ function GrowthPage() {
           {tabBtn("mandatory", "الدورات الإلزامية", ShieldCheck)}
         </FunctionGrid>
         <Link to="/growth/workshops" className="ds-card mb-5 flex items-center gap-3 p-4 hover:border-gold"><Users className="h-6 w-6 text-gold" /><b>الورش والدورات التدريبية</b><span className="text-xs text-muted-foreground">سجلات الحضور والطباعة الرسمية</span></Link>
-        <Link to="/growth/volunteering" className="section-nav-card mb-5 flex items-center gap-3 p-4"><HeartHandshake className="section-nav-glyph h-6 w-6" /><b>العمل التطوعي</b><ArrowRight className="ms-auto h-4 w-4 rotate-180" /></Link>
+        <ServiceTile asChild legacy><Link to="/growth/volunteering" className="section-nav-card mb-5 flex items-center gap-3 p-4"><HeartHandshake className="section-nav-glyph h-6 w-6" /><b>العمل التطوعي</b><ArrowRight className="ms-auto h-4 w-4 rotate-180" /></Link></ServiceTile>
 
         {tab === "surveys" && (
           <div className="space-y-5">

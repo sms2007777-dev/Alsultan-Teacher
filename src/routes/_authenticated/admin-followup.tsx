@@ -1,3 +1,4 @@
+import { ServiceTile } from "@/components/record-presentation";
 import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -150,7 +151,7 @@ function AdminFollowupPage() {
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {visibleRoles.map((code) => { const r = roles[code]; const s = stats(r?.tasks ?? [], marksOf(code)); return (
-            <button key={code} onClick={() => setOpen(code)} className="section-nav-card group !min-h-0 !flex-col !items-stretch !gap-2 text-start">
+            <ServiceTile asChild legacy key={code}><button key={code} onClick={() => setOpen(code)} className="section-nav-card group !min-h-0 !flex-col !items-stretch !gap-2 text-start">
               <div className="flex items-center justify-between gap-2"><h2 className="font-display text-[15px] font-bold leading-6">{code}</h2>{r?.tasks.length ? <span className={`text-lg font-bold ${tone(s.pct)}`}>{ad(s.pct)}٪</span> : null}</div>
               <div className="text-xs text-muted-foreground">{r?.person_name || "لم يُحدد المسؤول"}</div>
               {r?.tasks.length ? (<>
@@ -160,7 +161,7 @@ function AdminFollowupPage() {
                 <div className="flex gap-3 text-[11px]"><span>🟢 {ad(s.done)}</span><span>🟡 {ad(s.progress)}</span><span>🔴 {ad(s.not)}</span><span className="text-muted-foreground">من {ad(s.total)}</span></div>
                 {s.not > 0 && <div className="text-[11px] font-bold text-destructive">{ad(s.not)} مهام غير منجزة</div>}
               </>) : <div className="inline-flex items-center gap-1 text-xs text-primary"><FileUp className="h-3.5 w-3.5" />{readOnly ? "لم تُعتمد المهام بعد" : "ارفع ملف المهام"}</div>}
-            </button>); })}
+            </button></ServiceTile>); })}
         </div>
       </main>
       {open && <RolePanel readOnly={readOnly} code={open} row={roles[open]} date={date} marks={marksOf(open)} onClose={() => setOpen(null)}

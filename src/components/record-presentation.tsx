@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import { cloneElement, isValidElement, type ComponentProps, type ReactNode } from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { ArrowUpLeft, Check, Clock, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -36,9 +36,14 @@ export function StatCardContent({ label, value, icon, status, children }: { labe
   return <><div className="stat-heading"><span className="stat-icon">{icon}</span><span>{label}</span></div><div className={cn("stat-value", value === 0 && "stat-zero")}>{value === 0 ? <><Check /><span>لا حالات</span></> : value.toLocaleString("ar-SA", { useGrouping: false })}</div><div className="stat-track" aria-hidden="true"><span data-empty={value === 0} /></div>{status && <div className="stat-status">{status}</div>}{children}</>;
 }
 
-export function ServiceTile({ children, asChild = false, className, ...props }: ComponentProps<"div"> & { asChild?: boolean }) {
+export function ServiceTile({ children, asChild = false, legacy = false, className, ...props }: ComponentProps<"div"> & { asChild?: boolean; legacy?: boolean }) {
   const Comp = asChild ? Slot : "div";
-  return <Comp {...props} className={cn("service-tile", className)}>{children}</Comp>;
+  const appendArrow = (node: ReactNode): ReactNode => {
+    if (!isValidElement<{ children?: ReactNode; asChild?: boolean }>(node)) return node;
+    if (node.props.asChild) return cloneElement(node, {}, appendArrow(node.props.children));
+    return cloneElement(node, {}, <>{node.props.children}<span className="service-arrow" aria-hidden="true"><ArrowUpLeft /></span></>);
+  };
+  return <Comp {...props} className={cn("service-tile", legacy && "service-legacy", className)}>{legacy && asChild ? appendArrow(children) : children}</Comp>;
 }
 export function ServiceTileContent({ icon, title, description, number }: { icon: ReactNode; title: ReactNode; description?: ReactNode; number?: ReactNode }) {
   return <>{number && <span className="service-number" aria-hidden="true">{number}</span>}<span className="service-icon">{icon}</span><span className="service-copy"><span className="service-title">{title}</span>{description && <span className="service-description">{description}</span>}</span><span className="service-arrow" aria-hidden="true"><ArrowUpLeft /></span></>;

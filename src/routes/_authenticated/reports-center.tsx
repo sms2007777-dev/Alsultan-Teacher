@@ -1,3 +1,4 @@
+import { ServiceTile } from "@/components/record-presentation";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -126,17 +127,17 @@ export function ReportsCenterPage({ embedded = false, isAdmin, userId }: { embed
 
       <div className="function-grid mb-4">
         {CATEGORIES.map((c) => (
-          <button key={c.id} onClick={() => setCur({ ...blank(myName), category: c.id })} className="section-nav-card flex items-center gap-3 rounded-2xl border border-border bg-card p-4 text-right transition hover:-translate-y-0.5 hover:border-primary">
+          <ServiceTile asChild legacy key={c.id}><button key={c.id} onClick={() => setCur({ ...blank(myName), category: c.id })} className="section-nav-card flex items-center gap-3 rounded-2xl border border-border bg-card p-4 text-right transition hover:-translate-y-0.5 hover:border-primary">
             <Plus className="h-5 w-5 text-gold" />
             <div><div className="font-extrabold">{c.label}</div><div className="text-xs text-muted-foreground">{ad(REPORT_TYPES[c.id].length)} قالب تقرير</div></div>
-          </button>
+          </button></ServiceTile>
         ))}
       </div>
 
-      <Link to="/reports-center/execution" className="section-nav-card mb-4 flex items-center gap-3 rounded-2xl border border-gold/60 bg-card p-4 transition hover:-translate-y-0.5 hover:border-primary">
+      <ServiceTile asChild legacy><Link to="/reports-center/execution" className="section-nav-card mb-4 flex items-center gap-3 rounded-2xl border border-gold/60 bg-card p-4 transition hover:-translate-y-0.5 hover:border-primary">
         <div className="section-nav-glyph h-11 w-11"><ClipboardCheck className="h-6 w-6" /></div>
         <div className="min-w-0 flex-1"><div className="font-extrabold">تقارير التنفيذ</div><div className="text-xs text-muted-foreground">تقارير تنفيذ الورش والدورات والبرامج والمبادرات والأنشطة موثقة بالصور خلال دقائق</div></div>
-      </Link>
+      </Link></ServiceTile>
 
       <div className="mb-4 flex flex-wrap gap-2 rounded-xl border border-border bg-card p-3">
         <div className="relative min-w-48 flex-1"><Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" />
