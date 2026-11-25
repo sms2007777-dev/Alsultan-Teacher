@@ -12,6 +12,7 @@ import { DashboardPerfWidget } from "@/components/perf-celebrate";
 import { DailyFollowup } from "@/components/daily-followup";
 import { WorldOccasions } from "@/components/world-occasions";
 import { AppearanceSwitch } from '@/components/appearance-switch';
+import { ServiceTile, ServiceTileContent } from '@/components/record-presentation';
 
 type MyTask = { id: string; task: string; start_date: string | null; end_date: string | null };
 
@@ -399,23 +400,15 @@ function Index() {
                   const idx = sections.indexOf(s);
                   return (
                     (() => {
-                        const cls = "section-nav-card ds-rise group min-h-0 p-4";
+                        const cls = "ds-rise group";
                         const st = { animationDelay: `${120 + (gi * 4 + i) * 45}ms` };
-                        const content = (<>
-                      <AxisIcon icon={Icon} axis={s.group} />
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[10px] font-medium text-muted-foreground">{arabicDigits(idx + 1)}</div>
-                        <h3 className="mt-0.5 text-xl font-extrabold leading-7">{s.title}</h3>
-                        <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{s.description}</p>
-                      </div>
-                      <ArrowUpLeft className="h-4 w-4 shrink-0 text-muted-foreground opacity-40 transition-all duration-300 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary group-hover:opacity-100" />
-                    </>);
+                        const content = <ServiceTileContent icon={<AxisIcon icon={Icon} axis={s.group} />} title={<h3>{s.title}</h3>} description={s.description} number={arabicDigits(idx + 1)} />;
                         let lt2: string | null = s.title === "أجندة المتابعة المدرسية" ? "/agenda" : s.title === "المكتبة التعليمية الذكية" ? "/educational-library" : s.title === "الشراكة المجتمعية" ? "/community-partnership" : s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : s.title === "منصة مدرستي" ? "/madrasati" : s.title === "أعمال المعلم" ? "/teacher-work" : s.title === "النمو المهني" ? "/growth" : s.title === "إدارة الأداء الوظيفي" ? "/visits" : s.title === "التحفيز والتكريم" ? "/recognition" : s.title === "شواهد الأداء والتقارير" ? "/performance" : s.title === "الخطط والمتابعة والتقارير" ? "/plans" : s.title === "الاختبارات والكنترول" ? "/exams" : s.title === "التعاميم والاستبانات" ? "/circulars" : s.title === "التقويم الخارجي" ? "/external-eval" : null;
                         
-                      if (s.title === "الصندوق والطلبات") return <Link key={s.title} to="/participation" className={cls} style={st}>{content}</Link>;
+                      if (s.title === "الصندوق والطلبات") return <ServiceTile asChild key={s.title}><Link to="/participation" className={cls} style={st}>{content}</Link></ServiceTile>;
                       return lt2 && canOpen(lt2)
-                          ? <Link key={s.title} to={lt2} className={cls} style={st}>{content}</Link>
-                          : <article key={s.title} tabIndex={0} className={cls} style={st}>{content}</article>;
+                          ? <ServiceTile asChild key={s.title}><Link to={lt2} className={cls} style={st}>{content}</Link></ServiceTile>
+                          : <ServiceTile asChild key={s.title}><article tabIndex={0} className={cls} style={st}>{content}</article></ServiceTile>;
                       })()
                    );
                  })}

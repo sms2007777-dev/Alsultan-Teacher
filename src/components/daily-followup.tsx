@@ -13,6 +13,7 @@ import { DashboardAttendance } from '@/components/dashboard-attendance';
 import { useSchoolDayOff } from '@/hooks/use-school-day-off';
 import { dailyMetrics, metricChange } from '@/lib/dashboard-metrics';
 import { MetricTrend } from '@/components/metric-trend';
+import { PersonRow, RecordRow, StatCard, StatCardContent } from '@/components/record-presentation';
 
 type Overview = {
   absences: { name: string; kind: string; excused: boolean; note: string }[];
@@ -113,15 +114,11 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
           const previous = history.at(-1)?.[key];
           const change = previous == null ? null : metricChange(t.n, previous);
           return (
-          <Button variant="ghost" key={t.k} onClick={() => setOpen(open === t.k ? null : t.k)} aria-expanded={open === t.k} aria-controls="daily-followup-details"
-            data-tone={t.k} data-active={open === t.k} className="daily-metric">
-            <div className="flex w-full items-center justify-between"><span className="daily-metric-icon">{t.icon}</span><ChevronDown className={`text-muted-foreground transition-transform ${open === t.k ? "rotate-180" : ""}`} /></div>
-            <div className="daily-metric-number">{ar(t.n)}</div>
-            <div className="text-sm font-bold leading-relaxed">{t.label}</div>
-            <div className={`mt-2 flex items-center gap-1.5 text-xs ${t.alert ? "text-destructive" : "text-muted-foreground"}`}>{t.alert ? <AlertTriangle /> : <CheckCircle2 />}{t.sub}</div>
+          <StatCard key={t.k} asChild label={t.label} value={t.n} tone={t.k === "abs" ? "royal" : t.k === "late" ? "late" : t.k === "sub" ? "present" : "gold"}><Button variant="ghost" onClick={() => setOpen(open === t.k ? null : t.k)} aria-expanded={open === t.k} aria-controls="daily-followup-details">
+            <StatCardContent label={t.label} value={t.n} icon={t.icon} status={<span className="inline-flex items-center gap-1.5">{t.alert ? <AlertTriangle className="size-3" /> : <CheckCircle2 className="size-3" />}{t.sub}</span>} />
             {change !== null && <div className={`mt-2 text-xs ${change > 0 ? 'text-warning' : change < 0 ? 'text-success' : 'text-muted-foreground'}`}>{change > 0 ? '+' : ''}{ar(change)}٪ عن اليوم السابق</div>}
             <div className="mt-auto w-full pt-3"><MetricTrend values={[...history.map(h => h[key]), t.n]} /></div>
-          </Button>
+          </Button></StatCard>
         ); })}
       </div>
 
@@ -132,10 +129,10 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
         <h3 className="mb-3 flex items-center gap-2 font-bold text-primary">{tiles.find(t => t.k === open)?.icon}{tiles.find(t => t.k === open)?.label}</h3>
         {open === "actions" && (actions ? <LatenessActions rows={actions.rows} year={year} date={date} from={actions.from} to={actions.to} onYear={setYear} onComplete={load} /> : <p className="text-destructive">تعذّر تحميل متابعة التأخر. اضغط تحديث لإعادة المحاولة.</p>)}
         {open === "abs" && <List empty="لا يوجد غياب مسجل لهذا اليوم." action={go("/discipline/attendance", "فتح سجل الدوام")}>
-          {data.absences.map((a, i) => <Row key={i} a={a.name} b={`${a.kind === "staff" ? "إداري" : "معلم"} · ${a.excused ? `بعذر${a.note ? ` (${a.note})` : ""}` : "بدون عذر"}`} warn={!a.excused} />)}
+          {data.absences.map((a, i) => <li key={i}><RecordRow name={a.name} role={a.kind === "staff" ? "إداري" : "معلم"} tone={a.kind === "staff" ? "gold" : "royal"} status="absent" statusLabel={a.excused ? `بعذر${a.note ? ` (${a.note})` : ""}` : "بدون عذر"} /></li>)}
         </List>}
         {open === "late" && <List empty="لا يوجد تأخر أو خروج مبكر مسجل." action={go("/discipline/attendance", "فتح سجل الدوام")}>
-          {data.lateness.map((l, i) => <Row key={i} a={l.name} b={`${LATE_KIND[l.kind] ?? l.kind} · ${ar(l.minutes)} دقيقة${l.excused ? " · بعذر" : ""}`} />)}
+          {data.lateness.map((l, i) => <li key={i}><RecordRow name={l.name} role={LATE_KIND[l.kind] ?? l.kind} status="late" statusLabel={`${ar(l.minutes)} دقيقة${l.excused ? " · بعذر" : ""}`} /></li>)}
         </List>}
         {open === "sub" && <List empty="لا توجد حصص انتظار مطلوبة." action={go("/schedule", "توزيع الانتظار")}>
           {data.substitutions.map((s, i) => <Row key={i} a={`الحصة ${ar(s.period)} · ${s.grade} ${s.section} · ${s.subject}`} b={`الغائب: ${s.teacher} — ${s.substitute ? `البديل: ${s.substitute}` : "بلا بديل"}`} warn={!s.substitute} />)}
@@ -159,7 +156,7 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
   );
 }
 const List = ({ children, empty, action }: { children: ReactNode[]; empty: string; action: ReactNode }) => <>
-  {children.length ? <ul className="divide-y divide-border">{children}</ul> : <p className="text-muted-foreground">{empty}</p>}
+  {children.length ? <ul className="person-list">{children}</ul> : <p className="text-muted-foreground">{empty}</p>}
   {action && <div className="mt-2">{action}</div>}
 </>;
-const Row = ({ a, b, warn }: { a: string; b: string; warn?: boolean }) => <li className="flex flex-wrap items-center justify-between gap-2 py-3"><span className="font-medium">{a}</span><span className={`text-xs leading-relaxed ${warn ? "text-destructive" : "text-muted-foreground"}`}>{b}</span></li>;
+const Row = ({ a, b, warn }: { a: string; b: string; warn?: boolean }) => <li><PersonRow name={a} role={<span className={warn ? "text-destructive" : "text-muted-foreground"}>{b}</span>} /></li>;

@@ -11,7 +11,7 @@ export function PersonIdentity({ name, role, badge, tone = "royal", note }: { na
   return <div className="person-identity"><span aria-hidden="true" className="person-avatar" data-tone={tone}>{Array.from(name.replace(/\s/g, "")).slice(0, 2).join("")}</span><div className="person-copy"><div className="person-name">{name}</div>{(role || badge) && <div className="person-role">{role}{badge && <span className="person-badge" data-tone={tone}>{badge}</span>}</div>}{note && <div className="person-note">{note}</div>}</div></div>;
 }
 
-export function PersonRow({ name, role, badge, tone, note, actions, children, className, ...props }: ComponentProps<"div"> & { name: string; role?: ReactNode; badge?: ReactNode; tone?: PersonTone; note?: ReactNode; actions?: ReactNode }) {
+export function PersonRow({ name, role, badge, tone, note, actions, children, className, ...props }: Omit<ComponentProps<"div">, "role"> & { name: string; role?: ReactNode; badge?: ReactNode; tone?: PersonTone; note?: ReactNode; actions?: ReactNode }) {
   return <div {...props} className={cn("person-row", className)}><PersonIdentity name={name} {...(role ? { role } : {})} {...(badge ? { badge } : {})} {...(tone ? { tone } : {})} {...(note ? { note } : {})} /><div className="person-actions">{actions}</div>{children && <div className="person-row-extra">{children}</div>}</div>;
 }
 

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Moon, ShieldCheck, Send, MapPin, ChevronRight, ChevronLeft, CalendarClock, Printer, MessageCircle, UserX } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { classLabel } from "@/lib/schedule-utils";
+import { PersonRow } from "@/components/record-presentation";
 
 export const Route = createFileRoute("/_authenticated/discipline_/today")({
   beforeLoad: ({ context }) => {
@@ -190,10 +191,7 @@ function TodayPage() {
             {loading ? <p>…</p> : sups.length ? (
               <ul className="w-full space-y-2">
                 {sups.map((s, i) => (
-                  <li key={i} className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-                    <span className="font-semibold">{s.person_name}</span>
-                    {s.location && <span className="flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3 text-gold" />{s.location}</span>}
-                  </li>
+                  <li key={i}><PersonRow name={s.person_name} role={s.location && <span className="flex items-center gap-1"><MapPin className="h-3 w-3 text-gold" />{s.location}</span>} className="rounded-2xl border border-border" /></li>
                 ))}
               </ul>
             ) : <p className="text-sm text-muted-foreground">{dayIdx < 0 ? "عطلة نهاية الأسبوع" : isAdmin ? "لا يوجد مشرفون" : "ليس لديك إشراف اليوم"}</p>}
@@ -208,10 +206,9 @@ function TodayPage() {
           {loading ? <p>…</p> : waiting.length ? (
             <div className="space-y-2">
               {waiting.map((row) => (
-                <div key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-3 py-3 text-sm">
-                  <div className="min-w-0"><p className="font-bold">{row.substituteName}</p><p className="mt-1 text-xs text-muted-foreground">الحصة {ar(row.period)} · {classLabel(row.grade, row.section)} · {row.subject}</p></div>
+                <PersonRow key={row.id} name={row.substituteName} role={<>الحصة {ar(row.period)} · {classLabel(row.grade, row.section)} · {row.subject}</>} tone="tech" className="rounded-2xl border border-border">
                   {!isAdmin ? null : row.phone ? <a href={waLink(row.phone, individualMessage(row))} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground"><MessageCircle className="h-4 w-4" />إرسال</a> : <span className="text-xs text-destructive">لا يوجد رقم جوال</span>}
-                </div>
+                </PersonRow>
               ))}
             </div>
           ) : <p className="text-sm text-muted-foreground">لا توجد حصص انتظار محفوظة لهذا اليوم.</p>}
@@ -222,10 +219,9 @@ function TodayPage() {
           {loading ? <p>…</p> : assemblyAbsences.length ? (
             <div className="space-y-2">
               {assemblyAbsences.map((person) => (
-                <div key={`${person.kind}-${person.id}`} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-3 py-3 text-sm">
-                  <div><p className="font-bold">{person.name}</p><p className="mt-1 text-xs text-muted-foreground">{person.kind} · لم يحضر طابور {WD[wd]}</p></div>
+                <PersonRow key={`${person.kind}-${person.id}`} name={person.name} role={<>{person.kind} · لم يحضر طابور {WD[wd]}</>} className="rounded-2xl border border-border">
                   {person.phone ? <a href={waLink(person.phone, assemblyMessage(person))} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground"><MessageCircle className="h-4 w-4" />توليد واتساب</a> : <span className="text-xs text-destructive">لا يوجد رقم جوال</span>}
-                </div>
+                </PersonRow>
               ))}
             </div>
           ) : <p className="text-sm text-muted-foreground">لا يوجد مسجلون كغير حاضرين في طابور هذا اليوم.</p>}

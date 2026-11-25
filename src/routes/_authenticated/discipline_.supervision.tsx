@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, ShieldCheck, Sparkles, Plus, Minus, X, Ban, Save, Trash2, Printer, Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
+import { PersonRow, PersonIdentity } from "@/components/record-presentation";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/discipline_/supervision")({
   beforeLoad: ({ context }) => {
@@ -199,16 +201,12 @@ function SupervisionPage() {
                     </div>
                   )}
                   <ul className="flex-1 space-y-2">
-                    {grid[d]!.map((s, i) => (
-                      <li key={s.person_id} className={`group flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-sm transition ${myIds.includes(s.person_id) ? "border-gold bg-gold/10" : "border-border bg-background"}`}>
-                        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary/10 text-[11px] text-primary">{ar(i + 1)}</span>
-                        <span className="flex-1 truncate">{s.person_name}</span>
-                        {s.is_staff && <span className="rounded-full bg-gold/15 px-1.5 text-[10px] text-gold">إداري</span>}
+                    {grid[d]!.map((s) => (
+                      <li key={s.person_id}><PersonRow name={s.person_name} badge={s.is_staff ? "إداري" : null} tone={s.is_staff ? "gold" : "royal"} className={`rounded-2xl border ${myIds.includes(s.person_id) ? "border-gold" : "border-border"}`} actions={isAdmin && <Button variant="ghost" size="icon" onClick={() => remove(d, s.person_id)} className="no-print text-muted-foreground hover:text-destructive" aria-label="إزالة"><X className="h-4 w-4" /></Button>}>
                         {isAdmin ? (
                           <input list="sup-locs" value={s.location} onChange={(e) => setLoc(d, s.person_id, e.target.value)} placeholder="مكان الإشراف" className="order-last w-full rounded-lg border border-border bg-muted/40 px-2 py-1 text-xs outline-none focus:border-gold" />
                         ) : s.location ? <span className="order-last w-full text-[11px] text-muted-foreground">📍 {s.location}</span> : null}
-                        {isAdmin && <button onClick={() => remove(d, s.person_id)} className="no-print text-muted-foreground hover:text-destructive" aria-label="إزالة"><X className="h-4 w-4" /></button>}
-                      </li>
+                      </PersonRow></li>
                     ))}
                     {Array.from({ length: Math.max(0, counts[d]! - grid[d]!.length) }).map((_, i) => (
                       <li key={"e" + i}>
@@ -234,13 +232,9 @@ function SupervisionPage() {
               {people.map((p) => {
                 const ex = excluded.has(p.id);
                 return (
-                  <div key={p.id} className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm transition ${ex ? "border-destructive/30 bg-destructive/5 opacity-70" : "border-border"}`}>
-                    <div className="min-w-0 flex-1">
-                      <p className={`truncate ${ex ? "line-through" : ""}`}>{p.full_name}</p>
-                      <p className="text-[11px] text-muted-foreground">{p.role}{ex ? " · لا يُسند إليه" : ` · ${ar(load.get(p.id) ?? 0)} يوم`}</p>
-                    </div>
+                  <PersonRow key={p.id} name={p.full_name} role={<>{p.role}{ex ? " · لا يُسند إليه" : ` · ${ar(load.get(p.id) ?? 0)} يوم`}</>} tone={p.staff ? "gold" : "royal"} className={`rounded-2xl border ${ex ? "border-destructive/30 opacity-70" : "border-border"}`} actions={
                     <button onClick={() => toggleEx(p.id)} className={`grid h-8 w-8 place-items-center rounded-lg border transition ${ex ? "border-destructive bg-destructive text-destructive-foreground" : "border-border hover:border-destructive hover:text-destructive"}`} aria-label="إلغاء الإشراف"><Ban className="h-4 w-4" /></button>
-                  </div>
+                  } />
                 );
               })}
             </div>
@@ -269,10 +263,9 @@ function SupervisionPage() {
                       const taken = grid[picker]!.some((s) => s.person_id === p.id);
                       const ex = excluded.has(p.id);
                       return (
-                        <button key={p.id} disabled={taken || ex} onClick={() => add(picker, p)} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-right text-sm transition enabled:hover:bg-muted disabled:opacity-40">
-                          <span className="flex-1">{p.full_name}</span>
-                          <span className="text-[11px] text-muted-foreground">{ex ? "مُلغى" : taken ? "مضاف" : `${p.role} · ${ar(load.get(p.id) ?? 0)}`}</span>
-                        </button>
+                        <Button variant="ghost" key={p.id} disabled={taken || ex} onClick={() => add(picker, p)} className="h-auto w-full justify-start whitespace-normal py-3 text-right">
+                          <PersonIdentity name={p.full_name} role={ex ? "مُلغى" : taken ? "مضاف" : `${p.role} · ${ar(load.get(p.id) ?? 0)}`} tone={p.staff ? "gold" : "royal"} />
+                        </Button>
                       );
                     })}
                   </div>

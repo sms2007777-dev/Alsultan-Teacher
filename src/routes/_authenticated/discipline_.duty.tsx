@@ -12,6 +12,7 @@ import { dayOffMap, type SchoolCalendar } from "@/lib/school-weeks";
 import { DutySemester } from "@/components/duty-semester";
 import { dutySemesterQuery } from "@/lib/duty-semester-data";
 import { missedDutyMinutes } from "@/lib/missed-duty";
+import { PersonRow } from "@/components/record-presentation";
 
 export const Route = createFileRoute("/_authenticated/discipline_/duty")({
   beforeLoad: ({ context }) => {
@@ -304,16 +305,10 @@ function DutyPage() {
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                   {countList.map(({ p, total, month }) => (
-                    <div key={p.id} className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm transition ${total > 0 ? "border-gold/40 bg-gold/5" : "border-border"}`}>
-                      <div className="min-w-0">
-                        <div className="truncate">{p.full_name}</div>
-                        <div className="text-[11px] text-muted-foreground">{p.staff ? p.role : "معلم"}</div>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
+                    <PersonRow key={p.id} name={p.full_name} role={p.staff ? p.role : "معلم"} tone={p.staff ? "gold" : "royal"} className="rounded-2xl border border-border" actions={<div className="flex shrink-0 items-center gap-1.5">
                         {month > 0 && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">{ar(month)} هذا الشهر</span>}
                         <span className={`grid h-7 min-w-7 place-items-center rounded-full px-1.5 text-xs font-bold ${total > 0 ? "bg-gold text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{ar(total)}</span>
-                      </div>
-                    </div>
+                      </div>} />
                   ))}
                 </div>
               </div>
