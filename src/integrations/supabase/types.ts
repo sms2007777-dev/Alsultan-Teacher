@@ -6004,6 +6004,84 @@ export type Database = {
         }
         Relationships: []
       }
+      visit_exchanges: {
+        Row: {
+          academic_year: string
+          created_at: string
+          created_by: string | null
+          goal: string
+          grade: string
+          id: string
+          items: Json
+          lesson_topic: string
+          period: number | null
+          positives: string
+          recommendations: string
+          section: string
+          semester: number
+          subject: string
+          updated_at: string
+          visit_date: string
+          visited_teacher_id: string
+          visitor_teacher_id: string
+        }
+        Insert: {
+          academic_year?: string
+          created_at?: string
+          created_by?: string | null
+          goal?: string
+          grade?: string
+          id?: string
+          items?: Json
+          lesson_topic?: string
+          period?: number | null
+          positives?: string
+          recommendations?: string
+          section?: string
+          semester?: number
+          subject?: string
+          updated_at?: string
+          visit_date: string
+          visited_teacher_id: string
+          visitor_teacher_id: string
+        }
+        Update: {
+          academic_year?: string
+          created_at?: string
+          created_by?: string | null
+          goal?: string
+          grade?: string
+          id?: string
+          items?: Json
+          lesson_topic?: string
+          period?: number | null
+          positives?: string
+          recommendations?: string
+          section?: string
+          semester?: number
+          subject?: string
+          updated_at?: string
+          visit_date?: string
+          visited_teacher_id?: string
+          visitor_teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "visit_exchanges_visited_teacher_id_fkey"
+            columns: ["visited_teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visit_exchanges_visitor_teacher_id_fkey"
+            columns: ["visitor_teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       visit_templates: {
         Row: {
           created_at: string
