@@ -1,3 +1,4 @@
+import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Radio, Clock, Repeat2 } from "lucide-react";
@@ -87,7 +88,7 @@ export function LivePeriods({ mine = false, staffView = false }: { mine?: boolea
 
   const autoP = state.kind === "live" || state.kind === "next" ? state.p : null;
   const pickedP = picked != null ? list.find((x) => x.period_no === picked) ?? null : null;
-  const p = pickedP ?? autoP;
+  const p = state.kind === "off" ? null : pickedP ?? autoP;
   const viewing = !!pickedP && pickedP.period_no !== autoP?.period_no;
   const rows: Row[] = useMemo(() => {
     if (!p) return [];
@@ -154,16 +155,16 @@ export function LivePeriods({ mine = false, staffView = false }: { mine?: boolea
 
       {state.kind === "live" && !viewing && <div className="sky-track"><div className="sky-fill" style={{ width: `${progress}%` }} /></div>}
 
-      {list.length > 0 && day <= 4 && (
-        <div className="live-period-picker">
-          <span className="ml-1 shrink-0 text-[11px] text-sky-muted">اضغط رقم الحصة للعرض:</span>
+      {list.length > 0 && state.kind !== "off" && (<>
+        <span className="text-[11px] text-sky-muted">اضغط رقم الحصة للعرض:</span>
+        <div className="live-period-picker" style={{ "--period-count": list.length } as React.CSSProperties}>
           {list.map((x) => {
             const done = cur >= mins(x.end_time);
             const on = p?.period_no === x.period_no;
             return <Button variant="ghost" type="button" key={x.period_no} onClick={() => setPicked(x.period_no === autoP?.period_no ? null : x.period_no)} className={`sky-step cursor-pointer ${on ? "is-on" : done ? "is-done" : ""}`} aria-label={`عرض الحصة ${x.period_no}`}>{ar(x.period_no)}</Button>;
           })}
           {viewing && <Button variant="outline" type="button" onClick={() => setPicked(null)} className="live-return text-[11px] font-bold text-sky-accent">العودة للمباشر</Button>}
-        </div>
+        </div></>
       )}
 
       {p && (loading ? <p className="text-sm text-sky-muted">جارٍ التحميل…</p> : rows.length ? (

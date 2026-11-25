@@ -1090,9 +1090,9 @@ input,textarea,select,button { font-family:inherit; }
   .internal-layout .ds-card-hero.ds-card-hero-sky { background:var(--turq-50)!important; border-color:var(--border)!important; box-shadow:var(--shadow)!important; padding:20px; }
   .ds-card-hero-sky::before,.ds-card-hero-sky::after { display:none; }
   .ds-card-hero-sky .ds-glyph-sky { width:48px; height:48px; border-radius:15px; background:var(--accent-tech); }
-  .live-period-picker { display:grid; grid-template-columns:repeat(6,minmax(44px,1fr)); gap:6px; align-items:center; }
+  .live-period-picker { display:grid; grid-template-columns:repeat(var(--period-count,7),minmax(0,1fr)); gap:4px; align-items:center; }
   .live-period-picker > span,.live-period-picker > .live-return { grid-column:1/-1; }
-  .live-period-picker .sky-step { width:44px; height:44px; min-width:44px; padding:0; justify-self:center; border-radius:50%!important; font-size:15px; background:var(--surface); }
+  .live-period-picker .sky-step { width:min(44px,100%); height:auto; aspect-ratio:1; min-width:0; padding:0; justify-self:center; border-radius:50%!important; font-size:15px; background:var(--surface); }
   .live-period-picker .sky-step.is-on { transform:none; color:var(--on-brand); }
   .ds-card::after { inset-block:16px; inset-inline-start:0; border-radius:999px; }
   .daily-attention { border-radius:16px; border-inline-start:0; box-shadow:inset -3px 0 var(--warning); }
