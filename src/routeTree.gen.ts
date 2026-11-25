@@ -68,6 +68,7 @@ import { Route as AuthenticatedMadrasatiAnalysisRouteImport } from './routes/_au
 import { Route as AuthenticatedPerformanceImpactRouteImport } from './routes/_authenticated/performance_.impact'
 import { Route as AuthenticatedPerformanceNafesRouteImport } from './routes/_authenticated/performance_.nafes'
 import { Route as AuthenticatedPlansDeliveryRouteImport } from './routes/_authenticated/plans_.delivery'
+import { Route as AuthenticatedPlansPrincipalWeeklyRouteImport } from './routes/_authenticated/plans_.principal-weekly'
 import { Route as AuthenticatedRecognitionCertificatesRouteImport } from './routes/_authenticated/recognition_.certificates'
 import { Route as AuthenticatedReportsCenterExecutionRouteImport } from './routes/_authenticated/reports-center_.execution'
 import { Route as AuthenticatedTeacherWorkCurriculumRouteImport } from './routes/_authenticated/teacher-work_.curriculum'
@@ -403,6 +404,12 @@ const AuthenticatedPlansDeliveryRoute =
     path: '/plans/delivery',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedPlansPrincipalWeeklyRoute =
+  AuthenticatedPlansPrincipalWeeklyRouteImport.update({
+    id: '/plans_/principal-weekly',
+    path: '/plans/principal-weekly',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedRecognitionCertificatesRoute =
   AuthenticatedRecognitionCertificatesRouteImport.update({
     id: '/recognition_/certificates',
@@ -509,6 +516,7 @@ export interface FileRoutesByFullPath {
   '/performance/impact': typeof AuthenticatedPerformanceImpactRoute
   '/performance/nafes': typeof AuthenticatedPerformanceNafesRoute
   '/plans/delivery': typeof AuthenticatedPlansDeliveryRoute
+  '/plans/principal-weekly': typeof AuthenticatedPlansPrincipalWeeklyRoute
   '/recognition/certificates': typeof AuthenticatedRecognitionCertificatesRoute
   '/reports-center/execution': typeof AuthenticatedReportsCenterExecutionRoute
   '/teacher-work/curriculum': typeof AuthenticatedTeacherWorkCurriculumRoute
@@ -576,6 +584,7 @@ export interface FileRoutesByTo {
   '/performance/impact': typeof AuthenticatedPerformanceImpactRoute
   '/performance/nafes': typeof AuthenticatedPerformanceNafesRoute
   '/plans/delivery': typeof AuthenticatedPlansDeliveryRoute
+  '/plans/principal-weekly': typeof AuthenticatedPlansPrincipalWeeklyRoute
   '/recognition/certificates': typeof AuthenticatedRecognitionCertificatesRoute
   '/reports-center/execution': typeof AuthenticatedReportsCenterExecutionRoute
   '/teacher-work/curriculum': typeof AuthenticatedTeacherWorkCurriculumRoute
@@ -646,6 +655,7 @@ export interface FileRoutesById {
   '/_authenticated/performance_/impact': typeof AuthenticatedPerformanceImpactRoute
   '/_authenticated/performance_/nafes': typeof AuthenticatedPerformanceNafesRoute
   '/_authenticated/plans_/delivery': typeof AuthenticatedPlansDeliveryRoute
+  '/_authenticated/plans_/principal-weekly': typeof AuthenticatedPlansPrincipalWeeklyRoute
   '/_authenticated/recognition_/certificates': typeof AuthenticatedRecognitionCertificatesRoute
   '/_authenticated/reports-center_/execution': typeof AuthenticatedReportsCenterExecutionRoute
   '/_authenticated/teacher-work_/curriculum': typeof AuthenticatedTeacherWorkCurriculumRoute
@@ -716,6 +726,7 @@ export interface FileRouteTypes {
     | '/performance/impact'
     | '/performance/nafes'
     | '/plans/delivery'
+    | '/plans/principal-weekly'
     | '/recognition/certificates'
     | '/reports-center/execution'
     | '/teacher-work/curriculum'
@@ -783,6 +794,7 @@ export interface FileRouteTypes {
     | '/performance/impact'
     | '/performance/nafes'
     | '/plans/delivery'
+    | '/plans/principal-weekly'
     | '/recognition/certificates'
     | '/reports-center/execution'
     | '/teacher-work/curriculum'
@@ -852,6 +864,7 @@ export interface FileRouteTypes {
     | '/_authenticated/performance_/impact'
     | '/_authenticated/performance_/nafes'
     | '/_authenticated/plans_/delivery'
+    | '/_authenticated/plans_/principal-weekly'
     | '/_authenticated/recognition_/certificates'
     | '/_authenticated/reports-center_/execution'
     | '/_authenticated/teacher-work_/curriculum'
@@ -1296,6 +1309,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPlansDeliveryRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/plans_/principal-weekly': {
+      id: '/_authenticated/plans_/principal-weekly'
+      path: '/plans/principal-weekly'
+      fullPath: '/plans/principal-weekly'
+      preLoaderRoute: typeof AuthenticatedPlansPrincipalWeeklyRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/recognition_/certificates': {
       id: '/_authenticated/recognition_/certificates'
       path: '/recognition/certificates'
@@ -1416,6 +1436,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPerformanceImpactRoute: typeof AuthenticatedPerformanceImpactRoute
   AuthenticatedPerformanceNafesRoute: typeof AuthenticatedPerformanceNafesRoute
   AuthenticatedPlansDeliveryRoute: typeof AuthenticatedPlansDeliveryRoute
+  AuthenticatedPlansPrincipalWeeklyRoute: typeof AuthenticatedPlansPrincipalWeeklyRoute
   AuthenticatedRecognitionCertificatesRoute: typeof AuthenticatedRecognitionCertificatesRoute
   AuthenticatedReportsCenterExecutionRoute: typeof AuthenticatedReportsCenterExecutionRoute
   AuthenticatedTeacherWorkCurriculumRoute: typeof AuthenticatedTeacherWorkCurriculumRoute
@@ -1474,6 +1495,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPerformanceImpactRoute: AuthenticatedPerformanceImpactRoute,
   AuthenticatedPerformanceNafesRoute: AuthenticatedPerformanceNafesRoute,
   AuthenticatedPlansDeliveryRoute: AuthenticatedPlansDeliveryRoute,
+  AuthenticatedPlansPrincipalWeeklyRoute:
+    AuthenticatedPlansPrincipalWeeklyRoute,
   AuthenticatedRecognitionCertificatesRoute:
     AuthenticatedRecognitionCertificatesRoute,
   AuthenticatedReportsCenterExecutionRoute:
