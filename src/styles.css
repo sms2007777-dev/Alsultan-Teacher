@@ -941,14 +941,6 @@ input,textarea,select,button { font-family:inherit; }
   .ds-card-hero:hover,.daily-metric:hover { transform:none; }
 }
 @media print { .dashboard-mobile-tabs,.dashboard-tablet-rail { display:none!important; } }
-@media print {
-  body:has(.attendance-chart-printing) * { visibility:hidden!important; }
-  body:has(>.attendance-chart-printing)>*:not(.attendance-chart-printing) { display:none!important; }
-  body:has(.attendance-chart-printing) .attendance-chart-printing,body:has(.attendance-chart-printing) .attendance-chart-printing * { visibility:visible!important; }
-  .attendance-chart-printing { position:static; width:100%; margin:0!important; padding:12mm!important; background:var(--print-paper); color:var(--print-ink); border:0; }
-  .attendance-chart-printing .attendance-print-heading { display:flex; justify-content:center; padding:6mm; margin-bottom:6mm; border-bottom:1px solid var(--gold-500); background:var(--royal-900); }
-  body:has(.attendance-chart-printing) .dashboard-mobile-tabs,body:has(.attendance-chart-printing) header,body:has(.attendance-chart-printing) aside,body:has(.attendance-chart-printing) footer { display:none!important; }
-}
 
 .brand-print-header { display:flex; justify-content:center; background:var(--royal-900); border-bottom:1px solid var(--gold-500); padding:8px; margin-bottom:10px; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
 

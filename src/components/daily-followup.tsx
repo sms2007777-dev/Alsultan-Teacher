@@ -8,7 +8,6 @@ import { LatenessActions } from "@/components/lateness-followup";
 import type { LatenessFollowupRow } from "@/lib/lateness-followup";
 import { toast } from "sonner";
 import "./daily-followup.css";
-import { DashboardAttendance } from '@/components/dashboard-attendance';
 import { useSchoolDayOff } from '@/hooks/use-school-day-off';
 import { dailyMetrics, metricChange } from '@/lib/dashboard-metrics';
 import { MetricTrend } from '@/components/metric-trend';
@@ -122,7 +121,6 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
       </div>
 
       <Button variant="outline" className="mt-4 h-auto w-full justify-between whitespace-normal p-5 text-start" onClick={() => setOpen(open === "actions" ? null : "actions")} aria-expanded={open === "actions"} aria-controls="daily-followup-details"><span className="flex items-center gap-3"><CalendarClock /><span>متابعة التأخر</span></span><span className="text-destructive">{actions ? ar(actions.rows.length) : "—"}</span><ChevronDown /></Button>
-      {isAdmin && <DashboardAttendance date={date} />}
 
       {open && <div id="daily-followup-details" className="daily-details mt-4 text-sm">
         <h3 className="mb-3 flex items-center gap-2 font-bold text-primary">{tiles.find(t => t.k === open)?.icon}{tiles.find(t => t.k === open)?.label}</h3>
