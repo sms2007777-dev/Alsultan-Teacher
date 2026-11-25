@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Activity, ArrowUpLeft, AlertTriangle, CalendarClock, CheckCircle2, ChevronDown, ClipboardList, FileSignature, RefreshCw, UserX } from "lucide-react";
+import { Activity, ArrowUpLeft, AlertTriangle, CalendarClock, CheckCircle2, ClipboardList, FileSignature, RefreshCw, UserX } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ar } from "@/lib/schedule-utils";
 import { Button } from "@/components/ui/button";
@@ -107,12 +107,12 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
       </div>
 
       <div className="mt-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {tiles.filter(t => t.k !== "actions").map((t) => {
+        {tiles.map((t) => {
           const key = t.k === 'actions' ? 'late' : t.k;
           const previous = history.at(-1)?.[key];
           const change = previous == null ? null : metricChange(t.n, previous);
           return (
-          <StatCard key={t.k} asChild label={t.label} value={t.n} tone={t.k === "abs" ? "royal" : t.k === "late" ? "late" : t.k === "sub" ? "present" : "gold"}><Button variant="ghost" onClick={() => setOpen(open === t.k ? null : t.k)} aria-expanded={open === t.k} aria-controls="daily-followup-details">
+          <StatCard key={t.k} asChild label={t.label} value={t.n} tone={t.k === "abs" ? "royal" : t.k === "late" ? "late" : t.k === "sub" ? "present" : t.k === "actions" ? "tech" : "gold"}><Button variant="ghost" onClick={() => setOpen(open === t.k ? null : t.k)} aria-expanded={open === t.k} aria-controls="daily-followup-details">
             <StatCardContent label={t.label} value={t.n} icon={t.icon} status={<span className="inline-flex items-center gap-1.5">{t.alert ? <AlertTriangle className="size-3" /> : <CheckCircle2 className="size-3" />}{t.sub}</span>} />
             {change !== null && <div className={`mt-2 text-xs ${change > 0 ? 'text-warning' : change < 0 ? 'text-success' : 'text-muted-foreground'}`}>{change > 0 ? '+' : ''}{ar(change)}٪ عن اليوم السابق</div>}
             <div className="mt-auto w-full pt-1"><MetricTrend values={[...history.map(h => h[key]), t.n]} /></div>
@@ -120,7 +120,6 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
         ); })}
       </div>
 
-      <Button variant="outline" className="mt-4 h-auto w-full justify-between whitespace-normal p-5 text-start" onClick={() => setOpen(open === "actions" ? null : "actions")} aria-expanded={open === "actions"} aria-controls="daily-followup-details"><span className="flex items-center gap-3"><CalendarClock /><span>متابعة التأخر</span></span><span className="text-destructive">{actions ? ar(actions.rows.length) : "—"}</span><ChevronDown /></Button>
 
       {open && <div id="daily-followup-details" className="daily-details mt-4 text-sm">
         <h3 className="mb-3 flex items-center gap-2 font-bold text-primary">{tiles.find(t => t.k === open)?.icon}{tiles.find(t => t.k === open)?.label}</h3>
