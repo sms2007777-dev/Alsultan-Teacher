@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { ar } from "@/lib/schedule-utils";
+import { PersonIdentity } from "@/components/record-presentation";
 
 type Teacher = { id: string; full_name: string; staff?: boolean };
 type Meeting = { id: string; title: string; meeting_date: string | null; day_name: string; leader_id: string | null; member_ids: string[]; status: string; completed_at: string | null };
@@ -175,7 +176,7 @@ export function Plc() {
           {stats.map(({ t, total, done, led }) => (
             <div key={t.id} className="border-b border-border last:border-0">
               <button onClick={() => setOpenT(openT === t.id ? null : t.id)} className="flex w-full items-center gap-3 p-3 text-start hover:bg-muted/40">
-                <Users className="h-4 w-4 text-primary" /><span className="flex-1 font-medium">{t.full_name}</span>
+                <span className="min-w-0 flex-1"><PersonIdentity name={t.full_name} tone={t.staff ? "gold" : "royal"} /></span>
                 <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">منجزة {ar(done.length)}</span>
                 <span className="text-xs text-muted-foreground">إجمالي المشاركات {ar(total)}</span>
                 {led > 0 && <span className="text-xs text-accent">قاد {ar(led)}</span>}

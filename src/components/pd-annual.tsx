@@ -7,6 +7,7 @@ import { PD_ANNUAL_TARGET, PD_POINTS, inYear, participates, pdPoints } from "@/l
 import { getPdAnnualOverview } from "@/lib/pd-annual.functions";
 import { PdAnnualReport } from "@/components/pd-annual-report";
 import type { AnnualProgram, AnnualTeacher } from "@/lib/pd-annual-report";
+import { PersonIdentity, StatCard } from "@/components/record-presentation";
 
 type Prog = { teacher_id: string; duration: number; duration_unit: string; year: number };
 type Meet = { id: string; title: string; leader_id: string | null; member_ids: string[]; meeting_date: string | null; completed_at: string | null; status: string };
@@ -84,10 +85,10 @@ export function PdAnnualTracker() {
         <button onClick={() => void load()} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-xs"><RefreshCw className="h-3.5 w-3.5" />تحديث{at ? ` · ${at.toLocaleTimeString("ar-SA", { hour: "2-digit", minute: "2-digit" })}` : ""}</button>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Stat l="عدد المنسوبين" v={ar(rows.length)} cls="border-border" />
-        <Stat l="منجز" v={ar(doneN)} cls="border-info bg-info text-info dark:bg-info/40 dark:text-info" />
-        <Stat l="لم ينجز" v={ar(rows.length - doneN)} cls="border-destructive/40 bg-destructive/10 text-destructive" />
-        <Stat l="مجتمعات منجزة هذا العام" v={ar(meets.length)} cls="border-gold/50 bg-gold/10" />
+        <StatCard label="عدد المنسوبين" value={rows.length} />
+        <StatCard label="منجز" value={doneN} tone="present" />
+        <StatCard label="لم ينجز" value={rows.length - doneN} tone="absent" />
+        <StatCard label="مجتمعات منجزة هذا العام" value={meets.length} tone="gold" />
       </div>
       <div className="flex flex-wrap gap-2">
         <div className="relative min-w-[180px] flex-1"><Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث عن منسوب" className="w-full rounded-lg border border-border bg-background px-3 py-2 pr-9 text-sm" /></div>
@@ -95,9 +96,9 @@ export function PdAnnualTracker() {
       </div>
       <div className="grid gap-2 md:grid-cols-2">
         {shown.map((r) => (
-          <div key={r.id} className={`rounded-xl border p-3 transition ${r.done ? "border-info bg-info dark:bg-info/30" : "border-destructive/40 bg-destructive/5"}`}>
+          <div key={r.id} className={`rounded-3xl border bg-card p-4 transition ${r.done ? "border-success/30" : "border-border"}`}>
             <div className="flex items-start justify-between gap-2">
-              <div className="font-bold leading-snug">{r.full_name}</div>
+              <PersonIdentity name={r.full_name} />
               <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold ${r.done ? "bg-info text-on-brand" : "bg-destructive text-destructive-foreground"}`}>{r.done ? "منجز" : "لم ينجز"}</span>
             </div>
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className={`h-full ${r.done ? "bg-info" : "bg-destructive"}`} style={{ width: `${Math.min(100, (r.hours / PD_ANNUAL_TARGET) * 100)}%` }} /></div>

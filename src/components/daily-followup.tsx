@@ -117,7 +117,7 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
           <StatCard key={t.k} asChild label={t.label} value={t.n} tone={t.k === "abs" ? "royal" : t.k === "late" ? "late" : t.k === "sub" ? "present" : "gold"}><Button variant="ghost" onClick={() => setOpen(open === t.k ? null : t.k)} aria-expanded={open === t.k} aria-controls="daily-followup-details">
             <StatCardContent label={t.label} value={t.n} icon={t.icon} status={<span className="inline-flex items-center gap-1.5">{t.alert ? <AlertTriangle className="size-3" /> : <CheckCircle2 className="size-3" />}{t.sub}</span>} />
             {change !== null && <div className={`mt-2 text-xs ${change > 0 ? 'text-warning' : change < 0 ? 'text-success' : 'text-muted-foreground'}`}>{change > 0 ? '+' : ''}{ar(change)}٪ عن اليوم السابق</div>}
-            <div className="mt-auto w-full pt-3"><MetricTrend values={[...history.map(h => h[key]), t.n]} /></div>
+            <div className="mt-auto w-full pt-1"><MetricTrend values={[...history.map(h => h[key]), t.n]} /></div>
           </Button></StatCard>
         ); })}
       </div>

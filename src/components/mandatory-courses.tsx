@@ -7,6 +7,7 @@ import { getPdAnnualOverview } from "@/lib/pd-annual.functions";
 import { ar } from "@/lib/schedule-utils";
 import { printPage } from "@/lib/print";
 import { PrintHeader } from "@/components/print-header";
+import { PersonIdentity } from "@/components/record-presentation";
 
 type St = "attended" | "absent" | "exempt";
 const LBL: Record<St, string> = { attended: "تم الحضور", absent: "لم يتم الحضور", exempt: "غير ملزمة" };
@@ -123,7 +124,7 @@ export function MandatoryCourses() {
               <thead><tr className="border-b border-border text-right"><th className="p-2 w-10">م</th><th className="p-2">الاسم</th><th className="p-2">الصفة</th><th className="p-2">الحالة</th></tr></thead>
               <tbody>{people.map((p, i) => (
                 <tr key={p.id} className="border-b border-border/60">
-                  <td className="p-2">{ar(i + 1)}</td><td className="p-2">{p.full_name}</td><td className="p-2 text-xs text-muted-foreground">{p.role}</td>
+                  <td className="p-2">{ar(i + 1)}</td><td className="p-2"><span className="print:hidden"><PersonIdentity name={p.full_name} /></span><span className="hidden print:inline">{p.full_name}</span></td><td className="p-2 text-xs text-muted-foreground">{p.role}</td>
                   <td className="p-2">
                     <div className="flex flex-wrap gap-1 print:hidden">
                       {(Object.keys(LBL) as St[]).map((s) => <button key={s} onClick={() => setAtt({ ...att, [p.id]: s })} className={`rounded-md px-2 py-1 text-xs ${att[p.id] === s ? CLS[s] : "border border-border text-muted-foreground"}`}>{LBL[s]}</button>)}

@@ -1035,6 +1035,9 @@ input,textarea,select,button { font-family:inherit; }
   .status-segment .status-segment-button[data-selected=true] { border-color:var(--state-tone); color:var(--state-tone); background:color-mix(in srgb,var(--state-tone) 12%,var(--surface)); }
   .status-segment .status-segment-button:hover { background:color-mix(in srgb,var(--state-tone) 7%,var(--surface)); }
   .record-status { text-align:end; max-width:180px; }
+  .record-row { grid-template-columns:minmax(0,1fr) minmax(0,110px); }
+  .record-row .person-actions { max-width:110px; }
+  .record-row .record-status { max-width:110px; }
   .record-status-badge { --state-tone:var(--primary); display:inline-flex; padding:4px 10px; border-radius:999px; color:var(--state-tone); background:color-mix(in srgb,var(--state-tone) 10%,var(--surface)); font-size:12px; line-height:1.6; }
   .record-time { color:var(--text-2); font-size:11px; line-height:1.7; margin-top:4px; overflow-wrap:anywhere; }
   .record-day { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:20px 0 10px; font-size:13px; font-weight:700; color:var(--text-2); }
@@ -1092,9 +1095,12 @@ input,textarea,select,button { font-family:inherit; }
   .status-segment .status-segment-button[data-selected=true]:disabled { color:var(--state-tone); background:color-mix(in srgb,var(--state-tone) 12%,var(--surface)); }
   .directory-card { border-radius:24px; box-shadow:var(--shadow); overflow:hidden; }
   .ds-card-hero-sky p,.ds-card-hero-sky .text-sky-muted { color:var(--text-2); }
+  .internal-layout .ds-card-hero.ds-card-hero-sky { background:var(--turq-50)!important; border-color:var(--border)!important; box-shadow:var(--shadow)!important; padding:20px; }
+  .ds-card-hero-sky::before,.ds-card-hero-sky::after { display:none; }
+  .ds-card-hero-sky .ds-glyph-sky { width:48px; height:48px; border-radius:15px; background:var(--accent-tech); }
   .live-period-picker { display:grid; grid-template-columns:repeat(6,minmax(44px,1fr)); gap:6px; align-items:center; }
   .live-period-picker > span,.live-period-picker > .live-return { grid-column:1/-1; }
-  .live-period-picker .sky-step { width:44px; height:44px; min-width:44px; padding:0; justify-self:center; border-radius:50%; font-size:15px; }
+  .live-period-picker .sky-step { width:44px; height:44px; min-width:44px; padding:0; justify-self:center; border-radius:50%!important; font-size:15px; background:var(--surface); }
   .live-period-picker .sky-step.is-on { transform:none; color:var(--on-brand); }
   .ds-card::after { inset-block:16px; inset-inline-start:0; border-radius:999px; }
   .daily-attention { border-radius:16px; border-inline-start:0; box-shadow:inset -3px 0 var(--warning); }
