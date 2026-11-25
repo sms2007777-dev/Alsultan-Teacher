@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Activity, ArrowUpLeft, AlertTriangle, CalendarClock, CheckCircle2, ClipboardList, FileSignature, RefreshCw, UserX } from "lucide-react";
+import { Activity, NotebookPen, ArrowUpLeft, AlertTriangle, CalendarClock, CheckCircle2, ClipboardList, FileSignature, RefreshCw, UserX } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ar } from "@/lib/schedule-utils";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,8 @@ type Overview = {
   overdue_plan_items: { plan: string; text: string; due: string; owner: string | null }[];
   open_actions: { teacher: string; title: string; due: string | null; kind: string }[];
 };
-type Key = "abs" | "sub" | "late" | "circ" | "actions";
+type Key = "abs" | "sub" | "late" | "circ" | "actions" | "weekly";
+const weekStart = (d: string) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() - x.getDay()); return iso(x); };
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const hij = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
 const LATE_KIND: Record<string, string> = { morning: "تأخر صباحي", early_leave: "خروج قبل نهاية الدوام", late_entry: "تأخر عن دخول الحصة", early_exit: "خروج قبل نهاية الحصة", missed_standby: "عدم حضور الانتظار", missed_duty: "عدم تفعيل المناوبة" };
@@ -45,6 +46,23 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
   }, [date]);
   const [year, setYear] = useState(1448);
   const [actions, setActions] = useState<{ rows: LatenessFollowupRow[]; from: string; to: string } | null>(null);
+  const [weekly, setWeekly] = useState<{ plan: string[]; prep: string[] } | null>(null);
+  useEffect(() => {
+    let active = true;
+    const w = weekStart(date);
+    void Promise.all([
+      supabase.from("teachers").select("id, full_name"),
+      supabase.from("teacher_work_records").select("teacher_id, value").eq("period_key", w).eq("item", "plan").eq("value", "not"),
+      supabase.from("madrasati_records").select("teacher_id, status").eq("week_start", w).eq("category", "prep").eq("status", "missed"),
+    ]).then(([t, p, m]) => {
+      if (!active) return;
+      if (t.error || p.error || m.error) { setWeekly(null); return; }
+      const names = new Map((t.data ?? []).map((x) => [x.id, x.full_name]));
+      const pick = (rows: { teacher_id: string }[]) => [...new Set(rows.map((r) => names.get(r.teacher_id)).filter((n): n is string => !!n))].sort((a, b) => a.localeCompare(b, "ar"));
+      setWeekly({ plan: pick(p.data ?? []), prep: pick(m.data ?? []) });
+    });
+    return () => { active = false; };
+  }, [date]);
   const requestId = useRef(0);
   const load = useCallback(async (silent = false) => {
     const current = ++requestId.current;
@@ -90,6 +108,7 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
     { k: "sub", icon: <ClipboardList className="h-5 w-5" />, n: data.substitutions.length, label: "حصص الانتظار", sub: uncovered ? `${ar(uncovered)} بلا بديل` : "كلها مغطاة", alert: uncovered > 0 },
     { k: "circ", icon: <FileSignature className="h-5 w-5" />, n: pendingSign, label: "توقيعات تعاميم ناقصة", sub: `في ${ar(data.circulars.length)} تعميم`, alert: pendingSign > 0 },
     { k: "actions", icon: <CalendarClock className="h-5 w-5" />, n: actions?.rows.length ?? 0, label: "متابعة التأخر", sub: actions ? `إجراءات غير مستكملة · ${ar(year)}هـ` : "تعذّر تحميل المتابعة", alert: !actions || actions.rows.length > 0 },
+    { k: "weekly", icon: <NotebookPen className="h-5 w-5" />, n: (weekly?.plan.length ?? 0) + (weekly?.prep.length ?? 0), label: "الخطة الأسبوعية والتحضير", sub: weekly ? `لم تُرسل الخطة ${ar(weekly.plan.length)} · لم يُحضّر ${ar(weekly.prep.length)}` : "تعذّر تحميل بيانات الأسبوع", alert: !weekly || weekly.plan.length + weekly.prep.length > 0 },
   ];
   const go = (to: string, label: string) => isAdmin ? <Button asChild variant="link" size="sm"><Link to={to as never}>{label}<ArrowUpLeft /></Link></Button> : null;
 
@@ -108,14 +127,15 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
 
       <div className="mt-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
         {tiles.map((t) => {
-          const key = t.k === 'actions' ? 'late' : t.k;
-          const previous = history.at(-1)?.[key];
+          const key = t.k === 'actions' || t.k === 'weekly' ? 'late' : t.k;
+          const trend = t.k !== 'weekly';
+          const previous = trend ? history.at(-1)?.[key] : null;
           const change = previous == null ? null : metricChange(t.n, previous);
           return (
-          <StatCard key={t.k} asChild label={t.label} value={t.n} tone={t.k === "abs" ? "royal" : t.k === "late" ? "late" : t.k === "sub" ? "present" : t.k === "actions" ? "tech" : "gold"}><Button variant="ghost" onClick={() => setOpen(open === t.k ? null : t.k)} aria-expanded={open === t.k} aria-controls="daily-followup-details">
+          <StatCard key={t.k} asChild label={t.label} value={t.n} tone={t.k === "abs" ? "royal" : t.k === "late" ? "late" : t.k === "sub" ? "present" : t.k === "actions" ? "tech" : t.k === "weekly" ? "tech" : "gold"}><Button variant="ghost" onClick={() => setOpen(open === t.k ? null : t.k)} aria-expanded={open === t.k} aria-controls="daily-followup-details">
             <StatCardContent label={t.label} value={t.n} icon={t.icon} status={<span className="inline-flex items-center gap-1.5">{t.alert ? <AlertTriangle className="size-3" /> : <CheckCircle2 className="size-3" />}{t.sub}</span>} />
             {change !== null && <div className={`mt-2 text-xs ${change > 0 ? 'text-warning' : change < 0 ? 'text-success' : 'text-muted-foreground'}`}>{change > 0 ? '+' : ''}{ar(change)}٪ عن اليوم السابق</div>}
-            <div className="mt-auto w-full pt-1"><MetricTrend values={[...history.map(h => h[key]), t.n]} /></div>
+            {trend && <div className="mt-auto w-full pt-1"><MetricTrend values={[...history.map(h => h[key]), t.n]} /></div>}
           </Button></StatCard>
         ); })}
       </div>
@@ -124,6 +144,13 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
       {open && <div id="daily-followup-details" className="daily-details mt-4 text-sm">
         <h3 className="mb-3 flex items-center gap-2 font-bold text-primary">{tiles.find(t => t.k === open)?.icon}{tiles.find(t => t.k === open)?.label}</h3>
         {open === "actions" && (actions ? <LatenessActions rows={actions.rows} year={year} date={date} from={actions.from} to={actions.to} onYear={setYear} onComplete={load} /> : <p className="text-destructive">تعذّر تحميل متابعة التأخر. اضغط تحديث لإعادة المحاولة.</p>)}
+        {open === "weekly" && (weekly ? <>
+          <p className="mb-2 text-xs text-muted-foreground">بحسب رصد الأسبوع الذي يبدأ {hij(weekStart(date))}</p>
+          <h4 className="mb-2 font-bold">لم يرسلوا الخطة الأسبوعية ({ar(weekly.plan.length)})</h4>
+          <List empty="لا يوجد من رُصد عليه عدم إرسال الخطة." action={go("/teacher-work", "فتح متابعة الخطة الأسبوعية")}>{weekly.plan.map((n) => <li key={n}><RecordRow name={n} role="معلم" status="absent" statusLabel="لم تُرسل" /></li>)}</List>
+          <h4 className="mb-2 mt-4 font-bold">لم يتم التحضير ({ar(weekly.prep.length)})</h4>
+          <List empty="لا يوجد من رُصد عليه عدم التحضير." action={go("/madrasati", "فتح رصد منصة مدرستي")}>{weekly.prep.map((n) => <li key={n}><RecordRow name={n} role="معلم" status="absent" statusLabel="لم يُنفذ" /></li>)}</List>
+        </> : <p className="text-destructive">تعذّر تحميل بيانات الخطة الأسبوعية والتحضير.</p>)}
         {open === "abs" && <List empty="لا يوجد غياب مسجل لهذا اليوم." action={go("/discipline/attendance", "فتح سجل الدوام")}>
           {data.absences.map((a, i) => <li key={i}><RecordRow name={a.name} role={a.kind === "staff" ? "إداري" : "معلم"} tone={a.kind === "staff" ? "gold" : "royal"} status="absent" statusLabel={a.excused ? `بعذر${a.note ? ` (${a.note})` : ""}` : "بدون عذر"} /></li>)}
         </List>}
