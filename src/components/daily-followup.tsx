@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router";
 import { Activity, ArrowUpLeft, AlertTriangle, CalendarClock, CheckCircle2, ChevronDown, ClipboardList, FileSignature, RefreshCw, UserX } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ar } from "@/lib/schedule-utils";
-import { PrincipalWeekly } from "@/components/principal-weekly";
 import { Button } from "@/components/ui/button";
 import { LatenessActions } from "@/components/lateness-followup";
 import type { LatenessFollowupRow } from "@/lib/lateness-followup";
@@ -151,7 +150,6 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
           {lateActions.slice(0, 5).map((a, i) => <li key={`a${i}`} className="text-muted-foreground">• {a.teacher}: {a.title} (حتى {a.due})</li>)}
         </ul>
       </div>}
-      {isAdmin && <PrincipalWeekly />}
     </section>
   );
 }

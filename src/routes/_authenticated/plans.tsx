@@ -168,6 +168,7 @@ function PlansPage() {
               </button></ServiceTile>
             )}
             {hasAdminFollowup && <ServiceTile asChild legacy><Button asChild variant="ghost" className="section-nav-card h-auto justify-start whitespace-normal p-4 text-right"><Link to="/admin-followup"><ClipboardList className="section-nav-glyph h-6 w-6" /><span className="flex-1 text-lg font-extrabold">متابعة الإداريين</span><ChevronLeft className="h-4 w-4" /></Link></Button></ServiceTile>}
+            {isAdmin && <ServiceTile asChild legacy><Button asChild variant="ghost" className="section-nav-card h-auto justify-start whitespace-normal p-4 text-right"><Link to="/plans/principal-weekly"><span className="section-nav-glyph"><FileText /></span><span className="min-w-0 flex-1"><span className="block text-lg font-extrabold">التقرير الأسبوعي للمدير</span><span className="mt-1 block text-xs font-normal text-muted-foreground">الأرشيف الأسبوعي · ملخصات المتابعة</span></span></Link></Button></ServiceTile>}
             <ServiceTile asChild legacy><button onClick={() => setShowReports(true)} className="section-nav-card group min-h-0 p-4 text-right">
               <div className="section-nav-glyph h-10 w-10"><FileText className="h-5 w-5" /></div>
               <div className="min-w-0 flex-1">

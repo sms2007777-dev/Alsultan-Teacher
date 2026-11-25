@@ -371,18 +371,6 @@ function Index() {
                   <ChevronLeft className="hero-arrow h-7 w-7 text-tech" />
                 </div>
               </Link>
-              <a
-                href="https://sultan-smart.shop/login?sso=sultan"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="section-nav-card mt-4"
-              >
-                <span className="section-nav-glyph"><ChevronLeft className="h-6 w-6" /></span>
-                <div>
-                  <h3 className="font-display text-xl font-extrabold">الدخول إلى المنصة الأخرى</h3>
-                  <p className="mt-0.5 text-xs text-muted-foreground">دخول مباشر بحسابك في منصة السلطان</p>
-                </div>
-              </a>
               <LivePeriods mine={isTeacher && !isAdmin} staffView={isStaff && !isTeacher && !isAdmin} />
             </section>
           )}
@@ -415,6 +403,12 @@ function Index() {
               </div>
             </section>
           ))}
+          <Button asChild variant="ghost" className="section-nav-card mt-10 h-auto w-full justify-start whitespace-normal text-start">
+            <a href="https://sultan-smart.shop/login?sso=sultan" target="_blank" rel="noopener noreferrer">
+              <span className="section-nav-glyph"><ChevronLeft className="h-6 w-6" /></span>
+              <span className="min-w-0"><span className="block font-display text-xl font-extrabold">الدخول إلى المنصة الأخرى</span><span className="mt-0.5 block text-xs font-normal text-muted-foreground">دخول مباشر بحسابك في منصة السلطان</span></span>
+            </a>
+          </Button>
         </main>
 
         <footer className="border-t border-border px-5 py-5 text-xs text-muted-foreground sm:px-8 lg:px-10">
