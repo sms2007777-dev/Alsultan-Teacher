@@ -18,6 +18,7 @@ import { LatenessReportDetails } from "@/components/lateness-report-details";
 import { filterLatenessReport } from "@/lib/lateness-report";
 import { Button } from "@/components/ui/button";
 import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
+import { PersonRow, RecordRow, StatCard, StatCardContent, StatusSegment } from "@/components/record-presentation";
 import { isTrainingAbsence, requiresAbsenceAccountability, trainingAbsencePatch } from "@/lib/absence-accountability";
 import { AttendanceDayModeControl } from "@/components/attendance-day-mode";
 import { HadouriImport } from "@/components/hadouri-import";
@@ -207,6 +208,7 @@ function Absence({ teachers, initialDate = '' }: { teachers: Teacher[]; initialD
   const [absent, setAbsent] = useState<Set<string>>(new Set());
   const [saved, setSaved] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
+  const [personFilter, setPersonFilter] = useState<"all" | "teacher" | "staff">("all");
   const [msg, setMsg] = useState("");
   const [ok, setOk] = useState("");
   const [saving, setSaving] = useState(false);
@@ -282,31 +284,29 @@ function Absence({ teachers, initialDate = '' }: { teachers: Teacher[]; initialD
     setOk(`تم حفظ الغياب بنجاح (${ar(absent.size)} غائب، ${ar(teachers.length - absent.size)} حاضر)`);
   }
 
-  const list = teachers.filter((t) => t.full_name.includes(q.trim()));
+  const list = teachers.filter((t) => t.full_name.includes(q.trim()) && (personFilter === "all" || (personFilter === "staff" ? t.staff : !t.staff)));
   return (
     <section className="ds-rise">
       <div className="flex flex-wrap items-start gap-3">
         <label className="text-xs text-muted-foreground">التاريخ<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={`${inputCls} mt-1 w-44`} /><Hj d={date} /></label>
         <AttendanceDayModeControl key={date} date={date} onModeChange={setDayMode} />
         <div className="basis-full"><DayOffBanner date={date} note="لا يُسمح بالإدخال في أيام الإجازات حسب التقويم المدرسي." /></div>
-        <div className="relative min-w-52 flex-1"><Search className="absolute right-3 top-3.5 h-4 w-4 text-muted-foreground" /><input placeholder="بحث باسم المعلم" value={q} onChange={(e) => setQ(e.target.value)} className={`${inputCls} pr-9`} /></div>
-        <div className="flex gap-2 text-xs">
-          <span className="rounded-full bg-primary/10 px-3 py-1.5 text-primary">حاضر: {ar(teachers.length - absent.size)}</span>
-          <span className="rounded-full bg-destructive/10 px-3 py-1.5 text-destructive">غائب: {ar(absent.size)}</span>
-        </div>
       </div>
+      <div className="attendance-summary">
+        <StatCard label="حاضر" value={teachers.length - absent.size} tone="present" />
+        <StatCard label="غائب" value={absent.size} tone="absent" />
+      </div>
+      <div className="attendance-search relative"><Search className="absolute right-3 top-3.5 h-4 w-4 text-muted-foreground" /><input placeholder="بحث باسم المعلم" value={q} onChange={(e) => setQ(e.target.value)} className={`${inputCls} pr-9`} /></div>
+      <div className="mt-3 flex flex-wrap gap-2">{([['all', 'الكل'], ['teacher', 'المعلمون'], ['staff', 'الإداريون']] as const).map(([key, label]) => <Button key={key} variant={personFilter === key ? 'default' : 'outline'} className="person-filter-chip" size="sm" aria-pressed={personFilter === key} onClick={() => setPersonFilter(key)}>{label}</Button>)}</div>
       <p className="mt-3 text-xs text-muted-foreground">أشّر على المعلم لتحويله إلى غائب، ومن لم يُؤشَّر عليه يُعدّ حاضرًا في هذا اليوم.</p>
       {msg && <p className="mt-2 text-sm text-destructive">{msg}</p>}
       {ok && !dirty && <p role="status" className="mt-2 text-sm text-primary">{ok}</p>}
-      <div className="mt-4 overflow-hidden rounded-xl border border-border bg-card">
+      <div className="person-list mt-4">
         {list.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">لا يوجد معلمون</p>}
-        {list.map((t, i) => {
+        {list.map((t) => {
           const a = absent.has(t.id);
           return (
-            <label key={t.id} className={`flex cursor-pointer flex-wrap items-center gap-3 border-b border-border px-4 py-3 last:border-0 transition ${a ? "bg-destructive/5" : "hover:bg-muted/50"}`}>
-              <input aria-label={`غياب ${t.full_name}`} type="checkbox" checked={a} onChange={() => toggle(t.id)} className="h-5 w-5 accent-[var(--destructive)]" />
-              <span className="w-6 text-xs text-gold">{ar(i + 1)}</span>
-              <span className="flex-1 text-sm font-medium">{t.full_name}<span className="mr-2 text-xs font-normal text-muted-foreground">{t.specialization}</span>{t.staff && <span className="mr-1 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] text-gold">إداري</span>}</span>
+            <PersonRow key={t.id} name={t.full_name} role={t.specialization} badge={t.staff ? "إداري" : null} tone={t.staff ? "gold" : "royal"} note={<span className={a ? "text-destructive" : "text-success"}>{a ? (excusedIds.has(t.id) ? "غائب بعذر" : "غائب") : attendancePresenceLabel(dayMode)}</span>} actions={<StatusSegment name={t.full_name} value={a ? "absent" : "present"} options={["present", "absent"]} onChange={status => { if ((status === "absent") !== a) toggle(t.id); }} />}>
               {a && <Button type="button" size="sm" variant={isTrainingAbsence({ excused: excusedIds.has(t.id), excuse_note: excuseNotes.get(t.id) }) ? "default" : "outline"} aria-pressed={isTrainingAbsence({ excused: excusedIds.has(t.id), excuse_note: excuseNotes.get(t.id) })} disabled={saving} onClick={e => { e.preventDefault(); void toggleTraining(t.id); }}>لديه دورة تدريبية</Button>}
               {a && saved.has(t.id) && (
                 <>
@@ -314,14 +314,13 @@ function Absence({ teachers, initialDate = '' }: { teachers: Teacher[]; initialD
                   {excusedIds.has(t.id) && excuseNotes.get(t.id) && <span className="max-w-44 truncate text-[11px] text-primary" title={excuseNotes.get(t.id)}>سبب العذر: {excuseNotes.get(t.id)}</span>}
                 </>
               )}
-              <span className={`rounded-full px-3 py-1 text-xs ${a ? (excusedIds.has(t.id) ? "bg-primary text-primary-foreground" : "bg-destructive text-destructive-foreground") : "bg-primary/10 text-primary"}`}>{a ? (excusedIds.has(t.id) ? "غائب بعذر" : "غائب") : attendancePresenceLabel(dayMode)}</span>
-            </label>
+            </PersonRow>
           );
         })}
       </div>
-      <div className="sticky bottom-4 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur">
-        <span className="text-xs text-muted-foreground">{dirty ? "لديك تغييرات غير محفوظة" : "لا توجد تغييرات"}</span>
-        <button onClick={save} disabled={!dirty || saving} className="rounded-lg bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground shadow transition hover:opacity-90 disabled:opacity-50">{saving ? "جارٍ الحفظ…" : "حفظ الغياب"}</button>
+      <div className="attendance-save flex flex-wrap items-center justify-between gap-3">
+        <div><span className="block text-sm font-bold">{ar(teachers.length - absent.size)} حاضر · {ar(absent.size)} غائب</span><span className="text-xs text-muted-foreground">{dirty ? "لديك تغييرات غير محفوظة" : "لا توجد تغييرات"}</span></div>
+        <Button onClick={save} disabled={!dirty || saving}>{saving ? "جارٍ الحفظ…" : "حفظ الغياب"}</Button>
       </div>
     </section>
   );
@@ -567,7 +566,7 @@ function Lateness({ teachers, initialDate = '' }: { teachers: Teacher[]; initial
       <div>
         <h2 className="mb-1 font-display text-lg">السجلات</h2>
         <p className="mb-3 text-[11px] text-muted-foreground sm:hidden">اسحب الجدول جانبيًا لعرض باقي الأعمدة</p>
-        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+        <div className="hidden overflow-x-auto rounded-xl lg:block border border-border bg-card">
           <table className="w-full min-w-[720px] text-sm">
             <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>
               {["التاريخ", "المعلم", "النوع", "الدقائق", "العذر", "تعديل يدوي", ""].map((h, i) => <th key={i} className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">{h}</th>)}
@@ -588,6 +587,13 @@ function Lateness({ teachers, initialDate = '' }: { teachers: Teacher[]; initial
             </tbody>
           </table>
         </div>
+        <div className="lg:hidden">{[...new Set(fRows.map(r => r.late_date))].map(date => <section key={date}><div className="record-day"><span>{date}<Hj d={date} /></span><span className="record-day-count">{ar(fRows.filter(r => r.late_date === date).length)}</span></div><div className="person-list">{fRows.filter(r => r.late_date === date).map(r => <RecordRow key={r.id} name={names[r.teacher_id] ?? "—"} role={teachers.find(t => t.id === r.teacher_id)?.specialization} tone={teachers.find(t => t.id === r.teacher_id)?.staff ? "gold" : "royal"} status="late" statusLabel={KINDS[r.kind].label} time={<>{ar(r.minutes)}{r.event_time && <div>{r.kind === "morning" ? "حضر" : "خرج"} {fmtTime(r.event_time)}{r.shift_time && ` · الدوام ${fmtTime(r.shift_time)}`}</div>}</>}>
+          {KINDS[r.kind].group === "هدر" && <span className="text-xs text-gold">هدر</span>}
+          <span className="text-xs text-muted-foreground">{isFixed(r) ? "حضور مثبّت" : r.excused ? "بعذر" : "بدون عذر"}{r.note && <span className="block">{r.note}</span>}</span>
+          <Button size="sm" variant="outline" onClick={() => toggleExcuse(r)} title="تعديل يدوي">{r.excused ? "إلغاء العذر" : "تحويل إلى عذر"}</Button>
+          {(isFixed(r) || !r.excused) && <Button size="sm" variant="outline" onClick={() => fixAttendance(r)} title="حضر في وقته لكن نسي التسجيل أو تعطل التطبيق">{isFixed(r) ? "إلغاء التثبيت" : "تثبيت الحضور"}</Button>}
+          <Button size="icon" variant="ghost" onClick={() => openEdit(r)} aria-label="تعديل السجل" title="تعديل السجل"><Pencil /></Button><Button size="icon" variant="ghost" onClick={() => remove(r.id)} aria-label="حذف"><Trash2 /></Button>
+        </RecordRow>)}</div></section>)}{fRows.length === 0 && <p className="p-6 text-center text-muted-foreground">{lq ? "لا توجد تأخيرات لهذا الاسم في الفترة المحددة" : "لا توجد سجلات"}</p>}</div>
       </div>
 
       {form && createPortal(
@@ -1687,18 +1693,16 @@ function AbsenceFollowup({ teachers, initialDate = '' }: { teachers: Teacher[]; 
       {selectedDate && <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">متابعة غياب يوم {selectedDate}</h2><Button variant="outline" onClick={() => { setLoading(true); setLoadError(false); setSelectedDate(''); }}>عرض متابعة العام الحالي</Button></div>}
       {leaveForm && <div role="dialog" aria-modal="true" aria-label="تحديد نوع الإجازة" className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/50 p-4"><div className="w-full max-w-md space-y-4 rounded-lg border border-border bg-card p-5"><h2 className="font-display text-xl">تحديد نوع الإجازة</h2><p className="text-sm">{names[leaveForm.row.teacher_id]} · {leaveForm.row.absence_date}</p><select aria-label="نوع الإجازة" value={leaveForm.type} onChange={e => setLeaveForm({ ...leaveForm, type: e.target.value })} className={inputCls}><option value="">اختر نوع الإجازة</option>{LEAVE_TYPES.map(type => <option key={type}>{type}</option>)}<option value="manual">كتابة يدوية</option></select>{leaveForm.type === "manual" && <input aria-label="نوع الإجازة يدويًا" value={leaveForm.note} onChange={e => setLeaveForm({ ...leaveForm, note: e.target.value })} className={inputCls} placeholder="اكتب نوع الإجازة" />}<div className="flex gap-2"><Button disabled={leaveBusy || !leaveForm.type || (leaveForm.type === "manual" && !leaveForm.note.trim())} onClick={async () => { setLeaveBusy(true); const ok = await save(leaveForm.row, { leave_uploaded: true, excused: true, excuse_note: leaveForm.type === "manual" ? leaveForm.note.trim() : leaveForm.type }); setLeaveBusy(false); if (ok) setLeaveForm(null); }}>تأكيد رفع الإجازة</Button><Button variant="outline" disabled={leaveBusy} onClick={() => setLeaveForm(null)}>إلغاء</Button></div></div></div>}
       <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-3 lg:grid-cols-5">
-        {summaries.map(s => <Button key={s.value} variant="outline" disabled={loading || loadError} aria-pressed={filter === s.value} onClick={() => { setFilter(s.value); setQ(''); }} className={`h-auto min-h-24 flex-col whitespace-normal p-3 ${filter === s.value ? 'border-primary bg-primary/10' : 'bg-card'}`}><span className="text-2xl font-bold text-primary">{count(s.value)}</span><span className="text-xs text-muted-foreground">{s.label}</span></Button>)}
+        {summaries.map(s => <StatCard key={s.value} asChild label={s.label} value={count(s.value)}><Button variant="ghost" disabled={loading || loadError} aria-pressed={filter === s.value} onClick={() => { setFilter(s.value); setQ(''); }}><StatCardContent label={s.label} value={count(s.value)} icon={<Clock />} /></Button></StatCard>)}
       </div>
       {filter !== 'all' && <div className="flex items-center justify-between gap-2"><h3 className="font-semibold">{summaries.find(s => s.value === filter)?.label}</h3><Button variant="ghost" size="sm" onClick={() => setFilter('all')}>عرض الجميع</Button></div>}
       <div className="relative"><Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث بالاسم" className="h-11 w-full rounded-xl border border-border bg-card pr-9 pl-3 text-sm" /></div>
       {loadError ? <p role="alert" className="text-sm text-destructive">تعذّر تحميل متابعة الغياب وقرارات الحسم. أعد فتح المتابعة.</p> : loading ? <p className="text-center text-sm text-muted-foreground">جارٍ التحميل…</p> : list.length === 0 ? <p className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">لا توجد حالات مطابقة.</p> : (
-        <div className="grid gap-2">
-          {list.map((r, i) => (
-            <div key={r.id} className="grid gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[1fr_auto_auto] sm:items-center">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary">{(i + 1).toLocaleString("ar-SA", { useGrouping: false })}</span><span className="truncate font-semibold">{names[r.teacher_id] ?? "—"}</span>{r.excused && <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[11px] text-gold">بعذر{r.excuse_note ? `: ${r.excuse_note}` : ""}</span>}</div>
-                <div className="mt-1 text-xs text-muted-foreground">{dayName(r.absence_date)} — {hijri(r.absence_date)} — {r.absence_date}</div>
-              </div>
+        <div>
+          {[...new Set(list.map(r => r.absence_date))].map(date => <section key={date}>
+            <div className="record-day"><span>{dayName(date)} — {hijri(date)} — {date}</span><span className="record-day-count">{ar(list.filter(r => r.absence_date === date).length)}</span></div>
+            <div className="person-list">{list.filter(r => r.absence_date === date).map(r => (
+            <RecordRow key={r.id} name={names[r.teacher_id] ?? "—"} role={teachers.find(t => t.id === r.teacher_id)?.specialization} tone={r.tbl === "staff_absences" ? "gold" : "royal"} status="absent" statusLabel={r.excused ? <>بعذر{r.excuse_note ? `: ${r.excuse_note}` : ""}</> : "غائب"} time={`${dayName(r.absence_date)} — ${hijri(r.absence_date)} — ${r.absence_date}`}>
               {isTrainingAbsence(r) ? <span className="text-sm font-medium text-primary">دورة تدريبية — لا تلزم مساءلة</span> : r.leave_uploaded && !r.accountability_done
                 ? <button disabled title="رُفعت الإجازة فلا تلزم المساءلة" className="cursor-not-allowed rounded-xl border border-border bg-muted px-4 py-2 text-sm font-medium text-muted-foreground line-through opacity-60">عمل المساءلة — لا تلزم</button>
                 : <button onClick={() => toggle(r, "accountability_done")} className={`rounded-xl px-4 py-2 text-sm font-medium transition ${r.accountability_done ? "bg-primary text-primary-foreground" : "border border-destructive/40 bg-destructive/5 text-destructive"}`}>{r.accountability_done ? "✓ تم عمل المساءلة" : "عمل المساءلة"}</button>}
@@ -1715,8 +1719,8 @@ function AbsenceFollowup({ teachers, initialDate = '' }: { teachers: Teacher[]; 
                   </div>
                 );
               })()}
-            </div>
-          ))}
+            </RecordRow>
+          ))}</div></section>)}
         </div>
       )}
     </div>

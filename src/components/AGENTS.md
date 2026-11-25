@@ -9,3 +9,4 @@
 - Temporary assignments use a separate admin-only table with identity snapshots and manual duration/text; they never propagate permanent assignments or permissions, and print through the shared isolated document wrapper.
 - Merged rotations preserve sparse period numbers after deletion; sequential grade navigation awaits saves, and all configured grade drafts share one fitted landscape print sheet so printed values match the editor.
 - Internal function navigation uses FunctionGrid/FunctionCard with existing state and handlers; layout helpers are presentation-only and must never create actions, counts or permissions.
+- PersonRow, StatusSegment, RecordRow, StatCard and ServiceTile are controlled presentation primitives; callers retain records, supported statuses, actions and access checks to prevent visual refactors from changing behavior.

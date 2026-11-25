@@ -4,6 +4,8 @@ import { Radio, Clock, Repeat2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSchoolDayOff } from "@/hooks/use-school-day-off";
 import { classLabel, compareClasses } from "@/lib/schedule-utils";
+import { Button } from "@/components/ui/button";
+import { PersonRow } from "@/components/record-presentation";
 
 type Period = { period_no: number; label: string; start_time: string; end_time: string; season: string };
 type Row = { id: string; teacher: string; cls: string; subject: string; sub?: string };
@@ -153,37 +155,21 @@ export function LivePeriods({ mine = false, staffView = false }: { mine?: boolea
       {state.kind === "live" && !viewing && <div className="sky-track"><div className="sky-fill" style={{ width: `${progress}%` }} /></div>}
 
       {list.length > 0 && day <= 4 && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+        <div className="live-period-picker">
           <span className="ml-1 shrink-0 text-[11px] text-sky-muted">اضغط رقم الحصة للعرض:</span>
           {list.map((x) => {
             const done = cur >= mins(x.end_time);
             const on = p?.period_no === x.period_no;
-            return <button type="button" key={x.period_no} onClick={() => setPicked(x.period_no === autoP?.period_no ? null : x.period_no)} className={`sky-step cursor-pointer ${on ? "is-on" : done ? "is-done" : ""}`} aria-label={`عرض الحصة ${x.period_no}`}>{ar(x.period_no)}</button>;
+            return <Button variant="ghost" type="button" key={x.period_no} onClick={() => setPicked(x.period_no === autoP?.period_no ? null : x.period_no)} className={`sky-step cursor-pointer ${on ? "is-on" : done ? "is-done" : ""}`} aria-label={`عرض الحصة ${x.period_no}`}>{ar(x.period_no)}</Button>;
           })}
-          {viewing && <button type="button" onClick={() => setPicked(null)} className="mr-2 shrink-0 rounded-lg border border-sky-accent/40 px-2 py-1 text-[11px] font-bold text-sky-accent">العودة للمباشر</button>}
+          {viewing && <Button variant="outline" type="button" onClick={() => setPicked(null)} className="live-return text-[11px] font-bold text-sky-accent">العودة للمباشر</Button>}
         </div>
       )}
 
       {p && (loading ? <p className="text-sm text-sky-muted">جارٍ التحميل…</p> : rows.length ? (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {rows.map((r, i) => (
-            <div key={r.id} className={`sky-tile ds-rise ${r.sub ? "is-sub" : ""}`} style={{ animationDelay: `${i * 25}ms` }}>
-              <div className="sky-class">{r.cls}</div>
-              <div className="min-w-0 flex-1">
-                {r.sub ? (
-                  <>
-                    <p className="truncate text-sm font-bold">{r.sub}</p>
-                    <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-sky-muted"><Repeat2 className="h-3 w-3 text-gold" />انتظار بدل {r.teacher}</p>
-                  </>
-                ) : (
-                  <>
-                    <p className="truncate text-sm font-bold">{r.teacher}</p>
-                    <p className="mt-0.5 truncate text-[11px] text-sky-muted">{r.subject}</p>
-                  </>
-                )}
-              </div>
-              {r.sub && <span className="sky-badge">انتظار</span>}
-            </div>
+            <PersonRow key={r.id} name={r.sub ?? r.teacher} role={r.sub ? <><Repeat2 className="h-3 w-3 text-gold" />انتظار بدل {r.teacher}</> : r.subject} tone="tech" actions={<div className="sky-class">{r.cls}</div>} className="rounded-2xl border border-border" style={{ animationDelay: `${i * 25}ms` }}>{r.sub && <span className="sky-badge">انتظار</span>}</PersonRow>
           ))}
         </div>
       ) : <p className="text-sm text-sky-muted">لا توجد حصص مسجلة في الجدول لهذه الحصة.</p>)}

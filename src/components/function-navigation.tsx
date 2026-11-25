@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { AxisIcon } from "@/components/axis-icon";
 import { cn } from "@/lib/utils";
 import type { ComponentProps } from "react";
+import { ServiceTile, ServiceTileContent } from "@/components/record-presentation";
 
 function textOf(children: ReactNode): string {
   return Children.toArray(children).map((child) => {
@@ -41,9 +42,8 @@ export function FunctionCard({ children, active = false, icon, axis = "الإد�
   const label = textOf(children);
   const Icon = icon ?? icons.find(([pattern]) => pattern.test(label))?.[1] ?? ClipboardCheck;
   return (
-    <Button type="button" variant="ghost" aria-pressed={active} {...props} className={cn("function-card", className)} data-active={active}>
-      <AxisIcon icon={Icon} axis={axis} className="function-card-icon" />
-      <span className="function-card-label">{children}</span>
-    </Button>
+    <ServiceTile asChild><Button type="button" variant="ghost" aria-pressed={active} {...props} className={cn("function-card", className)} data-active={active}>
+      <ServiceTileContent icon={<AxisIcon icon={Icon} axis={axis} className="function-card-icon" />} title={<span className="function-card-label">{children}</span>} />
+    </Button></ServiceTile>
   );
 }
