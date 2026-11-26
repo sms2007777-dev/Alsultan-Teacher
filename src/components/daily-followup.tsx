@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Activity, NotebookPen, ArrowUpLeft, AlertTriangle, CalendarClock, CheckCircle2, ClipboardList, FileSignature, RefreshCw, UserX } from "lucide-react";
+import { Activity, ChevronLeft, NotebookPen, ArrowUpLeft, AlertTriangle, CalendarClock, CheckCircle2, ClipboardList, FileSignature, RefreshCw, UserX } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ar } from "@/lib/schedule-utils";
 import { Button } from "@/components/ui/button";
@@ -9,9 +9,7 @@ import type { LatenessFollowupRow } from "@/lib/lateness-followup";
 import { toast } from "sonner";
 import "./daily-followup.css";
 import { useSchoolDayOff } from '@/hooks/use-school-day-off';
-import { dailyMetrics, metricChange } from '@/lib/dashboard-metrics';
-import { MetricTrend } from '@/components/metric-trend';
-import { PersonRow, RecordRow, StatCard, StatCardContent } from '@/components/record-presentation';
+import { PersonRow, RecordRow } from '@/components/record-presentation';
 
 type Overview = {
   absences: { name: string; kind: string; excused: boolean; note: string }[];
@@ -110,36 +108,39 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
     { k: "actions", icon: <CalendarClock className="h-5 w-5" />, n: actions?.rows.length ?? 0, label: "متابعة التأخر", sub: actions ? `إجراءات غير مستكملة · ${ar(year)}هـ` : "تعذّر تحميل المتابعة", alert: !actions || actions.rows.length > 0 },
     { k: "weekly", icon: <NotebookPen className="h-5 w-5" />, n: (weekly?.plan.length ?? 0) + (weekly?.prep.length ?? 0), label: "الخطة الأسبوعية والتحضير", sub: weekly ? `لم تُرسل الخطة ${ar(weekly.plan.length)} · لم يُحضّر ${ar(weekly.prep.length)}` : "تعذّر تحميل بيانات الأسبوع", alert: !weekly || weekly.plan.length + weekly.prep.length > 0 },
   ];
+  const done = tiles.filter((t) => !t.alert).length;
   const go = (to: string, label: string) => isAdmin ? <Button asChild variant="link" size="sm"><Link to={to as never}>{label}<ArrowUpLeft /></Link></Button> : null;
 
   return (
     <section className="daily-followup ds-rise mt-8" aria-label="لوحة المتابعة اليومية">
-      <div className="daily-heading flex flex-wrap items-center gap-3">
-        <span className="daily-heading-icon"><Activity aria-hidden="true" /></span>
-        <div className="min-w-0 flex-1">
-          <h2 className="font-display text-lg font-extrabold sm:text-xl">لوحة المتابعة اليومية</h2>
-          <p className="mt-1 text-xs text-muted-foreground">{hij(date)}</p>
-          {off && <p className="mt-1 text-xs font-bold text-info">{off}</p>}
+      <div className="df-summary">
+        <div className="df-summary-head">
+          <span className="df-ico df-ico-royal"><Activity aria-hidden="true" /></span>
+          <div className="min-w-0 flex-1">
+            <h2 className="font-display text-base font-extrabold sm:text-lg">لوحة المتابعة اليومية</h2>
+            <p className="text-xs text-muted-foreground">{hij(date)}</p>
+            {off && <p className="mt-1 text-xs font-bold text-info">{off}</p>}
+          </div>
+          <div className="flex items-center gap-2"><input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="min-w-0 rounded-xl border border-input bg-card px-3 py-2 text-sm" aria-label="تاريخ المتابعة" />
+          <Button onClick={() => void load()} disabled={busy} variant="outline" size="icon" aria-label="تحديث" title="تحديث"><RefreshCw className={busy ? "animate-spin" : ""} /></Button></div>
         </div>
-        <div className="daily-date flex items-center gap-2"><input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="min-w-0 rounded-md border border-input bg-card px-3 py-2 text-sm" aria-label="تاريخ المتابعة" />
-        <Button onClick={() => void load()} disabled={busy} variant="outline" size="icon" aria-label="تحديث" title="تحديث"><RefreshCw className={busy ? "animate-spin" : ""} /></Button></div>
+        <div className="df-summary-stats">
+          <div><UserX aria-hidden="true" /><b>{ar(data.absences.length)}</b><span>غياب اليوم</span></div>
+          <div><CalendarClock aria-hidden="true" /><b>{ar(data.lateness.length)}</b><span>حالات التأخر</span></div>
+          <div className="df-ring-wrap"><span className="df-ring" style={{ ["--p" as string]: `${Math.round(done / tiles.length * 100)}` }}><b>{ar(Math.round(done / tiles.length * 100))}٪</b></span><span>بنود مكتملة<br />{ar(done)} من {ar(tiles.length)}</span></div>
+        </div>
       </div>
 
-      <div className="mt-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {tiles.map((t) => {
-          const key = t.k === 'actions' || t.k === 'weekly' ? 'late' : t.k;
-          const trend = t.k !== 'weekly';
-          const previous = trend ? history.at(-1)?.[key] : null;
-          const change = previous == null ? null : metricChange(t.n, previous);
-          return (
-          <StatCard key={t.k} asChild label={t.label} value={t.n} tone={t.k === "abs" ? "royal" : t.k === "late" ? "late" : t.k === "sub" ? "present" : t.k === "actions" ? "tech" : t.k === "weekly" ? "tech" : "gold"}><Button variant="ghost" onClick={() => setOpen(open === t.k ? null : t.k)} aria-expanded={open === t.k} aria-controls="daily-followup-details">
-            <StatCardContent label={t.label} value={t.n} icon={t.icon} status={<span className="inline-flex items-center gap-1.5">{t.alert ? <AlertTriangle className="size-3" /> : <CheckCircle2 className="size-3" />}{t.sub}</span>} />
-            {change !== null && <div className={`mt-2 text-xs ${change > 0 ? 'text-warning' : change < 0 ? 'text-success' : 'text-muted-foreground'}`}>{change > 0 ? '+' : ''}{ar(change)}٪ عن اليوم السابق</div>}
-            {trend && <div className="mt-auto w-full pt-1"><MetricTrend values={[...history.map(h => h[key]), t.n]} /></div>}
-          </Button></StatCard>
-        ); })}
+      <div className="df-tiles mt-4">
+        {tiles.map((t) => (
+          <button key={t.k} type="button" className={`df-tile df-${t.k}${open === t.k ? " is-open" : ""}`} onClick={() => setOpen(open === t.k ? null : t.k)} aria-expanded={open === t.k} aria-controls="daily-followup-details">
+            <span className="df-tile-top"><span className="df-tile-label">{t.label}</span><span className="df-ico">{t.icon}</span></span>
+            <span className="df-tile-n">{t.n ? ar(t.n) : <CheckCircle2 className="size-6 text-success" />}</span>
+            <span className="df-tile-foot"><span className={`df-badge ${t.alert ? "is-alert" : "is-ok"}`}>{t.alert ? <AlertTriangle className="size-3" /> : <CheckCircle2 className="size-3" />}{t.n || t.alert ? t.sub : "لا توجد حالات"}</span><span className="df-arrow"><ChevronLeft aria-hidden="true" /></span></span>
+          </button>
+        ))}
       </div>
-
+      <p className="mt-2 text-xs text-muted-foreground">اضغط على أي بطاقة لعرض الأسماء والتفاصيل</p>
 
       {open && <div id="daily-followup-details" className="daily-details mt-4 text-sm">
         <h3 className="mb-3 flex items-center gap-2 font-bold text-primary">{tiles.find(t => t.k === open)?.icon}{tiles.find(t => t.k === open)?.label}</h3>
