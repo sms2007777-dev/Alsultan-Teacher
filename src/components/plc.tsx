@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { ar } from "@/lib/schedule-utils";
 import { PersonIdentity } from "@/components/record-presentation";
+import { PlcReports } from "@/components/plc-report";
 
 type Teacher = { id: string; full_name: string; staff?: boolean };
 type Meeting = { id: string; title: string; meeting_date: string | null; day_name: string; leader_id: string | null; member_ids: string[]; status: string; completed_at: string | null };
@@ -21,7 +22,7 @@ export function Plc() {
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [staff, setStaff] = useState<Teacher[]>([]);
   const [rows, setRows] = useState<Meeting[]>([]);
-  const [view, setView] = useState<"plan" | "stats">("plan");
+  const [view, setView] = useState<"plan" | "stats" | "reports">("plan");
   const [gen, setGen] = useState({ open: false, title: "مجتمع التعلم المهني", from: iso(new Date()), perDay: 1, days: [0, 1, 2, 3, 4] });
   const [edit, setEdit] = useState<string | null>(null);
   const [printing, setPrinting] = useState(false);
@@ -93,7 +94,7 @@ export function Plc() {
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-xl border border-border bg-card p-1">
-          {([["plan", "خطة المجتمعات"], ["stats", "مشاركات المعلمين"]] as const).map(([k, l]) => (
+          {([["plan", "خطة المجتمعات"], ["stats", "مشاركات المعلمين"], ["reports", "نموذج تقرير الجلسة"]] as const).map(([k, l]) => (
             <button key={k} onClick={() => setView(k)} className={`rounded-lg px-4 py-2 text-sm ${view === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{l}</button>
           ))}
         </div>
@@ -169,6 +170,8 @@ export function Plc() {
           })}
         </div>
       )}
+
+      {view === "reports" && <PlcReports />}
 
       {view === "stats" && (
         <div className="overflow-hidden rounded-2xl border border-border bg-card">

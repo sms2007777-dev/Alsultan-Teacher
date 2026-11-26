@@ -3976,6 +3976,72 @@ export type Database = {
         }
         Relationships: []
       }
+      plc_session_reports: {
+        Row: {
+          academic_year: string
+          attendee_names: string[]
+          attendees_count: number | null
+          created_at: string
+          created_by: string | null
+          day_name: string
+          executor_categories: string[]
+          executor_name: string
+          id: string
+          objectives: string[]
+          pd_tool: string
+          results: string[]
+          session_date: string | null
+          session_no: number | null
+          specialization: string
+          target_categories: string[]
+          topic: string
+          updated_at: string
+          venue: string
+        }
+        Insert: {
+          academic_year?: string
+          attendee_names?: string[]
+          attendees_count?: number | null
+          created_at?: string
+          created_by?: string | null
+          day_name?: string
+          executor_categories?: string[]
+          executor_name?: string
+          id?: string
+          objectives?: string[]
+          pd_tool?: string
+          results?: string[]
+          session_date?: string | null
+          session_no?: number | null
+          specialization?: string
+          target_categories?: string[]
+          topic?: string
+          updated_at?: string
+          venue?: string
+        }
+        Update: {
+          academic_year?: string
+          attendee_names?: string[]
+          attendees_count?: number | null
+          created_at?: string
+          created_by?: string | null
+          day_name?: string
+          executor_categories?: string[]
+          executor_name?: string
+          id?: string
+          objectives?: string[]
+          pd_tool?: string
+          results?: string[]
+          session_date?: string | null
+          session_no?: number | null
+          specialization?: string
+          target_categories?: string[]
+          topic?: string
+          updated_at?: string
+          venue?: string
+        }
+        Relationships: []
+      }
       principal_weekly_reports: {
         Row: {
           created_at: string
