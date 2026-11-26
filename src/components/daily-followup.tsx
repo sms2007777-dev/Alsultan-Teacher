@@ -31,17 +31,6 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
   const [data, setData] = useState<Overview | null | undefined>(undefined);
   const [open, setOpen] = useState<Key | null>(null);
   const [busy, setBusy] = useState(false);
-  const [history, setHistory] = useState<ReturnType<typeof dailyMetrics>[]>([]);
-  useEffect(() => {
-    let active = true;
-    setHistory([]);
-    const dates = Array.from({ length: 5 }, (_, i) => { const day = new Date(date + 'T12:00:00'); day.setDate(day.getDate() - (5 - i)); return iso(day); });
-    void Promise.all(dates.map(d => supabase.rpc('daily_followup_overview', { _date: d }))).then(results => {
-      if (!active || results.some(r => r.error || !r.data)) return;
-      setHistory(results.map(r => dailyMetrics(r.data as unknown as Overview)));
-    });
-    return () => { active = false; };
-  }, [date]);
   const [year, setYear] = useState(1448);
   const [actions, setActions] = useState<{ rows: LatenessFollowupRow[]; from: string; to: string } | null>(null);
   const [weekly, setWeekly] = useState<{ plan: string[]; prep: string[] } | null>(null);

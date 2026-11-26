@@ -14,3 +14,37 @@
 @keyframes followup-reveal { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 @media (max-width: 640px) { .daily-date { width: 100%; margin-top: 4px; } .daily-date input { flex: 1; } .daily-metric { padding: 14px; min-height: 190px; } .daily-metric-number { font-size: 28px; } }
 @media (prefers-reduced-motion: reduce) { .daily-metric { transition: none; } .daily-metric:hover, .daily-metric[data-active="true"] { transform: none; } .daily-details { animation: none; } }
+/* Refined follow-up layout */
+.daily-followup .df-summary{background:var(--card);border:1px solid var(--border);border-radius:24px;padding:16px;box-shadow:var(--shadow-sm,0 4px 16px color-mix(in oklab,var(--primary) 8%,transparent))}
+.df-summary-head{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.df-summary-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px;border-top:1px solid var(--border)}
+.df-summary-stats>div{display:flex;align-items:center;gap:10px;padding:12px 8px 2px}
+.df-summary-stats>div+div{border-inline-start:1px solid var(--border)}
+.df-summary-stats svg{width:24px;height:24px;color:var(--primary);flex:none}
+.df-summary-stats b{font-size:26px;font-weight:800;line-height:1}
+.df-summary-stats span{font-size:12px;color:var(--muted-foreground);line-height:1.4}
+.df-ring{--p:0;width:52px;height:52px;flex:none;border-radius:999px;display:grid;place-items:center;background:conic-gradient(var(--primary) calc(var(--p)*1%),var(--muted) 0)}
+.df-ring b{font-size:13px;width:40px;height:40px;border-radius:999px;background:var(--card);display:grid;place-items:center}
+.df-ico{width:40px;height:40px;flex:none;border-radius:14px;display:grid;place-items:center;background:color-mix(in oklab,var(--primary) 10%,var(--card));color:var(--primary);border:1px solid color-mix(in oklab,var(--primary) 18%,transparent)}
+.df-ico svg{width:20px;height:20px;stroke-width:1.75}
+.df-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (min-width:1024px){.df-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.df-tile{display:flex;flex-direction:column;gap:8px;text-align:start;padding:14px;border-radius:20px;background:var(--card);border:1px solid var(--border);transition:transform .2s ease-out,box-shadow .2s ease-out;min-width:0}
+.df-tile:hover{transform:translateY(-2px);box-shadow:0 8px 22px color-mix(in oklab,var(--primary) 12%,transparent)}
+.df-tile:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.df-tile.is-open{border-color:var(--primary);box-shadow:0 0 0 1.5px var(--primary)}
+.df-tile-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.df-tile-label{font-size:15px;font-weight:800;line-height:1.35;min-width:0}
+.df-tile-n{font-size:28px;font-weight:800;line-height:1;color:var(--foreground)}
+.df-tile-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:auto}
+.df-badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;min-width:0;overflow-wrap:anywhere}
+.df-badge.is-alert{background:color-mix(in oklab,var(--destructive) 12%,var(--card));color:var(--destructive)}
+.df-badge.is-ok{background:color-mix(in oklab,var(--success) 12%,var(--card));color:var(--success)}
+.df-arrow{width:30px;height:30px;flex:none;border-radius:999px;display:grid;place-items:center;background:var(--primary);color:var(--primary-foreground)}
+.df-arrow svg{width:16px;height:16px}
+.df-late .df-ico,.df-actions .df-ico{background:color-mix(in oklab,var(--warning) 12%,var(--card));color:var(--warning);border-color:color-mix(in oklab,var(--warning) 22%,transparent)}
+.df-circ .df-ico{background:color-mix(in oklab,var(--accent) 14%,var(--card));color:var(--accent-foreground)}
+.df-weekly .df-ico{background:color-mix(in oklab,var(--info) 12%,var(--card));color:var(--info)}
+@media (max-width:480px){.df-summary-stats b{font-size:22px}.df-summary-stats>div{flex-direction:column;align-items:flex-start;gap:4px}.df-tile-n{font-size:24px}}
+@media (prefers-reduced-motion:reduce){.df-tile{transition:none}.df-tile:hover{transform:none}}
+@media (max-width:640px){.df-summary-head>div:last-child{width:100%}.df-summary-head>div:last-child input{flex:1}}
