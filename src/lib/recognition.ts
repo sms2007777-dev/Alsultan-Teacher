@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { VISIT_TARGET_PER_SEMESTER, semesterFromDate } from "@/lib/visit-exchange";
 import { PD_POINTS_TARGET, inYear, participates, pdPoints } from "@/lib/pd-points";
 
 /** محرك التحفيز: كل مؤشر يُعرّف هنا مرة واحدة، وأي مؤشر جديد يضاف إلى INDICATORS. */
@@ -27,6 +28,7 @@ export const INDICATORS: Indicator[] = [
   { key: "pd_points", label: "نقاط التطوير المهني المستمر (ساعات ٢٥ + المجتمعات المهنية)", badge: "تطوير مهني متميز", weight: 2, score: (t, _, d) => { const p = pdPointsOf(t, d); return p ? Math.min(1, p / PD_POINTS_TARGET) : null; } },
   { key: "evidence", label: "شواهد الأداء الوظيفي ونسبة المدخلات في كل بند", badge: "شواهد أداء مكتملة", weight: 2, score: (t, _, d) => evidencePct(t, d) },
   { key: "accountability", label: "سجل المساءلات (ساعات التأخر وأيام الغياب)", badge: "بلا مساءلات", weight: 3, score: (t, _, d) => { const a = accStats(t, d); return Math.max(0, 1 - a.days * ACC_DAY_PENALTY - (a.minutes / 60) * ACC_HOUR_PENALTY); } },
+  { key: "visit_exchange", label: "تبادل الزيارات الصفية (زيارتان بالفصل)", badge: "تبادل زيارات", weight: 1, score: (t, _, d) => Math.min(1, d.exchanges.filter((r) => r.visitor_teacher_id === t).length / VISIT_TARGET_PER_SEMESTER) },
   { key: "work", label: "متابعة أعمال المعلم والتفاعل", badge: "أعمال متميزة", weight: 2, score: (t, _, d) => avg(d.work.filter((r) => r.teacher_id === t).map((r) => wv(r.value)).filter((x): x is number => x !== null)) },
 ];
 
@@ -84,7 +86,7 @@ export function range(p: Period, ref = new Date()): { from: string; to: string; 
 export async function loadData(from: string, to: string) {
   const wkFrom = iso(new Date(new Date(from).getTime() - 6 * 864e5));
   const visFrom = iso(new Date(new Date(to).getTime() - 120 * 864e5));
-  const [teachers, absences, lateness, assembly, visits, pd, subs, madrasati, work, recs, settings, plc, evidence, tpl, acc, pdProgs, plcYear] = await Promise.all([
+  const [teachers, absences, lateness, assembly, visits, pd, subs, madrasati, work, recs, settings, plc, evidence, tpl, acc, pdProgs, plcYear, exchanges] = await Promise.all([
     supabase.from("teachers").select("id, full_name, user_id").order("full_name"),
     supabase.from("teacher_absences").select("teacher_id, excused").gte("absence_date", from).lte("absence_date", to),
     supabase.from("teacher_lateness").select("teacher_id, excused, minutes").gte("late_date", from).lte("late_date", to),
@@ -102,6 +104,7 @@ export async function loadData(from: string, to: string) {
     supabase.from("accountability_records").select("person_id, is_staff, kind, days, late_duration").in("kind", ["absence", "lateness"]).gte("record_date", from).lte("record_date", to),
     supabase.from("pd_programs").select("teacher_id, duration, duration_unit").eq("year", Number(to.slice(0, 4))).limit(10000),
     supabase.from("plc_meetings").select("leader_id, member_ids, completed_at, meeting_date").eq("status", "done"),
+    supabase.from("visit_exchanges").select("visitor_teacher_id, semester, academic_year").eq("semester", semesterFromDate(to)),
   ]);
   const rawItems = Array.isArray(tpl.data?.items) ? (tpl.data.items as unknown[]) : [];
   const evItems = rawItems.map((it, i) => { const o = it as Record<string, unknown> | null; return String(o && typeof o === "object" ? (o["no"] ?? o["id"] ?? i + 1) : i + 1); });
@@ -109,7 +112,7 @@ export async function loadData(from: string, to: string) {
   return {
     teachers: teachers.data ?? [], absences: absences.data ?? [], lateness: lateness.data ?? [], assembly: assembly.data ?? [],
     visits: visits.data ?? [], pdNames: new Set((pd.data ?? []).map((r) => r.respondent_name.trim())), subs: subs.data ?? [],
-    madrasati: madrasati.data ?? [], work: work.data ?? [], recs: recs.data ?? [], plc: plc.data ?? [], evidence: evidence.data ?? [], evItems, acc: acc.data ?? [], pdProgs: pdProgs.data ?? [], plcYear: (plcYear.data ?? []).filter((m) => inYear(m, Number(to.slice(0, 4)))),
+    madrasati: madrasati.data ?? [], work: work.data ?? [], recs: recs.data ?? [], plc: plc.data ?? [], evidence: evidence.data ?? [], evItems, acc: acc.data ?? [], pdProgs: pdProgs.data ?? [], exchanges: exchanges.data ?? [], plcYear: (plcYear.data ?? []).filter((m) => inYear(m, Number(to.slice(0, 4)))),
     settings: s ? { weights: (s.weights as Record<string, number>) ?? {}, disabled: (s.disabled as string[]) ?? [], threshold: s.threshold, cooldown_days: s.cooldown_days, discipline: { ...DEFAULT_DISCIPLINE, ...((s.discipline as Partial<Discipline>) ?? {}) } } : DEFAULT_SETTINGS,
   };
 }

@@ -6552,6 +6552,7 @@ export type Database = {
         Args: { _date: string; _year: number }
         Returns: Json
       }
+      visit_exchange_directory: { Args: never; Returns: Json }
     }
     Enums: {
       app_role: "admin" | "user" | "teacher" | "staff"

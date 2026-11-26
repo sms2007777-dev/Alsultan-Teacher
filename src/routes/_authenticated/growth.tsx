@@ -15,6 +15,7 @@ import { PdAnnualTracker } from "@/components/pd-annual";
 import { Plc } from "@/components/plc";
 import { MandatoryCourses } from "@/components/mandatory-courses";
 import { ProfessionalLicenses } from "@/components/professional-licenses";
+import { VisitExchangePage } from "@/components/visit-exchange";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -44,7 +45,7 @@ export const Route = createFileRoute("/_authenticated/growth")({
 type Survey = { id: string; audience: string; title: string; intro: string; questions: Question[]; token: string; is_open: boolean; overall_analysis: OverallAnalysis | null };
 type Resp = { id: string; survey_id: string; respondent_name: string; answers: Record<string, string | string[]>; analysis: PersonAnalysis | null; created_at: string };
 type Plan = PlanItem & { id?: string };
-type Tab = "surveys" | "responses" | "plan" | "cpd" | "plc" | "license" | "mandatory";
+type Tab = "surveys" | "responses" | "plan" | "cpd" | "plc" | "license" | "mandatory" | "exchange";
 type PrintView = null | { kind: "person"; r: Resp } | { kind: "all"; s: Survey } | { kind: "plan" };
 
 const PRI: Record<string, string> = { "عالية": "border-destructive/50 bg-destructive/10 text-destructive", "متوسطة": "border-gold/50 bg-gold/15 text-gold", "منخفضة": "border-status/50 bg-status/15 text-status" };
@@ -349,6 +350,7 @@ function GrowthPage() {
           {tabBtn("plc", "مجتمعات التعلم المهنية", Network)}
           {tabBtn("license", "الرخص المهنية", BadgeCheck)}
           {tabBtn("mandatory", "الدورات الإلزامية", ShieldCheck)}
+          {tabBtn("exchange", "تبادل الزيارات", Users)}
         </FunctionGrid>
         <Link to="/growth/workshops" className="ds-card mb-5 flex items-center gap-3 p-4 hover:border-gold"><Users className="h-6 w-6 text-gold" /><b>الورش والدورات التدريبية</b><span className="text-xs text-muted-foreground">سجلات الحضور والطباعة الرسمية</span></Link>
         <ServiceTile asChild legacy><Link to="/growth/volunteering" className="section-nav-card mb-5 flex items-center gap-3 p-4"><HeartHandshake className="section-nav-glyph h-6 w-6" /><b>العمل التطوعي</b><ArrowRight className="ms-auto h-4 w-4 rotate-180" /></Link></ServiceTile>
@@ -464,6 +466,7 @@ function GrowthPage() {
         {tab === "plc" && <Plc />}
         {tab === "license" && <ProfessionalLicenses />}
         {tab === "mandatory" && <MandatoryCourses />}
+        {tab === "exchange" && <VisitExchangePage mode="admin" />}
 
         {tab === "plan" && (
           <div className="space-y-4">

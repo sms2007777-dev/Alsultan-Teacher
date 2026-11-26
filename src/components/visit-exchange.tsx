@@ -63,7 +63,7 @@ export function VisitExchangePage({ mode }: { mode: "admin" | "self" }) {
 
   async function load() {
     const [t, v, ids] = await Promise.all([
-      supabase.from("teachers").select("id, full_name, specialization, teacher_assignments(subject, grade, section)").order("full_name"),
+      supabase.rpc("visit_exchange_directory"),
       supabase.from("visit_exchanges").select("*").order("visit_date", { ascending: false }),
       supabase.rpc("my_teacher_ids"),
     ]);

@@ -1401,6 +1401,13 @@
       "when": 1795594068551,
       "tag": "0199_create_visit_exchanges",
       "breakpoints": true
+    },
+    {
+      "idx": 200,
+      "version": "7",
+      "when": 1795679756451,
+      "tag": "0200_visit_exchange_directory",
+      "breakpoints": true
     }
   ]
 }
