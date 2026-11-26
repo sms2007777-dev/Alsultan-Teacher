@@ -68,7 +68,7 @@ export function VisitExchangePage({ mode }: { mode: "admin" | "self" }) {
       supabase.rpc("my_teacher_ids"),
     ]);
     setTeachers((t.data ?? []) as unknown as Teacher[]);
-    setVisits(((v.data ?? []) as unknown as Omit<VisitExchange, "items">[]).map((x) => ({ ...x, items: parseItems(x.items) })));
+    setVisits(((v.data ?? []) as unknown as (Omit<VisitExchange, "items"> & { items: unknown })[]).map((x) => ({ ...x, items: parseItems(x.items) })));
     setMyIds((ids.data as string[] | null) ?? []);
     setLoading(false);
   }
