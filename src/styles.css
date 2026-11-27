@@ -981,6 +981,10 @@ input,textarea,select,button { font-family:inherit; }
   .function-card-label { min-width:0; max-width:100%; overflow-wrap:anywhere; font-size:14px; font-weight:700; line-height:1.65; }
   .function-card-label > .lucide { display:none; }
   .function-card-icon { flex-shrink:0; }
+  .function-grid-entry[data-entered=false] ~ *, main :has(> .function-grid-entry[data-entered=false]) ~ * { display:none !important; }
+  .function-grid-entry[hidden] { display:none !important; }
+  .function-enter-bar { display:flex; align-items:center; gap:12px; width:100%; min-width:0; padding:10px 14px; border:1px solid var(--section-border); border-radius:var(--radius-card); background:var(--section-surface); box-shadow:var(--section-shadow); }
+  .function-enter-title { min-width:0; font-size:16px; font-weight:800; color:var(--primary); overflow-wrap:anywhere; }
   .internal-layout .section-nav-card { min-height:120px; height:auto; }
   .internal-layout .section-nav-card h2,.internal-layout .section-nav-card h3 { overflow-wrap:anywhere; line-height:1.6; }
   .internal-layout .section-nav-card > .lucide { flex-shrink:0; }
