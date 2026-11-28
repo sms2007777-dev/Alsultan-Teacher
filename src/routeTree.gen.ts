@@ -19,6 +19,7 @@ import { Route as AuthenticatedAdminFollowupRouteImport } from './routes/_authen
 import { Route as AuthenticatedAgendaRouteImport } from './routes/_authenticated/agenda'
 import { Route as AuthenticatedAssignmentsRouteImport } from './routes/_authenticated/assignments'
 import { Route as AuthenticatedCircularsRouteImport } from './routes/_authenticated/circulars'
+import { Route as AuthenticatedCommunicationRouteImport } from './routes/_authenticated/communication'
 import { Route as AuthenticatedCommunityPartnershipRouteImport } from './routes/_authenticated/community-partnership'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedDisciplineRouteImport } from './routes/_authenticated/discipline'
@@ -129,6 +130,12 @@ const AuthenticatedCircularsRoute = AuthenticatedCircularsRouteImport.update({
   path: '/circulars',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedCommunicationRoute =
+  AuthenticatedCommunicationRouteImport.update({
+    id: '/communication',
+    path: '/communication',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCommunityPartnershipRoute =
   AuthenticatedCommunityPartnershipRouteImport.update({
     id: '/community-partnership',
@@ -468,6 +475,7 @@ export interface FileRoutesByFullPath {
   '/agenda': typeof AuthenticatedAgendaRoute
   '/assignments': typeof AuthenticatedAssignmentsRoute
   '/circulars': typeof AuthenticatedCircularsRoute
+  '/communication': typeof AuthenticatedCommunicationRoute
   '/community-partnership': typeof AuthenticatedCommunityPartnershipRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/discipline': typeof AuthenticatedDisciplineRoute
@@ -537,6 +545,7 @@ export interface FileRoutesByTo {
   '/agenda': typeof AuthenticatedAgendaRoute
   '/assignments': typeof AuthenticatedAssignmentsRoute
   '/circulars': typeof AuthenticatedCircularsRoute
+  '/communication': typeof AuthenticatedCommunicationRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/discipline': typeof AuthenticatedDisciplineRoute
   '/doc-requests': typeof AuthenticatedDocRequestsRoute
@@ -607,6 +616,7 @@ export interface FileRoutesById {
   '/_authenticated/agenda': typeof AuthenticatedAgendaRoute
   '/_authenticated/assignments': typeof AuthenticatedAssignmentsRoute
   '/_authenticated/circulars': typeof AuthenticatedCircularsRoute
+  '/_authenticated/communication': typeof AuthenticatedCommunicationRoute
   '/_authenticated/community-partnership': typeof AuthenticatedCommunityPartnershipRouteWithChildren
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/discipline': typeof AuthenticatedDisciplineRoute
@@ -678,6 +688,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/assignments'
     | '/circulars'
+    | '/communication'
     | '/community-partnership'
     | '/dashboard'
     | '/discipline'
@@ -747,6 +758,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/assignments'
     | '/circulars'
+    | '/communication'
     | '/dashboard'
     | '/discipline'
     | '/doc-requests'
@@ -816,6 +828,7 @@ export interface FileRouteTypes {
     | '/_authenticated/agenda'
     | '/_authenticated/assignments'
     | '/_authenticated/circulars'
+    | '/_authenticated/communication'
     | '/_authenticated/community-partnership'
     | '/_authenticated/dashboard'
     | '/_authenticated/discipline'
@@ -964,6 +977,13 @@ declare module '@tanstack/react-router' {
       path: '/circulars'
       fullPath: '/circulars'
       preLoaderRoute: typeof AuthenticatedCircularsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/communication': {
+      id: '/_authenticated/communication'
+      path: '/communication'
+      fullPath: '/communication'
+      preLoaderRoute: typeof AuthenticatedCommunicationRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/community-partnership': {
@@ -1398,6 +1418,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAgendaRoute: typeof AuthenticatedAgendaRoute
   AuthenticatedAssignmentsRoute: typeof AuthenticatedAssignmentsRoute
   AuthenticatedCircularsRoute: typeof AuthenticatedCircularsRoute
+  AuthenticatedCommunicationRoute: typeof AuthenticatedCommunicationRoute
   AuthenticatedCommunityPartnershipRoute: typeof AuthenticatedCommunityPartnershipRouteWithChildren
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDisciplineRoute: typeof AuthenticatedDisciplineRoute
@@ -1452,6 +1473,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAgendaRoute: AuthenticatedAgendaRoute,
   AuthenticatedAssignmentsRoute: AuthenticatedAssignmentsRoute,
   AuthenticatedCircularsRoute: AuthenticatedCircularsRoute,
+  AuthenticatedCommunicationRoute: AuthenticatedCommunicationRoute,
   AuthenticatedCommunityPartnershipRoute:
     AuthenticatedCommunityPartnershipRouteWithChildren,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,

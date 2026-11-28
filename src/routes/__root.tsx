@@ -19,6 +19,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { AppearanceProvider } from '@/components/appearance-switch';
 import { AuthShell, PublicPageShell } from '@/components/auth-shell';
 import { Button } from '@/components/ui/button';
+import { CommunicationPageShare } from '@/components/communication-page-share';
 import { ArrowRight, RotateCw } from 'lucide-react';
 
 function NotFoundComponent() {
@@ -141,6 +142,7 @@ function RootComponent() {
       <AppearanceProvider>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       {publicContent ? <PublicPageShell><Outlet /></PublicPageShell> : <Outlet />}
+      <CommunicationPageShare />
       <Toaster position="top-center" richColors />
       </AppearanceProvider>
     </QueryClientProvider>

@@ -1,5 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Home, Grid2X2, Users, ShieldCheck, BriefcaseBusiness, CalendarDays, FileText, ClipboardList, School, GraduationCap, ChartNoAxesCombined, Eye as PerformanceEye, Award, FlaskConical, Crown, ArrowUpLeft, Bell, Check, ChevronLeft, Eye, FolderUp, EyeOff, HeartHandshake, Inbox, LibraryBig, LogOut, Menu, NotebookPen, Send, Settings, Type, UserCog, X, ZoomIn, ZoomOut } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { getCommunicationAccess } from "@/lib/communication.functions";
 import { AxisIcon } from "@/components/axis-icon";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -55,6 +57,7 @@ const sections = [
   { title: "شواهد الأداء والتقارير", description: "توثيق الأثر والإنجاز", icon: FileText, group: "الجودة" },
   { title: "الاختبارات والكنترول", description: "إدارة الاختبارات والنتائج", icon: FlaskConical, group: "الجودة" },
   { title: "الخطط والمتابعة والتقارير", description: "خطط المدرسة ومتابعة إنجازها ومركز التقارير الموثقة", icon: ClipboardList, group: "الجودة" },
+  { title: "مركز التواصل", description: "الرسائل والتقارير وقوائم المشاركة عبر واتساب", icon: Send, group: "الإدارة" },
 ] as const;
 const groups = ["الإدارة", "التعليم", "الجودة"] as const;
 const arabicDigits = (n: number) => String(n).padStart(2, "0").replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩".charAt(Number(d)));
@@ -75,6 +78,7 @@ function Index() {
   const [newPasswordValue, setNewPasswordValue] = useState("");
   const [zoom, setZoom] = useState(1);
   const { isAdmin, isTeacher, isStaff, user } = Route.useRouteContext();
+  const { data: canCommunicate } = useQuery({ queryKey: ["communication-access", user.id], queryFn: () => getCommunicationAccess(), staleTime: 30000 });
   const [myTasks, setMyTasks] = useState<MyTask[]>([]);
   const [capacities, setCapacities] = useState<string[]>([]);
   const [notifs, setNotifs] = useState<{ id: string; title: string; body: string; created_at: string; is_read: boolean }[]>([]);
@@ -87,8 +91,10 @@ function Index() {
     || (path === "/participation")
     || (path === "/community-partnership" && hasCommunity)
     || path === "/plans"
-    || (path === "/admin-followup" && hasFollowup);
+    || (path === "/admin-followup" && hasFollowup)
+    || (path === "/communication" && canCommunicate === true);
   const showSection = (title: string, group: string) => group !== ""
+    && (title !== "مركز التواصل" || canCommunicate === true)
     && (title !== "أجندة المتابعة المدرسية" || isAdmin)
     && (title !== "الشراكة المجتمعية" || isAdmin || hasCommunity)
     && (isAdmin || title === "الخطط والمتابعة والتقارير" || !["إدارة المستخدمين", "متابعة الإداريين", "الاختبارات والكنترول", ...(isStaff && !isTeacher ? ["أعمال المعلم"] : [])].includes(title));
@@ -219,7 +225,7 @@ function Index() {
                     {(() => {
                       const cls = "group flex cursor-pointer items-center gap-3.5 rounded-lg px-2.5 py-2.5 text-[15px] font-bold text-rail-muted transition-colors duration-300 hover:bg-rail-active hover:text-rail-foreground";
                       const c = (<><AxisIcon icon={Icon} axis={s.group} />{s.title}</>);
-                      let lt: string | null = s.title === "أجندة المتابعة المدرسية" ? "/agenda" : s.title === "المكتبة التعليمية الذكية" ? "/educational-library" : s.title === "الشراكة المجتمعية" ? "/community-partnership" : s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : s.title === "منصة مدرستي" ? "/madrasati" : s.title === "أعمال المعلم" ? "/teacher-work" : s.title === "النمو المهني" ? "/growth" : s.title === "إدارة الأداء الوظيفي" ? "/visits" : s.title === "التحفيز والتكريم" ? "/recognition" : s.title === "شواهد الأداء والتقارير" ? "/performance" : s.title === "الخطط والمتابعة والتقارير" ? "/plans" : s.title === "الاختبارات والكنترول" ? "/exams" : s.title === "التعاميم والاستبانات" ? "/circulars" : s.title === "التقويم الخارجي" ? "/external-eval" : null;
+                      let lt: string | null = s.title === "مركز التواصل" ? "/communication" : s.title === "أجندة المتابعة المدرسية" ? "/agenda" : s.title === "المكتبة التعليمية الذكية" ? "/educational-library" : s.title === "الشراكة المجتمعية" ? "/community-partnership" : s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : s.title === "منصة مدرستي" ? "/madrasati" : s.title === "أعمال المعلم" ? "/teacher-work" : s.title === "النمو المهني" ? "/growth" : s.title === "إدارة الأداء الوظيفي" ? "/visits" : s.title === "التحفيز والتكريم" ? "/recognition" : s.title === "شواهد الأداء والتقارير" ? "/performance" : s.title === "الخطط والمتابعة والتقارير" ? "/plans" : s.title === "الاختبارات والكنترول" ? "/exams" : s.title === "التعاميم والاستبانات" ? "/circulars" : s.title === "التقويم الخارجي" ? "/external-eval" : null;
                       
                       if (s.title === "الصندوق والطلبات") return <Link to="/participation" className={cls}>{c}</Link>;
                       return lt && canOpen(lt) ? <Link to={lt as "/discipline"} className={cls}>{c}</Link> : <span className={cls}>{c}</span>;
@@ -391,7 +397,7 @@ function Index() {
                         const cls = "ds-rise group";
                         const st = { animationDelay: `${120 + (gi * 4 + i) * 45}ms` };
                         const content = <ServiceTileContent icon={<AxisIcon icon={Icon} axis={s.group} />} title={<h3>{s.title}</h3>} description={s.description} number={arabicDigits(idx + 1)} />;
-                        let lt2: string | null = s.title === "أجندة المتابعة المدرسية" ? "/agenda" : s.title === "المكتبة التعليمية الذكية" ? "/educational-library" : s.title === "الشراكة المجتمعية" ? "/community-partnership" : s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : s.title === "منصة مدرستي" ? "/madrasati" : s.title === "أعمال المعلم" ? "/teacher-work" : s.title === "النمو المهني" ? "/growth" : s.title === "إدارة الأداء الوظيفي" ? "/visits" : s.title === "التحفيز والتكريم" ? "/recognition" : s.title === "شواهد الأداء والتقارير" ? "/performance" : s.title === "الخطط والمتابعة والتقارير" ? "/plans" : s.title === "الاختبارات والكنترول" ? "/exams" : s.title === "التعاميم والاستبانات" ? "/circulars" : s.title === "التقويم الخارجي" ? "/external-eval" : null;
+                        let lt2: string | null = s.title === "مركز التواصل" ? "/communication" : s.title === "أجندة المتابعة المدرسية" ? "/agenda" : s.title === "المكتبة التعليمية الذكية" ? "/educational-library" : s.title === "الشراكة المجتمعية" ? "/community-partnership" : s.title === "إدارة المستخدمين" ? "/users" : s.title === "الانضباط المدرسي" ? "/discipline" : s.title === "التكليفات واللجان" ? "/assignments" : s.title === "الجدول المدرسي" ? "/schedule" : s.title === "منصة مدرستي" ? "/madrasati" : s.title === "أعمال المعلم" ? "/teacher-work" : s.title === "النمو المهني" ? "/growth" : s.title === "إدارة الأداء الوظيفي" ? "/visits" : s.title === "التحفيز والتكريم" ? "/recognition" : s.title === "شواهد الأداء والتقارير" ? "/performance" : s.title === "الخطط والمتابعة والتقارير" ? "/plans" : s.title === "الاختبارات والكنترول" ? "/exams" : s.title === "التعاميم والاستبانات" ? "/circulars" : s.title === "التقويم الخارجي" ? "/external-eval" : null;
                         
                       if (s.title === "الصندوق والطلبات") return <ServiceTile asChild key={s.title}><Link to="/participation" className={cls} style={st}>{content}</Link></ServiceTile>;
                       return lt2 && canOpen(lt2)
