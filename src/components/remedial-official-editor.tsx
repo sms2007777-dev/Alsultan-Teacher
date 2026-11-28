@@ -3,6 +3,7 @@ import { Plus, Trash2, CheckCircle, Save, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { SignaturePad } from '@/components/signature-pad';
+import { appreciation } from '@/lib/appreciation';
 import { supabase } from '@/integrations/supabase/client';
 import type { Plan } from '@/components/results-plans';
 import { canApproveSteps, officialOf, planApprovalSnapshot, sameSnapshot, subjectGoalReview, type RemedialOfficial } from '@/lib/remedial-official';
@@ -54,7 +55,7 @@ export function RemedialOfficialEditor({ analysisId, plan, onClose, onSaved }: {
     const { data, error } = await supabase.rpc('save_remedial_steps', { _analysis_id: analysisId, _plan_id: plan.id, _official: JSON.parse(JSON.stringify(o)), _approve: approve, _signature: approve ? sig! : '' });
     setBusy(false);
     if (error) { toast.error(error.message); return; }
-    onSaved(data as unknown as Plan); toast.success(approve ? 'اعتمدت الخطة وأصبحت متاحة للمشرف' : 'حُفظت خطوات الخطة'); onClose();
+    onSaved(data as unknown as Plan); toast.success(approve ? `اعتمدت الخطة وأصبحت متاحة للمشرف، ${appreciation("plan_approval")}` : 'حُفظت خطوات الخطة'); onClose();
   };
   const text = (key: 'diagnosis' | 'causes' | 'baseline' | 'recommendations' | 'counselor' | 'evaluationDate', title: string) => <label className="grid gap-1 text-xs font-bold text-muted-foreground">{title}<textarea className={field} rows={2} value={o[key]} onChange={e => setO({ ...o, [key]: e.target.value })} /></label>;
   function rows<K extends 'goals' | 'steps' | 'weekly' | 'evaluations'>(key: K, title: string, columns: [string, string][], empty: RemedialOfficial[K][number]) {

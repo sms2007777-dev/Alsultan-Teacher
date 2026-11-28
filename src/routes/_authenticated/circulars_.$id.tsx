@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { PdfPages } from "@/components/pdf-pages";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
+import { appreciation } from "@/lib/appreciation";
 import { type CEvent, type Circular, type Recipient, deliverFile, exportCsv, fmtDT, fmtNo, shortName, statusOf } from "@/lib/circulars";
 
 export const Route = createFileRoute("/_authenticated/circulars_/$id")({
@@ -75,7 +76,7 @@ function CircularView() {
     const { error } = await supabase.rpc("circular_sign", { _id: id, _signature: image, _save: !useSaved && save });
     setBusy(false);
     if (error) { toast.error(error.message); return; }
-    toast.success("تم تسجيل توقيعك"); await load();
+    toast.success(`تم تسجيل توقيعك، ${appreciation("circular_signature")}`); await load();
   }
 
   async function toggleSigned(r: Recipient, on: boolean) {

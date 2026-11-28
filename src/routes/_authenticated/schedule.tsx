@@ -6,6 +6,7 @@ import { MergedClassRotation } from "@/components/merged-class-rotation";
 import { saveTimetable, normalizeClass, timetableClassKey } from "@/lib/school-timetable";
 import { Button } from "@/components/ui/button";
 import { printPage } from "@/lib/print";
+import { appreciation } from "@/lib/appreciation";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -989,6 +990,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
             .substitution-print-table tr{break-inside:avoid!important;page-break-inside:avoid!important}
             .substitution-print-table .sub-period-badge{width:${bd}mm!important;height:${bd}mm!important;font-size:${fs}px!important;border-width:1px!important}
             .substitution-print-table .sub-staff-tag{display:none!important}
+            .schedule-print-note{margin-top:3mm!important;font-size:9px!important;font-weight:700!important;color:var(--royal-700)!important}
           }`}</style>); })()}
         <PrintHead title="جدول الانتظار اليومي" sub={dayLine(date)} />
         <div className="no-print mb-4 grid gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[200px_1fr]">
@@ -1112,6 +1114,7 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
             </tbody>
           </table>
         </div>
+        <p className="schedule-print-note print-only hidden">{appreciation("standby_signature")}</p>
       </section>
       <aside className="no-print h-fit rounded-2xl border border-border bg-card p-4">
         <h3 className="mb-1 font-display text-lg">ميزان العدالة</h3>
@@ -1165,6 +1168,7 @@ function TeacherSelfView({ teachers, slots }: { teachers: Teacher[]; slots: Slot
       <div className="no-print rounded-2xl border border-border bg-card p-4">
         <h3 className="mb-2 font-display text-lg">انتظاري اليوم</h3>
         {!todaySubs.length ? <p className="mb-4 text-sm text-muted-foreground">ليس لديك حصص انتظار اليوم.</p> : <ul className="mb-4 space-y-1 text-sm">{todaySubs.map((s, i) => <li key={i} className="flex justify-between rounded-lg border border-primary/30 bg-primary/5 px-3 py-2"><b>الحصة {ar(s.period)}</b><span>{s.subject} — {classLabel(s.grade, s.section)}</span></li>)}</ul>}
+        <p className="mb-4 text-xs text-muted-foreground">{appreciation("standby_self")}</p>
         <h3 className="mb-2 font-display text-lg">حصص الانتظار القادمة</h3>
         {!mySubs.length ? <p className="text-sm text-muted-foreground">لا توجد حصص انتظار مسندة إليك.</p> : (
           <ul className="space-y-1 text-sm">{mySubs.map((s, i) => <li key={i} className="flex justify-between border-b border-border py-1.5"><span>{hijri(s.sub_date)} · الحصة {ar(s.period)}</span><span>{s.subject} — {classLabel(s.grade, s.section)}</span></li>)}</ul>

@@ -18,8 +18,8 @@ vi.mock("@tanstack/react-start", () => ({
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: "auth-required" }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: mocks.adminFrom } }));
 
-import { ensureAdminAccount } from "./admin-bootstrap.functions";
-const invoke = ensureAdminAccount as unknown as (input: { context: { userId: string; supabase: { rpc: ReturnType<typeof vi.fn> } } }) => Promise<unknown>;
+import { ensureAdminHandler } from "./admin-bootstrap.functions";
+const invoke = ensureAdminHandler as unknown as (input: { context: { userId: string; supabase: { rpc: ReturnType<typeof vi.fn> } } }) => Promise<unknown>;
 
 describe("admin bootstrap authorization", () => {
   beforeEach(() => { mocks.adminFrom.mockClear(); });

@@ -9,6 +9,7 @@ import { parentMessage, proposedCard, studentMeasurement, automaticCardMeasureme
 import type { SuccessAnalysis } from "@/lib/student-success";
 import { getCardApproval, approveParentCard } from "@/lib/parent-card-approval.functions";
 import { SignaturePad } from "@/components/signature-pad";
+import { appreciation } from "@/lib/appreciation";
 import { MOTIVATION, excellenceCard, excellenceMessage, waPhone, singleCardTeacher } from "@/lib/parent-cards";
 import { gradeSectionLabel } from "@/lib/grade-order";
 import { successGrade, successSection } from '@/lib/student-success';
@@ -117,7 +118,7 @@ export function ParentCards({ plan, students, max, info, analysisId, analyses = 
               <Button disabled={busy || !reviewed || !signature || !analysisId} onClick={async () => {
                 if (!analysisId || !signature) return;
                 setBusy(true);
-                try { await onSave(name, draft); setMessage(null); const result = await approve({ data: { analysisId, planId: plan.id, student: name, signature, snapshot: approvalSnapshot } }); setApproval(result); toast.success("اعتمد المعلم البطاقة وأصبحت جاهزة للمشاركة"); }
+                try { await onSave(name, draft); setMessage(null); const result = await approve({ data: { analysisId, planId: plan.id, student: name, signature, snapshot: approvalSnapshot } }); setApproval(result); toast.success(`اعتمد المعلم البطاقة وأصبحت جاهزة للمشاركة، ${appreciation("parent_card_approval")}`); }
                 catch (e) { toast.error(e instanceof Error ? e.message : "تعذّر الاعتماد"); }
                 finally { setBusy(false); }
               }}><Check /> اعتماد وتوقيع البطاقة</Button>

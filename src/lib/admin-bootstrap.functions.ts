@@ -1,9 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Database } from "@/integrations/supabase/types";
 
 const ADMIN_EMAIL = "s.m.s.2007777@gmail.com";
 
-export const ensureAdminAccount = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+type AdminContext = { userId: string; supabase: SupabaseClient<Database> };
+
+export async function ensureAdminHandler({ context }: { context: AdminContext }) {
   const { data: isAdmin, error: accessError } = await context.supabase.rpc("has_role", {
     _user_id: context.userId,
     _role: "admin",
@@ -53,4 +57,8 @@ export const ensureAdminAccount = createServerFn({ method: "POST" }).middleware(
   if (roleError) throw roleError;
 
   return { ready: true };
-});
+}
+
+export const ensureAdminAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(ensureAdminHandler);
