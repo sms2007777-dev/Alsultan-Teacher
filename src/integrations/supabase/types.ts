@@ -1294,6 +1294,164 @@ export type Database = {
         }
         Relationships: []
       }
+      communication_batches: {
+        Row: {
+          created_at: string
+          id: string
+          status: string
+          title: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          status?: string
+          title: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          status?: string
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      communication_contacts: {
+        Row: {
+          category: string
+          full_name: string
+          grade: string
+          id: string
+          phone: string
+          source_key: string | null
+          student_name: string
+          updated_at: string
+        }
+        Insert: {
+          category?: string
+          full_name: string
+          grade?: string
+          id?: string
+          phone?: string
+          source_key?: string | null
+          student_name?: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          full_name?: string
+          grade?: string
+          id?: string
+          phone?: string
+          source_key?: string | null
+          student_name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      communication_messages: {
+        Row: {
+          batch_id: string
+          body: string
+          confirmed_at: string | null
+          created_at: string
+          id: string
+          kind: string
+          opened_at: string | null
+          phone: string
+          recipient_key: string
+          recipient_name: string
+          sequence: number
+          status: string
+          user_id: string
+        }
+        Insert: {
+          batch_id: string
+          body: string
+          confirmed_at?: string | null
+          created_at?: string
+          id?: string
+          kind: string
+          opened_at?: string | null
+          phone: string
+          recipient_key: string
+          recipient_name: string
+          sequence: number
+          status?: string
+          user_id: string
+        }
+        Update: {
+          batch_id?: string
+          body?: string
+          confirmed_at?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          opened_at?: string | null
+          phone?: string
+          recipient_key?: string
+          recipient_name?: string
+          sequence?: number
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "communication_messages_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "communication_batches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      communication_settings: {
+        Row: {
+          allow_edit: boolean
+          country_code: string
+          school_name: string
+          signature: string
+          user_id: string
+        }
+        Insert: {
+          allow_edit?: boolean
+          country_code?: string
+          school_name?: string
+          signature?: string
+          user_id: string
+        }
+        Update: {
+          allow_edit?: boolean
+          country_code?: string
+          school_name?: string
+          signature?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      communication_templates: {
+        Row: {
+          body: string
+          id: string
+          kind: string
+          user_id: string
+        }
+        Insert: {
+          body: string
+          id?: string
+          kind: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          id?: string
+          kind?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       community_records: {
         Row: {
           created_at: string
@@ -6232,6 +6390,21 @@ export type Database = {
       committee_file_access: {
         Args: { _name: string; _write: boolean }
         Returns: boolean
+      }
+      communication_create_batch: {
+        Args: { _items: Json; _title: string }
+        Returns: string
+      }
+      communication_directory: {
+        Args: { _offset?: number }
+        Returns: {
+          category: string
+          full_name: string
+          grade: string
+          person_key: string
+          phone: string
+          student_name: string
+        }[]
       }
       community_survey_info: { Args: { _hash: string }; Returns: Json }
       community_survey_submit: {
