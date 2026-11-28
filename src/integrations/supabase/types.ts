@@ -4955,6 +4955,7 @@ export type Database = {
           file_path: string | null
           id: string
           items: Json
+          plan_kind: string
           result_data: Json | null
           title: string
           updated_at: string
@@ -4968,6 +4969,7 @@ export type Database = {
           file_path?: string | null
           id?: string
           items?: Json
+          plan_kind?: string
           result_data?: Json | null
           title?: string
           updated_at?: string
@@ -4981,6 +4983,7 @@ export type Database = {
           file_path?: string | null
           id?: string
           items?: Json
+          plan_kind?: string
           result_data?: Json | null
           title?: string
           updated_at?: string
@@ -6665,6 +6668,7 @@ export type Database = {
           file_path: string | null
           id: string
           items: Json
+          plan_kind: string
           result_data: Json | null
           title: string
           updated_at: string
