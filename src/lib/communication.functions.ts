@@ -53,3 +53,10 @@ export const getCommunicationHistory = createServerFn({method:'GET'}).middleware
   if(data.status) query=query.eq('status',data.status); if(data.kind) query=query.eq('kind',data.kind);
   const result=await query.range(data.page*50,data.page*50+49); if(result.error) throw new Error('تعذر تحميل سجل الرسائل.'); return {rows:result.data??[],total:result.count??0};
 });
+export const importStudentContacts = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(z.object({rows:z.array(z.object({student_id:z.string().trim().min(1).max(50),student_name:z.string().trim().min(2).max(200),grade:z.string().trim().min(1).max(50),section:z.string().max(20),phone:z.string().max(40)})).min(1).max(3000)})).handler(async ({data,context})=>{
+  const {data:allowed,error:accessError}=await context.supabase.rpc('can_view_daily_followup'); if(accessError || !allowed) throw new Error('مركز التواصل متاح للمدير والوكلاء فقط.');
+  const now=new Date().toISOString();
+  const rows=data.rows.map(r=>{ const phone=normalizeWhatsAppPhone(r.phone); if(!phone) throw new Error(`تحقق من رقم ${r.student_name}.`); return {source_key:`import-student:${r.student_id}`,full_name:`ولي أمر ${r.student_name}`,phone,category:'parent',student_name:r.student_name,grade:r.section?`${r.grade} / ${r.section}`:r.grade,updated_at:now}; });
+  for(let i=0;i<rows.length;i+=500){ const {error}=await context.supabase.from('communication_contacts').upsert(rows.slice(i,i+500),{onConflict:'source_key'}); if(error) throw new Error(`تعذر حفظ الطلاب (حُفظ ${i} قبل التوقف).`); }
+  return {saved:rows.length};
+});
