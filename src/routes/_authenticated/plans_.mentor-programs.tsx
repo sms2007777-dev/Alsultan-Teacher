@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Loader2, Plus, Search } from "lucide-react";
+import { ArrowRight, Check, Loader2, Pencil, Plus, Printer, Search, Trash2, X } from "lucide-react";
+import { PrintHeader } from "@/components/print-header";
+import { printPage } from "@/lib/print";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -21,6 +23,8 @@ function MentorProgramsPage() {
   const [cat, setCat] = useState<MentorCategory>("counselor");
   const [q, setQ] = useState("");
   const [newText, setNewText] = useState("");
+  const [editId, setEditId] = useState<string | null>(null);
+  const [draft, setDraft] = useState({ text: "", owner: "", target_group: "" });
   const load = async () => {
     const { data, error } = await supabase.from("school_plans").select("id,category,title,items,updated_at").eq("plan_kind", "noor_programs");
     if (error) toast.error("تعذّر تحميل البرامج");
@@ -47,6 +51,13 @@ function MentorProgramsPage() {
     const m = markMentorProgram(i, s);
     return patch(i.id, { status: m.status, progress: m.progress, ...(s === "done" ? { done_on: i.done_on || today() } : {}) });
   };
+  const remove = (i: MentorProgram) => { if (confirm(`حذف البرنامج «${i.text}» نهائيًا؟`)) void save(items.filter((x) => x.id !== i.id)); };
+  const startEdit = (i: MentorProgram) => { setEditId(i.id); setDraft({ text: i.text, owner: i.owner ?? "", target_group: i.target_group ?? "" }); };
+  const saveEdit = async () => {
+    if (!draft.text.trim()) { toast.error("اسم البرنامج مطلوب"); return; }
+    await patch(editId!, { text: draft.text.trim(), owner: draft.owner.trim(), target_group: draft.target_group.trim() }); setEditId(null);
+  };
+  const statusLabel = (i: MentorProgram) => i.status === "done" ? "نُفذ" : i.status === "not" ? "لم ينفذ" : "بانتظار";
   const add = async () => {
     const row = { text: newText.trim(), status: null } as MentorProgram;
     if (programIssues(row).length) { toast.error("اكتب اسم البرنامج"); return; }
@@ -54,10 +65,11 @@ function MentorProgramsPage() {
   };
 
   return (
-    <div dir="rtl" className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
+    <><div dir="rtl" className="mx-auto max-w-5xl px-4 py-6 sm:px-6 print:hidden">
       <div className="mb-5 flex min-w-0 items-center gap-3">
         <Link to="/plans" className="rounded-lg border border-border p-2 hover:border-primary" aria-label="رجوع"><ArrowRight className="h-4 w-4" /></Link>
-        <h1 className="min-w-0 truncate text-xl font-extrabold">متابعة برامج الموجهين في نور</h1>
+        <h1 className="min-w-0 flex-1 truncate text-xl font-extrabold">متابعة برامج الموجهين في نور</h1>
+        {plan && <Button variant="outline" onClick={() => printPage()}><Printer className="h-4 w-4" />طباعة</Button>}
       </div>
       {loading ? <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin" /></div> : !rows.length ? <p className="py-16 text-center text-muted-foreground">لا توجد برامج متاحة لحسابك.</p> : <>
         <div className="mb-4 grid grid-cols-2 gap-2" role="tablist">
@@ -75,7 +87,17 @@ function MentorProgramsPage() {
           {shown.map((i, n) => {
             const late = i.status !== "done" && !!i.due_on && i.due_on < today();
             return <li key={i.id} className={`rounded-xl border p-3 ${late ? "border-destructive/60" : "border-border"}`}>
-              <div className="font-bold">{ad(n + 1)}. {i.text}</div>
+              {editId === i.id ? <div className="grid gap-2">
+                <input aria-label="اسم البرنامج" value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} className="rounded-md border border-border bg-background px-2 py-1 font-bold" />
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <input aria-label="الموجه المسؤول" placeholder="الموجه المسؤول" value={draft.owner} onChange={(e) => setDraft({ ...draft, owner: e.target.value })} className="rounded-md border border-border bg-background px-2 py-1" />
+                  <input aria-label="المستهدفون" placeholder="المستهدفون" value={draft.target_group} onChange={(e) => setDraft({ ...draft, target_group: e.target.value })} className="rounded-md border border-border bg-background px-2 py-1" />
+                </div>
+                <div className="flex gap-2"><Button size="sm" onClick={saveEdit}><Check className="h-4 w-4" />حفظ</Button><Button size="sm" variant="outline" onClick={() => setEditId(null)}><X className="h-4 w-4" />إلغاء</Button></div>
+              </div> : <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+                <div className="min-w-0 font-bold">{ad(n + 1)}. {i.text}</div>
+                <div className="flex shrink-0 gap-1"><Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => startEdit(i)}><Pencil className="h-4 w-4" /></Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(i)}><Trash2 className="h-4 w-4 text-destructive" /></Button></div>
+              </div>}
               <div className="mt-1 flex flex-wrap gap-x-4 text-xs text-muted-foreground">
                 {i.owner && <span>الموجه: {i.owner}</span>}{i.target_group && <span>المستهدفون: {i.target_group}</span>}{i.due && <span>الفترة: {ad(i.due)}</span>}{i.note && <span>{i.note}</span>}{late && <span className="font-bold text-destructive">متأخر</span>}
               </div>
@@ -91,5 +113,13 @@ function MentorProgramsPage() {
         <div className="mt-4 flex gap-2"><input value={newText} onChange={(e) => setNewText(e.target.value)} placeholder="إضافة برنامج يدويًا" className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2" /><Button onClick={add}><Plus className="h-4 w-4" />إضافة</Button></div>
       </>}
     </div>
+    {plan && <div dir="rtl" className="mentor-print hidden print:block">
+      <style>{`@media print{@page{size:A4 portrait;margin:10mm}.mentor-print table{width:100%;border-collapse:collapse;font-size:10pt}.mentor-print th,.mentor-print td{border:1px solid #888;padding:4px;text-align:right;vertical-align:top}.mentor-print th{background:#eee}.mentor-print tr{break-inside:avoid}}`}</style>
+      <PrintHeader title={`متابعة ${plan.title}`} />
+      <p className="my-2 text-sm">الإجمالي {ad(stats.total)} · نُفذ {ad(stats.done)} · لم ينفذ {ad(stats.not)} · بانتظار {ad(stats.pending)} · متأخر {ad(stats.overdue)}</p>
+      <table><thead><tr><th>م</th><th>البرنامج</th>{cat === "counselor" ? <th>الموجه</th> : <th>الفترة</th>}<th>المستهدفون</th><th>موعد التنفيذ</th><th>تاريخ التنفيذ</th><th>الحالة</th></tr></thead>
+        <tbody>{items.map((i, n) => <tr key={i.id}><td>{ad(n + 1)}</td><td>{i.text}</td><td>{cat === "counselor" ? i.owner : ad(i.due ?? "")}</td><td>{i.target_group}</td><td>{ad(i.due_on ?? "")}</td><td>{ad(i.done_on ?? "")}</td><td>{statusLabel(i)}</td></tr>)}</tbody></table>
+    </div>}
+    </>
   );
 }
