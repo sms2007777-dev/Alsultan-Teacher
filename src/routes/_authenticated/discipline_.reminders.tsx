@@ -4,7 +4,7 @@ import { ArrowRight, Loader2, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { whatsAppLink } from "@/lib/communication";
+import { whatsAppLink, preferWhatsAppWeb } from "@/lib/communication";
 import { buildReminders, dayName, holidayOn, reminderMessage, REMINDER_TITLES, type Holiday, type Person, type Reminder } from "@/lib/duty-reminders";
 
 export const Route = createFileRoute("/_authenticated/discipline_/reminders")({
@@ -53,7 +53,7 @@ function RemindersPage() {
   }, [date]);
 
   const open = (r: Reminder) => {
-    try { window.open(whatsAppLink(r.phone ?? "", reminderMessage(r, date)), "_blank", "noopener"); setOpened((o) => new Set(o).add(r.key)); }
+    try { window.open(whatsAppLink(r.phone ?? "", reminderMessage(r, date), "966", preferWhatsAppWeb()), "_blank", "noopener"); setOpened((o) => new Set(o).add(r.key)); }
     catch (e) { toast.error(e instanceof Error ? e.message : "تعذّر فتح واتساب"); }
   };
 

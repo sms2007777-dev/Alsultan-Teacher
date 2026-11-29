@@ -16,10 +16,20 @@ export function normalizeWhatsAppPhone(raw: string, country = '966'): string | n
   if (digits.startsWith('966')) return /^9665\d{8}$/.test(digits) ? digits : null;
   return /^[1-9]\d{7,14}$/.test(digits) ? digits : null;
 }
-export function whatsAppLink(phone: string, message: string, country = '966') {
+export function displayPhone(phone: string | null | undefined): string {
+  const digits = (phone ?? '').replace(/[^0-9]/g, '');
+  if (/^(?:00)?9665\d{8}$/.test(digits)) return '0' + digits.slice(-9);
+  if (/^5\d{8}$/.test(digits)) return '0' + digits;
+  return phone ?? '';
+}
+export function preferWhatsAppWeb(): boolean {
+  return typeof navigator !== 'undefined' && !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+}
+export function whatsAppLink(phone: string, message: string, country = '966', web = false) {
   const normalized = normalizeWhatsAppPhone(phone, country);
   if (!normalized) throw new Error('رقم الواتساب ناقص أو غير صحيح.');
   if (!message.trim()) throw new Error('أدخل نص الرسالة قبل فتح واتساب.');
+  if (web) return `https://web.whatsapp.com/send?phone=${normalized}&text=${encodeURIComponent(message)}`;
   return `https://wa.me/${normalized}?text=${encodeURIComponent(message)}`;
 }
 const details: Record<CommunicationKind, string> = {

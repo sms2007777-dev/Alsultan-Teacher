@@ -60,3 +60,6 @@ export const importStudentContacts = createServerFn({method:'POST'}).middleware(
   for(let i=0;i<rows.length;i+=500){ const {error}=await context.supabase.from('communication_contacts').upsert(rows.slice(i,i+500),{onConflict:'source_key'}); if(error) throw new Error(`تعذر حفظ الطلاب (حُفظ ${i} قبل التوقف).`); }
   return {saved:rows.length};
 });
+export const deleteCommunicationMessages = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(z.object({ids:z.array(id).min(1).max(500)})).handler(async ({data,context})=>{
+  const {data:rows,error}=await context.supabase.from('communication_messages').delete().in('id',data.ids).eq('user_id',context.userId).select('id'); if(error) throw new Error('تعذر حذف الرسائل.'); return {deleted:rows?.length??0};
+});
