@@ -61,6 +61,7 @@ import { Route as AuthenticatedDisciplineConductRouteImport } from './routes/_au
 import { Route as AuthenticatedDisciplineDutyRouteImport } from './routes/_authenticated/discipline_.duty'
 import { Route as AuthenticatedDisciplinePeriodsRouteImport } from './routes/_authenticated/discipline_.periods'
 import { Route as AuthenticatedDisciplinePermissionsRouteImport } from './routes/_authenticated/discipline_.permissions'
+import { Route as AuthenticatedDisciplineRemindersRouteImport } from './routes/_authenticated/discipline_.reminders'
 import { Route as AuthenticatedDisciplineSupervisionRouteImport } from './routes/_authenticated/discipline_.supervision'
 import { Route as AuthenticatedDisciplineTodayRouteImport } from './routes/_authenticated/discipline_.today'
 import { Route as AuthenticatedGrowthVolunteeringRouteImport } from './routes/_authenticated/growth_.volunteering'
@@ -364,6 +365,12 @@ const AuthenticatedDisciplinePermissionsRoute =
     path: '/discipline/permissions',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedDisciplineRemindersRoute =
+  AuthenticatedDisciplineRemindersRouteImport.update({
+    id: '/discipline_/reminders',
+    path: '/discipline/reminders',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedDisciplineSupervisionRoute =
   AuthenticatedDisciplineSupervisionRouteImport.update({
     id: '/discipline_/supervision',
@@ -523,6 +530,7 @@ export interface FileRoutesByFullPath {
   '/discipline/duty': typeof AuthenticatedDisciplineDutyRoute
   '/discipline/periods': typeof AuthenticatedDisciplinePeriodsRoute
   '/discipline/permissions': typeof AuthenticatedDisciplinePermissionsRoute
+  '/discipline/reminders': typeof AuthenticatedDisciplineRemindersRoute
   '/discipline/supervision': typeof AuthenticatedDisciplineSupervisionRoute
   '/discipline/today': typeof AuthenticatedDisciplineTodayRoute
   '/growth/volunteering': typeof AuthenticatedGrowthVolunteeringRoute
@@ -593,6 +601,7 @@ export interface FileRoutesByTo {
   '/discipline/duty': typeof AuthenticatedDisciplineDutyRoute
   '/discipline/periods': typeof AuthenticatedDisciplinePeriodsRoute
   '/discipline/permissions': typeof AuthenticatedDisciplinePermissionsRoute
+  '/discipline/reminders': typeof AuthenticatedDisciplineRemindersRoute
   '/discipline/supervision': typeof AuthenticatedDisciplineSupervisionRoute
   '/discipline/today': typeof AuthenticatedDisciplineTodayRoute
   '/growth/volunteering': typeof AuthenticatedGrowthVolunteeringRoute
@@ -666,6 +675,7 @@ export interface FileRoutesById {
   '/_authenticated/discipline_/duty': typeof AuthenticatedDisciplineDutyRoute
   '/_authenticated/discipline_/periods': typeof AuthenticatedDisciplinePeriodsRoute
   '/_authenticated/discipline_/permissions': typeof AuthenticatedDisciplinePermissionsRoute
+  '/_authenticated/discipline_/reminders': typeof AuthenticatedDisciplineRemindersRoute
   '/_authenticated/discipline_/supervision': typeof AuthenticatedDisciplineSupervisionRoute
   '/_authenticated/discipline_/today': typeof AuthenticatedDisciplineTodayRoute
   '/_authenticated/growth_/volunteering': typeof AuthenticatedGrowthVolunteeringRoute
@@ -739,6 +749,7 @@ export interface FileRouteTypes {
     | '/discipline/duty'
     | '/discipline/periods'
     | '/discipline/permissions'
+    | '/discipline/reminders'
     | '/discipline/supervision'
     | '/discipline/today'
     | '/growth/volunteering'
@@ -809,6 +820,7 @@ export interface FileRouteTypes {
     | '/discipline/duty'
     | '/discipline/periods'
     | '/discipline/permissions'
+    | '/discipline/reminders'
     | '/discipline/supervision'
     | '/discipline/today'
     | '/growth/volunteering'
@@ -881,6 +893,7 @@ export interface FileRouteTypes {
     | '/_authenticated/discipline_/duty'
     | '/_authenticated/discipline_/periods'
     | '/_authenticated/discipline_/permissions'
+    | '/_authenticated/discipline_/reminders'
     | '/_authenticated/discipline_/supervision'
     | '/_authenticated/discipline_/today'
     | '/_authenticated/growth_/volunteering'
@@ -1286,6 +1299,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDisciplinePermissionsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/discipline_/reminders': {
+      id: '/_authenticated/discipline_/reminders'
+      path: '/discipline/reminders'
+      fullPath: '/discipline/reminders'
+      preLoaderRoute: typeof AuthenticatedDisciplineRemindersRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/discipline_/supervision': {
       id: '/_authenticated/discipline_/supervision'
       path: '/discipline/supervision'
@@ -1469,6 +1489,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDisciplineDutyRoute: typeof AuthenticatedDisciplineDutyRoute
   AuthenticatedDisciplinePeriodsRoute: typeof AuthenticatedDisciplinePeriodsRoute
   AuthenticatedDisciplinePermissionsRoute: typeof AuthenticatedDisciplinePermissionsRoute
+  AuthenticatedDisciplineRemindersRoute: typeof AuthenticatedDisciplineRemindersRoute
   AuthenticatedDisciplineSupervisionRoute: typeof AuthenticatedDisciplineSupervisionRoute
   AuthenticatedDisciplineTodayRoute: typeof AuthenticatedDisciplineTodayRoute
   AuthenticatedGrowthVolunteeringRoute: typeof AuthenticatedGrowthVolunteeringRoute
@@ -1529,6 +1550,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDisciplinePeriodsRoute: AuthenticatedDisciplinePeriodsRoute,
   AuthenticatedDisciplinePermissionsRoute:
     AuthenticatedDisciplinePermissionsRoute,
+  AuthenticatedDisciplineRemindersRoute: AuthenticatedDisciplineRemindersRoute,
   AuthenticatedDisciplineSupervisionRoute:
     AuthenticatedDisciplineSupervisionRoute,
   AuthenticatedDisciplineTodayRoute: AuthenticatedDisciplineTodayRoute,
