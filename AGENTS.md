@@ -69,4 +69,3 @@
 - Exam committee decisions and shared settings use tagged committee JSON records; snapshot phrases, jobs, members and tasks per decision, keep legacy rows separate, and use one document for preview and fitted A4 print to prevent drift.
 
 
-- Duty/supervision/substitution reminders are built by pure rules in src/lib/duty-reminders.ts from saved rosters, skipping Fri/Sat, calendar holidays and recorded absences; sending stays manual wa.me links so it costs nothing.
