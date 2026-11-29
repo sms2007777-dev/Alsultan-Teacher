@@ -1103,3 +1103,13 @@ input,textarea,select,button { font-family:inherit; }
   @media(max-width:380px) { .person-row { padding:12px; gap:8px; } .person-identity { gap:8px; } .person-actions { max-width:116px; } .person-avatar { width:44px; } .stat-card { padding:12px; } }
   @media(min-width:1024px) { .function-grid,.internal-layout .function-grid,.internal-layout .grid:has(> .service-tile) { grid-template-columns:repeat(4,minmax(0,1fr)); } }
 }
+
+/* Safari on iPhone repaints sticky table cells late while scrolling, making names flash; keep them on their own layer. */
+:is(td, th).sticky {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  will-change: transform;
+}
+.overflow-x-auto:has(> table) {
+  overscroll-behavior-x: contain;
+}
