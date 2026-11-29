@@ -26,7 +26,7 @@ function MentorProgramsPage() {
     if (error) toast.error("تعذّر تحميل البرامج");
     const list = (data ?? []).map((r) => ({ ...r, items: (r.items as unknown as MentorProgram[]) ?? [] }));
     setRows(list); setLoading(false);
-    if (list.length && !list.some((r) => r.category === cat)) setCat(list[0].category as MentorCategory);
+    if (list.length && !list.some((r) => r.category === cat)) setCat(list[0]!.category as MentorCategory);
   };
   useEffect(() => { void load(); }, []);
   const plan = rows.find((r) => r.category === cat);
@@ -43,9 +43,9 @@ function MentorProgramsPage() {
   };
   const patch = (id: string, p: Partial<MentorProgram>) => save(items.map((i) => i.id === id ? { ...i, ...p } : i));
   const setStatus = (i: MentorProgram, s: "done" | "not") => {
-    if (i.status === s) return patch(i.id, { status: null, progress: undefined });
+    if (i.status === s) return patch(i.id, { status: null, progress: 0 });
     const m = markMentorProgram(i, s);
-    return patch(i.id, { status: m.status, progress: m.progress, done_on: s === "done" ? (i.done_on || today()) : i.done_on });
+    return patch(i.id, { status: m.status, progress: m.progress, ...(s === "done" ? { done_on: i.done_on || today() } : {}) });
   };
   const add = async () => {
     const row = { text: newText.trim(), status: null } as MentorProgram;
@@ -66,7 +66,7 @@ function MentorProgramsPage() {
           ))}
         </div>
         <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
-          {[["الإجمالي", stats.total], ["نُفذ", stats.done], ["لم ينفذ", stats.not], ["بانتظار", stats.pending], ["متأخر", stats.overdue]].map(([l, v]) => (
+          {([["الإجمالي", stats.total], ["نُفذ", stats.done], ["لم ينفذ", stats.not], ["بانتظار", stats.pending], ["متأخر", stats.overdue]] as const).map(([l, v]) => (
             <div key={l} className="rounded-xl border border-border p-3 text-center"><div className="text-xs text-muted-foreground">{l}</div><div className="text-xl font-extrabold">{ad(v)}</div></div>
           ))}
         </div>
