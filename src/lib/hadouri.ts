@@ -67,7 +67,7 @@ export function draftFromLine(source: string, page: number, index: number, peopl
   const times = latinDigits(source).match(/\b\d{1,2}:\d{2}(?::\d{2})?\s*(?:ص|م|AM|PM)?/gi) ?? [];
   const arrival = columnArrival !== undefined ? parseArrival(columnArrival) ?? '' : times.length === 1 ? parseArrival(times[0] ?? '') ?? '' : '';
   const absent = /(?:^|\s)(?:غياب|غائب|لم يحضر|عدم البصمة|لا توجد بصمة)(?:\s|$)/.test(normalized);
-  return { key: `${page}:${index}`, source, page, personKey: matches.length === 1 && matches[0] ? personKey(matches[0]) : '', status: absent && !times.length ? 'absent' : arrival && !absent ? 'present' : '', arrival, excluded: false, reviewed: false };
+  return { key: `${page}:${index}`, source, page, personKey: matches.length === 1 && matches[0] ? personKey(matches[0]) : '', status: absent && !times.length ? 'absent' : arrival && !absent ? 'present' : '', arrival, excluded: matches.length !== 1, reviewed: false };
 }
 export function rowProblem(row: HadouriDraft, person: HadouriPerson | undefined, state: HadouriState, date: string): string {
   if (!person) return 'الاسم غير مرتبط؛ اختر المنسوب أو استبعد السطر';

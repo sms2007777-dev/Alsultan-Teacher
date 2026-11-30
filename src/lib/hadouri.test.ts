@@ -8,6 +8,13 @@ const teacher = { id: 't', full_name: 'أحمد علي محمد', staff: false, 
 const shift = { active_season: 'winter', summer_start: '06:45', winter_start: '07:00', summer_from: '2026-08-01', winter_from: '2026-11-08' };
 const state: HadouriState = { teacher_absences: [], staff_absences: [], teacher_lateness: [], staff_lateness: [], entries: [], shift };
 describe('Hadouri reviewed daily import', () => {
+  it('excludes absent people not registered in the platform from import', () => {
+    const rows = ['عبدالغني الزهراني', 'هاشم الشهري', 'علي آل عوض'].map((name, index) => draftFromLine(`${name} غياب`, 1, index, [teacher]));
+    expect(rows.map(row => row.excluded)).toEqual([true, true, true]);
+    expect(rows.filter(row => !row.excluded)).toHaveLength(0);
+    expect(rows.map(row => row.personKey)).toEqual(['', '', '']);
+    expect(draftFromLine('أحمد علي محمد غياب', 1, 3, [teacher]).excluded).toBe(false);
+  });
   it('projects accepted absence excuses from source without changing the imported absence', () => {
     const imported = { person_id: 't', is_staff: false, status: 'absent', arrival_time: null, minutes: 0 };
     const accepted = { teacher_id: 't', excused: true, excuse_note: 'إجازة مرضية', leave_uploaded: true };
