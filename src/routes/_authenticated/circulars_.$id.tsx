@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from 'react-dom';
 import { ArrowRight, Download, FileCheck2, Lock, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -42,6 +43,7 @@ function CircularView() {
   const [pdf, setPdf] = useState<string | null>(null);
   const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
   const [opened, setOpened] = useState(false);
+  const [printingContent, setPrintingContent] = useState(false);
   const [atts, setAtts] = useState<{ url: string; blob: Blob; name: string; mime: string }[]>([]);
   const visited = useRef(false);
 
@@ -169,7 +171,7 @@ function CircularView() {
           </section>
         )}
         {!me && isAdmin && <div className="mt-4 flex flex-wrap gap-2"><Button variant="outline" disabled={busy} onClick={() => void openFile()}>معاينة التعميم (المشرف)</Button>{c.file_path && <Button variant="outline" disabled={busy} onClick={() => void downloadPdf()}><Download className="h-4 w-4" />تحميل التعميم PDF</Button>}</div>}
-        {opened && c.content?.trim() && <section className="mt-6 border-y border-border py-6"><h2 className="mb-3 font-display text-xl">نص التعميم الرسمي</h2><p className="whitespace-pre-wrap break-words text-sm leading-8">{c.content}</p></section>}
+        {opened && c.content?.trim() && <section className="mt-6 border-y border-border py-6"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="font-display text-xl">نص التعميم الرسمي</h2><Button variant="outline" onClick={() => { setPrintingContent(true); setTimeout(() => { void printPage().finally(() => setPrintingContent(false)); }, 100); }}><Printer />طباعة التعميم / PDF</Button></div><p className="whitespace-pre-wrap break-words text-sm leading-8">{c.content}</p></section>}
         {pdf && <PdfPages url={pdf} title="ملف التعميم" stamp={c.internal_letter && !c.letter_stamp ? "تعميم داخلي" : undefined} />}
         {opened && atts.length > 0 && <div className="mt-6"><h3 className="mb-3 font-bold">المرفقات ({atts.length})</h3><div className="grid gap-4">{atts.map((a, i) => <div key={i}><div className="mb-1 flex items-center justify-between gap-2 text-sm"><span className="min-w-0 break-all font-medium">{a.name}</span><Button variant="outline" size="sm" onClick={() => void deliverFile(a.blob, a.name)} className="shrink-0"><Download className="h-3.5 w-3.5" />تحميل</Button></div>{a.mime.startsWith("image/") ? <figure className="rounded-xl border border-border bg-card p-2"><img src={a.url} alt={a.name} className="mx-auto max-h-[80vh] rounded" /></figure> : a.mime === "application/pdf" ? <PdfPages url={a.url} title={a.name} /> : null}</div>)}</div></div>}
 
@@ -200,8 +202,14 @@ function CircularView() {
         )}
       </main>
 
-      {isAdmin && (
-        <div className="hidden print:block circ-print" dir="rtl">
+      {printingContent && createPortal(<div className="circular-content-print" dir="rtl" data-school-stamp-target>
+        <style>{`@media print{@page{size:A4 portrait;margin:12mm}body>*:not(.circular-content-print):not(#sultan-print-footer){display:none!important}.circular-content-print{display:block!important;background:var(--print-paper);color:var(--print-ink)}.circular-content-print p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12pt;line-height:1.9}}`}</style>
+        <PrintHeader title={c.title} />
+        <p>رقم التعميم: {fmtNo(c.circular_ref ?? c.circular_no) || '—'} — تاريخ التعميم: {c.circular_date}</p>
+        <p>{c.content}</p>
+      </div>, document.body)}
+      {isAdmin && !printingContent && (
+        <div className="hidden print:block circ-print" data-school-stamp-target dir="rtl">
           <PrintHeader title={`سجل توقيعات تعميم: ${c.title}${fmtNo(c.circular_ref ?? c.circular_no) ? ` — رقم التعميم: ${fmtNo(c.circular_ref ?? c.circular_no)}` : ""}`} />
           <p className="my-2 text-sm">المستلمون: {recs.length} — وقّع: {done} — لم يوقّع: {recs.length - done}</p>
           <Table rows={rows} />

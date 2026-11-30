@@ -12,6 +12,7 @@ import { annualTraining, type AnnualProgram, type AnnualTeacher } from "@/lib/pd
 import { ar, arDigits } from "@/lib/schedule-utils";
 import { shareUrl } from "@/lib/circulars";
 import { printPage } from "@/lib/print";
+import { prepareStampedDocument } from '@/lib/school-stamp';
 
 const num = (n: number) => ar(Number(n.toFixed(1)));
 const date = (s: string | null) => s ? new Date(`${s}T12:00:00`).toLocaleDateString("ar-SA-u-ca-islamic-umalqura") : "غير مسجل";
@@ -51,11 +52,15 @@ export function PdAnnualReport({ teachers, programs, principal }: { teachers: An
   }
   async function print() {
     setBusy(true);
-    try { await prepare(); printPage(); } catch { toast.error("تعذّر تجهيز الطباعة"); }
+    try { await prepare(); await printPage(); } catch { toast.error("تعذّر تجهيز الطباعة"); }
     finally { setBusy(false); }
   }
   async function send() {
     if (!teacher?.user_id || busy) return;
+    const stampTarget = root.current?.querySelector<HTMLElement>('[data-school-stamp-target]');
+    if (!stampTarget) return;
+    const cleanupSeal = await prepareStampedDocument(stampTarget);
+    if (!cleanupSeal) return;
     setBusy(true);
     const id = crypto.randomUUID();
     const path = `${id}/annual-training.pdf`;
@@ -101,7 +106,7 @@ export function PdAnnualReport({ teachers, programs, principal }: { teachers: An
       if (created) { const cleanup = await supabase.from("circulars").delete().eq("id", id); cleanupFailed = Boolean(cleanup.error); }
       if (uploaded && !cleanupFailed) { const cleanup = await supabase.storage.from("circulars").remove([path]); cleanupFailed = Boolean(cleanup.error); }
       toast.error(`${error instanceof Error ? error.message : "تعذّر إرسال التقرير"}${cleanupFailed ? "؛ بقي ملف غير مرسل يحتاج مراجعة في التعاميم" : ""}`);
-    } finally { setBusy(false); }
+    } finally { cleanupSeal(); setBusy(false); }
   }
 
   const modal = teacher && report ? (() => {
@@ -128,7 +133,7 @@ export function PdAnnualReport({ teachers, programs, principal }: { teachers: An
         <div className="space-y-2"><label htmlFor="pd-letter-closing" className="text-sm font-bold">خاتمة الخطاب</label><Textarea id="pd-letter-closing" value={letter.closing} disabled={busy} onChange={(e) => updateLetter("closing", e.target.value)} rows={3} /></div>
       </div>}
       <div ref={root} className="pd-letter-pages px-2 py-6">
-        {chunks.map((items, page) => <article key={page} className="pd-letter-page border border-border bg-card text-foreground shadow-sm">
+        {chunks.map((items, page) => <article key={page} data-school-stamp-target={page === chunks.length - 1 ? '' : undefined} className="pd-letter-page border border-border bg-card text-foreground shadow-sm">
           <PrintHeader title="تقرير النمو المهني السنوي" sub={`السنة الميلادية ${arDigits(String(year))} م${chunks.length > 1 ? ` · صفحة ${ar(page + 1)} من ${ar(chunks.length)}` : ""}`} />
           <p className="mb-2 font-bold">المكرم المعلم / {teacher.full_name} — وفقه الله</p>
           {page === 0 && <>

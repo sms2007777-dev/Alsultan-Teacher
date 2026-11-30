@@ -6,6 +6,7 @@ import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { shareUrl } from "@/lib/circulars";
 import { teacherDeliveryItems, type DRec, type DSt } from "@/lib/delivery-report";
+import { prepareStampedDocument } from '@/lib/school-stamp';
 
 type U = { id: string; name: string; role: string };
 const ad = (n: number | string) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩".charAt(Number(d)));
@@ -27,6 +28,8 @@ export function DeliveryTeacherReport({ list, users, onBack }: { list: DRec[]; u
 
   async function send() {
     if (!sel || !docRef.current) return;
+    const cleanupSeal = await prepareStampedDocument(docRef.current);
+    if (!cleanupSeal) return;
     setSending(true);
     try {
       const { toJpeg } = await import("html-to-image");
@@ -43,7 +46,8 @@ export function DeliveryTeacherReport({ list, users, onBack }: { list: DRec[]; u
       }
       const id = crypto.randomUUID();
       const path = `${id}/${Date.now()}.pdf`;
-      const { error: e1 } = await supabase.storage.from("circulars").upload(path, blob!, { contentType: "application/pdf" });
+      if (!blob) throw new Error('تعذّر تجهيز الملف');
+      const { error: e1 } = await supabase.storage.from("circulars").upload(path, blob, { contentType: "application/pdf" });
       if (e1) throw e1;
       const title = `تقرير متابعة المعلم — ${sel.name}`;
       const { error: e2 } = await supabase.from("circulars").insert({ id, title, circular_date: today(), audience: "selected", file_path: path, file_name: `${title}.pdf`, attachments: [], internal_letter: false, letter_stamp: false } as never);
@@ -53,14 +57,14 @@ export function DeliveryTeacherReport({ list, users, onBack }: { list: DRec[]; u
       const url = shareUrl(id);
       setLink(url);
       try { await navigator.clipboard.writeText(url); toast.success("أُرسل التقرير للمعلم ونُسخ رابطه للتوقيع بالعلم"); } catch { toast.success("أُرسل التقرير؛ الرابط ظاهر للنسخ"); }
-    } catch (e) { toast.error((e as Error).message || "تعذّر إرسال التقرير"); } finally { setSending(false); }
+    } catch (e) { toast.error((e as Error).message || "تعذّر إرسال التقرير"); } finally { cleanupSeal(); setSending(false); }
   }
 
   if (sel) {
     const r = teacherDeliveryItems(list, sel.id);
     const cell = "border border-foreground/60 p-1.5";
     const doc = (
-      <div ref={docRef} dir="rtl" className="dtr-doc mx-auto w-full max-w-[210mm] bg-background p-6 text-foreground">
+      <div ref={docRef} data-school-stamp-target dir="rtl" className="dtr-doc mx-auto w-full max-w-[210mm] bg-background p-6 text-foreground">
         <PrintHeader title="تقرير متابعة المعلم" />
         <p className="mb-2 text-sm font-bold">المكرم المعلم / {sel.name}{sel.role ? ` — ${sel.role}` : ""} &nbsp; وفقه الله</p>
         <p className="mb-1 text-sm">السلام عليكم ورحمة الله وبركاته، وبعد:</p>
@@ -80,7 +84,7 @@ export function DeliveryTeacherReport({ list, users, onBack }: { list: DRec[]; u
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => { setSel(null); setLink(""); }} className="flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm font-bold"><ArrowRight className="h-4 w-4" /> كل المعلمين</button>
-          <button onClick={() => { setPrinting(true); setTimeout(() => { printPage(); setTimeout(() => setPrinting(false), 800); }, 300); }} className="flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-bold"><Printer className="h-4 w-4" /> طباعة</button>
+          <button onClick={() => { setPrinting(true); setTimeout(() => { void printPage().finally(() => setPrinting(false)); }, 300); }} className="flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-bold"><Printer className="h-4 w-4" /> طباعة</button>
           <button onClick={() => void send()} disabled={sending} className="flex items-center gap-2 rounded-lg bg-gold px-4 py-2 text-sm font-extrabold text-primary disabled:opacity-60">{sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} إرسال كخطاب للتوقيع بالعلم</button>
         </div>
         {link && <div className="rounded-xl border border-gold bg-gold/10 p-3 text-sm"><p className="mb-1 font-bold">رابط التوقيع بالعلم (يظهر أيضًا للمعلم في التعاميم):</p><input readOnly value={link} onFocus={(e) => e.target.select()} className="w-full rounded-lg border border-input bg-background px-3 py-2 text-left" dir="ltr" /></div>}

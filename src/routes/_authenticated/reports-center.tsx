@@ -301,7 +301,7 @@ function Editor({ init, isAdmin, userId, teachers, school, onBack, onSaved }: {
   const unapprove = async () => { const next = { ...r, status: "draft", shared: false }; setR(next); await save(next); };
   const toggleShare = async () => { const next = { ...r, shared: !r.shared }; setR(next); await save(next, true); toast.success(next.shared ? "أصبح التقرير متاحًا لمنسوبي المدرسة" : "أُلغيت المشاركة"); };
 
-  const doPrint = () => { setPrinting(true); setTimeout(() => { printPage(); setTimeout(() => setPrinting(false), 1200); }, 1200); };
+  const doPrint = () => { setPrinting(true); setTimeout(() => { void printPage().finally(() => setPrinting(false)); }, 1200); };
 
   const doc = <ReportDoc r={r} blocks={blocks} analysis={analysis} urls={urls} school={school} teachers={teachers} />;
   if (printing) return doc;
@@ -542,7 +542,7 @@ function ReportDoc({ r, blocks, analysis, urls, school, teachers }: {
         </div>
       </section>
 
-      <section className="rep-page">
+      <section className="rep-page" data-school-stamp-target>
         {r.purpose && <><h2 className="rep-h2">مقدمة وهدف التقرير</h2><p style={{ whiteSpace: "pre-wrap", fontSize: "10.5pt", lineHeight: 1.9 }}>{r.purpose}</p></>}
         {(r.audience || tnames.length > 0) && <p style={{ fontSize: "10pt" }}><b>الفئة المستهدفة:</b> {r.audience || "—"}{tnames.length ? ` — المعلمون: ${tnames.join("، ")}` : ""}</p>}
 

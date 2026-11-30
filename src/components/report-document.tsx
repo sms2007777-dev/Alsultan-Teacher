@@ -41,7 +41,7 @@ export function ReportDocument({ report, files, selected, onClose }: { report: R
   const gallery = (list?: Img[]) => list?.length ? <div className="rep-grid">{list.map((p, i) => <figure key={i}><img src={p.src} alt="" /><figcaption>{p.caption}</figcaption></figure>)}</div> : null;
   const meta = [['اسم التقرير', report.title], ['إعداد', report.teacher_name], ['الصف والفصل', report.grade_class], ['تاريخ التنفيذ', report.exec_date ? new Date(report.exec_date).toLocaleDateString('ar-SA-u-ca-islamic-umalqura') : ''], ['عدد المستهدفين', report.target_count != null ? reportNumber(report.target_count) : ''], ['العام الدراسي', report.academic_year ? `${report.academic_year} هـ` : '']].filter(([, v]) => v);
   const goals = report.goals.split('\n').map(l => l.replace(/^\s*[\d٠-٩]+[.)\-–]\s*|^\s*[-•]\s*/, '').trim()).filter(Boolean);
-  const doc = images && <section className="rep-doc" dir="rtl">
+  const doc = images && <section className="rep-doc" data-school-stamp-target dir="rtl">
     <BrandPrintHeader />
     <PrintHeader title={report.title} />
     <table className="rep-meta"><tbody>{meta.map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}</tbody></table>

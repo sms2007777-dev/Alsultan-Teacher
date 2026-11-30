@@ -223,7 +223,7 @@ function Editor({ init, userId, types, custom, isAdmin, addType, delType, lists,
 
   const doc = <ExecDoc r={r} urls={urls} school={school} interactive={!printing} />;
   if (printing) return doc;
-  const doPrint = () => { setPrinting(true); setTimeout(() => { printPage(); setTimeout(() => setPrinting(false), 1200); }, 1200); };
+  const doPrint = () => { setPrinting(true); setTimeout(() => { void printPage().finally(() => setPrinting(false)); }, 1200); };
   const inp = "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm";
   const lbl = "block text-xs font-bold";
   const isCustom = custom.some((c) => c.name === r.report_type && (c.created_by === userId || isAdmin));
@@ -428,7 +428,7 @@ function ExecDoc({ r, urls, school, interactive = true }: { r: Rep; urls: Record
         }
       `}</style>
       <section ref={pageRef} className="exec-page">
-        <div className="exec-body" style={bodyStyle}>
+        <div className="exec-body" data-school-stamp-target style={bodyStyle}>
         <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", borderBottom: `2px solid ${b}`, paddingBottom: 6, fontSize: "9.5pt" }}>
           <div style={{ lineHeight: 1.6 }}><div>المملكة العربية السعودية</div><div>وزارة التعليم</div><div style={{ fontWeight: 700 }}>{school.name}</div></div>
           <img src={moeLogo} alt="وزارة التعليم" style={{ height: 62 }} />

@@ -3,6 +3,8 @@
  * لذا ننسخ الصفحة الحالية بحالتها إلى نافذة مستقلة ونطبع منها.
  * اسم المنصة لا يظهر أعلى الورقة (عنوان الصفحة يُفرَّغ قبل الطباعة) بل يُطبع تذييلًا صغيرًا أسفل كل ورقة.
  */
+import { addSchoolStamp, chooseSchoolStamp } from './school-stamp';
+
 function isEmbedded() {
   try { return window.self !== window.top; } catch { return true; }
 }
@@ -23,12 +25,29 @@ function clearPrintFooter() {
   document.getElementById(FOOTER_ID)?.remove();
 }
 
-export function printPage() {
+export async function printPage() {
+  const targets = Array.from(document.querySelectorAll<HTMLElement>('[data-school-stamp-target]'));
+  let cleanup = () => {};
+  if (targets.length) {
+    const choice = await chooseSchoolStamp();
+    if (choice === null) return;
+    if (choice) {
+      const cleanups = targets.map(target => addSchoolStamp(target));
+      cleanup = () => cleanups.forEach(clear => clear());
+      window.dispatchEvent(new Event('school-stamp-ready'));
+    }
+  }
+  try { await printCurrentPage(); } finally { cleanup(); }
+}
+
+async function printCurrentPage() {
   if (!isEmbedded()) {
     const oldTitle = document.title;
     try { document.title = " "; withPrintFooter(); } catch { /* ignore */ }
     const done = () => { try { document.title = oldTitle; clearPrintFooter(); } catch { /* ignore */ } };
     window.addEventListener("afterprint", done, { once: true });
+    await document.fonts.ready;
+    await Promise.all(Array.from(document.images).map(img => img.decode().catch(() => undefined)));
     try { window.print(); } catch { /* ignore */ }
     setTimeout(done, 5000);
     return;
@@ -48,8 +67,14 @@ export function printPage() {
   w.document.open();
   w.document.write(`<!doctype html><html lang="${html.lang || "ar"}" dir="${html.dir || "rtl"}" class="${html.className}"><head><meta charset="utf-8"><base href="${location.origin}/"><title></title>${head}</head><body class="${document.body.className}">${document.body.innerHTML}${footerHtml()}</body></html>`);
   w.document.close();
-  const go = () => { setTimeout(() => { try { w.focus(); w.print(); } catch { /* ignore */ } }, 600); };
-  if (w.document.readyState === "complete") go(); else w.addEventListener("load", go);
+  await new Promise<void>(resolve => {
+    const go = async () => {
+      await w.document.fonts.ready;
+      await Promise.all(Array.from(w.document.images).map(img => img.decode().catch(() => undefined)));
+      setTimeout(() => { try { w.focus(); w.print(); } catch { /* ignore */ } resolve(); }, 600);
+    };
+    if (w.document.readyState === "complete") void go(); else w.addEventListener("load", () => void go(), { once: true });
+  });
 }
 
 export function safePrint(autoprint?: string) {

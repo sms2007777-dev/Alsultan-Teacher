@@ -8,6 +8,7 @@ import { hijri } from "@/lib/accountability";
 import { printPage } from "@/lib/print";
 import { Button } from "@/components/ui/button";
 import { shareUrl } from "@/lib/circulars";
+import { prepareStampedDocument } from '@/lib/school-stamp';
 
 type Letter = {
   id: string; letter_no: string; letter_date: string; subject: string; recipient: string; body: string;
@@ -41,6 +42,10 @@ export function CircularLetters({ onSend, sharedIds = [] }: { onSend?: (file: Fi
   }
   async function send(l: Letter) {
     if (!docRef.current || !onSend) return;
+    const stampTarget = contentRef.current;
+    if (!stampTarget) return;
+    const cleanupSeal = await prepareStampedDocument(stampTarget);
+    if (!cleanupSeal) return;
     setSending(true);
     // ختم «تعميم داخلي» بالأحمر — يظهر على الملف المرسل إلى التعاميم فقط
     const stamp = document.createElement("div");
@@ -65,9 +70,10 @@ export function CircularLetters({ onSend, sharedIds = [] }: { onSend?: (file: Fi
         if (blob.size < 9 * 1024 * 1024) break;
       }
       void toPng;
-      const file = new File([blob!], `خطاب-${l.letter_no || l.id.slice(0, 6)}.pdf`, { type: "application/pdf" });
+      if (!blob) throw new Error('تعذّر تجهيز الملف');
+      const file = new File([blob], `خطاب-${l.letter_no || l.id.slice(0, 6)}.pdf`, { type: "application/pdf" });
       setPrinting(null); onSend(file, l.subject, l.letter_date, l.id);
-    } catch { toast.error("تعذّر تجهيز الخطاب للإرسال"); } finally { stamp.remove(); fitLetter(); setSending(false); }
+    } catch { toast.error("تعذّر تجهيز الخطاب للإرسال"); } finally { cleanupSeal(); stamp.remove(); fitLetter(); setSending(false); }
   }
   const [list, setList] = useState<Letter[]>([]);
   const [principal, setPrincipal] = useState("");
@@ -86,7 +92,8 @@ export function CircularLetters({ onSend, sharedIds = [] }: { onSend?: (file: Fi
     const observer = new ResizeObserver(() => fitLetter());
     if (contentRef.current) observer.observe(contentRef.current);
     window.addEventListener("beforeprint", fitLetter);
-    return () => { cancelled = true; observer.disconnect(); window.removeEventListener("beforeprint", fitLetter); };
+    window.addEventListener('school-stamp-ready', fitLetter);
+    return () => { cancelled = true; observer.disconnect(); window.removeEventListener("beforeprint", fitLetter); window.removeEventListener('school-stamp-ready', fitLetter); };
   }, [printing]);
   useEffect(() => {
     if (!printing || preparingLink !== printing.id) return;
@@ -145,7 +152,7 @@ export function CircularLetters({ onSend, sharedIds = [] }: { onSend?: (file: Fi
         <div className="no-print mb-4 flex flex-wrap gap-2"><button onClick={() => setPrinting(null)} className="rounded-lg border px-4 py-2 text-sm">رجوع</button><button onClick={() => { fitLetter(); printPage(); }} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button>{onSend && <Button disabled={sending || preparingLink !== null} onClick={() => sharedIds.includes(l.id) ? void copyLink(l) : void send(l)} variant="outline"><Copy />{sending || preparingLink ? "جارٍ تجهيز الرابط…" : "نسخ رابط الخطاب"}</Button>}</div>
         {link && <label className="no-print mb-4 block text-sm">رابط الخطاب<input readOnly dir="ltr" value={link} onFocus={(e) => e.target.select()} className="mt-1 w-full rounded-md border border-border bg-background p-2 text-foreground" /></label>}
         <div ref={docRef} className="letter-sheet">
-        <div ref={contentRef} className="letter-content">
+        <div ref={contentRef} className="letter-content" data-school-stamp-target>
         <PrintHeader />
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, margin: "8px 0 14px" }}>
           <div><b>الرقم:</b> {l.letter_no || "—"}</div>
