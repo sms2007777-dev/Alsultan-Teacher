@@ -34,4 +34,23 @@ describe('Hadouri PDF columns', () => {
     const lines = hadouriPageLines([cell('1234567890', 300, 480), cell('07:00', 240, 480), cell('00:15', 190, 480)], 1);
     expect(lines[0]?.arrival).toBeUndefined();
   });
+
+  it('reads the daily attendance report: arrival column, wrapped names and the unregistered list as absent', () => {
+    const daily = [
+      cell('تقرير الحضور اليومي/قائمة الحضور', 226, 736, 143),
+      cell('الرقم', 467, 713), cell('الإسم', 397, 713), cell('السجل المدني', 314, 713, 35), cell('توقيت الحضور', 245, 713, 39), cell('توقيت الإنصراف', 173, 713, 43), cell('عدد الساعات', 108, 713, 34),
+      cell('اسم', 393, 640), cell('1', 471, 636, 4), cell('1234567890', 312, 636, 44), cell('07:09 AM', 247, 636, 34), cell('تجريبي', 393, 632),
+      cell('تقرير الحضور اليومي/الغير مسجلين', 227, 343, 141),
+      cell('الرقم', 431, 320), cell('الموظفين غير المسجلين', 267, 320, 62), cell('السجل المدني', 142, 320, 35),
+      cell('1', 435, 307, 4), cell('أحمد علي محمد', 278, 307, 40), cell('1111111111', 137, 307, 44),
+    ];
+    const lines = hadouriPageLines(daily, 1);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]?.arrival).toBe('07:09');
+    expect(lines[0]?.source).toContain('اسم تجريبي');
+    expect(lines[1]?.absent).toBe(true);
+    const absentee = { ...person, id: 'absent', full_name: 'أحمد علي محمد', national_id: '1111111111' };
+    const drafts = lines.map((l, i) => draftFromLine(l.source, 1, i, [person, absentee], l.arrival, l.absent));
+    expect(drafts.map(d => [d.personKey, d.status, d.arrival])).toEqual([['teacher:teacher-test', 'present', '07:09'], ['teacher:absent', 'absent', '']]);
+  });
 });

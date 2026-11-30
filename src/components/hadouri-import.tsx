@@ -75,7 +75,7 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
       const lines = excel ? await readHadouriExcel(file) : await readHadouriLines(file);
       const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()))).map(b => b.toString(16).padStart(2, '0')).join('');
       setSource({ name: file.name, hash, url: excel ? '' : URL.createObjectURL(file) });
-      setRows(lines.map((line, i) => draftFromLine(line.source, line.page, i, day.people, line.arrival)));
+      setRows(lines.map((line, i) => draftFromLine(line.source, line.page, i, day.people, line.arrival, line.absent)));
     } catch (e) { setMessage(e instanceof Error ? e.message : 'تعذر قراءة الكشف؛ لم تُسجل أي بيانات'); }
     finally { setBusy(false); if (fileInput.current) fileInput.current.value = ''; }
   }

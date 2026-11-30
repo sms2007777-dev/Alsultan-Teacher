@@ -29,7 +29,7 @@ export function latinDigits(value: string) {
   return value.replace(/[٠-٩۰-۹]/g, c => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c) >= 0 ? '٠١٢٣٤٥٦٧٨٩'.indexOf(c) : '۰۱۲۳۴۵۶۷۸۹'.indexOf(c)));
 }
 export function normalizeHadouriName(value: string) {
-  return value.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u200e\u200f]/g, '').replace(/[أإآ]/g, 'ا').replace(/ی/g, 'ي').replace(/ک/g, 'ك').replace(/ھ/g, 'ه').replace(/\s+/g, ' ').trim();
+  return value.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u200e\u200f]/g, '').replace(/[أإآ]/g, 'ا').replace(/[یى]/g, 'ي').replace(/ک/g, 'ك').replace(/ھ/g, 'ه').replace(/\s+/g, ' ').trim();
 }
 export function parseArrival(value: string): string | null {
   const text = latinDigits(value).trim();
@@ -61,12 +61,12 @@ export function morningMinutes(arrival: string, start: string) {
 export function validHadouriDate(value: string, today: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(`${value}T12:00:00Z`)) && new Date(`${value}T12:00:00Z`).toISOString().slice(0, 10) === value && value <= today;
 }
-export function draftFromLine(source: string, page: number, index: number, people: HadouriPerson[], columnArrival?: string): HadouriDraft {
+export function draftFromLine(source: string, page: number, index: number, people: HadouriPerson[], columnArrival?: string, columnAbsent = false): HadouriDraft {
   const normalized = normalizeHadouriName(source);
   const matches = people.filter(p => [p.full_name, ...(p.aliases ?? []).map(a => a.full_name)].some(n => (` ${normalized} `).includes(` ${normalizeHadouriName(n)} `)) || (!!p.national_id && latinDigits(source).split(/\D+/).includes(latinDigits(p.national_id))));
   const times = latinDigits(source).match(/\b\d{1,2}:\d{2}(?::\d{2})?\s*(?:ص|م|AM|PM)?/gi) ?? [];
   const arrival = columnArrival !== undefined ? parseArrival(columnArrival) ?? '' : times.length === 1 ? parseArrival(times[0] ?? '') ?? '' : '';
-  const absent = /(?:^|\s)(?:غياب|غائب|لم يحضر|عدم البصمة|لا توجد بصمة)(?:\s|$)/.test(normalized);
+  const absent = columnAbsent || /(?:^|\s)(?:غياب|غائب|لم يحضر|عدم البصمة|لا توجد بصمة)(?:\s|$)/.test(normalized);
   return { key: `${page}:${index}`, source, page, personKey: matches.length === 1 && matches[0] ? personKey(matches[0]) : '', status: absent && !times.length ? 'absent' : arrival && !absent ? 'present' : '', arrival, excluded: matches.length !== 1, reviewed: false };
 }
 export function rowProblem(row: HadouriDraft, person: HadouriPerson | undefined, state: HadouriState, date: string): string {
