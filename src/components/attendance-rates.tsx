@@ -1,4 +1,5 @@
 import { PersonIdentity } from "@/components/record-presentation";
+import { isAttendanceIncluded } from '@/lib/attendance-roster';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarDays, Percent, Printer, RefreshCw, Search, ShieldCheck } from 'lucide-react';
@@ -44,6 +45,7 @@ export function AttendanceRates({ ownPerson }: { ownPerson?: RatePerson }) {
         if (teachers.error || staff.error) throw new Error('تعذر تحميل جميع المنسوبين.');
         const grouped = new Map<string, RatePerson>();
         for (const p of [...(teachers.data ?? []).map(t => ({ ...t, staff: false })), ...(staff.data ?? []).map(s => ({ ...s, specialization: s.position, staff: true }))]) {
+          if (!isAttendanceIncluded(p)) continue;
           const key = p.national_id?.trim() || p.id; const previous = grouped.get(key);
           if (previous) { previous.sourceIds?.push(p.id); previous.specialization = [previous.specialization, p.specialization].filter(Boolean).join(' · '); }
           else grouped.set(key, { id: p.id, full_name: p.full_name, specialization: p.specialization, staff: p.staff, sourceIds: [p.id] });

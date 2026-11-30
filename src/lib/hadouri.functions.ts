@@ -3,6 +3,7 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
 import { mergeHadouriPeople, validHadouriDate, type HadouriPerson, type HadouriState } from './hadouri';
 import type { Json } from '@/integrations/supabase/types';
+import { isAttendanceIncluded } from './attendance-roster';
 
 export function riyadhToday() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -22,11 +23,12 @@ export const loadHadouriDay = createServerFn({ method: 'POST' }).middleware([req
     ...(t.data ?? []).map(p => ({ id: p.id, full_name: p.full_name, national_id: p.national_id, role: p.specialization || 'معلم', staff: false })),
     ...(s.data ?? []).map(p => ({ id: p.id, full_name: p.full_name, national_id: p.national_id, role: p.position, staff: true })),
   ];
-  return { people: mergeHadouriPeople(people), state: day.data as unknown as HadouriState, notes: notes.data ?? [] };
+  return { people: mergeHadouriPeople(people.filter(isAttendanceIncluded)), state: day.data as unknown as HadouriState, notes: notes.data ?? [] };
 });
 export const saveHadouriNote = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({
   date: dateSchema, personId: z.string().uuid(), isStaff: z.boolean(), note: z.string().trim().max(2000), expected: z.string().max(2000),
 })).handler(async ({ data, context }) => {
+  if (!isAttendanceIncluded({ id: data.personId, staff: data.isStaff })) throw new Error('هذا المنسوب مستبعد من سجل الدوام');
   const result = await context.supabase.rpc('save_attendance_daily_note', { _date: data.date, _person_id: data.personId, _is_staff: data.isStaff, _note: data.note, _expected: data.expected });
   if (result.error) throw new Error(result.error.message);
   return result.data;
@@ -36,6 +38,7 @@ export const saveHadouriDay = createServerFn({ method: 'POST' }).middleware([req
   rows: z.array(z.object({ person_id: z.string().uuid(), is_staff: z.boolean(), status: z.enum(['present', 'absent']), arrival_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable() })).min(1).max(1000),
   expected: z.unknown(), sourceName: z.string().min(1).max(250), sourceHash: z.string().regex(/^[a-f0-9]{64}$/),
 })).handler(async ({ data, context }) => {
+  if (data.rows.some(row => !isAttendanceIncluded({ id: row.person_id, staff: row.is_staff }))) throw new Error('استبعد المنسوب غير المشمول بسجل الدوام قبل الحفظ');
   const result = await context.supabase.rpc('import_hadouri_day', { _date: data.date, _rows: data.rows as Json, _expected: data.expected as Json, _source_name: data.sourceName, _source_hash: data.sourceHash });
   if (result.error) throw new Error(result.error.message);
   return result.data as { absences: number; lates: number; entries: number };

@@ -58,8 +58,14 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
       await document.fonts.ready;
       await Promise.all(Array.from(printRef.current?.querySelectorAll('img') ?? []).map(img => img.decode().catch(() => undefined)));
       if (!active) return;
+      const sheet = printRef.current;
+      const content = sheet?.querySelector<HTMLElement>('.hadouri-print-content');
+      if (!sheet || !content) { clear(); return; }
+      content.style.removeProperty('transform');
+      const scale = Math.min(1, (sheet.clientHeight - 2) / Math.max(content.scrollHeight, 1));
+      content.style.setProperty('transform', `scale(${scale})`);
       document.body.classList.add('printing-hadouri');
-      printPage();
+      await printPage();
     };
     window.addEventListener('afterprint', clear, { once: true });
     const timeout = setTimeout(clear, 15000);
@@ -168,6 +174,6 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
         <DialogFooter className="gap-2"><Button variant="outline" disabled={noteBusy} onClick={() => setNoteEditor(null)}>إلغاء</Button><Button disabled={noteBusy || !!dayOff} onClick={() => void persistNote()}><Check className="h-4 w-4" />{noteBusy ? 'جارٍ الحفظ…' : 'حفظ الملاحظة'}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
-    {printing && createPortal(<div ref={printRef} className="hadouri-print" dir="rtl"><PrintHeader title="سجل الدوام اليومي" /><p className="hadouri-print-date">{new Intl.DateTimeFormat('ar-SA', { weekday: 'long' }).format(new Date(`${date}T12:00:00`))} · {date} · {new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${date}T12:00:00`))}</p><p>عدد المنسوبين: {ar(daily.length)} · غياب: {ar(daily.filter(p => p.status.startsWith('غياب')).length)} · تأخر صباحي: {ar(daily.filter(p => p.minutes > 0).length)} · مجموع الدقائق: {ar(daily.reduce((s, p) => s + p.minutes, 0))} · بعذر: {ar(daily.reduce((s, p) => s + p.excusedMinutes, 0))} · المحتسب بدون عذر: {ar(daily.reduce((s, p) => s + p.netMinutes, 0))}</p>{renderTable(false)}</div>, document.body)}
+    {printing && createPortal(<div ref={printRef} className="hadouri-print" dir="rtl"><div className="hadouri-print-content"><PrintHeader title="سجل الدوام اليومي" /><p className="hadouri-print-date">{new Intl.DateTimeFormat('ar-SA', { weekday: 'long' }).format(new Date(`${date}T12:00:00`))} · {date} · {new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${date}T12:00:00`))}</p>{renderTable(false)}<p className="hadouri-print-summary">عدد المنسوبين: {ar(daily.length)} · غياب: {ar(daily.filter(p => p.status.startsWith('غياب')).length)} · تأخر صباحي: {ar(daily.filter(p => p.minutes > 0).length)} · مجموع الدقائق: {ar(daily.reduce((s, p) => s + p.minutes, 0))} · بعذر: {ar(daily.reduce((s, p) => s + p.excusedMinutes, 0))} · المحتسب بدون عذر: {ar(daily.reduce((s, p) => s + p.netMinutes, 0))}</p></div></div>, document.body)}
   </section>;
 }

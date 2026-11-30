@@ -13,7 +13,7 @@ const BRAND = "منصة السلطان المدرسية";
 const FOOTER_ID = "sultan-print-footer";
 
 function footerHtml() {
-  return `<div id="${FOOTER_ID}">${BRAND}</div><style>#${FOOTER_ID}{position:fixed;bottom:2mm;left:0;right:0;text-align:center;font-size:7.5pt;font-weight:500;color:#4a5568;direction:rtl;line-height:1.2;pointer-events:none}</style>`;
+  return `<div id="${FOOTER_ID}">${BRAND}</div><style>#${FOOTER_ID}{display:block!important;position:fixed;bottom:2mm;left:0;right:0;text-align:center;font-size:7.5pt;font-weight:500;color:var(--print-rule);direction:rtl;line-height:1.2;pointer-events:none}@media print{@page{@top-left{content:""}@top-center{content:""}@top-right{content:""}@bottom-left{content:""}@bottom-center{content:""}@bottom-right{content:""}}}</style>`;
 }
 
 function withPrintFooter() {
@@ -43,7 +43,8 @@ export async function printPage() {
 async function printCurrentPage() {
   if (!isEmbedded()) {
     const oldTitle = document.title;
-    try { document.title = " "; withPrintFooter(); } catch { /* ignore */ }
+    // A blank title can make browsers substitute the current URL; retain an invisible title instead.
+    try { document.title = "\u200b"; withPrintFooter(); } catch { /* ignore */ }
     const done = () => { try { document.title = oldTitle; clearPrintFooter(); } catch { /* ignore */ } };
     window.addEventListener("afterprint", done, { once: true });
     await document.fonts.ready;
@@ -65,7 +66,7 @@ async function printCurrentPage() {
   const head = Array.from(document.querySelectorAll('link[rel="stylesheet"],style')).map((n) => n.outerHTML).join("");
   const html = document.documentElement;
   w.document.open();
-  w.document.write(`<!doctype html><html lang="${html.lang || "ar"}" dir="${html.dir || "rtl"}" class="${html.className}"><head><meta charset="utf-8"><base href="${location.origin}/"><title></title>${head}</head><body class="${document.body.className}">${document.body.innerHTML}${footerHtml()}</body></html>`);
+  w.document.write(`<!doctype html><html lang="${html.lang || "ar"}" dir="${html.dir || "rtl"}" class="${html.className}"><head><meta charset="utf-8"><base href="${location.origin}/"><title>\u200b</title>${head}</head><body class="${document.body.className}">${document.body.innerHTML}${footerHtml()}</body></html>`);
   w.document.close();
   await new Promise<void>(resolve => {
     const go = async () => {

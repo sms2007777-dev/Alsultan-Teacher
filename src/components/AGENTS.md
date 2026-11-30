@@ -11,3 +11,4 @@
 - Internal function navigation uses FunctionGrid/FunctionCard with existing state and handlers; layout helpers are presentation-only and must never create actions, counts or permissions.
 - PersonRow, StatusSegment, RecordRow, StatCard and ServiceTile are controlled presentation primitives; callers retain records, supported statuses, actions and access checks to prevent visual refactors from changing behavior.
 - Tab-style FunctionGrid (cards with active) acts as an entry screen: content after it is hidden by CSS until a card is opened, then a back bar replaces the grid; state is presentation-only so callers keep their tab logic.
+- Attendance-only exclusions share attendance-roster predicates across daily imports and attendance lists; preserve directory identities/history, and fit the full daily print at A4 dimensions before printing so no rows or notes are clipped.
