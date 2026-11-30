@@ -16,4 +16,5 @@
 - Deputy weekly plan counts are aggregate-only server projections from source attendance and substitutions, authorized by plan-category access; linked fields refresh read-only per calendar week while manual fields stay independent.
 - Student spreadsheet imports upsert parent contacts keyed by import-student:<student id> with grade label 'grade / section', so re-uploads update numbers without duplicating or deleting contacts.
 - Duty reminders: pure rules in duty-reminders.ts skip Fri/Sat, calendar holidays and recorded absences; sending stays manual wa.me so it costs nothing.
+- Daily attendance notes are separate date/person snapshots with admin-only optimistic RPC writes; screen and print combine them with existing explanations without changing attendance or excuses.
 - Official document outputs opt in with data-school-stamp-target; the shared client print/export chooser asks on every action, cancels on dismissal, and inserts the original seal in document flow only for that output, preserving stored content and existing access rules.

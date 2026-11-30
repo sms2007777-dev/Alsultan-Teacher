@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { DayOffBanner } from "@/hooks/use-school-day-off";
+import { DayOffBanner, useSchoolDayOff } from "@/hooks/use-school-day-off";
 import { createPortal } from 'react-dom';
 import { useServerFn } from '@tanstack/react-start';
-import { CalendarMinus, Check, Clock, FileUp, ListChecks, Printer, RotateCcw, X } from 'lucide-react';
+import { CalendarMinus, Check, Clock, FileUp, ListChecks, Pencil, Printer, RotateCcw, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog';
+import { attendanceNoteFor, combinedAttendanceNote, ATTENDANCE_NOTE_PRESETS } from '@/lib/attendance-notes';
 import { PrintHeader } from '@/components/print-header';
 import { PdfPages } from '@/components/pdf-pages';
 import { printPage } from '@/lib/print';
-import { loadHadouriDay, saveHadouriDay, riyadhToday } from '@/lib/hadouri.functions';
+import { loadHadouriDay, saveHadouriDay, saveHadouriNote, riyadhToday } from '@/lib/hadouri.functions';
 import { dailyHadouriRows, draftFromLine, morningMinutes, parseArrival, personKey, rowProblem, shiftForDate, validHadouriDate, type HadouriDraft } from '@/lib/hadouri';
 import { readHadouriExcel, readHadouriLines } from '@/lib/hadouri-pdf';
 import { useAttendanceRefresh } from '@/hooks/use-attendance-refresh';
@@ -18,6 +20,13 @@ type Day = Awaited<ReturnType<typeof loadHadouriDay>>;
 export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate?: string; onOpenRecords: (tab: 'absence' | 'followup' | 'late', date: string) => void }) {
   const loadDay = useServerFn(loadHadouriDay), saveDay = useServerFn(saveHadouriDay);
   const [date, setDate] = useState('');
+  const saveNote = useServerFn(saveHadouriNote);
+  const dayOff = useSchoolDayOff(date);
+  const [noteEditor, setNoteEditor] = useState<{ id: string; staff: boolean; full_name: string; expected: string } | null>(null);
+  const [noteChoice, setNoteChoice] = useState('manual');
+  const [manualNote, setManualNote] = useState('');
+  const [noteBusy, setNoteBusy] = useState(false);
+  const [noteError, setNoteError] = useState('');
   const [day, setDay] = useState<Day | null>(null);
   const [loading, setLoading] = useState(false), [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(''), [success, setSuccess] = useState('');
@@ -31,7 +40,7 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
   const printRef = useRef<HTMLDivElement>(null);
   useEffect(() => { setDate(initialDate || riyadhToday()); }, [initialDate]);
   useAttendanceRefresh(() => {
-    if (!date || busy || loading || rows.length || printing) return;
+    if (!date || busy || loading || rows.length || printing || noteEditor) return;
     setReload(n => n + 1);
   });
   useEffect(() => {
@@ -62,7 +71,7 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
   const duplicateKeys = new Set(selected.filter((r, i) => r.personKey && selected.findIndex(x => x.personKey === r.personKey) !== i).map(r => r.personKey));
   const problem = (r: HadouriDraft) => day ? duplicateKeys.has(r.personKey) ? 'المنسوب مكرر؛ استبعد السطر الزائد' : rowProblem(r, byKey.get(r.personKey), day.state, date) : 'لم يكتمل تحميل سجل اليوم';
   const pending = selected.filter(r => !r.reviewed || problem(r));
-  const daily = day ? dailyHadouriRows(day.people, day.state) : [];
+  const daily = day ? dailyHadouriRows(day.people, day.state).map(p => ({ ...p, dailyNote: attendanceNoteFor(p, day.notes), note: combinedAttendanceNote(p.note, attendanceNoteFor(p, day.notes)) })) : [];
   const display = rows.filter(r => filter === 'excluded' ? r.excluded : filter === 'pending' ? !r.excluded && (!r.reviewed || problem(r)) : true);
   let shift: { season: string; start: string } | null = null;
   try { if (day?.state.shift) shift = shiftForDate(day.state.shift, date); } catch { /* saving remains blocked */ }
@@ -99,7 +108,23 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
     if (rows.length && !window.confirm('تغيير اليوم يُلغي مراجعة الكشف الحالي دون حفظ؛ هل تتابع؟')) return;
     setRows([]); setSource(null); setSuccess(''); setDateReviewed(false); setDay(null); setDate(next);
   }
-  const table = <table className="w-full min-w-[680px] text-sm"><thead><tr className="border-b border-border bg-muted/50 text-right text-xs">{['م', 'الاسم', 'العمل', 'الحالة', 'وقت الحضور', 'دقائق التأخر', 'ملاحظات'].map(h => <th key={h} className="px-3 py-3 font-semibold">{h}</th>)}</tr></thead><tbody>{daily.map((p, i) => <tr key={personKey(p)} className="border-b border-border"><td className="px-3 py-3">{ar(i + 1)}</td><td className="px-3 py-3 font-medium">{p.full_name}</td><td className="px-3 py-3">{p.role}</td><td className="px-3 py-3">{p.status}</td><td dir="ltr" className="px-3 py-3 text-right">{p.arrival}</td><td className="px-3 py-3">{ar(p.minutes)}</td><td className="px-3 py-3">{p.note || '—'}</td></tr>)}</tbody></table>;
+  function openNote(p: typeof daily[number]) {
+    setNoteEditor({ id: p.id, staff: p.staff, full_name: p.full_name, expected: p.dailyNote });
+    setNoteChoice(ATTENDANCE_NOTE_PRESETS.some(n => n === p.dailyNote) ? p.dailyNote : 'manual');
+    setManualNote(p.dailyNote); setNoteError('');
+  }
+  async function persistNote() {
+    if (!noteEditor || !day || dayOff) return;
+    setNoteBusy(true); setNoteError('');
+    try {
+      const note = await saveNote({ data: { date, personId: noteEditor.id, isStaff: noteEditor.staff, note: noteChoice === 'manual' ? manualNote : noteChoice, expected: noteEditor.expected } });
+      const fresh = await loadDay({ data: { date } });
+      if (attendanceNoteFor(noteEditor, fresh.notes) !== note) throw new Error('تعذر التحقق من الملاحظة؛ حدّث السجل قبل المحاولة مرة أخرى');
+      setDay(fresh); setNoteEditor(null); setSuccess('تم حفظ الملاحظة والتحقق منها');
+    } catch (e) { setNoteError(e instanceof Error ? e.message : 'تعذر حفظ الملاحظة'); }
+    finally { setNoteBusy(false); }
+  }
+  const renderTable = (editable: boolean) => <table className="w-full min-w-[680px] text-sm"><thead><tr className="border-b border-border bg-muted/50 text-right text-xs">{['م', 'الاسم', 'العمل', 'الحالة', 'وقت الحضور', 'دقائق التأخر', 'ملاحظات'].map(h => <th key={h} className="px-3 py-3 font-semibold">{h}</th>)}</tr></thead><tbody>{daily.map((p, i) => <tr key={personKey(p)} className="border-b border-border"><td className="px-3 py-3">{ar(i + 1)}</td><td className="px-3 py-3 font-medium">{p.full_name}</td><td className="px-3 py-3">{p.role}</td><td className="px-3 py-3">{p.status}</td><td dir="ltr" className="px-3 py-3 text-right">{p.arrival}</td><td className="px-3 py-3">{ar(p.minutes)}</td><td className="px-3 py-3"><div className="flex items-start gap-2"><span className="min-w-0 whitespace-pre-wrap break-words">{p.note || '—'}</span>{editable && <Button variant="ghost" size="icon" className="shrink-0" title={`ملاحظات ${p.full_name}`} aria-label={`ملاحظات ${p.full_name}`} disabled={busy || loading || printing || noteBusy || rows.length > 0 || !!dayOff} onClick={() => openNote(p)}><Pencil className="h-4 w-4" /></Button>}</div></td></tr>)}</tbody></table>;
   return <section className="space-y-5">
     <div className="flex flex-wrap items-end gap-3">
       <label className="text-xs text-muted-foreground">تاريخ الكشف والسجل<input aria-label="تاريخ كشف حضوري" type="date" max={riyadhToday()} value={date} disabled={busy || printing} onChange={e => selectDate(e.target.value)} className={`${field} mt-1 w-44`} /></label>
@@ -132,7 +157,17 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
       })}</div>
       <div className="sticky bottom-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-3"><span className="text-xs text-muted-foreground">جاهز للحفظ: {ar(selected.length - pending.length)} من {ar(selected.length)}</span><Button disabled={busy || loading || !dateReviewed || pending.length > 0 || !selected.length || !shift} onClick={() => void save()}><Check className="h-4 w-4" />حفظ الكشف بعد المراجعة</Button></div>
     </div>}
-    {day && <><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-display text-xl">سجل الدوام اليومي — {date}</h2><span className="text-xs text-muted-foreground">التأخر الصباحي: {ar(daily.reduce((s, p) => s + p.minutes, 0))} دقيقة · بعذر: {ar(daily.reduce((s, p) => s + p.excusedMinutes, 0))} · المحتسب بدون عذر: {ar(daily.reduce((s, p) => s + p.netMinutes, 0))}</span></div><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy || loading || rows.length > 0} onClick={() => onOpenRecords('absence', date)}><CalendarMinus className="h-4 w-4" />غياب اليوم وتعديل العذر</Button><Button variant="outline" disabled={busy || loading || rows.length > 0} onClick={() => onOpenRecords('followup', date)}><ListChecks className="h-4 w-4" />متابعة غياب اليوم والإجازات</Button><Button variant="outline" disabled={busy || loading || rows.length > 0} onClick={() => onOpenRecords('late', date)}><Clock className="h-4 w-4" />تأخر اليوم وتعديل العذر</Button></div><div className="overflow-x-auto rounded-lg border border-border">{table}</div></>}
-    {printing && createPortal(<div ref={printRef} className="hadouri-print" dir="rtl"><PrintHeader title="سجل الدوام اليومي" /><p className="hadouri-print-date">{new Intl.DateTimeFormat('ar-SA', { weekday: 'long' }).format(new Date(`${date}T12:00:00`))} · {date} · {new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${date}T12:00:00`))}</p><p>عدد المنسوبين: {ar(daily.length)} · غياب: {ar(daily.filter(p => p.status.startsWith('غياب')).length)} · تأخر صباحي: {ar(daily.filter(p => p.minutes > 0).length)} · مجموع الدقائق: {ar(daily.reduce((s, p) => s + p.minutes, 0))} · بعذر: {ar(daily.reduce((s, p) => s + p.excusedMinutes, 0))} · المحتسب بدون عذر: {ar(daily.reduce((s, p) => s + p.netMinutes, 0))}</p>{table}</div>, document.body)}
+    {day && <><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-display text-xl">سجل الدوام اليومي — {date}</h2><span className="text-xs text-muted-foreground">التأخر الصباحي: {ar(daily.reduce((s, p) => s + p.minutes, 0))} دقيقة · بعذر: {ar(daily.reduce((s, p) => s + p.excusedMinutes, 0))} · المحتسب بدون عذر: {ar(daily.reduce((s, p) => s + p.netMinutes, 0))}</span></div><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy || loading || rows.length > 0} onClick={() => onOpenRecords('absence', date)}><CalendarMinus className="h-4 w-4" />غياب اليوم وتعديل العذر</Button><Button variant="outline" disabled={busy || loading || rows.length > 0} onClick={() => onOpenRecords('followup', date)}><ListChecks className="h-4 w-4" />متابعة غياب اليوم والإجازات</Button><Button variant="outline" disabled={busy || loading || rows.length > 0} onClick={() => onOpenRecords('late', date)}><Clock className="h-4 w-4" />تأخر اليوم وتعديل العذر</Button></div><div className="overflow-x-auto rounded-lg border border-border">{renderTable(true)}</div></>}
+    <Dialog open={!!noteEditor} onOpenChange={open => { if (!open && !noteBusy) setNoteEditor(null); }}>
+      <DialogContent dir="rtl" className="max-w-[calc(100%-2rem)] sm:max-w-lg" onEscapeKeyDown={e => { if (noteBusy) e.preventDefault(); }} onPointerDownOutside={e => { if (noteBusy) e.preventDefault(); }}>
+        <DialogTitle className="pl-6">ملاحظات سجل الدوام</DialogTitle>
+        <DialogDescription>{noteEditor?.full_name} · {date}</DialogDescription>
+        <label className="space-y-2 text-sm">الملاحظة<select aria-label="اختيار ملاحظة الدوام" className={field} value={noteChoice} disabled={noteBusy} onChange={e => setNoteChoice(e.target.value)}>{ATTENDANCE_NOTE_PRESETS.map(n => <option key={n} value={n}>{n}</option>)}<option value="manual">كتابة يدوية</option></select></label>
+        {noteChoice === 'manual' && <label className="space-y-2 text-sm">نص الملاحظة<textarea aria-label="نص ملاحظة الدوام" value={manualNote} disabled={noteBusy} maxLength={2000} rows={4} onChange={e => setManualNote(e.target.value)} className="w-full resize-y rounded-lg border border-border bg-background p-3 text-sm" /></label>}
+        {noteError && <p role="alert" className="text-sm text-destructive">{noteError}</p>}
+        <DialogFooter className="gap-2"><Button variant="outline" disabled={noteBusy} onClick={() => setNoteEditor(null)}>إلغاء</Button><Button disabled={noteBusy || !!dayOff} onClick={() => void persistNote()}><Check className="h-4 w-4" />{noteBusy ? 'جارٍ الحفظ…' : 'حفظ الملاحظة'}</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+    {printing && createPortal(<div ref={printRef} className="hadouri-print" dir="rtl"><PrintHeader title="سجل الدوام اليومي" /><p className="hadouri-print-date">{new Intl.DateTimeFormat('ar-SA', { weekday: 'long' }).format(new Date(`${date}T12:00:00`))} · {date} · {new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${date}T12:00:00`))}</p><p>عدد المنسوبين: {ar(daily.length)} · غياب: {ar(daily.filter(p => p.status.startsWith('غياب')).length)} · تأخر صباحي: {ar(daily.filter(p => p.minutes > 0).length)} · مجموع الدقائق: {ar(daily.reduce((s, p) => s + p.minutes, 0))} · بعذر: {ar(daily.reduce((s, p) => s + p.excusedMinutes, 0))} · المحتسب بدون عذر: {ar(daily.reduce((s, p) => s + p.netMinutes, 0))}</p>{renderTable(false)}</div>, document.body)}
   </section>;
 }

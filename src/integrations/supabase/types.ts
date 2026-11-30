@@ -462,6 +462,30 @@ export type Database = {
         }
         Relationships: []
       }
+      attendance_daily_notes: {
+        Row: {
+          attendance_date: string
+          is_staff: boolean
+          note: string
+          person_id: string
+          updated_at: string
+        }
+        Insert: {
+          attendance_date: string
+          is_staff: boolean
+          note?: string
+          person_id: string
+          updated_at?: string
+        }
+        Update: {
+          attendance_date?: string
+          is_staff?: boolean
+          note?: string
+          person_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       attendance_day_modes: {
         Row: {
           mode: string
@@ -6570,6 +6594,16 @@ export type Database = {
         Returns: undefined
       }
       remedial_plan_snapshot: { Args: { p: Json }; Returns: Json }
+      save_attendance_daily_note: {
+        Args: {
+          _date: string
+          _expected: string
+          _is_staff: boolean
+          _note: string
+          _person_id: string
+        }
+        Returns: string
+      }
       save_committee_closing_report: {
         Args: { _cycle: string; _title: string }
         Returns: string
