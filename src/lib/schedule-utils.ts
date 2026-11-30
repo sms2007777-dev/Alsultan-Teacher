@@ -86,6 +86,15 @@ function polyfillMaps() {
     if (!p.getOrInsert) p.getOrInsert = function (k: any, v: any) { if (!this.has(k)) this.set(k, v); return this.get(k); };
     if (!p.getOrInsertComputed) p.getOrInsertComputed = function (k: any, f: (k: any) => any) { if (!this.has(k)) this.set(k, f(k)); return this.get(k); };
   }
+  // Safari/iOS lacks async iteration of ReadableStream, used by pdf.js getTextContent.
+  const RS = (globalThis as any).ReadableStream;
+  if (RS && !RS.prototype[Symbol.asyncIterator]) {
+    RS.prototype[Symbol.asyncIterator] = async function* (this: ReadableStream) {
+      const reader = this.getReader();
+      try { for (;;) { const { done, value } = await reader.read(); if (done) return; yield value; } }
+      finally { reader.releaseLock(); }
+    };
+  }
 }
 
 export async function loadPdfjs() {

@@ -9,7 +9,7 @@ import { PdfPages } from '@/components/pdf-pages';
 import { printPage } from '@/lib/print';
 import { loadHadouriDay, saveHadouriDay, riyadhToday } from '@/lib/hadouri.functions';
 import { dailyHadouriRows, draftFromLine, morningMinutes, parseArrival, personKey, rowProblem, shiftForDate, validHadouriDate, type HadouriDraft } from '@/lib/hadouri';
-import { readHadouriLines } from '@/lib/hadouri-pdf';
+import { readHadouriExcel, readHadouriLines } from '@/lib/hadouri-pdf';
 import { useAttendanceRefresh } from '@/hooks/use-attendance-refresh';
 
 const field = 'h-10 w-full min-w-0 rounded-lg border border-border bg-background px-2 text-sm';
@@ -40,7 +40,7 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
     void loadDay({ data: { date } }).then(result => { if (alive) setDay(result); }).catch(e => { if (alive) setMessage(e instanceof Error ? e.message : 'تعذر تحميل اليوم'); }).finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [date, reload]);
-  useEffect(() => { return () => { if (source) URL.revokeObjectURL(source.url); }; }, [source]);
+  useEffect(() => { return () => { if (source?.url) URL.revokeObjectURL(source.url); }; }, [source]);
   useEffect(() => {
     if (!printing) return;
     let active = true;
@@ -71,9 +71,10 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
     if (!day) return;
     setBusy(true); setMessage(''); setSuccess(''); setRows([]); setSource(null); setDateReviewed(false);
     try {
-      const lines = await readHadouriLines(file);
+      const excel = /\.(xlsx|xls|csv)$/i.test(file.name);
+      const lines = excel ? await readHadouriExcel(file) : await readHadouriLines(file);
       const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()))).map(b => b.toString(16).padStart(2, '0')).join('');
-      setSource({ name: file.name, hash, url: URL.createObjectURL(file) });
+      setSource({ name: file.name, hash, url: excel ? '' : URL.createObjectURL(file) });
       setRows(lines.map((line, i) => draftFromLine(line.source, line.page, i, day.people, line.arrival)));
     } catch (e) { setMessage(e instanceof Error ? e.message : 'تعذر قراءة الكشف؛ لم تُسجل أي بيانات'); }
     finally { setBusy(false); if (fileInput.current) fileInput.current.value = ''; }
@@ -103,10 +104,10 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
     <div className="flex flex-wrap items-end gap-3">
       <label className="text-xs text-muted-foreground">تاريخ الكشف والسجل<input aria-label="تاريخ كشف حضوري" type="date" max={riyadhToday()} value={date} disabled={busy || printing} onChange={e => selectDate(e.target.value)} className={`${field} mt-1 w-44`} /></label>
       <div className="basis-full"><DayOffBanner date={date} note="لا يُسمح برفع كشف ليوم إجازة حسب التقويم المدرسي." /></div>
-      <Button disabled={busy || loading || !day || !shift} onClick={() => fileInput.current?.click()}><FileUp className="h-4 w-4" />رفع كشف حضوري PDF</Button>
+      <Button disabled={busy || loading || !day || !shift} onClick={() => fileInput.current?.click()}><FileUp className="h-4 w-4" />رفع كشف حضوري PDF أو Excel</Button>
       <Button variant="outline" disabled={busy || loading || !day || printing} onClick={() => setPrinting(true)}><Printer className="h-4 w-4" />طباعة سجل اليوم / PDF</Button>
       <Button variant="outline" size="icon" title="تحديث سجل اليوم" aria-label="تحديث سجل اليوم" disabled={busy || loading} onClick={() => { setRows(prev => prev.map(r => ({ ...r, reviewed: false }))); setDateReviewed(false); setReload(n => n + 1); }}><RotateCcw className="h-4 w-4" /></Button>
-      <input ref={fileInput} type="file" accept="application/pdf,.pdf" className="hidden" aria-label="ملف كشف حضوري" onChange={e => { const f = e.target.files?.[0]; if (f) void read(f); }} />
+      <input ref={fileInput} type="file" accept="application/pdf,.pdf,.xlsx,.xls,.csv" className="hidden" aria-label="ملف كشف حضوري" onChange={e => { const f = e.target.files?.[0]; if (f) void read(f); }} />
     </div>
     {shift && <p className="text-sm text-muted-foreground">بداية الدوام لهذا التاريخ: <strong dir="ltr" className="text-foreground">{shift.start}</strong> · {shift.season === 'summer' ? 'صيفي' : 'شتوي'}</p>}
     {loading && <p role="status" className="text-sm text-muted-foreground">جارٍ تحميل سجل اليوم…</p>}
@@ -115,8 +116,8 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
     {success && <p role="status" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm text-primary">{success}</p>}
     {day && !shift && <p className="text-sm text-destructive">لا توجد بداية دوام صالحة؛ احفظ إعدادات الدوام من تبويب التأخر أولًا.</p>}
     {source && <div className="space-y-4 border-y border-border py-5">
-      <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-display text-xl">مراجعة الكشف: {source.name}</h2><a href={source.url} target="_blank" rel="noreferrer" className="text-sm text-primary underline">فتح الأصل</a></div>
-      <details><summary className="cursor-pointer text-sm text-primary">عرض صفحات الكشف الأصلي</summary><PdfPages url={source.url} title="كشف حضوري" /></details>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-display text-xl">مراجعة الكشف: {source.name}</h2>{source.url && <a href={source.url} target="_blank" rel="noreferrer" className="text-sm text-primary underline">فتح الأصل</a>}</div>
+      {source.url && <details><summary className="cursor-pointer text-sm text-primary">عرض صفحات الكشف الأصلي</summary><PdfPages url={source.url} title="كشف حضوري" /></details>}
       <label className="flex items-start gap-2 text-sm"><input aria-label="تأكيد تاريخ الكشف" type="checkbox" className="mt-1 h-4 w-4" checked={dateReviewed} disabled={busy} onChange={e => setDateReviewed(e.target.checked)} /><span>راجعت أن الكشف يخص يوم <strong>{date}</strong>، وأن توقيت الحضور من عمود الحضور وليس الانصراف.</span></label>
       <div className="flex flex-wrap items-center gap-2"><span className="text-xs text-muted-foreground">متبقي للمراجعة: {ar(pending.length)} · مستبعد: {ar(rows.length - selected.length)}</span>{([['all', 'كل الأسطر'], ['pending', 'تحتاج مراجعة'], ['excluded', 'المستبعدة']] as const).map(([v, label]) => <Button key={v} size="sm" variant={filter === v ? 'default' : 'outline'} onClick={() => setFilter(v)}>{label}</Button>)}</div>
       <div className="space-y-3">{display.map(r => { const issue = problem(r); const person = byKey.get(r.personKey); const minutes = r.status === 'present' && parseArrival(r.arrival) && shift ? morningMinutes(r.arrival, shift.start) : 0;

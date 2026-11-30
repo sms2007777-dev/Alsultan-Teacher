@@ -24,3 +24,26 @@ export async function readHadouriLines(file: File): Promise<HadouriPdfLine[]> {
     return out;
   } finally { await loading.destroy(); }
 }
+// Excel reports: one row per person; the arrival time comes from the «حضور» column.
+export async function readHadouriExcel(file: File): Promise<HadouriPdfLine[]> {
+  if (file.size > 20 * 1024 * 1024) throw new Error('حجم الملف أكبر من ٢٠ ميجابايت');
+  const XLSX = await import('xlsx');
+  const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: false });
+  const out: HadouriPdfLine[] = [];
+  wb.SheetNames.forEach((name, si) => {
+    const sheet = wb.Sheets[name];
+    if (!sheet) return;
+    const grid = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: false, defval: '' });
+    let arrivalCol = -1;
+    for (const row of grid) {
+      const cells = row.map(c => String(c ?? '').trim());
+      if (!cells.some(Boolean)) continue;
+      const header = cells.findIndex(c => /^(?:وقت\s*)?(?:ال)?حضور$/.test(c));
+      if (header >= 0) { arrivalCol = header; continue; }
+      out.push({ source: cells.filter(Boolean).join(' '), page: si + 1, ...(arrivalCol >= 0 ? { arrival: cells[arrivalCol] ?? '' } : {}) });
+    }
+  });
+  if (!out.length) throw new Error('لم أجد أسطرًا في ملف Excel');
+  if (out.length > 2000) throw new Error('الملف يحتوي أسطرًا كثيرة؛ قسمه حسب اليوم');
+  return out;
+}
