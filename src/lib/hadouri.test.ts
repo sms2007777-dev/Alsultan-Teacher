@@ -28,6 +28,12 @@ describe('Hadouri reviewed daily import', () => {
     expect(automaticAbsenceRecords([absence], [issued], [])).toHaveLength(0);
     expect(imported.status).toBe('absent');
   });
+  it('shows only the excuse classification in daily notes', () => {
+    const late = { teacher_id: 't', minutes: 10, event_time: '07:10', excused: true, note: 'كشف حضوري: تقرير الحضور اليومي.pdf' };
+    expect(dailyHadouriRows([teacher], { ...state, teacher_lateness: [late] })[0]?.note).toBe('تأخر بعذر');
+    const absence = { teacher_id: 't', excused: false, excuse_note: 'كشف حضوري: تقرير.pdf', leave_uploaded: false };
+    expect(dailyHadouriRows([teacher], { ...state, teacher_absences: [absence] })[0]?.note).toBe('غياب بدون عذر');
+  });
   it('keeps training exempt under the existing absence rules', () => {
     const training = { teacher_id: 't', excused: true, excuse_note: 'دورة تدريبية', leave_uploaded: false };
     expect(dailyHadouriRows([teacher], { ...state, teacher_absences: [training] })[0]?.status).toBe('دورة تدريبية');

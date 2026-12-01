@@ -26,7 +26,7 @@ export const loadHadouriDay = createServerFn({ method: 'POST' }).middleware([req
   ];
   const allPeople = mergeHadouriPeople(people.filter(isAttendanceIncluded));
   const included = filterAttendanceRoster(allPeople, exclusions.data ?? [], data.date);
-  return { people: included, excludedPeople: allPeople.filter(p => !included.includes(p)), exclusions: exclusions.data ?? [], state: day.data as unknown as HadouriState, notes: notes.data ?? [] };
+  return { date: data.date, people: included, excludedPeople: allPeople.filter(p => !included.includes(p)), exclusions: exclusions.data ?? [], state: day.data as unknown as HadouriState, notes: notes.data ?? [] };
 });
 export const saveAttendanceExclusion = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({
   personId: z.string().uuid(), isStaff: z.boolean(), scope: z.string().refine(s => s === 'all' || validHadouriDate(s, riyadhToday())), excluded: z.boolean(), expected: z.string(),

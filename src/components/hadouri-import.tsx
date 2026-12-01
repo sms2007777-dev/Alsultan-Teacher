@@ -50,7 +50,7 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
   });
   useEffect(() => {
     if (!date || !validHadouriDate(date, riyadhToday())) { setDay(null); setLoading(false); return; }
-    let alive = true; setLoading(true); setDay(null); setMessage('');
+    let alive = true; setLoading(true); setDay(prev => prev?.date === date ? prev : null); setMessage('');
     void loadDay({ data: { date } }).then(result => { if (alive) setDay(result); }).catch(e => { if (alive) setMessage(e instanceof Error ? e.message : 'تعذر تحميل اليوم'); }).finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [date, reload]);
@@ -175,7 +175,7 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
       <input ref={fileInput} type="file" accept="application/pdf,.pdf,.xlsx,.xls,.csv" className="hidden" aria-label="ملف كشف حضوري" onChange={e => { const f = e.target.files?.[0]; if (f) void read(f); }} />
     </div>
     {shift && <p className="text-sm text-muted-foreground">بداية الدوام لهذا التاريخ: <strong dir="ltr" className="text-foreground">{shift.start}</strong> · {shift.season === 'summer' ? 'صيفي' : 'شتوي'}</p>}
-    {loading && <p role="status" className="text-sm text-muted-foreground">جارٍ تحميل سجل اليوم…</p>}
+    {loading && !day && <p role="status" className="text-sm text-muted-foreground">جارٍ تحميل سجل اليوم…</p>}
     {busy && <p role="status" className="text-sm text-muted-foreground">جارٍ معالجة الكشف…</p>}
     {message && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{message}</p>}
     {success && <p role="status" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm text-primary">{success}</p>}
