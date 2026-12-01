@@ -76,6 +76,7 @@ import { Route as AuthenticatedPlansPrincipalWeeklyRouteImport } from './routes/
 import { Route as AuthenticatedRecognitionCertificatesRouteImport } from './routes/_authenticated/recognition_.certificates'
 import { Route as AuthenticatedReportsCenterExecutionRouteImport } from './routes/_authenticated/reports-center_.execution'
 import { Route as AuthenticatedTeacherWorkCurriculumRouteImport } from './routes/_authenticated/teacher-work_.curriculum'
+import { Route as AuthenticatedTeacherWorkGradingRouteImport } from './routes/_authenticated/teacher-work_.grading'
 import { Route as AuthenticatedTeacherWorkResultsRouteImport } from './routes/_authenticated/teacher-work_.results'
 import { Route as AuthenticatedUsersClassesRouteImport } from './routes/_authenticated/users_.classes'
 import { Route as AuthenticatedUsersStaffRouteImport } from './routes/_authenticated/users_.staff'
@@ -456,6 +457,12 @@ const AuthenticatedTeacherWorkCurriculumRoute =
     path: '/teacher-work/curriculum',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedTeacherWorkGradingRoute =
+  AuthenticatedTeacherWorkGradingRouteImport.update({
+    id: '/teacher-work_/grading',
+    path: '/teacher-work/grading',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedTeacherWorkResultsRoute =
   AuthenticatedTeacherWorkResultsRouteImport.update({
     id: '/teacher-work_/results',
@@ -552,6 +559,7 @@ export interface FileRoutesByFullPath {
   '/recognition/certificates': typeof AuthenticatedRecognitionCertificatesRoute
   '/reports-center/execution': typeof AuthenticatedReportsCenterExecutionRoute
   '/teacher-work/curriculum': typeof AuthenticatedTeacherWorkCurriculumRoute
+  '/teacher-work/grading': typeof AuthenticatedTeacherWorkGradingRoute
   '/teacher-work/results': typeof AuthenticatedTeacherWorkResultsRoute
   '/users/classes': typeof AuthenticatedUsersClassesRoute
   '/users/staff': typeof AuthenticatedUsersStaffRoute
@@ -624,6 +632,7 @@ export interface FileRoutesByTo {
   '/recognition/certificates': typeof AuthenticatedRecognitionCertificatesRoute
   '/reports-center/execution': typeof AuthenticatedReportsCenterExecutionRoute
   '/teacher-work/curriculum': typeof AuthenticatedTeacherWorkCurriculumRoute
+  '/teacher-work/grading': typeof AuthenticatedTeacherWorkGradingRoute
   '/teacher-work/results': typeof AuthenticatedTeacherWorkResultsRoute
   '/users/classes': typeof AuthenticatedUsersClassesRoute
   '/users/staff': typeof AuthenticatedUsersStaffRoute
@@ -699,6 +708,7 @@ export interface FileRoutesById {
   '/_authenticated/recognition_/certificates': typeof AuthenticatedRecognitionCertificatesRoute
   '/_authenticated/reports-center_/execution': typeof AuthenticatedReportsCenterExecutionRoute
   '/_authenticated/teacher-work_/curriculum': typeof AuthenticatedTeacherWorkCurriculumRoute
+  '/_authenticated/teacher-work_/grading': typeof AuthenticatedTeacherWorkGradingRoute
   '/_authenticated/teacher-work_/results': typeof AuthenticatedTeacherWorkResultsRoute
   '/_authenticated/users_/classes': typeof AuthenticatedUsersClassesRoute
   '/_authenticated/users_/staff': typeof AuthenticatedUsersStaffRoute
@@ -774,6 +784,7 @@ export interface FileRouteTypes {
     | '/recognition/certificates'
     | '/reports-center/execution'
     | '/teacher-work/curriculum'
+    | '/teacher-work/grading'
     | '/teacher-work/results'
     | '/users/classes'
     | '/users/staff'
@@ -846,6 +857,7 @@ export interface FileRouteTypes {
     | '/recognition/certificates'
     | '/reports-center/execution'
     | '/teacher-work/curriculum'
+    | '/teacher-work/grading'
     | '/teacher-work/results'
     | '/users/classes'
     | '/users/staff'
@@ -920,6 +932,7 @@ export interface FileRouteTypes {
     | '/_authenticated/recognition_/certificates'
     | '/_authenticated/reports-center_/execution'
     | '/_authenticated/teacher-work_/curriculum'
+    | '/_authenticated/teacher-work_/grading'
     | '/_authenticated/teacher-work_/results'
     | '/_authenticated/users_/classes'
     | '/_authenticated/users_/staff'
@@ -1417,6 +1430,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTeacherWorkCurriculumRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/teacher-work_/grading': {
+      id: '/_authenticated/teacher-work_/grading'
+      path: '/teacher-work/grading'
+      fullPath: '/teacher-work/grading'
+      preLoaderRoute: typeof AuthenticatedTeacherWorkGradingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/teacher-work_/results': {
       id: '/_authenticated/teacher-work_/results'
       path: '/teacher-work/results'
@@ -1524,6 +1544,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedRecognitionCertificatesRoute: typeof AuthenticatedRecognitionCertificatesRoute
   AuthenticatedReportsCenterExecutionRoute: typeof AuthenticatedReportsCenterExecutionRoute
   AuthenticatedTeacherWorkCurriculumRoute: typeof AuthenticatedTeacherWorkCurriculumRoute
+  AuthenticatedTeacherWorkGradingRoute: typeof AuthenticatedTeacherWorkGradingRoute
   AuthenticatedTeacherWorkResultsRoute: typeof AuthenticatedTeacherWorkResultsRoute
   AuthenticatedUsersClassesRoute: typeof AuthenticatedUsersClassesRoute
   AuthenticatedUsersStaffRoute: typeof AuthenticatedUsersStaffRoute
@@ -1591,6 +1612,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedReportsCenterExecutionRoute,
   AuthenticatedTeacherWorkCurriculumRoute:
     AuthenticatedTeacherWorkCurriculumRoute,
+  AuthenticatedTeacherWorkGradingRoute: AuthenticatedTeacherWorkGradingRoute,
   AuthenticatedTeacherWorkResultsRoute: AuthenticatedTeacherWorkResultsRoute,
   AuthenticatedUsersClassesRoute: AuthenticatedUsersClassesRoute,
   AuthenticatedUsersStaffRoute: AuthenticatedUsersStaffRoute,

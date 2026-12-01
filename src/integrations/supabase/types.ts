@@ -2982,6 +2982,57 @@ export type Database = {
         }
         Relationships: []
       }
+      grading_followups: {
+        Row: {
+          created_at: string
+          feedback: string
+          follow_type: string
+          id: string
+          notes: string
+          observer_id: string
+          observer_name: string
+          photos: NonNullable<Json>
+          result: string
+          teacher_id: string
+          visit_date: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          feedback?: string
+          follow_type: string
+          id?: string
+          notes?: string
+          observer_id?: string
+          observer_name?: string
+          photos?: NonNullable<Json>
+          result: string
+          teacher_id: string
+          visit_date?: string
+        }
+        Update: {
+          created_at?: string
+          feedback?: string
+          follow_type?: string
+          id?: string
+          notes?: string
+          observer_id?: string
+          observer_name?: string
+          photos?: NonNullable<Json>
+          result?: string
+          teacher_id?: string
+          visit_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "grading_followups_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       impact_measurements: {
         Row: {
           created_at: string
