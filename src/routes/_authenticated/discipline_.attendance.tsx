@@ -2,6 +2,7 @@ import { PrintHeader } from "@/components/print-header";
 import { DayOffBanner } from "@/hooks/use-school-day-off";
 import { mergeDual } from "@/lib/people";
 import { isAttendanceIncluded } from '@/lib/attendance-roster';
+import { includedAttendancePeople } from '@/lib/attendance-roster.client';
 import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -77,7 +78,8 @@ async function loadPeople(): Promise<Teacher[]> {
     supabase.from("staff").select("id, full_name, position").eq("is_active", true).order("full_name"),
   ]);
   const staff: Teacher[] = (s.data ?? []).map((r) => ({ id: r.id, full_name: r.full_name, specialization: r.position, staff: true }));
-  return mergeDual<Teacher>([...(t.data ?? []), ...staff].filter(isAttendanceIncluded), "full_name", "specialization", "").sort(byName);
+  const included = await includedAttendancePeople([...(t.data ?? []), ...staff].filter(isAttendanceIncluded));
+  return mergeDual<Teacher>(included, "full_name", "specialization", "").sort(byName);
 }
 async function fetchLates(f: (q: any) => any): Promise<Late[]> {
   const [a, b] = await Promise.all([f(supabase.from("teacher_lateness")), f(supabase.from("staff_lateness"))]);
@@ -179,6 +181,9 @@ function AttendancePage() {
   useEffect(() => {
     supabase.from("teachers").select("id, full_name, specialization").order("full_name").then(({ data }) => setTeachers(data ?? []));
     loadPeople().then(setPeople);
+    const refresh = () => { void loadPeople().then(setPeople); };
+    window.addEventListener('attendance-roster-changed', refresh);
+    return () => window.removeEventListener('attendance-roster-changed', refresh);
   }, []);
 
   return (

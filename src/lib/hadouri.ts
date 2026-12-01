@@ -92,6 +92,7 @@ export function dailyHadouriRows(people: HadouriPerson[], state: HadouriState) {
     const excusedMinutes = late.filter(l => l.excused).reduce((s, l) => s + l.minutes, 0);
     const excused = abs.length ? abs.every(a => a.excused || a.leave_uploaded) : late.length ? late.every(l => l.excused) : false;
     const excuseNotes = [...new Set([...abs.map(a => `غياب ${a.excused || a.leave_uploaded ? 'بعذر' : 'بدون عذر'}`), ...late.map(l => `تأخر ${l.excused ? 'بعذر' : 'بدون عذر'}`)])];
+    if (!abs.length && entry?.status === 'absent') excuseNotes.unshift('غياب بدون عذر');
     return { ...p, excused, status: conflict ? 'تعارض يحتاج مراجعة' : abs.length ? (abs.every(isTrainingAbsence) ? 'دورة تدريبية' : 'غياب') : late.length ? 'متأخر' : entry?.status === 'present' ? 'حاضر' : entry?.status === 'absent' ? 'غياب' : 'لم يُرصد وقت الحضور', arrival: entry?.status === 'present' ? entry.arrival_time ?? '—' : late[0]?.event_time ?? '—', minutes, excusedMinutes, netMinutes: minutes - excusedMinutes, note: [...excuseNotes, ...abs.map(a => a.excuse_note), ...late.map(l => l.note ?? '')].filter(Boolean).join('، ') };
   });
 }

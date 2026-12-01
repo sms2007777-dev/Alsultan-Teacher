@@ -3,7 +3,7 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
 import { mergeHadouriPeople, validHadouriDate, type HadouriPerson, type HadouriState } from './hadouri';
 import type { Json } from '@/integrations/supabase/types';
-import { isAttendanceIncluded } from './attendance-roster';
+import { isAttendanceIncluded, filterAttendanceRoster } from './attendance-roster';
 
 export function riyadhToday() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -12,18 +12,28 @@ const dateSchema = z.string().refine(d => validHadouriDate(d, riyadhToday()), '�
 export const loadHadouriDay = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ date: dateSchema })).handler(async ({ data, context }) => {
   const role = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
   if (role.error || role.data !== true) throw new Error('استيراد حضوري متاح للمدير فقط');
-  const [t, s, day, notes] = await Promise.all([
+  const [t, s, day, notes, exclusions] = await Promise.all([
     context.supabase.from('teachers').select('id,full_name,national_id,specialization').order('full_name'),
     context.supabase.from('staff').select('id,full_name,national_id,position').eq('is_active', true).order('full_name'),
     context.supabase.rpc('hadouri_day_state', { _date: data.date }),
     context.supabase.from('attendance_daily_notes').select('person_id,is_staff,note').eq('attendance_date', data.date).order('person_id').limit(1000),
+    context.supabase.from('attendance_roster_exclusions').select('*').order('person_id').order('scope').limit(1000),
   ]);
-  if (t.error || s.error || day.error || notes.error || !day.data) throw new Error('تعذر تحميل سجل اليوم؛ أعد المحاولة قبل الاستيراد');
+  if (t.error || s.error || day.error || notes.error || exclusions.error || !day.data) throw new Error('تعذر تحميل سجل اليوم؛ أعد المحاولة قبل الاستيراد');
   const people: HadouriPerson[] = [
     ...(t.data ?? []).map(p => ({ id: p.id, full_name: p.full_name, national_id: p.national_id, role: p.specialization || 'معلم', staff: false })),
     ...(s.data ?? []).map(p => ({ id: p.id, full_name: p.full_name, national_id: p.national_id, role: p.position, staff: true })),
   ];
-  return { people: mergeHadouriPeople(people.filter(isAttendanceIncluded)), state: day.data as unknown as HadouriState, notes: notes.data ?? [] };
+  const allPeople = mergeHadouriPeople(people.filter(isAttendanceIncluded));
+  const included = filterAttendanceRoster(allPeople, exclusions.data ?? [], data.date);
+  return { people: included, excludedPeople: allPeople.filter(p => !included.includes(p)), exclusions: exclusions.data ?? [], state: day.data as unknown as HadouriState, notes: notes.data ?? [] };
+});
+export const saveAttendanceExclusion = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({
+  personId: z.string().uuid(), isStaff: z.boolean(), scope: z.string().refine(s => s === 'all' || validHadouriDate(s, riyadhToday())), excluded: z.boolean(), expected: z.string(),
+})).handler(async ({ data, context }) => {
+  const result = await context.supabase.rpc('save_attendance_exclusion', { _person: data.personId, _staff: data.isStaff, _scope: data.scope, _excluded: data.excluded, _expected: data.expected });
+  if (result.error) throw new Error(result.error.message);
+  return result.data;
 });
 export const saveHadouriNote = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({
   date: dateSchema, personId: z.string().uuid(), isStaff: z.boolean(), note: z.string().trim().max(2000), expected: z.string().max(2000),

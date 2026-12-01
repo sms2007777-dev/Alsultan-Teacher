@@ -2,14 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { DayOffBanner, useSchoolDayOff } from "@/hooks/use-school-day-off";
 import { createPortal } from 'react-dom';
 import { useServerFn } from '@tanstack/react-start';
-import { CalendarMinus, Check, Clock, FileUp, ListChecks, Pencil, Printer, RotateCcw, X } from 'lucide-react';
+import { CalendarMinus, Check, Clock, FileUp, ListChecks, Pencil, Printer, RotateCcw, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { attendanceNoteFor, combinedAttendanceNote, noteAttendanceStatus, ATTENDANCE_NOTE_PRESETS } from '@/lib/attendance-notes';
 import { PrintHeader } from '@/components/print-header';
 import { PdfPages } from '@/components/pdf-pages';
 import { printPage } from '@/lib/print';
-import { loadHadouriDay, saveHadouriDay, correctHadouriRecord, riyadhToday } from '@/lib/hadouri.functions';
+import { loadHadouriDay, saveHadouriDay, correctHadouriRecord, saveAttendanceExclusion, riyadhToday } from '@/lib/hadouri.functions';
 import { dailyHadouriRows, draftFromLine, morningMinutes, parseArrival, personKey, rowProblem, shiftForDate, validHadouriDate, type HadouriDraft } from '@/lib/hadouri';
 import { readHadouriExcel, readHadouriLines } from '@/lib/hadouri-pdf';
 import { useAttendanceRefresh } from '@/hooks/use-attendance-refresh';
@@ -21,6 +21,9 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
   const loadDay = useServerFn(loadHadouriDay), saveDay = useServerFn(saveHadouriDay);
   const [date, setDate] = useState('');
   const correctRecord = useServerFn(correctHadouriRecord);
+  const saveExclusion = useServerFn(saveAttendanceExclusion);
+  const [excludePerson, setExcludePerson] = useState<Day["people"][number] | null>(null);
+  const [excludeScope, setExcludeScope] = useState("day");
   const dayOff = useSchoolDayOff(date);
   const [noteEditor, setNoteEditor] = useState<{ id: string; staff: boolean; full_name: string; expected: string } | null>(null);
   const [noteChoice, setNoteChoice] = useState('manual');
@@ -42,7 +45,7 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
   const printRef = useRef<HTMLDivElement>(null);
   useEffect(() => { setDate(initialDate || riyadhToday()); }, [initialDate]);
   useAttendanceRefresh(() => {
-    if (!date || busy || loading || rows.length || printing || noteEditor) return;
+    if (!date || busy || loading || rows.length || printing || noteEditor || excludePerson || noteBusy) return;
     setReload(n => n + 1);
   });
   useEffect(() => {
@@ -147,8 +150,21 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
     } catch (e) { setNoteError(e instanceof Error ? e.message : 'تعذر حفظ الملاحظة'); }
     finally { setNoteBusy(false); }
   }
+  async function updateExclusion(p: Day['people'][number], scope: string, excluded: boolean) {
+    if (!day) return;
+    setNoteBusy(true); setMessage('');
+    try {
+      const saved = day.exclusions.find(e => e.person_id === p.id && e.is_staff === p.staff && e.scope === scope);
+      await saveExclusion({ data: { personId: p.id, isStaff: p.staff, scope, excluded, expected: saved?.updated_at ?? '' } });
+      const fresh = await loadDay({ data: { date } });
+      if (fresh.exclusions.find(e => e.person_id === p.id && e.is_staff === p.staff && e.scope === scope)?.excluded !== excluded) throw new Error('تعذر التحقق من الاستبعاد');
+      setDay(fresh); setExcludePerson(null); setSuccess(excluded ? 'تم استبعاد الاسم؛ ملفه وسجلاته السابقة محفوظة' : 'تم إرجاع الاسم والتحقق منه');
+      window.dispatchEvent(new Event('attendance-roster-changed'));
+    } catch (e) { setMessage(e instanceof Error ? e.message : 'تعذر حفظ الاستبعاد'); }
+    finally { setNoteBusy(false); }
+  }
   const disabledEdit = busy || loading || printing || noteBusy || rows.length > 0 || !!dayOff;
-  const renderTable = (editable: boolean) => <table className="w-full min-w-[680px] text-sm"><thead><tr className="border-b border-border bg-muted/50 text-right text-xs">{['م', 'الاسم', 'العمل', 'الحالة', 'وقت الحضور', 'دقائق التأخر', 'ملاحظات'].map(h => <th key={h} className="px-3 py-3 font-semibold">{h}</th>)}</tr></thead><tbody>{daily.map((p, i) => <tr key={personKey(p)} className="border-b border-border"><td className="px-3 py-3">{ar(i + 1)}</td><td className="px-3 py-3 font-medium">{p.full_name}</td><td className="px-3 py-3">{p.role}</td><td className="px-3 py-3">{editable ? <select aria-label={`حالة ${p.full_name}`} className={field} value="keep" disabled={disabledEdit} onChange={e => void editRow(p, e.target.value as 'present' | 'absent', p.excused)}><option value="keep">{p.status}</option><option value="present">حاضر</option><option value="absent">غياب</option></select> : p.status}</td><td dir="ltr" className="px-3 py-3 text-right">{p.arrival}</td><td className="px-3 py-3">{ar(p.minutes)}</td><td className="px-3 py-3"><div className="flex items-start gap-2"><div className="min-w-0 space-y-2"><span className="whitespace-pre-wrap break-words">{p.note || '—'}</span>{editable && (p.minutes > 0 || p.status === 'غياب') && <select aria-label={`عذر ${p.full_name}`} className={field} value={p.excused ? 'excused' : 'unexcused'} disabled={disabledEdit} onChange={e => void editRow(p, 'keep', e.target.value === 'excused')}><option value="excused">{p.minutes > 0 ? 'تأخر' : 'غياب'} بعذر</option><option value="unexcused">{p.minutes > 0 ? 'تأخر' : 'غياب'} بدون عذر</option></select>}</div>{editable && <Button variant="ghost" size="icon" className="shrink-0" title={`ملاحظات ${p.full_name}`} aria-label={`ملاحظات ${p.full_name}`} disabled={disabledEdit} onClick={() => openNote(p)}><Pencil className="h-4 w-4" /></Button>}</div></td></tr>)}</tbody></table>;
+  const renderTable = (editable: boolean) => <table className="w-full min-w-[680px] text-sm"><thead><tr className="border-b border-border bg-muted/50 text-right text-xs">{['م', 'الاسم', 'العمل', 'الحالة', 'وقت الحضور', 'دقائق التأخر', 'ملاحظات'].map(h => <th key={h} className="px-3 py-3 font-semibold">{h}</th>)}</tr></thead><tbody>{daily.map((p, i) => <tr key={personKey(p)} className="border-b border-border"><td className="px-3 py-3">{ar(i + 1)}</td><td className="px-3 py-3 font-medium"><div className="flex items-center gap-2"><span>{p.full_name}</span>{editable && <Button size="icon" variant="ghost" title={`حذف ${p.full_name} من سجل الدوام`} aria-label={`حذف ${p.full_name} من سجل الدوام`} disabled={disabledEdit} onClick={() => { setExcludePerson(p); setExcludeScope("day"); }}><Trash2 className="h-4 w-4" /></Button>}</div></td><td className="px-3 py-3">{p.role}</td><td className="px-3 py-3">{editable ? <select aria-label={`حالة ${p.full_name}`} className={field} value="keep" disabled={disabledEdit} onChange={e => void editRow(p, e.target.value as 'present' | 'absent', p.excused)}><option value="keep">{p.status}</option><option value="present">حاضر</option><option value="absent">غياب</option></select> : p.status}</td><td dir="ltr" className="px-3 py-3 text-right">{p.arrival}</td><td className="px-3 py-3">{ar(p.minutes)}</td><td className="px-3 py-3"><div className="flex items-start gap-2"><div className="min-w-0 space-y-2"><span className="whitespace-pre-wrap break-words">{p.note || '—'}</span>{editable && (p.minutes > 0 || p.status === 'غياب') && <select aria-label={`عذر ${p.full_name}`} className={field} value={p.excused ? 'excused' : 'unexcused'} disabled={disabledEdit} onChange={e => void editRow(p, 'keep', e.target.value === 'excused')}><option value="excused">{p.minutes > 0 ? 'تأخر' : 'غياب'} بعذر</option><option value="unexcused">{p.minutes > 0 ? 'تأخر' : 'غياب'} بدون عذر</option></select>}</div>{editable && <Button variant="ghost" size="icon" className="shrink-0" title={`ملاحظات ${p.full_name}`} aria-label={`ملاحظات ${p.full_name}`} disabled={disabledEdit} onClick={() => openNote(p)}><Pencil className="h-4 w-4" /></Button>}</div></td></tr>)}</tbody></table>;
   return <section className="space-y-5">
     <div className="flex flex-wrap items-end gap-3">
       <label className="text-xs text-muted-foreground">تاريخ الكشف والسجل<input aria-label="تاريخ كشف حضوري" type="date" max={riyadhToday()} value={date} disabled={busy || printing} onChange={e => selectDate(e.target.value)} className={`${field} mt-1 w-44`} /></label>
@@ -182,6 +198,8 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
       <div className="sticky bottom-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-3"><span className="text-xs text-muted-foreground">جاهز للحفظ: {ar(selected.length - pending.length)} من {ar(selected.length)}</span><Button disabled={busy || loading || !dateReviewed || pending.length > 0 || !selected.length || !shift} onClick={() => void save()}><Check className="h-4 w-4" />حفظ الكشف بعد المراجعة</Button></div>
     </div>}
     {day && <><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-display text-xl">سجل الدوام اليومي — {date}</h2><span className="text-xs text-muted-foreground">التأخر الصباحي: {ar(daily.reduce((s, p) => s + p.minutes, 0))} دقيقة · بعذر: {ar(daily.reduce((s, p) => s + p.excusedMinutes, 0))} · المحتسب بدون عذر: {ar(daily.reduce((s, p) => s + p.netMinutes, 0))}</span></div><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy || loading || rows.length > 0} onClick={() => onOpenRecords('absence', date)}><CalendarMinus className="h-4 w-4" />غياب اليوم وتعديل العذر</Button><Button variant="outline" disabled={busy || loading || rows.length > 0} onClick={() => onOpenRecords('followup', date)}><ListChecks className="h-4 w-4" />متابعة غياب اليوم والإجازات</Button><Button variant="outline" disabled={busy || loading || rows.length > 0} onClick={() => onOpenRecords('late', date)}><Clock className="h-4 w-4" />تأخر اليوم وتعديل العذر</Button></div><div className="overflow-x-auto rounded-lg border border-border">{renderTable(true)}</div></>}
+    {day && day.excludedPeople.length > 0 && <details className="border-y border-border py-3"><summary className="cursor-pointer text-sm">الأسماء المستبعدة ({ar(day.excludedPeople.length)})</summary><div className="mt-3 space-y-2">{day.excludedPeople.map(p => <div key={personKey(p)} className="flex flex-wrap items-center justify-between gap-2"><span>{p.full_name}</span><div className="flex gap-2">{day.exclusions.filter(e => e.excluded && (e.scope === 'all' || e.scope === date) && [{ id: p.id, staff: p.staff }, ...(p.aliases ?? [])].some(a => a.id === e.person_id && a.staff === e.is_staff)).map(e => <Button key={e.scope} variant="outline" size="sm" disabled={disabledEdit} onClick={() => { if (window.confirm(`إرجاع ${p.full_name} إلى سجل الدوام؟`)) void updateExclusion({ ...p, id: e.person_id, staff: e.is_staff }, e.scope, false); }}><RotateCcw className="h-4 w-4" />{e.scope === 'all' ? 'إلغاء الاستبعاد الدائم' : 'إرجاع إلى هذا اليوم'}</Button>)}</div></div>)}</div></details>}
+    <Dialog open={!!excludePerson} onOpenChange={open => { if (!open && !noteBusy) setExcludePerson(null); }}><DialogContent dir="rtl"><DialogTitle>حذف الاسم من سجل الدوام</DialogTitle><DialogDescription>{excludePerson?.full_name} — ملف المنسوب وسجلات الغياب والتأخر السابقة تبقى محفوظة.</DialogDescription><label className="space-y-2 text-sm">نطاق الحذف<select aria-label="نطاق حذف الاسم" className={field} value={excludeScope} disabled={noteBusy} onChange={e => setExcludeScope(e.target.value)}><option value="day">من سجل هذا اليوم فقط — {date}</option><option value="all">استبعاد دائم من سجل الدوام وحضوري</option></select></label><DialogFooter><Button variant="outline" disabled={noteBusy} onClick={() => setExcludePerson(null)}>إلغاء</Button><Button variant="destructive" disabled={noteBusy || !!dayOff} onClick={() => { if (excludePerson) void updateExclusion(excludePerson, excludeScope === 'all' ? 'all' : date, true); }}>تأكيد الحذف</Button></DialogFooter></DialogContent></Dialog>
     <Dialog open={!!noteEditor} onOpenChange={open => { if (!open && !noteBusy) setNoteEditor(null); }}>
       <DialogContent dir="rtl" className="max-w-[calc(100%-2rem)] sm:max-w-lg" onEscapeKeyDown={e => { if (noteBusy) e.preventDefault(); }} onPointerDownOutside={e => { if (noteBusy) e.preventDefault(); }}>
         <DialogTitle className="pl-6">ملاحظات سجل الدوام</DialogTitle>

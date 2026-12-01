@@ -552,6 +552,30 @@ export type Database = {
         }
         Relationships: []
       }
+      attendance_roster_exclusions: {
+        Row: {
+          excluded: boolean
+          is_staff: boolean
+          person_id: string
+          scope: string
+          updated_at: string
+        }
+        Insert: {
+          excluded?: boolean
+          is_staff: boolean
+          person_id: string
+          scope: string
+          updated_at?: string
+        }
+        Update: {
+          excluded?: boolean
+          is_staff?: boolean
+          person_id?: string
+          scope?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       attendance_settings: {
         Row: {
           active_season: string
@@ -6382,6 +6406,10 @@ export type Database = {
       agenda_open_week: { Args: { _start: string }; Returns: undefined }
       asg_match: { Args: { _a: string; _b: string }; Returns: boolean }
       asg_norm: { Args: { _t: string }; Returns: string }
+      attendance_person_excluded: {
+        Args: { _date: string; _person: string; _staff: boolean }
+        Returns: boolean
+      }
       build_principal_weekly_report: {
         Args: { _start: string }
         Returns: string
@@ -6615,6 +6643,16 @@ export type Database = {
           _is_staff: boolean
           _note: string
           _person_id: string
+        }
+        Returns: string
+      }
+      save_attendance_exclusion: {
+        Args: {
+          _excluded: boolean
+          _expected: string
+          _person: string
+          _scope: string
+          _staff: boolean
         }
         Returns: string
       }
