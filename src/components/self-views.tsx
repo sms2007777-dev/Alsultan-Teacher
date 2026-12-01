@@ -3,7 +3,7 @@ import { PD_ANNUAL_TARGET, inYear, participates, pdPoints } from "@/lib/pd-point
 import { TeacherFollowup } from "@/components/teacher-followup";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Eye } from "lucide-react";
+import { ArrowRight, Eye, FileText } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { newestFirst } from "@/components/pd-programs";
 import { isTrainingAbsence } from "@/lib/absence-accountability";
@@ -113,6 +113,7 @@ export function MyGrowth() {
   const done = yearHours >= PD_ANNUAL_TARGET;
   return (
     <SelfShell title="نموي المهني">
+      <Link to="/growth/forms" className="section-nav-card flex items-center gap-3 p-4"><FileText className="section-nav-glyph h-6 w-6" /><b>نماذج النمو المهني</b><span className="text-xs text-muted-foreground">فتح النماذج وتحميلها</span><ArrowRight className="ms-auto h-4 w-4 rotate-180" /></Link>
       {personIds === null ? <p className="text-sm text-muted-foreground">جارٍ التحميل…</p> : !personIds.length ? <Empty>لم يُربط حسابك بسجل معلم أو إداري بعد.</Empty> : <>
         <Card title="خطة النمو المهني للمدرسة">
           {!plan.length ? <p className="text-sm text-muted-foreground">لم تُعتمد خطة بعد.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm"><thead><tr className="border-b border-border text-xs text-muted-foreground"><th className="p-2 text-right">المهمة</th><th className="p-2">النشاط</th><th className="p-2">التنفيذ</th><th className="p-2">الأسلوب</th><th className="p-2">المستهدفون</th><th className="p-2">المسؤول</th></tr></thead>

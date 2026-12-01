@@ -353,6 +353,7 @@ function GrowthPage() {
           {tabBtn("exchange", "تبادل الزيارات", Users)}
         </FunctionGrid>
         <Link to="/growth/workshops" className="ds-card mb-5 flex items-center gap-3 p-4 hover:border-gold"><Users className="h-6 w-6 text-gold" /><b>الورش والدورات التدريبية</b><span className="text-xs text-muted-foreground">سجلات الحضور والطباعة الرسمية</span></Link>
+        <ServiceTile asChild legacy><Link to="/growth/forms" className="section-nav-card mb-5 flex items-center gap-3 p-4"><FileText className="section-nav-glyph h-6 w-6" /><b>نماذج النمو المهني</b><span className="text-xs text-muted-foreground">رفع النماذج وحفظها وتحميلها</span><ArrowRight className="ms-auto h-4 w-4 rotate-180" /></Link></ServiceTile>
         <ServiceTile asChild legacy><Link to="/growth/volunteering" className="section-nav-card mb-5 flex items-center gap-3 p-4"><HeartHandshake className="section-nav-glyph h-6 w-6" /><b>العمل التطوعي</b><ArrowRight className="ms-auto h-4 w-4 rotate-180" /></Link></ServiceTile>
 
         {tab === "surveys" && (
