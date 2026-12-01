@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { includedAttendancePeople } from '@/lib/attendance-roster.client';
+import { includedAttendancePeople } from '@/lib/attendance-roster-browser';
 import { createPortal } from 'react-dom';
 import { CheckCheck, FileCheck2, Pencil, Printer, Save, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';

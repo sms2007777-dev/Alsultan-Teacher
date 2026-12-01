@@ -21,7 +21,9 @@ export function CertificateShare({ name, serial, phone, children, onClose, onNex
         if (!node) return;
         await Promise.all(Array.from(node.querySelectorAll('img')).map(img => img.decode().catch(() => { throw new Error('تعذّر تحميل شعار الشهادة؛ أعد فتح النافذة.'); })));
         const { toBlob } = await import('html-to-image');
-        const blob = await toBlob(node, { pixelRatio: 2, width: 1123, height: 794 });
+        const certificate = node.firstElementChild;
+        if (!(certificate instanceof HTMLElement)) throw new Error('تعذّر العثور على الشهادة.');
+        const blob = await toBlob(certificate, { pixelRatio: 2, width: 1123, height: 794 });
         if (!blob) throw new Error('تعذّر تجهيز صورة الشهادة.');
         if (!cancelled) setFile(new File([blob], `شهادة-${name.replace(/[/\\:*?"<>|]/g, '-')}-${serial}.png`, { type: 'image/png' }));
       } catch (e) { if (!cancelled) setError(e instanceof Error ? e.message : 'تعذّر تجهيز الشهادة.'); }
@@ -43,7 +45,7 @@ export function CertificateShare({ name, serial, phone, children, onClose, onNex
     catch (e) { if (!(e instanceof Error && e.name === 'AbortError')) toast.error('تعذّرت المشاركة؛ نزّل الشهادة وأرفقها في واتساب.'); }
     finally { setSharing(false); }
   }
-  return <Dialog open onOpenChange={open => { if (!open) onClose(); }}><DialogContent dir="rtl" className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto">
+  return <Dialog open onOpenChange={open => { if (!open) onClose(); }}><DialogContent dir="rtl" className="max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-lg! overflow-y-auto">
     <DialogTitle className="pe-5 text-start">إرسال شهادة التكريم</DialogTitle>
     <DialogDescription className="text-start">{name} · {position}</DialogDescription>
     <div ref={capture} aria-hidden="true" className="pointer-events-none fixed left-[-12000px] top-0 h-[794px] w-[1123px]">{children}</div>

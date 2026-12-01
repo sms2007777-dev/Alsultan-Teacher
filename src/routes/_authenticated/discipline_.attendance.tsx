@@ -2,7 +2,7 @@ import { PrintHeader } from "@/components/print-header";
 import { DayOffBanner } from "@/hooks/use-school-day-off";
 import { mergeDual } from "@/lib/people";
 import { isAttendanceIncluded } from '@/lib/attendance-roster';
-import { includedAttendancePeople } from '@/lib/attendance-roster.client';
+import { includedAttendancePeople } from '@/lib/attendance-roster-browser';
 import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";

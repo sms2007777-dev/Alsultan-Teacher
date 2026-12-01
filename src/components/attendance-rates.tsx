@@ -1,5 +1,5 @@
 import { PersonIdentity } from "@/components/record-presentation";
-import { includedAttendancePeople } from '@/lib/attendance-roster.client';
+import { includedAttendancePeople } from '@/lib/attendance-roster-browser';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarDays, Percent, Printer, RefreshCw, Search, ShieldCheck } from 'lucide-react';

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { includedAttendancePeople } from '@/lib/attendance-roster.client';
+import { includedAttendancePeople } from '@/lib/attendance-roster-browser';
 import { createPortal } from "react-dom";
 import { History, Pencil, Plus, Printer, Search, Settings, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
