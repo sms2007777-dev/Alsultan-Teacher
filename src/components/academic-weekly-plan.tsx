@@ -102,7 +102,7 @@ export function AcademicWeeklyPlan({ plan, onBack, onSaved, variant = "academic"
   const save = async () => {
     setSaving(true);
     const next: WeeklyData = { version: 1, weeks: { ...saved.weeks, [key]: draft } };
-    const { data, error } = await supabase.from("school_plans").update({ weekly_data: next as unknown as Json, updated_at: new Date().toISOString() }).eq("id", plan.id).select("id").single();
+    const { data, error } = await supabase.from("school_plans").update({ weekly_data: next as unknown as NonNullable<Json>, updated_at: new Date().toISOString() }).eq("id", plan.id).select("id").single();
     setSaving(false);
     if (error || !data) { toast.error("تعذّر حفظ الخطة الأسبوعية"); return; }
     setSaved(next); onSaved(next); toast.success("تم حفظ الخطة الأسبوعية");

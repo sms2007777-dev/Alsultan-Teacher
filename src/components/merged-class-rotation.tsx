@@ -71,7 +71,7 @@ export function MergedClassRotation() {
     locked.current = true; setSaving(true); setError("");
     try {
       const existing = gradeRow(history, date, g);
-      const payload = { rotation_date: date, academic_year: year, grade: g, entries: state.rows as unknown as Json };
+      const payload = { rotation_date: date, academic_year: year, grade: g, entries: state.rows as unknown as NonNullable<Json> };
       const result = existing
         ? await supabase.from("merged_class_rotations").update(payload).eq("id", existing.id).eq("updated_at", existing.updated_at).select().maybeSingle()
         : await supabase.from("merged_class_rotations").insert(payload).select().single();
