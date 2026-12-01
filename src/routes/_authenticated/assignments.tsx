@@ -192,7 +192,7 @@ function AssignmentsPage() {
         {!profile.school_name && <button onClick={() => setEditProfile(profile)} className="w-full rounded-xl border border-dashed border-gold/60 bg-gold/5 p-4 text-right text-sm">أكمل بيانات الترويسة (اسم المدرسة وإدارة التعليم واسم المدير) لتظهر في القرارات المطبوعة ←</button>}
 
         <FunctionGrid label="وظائف التكليفات واللجان" className="">
-          {([["manage", "متابعة اللجان", ListChecks], ["assign", "قرارات التكليف", FileSignature], ["temporary", "التكليفات المؤقتة", CalendarDays], ["committees", "السجل السابق للجان", Users], ["jobs", "الوصف الوظيفي", BookOpen]] as const).map(([k, l, I]) => (
+          {([["manage", "متابعة اللجان", ListChecks], ["assign", "قرارات التكليف", FileSignature], ["temporary", "التكليفات المؤقتة", CalendarDays], ["committees", "اجتماعات اللجان", Users], ["jobs", "الوصف الوظيفي", BookOpen]] as const).map(([k, l, I]) => (
             <FunctionCard key={k} onClick={() => setTab(k)} active={tab === k}><I className="h-4 w-4" />{l}</FunctionCard>
           ))}
         </FunctionGrid>
