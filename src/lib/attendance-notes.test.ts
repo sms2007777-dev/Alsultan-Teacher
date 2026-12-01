@@ -1,8 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { attendanceNoteFor, combinedAttendanceNote } from './attendance-notes';
+import { attendanceNoteFor, combinedAttendanceNote, noteAttendanceStatus } from './attendance-notes';
 import { dailyHadouriRows, type HadouriState } from './hadouri';
 
 describe('attendance notes', () => {
+  it('converts an absent person to present when a note is added', () => {
+    expect(noteAttendanceStatus('مشكلة تقنية في حضوري', 'غياب', 'auto')).toBe('present');
+  });
+  it('allows manually keeping absence despite a note', () => {
+    expect(noteAttendanceStatus('نسيان التحضير في الوقت المحدد', 'غياب', 'absent')).toBe('absent');
+    expect(noteAttendanceStatus('ملاحظة', 'غياب', 'keep')).toBe('keep');
+  });
+  it('never changes status for an empty automatic note', () => {
+    expect(noteAttendanceStatus(' ', 'غياب', 'auto')).toBe('keep');
+  });
+  it('keeps existing lateness when adding a technical note', () => {
+    expect(noteAttendanceStatus('مشكلة تقنية في حضوري', 'متأخر', 'auto')).toBe('keep');
+  });
+  it.each([true, false])('projects lateness excuse into notes, not the status (%s)', excused => {
+    const state: HadouriState = { teacher_absences: [], staff_absences: [], teacher_lateness: [{ teacher_id: 'one', minutes: 20, event_time: '07:20', excused }], staff_lateness: [], entries: [], shift: null };
+    const row = dailyHadouriRows([{ id: 'one', staff: false, full_name: 'منسوب', role: 'معلم', national_id: '' }], state)[0];
+    expect(row?.status).toBe('متأخر');
+    expect(row?.note).toBe(excused ? 'تأخر بعذر' : 'تأخر بدون عذر');
+    expect(row?.minutes).toBe(20);
+    expect(row?.netMinutes).toBe(excused ? 0 : 20);
+  });
+  it.each([true, false])('projects absence excuse into notes, not the status (%s)', excused => {
+    const state: HadouriState = { teacher_absences: [{ teacher_id: 'one', excused, excuse_note: '', leave_uploaded: false }], staff_absences: [], teacher_lateness: [], staff_lateness: [], entries: [], shift: null };
+    const row = dailyHadouriRows([{ id: 'one', staff: false, full_name: 'منسوب', role: 'معلم', national_id: '' }], state)[0];
+    expect(row?.status).toBe('غياب');
+    expect(row?.note).toBe(excused ? 'غياب بعذر' : 'غياب بدون عذر');
+  });
   it('keeps notes scoped to the correct staff or teacher identity', () => {
     const notes = [{ person_id: 'one', is_staff: true, note: 'ملاحظة' }];
     expect(attendanceNoteFor({ id: 'one', staff: false }, notes)).toBe('');

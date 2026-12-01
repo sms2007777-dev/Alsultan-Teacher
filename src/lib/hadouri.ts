@@ -5,7 +5,7 @@ export type HadouriShift = { active_season: string; summer_start: string; winter
 export type HadouriDraft = { key: string; source: string; page: number; personKey: string; status: 'present' | 'absent' | ''; arrival: string; excluded: boolean; reviewed: boolean };
 export type HadouriSaved = { person_id: string; is_staff: boolean; status: string; arrival_time: string | null; minutes: number };
 export type HadouriAbsence = { teacher_id: string; excused: boolean; excuse_note: string; leave_uploaded: boolean };
-export type HadouriLate = { teacher_id: string; minutes: number; event_time: string | null; excused: boolean };
+export type HadouriLate = { teacher_id: string; minutes: number; event_time: string | null; excused: boolean; note?: string };
 export type HadouriState = { teacher_absences: HadouriAbsence[]; staff_absences: HadouriAbsence[]; teacher_lateness: HadouriLate[]; staff_lateness: HadouriLate[]; entries: HadouriSaved[]; shift: HadouriShift | null };
 export const personKey = (p: Pick<HadouriPerson, 'id' | 'staff'>) => `${p.staff ? 'staff' : 'teacher'}:${p.id}`;
 export function mergeHadouriPeople(people: HadouriPerson[]) {
@@ -90,6 +90,8 @@ export function dailyHadouriRows(people: HadouriPerson[], state: HadouriState) {
     const minutes = late.reduce((s, l) => s + l.minutes, 0);
     const conflict = (abs.length > 0 && (late.length > 0 || entry?.status === 'present')) || (entry?.status === 'absent' && late.length > 0) || (entry?.status === 'present' && late.some(l => l.minutes !== entry.minutes || (!!l.event_time && l.event_time.slice(0, 5) !== entry.arrival_time)));
     const excusedMinutes = late.filter(l => l.excused).reduce((s, l) => s + l.minutes, 0);
-    return { ...p, status: conflict ? 'تعارض يحتاج مراجعة' : abs.length ? (abs.every(isTrainingAbsence) ? 'دورة تدريبية' : abs.some(a => a.excused || a.leave_uploaded) ? 'غياب بعذر' : 'غياب') : late.length ? (late.every(l => l.excused) ? 'متأخر بعذر' : 'متأخر') : entry?.status === 'present' ? 'حاضر' : entry?.status === 'absent' ? 'غياب' : 'لم يُرصد وقت الحضور', arrival: entry?.status === 'present' ? entry.arrival_time ?? '—' : late[0]?.event_time ?? '—', minutes, excusedMinutes, netMinutes: minutes - excusedMinutes, note: abs.map(a => a.excuse_note).filter(Boolean).join('، ') };
+    const excused = abs.length ? abs.every(a => a.excused || a.leave_uploaded) : late.length ? late.every(l => l.excused) : false;
+    const excuseNotes = [...new Set([...abs.map(a => `غياب ${a.excused || a.leave_uploaded ? 'بعذر' : 'بدون عذر'}`), ...late.map(l => `تأخر ${l.excused ? 'بعذر' : 'بدون عذر'}`)])];
+    return { ...p, excused, status: conflict ? 'تعارض يحتاج مراجعة' : abs.length ? (abs.every(isTrainingAbsence) ? 'دورة تدريبية' : 'غياب') : late.length ? 'متأخر' : entry?.status === 'present' ? 'حاضر' : entry?.status === 'absent' ? 'غياب' : 'لم يُرصد وقت الحضور', arrival: entry?.status === 'present' ? entry.arrival_time ?? '—' : late[0]?.event_time ?? '—', minutes, excusedMinutes, netMinutes: minutes - excusedMinutes, note: [...excuseNotes, ...abs.map(a => a.excuse_note), ...late.map(l => l.note ?? '')].filter(Boolean).join('، ') };
   });
 }

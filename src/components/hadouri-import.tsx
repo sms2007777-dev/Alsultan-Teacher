@@ -5,11 +5,11 @@ import { useServerFn } from '@tanstack/react-start';
 import { CalendarMinus, Check, Clock, FileUp, ListChecks, Pencil, Printer, RotateCcw, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog';
-import { attendanceNoteFor, combinedAttendanceNote, ATTENDANCE_NOTE_PRESETS } from '@/lib/attendance-notes';
+import { attendanceNoteFor, combinedAttendanceNote, noteAttendanceStatus, ATTENDANCE_NOTE_PRESETS } from '@/lib/attendance-notes';
 import { PrintHeader } from '@/components/print-header';
 import { PdfPages } from '@/components/pdf-pages';
 import { printPage } from '@/lib/print';
-import { loadHadouriDay, saveHadouriDay, saveHadouriNote, riyadhToday } from '@/lib/hadouri.functions';
+import { loadHadouriDay, saveHadouriDay, correctHadouriRecord, riyadhToday } from '@/lib/hadouri.functions';
 import { dailyHadouriRows, draftFromLine, morningMinutes, parseArrival, personKey, rowProblem, shiftForDate, validHadouriDate, type HadouriDraft } from '@/lib/hadouri';
 import { readHadouriExcel, readHadouriLines } from '@/lib/hadouri-pdf';
 import { useAttendanceRefresh } from '@/hooks/use-attendance-refresh';
@@ -20,11 +20,13 @@ type Day = Awaited<ReturnType<typeof loadHadouriDay>>;
 export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate?: string; onOpenRecords: (tab: 'absence' | 'followup' | 'late', date: string) => void }) {
   const loadDay = useServerFn(loadHadouriDay), saveDay = useServerFn(saveHadouriDay);
   const [date, setDate] = useState('');
-  const saveNote = useServerFn(saveHadouriNote);
+  const correctRecord = useServerFn(correctHadouriRecord);
   const dayOff = useSchoolDayOff(date);
   const [noteEditor, setNoteEditor] = useState<{ id: string; staff: boolean; full_name: string; expected: string } | null>(null);
   const [noteChoice, setNoteChoice] = useState('manual');
   const [manualNote, setManualNote] = useState('');
+  const [noteStatus, setNoteStatus] = useState<'auto' | 'keep' | 'present' | 'absent'>('auto');
+  const [noteArrival, setNoteArrival] = useState('');
   const [noteBusy, setNoteBusy] = useState(false);
   const [noteError, setNoteError] = useState('');
   const [day, setDay] = useState<Day | null>(null);
@@ -117,20 +119,36 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
   function openNote(p: typeof daily[number]) {
     setNoteEditor({ id: p.id, staff: p.staff, full_name: p.full_name, expected: p.dailyNote });
     setNoteChoice(ATTENDANCE_NOTE_PRESETS.some(n => n === p.dailyNote) ? p.dailyNote : 'manual');
-    setManualNote(p.dailyNote); setNoteError('');
+    setManualNote(p.dailyNote); setNoteError(''); setNoteStatus('auto'); setNoteArrival(p.arrival === '—' ? '' : p.arrival.slice(0, 5));
+  }
+  async function persistCorrection(p: typeof daily[number], status: 'keep' | 'present' | 'absent', excused: boolean, note = p.dailyNote, arrival = p.arrival === '—' ? '' : p.arrival.slice(0, 5)) {
+    if (!day || dayOff) return;
+    const result = await correctRecord({ data: { date, personId: p.id, isStaff: p.staff, status, arrival, excused, note, expected: day.state, expectedNote: p.dailyNote } });
+    const fresh = await loadDay({ data: { date } });
+    setDay(fresh);
+    if (JSON.stringify(result) !== JSON.stringify(fresh.state) || attendanceNoteFor(p, fresh.notes) !== note.trim()) throw new Error('تغير السجل بعد الحفظ؛ راجع البيانات المحدثة');
+    setSuccess('تم حفظ الحالة والملاحظة والعذر والتحقق من السجلات');
+  }
+  async function editRow(p: typeof daily[number], status: 'keep' | 'present' | 'absent', excused: boolean) {
+    if (status !== 'keep' && !window.confirm(`تغيير حالة ${p.full_name} إلى ${status === 'present' ? 'حاضر' : 'غائب'} في ${date} وتحديث سجل الغياب والتأخر لهذا اليوم؟`)) return;
+    setNoteBusy(true); setMessage('');
+    try { await persistCorrection(p, status, excused); } catch (e) { setMessage(e instanceof Error ? e.message : 'تعذر حفظ التعديل'); } finally { setNoteBusy(false); }
   }
   async function persistNote() {
     if (!noteEditor || !day || dayOff) return;
     setNoteBusy(true); setNoteError('');
     try {
-      const note = await saveNote({ data: { date, personId: noteEditor.id, isStaff: noteEditor.staff, note: noteChoice === 'manual' ? manualNote : noteChoice, expected: noteEditor.expected } });
-      const fresh = await loadDay({ data: { date } });
-      if (attendanceNoteFor(noteEditor, fresh.notes) !== note) throw new Error('تعذر التحقق من الملاحظة؛ حدّث السجل قبل المحاولة مرة أخرى');
-      setDay(fresh); setNoteEditor(null); setSuccess('تم حفظ الملاحظة والتحقق منها');
+      const p = daily.find(p => p.id === noteEditor.id && p.staff === noteEditor.staff);
+      if (!p) throw new Error('حدّث السجل قبل التعديل');
+      const note = noteChoice === 'manual' ? manualNote : noteChoice;
+      const status = noteAttendanceStatus(note, p.status, noteStatus);
+      await persistCorrection(p, status, p.excused, note, noteArrival);
+      setNoteEditor(null);
     } catch (e) { setNoteError(e instanceof Error ? e.message : 'تعذر حفظ الملاحظة'); }
     finally { setNoteBusy(false); }
   }
-  const renderTable = (editable: boolean) => <table className="w-full min-w-[680px] text-sm"><thead><tr className="border-b border-border bg-muted/50 text-right text-xs">{['م', 'الاسم', 'العمل', 'الحالة', 'وقت الحضور', 'دقائق التأخر', 'ملاحظات'].map(h => <th key={h} className="px-3 py-3 font-semibold">{h}</th>)}</tr></thead><tbody>{daily.map((p, i) => <tr key={personKey(p)} className="border-b border-border"><td className="px-3 py-3">{ar(i + 1)}</td><td className="px-3 py-3 font-medium">{p.full_name}</td><td className="px-3 py-3">{p.role}</td><td className="px-3 py-3">{p.status}</td><td dir="ltr" className="px-3 py-3 text-right">{p.arrival}</td><td className="px-3 py-3">{ar(p.minutes)}</td><td className="px-3 py-3"><div className="flex items-start gap-2"><span className="min-w-0 whitespace-pre-wrap break-words">{p.note || '—'}</span>{editable && <Button variant="ghost" size="icon" className="shrink-0" title={`ملاحظات ${p.full_name}`} aria-label={`ملاحظات ${p.full_name}`} disabled={busy || loading || printing || noteBusy || rows.length > 0 || !!dayOff} onClick={() => openNote(p)}><Pencil className="h-4 w-4" /></Button>}</div></td></tr>)}</tbody></table>;
+  const disabledEdit = busy || loading || printing || noteBusy || rows.length > 0 || !!dayOff;
+  const renderTable = (editable: boolean) => <table className="w-full min-w-[680px] text-sm"><thead><tr className="border-b border-border bg-muted/50 text-right text-xs">{['م', 'الاسم', 'العمل', 'الحالة', 'وقت الحضور', 'دقائق التأخر', 'ملاحظات'].map(h => <th key={h} className="px-3 py-3 font-semibold">{h}</th>)}</tr></thead><tbody>{daily.map((p, i) => <tr key={personKey(p)} className="border-b border-border"><td className="px-3 py-3">{ar(i + 1)}</td><td className="px-3 py-3 font-medium">{p.full_name}</td><td className="px-3 py-3">{p.role}</td><td className="px-3 py-3">{editable ? <select aria-label={`حالة ${p.full_name}`} className={field} value="keep" disabled={disabledEdit} onChange={e => void editRow(p, e.target.value as 'present' | 'absent', p.excused)}><option value="keep">{p.status}</option><option value="present">حاضر</option><option value="absent">غياب</option></select> : p.status}</td><td dir="ltr" className="px-3 py-3 text-right">{p.arrival}</td><td className="px-3 py-3">{ar(p.minutes)}</td><td className="px-3 py-3"><div className="flex items-start gap-2"><div className="min-w-0 space-y-2"><span className="whitespace-pre-wrap break-words">{p.note || '—'}</span>{editable && (p.minutes > 0 || p.status === 'غياب') && <select aria-label={`عذر ${p.full_name}`} className={field} value={p.excused ? 'excused' : 'unexcused'} disabled={disabledEdit} onChange={e => void editRow(p, 'keep', e.target.value === 'excused')}><option value="excused">{p.minutes > 0 ? 'تأخر' : 'غياب'} بعذر</option><option value="unexcused">{p.minutes > 0 ? 'تأخر' : 'غياب'} بدون عذر</option></select>}</div>{editable && <Button variant="ghost" size="icon" className="shrink-0" title={`ملاحظات ${p.full_name}`} aria-label={`ملاحظات ${p.full_name}`} disabled={disabledEdit} onClick={() => openNote(p)}><Pencil className="h-4 w-4" /></Button>}</div></td></tr>)}</tbody></table>;
   return <section className="space-y-5">
     <div className="flex flex-wrap items-end gap-3">
       <label className="text-xs text-muted-foreground">تاريخ الكشف والسجل<input aria-label="تاريخ كشف حضوري" type="date" max={riyadhToday()} value={date} disabled={busy || printing} onChange={e => selectDate(e.target.value)} className={`${field} mt-1 w-44`} /></label>
@@ -168,6 +186,8 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
       <DialogContent dir="rtl" className="max-w-[calc(100%-2rem)] sm:max-w-lg" onEscapeKeyDown={e => { if (noteBusy) e.preventDefault(); }} onPointerDownOutside={e => { if (noteBusy) e.preventDefault(); }}>
         <DialogTitle className="pl-6">ملاحظات سجل الدوام</DialogTitle>
         <DialogDescription>{noteEditor?.full_name} · {date}</DialogDescription>
+        <label className="space-y-2 text-sm">حالة الدوام<select aria-label="حالة الدوام مع الملاحظة" className={field} value={noteStatus} disabled={noteBusy} onChange={e => setNoteStatus(e.target.value as typeof noteStatus)}><option value="auto">تلقائي: الملاحظة تحوّل الغائب إلى حاضر</option><option value="keep">إبقاء الحالة الحالية</option><option value="present">حاضر</option><option value="absent">غياب</option></select></label>
+        {(noteStatus === 'present' || noteStatus === 'auto') && <label className="space-y-2 text-sm">وقت الحضور (اختياري)<input aria-label="وقت الحضور مع الملاحظة" type="time" value={noteArrival} disabled={noteBusy} onChange={e => setNoteArrival(e.target.value)} className={field} /></label>}
         <label className="space-y-2 text-sm">الملاحظة<select aria-label="اختيار ملاحظة الدوام" className={field} value={noteChoice} disabled={noteBusy} onChange={e => setNoteChoice(e.target.value)}>{ATTENDANCE_NOTE_PRESETS.map(n => <option key={n} value={n}>{n}</option>)}<option value="manual">كتابة يدوية</option></select></label>
         {noteChoice === 'manual' && <label className="space-y-2 text-sm">نص الملاحظة<textarea aria-label="نص ملاحظة الدوام" value={manualNote} disabled={noteBusy} maxLength={2000} rows={4} onChange={e => setManualNote(e.target.value)} className="w-full resize-y rounded-lg border border-border bg-background p-3 text-sm" /></label>}
         {noteError && <p role="alert" className="text-sm text-destructive">{noteError}</p>}

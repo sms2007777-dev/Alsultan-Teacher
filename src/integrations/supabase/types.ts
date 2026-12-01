@@ -6447,6 +6447,20 @@ export type Database = {
         Args: { _date: string; _stage: number; _teacher: string; _year: number }
         Returns: boolean
       }
+      correct_hadouri_record: {
+        Args: {
+          _arrival: string
+          _date: string
+          _excused: boolean
+          _expected: Json
+          _expected_note: string
+          _is_staff: boolean
+          _note: string
+          _person_id: string
+          _status: string
+        }
+        Returns: Json
+      }
       create_lateness_deduction: {
         Args: { _data: Json }
         Returns: {

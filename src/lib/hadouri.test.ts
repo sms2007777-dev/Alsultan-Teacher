@@ -18,7 +18,7 @@ describe('Hadouri reviewed daily import', () => {
   it('projects accepted absence excuses from source without changing the imported absence', () => {
     const imported = { person_id: 't', is_staff: false, status: 'absent', arrival_time: null, minutes: 0 };
     const accepted = { teacher_id: 't', excused: true, excuse_note: 'إجازة مرضية', leave_uploaded: true };
-    expect(dailyHadouriRows([teacher], { ...state, entries: [imported], teacher_absences: [accepted] })[0]?.status).toBe('غياب بعذر');
+    expect(dailyHadouriRows([teacher], { ...state, entries: [imported], teacher_absences: [accepted] })[0]?.excused).toBe(true);
     const absence = { ...accepted, id: 'a', absence_date: '2026-11-23', accountability_done: false, tbl: 'teacher_absences' as const };
     expect(matchesFollowup(absence, 'accountability', new Set())).toBe(false);
     expect(matchesFollowup(absence, 'uploaded', new Set())).toBe(true);
@@ -38,7 +38,7 @@ describe('Hadouri reviewed daily import', () => {
     const late = { teacher_id: 't', minutes: 420, event_time: '14:00', excused: true };
     const daily = dailyHadouriRows([teacher], { ...state, entries: [entry], teacher_lateness: [late] })[0];
     if (!daily) throw new Error('missing daily projection');
-    expect(daily.status).toBe('متأخر بعذر');
+    expect(daily.excused).toBe(true);
     expect(daily.minutes).toBe(420);
     expect(daily.excusedMinutes).toBe(420);
     expect(daily.netMinutes).toBe(0);

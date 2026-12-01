@@ -1436,6 +1436,13 @@
       "when": 1796024556040,
       "tag": "0204_attendance_daily_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 205,
+      "version": "7",
+      "when": 1796096915226,
+      "tag": "0205_correct_daily_attendance_atomically",
+      "breakpoints": true
     }
   ]
 }
