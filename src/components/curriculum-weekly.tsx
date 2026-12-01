@@ -5,9 +5,10 @@ import { AlertTriangle, CheckCheck, ChevronLeft, ChevronRight, FileSpreadsheet, 
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
+import { Button } from "@/components/ui/button";
 import { printPage } from "@/lib/print";
 import { ar, classLabel } from "@/lib/schedule-utils";
-import { STATUS_OPTIONS, STATUS_LABELS, aheadDetail, credit, cumulative, groupClasses, groupTargets, isDone, teacherWeek, type Dated, type WExec, type WStatus } from "@/lib/curriculum-weekly";
+import { STATUS_OPTIONS, STATUS_LABELS, aheadDetail, credit, cumulative, groupClasses, groupTargets, isDone, teacherWeek, weekLessonNames, type Dated, type WExec, type WStatus } from "@/lib/curriculum-weekly";
 
 import { useAheadReview } from "@/components/curriculum-ahead-review";
 import { safeSpreadsheetRows } from '@/lib/spreadsheet-security';
@@ -76,40 +77,42 @@ export function WeeklyPanel(p: Common) {
     const remaining = items.filter((d) => !isDone(p.execMap.get(d.l.id))).length;
     const recorded = items.filter((d) => p.execMap.has(d.l.id)).length;
     const totalPct = recorded ? Math.round(items.reduce((n, d) => n + credit(p.execMap.get(d.l.id)), 0) / recorded * 100) : 0;
-    return { t, items, tw, remaining, totalPct, st: (items.length ? tw.state : "noplan") as keyof typeof STATE };
+    return { t, items, tw, lessonNames: weekLessonNames(items, wk), remaining, totalPct, st: (items.length ? tw.state : "noplan") as keyof typeof STATE };
   });
   const shown = rows.filter((r) => !stateF || r.st === stateF);
   const count = (k: string) => rows.filter((r) => r.st === k).length;
+  const openTeacher = S.teachers.find((t) => t.id === open);
   return (
     <div className="space-y-4">
       <div className="no-print print:hidden flex flex-wrap items-center gap-2">
         {S.ui}
         <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-1">
-          <button className="grid h-8 w-8 place-items-center rounded hover:bg-muted disabled:opacity-40" disabled={idx <= 0} onClick={() => setWeek(S.W.weeks[idx - 1]!.number)} aria-label="الأسبوع السابق"><ChevronRight className="h-4 w-4" /></button>
+          <Button variant="outline" className="grid h-8 w-8 place-items-center rounded hover:bg-muted disabled:opacity-40" disabled={idx <= 0} onClick={() => { const prev = S.W.weeks[idx - 1]; if (prev) setWeek(prev.number); }} aria-label="الأسبوع السابق"><ChevronRight className="h-4 w-4" /></Button>
           <select className="h-8 bg-transparent px-1 text-sm font-bold" value={wk} onChange={(e) => setWeek(+e.target.value)}>{S.W.weeks.map((w) => <option key={w.number} value={w.number}>الأسبوع {ar(w.number)}{w.number === S.W.curWeek ? " (الحالي)" : ""}</option>)}</select>
-          <button className="grid h-8 w-8 place-items-center rounded hover:bg-muted disabled:opacity-40" disabled={idx < 0 || idx >= S.W.weeks.length - 1} onClick={() => setWeek(S.W.weeks[idx + 1]!.number)} aria-label="الأسبوع التالي"><ChevronLeft className="h-4 w-4" /></button>
+          <Button variant="outline" className="grid h-8 w-8 place-items-center rounded hover:bg-muted disabled:opacity-40" disabled={idx < 0 || idx >= S.W.weeks.length - 1} onClick={() => { const next = S.W.weeks[idx + 1]; if (next) setWeek(next.number); }} aria-label="الأسبوع التالي"><ChevronLeft className="h-4 w-4" /></Button>
         </div>
         <select className={inp} value={stateF} onChange={(e) => setStateF(e.target.value)}><option value="">كل الحالات</option>{(["complete", "partial", "none", "empty", "noplan"] as const).map((k) => <option key={k} value={k}>{STATE[k][0]} ({ar(count(k))})</option>)}</select>
         <div className="ms-auto flex gap-2">
-          <button className={btn} onClick={() => xlsx(`المتابعة الأسبوعية - الأسبوع ${wk}`, shown.map((r) => ({ المعلم: r.t.full_name, "مجموعات الفصول": groupClasses(r.items).map((g) => `${g.grade} - ${g.subject} (${g.plans.length})`).join("، "), الحالة: STATE[r.st][0], "دروس الأسبوع": r.tw.due, "المرصود": r.tw.recorded, "الموافق": r.tw.done, "موافقة الأسبوع ٪": r.tw.pct, "متأخر من أسابيع سابقة": r.tw.carried, "الموافقة التراكمية ٪": r.totalPct, "الدروس المتبقية": r.remaining, "أسباب التأخر": reasons(r.t.id).join(" | "), "آخر تحديث": fmt(r.tw.lastUpdate) })))}><FileSpreadsheet className="h-4 w-4" /> Excel</button>
-          <button className={btnP} onClick={() => setTimeout(printPage, 50)}><Printer className="h-4 w-4" /> طباعة / PDF</button>
+          <Button variant="outline" className={btn} onClick={() => xlsx(`المتابعة الأسبوعية - الأسبوع ${wk}`, shown.map((r) => ({ المعلم: r.t.full_name, "أسماء دروس الأسبوع": r.lessonNames.map((l) => `${l.title} — ${l.subject} — ${l.grade} (${l.sections.join("، ")})`).join(" | "), "مجموعات الفصول": groupClasses(r.items).map((g) => `${g.grade} - ${g.subject} (${g.plans.length})`).join("، "), الحالة: STATE[r.st][0], "دروس الأسبوع": r.tw.due, "المرصود": r.tw.recorded, "الموافق": r.tw.done, "موافقة الأسبوع ٪": r.tw.pct, "متأخر من أسابيع سابقة": r.tw.carried, "الموافقة التراكمية ٪": r.totalPct, "الدروس المتبقية": r.remaining, "أسباب التأخر": reasons(r.t.id).join(" | "), "آخر تحديث": fmt(r.tw.lastUpdate) })))}><FileSpreadsheet className="h-4 w-4" /> Excel</Button>
+          <Button className={btnP} onClick={() => setTimeout(printPage, 50)}><Printer className="h-4 w-4" /> طباعة / PDF</Button>
         </div>
       </div>
-      {p.isAdmin && <div className="no-print print:hidden grid grid-cols-2 gap-2 sm:grid-cols-4">{(["complete", "partial", "none", "noplan"] as const).map((k) => <button key={k} onClick={() => setStateF(stateF === k ? "" : k)} className={`${card} text-center ${stateF === k ? "ring-2 ring-primary" : ""}`}><div className="text-xs text-muted-foreground">{STATE[k][0]}</div><div className="text-2xl font-extrabold">{ar(count(k))}</div></button>)}</div>}
+      {p.isAdmin && <div className="no-print print:hidden grid grid-cols-2 gap-2 sm:grid-cols-4">{(["complete", "partial", "none", "noplan"] as const).map((k) => <Button variant="outline" key={k} onClick={() => setStateF(stateF === k ? "" : k)} className={`${card} h-auto whitespace-normal text-center ${stateF === k ? "ring-2 ring-primary" : ""}`}><div className="text-xs text-muted-foreground">{STATE[k][0]}</div><div className="text-2xl font-extrabold">{ar(count(k))}</div></Button>)}</div>}
       <div className="print-only hidden print:block"><PrintHeader title={`المتابعة الأسبوعية لتنفيذ المنهج — الأسبوع ${ar(wk)}`} sub={`${S.year}هـ — الفصل الدراسي ${ar(S.sem)}`} /></div>
-      <div className="overflow-x-auto"><table className={tbl}>
-        <thead><tr><th>م</th><th>المعلم</th><th>مجموعات الفصول</th><th>الحالة</th><th>دروس الأسبوع</th><th>الموافق</th><th>موافقة الأسبوع</th><th>متأخر سابق</th><th>التراكمي</th><th>غير موافق / غير مرصود</th><th>أسباب التأخر</th><th>آخر تحديث</th></tr></thead>
+      <div className="overflow-x-auto rounded-xl border border-border bg-card print:overflow-visible print:rounded-none"><table aria-label="المتابعة الأسبوعية لتنفيذ المنهج" className="w-full min-w-[1280px] border-collapse text-sm print:min-w-0 print:text-[8px] [&_td]:border-b [&_td]:border-border [&_td]:px-3 [&_td]:py-3 [&_td]:align-top [&_th]:bg-primary [&_th]:px-3 [&_th]:py-3 [&_th]:text-primary-foreground [&_th]:font-bold print:[&_td]:px-1 print:[&_td]:py-1 print:[&_th]:px-1 print:[&_th]:py-1">
+        <thead><tr><th>م</th><th className="min-w-44 text-right print:min-w-0">المعلم</th><th className="min-w-72 text-right print:min-w-0">أسماء دروس الأسبوع</th><th>مجموعات الفصول</th><th>الحالة</th><th>دروس الأسبوع</th><th>الموافق</th><th>موافقة الأسبوع</th><th>متأخر سابق</th><th>التراكمي</th><th>غير موافق / غير مرصود</th><th>أسباب التأخر</th><th>آخر تحديث</th></tr></thead>
         <tbody>{shown.map((r, i) => (
-          <tr key={r.t.id} className={p.isAdmin && r.items.length ? "cursor-pointer hover:bg-muted/50" : ""} onClick={() => r.items.length && setOpen(open === r.t.id ? null : r.t.id)}>
-            <td className="text-center">{ar(i + 1)}</td><td className="font-bold text-primary">{r.t.full_name}</td><td className="text-[11px]">{groupClasses(r.items).map((g) => `${g.grade} (${ar(g.plans.length)})`).join("، ") || "—"}</td>
-            <td className="text-center"><span className={`rounded-full px-2 py-0.5 font-bold ${STATE[r.st][1]}`}>{STATE[r.st][0]}</span></td>
+          <tr key={r.t.id} className={`even:bg-muted/25 hover:bg-primary/5 ${open === r.t.id ? "bg-primary/5" : ""}`}>
+            <td className="text-center">{ar(i + 1)}</td><td className="font-bold text-primary">{r.items.length ? <Button variant="link" className="h-auto max-w-full justify-start whitespace-normal p-0 text-right font-bold leading-6" aria-expanded={open === r.t.id} onClick={() => setOpen(open === r.t.id ? null : r.t.id)}>{r.t.full_name}</Button> : r.t.full_name}</td>
+            <td><ul className="space-y-2">{r.lessonNames.map((lesson) => <li key={lesson.key} className="border-s-2 border-primary/30 ps-2"><div className="break-words font-bold leading-6 text-foreground print:leading-normal">{lesson.title || "درس بلا عنوان"}</div><div className="text-xs leading-5 text-muted-foreground print:text-[7px] print:leading-normal">{lesson.subject} · {lesson.grade} · {lesson.sections.map((section) => classLabel(lesson.grade, section)).join("، ")}</div></li>)}</ul>{!r.lessonNames.length && <span className="text-xs text-muted-foreground">{r.items.length ? "لا دروس مجدولة لهذا الأسبوع" : "لا يوجد توزيع معتمد"}</span>}</td><td className="text-[11px]">{groupClasses(r.items).map((g) => `${g.grade} (${ar(g.plans.length)})`).join("، ") || "—"}</td>
+            <td className="text-center"><span className={`inline-block rounded-lg px-2 py-1 text-xs font-bold print:text-[7px] ${STATE[r.st][1]}`}>{STATE[r.st][0]}</span></td>
             <td className="text-center">{ar(r.tw.due)}</td><td className="text-center">{ar(r.tw.done)}</td>
             <td className="text-center">{r.tw.due ? `${ar(r.tw.pct)}٪` : "—"}</td><td className={`text-center ${r.tw.carried ? "font-bold text-destructive" : ""}`}>{ar(r.tw.carried)}</td>
             <td className="text-center">{r.items.length ? `${ar(r.totalPct)}٪` : "—"}</td><td className="text-center">{ar(r.remaining)}</td>
             <td className="max-w-48 text-[11px]">{reasons(r.t.id).join(" • ") || "—"}</td><td className="text-center">{fmt(r.tw.lastUpdate)}</td>
           </tr>))}</tbody>
       </table></div>
-      {open && <WeekEditor key={`${open}-${wk}`} teacher={S.teachers.find((t) => t.id === open)!} items={S.itemsOf(open)} week={wk} curWeek={S.W.curWeek} {...p} onClose={() => setOpen(null)} />}
+      {open && openTeacher && <WeekEditor key={`${open}-${wk}`} teacher={openTeacher} items={S.itemsOf(open)} week={wk} curWeek={S.W.curWeek} {...p} onClose={() => setOpen(null)} />}
     </div>
   );
 }

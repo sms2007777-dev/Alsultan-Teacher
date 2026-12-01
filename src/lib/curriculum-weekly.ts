@@ -52,6 +52,21 @@ export type GItem<P extends GPlan = GPlan> = Dated & { p: P; l: { id: string; se
 export type ClassGroup<T extends GItem> = { key: string; teacherId: string; subject: string; grade: string; plans: T["p"][]; rows: { seq: number; title: string; pages: string; week: number | null; items: T[] }[] };
 const gnorm = (s: string) => String(s ?? "").replace(/\s+/g, " ").replace(/\s*الكل$/u, "").trim();
 
+/** أسماء الأسبوع المختار فقط، مع تجميع الدرس المتطابق عبر الفصول دون إخفاء اختلاف العناوين. */
+export function weekLessonNames<T extends GItem>(items: T[], week: number) {
+  const rows = new Map<string, { key: string; title: string; subject: string; grade: string; sections: string[] }>();
+  for (const d of items.filter((item) => item.week === week).sort((a, b) => a.l.seq - b.l.seq)) {
+    const title = d.l.title.trim();
+    const subject = gnorm(d.p.subject), grade = gnorm(d.p.grade);
+    const key = JSON.stringify([d.p.teacher_id, subject, grade, title]);
+    let row = rows.get(key);
+    if (!row) { row = { key, title, subject, grade, sections: [] }; rows.set(key, row); }
+    if (!row.sections.includes(d.p.section)) row.sections.push(d.p.section);
+  }
+  for (const row of rows.values()) row.sections.sort((a, b) => a.localeCompare(b, "ar", { numeric: true }));
+  return [...rows.values()];
+}
+
 /** يجمع دروس المعلم حسب (المعلم، المادة، الصف): كل مجموعة تضم فصول المعلم المسندة إليه فقط، والدروس تُحاذى بترتيبها */
 export function groupClasses<T extends GItem>(list: T[]): ClassGroup<T>[] {
   const m = new Map<string, ClassGroup<T>>();

@@ -1,9 +1,23 @@
 import { describe, it, expect } from "vitest";
-import { agrees, credit, cumulative, teacherWeek, type WExec } from "./curriculum-weekly";
+import { agrees, credit, cumulative, teacherWeek, weekLessonNames, type GItem, type WExec } from "./curriculum-weekly";
 const L = (id: string, week: number) => ({ lesson: { id, plan_id: "p", periods: 1 }, week });
 const items = [L("a", 1), L("b", 1), L("c", 2), L("d", 2)];
 const ex = new Map([["a", { lesson_id: "a", status: "full" as const, exec_date: "2026-01-02", updated_at: "x" }], ["c", { lesson_id: "c", status: "partial" as const, exec_date: "2026-01-09", updated_at: "y" }]]);
 describe("المتابعة الأسبوعية", () => {
+  const namedLesson = (id: string, week: number | null, title: string, section = "1", subject = "رياضيات"): GItem => ({
+    lesson: { id, plan_id: `p-${section}`, periods: 1 }, week,
+    l: { id, seq: 1, title, pages: "" },
+    p: { id: `p-${section}`, teacher_id: "teacher", grade: "الأول", section, subject },
+  });
+  it("يعرض أسماء دروس الأسبوع المختار وحده دون السابق أو القادم أو غير المؤرخ", () => {
+    const list = [namedLesson("a", 1, "سابق"), namedLesson("b", 2, "الجمع"), namedLesson("c", 3, "قادم"), namedLesson("d", null, "بلا موعد")];
+    expect(weekLessonNames(list, 2).map((r) => r.title)).toEqual(["الجمع"]);
+    expect(weekLessonNames(list, 4)).toEqual([]);
+  });
+  it("يجمع اسم الدرس المتطابق عبر الفصول مع إبقاء العناوين والمواد المختلفة", () => {
+    const rows = weekLessonNames([namedLesson("a", 2, "الجمع", "2"), namedLesson("b", 2, "الجمع"), namedLesson("c", 2, "الطرح"), namedLesson("d", 2, "الجمع", "1", "لغتي")], 2);
+    expect(rows.map((r) => [r.title, r.subject, r.sections])).toEqual([["الجمع", "رياضيات", ["1", "2"]], ["الطرح", "رياضيات", ["1"]], ["الجمع", "لغتي", ["1"]]]);
+  });
   it("أسبوع بلا رصد = لم يحدّث، والمتبقي ينتقل للأسبوع التالي", () => {
     expect(teacherWeek(items, new Map(), 1).state).toBe("none");
     const w2 = teacherWeek(items, ex, 2);
