@@ -1,7 +1,7 @@
 import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Award, Loader2, Medal, Plus, Printer, Search, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowRight, Award, Loader2, Medal, MessageCircle, Plus, Printer, Search, Sparkles, Trash2, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Logo } from "@/components/school-logo";
@@ -10,6 +10,10 @@ import { printPage } from "@/lib/print";
 import { CERT_DESIGNS, designOf, fillName, type CertDesign } from "@/lib/certificate-designs";
 import { generateCertificateText } from "@/lib/certificates-ai.functions";
 import { evaluate, loadData, range } from "@/lib/recognition";
+import { Button } from "@/components/ui/button";
+import { CertificateShare } from "@/components/certificate-share";
+import { certificatePeople, certificateRecipient, type CertificatePerson } from "@/lib/certificate-sharing";
+import { getCircularRecipients } from "@/lib/circular-recipients.functions";
 
 export const Route = createFileRoute("/_authenticated/recognition_/certificates")({
   beforeLoad: ({ context }) => { if (!context.isAdmin) throw redirect({ to: "/recognition" }); },
@@ -28,7 +32,7 @@ export const Route = createFileRoute("/_authenticated/recognition_/certificates"
 
 type Signer = { title: string; name: string };
 type Cert = { id: string; serial: number; recipient_name: string; teacher_id: string | null; title: string; body: string; design: string; signers: Signer[]; cert_date: string };
-type Person = { id: string; name: string; kind: "teacher" | "staff" };
+type Person = CertificatePerson;
 const inp = "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/30";
 const DEFAULT_BODY = "يسر إدارة المدرسة أن تتقدم بخالص الشكر والتقدير إلى {الاسم} نظير جهوده المتميزة وعطائه المخلص، سائلين الله له دوام التوفيق والسداد.";
 const HIJ = (v: string) => new Date(v + "T12:00:00").toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" });
@@ -50,6 +54,10 @@ function CertificatesPage() {
   const [log, setLog] = useState<Cert[]>([]); const [q, setQ] = useState("");
   const [printing, setPrinting] = useState<Cert[] | null>(null);
   const [dueBusy, setDueBusy] = useState(false);
+  const [shareList, setShareList] = useState<Cert[]>([]);
+  const [shareIndex, setShareIndex] = useState(0);
+  const sharing = shareList[shareIndex];
+  function openSharing(list: Cert[]) { setShareList(list); setShareIndex(0); }
 
   async function loadLog() {
     const { data } = await supabase.from("recognition_certificates").select("*").order("serial", { ascending: false }).limit(1000);
@@ -57,18 +65,20 @@ function CertificatesPage() {
   }
   useEffect(() => {
     void (async () => {
-      const [t, s, p] = await Promise.all([
-        supabase.from("teachers").select("id, full_name").order("full_name"),
-        supabase.from("staff").select("id, full_name").eq("is_active", true).order("full_name"),
+      const [t, s, p, accounts] = await Promise.all([
+        supabase.from("teachers").select("id, full_name, user_id, phone").order("full_name"),
+        supabase.from("staff").select("id, full_name, user_id, phone").eq("is_active", true).order("full_name"),
         supabase.from("school_profile").select("*").eq("id", 1).maybeSingle(),
+        getCircularRecipients(),
       ]);
-      setPeople([...(t.data ?? []).map((x) => ({ id: x.id, name: x.full_name, kind: "teacher" as const })), ...(s.data ?? []).map((x) => ({ id: x.id, name: x.full_name, kind: "staff" as const }))]);
+      if (t.error || s.error) throw new Error("تعذّر تحميل أسماء المنسوبين وأرقام التواصل");
+      setPeople(certificatePeople(accounts, t.data ?? [], s.data ?? []));
       const d = p.data;
       if (d) {
         const sc = { name: d.print_school || d.school_name, principal: d.principal_name, edu: d.deputy_education_name ?? "", sch: d.deputy_school_name ?? "", stu: d.deputy_students_name ?? "" };
         setSchool(sc); setSigners([{ title: "مدير المدرسة", name: sc.principal }]);
       }
-    })();
+    })().catch(() => toast.error("تعذّر تحميل المستخدمين؛ أعد فتح الصفحة قبل اختيار الجميع."));
     void loadLog();
   }, []);
   useEffect(() => { const f = () => setPrinting(null); window.addEventListener("afterprint", f); return () => window.removeEventListener("afterprint", f); }, []);
@@ -95,7 +105,7 @@ function CertificatesPage() {
     try { const r = await generateCertificateText({ data: { reason, current: body } }); setAi(r.options); }
     catch (e) { toast.error(e instanceof Error ? e.message : "تعذّر التوليد"); } finally { setAiBusy(false); }
   }
-  async function issue() {
+  async function issue(mode: "print" | "share" = "print") {
     if (!recipients.length) { toast.error("أضف مكرَّمًا واحدًا على الأقل"); return; }
     if (!title.trim() || !body.trim()) { toast.error("اكتب عنوان الشهادة ونصها"); return; }
     setSaving(true);
@@ -104,7 +114,8 @@ function CertificatesPage() {
     setSaving(false);
     if (error) { toast.error("تعذّر حفظ الشهادات"); return; }
     toast.success(`صدرت ${num(rows.length)} شهادة 🎖️`); setRecipients([]); void loadLog();
-    doPrint((data ?? []) as unknown as Cert[]);
+    const issued = (data ?? []) as unknown as Cert[];
+    if (mode === "share") { setTab("log"); openSharing(issued); } else doPrint(issued);
   }
   function doPrint(list: Cert[]) { setPrinting(list); setTimeout(() => printPage(), 700); }
   async function del(id: string) { if (!window.confirm("حذف هذه الشهادة من السجل؟")) return; await supabase.from("recognition_certificates").delete().eq("id", id); void loadLog(); }
@@ -162,11 +173,12 @@ function CertificatesPage() {
           <section className="rounded-2xl border border-border bg-card p-4 space-y-3">
             <h2 className="font-display text-base">٣. المكرَّمون ({num(recipients.length)})</h2>
             <div className="flex flex-wrap gap-2">
-              <select value={pick} onChange={(e) => { const p = people.find((x) => x.id === e.target.value); if (p) addRecipient(p.name, p.kind === "teacher" ? p.id : null); setPick(""); }} className={`${inp} flex-1 min-w-48`}>
+              <select value={pick} onChange={(e) => { const p = people.find((x) => x.key === e.target.value); if (p) addRecipient(p.name, p.teacher_id); setPick(""); }} className={`${inp} flex-1 min-w-48`}>
                 <option value="">اختر من منسوبي المدرسة…</option>
-                {people.map((p) => <option key={p.kind + p.id} value={p.id}>{p.name}{p.kind === "staff" ? " (إداري)" : ""}</option>)}
+                {people.map((p) => <option key={p.key} value={p.key}>{p.name} ({p.kind})</option>)}
               </select>
-              <button onClick={() => people.filter((p) => p.kind === "teacher").forEach((p) => addRecipient(p.name, p.id))} className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted">كل المعلمين</button>
+              <button onClick={() => people.filter((p) => p.teacher_id).forEach((p) => addRecipient(p.name, p.teacher_id))} className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted">كل المعلمين</button>
+              <Button variant="outline" disabled={!people.length} onClick={() => people.forEach((p) => addRecipient(p.name, p.teacher_id))}><Users />جميع المستخدمين</Button>
               <button onClick={addDue} disabled={dueBusy} className="flex items-center gap-1 rounded-lg border border-accent px-3 py-2 text-sm hover:bg-muted">{dueBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Medal className="h-4 w-4 text-accent" />}المستحقون للتحفيز</button>
             </div>
             <div className="flex gap-2">
@@ -185,18 +197,21 @@ function CertificatesPage() {
           <section className="rounded-2xl border border-border bg-card p-4">
             <h2 className="mb-3 font-display text-base">معاينة</h2>
             <div className="overflow-x-auto"><div className="mx-auto overflow-hidden rounded-lg border border-border" style={{ width: 618, height: 437 }}><div style={{ width: 1123, height: 794, transform: "scale(0.55)", transformOrigin: "top right" }}><Certificate c={preview} school={school.name} /></div></div></div>
-            <button onClick={issue} disabled={saving} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-60">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}إصدار وطباعة {num(recipients.length || 0)} شهادة</button>
+            <button onClick={() => void issue("print")} disabled={saving} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-60">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}إصدار وطباعة {num(recipients.length || 0)} شهادة</button>
+            <Button className="mt-3 w-full" disabled={saving || !recipients.length} onClick={() => void issue("share")}><MessageCircle />إصدار وتجهيز للإرسال عبر واتساب</Button>
           </section>
         </div>) : (
           <div className="space-y-3">
             <div className="relative"><Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} className={`${inp} pr-9`} placeholder="ابحث بالاسم أو الرقم" /></div>
             {filtered.length === 0 ? <div className="rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">لا توجد شهادات بعد.</div> :
               <div className="overflow-x-auto rounded-xl border border-border"><table className="w-full text-sm"><thead className="bg-muted/50"><tr><th className="p-2">الرقم</th><th className="p-2 text-start">المكرَّم</th><th className="p-2">العنوان</th><th className="p-2">التصميم</th><th className="p-2">التاريخ</th><th className="p-2"></th></tr></thead>
-                <tbody>{filtered.map((c) => <tr key={c.id} className="border-t border-border"><td className="p-2 text-center">{num(c.serial)}</td><td className="p-2">{c.recipient_name}</td><td className="p-2 text-center">{c.title}</td><td className="p-2 text-center">{designOf(c.design).label}</td><td className="p-2 text-center">{HIJ(c.cert_date)}</td><td className="p-2"><div className="flex justify-center gap-1"><button onClick={() => doPrint([c])} className="rounded-lg border border-border p-1.5 hover:bg-muted" aria-label="طباعة"><Printer className="h-4 w-4" /></button><button onClick={() => del(c.id)} className="rounded-lg border border-border p-1.5 text-destructive hover:bg-muted" aria-label="حذف"><Trash2 className="h-4 w-4" /></button></div></td></tr>)}</tbody></table></div>}
+                <tbody>{filtered.map((c) => <tr key={c.id} className="border-t border-border"><td className="p-2 text-center">{num(c.serial)}</td><td className="p-2">{c.recipient_name}</td><td className="p-2 text-center">{c.title}</td><td className="p-2 text-center">{designOf(c.design).label}</td><td className="p-2 text-center">{HIJ(c.cert_date)}</td><td className="p-2"><div className="flex justify-center gap-1"><Button variant="outline" size="icon" title="إرسال الشهادة عبر واتساب" aria-label={`إرسال شهادة ${c.recipient_name} عبر واتساب`} onClick={() => openSharing([c])}><MessageCircle /></Button><button onClick={() => doPrint([c])} className="rounded-lg border border-border p-1.5 hover:bg-muted" aria-label="طباعة"><Printer className="h-4 w-4" /></button><button onClick={() => del(c.id)} className="rounded-lg border border-border p-1.5 text-destructive hover:bg-muted" aria-label="حذف"><Trash2 className="h-4 w-4" /></button></div></td></tr>)}</tbody></table></div>}
+            {filtered.length > 1 && <Button variant="outline" onClick={() => openSharing(filtered)}><MessageCircle />تجهيز شهادات النتائج للإرسال ({num(filtered.length)})</Button>}
             {filtered.length > 1 && <button onClick={() => doPrint(filtered)} className="flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted"><Printer className="h-4 w-4" />طباعة كل النتائج ({num(filtered.length)})</button>}
           </div>
         )}
       </main>
+      {sharing && <CertificateShare key={sharing.id} name={sharing.recipient_name} serial={sharing.serial} phone={certificateRecipient(sharing, people)?.phone ?? ""} position={`${num(shareIndex + 1)} من ${num(shareList.length)}`} onClose={() => setShareList([])} {...(shareIndex + 1 < shareList.length ? { onNext: () => setShareIndex(i => i + 1) } : {})}><Certificate c={sharing} school={school.name} /></CertificateShare>}
     </div>
   );
 }
