@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { isAttendanceIncluded } from '@/lib/attendance-roster';
+import { includedAttendancePeople } from '@/lib/attendance-roster.client';
 import { createPortal } from 'react-dom';
 import { CheckCheck, FileCheck2, Pencil, Printer, Save, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -65,7 +65,7 @@ export function LatenessDeductions() {
     ]);
     if(results.some(r=>r.error)){setMsg('تعذّر تحميل قرارات حسم التأخر');setLoading(false);return;}
     const [t,s,a,b,r,settings,profile,cal]=results;
-    setPeople([...(t.data??[]).map(p=>({...p,specialty:p.specialization,staff:false})),...(s.data??[]).map(p=>({...p,specialty:p.position,staff:true}))].filter(isAttendanceIncluded).sort((a,b)=>a.full_name.localeCompare(b.full_name,'ar')));
+    try { setPeople((await includedAttendancePeople([...(t.data??[]).map(p=>({...p,specialty:p.specialization,staff:false})),...(s.data??[]).map(p=>({...p,specialty:p.position,staff:true}))])).sort((a,b)=>a.full_name.localeCompare(b.full_name,'ar'))); } catch { setMsg('تعذر تحميل استبعادات الدوام'); setLoading(false); return; }
     setLates([...(a.data??[]).map(l=>({...l,staff:false})),...(b.data??[]).map(l=>({...l,staff:true}))]);
     setRecords(r.data??[]);setDefaultText(settings.data?.letter_text??'');
     if(profile.data)setSchool({school_name:profile.data.print_school||profile.data.school_name,principal_name:profile.data.principal_name});

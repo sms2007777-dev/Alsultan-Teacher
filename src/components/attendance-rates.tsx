@@ -1,5 +1,5 @@
 import { PersonIdentity } from "@/components/record-presentation";
-import { isAttendanceIncluded } from '@/lib/attendance-roster';
+import { includedAttendancePeople } from '@/lib/attendance-roster.client';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarDays, Percent, Printer, RefreshCw, Search, ShieldCheck } from 'lucide-react';
@@ -44,8 +44,7 @@ export function AttendanceRates({ ownPerson }: { ownPerson?: RatePerson }) {
         const [teachers, staff] = await Promise.all([supabase.from('teachers').select('id,full_name,specialization,national_id').order('full_name'), supabase.from('staff').select('id,full_name,position,national_id').eq('is_active', true).order('full_name')]);
         if (teachers.error || staff.error) throw new Error('تعذر تحميل جميع المنسوبين.');
         const grouped = new Map<string, RatePerson>();
-        for (const p of [...(teachers.data ?? []).map(t => ({ ...t, staff: false })), ...(staff.data ?? []).map(s => ({ ...s, specialization: s.position, staff: true }))]) {
-          if (!isAttendanceIncluded(p)) continue;
+        for (const p of await includedAttendancePeople([...(teachers.data ?? []).map(t => ({ ...t, staff: false })), ...(staff.data ?? []).map(s => ({ ...s, specialization: s.position, staff: true }))])) {
           const key = p.national_id?.trim() || p.id; const previous = grouped.get(key);
           if (previous) { previous.sourceIds?.push(p.id); previous.specialization = [previous.specialization, p.specialization].filter(Boolean).join(' · '); }
           else grouped.set(key, { id: p.id, full_name: p.full_name, specialization: p.specialization, staff: p.staff, sourceIds: [p.id] });

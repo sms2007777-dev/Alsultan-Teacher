@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { isAttendanceIncluded } from '@/lib/attendance-roster';
+import { includedAttendancePeople } from '@/lib/attendance-roster.client';
 import { createPortal } from "react-dom";
 import { History, Pencil, Plus, Printer, Search, Settings, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -62,10 +62,10 @@ export function LateRegister() {
       supabase.from("late_register_settings").select("levels").eq("id", 1).maybeSingle(),
       supabase.from("school_profile").select("school_name").eq("id", 1).maybeSingle(),
     ]);
-    const ps: Person[] = [
+    const ps: Person[] = (await includedAttendancePeople([
       ...(t.data ?? []).map((r) => ({ id: r.id, name: r.full_name, nid: r.national_id, spec: r.specialization, assign: r.specialization ? `تدريس ${r.specialization}` : "تدريس", staff: false })),
       ...(s.data ?? []).map((r) => ({ id: r.id, name: r.full_name, nid: r.national_id, spec: "", assign: r.position, staff: true })),
-    ].filter(isAttendanceIncluded).sort((x, z) => x.name.localeCompare(z.name, "ar"));
+    ])).sort((x, z) => x.name.localeCompare(z.name, "ar"));
     setPeople(ps);
     const m: Record<string, number> = {};
     [...(a.data ?? []), ...(b.data ?? [])].forEach((r) => { m[r.teacher_id] = (m[r.teacher_id] ?? 0) + r.minutes; });
