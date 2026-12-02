@@ -6812,6 +6812,10 @@ export type Database = {
         Args: { _id: string; _note?: string; _status: string }
         Returns: undefined
       }
+      grading_followup_context: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       hadouri_day_state: { Args: { _date: string }; Returns: Json }
       has_role: {
         Args: {
