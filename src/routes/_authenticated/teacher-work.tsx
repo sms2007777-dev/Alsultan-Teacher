@@ -12,8 +12,10 @@ import { ar } from "@/lib/schedule-utils";
 import { DEFAULT_CALENDAR, semesterOf, weekInfo, weekOrdinal, type Holiday, type SchoolCalendar } from "@/lib/school-weeks";
 
 export const Route = createFileRoute("/_authenticated/teacher-work")({
-  beforeLoad: ({ context }) => {
-    if (!context.isAdmin && !context.isTeacher) throw redirect({ to: "/dashboard" });
+  beforeLoad: async ({ context }) => {
+    const { data: canFollow } = await supabase.rpc("can_view_daily_followup");
+    if (!context.isAdmin && !context.isTeacher && !canFollow) throw redirect({ to: "/dashboard" });
+    return { canFollow: Boolean(canFollow) };
   },
   head: () => ({
     meta: [
@@ -25,7 +27,12 @@ export const Route = createFileRoute("/_authenticated/teacher-work")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: () => (Route.useRouteContext().isAdmin ? <TeacherWorkPage /> : <MyTeacherWork />),
+  component: () => {
+    const c = Route.useRouteContext();
+    if (c.isAdmin) return <TeacherWorkPage />;
+    if (c.canFollow && !c.isTeacher) return <main dir="rtl" className="mx-auto max-w-6xl p-5"><Button asChild variant="outline"><Link to="/dashboard">الرئيسية</Link></Button><h1 className="my-5 font-display text-3xl">أعمال المعلم</h1><FunctionGrid label="وظائف أعمال المعلم"><FunctionCard asChild icon={BookOpen}><Link to="/teacher-work/grading">متابعة تصحيح الكتب والواجبات</Link></FunctionCard></FunctionGrid></main>;
+    return <><div dir="rtl" className="mx-auto max-w-4xl px-5 pt-4">{c.canFollow && <Button asChild variant="outline"><Link to="/teacher-work/grading">متابعة تصحيح الكتب والواجبات</Link></Button>}</div><MyTeacherWork /></>;
+  },
 });
 
 type Teacher = { id: string; full_name: string; specialization: string };
@@ -418,6 +425,7 @@ function TeacherWorkPage() {
         </div>
 
         <FunctionGrid label="وظائف أعمال المعلم" className="no-print mb-5">
+          <FunctionCard asChild icon={BookOpen} axis="التعليم"><Link to="/teacher-work/grading">متابعة تصحيح الكتب والواجبات</Link></FunctionCard>
           {tabBtn("plan", "الخطة الأسبوعية", CalendarCheck)}
           {tabBtn("curriculum", "توزيع المنهج", BookOpen)}
           {(Object.keys(DELIV) as DelTab[]).map((k) => <span key={k} className="contents">{tabBtn(k, DELIV[k].label, FileText)}</span>)}

@@ -11,6 +11,7 @@ import {
   type Period, type PerfScores, type Tier,
 } from "@/lib/teacher-performance";
 import { MyResultLinks, TeacherResultLink } from "@/components/teacher-result-link";
+import { GradingTeacherSummary } from "@/components/grading-followup";
 import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 
 type Teacher = { id: string; full_name: string };
@@ -172,6 +173,7 @@ function Evaluate({ teachers, teacherId, setTeacherId, year, period, review, not
       </div>}
     </Card>
     {teacherId && <>
+      <GradingTeacherSummary teacherId={teacherId} />
       <Card title={`عناصر التقييم (${ar(completedCount(scores))} / ${ar(PERF_ELEMENTS.length)})`} action={<div className="text-sm">المتوسط الموزون: <b className="text-primary">{fmt(avg)}</b> من ٥ · <b>{overallRating(avg)}</b></div>}>
         <div className="space-y-3">{PERF_ELEMENTS.map((e, i) => {
           const obs = notes.filter((n) => n.kind === "observation" && n.element_id === e.id);
@@ -326,6 +328,7 @@ function ReviewSheet({ review, teacher }: { review: Review; teacher: string }) {
   return <>
     <PrintHeader title={`تقويم الأداء الوظيفي — ${PERIODS[review.period]}`} sub={`العام الدراسي ${review.academic_year}هـ`} />
     <p><b>اسم المعلم:</b> {teacher}</p>
+    <GradingTeacherSummary teacherId={review.teacher_id} framed={false} />
     <table style={{ marginTop: 6 }}><thead><tr><th>م</th><th>العنصر</th><th>الوزن</th><th>الدرجة (من ٥)</th><th>ملاحظات</th></tr></thead>
       <tbody>{PERF_ELEMENTS.map((e, i) => <tr key={e.id}><td>{ar(i + 1)}</td><td>{e.name}</td><td style={{ textAlign: "center" }}>{ar(e.weight)}٪</td><td style={{ textAlign: "center" }}>{review.scores[e.id] ?? "—"}</td><td>{review.element_notes[e.id] ?? ""}</td></tr>)}
         <tr><td colSpan={3}><b>المتوسط الموزون والتقدير العام</b></td><td style={{ textAlign: "center" }}><b>{fmt(avg)}</b></td><td><b>{overallRating(avg)}</b></td></tr></tbody></table>

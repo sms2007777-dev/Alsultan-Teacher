@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { newestFirst } from "@/components/pd-programs";
 import { isTrainingAbsence } from "@/lib/absence-accountability";
 import { automaticAbsenceRecords, absenceRecordStatus, projectAssembly } from "@/lib/attendance-links";
+import { GradingTeacherSummary } from "@/components/grading-followup";
 import { useAttendanceRefresh } from "@/hooks/use-attendance-refresh";
 
 /** عروض شخصية للقراءة فقط: يرى المستخدم بياناته وحده، وRLS يقصر القراءة على سجلاته. */
@@ -83,6 +84,7 @@ export function MyTeacherWork() {
   return (
     <SelfShell title="متابعة أعمالي">
       <TeacherFollowup ownOnly />
+      {me && <GradingTeacherSummary teacherId={me.id} />}
       <Link to="/teacher-work/curriculum" className="mb-4 me-2 inline-flex h-11 items-center gap-2 rounded-lg border border-gold/60 bg-gold/10 px-4 text-sm font-bold text-foreground">متابعة تنفيذ المنهج — درس حصتك ومبرراتك</Link>
       <Link to="/teacher-work/results" className="mb-4 inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground">تحليل النتائج — حلّل نتائج طلابك وابنِ خططهم</Link>
       {me === undefined ? <p className="text-sm text-muted-foreground">جارٍ التحميل…</p> : !me ? <Empty>لم يُربط حسابك بسجل معلم بعد.</Empty> : !groups.length ? <Empty>لا توجد متابعة مرصودة لك بعد.</Empty> : groups.map(([k, rows]) => (

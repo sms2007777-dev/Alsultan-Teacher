@@ -2,15 +2,10 @@ import { useEffect, useState } from "react";
 import { ImageIcon, TrendingDown, TrendingUp, Minus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { GRADING_RESULTS, GRADING_TYPES, commitmentPct, trend, type GradingVisit } from "@/lib/grading-followup";
+import { useQuery } from "@tanstack/react-query";
+import { loadGradingVisits } from "@/lib/grading-followup-data";
 
 export const hijri = (s: string) => new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(new Date(`${s}T12:00:00`));
-
-export async function loadGradingVisits(teacherId?: string): Promise<GradingVisit[]> {
-  let q = supabase.from("grading_followups").select("id, teacher_id, visit_date, follow_type, result, notes, feedback, photos, observer_name, created_at").order("visit_date", { ascending: false }).order("created_at", { ascending: false });
-  if (teacherId) q = q.eq("teacher_id", teacherId);
-  const { data } = await q.limit(2000);
-  return (data ?? []).map((r) => ({ ...r, photos: Array.isArray(r.photos) ? (r.photos as string[]) : [] })) as GradingVisit[];
-}
 
 export function GradingPhotos({ paths }: { paths: string[] }) {
   const [urls, setUrls] = useState<string[]>([]);
@@ -38,17 +33,16 @@ export function GradingHistory({ visits, photos = true }: { visits: GradingVisit
       {t !== null && <span className="inline-flex items-center gap-1 rounded-lg bg-muted px-3 py-1">{t > 0 ? <><TrendingUp className="h-4 w-4 text-status" />تحسّن عن الزيارة السابقة</> : t < 0 ? <><TrendingDown className="h-4 w-4 text-destructive" />تراجع عن الزيارة السابقة</> : <><Minus className="h-4 w-4" />مستوى ثابت</>}</span>}
     </div>
     <ul className="space-y-2">{visits.map((v) => <li key={v.id} className="rounded-xl border border-border bg-card p-3">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><div className="min-w-0 text-sm"><b>{hijri(v.visit_date)}</b> <span className="text-xs text-muted-foreground">· {GRADING_TYPES[v.follow_type]} · {v.observer_name || "—"}</span></div><ResultBadge r={v.result} /></div>
-      {v.notes && <p className="mt-2 whitespace-pre-line text-sm"><b>ملاحظات التصحيح:</b> {v.notes}</p>}
-      {v.feedback && <p className="mt-1 whitespace-pre-line text-sm"><b>التغذية الراجعة للطلاب:</b> {v.feedback}</p>}
+      <div className="flex flex-wrap items-center gap-2"><div className="min-w-0 flex-1 text-sm"><b>{hijri(v.visit_date)}</b> <span className="text-xs text-muted-foreground">· {GRADING_TYPES[v.follow_type]} · {v.observer_name || "—"}</span></div><ResultBadge r={v.result} /></div>
+      {v.notes && <p className="mt-2 whitespace-pre-line break-words text-sm"><b>ملاحظات التصحيح:</b> {v.notes}</p>}
+      {v.feedback && <p className="mt-1 whitespace-pre-line break-words text-sm"><b>التغذية الراجعة للطلاب:</b> {v.feedback}</p>}
       {photos && <GradingPhotos paths={v.photos} />}
     </li>)}</ul>
   </div>;
 }
 
-export function GradingTeacherSummary({ teacherId, title = "متابعة تصحيح الكتب والواجبات" }: { teacherId: string; title?: string }) {
-  const [visits, setVisits] = useState<GradingVisit[] | null>(null);
-  useEffect(() => { setVisits(null); if (teacherId) void loadGradingVisits(teacherId).then(setVisits); }, [teacherId]);
+export function GradingTeacherSummary({ teacherId, title = "متابعة تصحيح الكتب والواجبات", framed = true }: { teacherId: string; title?: string; framed?: boolean }) {
+  const { data: visits, error } = useQuery({ queryKey: ["grading-history", teacherId], queryFn: () => loadGradingVisits(teacherId || undefined), enabled: !!teacherId, staleTime: 0, refetchInterval: 60000 });
   if (!teacherId) return null;
-  return <section className="ds-card p-4"><h3 className="mb-3 font-display text-lg font-bold">{title}</h3>{visits === null ? <p className="text-sm text-muted-foreground">جارٍ التحميل…</p> : <GradingHistory visits={visits} photos={false} />}</section>;
+  return <section className={framed ? "ds-card p-4" : "mt-4"}><h3 className="mb-3 font-display text-lg font-bold">{title}</h3>{error ? <p className="text-sm text-destructive">تعذر تحميل زيارات التصحيح.</p> : !visits ? <p className="text-sm text-muted-foreground">جارٍ التحميل…</p> : <GradingHistory visits={visits} photos={false} />}</section>;
 }

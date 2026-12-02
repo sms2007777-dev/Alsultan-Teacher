@@ -19,10 +19,10 @@ export function latestByTeacher(visits: GradingVisit[]): Map<string, GradingVisi
   return m;
 }
 
-/** Commitment % of a set of visits: committed = 100, partial = 50, not = 0. */
+/** Percentage fully committed; partial commitment remains a separate status. */
 export function commitmentPct(visits: Pick<GradingVisit, "result">[]): number | null {
   if (!visits.length) return null;
-  return Math.round((visits.reduce((a, v) => a + GRADING_RESULTS[v.result].score, 0) / visits.length) * 100);
+  return Math.round(visits.filter((v) => v.result === "committed").length / visits.length * 100);
 }
 
 /** School summary based on each teacher's latest visit; a teacher needs follow-up when the latest result is not full commitment. */
@@ -43,7 +43,8 @@ export function gradingSummary(teacherIds: string[], visits: GradingVisit[]) {
 /** Change between a teacher's two most recent visits: +1 improved, -1 declined, 0 same, null if fewer than two. */
 export function trend(visits: GradingVisit[]): -1 | 0 | 1 | null {
   const s = [...visits].sort((a, b) => (b.visit_date + b.created_at).localeCompare(a.visit_date + a.created_at));
-  if (s.length < 2) return null;
-  const d = GRADING_RESULTS[s[0]!.result].score - GRADING_RESULTS[s[1]!.result].score;
+  const first = s[0]; const previous = s[1];
+  if (!first || !previous) return null;
+  const d = GRADING_RESULTS[first.result].score - GRADING_RESULTS[previous.result].score;
   return d > 0 ? 1 : d < 0 ? -1 : 0;
 }

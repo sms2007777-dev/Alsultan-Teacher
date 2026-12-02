@@ -92,12 +92,13 @@ function Index() {
     || (path === "/community-partnership" && hasCommunity)
     || path === "/plans"
     || (path === "/admin-followup" && hasFollowup)
-    || (path === "/communication" && canCommunicate === true);
+    || (path === "/communication" && canCommunicate === true)
+    || (path === "/teacher-work" && canCommunicate === true);
   const showSection = (title: string, group: string) => group !== ""
     && (title !== "مركز التواصل" || canCommunicate === true)
     && (title !== "أجندة المتابعة المدرسية" || isAdmin)
     && (title !== "الشراكة المجتمعية" || isAdmin || hasCommunity)
-    && (isAdmin || title === "الخطط والمتابعة والتقارير" || !["إدارة المستخدمين", "متابعة الإداريين", "الاختبارات والكنترول", ...(isStaff && !isTeacher ? ["أعمال المعلم"] : [])].includes(title));
+    && (isAdmin || title === "الخطط والمتابعة والتقارير" || !["إدارة المستخدمين", "متابعة الإداريين", "الاختبارات والكنترول", ...(isStaff && !isTeacher && !canCommunicate ? ["أعمال المعلم"] : [])].includes(title));
 
   useEffect(() => {
     const saved = Number(localStorage.getItem("sultan-zoom"));

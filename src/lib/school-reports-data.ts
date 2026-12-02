@@ -1,5 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { pct, SOURCES, type Block, type SourceKey } from "./school-reports";
+import { loadGradingVisits } from "./grading-followup-data";
+import { gradingSummary, GRADING_RESULTS } from "./grading-followup";
 import { agrees, STATUS_LABELS } from "./curriculum-weekly";
 
 export type Range = { from: string | null; to: string | null };
@@ -26,6 +28,20 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 export async function fetchBlock(key: SourceKey, r: Range, teacherIds: string[]): Promise<Block> {
   const base: Block = { key, title: title(key), count: 0, metrics: [], rates: [], chart: [] };
   switch (key) {
+    case "grading": {
+      const [all, { data: directory, error }] = await Promise.all([loadGradingVisits(), supabase.rpc("grading_followup_context")]);
+      // Teachers see only their own rows through RLS; supervisors also get the roster denominator.
+      const ts = error ? [...new Set(all.map(v => v.teacher_id))].map(id => ({ id, full_name: "سجل المعلم" })) : (directory as unknown as { teachers: { id: string; full_name: string }[] }).teachers;
+      const target = teacherIds.length ? ts.filter(t => teacherIds.includes(t.id)) : ts;
+      const visits = all.filter(v => (!r.from || v.visit_date >= r.from) && (!r.to || v.visit_date <= r.to) && target.some(t => t.id === v.teacher_id));
+      const summary = gradingSummary(target.map(t => t.id), visits);
+      return { ...base, count: visits.length,
+        metrics: [{ label: "زيارات التصحيح", value: visits.length }, { label: "تمت متابعتهم", value: summary.followed }, { label: "المتبقون", value: summary.remaining }, { label: "يحتاجون متابعة", value: summary.needsFollowup.length }],
+        rates: [{ label: "نسبة الملتزمين حسب آخر زيارة", pct: summary.pct ?? NaN, goodHigh: true }],
+        chart: [{ label: "ملتزم", value: summary.committed }, { label: "جزئي", value: summary.partial }, { label: "غير ملتزم", value: summary.not }],
+        table: { head: ["المعلم", "آخر زيارة", "النتيجة"], rows: target.map(t => { const last = summary.latest.get(t.id); return [t.full_name, last?.visit_date ?? "—", last ? GRADING_RESULTS[last.result].label : "لم تتم المتابعة"]; }) },
+      };
+    }
     case "results": {
       let q = supabase.from("result_analyses").select("subject, grade, exam_type, max_score, thresholds, students, teacher_ids");
       q = rng(q, "exam_date", r);

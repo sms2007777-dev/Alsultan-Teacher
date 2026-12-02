@@ -10,13 +10,14 @@ export const CATEGORIES: { id: Category; label: string }[] = [
 
 export type SourceKey =
   | "results" | "attendance" | "visits" | "pd" | "curriculum" | "recognition"
-  | "remedial" | "meetings" | "circulars" | "delivery" | "assignments";
+  | "remedial" | "meetings" | "circulars" | "delivery" | "assignments" | "grading";
 
 export const SOURCES: { key: SourceKey; label: string; from: string }[] = [
   { key: "results", label: "نتائج الاختبارات والتحصيل", from: "تحليل النتائج" },
   { key: "remedial", label: "الخطط العلاجية والدعم", from: "تحليل النتائج" },
   { key: "attendance", label: "الغياب والتأخر", from: "الانضباط المدرسي" },
   { key: "visits", label: "الزيارات الصفية", from: "الزيارات الصفية" },
+  { key: "grading", label: "تصحيح الكتب والواجبات", from: "أعمال المعلم" },
   { key: "curriculum", label: "تنفيذ المنهج", from: "أعمال المعلم" },
   { key: "pd", label: "النمو المهني والورش", from: "النمو المهني" },
   { key: "recognition", label: "التحفيز والتكريم", from: "التحفيز والتكريم" },
@@ -41,7 +42,8 @@ export const REPORT_TYPES: Record<Category, T[]> = {
     { name: "تقرير تطور مستوى الطالب خلال الفصل", sources: ["results"] },
   ],
   teachers: [
-    { name: "تقرير الأداء والإنجاز", sources: ["visits", "curriculum", "pd", "attendance"] },
+    { name: "تقرير متابعة تصحيح الكتب والواجبات", sources: ["grading"] },
+    { name: "تقرير الأداء والإنجاز", sources: ["visits", "curriculum", "pd", "attendance", "grading"] },
     { name: "تقرير تنفيذ المنهج", sources: ["curriculum"] },
     { name: "تقرير الزيارات الصفية", sources: ["visits"] },
     { name: "تقرير النمو المهني والورش والدورات", sources: ["pd"] },
@@ -105,6 +107,7 @@ export type Analysis = {
 };
 
 const RECS: Record<SourceKey, string> = {
+  grading: "إعادة متابعة المعلمين غير الملتزمين والملتزمين جزئيًا وتصحيح الملاحظات والتغذية الراجعة للطلاب.",
   results: "تفعيل خطط علاجية موجهة للطلاب دون الحد المستهدف ومتابعة أثرها في الاختبار التالي.",
   remedial: "متابعة تنفيذ الخطط العلاجية أسبوعيًا وتوثيق تقدم كل حالة.",
   attendance: "تعزيز الانضباط بمتابعة الحالات المتكررة والتواصل المبكر مع أصحابها.",
