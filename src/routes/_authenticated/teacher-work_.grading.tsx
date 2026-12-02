@@ -1,7 +1,6 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useMemo, useRef, useState } from "react";
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { ArrowRight, Camera, Loader2, Printer, Save, Search, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -107,12 +106,12 @@ function NewVisit({ teachers, grades, me, onSaved }: { teachers: Teacher[]; grad
     setFiles((p) => [...p, ...chosen]);
   }
 
-  return <section className="ds-card space-y-4 p-4 sm:p-6">
+  return <section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-6">
     <label className="block text-sm font-bold">المعلم
-      <select value={f.teacher_id} onChange={(e) => setF({ ...f, teacher_id: e.target.value })} className={`${inp} mt-1`}><option value="">— اختر المعلم —</option>{teachers.map((x) => <option key={x.id} value={x.id}>{x.full_name}</option>)}</select></label>
+      <select aria-label="المعلم" value={f.teacher_id} onChange={(e) => setF({ ...f, teacher_id: e.target.value })} className={`${inp} mt-1`}><option value="">— اختر المعلم —</option>{teachers.map((x) => <option key={x.id} value={x.id}>{x.full_name}</option>)}</select></label>
     {t && <div className="grid gap-2 rounded-lg bg-muted/50 p-3 text-sm sm:grid-cols-2"><div>المادة: <b>{t.subjects.join("، ") || t.specialization || "—"}</b></div><div>الصف: <b>{grades[t.id]?.join("، ") || "—"}</b></div></div>}
     <div className="grid gap-3 sm:grid-cols-2">
-      <label className="block text-sm font-bold">تاريخ الزيارة<input type="date" max={today()} value={f.visit_date} onChange={(e) => setF({ ...f, visit_date: e.target.value })} className={`${inp} mt-1`} /><span className="mt-1 block text-xs font-normal text-muted-foreground">{f.visit_date && hijri(f.visit_date)}</span></label>
+      <label className="block text-sm font-bold">تاريخ الزيارة<input aria-label="تاريخ الزيارة" type="date" max={today()} value={f.visit_date} onChange={(e) => setF({ ...f, visit_date: e.target.value })} className={`${inp} mt-1`} /><span className="mt-1 block text-xs font-normal text-muted-foreground">{f.visit_date && hijri(f.visit_date)}</span></label>
       <div className="text-sm font-bold">القائم بالمتابعة<div className={`${inp} mt-1 bg-muted/50`}>{me || "—"}</div></div>
     </div>
     <fieldset><legend className="mb-2 text-sm font-bold">نوع المتابعة</legend><div className="flex flex-wrap gap-2">{(Object.keys(GRADING_TYPES) as GradingType[]).map((k) => <Button variant="outline" aria-pressed={f.follow_type === k} key={k} type="button" onClick={() => setF({ ...f, follow_type: k })} className={`rounded-lg border px-3 py-2 text-sm font-bold ${f.follow_type === k ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{GRADING_TYPES[k]}</Button>)}</div></fieldset>
@@ -135,9 +134,9 @@ function Record({ teachers, grades, visits, sel, setSel }: { teachers: Teacher[]
   const t = teachers.find((x) => x.id === sel);
   const mine = visits.filter((v) => v.teacher_id === sel);
   return <div className="grid gap-4 md:grid-cols-[18rem_minmax(0,1fr)]">
-    <aside className="ds-card p-3"><div className="relative mb-2"><Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث عن معلم" className={`${inp} pr-9`} /></div>
+    <aside className="rounded-2xl border border-border bg-card p-3"><div className="relative mb-2"><Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث عن معلم" className={`${inp} pr-9`} /></div>
       <ul className="max-h-[60vh] space-y-1 overflow-y-auto">{list.map((x) => { const c = visits.filter((v) => v.teacher_id === x.id).length; return <li key={x.id}><Button variant="ghost" onClick={() => setSel(x.id)} className={`grid w-full grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-lg px-3 py-2 text-right text-sm ${sel === x.id ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}><span className="truncate">{x.full_name}</span><span className="text-xs opacity-80">{n(c)}</span></Button></li>; })}</ul></aside>
-    <section className="ds-card p-4">{t ? <><h2 className="font-display text-xl font-bold">{t.full_name}</h2><p className="mb-3 text-xs text-muted-foreground">{t.subjects.join("، ") || t.specialization || "—"} · {grades[t.id]?.join("، ") || "—"}</p><GradingHistory visits={mine} /></> : <p className="text-sm text-muted-foreground">اختر معلمًا لعرض سجل زياراته.</p>}</section>
+    <section className="min-w-0 rounded-2xl border border-border bg-card p-4">{t ? <><h2 className="font-display text-xl font-bold">{t.full_name}</h2><p className="mb-3 text-xs text-muted-foreground">{t.subjects.join("، ") || t.specialization || "—"} · {grades[t.id]?.join("، ") || "—"}</p><GradingHistory visits={mine} /></> : <p className="text-sm text-muted-foreground">اختر معلمًا لعرض سجل زياراته.</p>}</section>
   </div>;
 }
 

@@ -1,5 +1,5 @@
 import { printPage } from "@/lib/print";
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, BarChart3, BookOpen, CalendarCheck, CheckCheck, ChevronLeft, ChevronRight, ClipboardList, Eye, EyeOff, FileText, Loader2, Printer, Search, Star, X } from "lucide-react";
 import { MyTeacherWork } from "@/components/self-views";
@@ -29,9 +29,10 @@ export const Route = createFileRoute("/_authenticated/teacher-work")({
   }),
   component: () => {
     const c = Route.useRouteContext();
+    const navigate = useNavigate();
     if (c.isAdmin) return <TeacherWorkPage />;
-    if (c.canFollow && !c.isTeacher) return <main dir="rtl" className="mx-auto max-w-6xl p-5"><Button asChild variant="outline"><Link to="/dashboard">الرئيسية</Link></Button><h1 className="my-5 font-display text-3xl">أعمال المعلم</h1><FunctionGrid label="وظائف أعمال المعلم"><FunctionCard asChild icon={BookOpen}><Link to="/teacher-work/grading">متابعة تصحيح الكتب والواجبات</Link></FunctionCard></FunctionGrid></main>;
-    return <><div dir="rtl" className="mx-auto max-w-4xl px-5 pt-4">{c.canFollow && <Button asChild variant="outline"><Link to="/teacher-work/grading">متابعة تصحيح الكتب والواجبات</Link></Button>}</div><MyTeacherWork /></>;
+    if (c.canFollow && !c.isTeacher) return <main dir="rtl" className="mx-auto max-w-6xl p-5"><Button asChild variant="outline"><Link to="/dashboard">الرئيسية</Link></Button><h1 className="my-5 font-display text-3xl">أعمال المعلم</h1><FunctionGrid label="وظائف أعمال المعلم"><FunctionCard icon={BookOpen} onClick={() => navigate({ to: "/teacher-work/grading", search: { tab: "new", teacher: "" } })}>متابعة تصحيح الكتب والواجبات</FunctionCard></FunctionGrid></main>;
+    return <><div dir="rtl" className="mx-auto max-w-4xl px-5 pt-4">{c.canFollow && <Button asChild variant="outline"><Link to="/teacher-work/grading" search={{ tab: "new", teacher: "" }}>متابعة تصحيح الكتب والواجبات</Link></Button>}</div><MyTeacherWork /></>;
   },
 });
 
@@ -82,6 +83,7 @@ const gDate = (s: string) => parseISO(s).toLocaleDateString("ar-SA-u-ca-gregory"
 const hDate = (s: string) => new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long" }).format(parseISO(s));
 
 function TeacherWorkPage() {
+  const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>("plan");
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [cal, setCal] = useState<SchoolCalendar>(DEFAULT_CALENDAR);
@@ -425,7 +427,7 @@ function TeacherWorkPage() {
         </div>
 
         <FunctionGrid label="وظائف أعمال المعلم" className="no-print mb-5">
-          <FunctionCard asChild icon={BookOpen} axis="التعليم"><Link to="/teacher-work/grading">متابعة تصحيح الكتب والواجبات</Link></FunctionCard>
+          <FunctionCard icon={BookOpen} axis="التعليم" onClick={() => navigate({ to: "/teacher-work/grading", search: { tab: "new", teacher: "" } })}>متابعة تصحيح الكتب والواجبات</FunctionCard>
           {tabBtn("plan", "الخطة الأسبوعية", CalendarCheck)}
           {tabBtn("curriculum", "توزيع المنهج", BookOpen)}
           {(Object.keys(DELIV) as DelTab[]).map((k) => <span key={k} className="contents">{tabBtn(k, DELIV[k].label, FileText)}</span>)}

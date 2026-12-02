@@ -44,5 +44,5 @@ export function GradingHistory({ visits, photos = true }: { visits: GradingVisit
 export function GradingTeacherSummary({ teacherId, title = "متابعة تصحيح الكتب والواجبات", framed = true }: { teacherId: string; title?: string; framed?: boolean }) {
   const { data: visits, error } = useQuery({ queryKey: ["grading-history", teacherId], queryFn: () => loadGradingVisits(teacherId || undefined), enabled: !!teacherId, staleTime: 0, refetchInterval: 60000 });
   if (!teacherId) return null;
-  return <section className={framed ? "ds-card p-4" : "mt-4"}><h3 className="mb-3 font-display text-lg font-bold">{title}</h3>{error ? <p className="text-sm text-destructive">تعذر تحميل زيارات التصحيح.</p> : !visits ? <p className="text-sm text-muted-foreground">جارٍ التحميل…</p> : <GradingHistory visits={visits} photos={false} />}</section>;
+  return <section className={framed ? "rounded-2xl border border-border bg-card p-4" : "mt-4"}><h3 className="mb-3 font-display text-lg font-bold">{title}</h3>{error ? <p className="text-sm text-destructive">تعذر تحميل زيارات التصحيح.</p> : !visits ? <p className="text-sm text-muted-foreground">جارٍ التحميل…</p> : <GradingHistory visits={visits} photos={false} />}</section>;
 }
