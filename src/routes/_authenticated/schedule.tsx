@@ -1114,7 +1114,6 @@ function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot
             </tbody>
           </table>
         </div>
-        <p className="schedule-print-note print-only hidden">{appreciation("standby_signature")}</p>
       </section>
       <aside className="no-print h-fit rounded-2xl border border-border bg-card p-4">
         <h3 className="mb-1 font-display text-lg">ميزان العدالة</h3>

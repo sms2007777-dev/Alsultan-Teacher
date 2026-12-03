@@ -6,7 +6,6 @@ import { ArrowRight, Moon, ShieldCheck, Send, MapPin, ChevronRight, ChevronLeft,
 import { supabase } from "@/integrations/supabase/client";
 import { classLabel } from "@/lib/schedule-utils";
 import { PersonRow } from "@/components/record-presentation";
-import { appreciation } from "@/lib/appreciation";
 
 export const Route = createFileRoute("/_authenticated/discipline_/today")({
   beforeLoad: ({ context }) => {
@@ -242,7 +241,6 @@ function TodayPage() {
           <thead><tr><th>الحصة</th><th>المعلم الغائب</th><th>الفصل</th><th>المادة</th><th>المكلّف بالانتظار</th><th>التوقيع</th></tr></thead>
           <tbody>{waiting.map((row) => <tr key={row.id}><td>{ar(row.period)}</td><td>{row.absentName}</td><td>{classLabel(row.grade, row.section)}</td><td>{row.subject}</td><td><b>{row.substituteName}</b></td><td className="today-print-sign" /></tr>)}</tbody>
         </table>
-        <p className="today-print-note">{appreciation("standby_signature")}</p>
       </section>
     </div>
   );
