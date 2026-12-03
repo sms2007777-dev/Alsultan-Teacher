@@ -135,6 +135,10 @@ export function ReportsCenterPage({ embedded = false, isAdmin, userId }: { embed
       </div>
 
       {isAdmin && <ServiceTile asChild legacy><Link to="/teacher-work/grading" search={{ tab: "report", teacher: "" }} className="section-nav-card mb-4 flex items-center gap-3 border border-border bg-card p-4"><ClipboardCheck className="h-6 w-6 text-primary" /><span className="font-bold">تقرير متابعة تصحيح الكتب والواجبات</span></Link></ServiceTile>}
+      <ServiceTile asChild legacy><Link to="/reports-center/rebrand" className="section-nav-card mb-4 flex items-center gap-3 rounded-2xl border border-border bg-card p-4 transition hover:-translate-y-0.5 hover:border-primary">
+        <div className="section-nav-glyph h-11 w-11"><Upload className="h-6 w-6" /></div>
+        <div className="min-w-0 flex-1"><div className="font-extrabold">تغيير هوية التقرير</div><div className="text-xs text-muted-foreground">ارفع أي تقرير ليظهر كما هو بكليشة المنصة</div></div>
+      </Link></ServiceTile>
       <ServiceTile asChild legacy><Link to="/reports-center/execution" className="section-nav-card mb-4 flex items-center gap-3 rounded-2xl border border-gold/60 bg-card p-4 transition hover:-translate-y-0.5 hover:border-primary">
         <div className="section-nav-glyph h-11 w-11"><ClipboardCheck className="h-6 w-6" /></div>
         <div className="min-w-0 flex-1"><div className="font-extrabold">تقارير التنفيذ</div><div className="text-xs text-muted-foreground">تقارير تنفيذ الورش والدورات والبرامج والمبادرات والأنشطة موثقة بالصور خلال دقائق</div></div>
