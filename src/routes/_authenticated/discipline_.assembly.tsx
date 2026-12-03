@@ -108,13 +108,13 @@ function AssemblyPage() {
   }, [assemblyYear, schoolAbsences, morningLates]);
   const schoolAbsentToday = useMemo(() => new Set(schoolAbsences.filter((r) => r.absence_date === date).map((r) => r.teacher_id)), [schoolAbsences, date]);
   const lateToday = useMemo(() => new Set(morningLates.filter(l => l.late_date === date).map(l => l.teacher_id)), [morningLates, date]);
-  const effectiveAbsent = useMemo(() => new Set([...absent, ...schoolAbsentToday, ...lateToday]), [absent, schoolAbsentToday, lateToday]);
+  const effectiveAbsent = useMemo(() => new Set([...absent, ...schoolAbsentToday]), [absent, schoolAbsentToday]);
   useEffect(() => {
-    const day = assemblyYear.filter((r) => r.assembly_date === date);
+    const day = year.filter((r) => r.assembly_date === date);
     setAbsent(new Set(day.filter((r) => r.absent).map((r) => r.teacher_id)));
     setInactive(new Set(day.filter((r) => r.inactive).map((r) => r.teacher_id)));
     setDirty(false);
-  }, [date, assemblyYear]);
+  }, [date, year]);
 
   const toggle = (set: Set<string>, setter: (s: Set<string>) => void, id: string, other?: [Set<string>, (s: Set<string>) => void]) => {
     const n = new Set(set); n.has(id) ? n.delete(id) : n.add(id); setter(n);
@@ -124,8 +124,10 @@ function AssemblyPage() {
 
   async function save() {
     setSaving(true);
-    await Promise.all([supabase.from("morning_assembly").delete().eq("assembly_date", date), supabase.from("staff_assembly").delete().eq("assembly_date", date)]);
-    const rows = teachers.filter((t) => absent.has(t.id) || inactive.has(t.id)).map((t) => ({ staff: t.staff, teacher_id: t.id, assembly_date: date, absent: absent.has(t.id), inactive: inactive.has(t.id) }));
+    const deleted = await Promise.all([supabase.from("morning_assembly").delete().eq("assembly_date", date), supabase.from("staff_assembly").delete().eq("assembly_date", date)]);
+    if (deleted.some((r) => r.error)) { setSaving(false); setMsg("تعذّر الحفظ"); return; }
+    // Explicit present rows retain manual decisions for morning-late people after reload.
+    const rows = teachers.filter((t) => absent.has(t.id) || inactive.has(t.id) || lateToday.has(t.id)).map((t) => ({ staff: t.staff, teacher_id: t.id, assembly_date: date, absent: absent.has(t.id), inactive: inactive.has(t.id) }));
     const strip = (r: (typeof rows)[number]) => ({ teacher_id: r.teacher_id, assembly_date: r.assembly_date, absent: r.absent, inactive: r.inactive });
     const tr = rows.filter((r) => !r.staff).map(strip), sr = rows.filter((r) => r.staff).map(strip);
     const [e1, e2] = await Promise.all([tr.length ? supabase.from("morning_assembly").insert(tr) : { error: null }, sr.length ? supabase.from("staff_assembly").insert(sr) : { error: null }]);
@@ -228,7 +230,7 @@ function AssemblyPage() {
               return (
                 <PersonRow key={t.id} name={t.full_name} badge={t.staff ? t.role || "إداري" : null} tone={t.staff ? "gold" : "royal"} note={<span className={a ? "text-destructive" : n ? "text-gold" : "text-success"}>{schoolAbsent ? "غائب" : a ? morningLates.some(l => l.teacher_id === t.id && l.late_date === date && l.excused) ? "لم يحضر ( يوجد عذر )" : "لم يحضر الطابور" : n ? "حاضر · غير فعّال" : "حاضر · فعّال"}</span>}>
                   {isAdmin ? <>
-                    <Button disabled={schoolAbsent || lateToday.has(t.id)} title={schoolAbsent ? "غياب مسجل في سجل الدوام" : lateToday.has(t.id) ? "تأخر صباحي مسجل في سجل الدوام" : undefined} onClick={() => toggle(absent, setAbsent, t.id, [inactive, setInactive])} className={btn(a, "d")}><UserX className="h-4 w-4" />{schoolAbsent ? "غائب" : "لم يحضر"}</Button>
+                    <Button disabled={schoolAbsent} title={schoolAbsent ? "غياب مسجل في سجل الدوام" : undefined} onClick={() => toggle(absent, setAbsent, t.id, [inactive, setInactive])} className={btn(a, "d")}><UserX className="h-4 w-4" />{schoolAbsent ? "غائب" : "لم يحضر"}</Button>
                     <button disabled={a} onClick={() => toggle(inactive, setInactive, t.id)} className={`${btn(n, "g")} disabled:opacity-40`}><ZapOff className="h-4 w-4" />غير فعّال</button>
                   </> : !a && !n && <Check className="h-5 w-5 text-primary" />}
                 </PersonRow>

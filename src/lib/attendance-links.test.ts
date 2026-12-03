@@ -57,6 +57,19 @@ describe("ارتباط سجلات الدوام", () => {
   it("لا يحول الخروج المبكر إلى غياب عن الطابور", () => {
     expect(projectAssembly([], [{ teacher_id: "t", late_date: "2026-11-12", kind: "early_leave", excused: true }], [])).toHaveLength(0);
   });
+  it("يحفظ حضور المتأخر اليدوي دون تغيير سجل تأخره", () => {
+    const lates = [{ teacher_id: "t", late_date: "2026-11-12", kind: "morning", excused: true }];
+    const saved = [{ teacher_id: "t", assembly_date: "2026-11-12", absent: false, inactive: false }];
+    expect(projectAssembly(saved, lates, [])[0]).toEqual({ ...saved[0], excused: false });
+    expect(lates).toEqual([{ teacher_id: "t", late_date: "2026-11-12", kind: "morning", excused: true }]);
+    expect(saved[0]?.absent).toBe(false);
+  });
+  it("يبقي غياب الدوام غالبًا حتى مع تسجيل حضور الطابور يدويًا", () => {
+    expect(projectAssembly([{ teacher_id: "t", assembly_date: "2026-11-12", absent: false, inactive: false }], [], [absence])[0]?.absent).toBe(true);
+  });
+  it("يحفظ حضور المتأخر غير الفعال في تقرير الطابور", () => {
+    expect(projectAssembly([{ teacher_id: "t", assembly_date: "2026-11-12", absent: false, inactive: true }], [{ teacher_id: "t", late_date: "2026-11-12", kind: "morning", excused: false }], [])[0]?.inactive).toBe(true);
+  });
   it("غياب الدوام يتقدم على التأخر في اليوم نفسه", () => {
     expect(projectAssembly([], [{ teacher_id: "t", late_date: "2026-11-12", kind: "morning", excused: true }], [absence])[0]?.excused).toBe(false);
   });

@@ -32,7 +32,9 @@ export function projectAssembly(assembly: AssemblyEntry[], lates: MorningLate[],
   for (const late of lates.filter(l => l.kind === "morning")) {
     const key = `${late.teacher_id}:${late.late_date}`;
     const previous = entries.get(key);
-    entries.set(key, { teacher_id: late.teacher_id, assembly_date: late.late_date, absent: true, inactive: false, excused: previous?.excused || late.excused });
+    entries.set(key, previous
+      ? { ...previous, excused: previous.absent && (previous.excused || late.excused) }
+      : { teacher_id: late.teacher_id, assembly_date: late.late_date, absent: true, inactive: false, excused: late.excused });
   }
   for (const absence of absences) entries.set(`${absence.teacher_id}:${absence.absence_date}`, { teacher_id: absence.teacher_id, assembly_date: absence.absence_date, absent: true, inactive: false, excused: !!absence.excused || !!absence.leave_uploaded });
   return [...entries.values()];
