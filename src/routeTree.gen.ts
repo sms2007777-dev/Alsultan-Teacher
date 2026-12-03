@@ -81,6 +81,7 @@ import { Route as AuthenticatedTeacherWorkResultsRouteImport } from './routes/_a
 import { Route as AuthenticatedUsersClassesRouteImport } from './routes/_authenticated/users_.classes'
 import { Route as AuthenticatedUsersStaffRouteImport } from './routes/_authenticated/users_.staff'
 import { Route as AuthenticatedUsersTeachersRouteImport } from './routes/_authenticated/users_.teachers'
+import { Route as AuthenticatedDisciplineConductLegacyRouteImport } from './routes/_authenticated/discipline_.conduct_.legacy'
 import { Route as AuthenticatedUsersClassesClassIdRouteImport } from './routes/_authenticated/users_.classes_.$classId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -486,6 +487,12 @@ const AuthenticatedUsersTeachersRoute =
     path: '/users/teachers',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedDisciplineConductLegacyRoute =
+  AuthenticatedDisciplineConductLegacyRouteImport.update({
+    id: '/discipline_/conduct_/legacy',
+    path: '/discipline/conduct/legacy',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedUsersClassesClassIdRoute =
   AuthenticatedUsersClassesClassIdRouteImport.update({
     id: '/users_/classes_/$classId',
@@ -565,6 +572,7 @@ export interface FileRoutesByFullPath {
   '/users/staff': typeof AuthenticatedUsersStaffRoute
   '/users/teachers': typeof AuthenticatedUsersTeachersRoute
   '/community-partnership/': typeof AuthenticatedCommunityPartnershipIndexRoute
+  '/discipline/conduct/legacy': typeof AuthenticatedDisciplineConductLegacyRoute
   '/users/classes/$classId': typeof AuthenticatedUsersClassesClassIdRoute
 }
 export interface FileRoutesByTo {
@@ -638,6 +646,7 @@ export interface FileRoutesByTo {
   '/users/staff': typeof AuthenticatedUsersStaffRoute
   '/users/teachers': typeof AuthenticatedUsersTeachersRoute
   '/community-partnership': typeof AuthenticatedCommunityPartnershipIndexRoute
+  '/discipline/conduct/legacy': typeof AuthenticatedDisciplineConductLegacyRoute
   '/users/classes/$classId': typeof AuthenticatedUsersClassesClassIdRoute
 }
 export interface FileRoutesById {
@@ -714,6 +723,7 @@ export interface FileRoutesById {
   '/_authenticated/users_/staff': typeof AuthenticatedUsersStaffRoute
   '/_authenticated/users_/teachers': typeof AuthenticatedUsersTeachersRoute
   '/_authenticated/community-partnership/': typeof AuthenticatedCommunityPartnershipIndexRoute
+  '/_authenticated/discipline_/conduct_/legacy': typeof AuthenticatedDisciplineConductLegacyRoute
   '/_authenticated/users_/classes_/$classId': typeof AuthenticatedUsersClassesClassIdRoute
 }
 export interface FileRouteTypes {
@@ -790,6 +800,7 @@ export interface FileRouteTypes {
     | '/users/staff'
     | '/users/teachers'
     | '/community-partnership/'
+    | '/discipline/conduct/legacy'
     | '/users/classes/$classId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -863,6 +874,7 @@ export interface FileRouteTypes {
     | '/users/staff'
     | '/users/teachers'
     | '/community-partnership'
+    | '/discipline/conduct/legacy'
     | '/users/classes/$classId'
   id:
     | '__root__'
@@ -938,6 +950,7 @@ export interface FileRouteTypes {
     | '/_authenticated/users_/staff'
     | '/_authenticated/users_/teachers'
     | '/_authenticated/community-partnership/'
+    | '/_authenticated/discipline_/conduct_/legacy'
     | '/_authenticated/users_/classes_/$classId'
   fileRoutesById: FileRoutesById
 }
@@ -1465,6 +1478,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedUsersTeachersRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/discipline_/conduct_/legacy': {
+      id: '/_authenticated/discipline_/conduct_/legacy'
+      path: '/discipline/conduct/legacy'
+      fullPath: '/discipline/conduct/legacy'
+      preLoaderRoute: typeof AuthenticatedDisciplineConductLegacyRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/users_/classes_/$classId': {
       id: '/_authenticated/users_/classes_/$classId'
       path: '/users/classes/$classId'
@@ -1549,6 +1569,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedUsersClassesRoute: typeof AuthenticatedUsersClassesRoute
   AuthenticatedUsersStaffRoute: typeof AuthenticatedUsersStaffRoute
   AuthenticatedUsersTeachersRoute: typeof AuthenticatedUsersTeachersRoute
+  AuthenticatedDisciplineConductLegacyRoute: typeof AuthenticatedDisciplineConductLegacyRoute
   AuthenticatedUsersClassesClassIdRoute: typeof AuthenticatedUsersClassesClassIdRoute
 }
 
@@ -1617,6 +1638,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedUsersClassesRoute: AuthenticatedUsersClassesRoute,
   AuthenticatedUsersStaffRoute: AuthenticatedUsersStaffRoute,
   AuthenticatedUsersTeachersRoute: AuthenticatedUsersTeachersRoute,
+  AuthenticatedDisciplineConductLegacyRoute:
+    AuthenticatedDisciplineConductLegacyRoute,
   AuthenticatedUsersClassesClassIdRoute: AuthenticatedUsersClassesClassIdRoute,
 }
 

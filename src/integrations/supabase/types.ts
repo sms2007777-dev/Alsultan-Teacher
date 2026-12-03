@@ -1662,6 +1662,117 @@ export type Database = {
           },
         ]
       }
+      conduct_acknowledgments: {
+        Row: {
+          ack_date: string
+          created_at: string
+          created_by: string | null
+          id: string
+          person_key: string
+          recorder_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          ack_date?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          person_key: string
+          recorder_name?: string
+        }
+        Update: {
+          ack_date?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          person_key?: string
+          recorder_name?: string
+        }
+        Relationships: []
+      }
+      conduct_behavior_notes: {
+        Row: {
+          action: string
+          axis: string
+          created_at: string
+          created_by: string | null
+          description: string
+          id: string
+          note_date: string
+          person_key: string
+          recorder_name: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          action?: string
+          axis: string
+          created_at?: string
+          created_by?: string | null
+          description: string
+          id?: string
+          note_date?: string
+          person_key: string
+          recorder_name?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          action?: string
+          axis?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          id?: string
+          note_date?: string
+          person_key?: string
+          recorder_name?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      conduct_conflict_disclosures: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          decision: string
+          description: string
+          disclosure_date: string
+          id: string
+          kind: string
+          person_key: string
+          recorder_name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          decision?: string
+          description: string
+          disclosure_date?: string
+          id?: string
+          kind: string
+          person_key: string
+          recorder_name?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          decision?: string
+          description?: string
+          disclosure_date?: string
+          id?: string
+          kind?: string
+          person_key?: string
+          recorder_name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       conduct_followups: {
         Row: {
           created_at: string
@@ -1724,6 +1835,58 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      conduct_monthly_evaluations: {
+        Row: {
+          alert: boolean
+          completed: boolean
+          created_at: string
+          created_by: string | null
+          evaluator_name: string
+          id: string
+          items: NonNullable<Json>
+          month: string
+          percentage: number | null
+          person_key: string
+          recommendations: string
+          revision: number
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          alert?: boolean
+          completed?: boolean
+          created_at?: string
+          created_by?: string | null
+          evaluator_name?: string
+          id?: string
+          items?: NonNullable<Json>
+          month: string
+          percentage?: number | null
+          person_key: string
+          recommendations?: string
+          revision?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          alert?: boolean
+          completed?: boolean
+          created_at?: string
+          created_by?: string | null
+          evaluator_name?: string
+          id?: string
+          items?: NonNullable<Json>
+          month?: string
+          percentage?: number | null
+          person_key?: string
+          recommendations?: string
+          revision?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
       }
       conduct_settings: {
         Row: {
@@ -6733,6 +6896,22 @@ export type Database = {
         Args: { _date: string; _stage: number; _teacher: string; _year: number }
         Returns: boolean
       }
+      conduct_can_evaluate: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      conduct_directory: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          full_name: string
+          job_title: string
+          person_key: string
+        }[]
+      }
+      conduct_my_person_keys: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       correct_hadouri_record: {
         Args: {
           _arrival: string
@@ -6939,6 +7118,37 @@ export type Database = {
       save_committee_closing_report: {
         Args: { _cycle: string; _title: string }
         Returns: string
+      }
+      save_conduct_month: {
+        Args: {
+          _expected: number
+          _items: Json
+          _month: string
+          _person: string
+          _recommendations: string
+        }
+        Returns: {
+          alert: boolean
+          completed: boolean
+          created_at: string
+          created_by: string | null
+          evaluator_name: string
+          id: string
+          items: NonNullable<Json>
+          month: string
+          percentage: number | null
+          person_key: string
+          recommendations: string
+          revision: number
+          updated_at: string
+          updated_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "conduct_monthly_evaluations"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       save_duty_semester: {
         Args: {
