@@ -3,6 +3,7 @@ import { PD_ANNUAL_TARGET, inYear, participates, pdPoints } from "@/lib/pd-point
 import { TeacherFollowup } from "@/components/teacher-followup";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
 import { ArrowRight, Eye, FileText } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { newestFirst } from "@/components/pd-programs";
@@ -173,6 +174,7 @@ export function MyDiscipline() {
   const today = new Date().toISOString().slice(0, 10);
   return (
     <SelfShell title="انضباطي">
+      <Button asChild variant="outline"><Link to="/discipline/conduct"><FileText className="h-4 w-4" />السلوك الوظيفي — المتابعة والنتائج</Link></Button>
       {me === undefined || (me && !d) ? <p className="text-sm text-muted-foreground">جارٍ التحميل…</p> : !me || !d ? <Empty>لم يُربط حسابك بسجل في المنصة بعد.</Empty> : <>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {[["أيام الغياب", d.abs.length], ["مرات التأخر", d.late.length], ["المساءلات", d.acc.length], ["غياب الطابور", d.asm.filter((r) => r.absent).length]].map(([l, v]) => <div key={l as string} className="rounded-xl border border-border bg-card p-3 text-center"><div className="text-xs text-muted-foreground">{l}</div><div className="mt-1 font-display text-2xl text-primary">{ar(v as number)}</div></div>)}

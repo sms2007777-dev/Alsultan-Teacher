@@ -44,7 +44,7 @@ export function ConductMonthly({ data, refresh }: Props) {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) { toast.error("حدد الشهر"); return; }
     if (busy) return;
     setBusy(true);
-    const result = await supabase.rpc("save_conduct_month", { _person: selected, _month: month, _items: marks, _recommendations: recommendations, _expected: revision });
+    const result = await supabase.rpc("save_conduct_month", { _person: selected, _month: month, _items: marks, _recommendations: recommendations, _expected: revision ?? 0 });
     if (result.error) { setBusy(false); toast.error(result.error.message); return; }
     const saved = result.data as unknown as MonthlyEvaluation;
     setRevision(saved.revision); setDirty(false); toast.success("تم الحفظ");

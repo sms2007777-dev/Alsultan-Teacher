@@ -21,3 +21,4 @@
 - Official document outputs opt in with data-school-stamp-target; the shared client print/export chooser asks on every action, cancels on dismissal, and inserts the original seal in document flow only for that output, preserving stored content and existing access rules.
 
 - Grading follow-ups are append-only teacher-linked visits with private immutable attached photos, supervisor/deputy RLS and database-assigned observer identity; paginated source projections share latest-visit metrics across histories, performance and smart reports without changing official scores.
+- Monthly conduct uses separate evaluation, confidential-note, acknowledgment and disclosure records with directory identity keys; database scoring and version-locked monthly writes enforce privacy and prevent duplicates, while the original conduct records remain in the legacy view.
