@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import moeLogo from "@/assets/moe-official-logo.png";
 import type { Question } from "@/lib/growth-ai.functions";
 import { AUD_ROLE } from "@/lib/survey-audiences";
-import { getSurveyDirectory } from "@/lib/survey-directory.functions";
+import { getSurveyDirectory, getOpenSurvey } from "@/lib/survey-directory.functions";
 
 export const Route = createFileRoute("/survey/$token")({
   head: () => ({
@@ -76,7 +76,7 @@ function SurveyPage() {
   const [preferred, setPreferred] = useState<string[]>([]);
 
   useEffect(() => {
-    void supabase.from("pd_surveys").select("id, title, intro, audience, questions").eq("token", token).maybeSingle().then(({ data }) => setS(data ? { ...data, questions: (data.questions as Question[]) ?? [] } : null));
+    void getOpenSurvey({ data: { token } }).catch(() => null).then((data) => setS(data ? { id: data.id, title: data.title, intro: data.intro ?? "", audience: data.audience, questions: (JSON.parse(data.questionsJson) as Question[]) ?? [] } : null));
   }, [token]);
 
   useEffect(() => {

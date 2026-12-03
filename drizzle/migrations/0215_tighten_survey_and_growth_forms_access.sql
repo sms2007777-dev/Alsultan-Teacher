@@ -1,0 +1,14 @@
+CREATE OR REPLACE FUNCTION public.pd_survey_is_open(_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$ SELECT EXISTS (SELECT 1 FROM public.pd_surveys WHERE id = _id AND is_open) $$;
+GRANT EXECUTE ON FUNCTION public.pd_survey_is_open(uuid) TO anon, authenticated, service_role;
+CREATE OR REPLACE FUNCTION public.is_platform_member() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$ SELECT EXISTS (SELECT 1 FROM public.user_roles WHERE user_id = auth.uid()) $$;
+REVOKE EXECUTE ON FUNCTION public.is_platform_member() FROM public, anon;
+GRANT EXECUTE ON FUNCTION public.is_platform_member() TO authenticated, service_role;
+DROP POLICY IF EXISTS "submit to open survey" ON public.pd_responses;
+CREATE POLICY "submit to open survey" ON public.pd_responses FOR INSERT TO anon, authenticated WITH CHECK (public.pd_survey_is_open(survey_id) AND length(respondent_name) BETWEEN 2 AND 120);
+DROP POLICY IF EXISTS "anyone reads open surveys" ON public.pd_surveys;
+CREATE POLICY "members read open surveys" ON public.pd_surveys FOR SELECT TO authenticated USING (is_open AND (SELECT public.is_platform_member()));
+REVOKE SELECT ON public.pd_surveys FROM anon;
+DROP POLICY IF EXISTS pd_forms_read ON public.pd_forms;
+CREATE POLICY pd_forms_read ON public.pd_forms FOR SELECT TO authenticated USING ((SELECT public.is_platform_member()));
+DROP POLICY IF EXISTS growth_form_files_read ON storage.objects;
+CREATE POLICY growth_form_files_read ON storage.objects FOR SELECT TO authenticated USING (bucket_id = 'growth-forms' AND (SELECT public.is_platform_member()));

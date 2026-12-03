@@ -23,3 +23,12 @@ export const getSurveyDirectory = createServerFn({ method: "GET" })
     const rest = sortAr(clean((rows ?? []).map((r) => r.full_name))).filter((n) => !preferred.includes(n));
     return { names: [...preferred, ...rest], preferred };
   });
+
+// بيانات استبيان مفتوح برابطه الخاص فقط (دون كشف الرموز)
+export const getOpenSurvey = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ token: z.string().min(4).max(200) }).parse(d))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: s } = await supabaseAdmin.from("pd_surveys").select("id, title, intro, audience, questions").eq("token", data.token).eq("is_open", true).maybeSingle();
+    return s ? { id: s.id as string, title: s.title as string, intro: (s.intro ?? null) as string | null, audience: s.audience as string, questionsJson: JSON.stringify(s.questions ?? []) } : null;
+  });

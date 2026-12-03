@@ -7013,6 +7013,7 @@ export type Database = {
         }
         Returns: Json
       }
+      is_platform_member: { Args: Record<PropertyKey, never>; Returns: boolean }
       lateness_followup_stage: { Args: { _minutes: number }; Returns: number }
       my_assignment_titles: {
         Args: Record<PropertyKey, never>
@@ -7050,6 +7051,7 @@ export type Database = {
         Args: { _answers: Json; _hash: string; _submission: string }
         Returns: string
       }
+      pd_survey_is_open: { Args: { _id: string }; Returns: boolean }
       permission_day_schedule: { Args: { _day: number }; Returns: Json }
       permission_directory: { Args: Record<PropertyKey, never>; Returns: Json }
       plan_execution_directory: {
