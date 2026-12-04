@@ -37,6 +37,20 @@ export async function printPage() {
       cleanup = () => cleanups.forEach(clear => clear());
       await Promise.all(targets.flatMap(target => Array.from(target.querySelectorAll('img'))).map(img => img.decode().catch(() => undefined)));
       window.dispatchEvent(new Event('school-stamp-ready'));
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      for (const target of targets) {
+        if (!target.matches('.cf-content')) continue;
+        const sheet = target.closest<HTMLElement>('.cf-print');
+        if (!sheet) continue;
+        const height = target.getBoundingClientRect().height;
+        const available = sheet.clientHeight - 2;
+        if (height > available && available > 0) {
+          const oldZoom = target.style.getPropertyValue('zoom');
+          target.style.setProperty('zoom', String((Number(oldZoom) || 1) * available / height));
+          const clearSeal = cleanup;
+          cleanup = () => { clearSeal(); if (oldZoom) target.style.setProperty('zoom', oldZoom); else target.style.removeProperty('zoom'); };
+        }
+      }
     }
   }
   try { await printCurrentPage(); } finally { cleanup(); }
