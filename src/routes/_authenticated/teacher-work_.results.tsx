@@ -2,12 +2,12 @@ import { PlanApprovalAlerts } from "@/components/plan-approval-alerts";
 import { TeacherFollowup } from "@/components/teacher-followup";
 import { SessionNeeds } from "@/components/session-needs";
 import { EnrichmentDocs } from "@/components/enrichment-docs";
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
-import { ArrowRight, BrainCircuit, Check, ClipboardList, FileUp, Loader2, Plus, Printer, Save, Search, Settings2, Trash2, X } from "lucide-react";
+import { ArrowRight, BrainCircuit, Check, ClipboardList, FileUp, GraduationCap, Loader2, Plus, Printer, Save, Search, Settings2, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
@@ -148,6 +148,7 @@ function toWizard(a: Analysis): WState {
 }
 
 function ResultsPage() {
+  const navigate = useNavigate();
   const [list, setList] = useState<Analysis[]>([]);
   const [cur, setCur] = useState<Analysis | null>(null);
   const [busy, setBusy] = useState("");
@@ -309,6 +310,7 @@ function ResultsPage() {
               <div><h1 className="text-2xl font-extrabold text-primary">تحليل النتائج</h1><p className="text-sm text-muted-foreground">حوّل نتائج الطلاب إلى تشخيص وخطط علاجية وإثرائية قابلة للمتابعة.</p></div>
             </div>
             <FunctionGrid label="وظائف تحليل النتائج" className="my-5">
+              {isAdmin && <FunctionCard axis="الجودة" icon={GraduationCap} onClick={() => void navigate({ to: "/teacher-work/student-levels" })}>بطاقة مستوى الطالب</FunctionCard>}
               <FunctionCard axis="الجودة" onClick={() => setSuccess(true)}>تميّز الطلاب ومتابعة التقدم</FunctionCard>
               {isAdmin && <FunctionCard axis="التعليم" icon={ClipboardList} onClick={() => setSessionNeeds(true)}>احتياج الحصص العلاجية والإثرائية</FunctionCard>}
               <FunctionCard axis="الجودة" onClick={() => setProg(true)}>التحليل الشامل والمتابعة</FunctionCard>

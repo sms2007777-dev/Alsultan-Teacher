@@ -1,6 +1,6 @@
 /** Existing isolated print documents; never attach the seal to app navigation. */
 export const SCHOOL_STAMP_TARGETS = [
-  '[data-school-stamp-target]', '.cert-page', '.rc-print', '.print-doc',
+  '[data-school-stamp-target]', '.student-level-print', '.cert-page', '.rc-print', '.print-doc',
   '.assembly-week-print', '.cf-content', '.alert-print-doc', '.fairness-print-doc',
   '.deduction-document', '.attendance-rate-print', '.lr-print', '.pf-print',
   '.permission-print', '.sup-print', '.today-print', '#report-print-slot', '.duty-doc', '.abs-rep-doc', '.tp-doc',

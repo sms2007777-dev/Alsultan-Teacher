@@ -5925,6 +5925,59 @@ export type Database = {
           },
         ]
       }
+      student_level_access_logs: {
+        Row: {
+          created_at: string
+          id: number
+          ip_hash: string
+          phone_hash: string
+          result: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: never
+          ip_hash: string
+          phone_hash: string
+          result: string
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          ip_hash?: string
+          phone_hash?: string
+          result?: string
+        }
+        Relationships: []
+      }
+      student_level_sessions: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          last_seen_at: string
+          phone: string
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          last_seen_at?: string
+          phone: string
+          token_hash: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          last_seen_at?: string
+          phone?: string
+          token_hash?: string
+        }
+        Relationships: []
+      }
       substitution_exclusions: {
         Row: {
           absent_teacher_id: string
@@ -7352,6 +7405,21 @@ export type Database = {
         Args: { _date: string; _day: number }
         Returns: Json
       }
+      student_level_access: {
+        Args: {
+          _ip_hash: string
+          _phone: string
+          _phone_hash: string
+          _token_hash: string
+        }
+        Returns: Json
+      }
+      student_level_logout: {
+        Args: { _token_hash: string }
+        Returns: undefined
+      }
+      student_level_phone: { Args: { _raw: string }; Returns: string }
+      student_level_session: { Args: { _token_hash: string }; Returns: string }
       submit_school_participation: {
         Args: {
           _body: string

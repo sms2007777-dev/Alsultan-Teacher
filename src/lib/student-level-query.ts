@@ -1,0 +1,34 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import { normalizeWhatsAppPhone } from "./communication";
+import { buildStudentLevelPayload, type StudentLevelAnalysis, type StudentLevelContact, type StudentLevelPayload, type StudentLevelPlan } from "./student-level";
+
+export async function loadStudentLevelSource(client: SupabaseClient<Database>, parentPhone?: string): Promise<StudentLevelPayload> {
+  const contacts: StudentLevelContact[] = [];
+  for (let from = 0; ; from += 500) {
+    const result = await client.from("communication_contacts").select("source_key,student_name,grade,phone").eq("category", "parent").order("student_name").range(from, from + 499);
+    if (result.error) throw new Error("تعذر تحميل بيانات الطلاب.");
+    contacts.push(...(result.data ?? []));
+    if ((result.data ?? []).length < 500) break;
+  }
+  const analyses: StudentLevelAnalysis[] = [];
+  for (let from = 0; ; from += 500) {
+    const result = await client.from("result_analyses").select("id,title,subject,grade,section,exam_type,exam_date,max_score,created_at,updated_at,students,wizard").order("created_at", { ascending: false }).range(from, from + 499);
+    if (result.error) throw new Error("تعذر تحميل تحليل النتائج.");
+    analyses.push(...((result.data ?? []) as unknown as StudentLevelAnalysis[]));
+    if ((result.data ?? []).length < 500) break;
+  }
+  const remedial: StudentLevelPlan[] = [];
+  for (let from = 0; ; from += 500) {
+    const result = await client.from("remedial_plans").select("student_name,subject").order("updated_at", { ascending: false }).range(from, from + 499);
+    if (result.error) throw new Error("تعذر تحميل الخطط العلاجية.");
+    remedial.push(...(result.data ?? []));
+    if ((result.data ?? []).length < 500) break;
+  }
+  const school = await client.from("school_profile").select("school_name,print_school,print_dept,edu_dept").eq("id", 1).maybeSingle();
+  if (school.error) throw new Error("تعذر تحميل بيانات المدرسة.");
+  const selected = parentPhone === undefined
+    ? contacts
+    : contacts.filter(c => normalizeWhatsAppPhone(c.phone ?? "") === parentPhone);
+  return buildStudentLevelPayload(selected, analyses, remedial, school.data, contacts);
+}

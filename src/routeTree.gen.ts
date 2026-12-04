@@ -15,6 +15,7 @@ import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ReturnRouteImport } from './routes/return'
+import { Route as StudentLevelRouteImport } from './routes/student-level'
 import { Route as AuthenticatedAdminFollowupRouteImport } from './routes/_authenticated/admin-followup'
 import { Route as AuthenticatedAgendaRouteImport } from './routes/_authenticated/agenda'
 import { Route as AuthenticatedAssignmentsRouteImport } from './routes/_authenticated/assignments'
@@ -79,9 +80,11 @@ import { Route as AuthenticatedReportsCenterRebrandRouteImport } from './routes/
 import { Route as AuthenticatedTeacherWorkCurriculumRouteImport } from './routes/_authenticated/teacher-work_.curriculum'
 import { Route as AuthenticatedTeacherWorkGradingRouteImport } from './routes/_authenticated/teacher-work_.grading'
 import { Route as AuthenticatedTeacherWorkResultsRouteImport } from './routes/_authenticated/teacher-work_.results'
+import { Route as AuthenticatedTeacherWorkStudentLevelsRouteImport } from './routes/_authenticated/teacher-work_.student-levels'
 import { Route as AuthenticatedUsersClassesRouteImport } from './routes/_authenticated/users_.classes'
 import { Route as AuthenticatedUsersStaffRouteImport } from './routes/_authenticated/users_.staff'
 import { Route as AuthenticatedUsersTeachersRouteImport } from './routes/_authenticated/users_.teachers'
+import { Route as ApiPublicStudentLevelRouteImport } from './routes/api/public/student-level'
 import { Route as AuthenticatedDisciplineConductLegacyRouteImport } from './routes/_authenticated/discipline_.conduct_.legacy'
 import { Route as AuthenticatedUsersClassesClassIdRouteImport } from './routes/_authenticated/users_.classes_.$classId'
 
@@ -112,6 +115,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const ReturnRoute = ReturnRouteImport.update({
   id: '/return',
   path: '/return',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StudentLevelRoute = StudentLevelRouteImport.update({
+  id: '/student-level',
+  path: '/student-level',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminFollowupRoute =
@@ -477,6 +485,12 @@ const AuthenticatedTeacherWorkResultsRoute =
     path: '/teacher-work/results',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedTeacherWorkStudentLevelsRoute =
+  AuthenticatedTeacherWorkStudentLevelsRouteImport.update({
+    id: '/teacher-work_/student-levels',
+    path: '/teacher-work/student-levels',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedUsersClassesRoute =
   AuthenticatedUsersClassesRouteImport.update({
     id: '/users_/classes',
@@ -494,6 +508,11 @@ const AuthenticatedUsersTeachersRoute =
     path: '/users/teachers',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiPublicStudentLevelRoute = ApiPublicStudentLevelRouteImport.update({
+  id: '/api/public/student-level',
+  path: '/api/public/student-level',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedDisciplineConductLegacyRoute =
   AuthenticatedDisciplineConductLegacyRouteImport.update({
     id: '/discipline_/conduct_/legacy',
@@ -513,6 +532,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/return': typeof ReturnRoute
+  '/student-level': typeof StudentLevelRoute
   '/admin-followup': typeof AuthenticatedAdminFollowupRoute
   '/agenda': typeof AuthenticatedAgendaRoute
   '/assignments': typeof AuthenticatedAssignmentsRoute
@@ -576,9 +596,11 @@ export interface FileRoutesByFullPath {
   '/teacher-work/curriculum': typeof AuthenticatedTeacherWorkCurriculumRoute
   '/teacher-work/grading': typeof AuthenticatedTeacherWorkGradingRoute
   '/teacher-work/results': typeof AuthenticatedTeacherWorkResultsRoute
+  '/teacher-work/student-levels': typeof AuthenticatedTeacherWorkStudentLevelsRoute
   '/users/classes': typeof AuthenticatedUsersClassesRoute
   '/users/staff': typeof AuthenticatedUsersStaffRoute
   '/users/teachers': typeof AuthenticatedUsersTeachersRoute
+  '/api/public/student-level': typeof ApiPublicStudentLevelRoute
   '/community-partnership/': typeof AuthenticatedCommunityPartnershipIndexRoute
   '/discipline/conduct/legacy': typeof AuthenticatedDisciplineConductLegacyRoute
   '/users/classes/$classId': typeof AuthenticatedUsersClassesClassIdRoute
@@ -589,6 +611,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/return': typeof ReturnRoute
+  '/student-level': typeof StudentLevelRoute
   '/admin-followup': typeof AuthenticatedAdminFollowupRoute
   '/agenda': typeof AuthenticatedAgendaRoute
   '/assignments': typeof AuthenticatedAssignmentsRoute
@@ -651,9 +674,11 @@ export interface FileRoutesByTo {
   '/teacher-work/curriculum': typeof AuthenticatedTeacherWorkCurriculumRoute
   '/teacher-work/grading': typeof AuthenticatedTeacherWorkGradingRoute
   '/teacher-work/results': typeof AuthenticatedTeacherWorkResultsRoute
+  '/teacher-work/student-levels': typeof AuthenticatedTeacherWorkStudentLevelsRoute
   '/users/classes': typeof AuthenticatedUsersClassesRoute
   '/users/staff': typeof AuthenticatedUsersStaffRoute
   '/users/teachers': typeof AuthenticatedUsersTeachersRoute
+  '/api/public/student-level': typeof ApiPublicStudentLevelRoute
   '/community-partnership': typeof AuthenticatedCommunityPartnershipIndexRoute
   '/discipline/conduct/legacy': typeof AuthenticatedDisciplineConductLegacyRoute
   '/users/classes/$classId': typeof AuthenticatedUsersClassesClassIdRoute
@@ -666,6 +691,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/return': typeof ReturnRoute
+  '/student-level': typeof StudentLevelRoute
   '/_authenticated/admin-followup': typeof AuthenticatedAdminFollowupRoute
   '/_authenticated/agenda': typeof AuthenticatedAgendaRoute
   '/_authenticated/assignments': typeof AuthenticatedAssignmentsRoute
@@ -729,9 +755,11 @@ export interface FileRoutesById {
   '/_authenticated/teacher-work_/curriculum': typeof AuthenticatedTeacherWorkCurriculumRoute
   '/_authenticated/teacher-work_/grading': typeof AuthenticatedTeacherWorkGradingRoute
   '/_authenticated/teacher-work_/results': typeof AuthenticatedTeacherWorkResultsRoute
+  '/_authenticated/teacher-work_/student-levels': typeof AuthenticatedTeacherWorkStudentLevelsRoute
   '/_authenticated/users_/classes': typeof AuthenticatedUsersClassesRoute
   '/_authenticated/users_/staff': typeof AuthenticatedUsersStaffRoute
   '/_authenticated/users_/teachers': typeof AuthenticatedUsersTeachersRoute
+  '/api/public/student-level': typeof ApiPublicStudentLevelRoute
   '/_authenticated/community-partnership/': typeof AuthenticatedCommunityPartnershipIndexRoute
   '/_authenticated/discipline_/conduct_/legacy': typeof AuthenticatedDisciplineConductLegacyRoute
   '/_authenticated/users_/classes_/$classId': typeof AuthenticatedUsersClassesClassIdRoute
@@ -744,6 +772,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/return'
+    | '/student-level'
     | '/admin-followup'
     | '/agenda'
     | '/assignments'
@@ -807,9 +836,11 @@ export interface FileRouteTypes {
     | '/teacher-work/curriculum'
     | '/teacher-work/grading'
     | '/teacher-work/results'
+    | '/teacher-work/student-levels'
     | '/users/classes'
     | '/users/staff'
     | '/users/teachers'
+    | '/api/public/student-level'
     | '/community-partnership/'
     | '/discipline/conduct/legacy'
     | '/users/classes/$classId'
@@ -820,6 +851,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/return'
+    | '/student-level'
     | '/admin-followup'
     | '/agenda'
     | '/assignments'
@@ -882,9 +914,11 @@ export interface FileRouteTypes {
     | '/teacher-work/curriculum'
     | '/teacher-work/grading'
     | '/teacher-work/results'
+    | '/teacher-work/student-levels'
     | '/users/classes'
     | '/users/staff'
     | '/users/teachers'
+    | '/api/public/student-level'
     | '/community-partnership'
     | '/discipline/conduct/legacy'
     | '/users/classes/$classId'
@@ -896,6 +930,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/return'
+    | '/student-level'
     | '/_authenticated/admin-followup'
     | '/_authenticated/agenda'
     | '/_authenticated/assignments'
@@ -959,9 +994,11 @@ export interface FileRouteTypes {
     | '/_authenticated/teacher-work_/curriculum'
     | '/_authenticated/teacher-work_/grading'
     | '/_authenticated/teacher-work_/results'
+    | '/_authenticated/teacher-work_/student-levels'
     | '/_authenticated/users_/classes'
     | '/_authenticated/users_/staff'
     | '/_authenticated/users_/teachers'
+    | '/api/public/student-level'
     | '/_authenticated/community-partnership/'
     | '/_authenticated/discipline_/conduct_/legacy'
     | '/_authenticated/users_/classes_/$classId'
@@ -974,6 +1011,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ReturnRoute: typeof ReturnRoute
+  StudentLevelRoute: typeof StudentLevelRoute
   CIdRoute: typeof CIdRoute
   CommunitySurveyTokenRoute: typeof CommunitySurveyTokenRoute
   DocRequestTokenRoute: typeof DocRequestTokenRoute
@@ -983,6 +1021,7 @@ export interface RootRouteChildren {
   QTokenRoute: typeof QTokenRoute
   SurveyTokenRoute: typeof SurveyTokenRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  ApiPublicStudentLevelRoute: typeof ApiPublicStudentLevelRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1027,6 +1066,13 @@ declare module '@tanstack/react-router' {
       path: '/return'
       fullPath: '/return'
       preLoaderRoute: typeof ReturnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/student-level': {
+      id: '/student-level'
+      path: '/student-level'
+      fullPath: '/student-level'
+      preLoaderRoute: typeof StudentLevelRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin-followup': {
@@ -1477,6 +1523,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTeacherWorkResultsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/teacher-work_/student-levels': {
+      id: '/_authenticated/teacher-work_/student-levels'
+      path: '/teacher-work/student-levels'
+      fullPath: '/teacher-work/student-levels'
+      preLoaderRoute: typeof AuthenticatedTeacherWorkStudentLevelsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/users_/classes': {
       id: '/_authenticated/users_/classes'
       path: '/users/classes'
@@ -1497,6 +1550,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/users/teachers'
       preLoaderRoute: typeof AuthenticatedUsersTeachersRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/public/student-level': {
+      id: '/api/public/student-level'
+      path: '/api/public/student-level'
+      fullPath: '/api/public/student-level'
+      preLoaderRoute: typeof ApiPublicStudentLevelRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/discipline_/conduct_/legacy': {
       id: '/_authenticated/discipline_/conduct_/legacy'
@@ -1587,6 +1647,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTeacherWorkCurriculumRoute: typeof AuthenticatedTeacherWorkCurriculumRoute
   AuthenticatedTeacherWorkGradingRoute: typeof AuthenticatedTeacherWorkGradingRoute
   AuthenticatedTeacherWorkResultsRoute: typeof AuthenticatedTeacherWorkResultsRoute
+  AuthenticatedTeacherWorkStudentLevelsRoute: typeof AuthenticatedTeacherWorkStudentLevelsRoute
   AuthenticatedUsersClassesRoute: typeof AuthenticatedUsersClassesRoute
   AuthenticatedUsersStaffRoute: typeof AuthenticatedUsersStaffRoute
   AuthenticatedUsersTeachersRoute: typeof AuthenticatedUsersTeachersRoute
@@ -1658,6 +1719,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedTeacherWorkCurriculumRoute,
   AuthenticatedTeacherWorkGradingRoute: AuthenticatedTeacherWorkGradingRoute,
   AuthenticatedTeacherWorkResultsRoute: AuthenticatedTeacherWorkResultsRoute,
+  AuthenticatedTeacherWorkStudentLevelsRoute:
+    AuthenticatedTeacherWorkStudentLevelsRoute,
   AuthenticatedUsersClassesRoute: AuthenticatedUsersClassesRoute,
   AuthenticatedUsersStaffRoute: AuthenticatedUsersStaffRoute,
   AuthenticatedUsersTeachersRoute: AuthenticatedUsersTeachersRoute,
@@ -1676,6 +1739,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ReturnRoute: ReturnRoute,
+  StudentLevelRoute: StudentLevelRoute,
   CIdRoute: CIdRoute,
   CommunitySurveyTokenRoute: CommunitySurveyTokenRoute,
   DocRequestTokenRoute: DocRequestTokenRoute,
@@ -1685,6 +1749,7 @@ const rootRouteChildren: RootRouteChildren = {
   QTokenRoute: QTokenRoute,
   SurveyTokenRoute: SurveyTokenRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  ApiPublicStudentLevelRoute: ApiPublicStudentLevelRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
