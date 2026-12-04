@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Stamp, Printer } from 'lucide-react';
-import asset from '@/assets/school-stamp.png.asset.json';
+import asset from '@/assets/school-stamp-clear.png.asset.json';
 import { stampDecision, type StampChoice } from './school-stamp-choice';
 
 export function chooseSchoolStamp(): Promise<boolean | null> {
@@ -43,7 +43,7 @@ export function addSchoolStamp(target: HTMLElement): () => void {
   img.alt = 'ختم المدرسة';
   block.append(img);
   const css = document.createElement('style');
-  css.textContent = '.school-document-stamp{display:flex;justify-content:flex-end;clear:both;margin-top:3mm;break-inside:avoid;page-break-inside:avoid}.school-document-stamp img{display:block;width:43mm!important;height:26mm!important;max-height:none!important;object-fit:contain;border:0!important}';
+  css.textContent = '.school-document-stamp{display:flex;justify-content:flex-end;clear:both;margin-top:3mm;break-inside:avoid;page-break-inside:avoid}.school-document-stamp img{display:block;width:43mm!important;height:27mm!important;max-height:none!important;object-fit:contain;border:0!important;filter:none!important}.cert-page{position:relative}.cert-page>.school-document-stamp{position:absolute;left:25mm;bottom:13mm;margin:0}.cert-page>.school-document-stamp img{width:38mm!important;height:24mm!important}';
   target.append(css, block);
   return () => { block.remove(); css.remove(); };
 }

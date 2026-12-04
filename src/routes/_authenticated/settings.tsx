@@ -4,6 +4,10 @@ import { ArrowRight, CalendarDays, CalendarOff, CalendarRange, ChevronDown, Load
 import { supabase } from "@/integrations/supabase/client";
 import { ar } from "@/lib/schedule-utils";
 import { buildWeeks, DEFAULT_CALENDAR, isoDate, parseDate, semesterOf, weekOrdinal, type Holiday, type SchoolCalendar } from "@/lib/school-weeks";
+import { Button } from "@/components/ui/button";
+import stampAsset from "@/assets/school-stamp-clear.png.asset.json";
+import stampOriginal from "@/assets/school-stamp-original.pdf.asset.json";
+import { Stamp, Download, CheckCircle2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   beforeLoad: ({ context }) => {
@@ -12,9 +16,9 @@ export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
     meta: [
       { title: "الإعدادات العامة | منصة السلطان المدرسية" },
-      { name: "description", content: "التقويم المدرسي والأسابيع الدراسية للعام 1448هـ." },
+      { name: "description", content: "ختم المدرسة المعتمد والتقويم المدرسي والأسابيع الدراسية للعام 1448هـ." },
       { property: "og:title", content: "الإعدادات العامة | منصة السلطان المدرسية" },
-      { property: "og:description", content: "ضبط التقويم المدرسي والأسابيع الدراسية." },
+      { property: "og:description", content: "ختم المدرسة المعتمد وضبط التقويم المدرسي والأسابيع الدراسية." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -97,6 +101,19 @@ function SettingsPage() {
           </div>
         </div>
 
+        <section className="mb-8 border-y border-border py-6" aria-label="ختم المدرسة المعتمد">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="flex items-center gap-2 font-display text-lg"><Stamp className="h-5 w-5 text-gold" />ختم المدرسة</h2>
+            <span className="flex items-center gap-2 text-sm text-status"><CheckCircle2 className="h-4 w-4" />محفوظ ومعتمد</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-6">
+            <div className="flex h-44 w-72 max-w-full items-center justify-center rounded-lg border border-border bg-print-paper p-4"><img src={stampAsset.url} alt="ختم ابتدائية طارق بن زياد بالدمام" className="h-full w-full object-contain" /></div>
+            <div className="flex flex-wrap gap-3">
+              <Button asChild variant="outline"><a href={stampAsset.url} download="ختم-المدرسة.png" target="_blank" rel="noopener"><Download />الختم الواضح</a></Button>
+              <Button asChild variant="outline"><a href={stampOriginal.url} target="_blank" rel="noopener"><Download />الملف الأصلي</a></Button>
+            </div>
+          </div>
+        </section>
         {loading ? <div className="flex h-40 items-center justify-center"><Loader2 className="h-5 w-5 animate-spin" /></div> : (
           <>
             <section className="mb-6 rounded-xl border border-border bg-card shadow-sm p-5">

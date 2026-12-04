@@ -9,6 +9,7 @@ import { AttendanceRateDetails } from '@/components/attendance-rate-details';
 import { supabase } from '@/integrations/supabase/client';
 import { attendanceRate, filterRatePeople, schoolRateRange, type RateAbsence, type RatePerson } from '@/lib/attendance-rate';
 import { isoDate, type SchoolCalendar } from '@/lib/school-weeks';
+import { printPage } from '@/lib/print';
 const number = (n: number) => n.toLocaleString('ar-SA', { maximumFractionDigits: 2 });
 const input = 'h-10 w-full rounded-md border border-border bg-background px-3 text-sm';
 async function readAbsences(table: 'teacher_absences' | 'staff_absences', from: string, to: string, ownId?: string) {
@@ -71,7 +72,7 @@ export function AttendanceRates({ ownPerson }: { ownPerson?: RatePerson }) {
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     await document.fonts.ready;
     window.addEventListener('afterprint', () => setPrinting(false), { once: true });
-    window.print();
+    await printPage();
     setPrinting(false);
   };
   return <section className="space-y-5" aria-label="نسب غياب الموظفين">

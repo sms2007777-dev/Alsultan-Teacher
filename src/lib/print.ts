@@ -4,6 +4,7 @@
  * اسم المنصة لا يظهر أعلى الورقة (عنوان الصفحة يُفرَّغ قبل الطباعة) بل يُطبع تذييلًا صغيرًا أسفل كل ورقة.
  */
 import { addSchoolStamp, chooseSchoolStamp } from './school-stamp';
+import { leafStampTargets, SCHOOL_STAMP_TARGETS } from './school-stamp-targets';
 
 function isEmbedded() {
   try { return window.self !== window.top; } catch { return true; }
@@ -26,7 +27,7 @@ function clearPrintFooter() {
 }
 
 export async function printPage() {
-  const targets = Array.from(document.querySelectorAll<HTMLElement>('[data-school-stamp-target]'));
+  const targets = leafStampTargets(Array.from(document.querySelectorAll<HTMLElement>(SCHOOL_STAMP_TARGETS)).filter(target => !target.closest('.no-print')));
   let cleanup = () => {};
   if (targets.length) {
     const choice = await chooseSchoolStamp();
@@ -34,6 +35,7 @@ export async function printPage() {
     if (choice) {
       const cleanups = targets.map(target => addSchoolStamp(target));
       cleanup = () => cleanups.forEach(clear => clear());
+      await Promise.all(targets.flatMap(target => Array.from(target.querySelectorAll('img'))).map(img => img.decode().catch(() => undefined)));
       window.dispatchEvent(new Event('school-stamp-ready'));
     }
   }

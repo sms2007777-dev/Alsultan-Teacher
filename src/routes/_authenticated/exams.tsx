@@ -120,6 +120,12 @@ function ExamsPage() {
     });
   }, []);
 
+  useEffect(() => {
+    const fit = () => { void fitQuestionDecisions(); void fitCommitteeDecisions(); };
+    window.addEventListener('school-stamp-ready', fit);
+    return () => window.removeEventListener('school-stamp-ready', fit);
+  }, []);
+
   function doPrint(p: NonNullable<typeof print>) {
     setPrint(p);
     setTimeout(async () => { await fitQuestionDecisions(); await fitCommitteeDecisions(); printPage(); }, 200);
