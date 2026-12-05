@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { generateTimetable, testTimetable, type BuilderCard } from "./timetable-builder";
+
+const rules = { days: [0, 1, 2, 3, 4], periods: [1, 2, 3, 4, 5, 6, 7], maxDaily: 5, maxConsecutive: 3, spreadSubjects: true };
+const cards: BuilderCard[] = [
+  { id: "m1", teacher: "t1", section: "s1", subject: "math", weekly: 5 },
+  { id: "m2", teacher: "t1", section: "s2", subject: "math", weekly: 5 },
+  { id: "a1", teacher: "t2", section: "s1", subject: "ar", weekly: 7 },
+  { id: "a2", teacher: "t2", section: "s2", subject: "ar", weekly: 7 },
+];
+
+describe("timetable builder", () => {
+  it("places every card without teacher or class clashes", () => {
+    const r = generateTimetable(cards, rules, new Set());
+    expect(r.unplaced).toEqual([]);
+    expect(testTimetable(cards, r.slots, rules, new Set())).toEqual([]);
+  });
+  it("never uses a time the teacher is unavailable", () => {
+    const un = new Set(["t1|0|1", "t1|0|2"]);
+    const r = generateTimetable(cards, rules, un);
+    expect(r.slots.some((s) => (s.card_id === "m1" || s.card_id === "m2") && s.day === 0 && s.period <= 2)).toBe(false);
+  });
+  it("keeps locked lessons in place", () => {
+    const r = generateTimetable(cards, rules, new Set(), [{ card_id: "m1", day: 2, period: 4 }]);
+    expect(r.slots).toContainEqual({ card_id: "m1", day: 2, period: 4, locked: true });
+  });
+  it("reports a teacher clash and missing lessons", () => {
+    const c = testTimetable(cards, [{ card_id: "m1", day: 0, period: 1 }, { card_id: "m2", day: 0, period: 1 }], rules, new Set());
+    expect(c.some((x) => x.kind === "teacher")).toBe(true);
+    expect(c.filter((x) => x.kind === "unplaced").length).toBe(4);
+  });
+});

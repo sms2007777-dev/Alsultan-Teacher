@@ -1,0 +1,540 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { ArrowRight, BookOpen, CalendarCog, CheckCircle2, ClipboardCheck, FileBarChart, Home, Layers, Lock, LockOpen, Plus, Printer, Save, Settings, Shuffle, Trash2, Users, Wand2, X } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { PrintHeader } from "@/components/print-header";
+import { printPage } from "@/lib/print";
+import { ar } from "@/lib/schedule-utils";
+import { saveTimetable } from "@/lib/school-timetable";
+import { generateTimetable, testTimetable, type BuilderCard, type BuilderSlot } from "@/lib/timetable-builder";
+
+const SECTIONS = ["home", "settings", "subjects", "teachers", "classes", "cards", "timetable", "test", "reports"] as const;
+type Sec = (typeof SECTIONS)[number];
+
+export const Route = createFileRoute("/_authenticated/schedule_/builder")({
+  validateSearch: (s: Record<string, unknown>): { s: Sec } => ({ s: SECTIONS.includes(s["s"] as Sec) ? (s["s"] as Sec) : "home" }),
+  head: () => ({
+    meta: [
+      { title: "بناء الجدول الدراسي | منصة السلطان المدرسية" },
+      { name: "description", content: "بناء الجدول الدراسي لعام جديد: الإعدادات والمواد والمعلمون والفصول وبطاقات الحصص والتوزيع والاختبار والتقارير." },
+      { property: "og:title", content: "بناء الجدول الدراسي | منصة السلطان المدرسية" },
+      { property: "og:description", content: "خطوات بناء الجدول الدراسي من الصفر مع توزيع تلقائي وتعديل يدوي واختبار قبل الاعتماد." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: BuilderPage,
+});
+
+const NAV: { k: Sec; l: string; I: typeof Home }[] = [
+  { k: "home", l: "الرئيسية", I: Home }, { k: "settings", l: "الإعدادات", I: Settings }, { k: "subjects", l: "المواد والنصاب", I: BookOpen },
+  { k: "teachers", l: "المعلمون", I: Users }, { k: "classes", l: "الصفوف والفصول", I: Layers }, { k: "cards", l: "بطاقات الحصص", I: ClipboardCheck },
+  { k: "timetable", l: "الجدول", I: CalendarCog }, { k: "test", l: "اختبار الجدول", I: CheckCircle2 }, { k: "reports", l: "التقارير", I: FileBarChart },
+];
+const DEFAULT_DAYS = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس"];
+const inp = "h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
+
+type Year = { id: string; name: string; sem1_start: string | null; sem1_end: string | null; sem2_start: string | null; sem2_end: string | null; tested_at: string | null; approved_at: string | null; created_at: string };
+type Row = { id: string; [k: string]: unknown };
+type Data = {
+  days: { id: string; day_index: number; name: string; active: boolean }[]; periods: { id: string; period_no: number; start_time: string; end_time: string }[];
+  holidays: { id: string; name: string; start_date: string; end_date: string }[]; stages: { id: string; name: string }[]; rooms: { id: string; name: string }[];
+  subjects: { id: string; name: string }[]; quotas: { id: string; subject_id: string; grade_id: string; weekly: number }[];
+  teachers: { id: string; teacher_id: string | null; full_name: string; specialization: string; max_load: number }[];
+  avail: { id: string; tt_teacher_id: string; day: number; period: number }[]; roles: { id: string; tt_teacher_id: string; role: string; reduction: number }[];
+  grades: { id: string; name: string; sort: number; stage_id: string | null }[]; sections: { id: string; grade_id: string; name: string }[];
+  groups: { id: string; name: string; section_ids: string[] }[];
+  cards: { id: string; subject_id: string; section_id: string; tt_teacher_id: string | null; room_id: string | null; weekly: number }[];
+  slots: { id: string; card_id: string; day: number; period: number; locked: boolean }[]; versions: { id: string; name: string; slots: unknown; approved: boolean; created_at: string }[];
+  fair: { id: string; max_daily: number; max_consecutive: number; spread_subjects: boolean } | null;
+};
+const EMPTY: Data = { days: [], periods: [], holidays: [], stages: [], rooms: [], subjects: [], quotas: [], teachers: [], avail: [], roles: [], grades: [], sections: [], groups: [], cards: [], slots: [], versions: [], fair: null };
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const tb = (t: string) => supabase.from(t as "tt_days") as any;
+async function must<T>(p: PromiseLike<{ data: T; error: { message: string } | null }>) { const r = await p; if (r.error) throw new Error(r.error.message); return r.data; }
+
+function BuilderPage() {
+  const { isAdmin } = Route.useRouteContext();
+  const { s } = Route.useSearch();
+  const [years, setYears] = useState<Year[]>([]);
+  const [yearId, setYearId] = useState<string>("");
+  const [d, setD] = useState<Data>(EMPTY);
+  const [loading, setLoading] = useState(true);
+  const year = years.find((y) => y.id === yearId) ?? null;
+
+  const loadYears = useCallback(async () => {
+    const { data } = await supabase.from("tt_academic_years").select("*").order("created_at", { ascending: false });
+    const list = (data ?? []) as Year[]; setYears(list);
+    setYearId((cur) => (cur && list.some((y) => y.id === cur) ? cur : list[0]?.id ?? ""));
+    if (!list.length) setLoading(false);
+  }, []);
+  const load = useCallback(async () => {
+    if (!yearId) return;
+    const q = (t: string, order = "created_at") => tb(t).select("*").eq("year_id", yearId).order(order);
+    const r = await Promise.all([q("tt_days", "day_index"), q("tt_periods", "period_no"), q("tt_holidays", "start_date"), q("tt_stages", "sort"), q("tt_rooms"), q("tt_subjects"), tb("tt_subject_quotas").select("*").eq("year_id", yearId), q("tt_teachers", "full_name"), tb("tt_teacher_availability").select("*").eq("year_id", yearId), tb("tt_teacher_roles").select("*").eq("year_id", yearId), q("tt_grades", "sort"), q("tt_sections", "name"), q("tt_section_groups"), q("tt_lesson_cards"), tb("tt_timetable_slots").select("*").eq("year_id", yearId), q("tt_versions"), tb("tt_fairness_settings").select("*").eq("year_id", yearId).maybeSingle()]);
+    const v = r.map((x: { data: unknown }) => x.data ?? []);
+    setD({ days: v[0], periods: v[1], holidays: v[2], stages: v[3], rooms: v[4], subjects: v[5], quotas: v[6], teachers: v[7], avail: v[8], roles: v[9], grades: v[10], sections: v[11], groups: v[12], cards: v[13], slots: v[14], versions: v[15], fair: r[16].data ?? null } as Data);
+    setLoading(false);
+  }, [yearId]);
+  useEffect(() => { if (isAdmin) void loadYears(); }, [isAdmin, loadYears]);
+  useEffect(() => { setLoading(true); void load(); }, [load]);
+
+  const run = async (fn: () => Promise<unknown>, ok?: string) => {
+    try { await fn(); if (ok) toast.success(ok); await load(); await loadYears(); } catch (e) { toast.error(e instanceof Error ? e.message : "تعذر الحفظ"); }
+  };
+
+  const steps = useMemo(() => {
+    const totalWeekly = d.cards.reduce((a, c) => a + c.weekly, 0);
+    return [
+      { k: "settings" as Sec, l: "الإعدادات", done: d.days.some((x) => x.active) && d.periods.length > 0 },
+      { k: "subjects" as Sec, l: "المواد", done: d.subjects.length > 0 },
+      { k: "teachers" as Sec, l: "المعلمون", done: d.teachers.length > 0 },
+      { k: "classes" as Sec, l: "الفصول", done: d.sections.length > 0 },
+      { k: "cards" as Sec, l: "البطاقات", done: d.cards.length > 0 && d.cards.every((c) => c.tt_teacher_id) },
+      { k: "timetable" as Sec, l: "الجدول", done: totalWeekly > 0 && d.slots.length >= totalWeekly },
+      { k: "test" as Sec, l: "الاختبار", done: Boolean(year?.tested_at) },
+    ];
+  }, [d, year]);
+  const unlocked = (k: Sec) => {
+    if (k === "home") return true;
+    if (k === "reports") return steps[5]?.done ?? false;
+    const i = steps.findIndex((x) => x.k === k);
+    return steps.slice(0, i).every((x) => x.done);
+  };
+  const pct = Math.round((steps.filter((x) => x.done).length / steps.length) * 100);
+
+  if (!isAdmin) return <div className="p-10 text-center text-muted-foreground">هذه الأداة متاحة لمدير المنصة فقط.</div>;
+  const active = unlocked(s) ? s : "home";
+
+  return (
+    <div dir="rtl" className="min-h-screen bg-background font-sans text-foreground">
+      <header className="no-print border-b border-border bg-card/60">
+        <div className="mx-auto flex max-w-7xl items-center gap-3 px-5 py-4 sm:px-8">
+          <Link to="/schedule" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowRight className="h-4 w-4" />الجدول المدرسي</Link>
+          <span className="text-muted-foreground">/</span><span className="text-sm font-medium">بناء الجدول الدراسي</span>
+        </div>
+      </header>
+      <div className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-8">
+        <YearBar years={years} yearId={yearId} setYearId={setYearId} onChange={async (id) => { await loadYears(); setYearId(id); }} />
+        {!year ? <p className="mt-10 text-center text-muted-foreground">{loading ? "جارٍ التحميل…" : "أنشئ عامًا دراسيًا للبدء."}</p> : (
+          <div className="mt-6 grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+            <nav className="no-print flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible" aria-label="أقسام بناء الجدول">
+              {NAV.map(({ k, l, I }) => {
+                const open = unlocked(k);
+                return open ? (
+                  <Link key={k} to="/schedule/builder" search={{ s: k }} className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm ${active === k ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}><I className="h-4 w-4" />{l}</Link>
+                ) : <span key={k} title="أكمل الخطوة السابقة أولًا" className="flex shrink-0 cursor-not-allowed items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground/60"><Lock className="h-4 w-4" />{l}</span>;
+              })}
+            </nav>
+            <section className="min-w-0">
+              {loading ? <p className="text-muted-foreground">جارٍ التحميل…</p> : <>
+                {active === "home" && <HomeSec steps={steps} pct={pct} unlocked={unlocked} year={year} />}
+                {active === "settings" && <SettingsSec y={year} d={d} run={run} />}
+                {active === "subjects" && <SubjectsSec y={year} d={d} run={run} />}
+                {active === "teachers" && <TeachersSec y={year} d={d} run={run} />}
+                {active === "classes" && <ClassesSec y={year} d={d} run={run} />}
+                {active === "cards" && <CardsSec y={year} d={d} run={run} />}
+                {active === "timetable" && <TimetableSec y={year} d={d} run={run} />}
+                {active === "test" && <TestSec y={year} d={d} run={run} />}
+                {active === "reports" && <ReportsSec d={d} />}
+              </>}
+            </section>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+type SecProps = { y: Year; d: Data; run: (fn: () => Promise<unknown>, ok?: string) => Promise<void> };
+const Card = ({ title, children, actions }: { title: string; children: React.ReactNode; actions?: React.ReactNode }) => (
+  <div className="mb-5 rounded-xl border border-border bg-card p-4 sm:p-5">
+    <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><h2 className="min-w-0 truncate font-display text-lg">{title}</h2><div className="flex shrink-0 gap-2">{actions}</div></div>
+    {children}
+  </div>
+);
+const Del = ({ onClick }: { onClick: () => void }) => <Button size="icon" variant="ghost" aria-label="حذف" onClick={() => { if (confirm("تأكيد الحذف؟")) onClick(); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>;
+function AddLine({ placeholder, onAdd }: { placeholder: string; onAdd: (v: string) => void }) {
+  const [v, setV] = useState("");
+  return <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (v.trim()) { onAdd(v.trim()); setV(""); } }}><input className={inp} value={v} onChange={(e) => setV(e.target.value)} placeholder={placeholder} aria-label={placeholder} /><Button type="submit"><Plus className="h-4 w-4" />إضافة</Button></form>;
+}
+
+function YearBar({ years, yearId, setYearId, onChange }: { years: Year[]; yearId: string; setYearId: (v: string) => void; onChange: (id: string) => Promise<void> }) {
+  const [name, setName] = useState("1448هـ");
+  const [src, setSrc] = useState("");
+  async function create() {
+    try {
+      let id: string;
+      if (src) id = await must(supabase.rpc("tt_copy_year", { _src: src, _name: name }));
+      else {
+        const y = await must(supabase.from("tt_academic_years").insert({ name }).select("id").single()); id = y.id;
+        await must(tb("tt_days").insert(DEFAULT_DAYS.map((n, i) => ({ year_id: id, day_index: i, name: n }))));
+        await must(tb("tt_periods").insert([1, 2, 3, 4, 5, 6, 7].map((p) => ({ year_id: id, period_no: p }))));
+        await must(tb("tt_fairness_settings").insert({ year_id: id }));
+      }
+      toast.success(src ? "أُنشئ العام بنسخ الهيكل دون الجدول" : "أُنشئ عام دراسي جديد فارغ");
+      await onChange(id);
+    } catch (e) { toast.error(e instanceof Error ? e.message : "تعذر الإنشاء"); }
+  }
+  return (
+    <div className="no-print rounded-xl border border-border bg-card p-4">
+      <h1 className="mb-3 font-display text-2xl">بناء الجدول الدراسي</h1>
+      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <label className="text-sm">العام الدراسي
+          <select className={inp} value={yearId} onChange={(e) => setYearId(e.target.value)}>
+            {!years.length && <option value="">لا توجد أعوام</option>}
+            {years.map((y) => <option key={y.id} value={y.id}>{y.name}{y.approved_at ? " (معتمد)" : ""}</option>)}
+          </select>
+        </label>
+        <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+          <label className="text-sm">اسم العام الجديد<input className={inp} value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <label className="text-sm">طريقة الإنشاء
+            <select className={inp} value={src} onChange={(e) => setSrc(e.target.value)}>
+              <option value="">عام جديد فارغ</option>
+              {years.map((y) => <option key={y.id} value={y.id}>نسخ هيكل {y.name} دون الجدول</option>)}
+            </select>
+          </label>
+          <Button onClick={create} disabled={!name.trim()}><Plus className="h-4 w-4" />إنشاء العام</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function HomeSec({ steps, pct, unlocked, year }: { steps: { k: Sec; l: string; done: boolean }[]; pct: number; unlocked: (k: Sec) => boolean; year: Year }) {
+  return (
+    <Card title={`خطوات بناء جدول ${year.name}`}>
+      <div className="mb-2 flex justify-between text-sm"><span>نسبة الاكتمال</span><strong>{ar(pct)}٪</strong></div>
+      <div className="mb-6 h-3 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} /></div>
+      <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {steps.map((st, i) => {
+          const open = unlocked(st.k);
+          const body = <><span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${st.done ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{st.done ? "✓" : ar(i + 1)}</span><span className="min-w-0"><span className="block font-medium">{st.l}</span><span className="text-xs text-muted-foreground">{st.done ? "مكتملة" : open ? "متاحة الآن" : "مقفلة حتى إكمال السابقة"}</span></span></>;
+          return <li key={st.k}>{open ? <Link to="/schedule/builder" search={{ s: st.k }} className="flex items-center gap-3 rounded-lg border border-border p-3 hover:border-primary">{body}</Link> : <div className="flex items-center gap-3 rounded-lg border border-dashed border-border p-3 opacity-60">{body}</div>}</li>;
+        })}
+      </ol>
+      {year.approved_at && <p className="mt-4 rounded-lg bg-primary/10 p-3 text-sm">اعتُمد هذا الجدول ونُقل إلى الجدول المدرسي في {new Date(year.approved_at).toLocaleDateString("ar-SA")}.</p>}
+    </Card>
+  );
+}
+
+function SettingsSec({ y, d, run }: SecProps) {
+  const [yr, setYr] = useState(y);
+  const [h, setH] = useState({ name: "", start_date: "", end_date: "" });
+  const fair = d.fair ?? { id: "", max_daily: 6, max_consecutive: 4, spread_subjects: true };
+  const saveFair = (p: Partial<typeof fair>) => run(() => must(fair.id ? tb("tt_fairness_settings").update(p).eq("id", fair.id) : tb("tt_fairness_settings").insert({ year_id: y.id, ...p })));
+  return <>
+    <Card title="العام الدراسي بفصليه" actions={<Button onClick={() => run(() => must(supabase.from("tt_academic_years").update({ name: yr.name, sem1_start: yr.sem1_start || null, sem1_end: yr.sem1_end || null, sem2_start: yr.sem2_start || null, sem2_end: yr.sem2_end || null }).eq("id", y.id)), "حُفظ العام")}><Save className="h-4 w-4" />حفظ</Button>}>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <label className="text-sm">الاسم<input className={inp} value={yr.name} onChange={(e) => setYr({ ...yr, name: e.target.value })} /></label>
+        {(["sem1_start", "sem1_end", "sem2_start", "sem2_end"] as const).map((k, i) => <label key={k} className="text-sm">{["بداية الفصل الأول", "نهاية الفصل الأول", "بداية الفصل الثاني", "نهاية الفصل الثاني"][i]}<input type="date" className={inp} value={yr[k] ?? ""} onChange={(e) => setYr({ ...yr, [k]: e.target.value })} /></label>)}
+      </div>
+    </Card>
+    <Card title="أيام الدراسة">
+      <div className="grid gap-2 sm:grid-cols-5">
+        {d.days.map((x) => <label key={x.id} className="flex items-center gap-2 rounded-lg border border-border p-2 text-sm"><input type="checkbox" checked={x.active} onChange={(e) => run(() => must(tb("tt_days").update({ active: e.target.checked }).eq("id", x.id)))} />{x.name}</label>)}
+      </div>
+    </Card>
+    <Card title="الحصص اليومية" actions={<Button variant="outline" disabled={d.periods.length >= 7} onClick={() => run(() => must(tb("tt_periods").insert({ year_id: y.id, period_no: (d.periods.at(-1)?.period_no ?? 0) + 1 })))}><Plus className="h-4 w-4" />حصة</Button>}>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        {d.periods.map((p) => <div key={p.id} className="grid grid-cols-[auto_1fr_1fr_auto] items-center gap-2 rounded-lg border border-border p-2 text-sm"><strong>{ar(p.period_no)}</strong>
+          <input type="time" aria-label="البداية" className={inp} defaultValue={p.start_time} onBlur={(e) => run(() => must(tb("tt_periods").update({ start_time: e.target.value }).eq("id", p.id)))} />
+          <input type="time" aria-label="النهاية" className={inp} defaultValue={p.end_time} onBlur={(e) => run(() => must(tb("tt_periods").update({ end_time: e.target.value }).eq("id", p.id)))} />
+          {p.period_no === d.periods.at(-1)?.period_no ? <Del onClick={() => run(() => must(tb("tt_periods").delete().eq("id", p.id)))} /> : <span />}
+        </div>)}
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">الحد الأعلى ٧ حصص يوميًا ليتوافق مع الجدول المدرسي والانتظار.</p>
+    </Card>
+    <Card title="العدالة في التوزيع">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="text-sm">أقصى حصص للمعلم في اليوم<input type="number" min={1} max={7} className={inp} defaultValue={fair.max_daily} onBlur={(e) => saveFair({ max_daily: Number(e.target.value) })} /></label>
+        <label className="text-sm">أقصى حصص متتالية<input type="number" min={1} max={7} className={inp} defaultValue={fair.max_consecutive} onBlur={(e) => saveFair({ max_consecutive: Number(e.target.value) })} /></label>
+        <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" checked={fair.spread_subjects} onChange={(e) => saveFair({ spread_subjects: e.target.checked })} />توزيع حصص المادة على أيام الأسبوع</label>
+      </div>
+    </Card>
+    <Card title="الإجازات">
+      <form className="mb-3 grid gap-2 sm:grid-cols-[2fr_1fr_1fr_auto]" onSubmit={(e) => { e.preventDefault(); if (h.name && h.start_date) void run(() => must(tb("tt_holidays").insert({ year_id: y.id, ...h, end_date: h.end_date || h.start_date })), "أُضيفت الإجازة").then(() => setH({ name: "", start_date: "", end_date: "" })); }}>
+        <input className={inp} placeholder="اسم الإجازة" value={h.name} onChange={(e) => setH({ ...h, name: e.target.value })} />
+        <input type="date" aria-label="من" className={inp} value={h.start_date} onChange={(e) => setH({ ...h, start_date: e.target.value })} />
+        <input type="date" aria-label="إلى" className={inp} value={h.end_date} onChange={(e) => setH({ ...h, end_date: e.target.value })} />
+        <Button type="submit"><Plus className="h-4 w-4" />إضافة</Button>
+      </form>
+      <ul className="divide-y divide-border text-sm">{d.holidays.map((x) => <li key={x.id} className="flex items-center justify-between py-2"><span>{x.name} — {x.start_date}{x.end_date !== x.start_date ? ` إلى ${x.end_date}` : ""}</span><Del onClick={() => run(() => must(tb("tt_holidays").delete().eq("id", x.id)))} /></li>)}</ul>
+    </Card>
+    <div className="grid gap-5 md:grid-cols-2">
+      <Card title="المراحل الدراسية"><AddLine placeholder="مثال: المرحلة الابتدائية" onAdd={(name) => run(() => must(tb("tt_stages").insert({ year_id: y.id, name, sort: d.stages.length })))} /><NameList rows={d.stages} table="tt_stages" run={run} /></Card>
+      <Card title="القاعات والمعامل"><AddLine placeholder="مثال: معمل العلوم" onAdd={(name) => run(() => must(tb("tt_rooms").insert({ year_id: y.id, name })))} /><NameList rows={d.rooms} table="tt_rooms" run={run} /></Card>
+    </div>
+  </>;
+}
+const NameList = ({ rows, table, run }: { rows: { id: string; name: string }[]; table: string; run: SecProps["run"] }) => <ul className="mt-2 divide-y divide-border text-sm">{rows.map((r) => <li key={r.id} className="flex items-center justify-between py-1.5"><span>{r.name}</span><Del onClick={() => run(() => must(tb(table).delete().eq("id", r.id)))} /></li>)}</ul>;
+
+function SubjectsSec({ y, d, run }: SecProps) {
+  const quota = (s: string, g: string) => d.quotas.find((q) => q.subject_id === s && q.grade_id === g);
+  const setQuota = (s: string, g: string, v: number) => {
+    const q = quota(s, g);
+    return run(() => must(q ? (v > 0 ? tb("tt_subject_quotas").update({ weekly: v }).eq("id", q.id) : tb("tt_subject_quotas").delete().eq("id", q.id)) : v > 0 ? tb("tt_subject_quotas").insert({ year_id: y.id, subject_id: s, grade_id: g, weekly: v }) : Promise.resolve({ data: null, error: null })));
+  };
+  return <>
+    <Card title="المواد الدراسية"><AddLine placeholder="اسم المادة" onAdd={(name) => run(() => must(tb("tt_subjects").insert({ year_id: y.id, name })))} /><NameList rows={d.subjects} table="tt_subjects" run={run} /></Card>
+    <Card title="النصاب الأسبوعي لكل صف">
+      {!d.grades.length ? <p className="text-sm text-muted-foreground">أضف الصفوف من «الصفوف والفصول» ليظهر جدول النصاب هنا.</p> : (
+        <div className="overflow-x-auto"><table className="w-full min-w-[480px] text-sm"><thead><tr><th className="p-2 text-right">المادة</th>{d.grades.map((g) => <th key={g.id} className="p-2">{g.name}</th>)}</tr></thead>
+          <tbody>{d.subjects.map((s) => <tr key={s.id} className="border-t border-border"><td className="p-2 font-medium">{s.name}</td>{d.grades.map((g) => <td key={g.id} className="p-1"><input type="number" min={0} max={20} aria-label={`نصاب ${s.name} ${g.name}`} className={`${inp} text-center`} defaultValue={quota(s.id, g.id)?.weekly ?? 0} onBlur={(e) => { const v = Number(e.target.value) || 0; if (v !== (quota(s.id, g.id)?.weekly ?? 0)) void setQuota(s.id, g.id, v); }} /></td>)}</tr>)}</tbody></table></div>
+      )}
+    </Card>
+  </>;
+}
+
+function TeachersSec({ y, d, run }: SecProps) {
+  const [open, setOpen] = useState<string | null>(null);
+  const importAll = () => run(async () => {
+    const t = await must(supabase.from("teachers").select("id, full_name, specialization"));
+    const have = new Set(d.teachers.map((x) => x.teacher_id));
+    const rows = (t ?? []).filter((x) => !have.has(x.id)).map((x) => ({ year_id: y.id, teacher_id: x.id, full_name: x.full_name, specialization: x.specialization ?? "" }));
+    if (rows.length) await must(tb("tt_teachers").insert(rows));
+  }, "استُورد معلمو المنصة");
+  const red = (id: string) => d.roles.filter((r) => r.tt_teacher_id === id).reduce((a, r) => a + r.reduction, 0);
+  const load = (id: string) => d.cards.filter((c) => c.tt_teacher_id === id).reduce((a, c) => a + c.weekly, 0);
+  const t = d.teachers.find((x) => x.id === open);
+  return <>
+    <Card title={`المعلمون (${ar(d.teachers.length)})`} actions={<Button variant="outline" onClick={importAll}><Users className="h-4 w-4" />استيراد من المنصة</Button>}>
+      <AddLine placeholder="اسم معلم غير مسجل في المنصة" onAdd={(full_name) => run(() => must(tb("tt_teachers").insert({ year_id: y.id, full_name })))} />
+      <div className="mt-3 grid gap-2 md:grid-cols-2">
+        {d.teachers.map((x) => <div key={x.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border p-3 text-sm">
+          <div className="min-w-0"><div className="truncate font-medium">{x.full_name}</div><div className="text-xs text-muted-foreground">{x.specialization || "—"} · النصاب {ar(load(x.id))} من {ar(x.max_load - red(x.id))}{!x.teacher_id && " · غير مرتبط بالمنصة"}</div></div>
+          <div className="flex shrink-0 gap-1"><Button size="sm" variant="outline" onClick={() => setOpen(x.id)}>التفاصيل</Button><Del onClick={() => run(() => must(tb("tt_teachers").delete().eq("id", x.id)))} /></div>
+        </div>)}
+      </div>
+    </Card>
+    {t && <Card title={`تفاصيل: ${t.full_name}`} actions={<Button size="icon" variant="ghost" aria-label="إغلاق" onClick={() => setOpen(null)}><X className="h-4 w-4" /></Button>}>
+      <label className="mb-3 block max-w-xs text-sm">الحد الأعلى للنصاب<input type="number" min={0} max={40} className={inp} defaultValue={t.max_load} onBlur={(e) => run(() => must(tb("tt_teachers").update({ max_load: Number(e.target.value) }).eq("id", t.id)))} /></label>
+      <h3 className="mb-2 font-medium">المهام والتخفيض</h3>
+      <RoleAdd onAdd={(role, reduction) => run(() => must(tb("tt_teacher_roles").insert({ year_id: y.id, tt_teacher_id: t.id, role, reduction })))} />
+      <ul className="mb-4 mt-2 text-sm">{d.roles.filter((r) => r.tt_teacher_id === t.id).map((r) => <li key={r.id} className="flex items-center justify-between py-1">{r.role} — تخفيض {ar(r.reduction)}<Del onClick={() => run(() => must(tb("tt_teacher_roles").delete().eq("id", r.id)))} /></li>)}</ul>
+      <h3 className="mb-2 font-medium">أوقات عدم التوفر (اضغط على الحصة)</h3>
+      <div className="overflow-x-auto"><table className="w-full min-w-[420px] text-center text-sm"><thead><tr><th />{d.periods.map((p) => <th key={p.id} className="p-1">{ar(p.period_no)}</th>)}</tr></thead><tbody>
+        {d.days.filter((x) => x.active).map((day) => <tr key={day.id}><th className="p-1 text-right">{day.name}</th>{d.periods.map((p) => {
+          const a = d.avail.find((v) => v.tt_teacher_id === t.id && v.day === day.day_index && v.period === p.period_no);
+          return <td key={p.id} className="p-0.5"><button type="button" aria-label={`${day.name} ${p.period_no}`} onClick={() => run(() => must(a ? tb("tt_teacher_availability").delete().eq("id", a.id) : tb("tt_teacher_availability").insert({ year_id: y.id, tt_teacher_id: t.id, day: day.day_index, period: p.period_no })))} className={`h-8 w-full rounded ${a ? "bg-destructive/80 text-destructive-foreground" : "bg-muted hover:bg-primary/20"}`}>{a ? "✕" : ""}</button></td>;
+        })}</tr>)}
+      </tbody></table></div>
+    </Card>}
+  </>;
+}
+function RoleAdd({ onAdd }: { onAdd: (r: string, n: number) => void }) {
+  const [r, setR] = useState(""); const [n, setN] = useState(0);
+  return <form className="grid grid-cols-[1fr_90px_auto] gap-2" onSubmit={(e) => { e.preventDefault(); if (r.trim()) { onAdd(r.trim(), n); setR(""); setN(0); } }}><input className={inp} placeholder="المهمة (مثال: رائد نشاط)" value={r} onChange={(e) => setR(e.target.value)} /><input type="number" min={0} aria-label="التخفيض" className={inp} value={n} onChange={(e) => setN(Number(e.target.value))} /><Button type="submit"><Plus className="h-4 w-4" /></Button></form>;
+}
+
+function ClassesSec({ y, d, run }: SecProps) {
+  const [gName, setG] = useState<string[]>([]);
+  const importClasses = () => run(async () => {
+    const cls = await must(supabase.from("classes").select("grade, section"));
+    const gm = new Map(d.grades.map((g) => [g.name, g.id]));
+    for (const c of cls ?? []) {
+      if (!c.grade || !c.section) continue;
+      let gid = gm.get(c.grade);
+      if (!gid) { const g = await must(tb("tt_grades").insert({ year_id: y.id, name: c.grade, sort: gm.size }).select("id").single()) as { id: string }; gid = g.id; gm.set(c.grade, gid); }
+      if (!d.sections.some((s) => s.grade_id === gid && s.name === c.section)) await must(tb("tt_sections").insert({ year_id: y.id, grade_id: gid, name: c.section }));
+    }
+  }, "استُوردت فصول المنصة");
+  const label = (id: string) => { const s = d.sections.find((x) => x.id === id); return s ? `${d.grades.find((g) => g.id === s.grade_id)?.name ?? ""} ${s.name}` : ""; };
+  return <>
+    <Card title="الصفوف والفصول" actions={<Button variant="outline" onClick={importClasses}><Layers className="h-4 w-4" />استيراد من فصول المنصة</Button>}>
+      <AddLine placeholder="اسم الصف (مثال: الأول)" onAdd={(name) => run(() => must(tb("tt_grades").insert({ year_id: y.id, name, sort: d.grades.length })))} />
+      <div className="mt-3 grid gap-3 md:grid-cols-2">
+        {d.grades.map((g) => <div key={g.id} className="rounded-lg border border-border p-3">
+          <div className="mb-2 flex items-center justify-between"><strong>{g.name}</strong>
+            {d.stages.length > 0 && <select aria-label="المرحلة" className="h-8 rounded border border-border bg-background px-2 text-xs" value={g.stage_id ?? ""} onChange={(e) => run(() => must(tb("tt_grades").update({ stage_id: e.target.value || null }).eq("id", g.id)))}><option value="">دون مرحلة</option>{d.stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}
+            <Del onClick={() => run(() => must(tb("tt_grades").delete().eq("id", g.id)))} /></div>
+          <div className="mb-2 flex flex-wrap gap-2">{d.sections.filter((s) => s.grade_id === g.id).map((s) => <span key={s.id} className="inline-flex items-center gap-1 rounded-full bg-muted px-3 py-1 text-sm">{s.name}<button type="button" aria-label={`حذف ${s.name}`} onClick={() => { if (confirm("حذف الفصل؟")) void run(() => must(tb("tt_sections").delete().eq("id", s.id))); }}><X className="h-3 w-3" /></button></span>)}</div>
+          <AddLine placeholder="فصل جديد (مثال: ١)" onAdd={(name) => run(() => must(tb("tt_sections").insert({ year_id: y.id, grade_id: g.id, name })))} />
+        </div>)}
+      </div>
+    </Card>
+    <Card title="مجموعات الفصول (للدمج)">
+      <div className="mb-2 flex flex-wrap gap-2">{d.sections.map((s) => <label key={s.id} className="flex items-center gap-1 rounded border border-border px-2 py-1 text-xs"><input type="checkbox" checked={gName.includes(s.id)} onChange={(e) => setG(e.target.checked ? [...gName, s.id] : gName.filter((x) => x !== s.id))} />{label(s.id)}</label>)}</div>
+      <AddLine placeholder="اسم المجموعة للفصول المحددة" onAdd={(name) => { if (gName.length < 2) { toast.error("حدد فصلين على الأقل"); return; } void run(() => must(tb("tt_section_groups").insert({ year_id: y.id, name, section_ids: gName }))).then(() => setG([])); }} />
+      <ul className="mt-2 text-sm">{d.groups.map((g) => <li key={g.id} className="flex items-center justify-between py-1">{g.name}: {g.section_ids.map(label).join("، ")}<Del onClick={() => run(() => must(tb("tt_section_groups").delete().eq("id", g.id)))} /></li>)}</ul>
+    </Card>
+  </>;
+}
+
+function useNames(d: Data) {
+  return useMemo(() => {
+    const sub = new Map(d.subjects.map((s) => [s.id, s.name])), tea = new Map(d.teachers.map((t) => [t.id, t.full_name])), gr = new Map(d.grades.map((g) => [g.id, g.name]));
+    const sec = new Map(d.sections.map((s) => [s.id, `${gr.get(s.grade_id) ?? ""} ${s.name}`]));
+    const card = (id: string) => { const c = d.cards.find((x) => x.id === id); return c ? `${sub.get(c.subject_id) ?? ""} — ${sec.get(c.section_id) ?? ""}` : ""; };
+    return { sub, tea, sec, card };
+  }, [d]);
+}
+
+function CardsSec({ y, d, run }: SecProps) {
+  const n = useNames(d);
+  const generate = () => run(async () => {
+    const rows: Record<string, unknown>[] = [];
+    for (const s of d.sections) for (const q of d.quotas.filter((x) => x.grade_id === s.grade_id)) {
+      if (d.cards.some((c) => c.section_id === s.id && c.subject_id === q.subject_id)) continue;
+      const subj = n.sub.get(q.subject_id) ?? "";
+      const guess = d.teachers.find((t) => t.specialization && (t.specialization.includes(subj) || subj.includes(t.specialization)));
+      rows.push({ year_id: y.id, section_id: s.id, subject_id: q.subject_id, weekly: q.weekly, tt_teacher_id: guess?.id ?? null });
+    }
+    if (rows.length) await must(tb("tt_lesson_cards").insert(rows));
+  }, "أُنشئت البطاقات من النصاب");
+  const upd = (id: string, p: Record<string, unknown>) => run(() => must(tb("tt_lesson_cards").update(p).eq("id", id)));
+  const missing = d.cards.filter((c) => !c.tt_teacher_id).length;
+  return <Card title={`بطاقات الحصص (${ar(d.cards.length)})`} actions={<Button onClick={generate}><Wand2 className="h-4 w-4" />إنشاء من النصاب</Button>}>
+    {missing > 0 && <p className="mb-3 rounded-lg bg-destructive/10 p-2 text-sm">{ar(missing)} بطاقة دون معلم — أسند معلمًا لكل بطاقة لإكمال الخطوة.</p>}
+    <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm"><thead><tr className="text-right"><th className="p-2">الفصل</th><th className="p-2">المادة</th><th className="p-2">المعلم</th><th className="p-2">الحصص</th><th className="p-2">القاعة</th><th /></tr></thead><tbody>
+      {[...d.cards].sort((a, b) => (n.sec.get(a.section_id) ?? "").localeCompare(n.sec.get(b.section_id) ?? "", "ar")).map((c) => <tr key={c.id} className="border-t border-border">
+        <td className="p-2">{n.sec.get(c.section_id)}</td><td className="p-2">{n.sub.get(c.subject_id)}</td>
+        <td className="p-1"><select aria-label="المعلم" className={inp} value={c.tt_teacher_id ?? ""} onChange={(e) => upd(c.id, { tt_teacher_id: e.target.value || null })}><option value="">— اختر —</option>{d.teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select></td>
+        <td className="w-24 p-1"><input type="number" min={1} max={20} aria-label="عدد الحصص" className={inp} defaultValue={c.weekly} onBlur={(e) => Number(e.target.value) !== c.weekly && upd(c.id, { weekly: Number(e.target.value) || 1 })} /></td>
+        <td className="p-1"><select aria-label="القاعة" className={inp} value={c.room_id ?? ""} onChange={(e) => upd(c.id, { room_id: e.target.value || null })}><option value="">الفصل</option>{d.rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></td>
+        <td><Del onClick={() => run(() => must(tb("tt_lesson_cards").delete().eq("id", c.id)))} /></td>
+      </tr>)}
+    </tbody></table></div>
+  </Card>;
+}
+
+function useEngine(d: Data) {
+  return useMemo(() => {
+    const cards: BuilderCard[] = d.cards.map((c) => ({ id: c.id, teacher: c.tt_teacher_id, section: c.section_id, subject: c.subject_id, weekly: c.weekly }));
+    const f = d.fair ?? { max_daily: 6, max_consecutive: 4, spread_subjects: true };
+    const rules = { days: d.days.filter((x) => x.active).map((x) => x.day_index), periods: d.periods.map((p) => p.period_no), maxDaily: f.max_daily, maxConsecutive: f.max_consecutive, spreadSubjects: f.spread_subjects };
+    const un = new Set(d.avail.map((a) => `${a.tt_teacher_id}|${a.day}|${a.period}`));
+    return { cards, rules, un };
+  }, [d]);
+}
+async function persistSlots(yearId: string, slots: BuilderSlot[]) {
+  await must(tb("tt_timetable_slots").delete().eq("year_id", yearId));
+  if (slots.length) await must(tb("tt_timetable_slots").insert(slots.map((s) => ({ year_id: yearId, card_id: s.card_id, day: s.day, period: s.period, locked: Boolean(s.locked) }))));
+  await must(supabase.from("tt_academic_years").update({ tested_at: null }).eq("id", yearId));
+}
+
+function TimetableSec({ y, d, run }: SecProps) {
+  const n = useNames(d); const eng = useEngine(d);
+  const [slots, setSlots] = useState<BuilderSlot[]>(() => d.slots.map((s) => ({ card_id: s.card_id, day: s.day, period: s.period, locked: s.locked })));
+  const [dirty, setDirty] = useState(false);
+  const [view, setView] = useState<{ kind: "section" | "teacher"; id: string }>({ kind: "section", id: d.sections[0]?.id ?? "" });
+  const [pick, setPick] = useState<{ card: string; from?: number } | null>(null);
+  const change = (s: BuilderSlot[]) => { setSlots(s); setDirty(true); };
+  const cardOf = (id: string) => d.cards.find((c) => c.id === id);
+  const inView = (cid: string) => { const c = cardOf(cid); return c && (view.kind === "section" ? c.section_id === view.id : c.tt_teacher_id === view.id); };
+  const days = d.days.filter((x) => x.active);
+  const remaining = eng.cards.filter((c) => inView(c.id)).flatMap((c) => Array.from({ length: Math.max(0, c.weekly - slots.filter((s) => s.card_id === c.id).length) }, () => c.id));
+  const auto = () => { const r = generateTimetable(eng.cards, eng.rules, eng.un, slots.filter((s) => s.locked)); change(r.slots); toast[r.unplaced.length ? "warning" : "success"](r.unplaced.length ? `وُزع الجدول وبقيت ${ar(r.unplaced.length)} حصة دون مكان مناسب` : "وُزعت جميع الحصص دون تعارض"); };
+  const drop = (day: number, period: number) => {
+    if (!pick) return;
+    const idx = slots.findIndex((s, i) => i !== pick.from && s.day === day && s.period === period && inView(s.card_id));
+    const next = [...slots];
+    if (pick.from !== undefined) {
+      const moving = next[pick.from]; if (!moving) return;
+      if (idx >= 0) { const other = next[idx]; if (other) next[idx] = { ...other, day: moving.day, period: moving.period }; }
+      next[pick.from] = { ...moving, day, period };
+    } else {
+      if (idx >= 0) next.splice(idx, 1);
+      next.push({ card_id: pick.card, day, period });
+    }
+    setPick(null); change(next);
+  };
+  const conflicts = useMemo(() => testTimetable(eng.cards, slots, eng.rules, eng.un).filter((c) => c.kind === "teacher" || c.kind === "section" || c.kind === "unavailable"), [slots, eng]);
+  return <Card title="توزيع الجدول" actions={<>
+    <Button variant="outline" onClick={auto}><Shuffle className="h-4 w-4" />توزيع تلقائي</Button>
+    <Button disabled={!dirty} onClick={() => run(() => persistSlots(y.id, slots), "حُفظ الجدول").then(() => setDirty(false))}><Save className="h-4 w-4" />حفظ</Button>
+  </>}>
+    <div className="mb-3 grid gap-2 sm:grid-cols-[auto_1fr_auto] sm:items-center">
+      <select aria-label="نوع العرض" className={inp} value={view.kind} onChange={(e) => { const k = e.target.value as "section" | "teacher"; setView({ kind: k, id: (k === "section" ? d.sections[0]?.id : d.teachers[0]?.id) ?? "" }); }}><option value="section">جدول فصل</option><option value="teacher">جدول معلم</option></select>
+      <select aria-label="الاختيار" className={inp} value={view.id} onChange={(e) => setView({ ...view, id: e.target.value })}>{(view.kind === "section" ? d.sections.map((s) => [s.id, n.sec.get(s.id)]) : d.teachers.map((t) => [t.id, t.full_name])).map(([id, l]) => <option key={id} value={id}>{l}</option>)}</select>
+      <Button variant="ghost" onClick={() => { if (confirm("مسح الحصص غير المثبتة؟")) change(slots.filter((s) => s.locked)); }}>مسح غير المثبت</Button>
+    </div>
+    {conflicts.length > 0 && <p className="mb-2 rounded-lg bg-destructive/10 p-2 text-sm">{ar(conflicts.length)} تعارض — راجع «اختبار الجدول».</p>}
+    <p className="mb-2 text-xs text-muted-foreground">اضغط على حصة ثم على خانة أخرى لنقلها أو تبديلها، أو اسحبها بالفأرة. القفل يثبت الحصة عند التوزيع التلقائي.</p>
+    <div className="overflow-x-auto"><table className="w-full min-w-[640px] table-fixed border-collapse text-center text-xs"><thead><tr><th className="w-20 p-1" />{d.periods.map((p) => <th key={p.id} className="p-1">الحصة {ar(p.period_no)}</th>)}</tr></thead><tbody>
+      {days.map((day) => <tr key={day.id}><th className="border border-border bg-muted p-1">{day.name}</th>{d.periods.map((p) => {
+        const i = slots.findIndex((s) => s.day === day.day_index && s.period === p.period_no && inView(s.card_id));
+        const sl = slots[i]; const c = sl ? cardOf(sl.card_id) : undefined;
+        return <td key={p.id} className={`h-16 border border-border p-0.5 align-top ${pick ? "cursor-pointer hover:bg-primary/10" : ""}`} onClick={() => pick && drop(day.day_index, p.period_no)} onDragOver={(e) => e.preventDefault()} onDrop={() => drop(day.day_index, p.period_no)}>
+          {sl && c && <div draggable onDragStart={() => setPick({ card: sl.card_id, from: i })} onClick={(e) => { if (!pick) { e.stopPropagation(); setPick({ card: sl.card_id, from: i }); } }} className={`h-full rounded p-1 text-right ${pick?.from === i ? "ring-2 ring-primary" : ""} ${sl.locked ? "bg-primary/20" : "bg-secondary"}`}>
+            <div className="font-medium">{n.sub.get(c.subject_id)}</div><div className="truncate text-muted-foreground">{view.kind === "section" ? n.tea.get(c.tt_teacher_id ?? "") : n.sec.get(c.section_id)}</div>
+            <button type="button" aria-label={sl.locked ? "إلغاء التثبيت" : "تثبيت"} onClick={(e) => { e.stopPropagation(); const nx = [...slots]; nx[i] = { ...sl, locked: !sl.locked }; change(nx); }}>{sl.locked ? <Lock className="h-3 w-3" /> : <LockOpen className="h-3 w-3 opacity-50" />}</button>
+            <button type="button" aria-label="إزالة" className="ms-2" onClick={(e) => { e.stopPropagation(); change(slots.filter((_, j) => j !== i)); }}><X className="h-3 w-3" /></button>
+          </div>}
+        </td>;
+      })}</tr>)}
+    </tbody></table></div>
+    <h3 className="mb-2 mt-4 text-sm font-medium">حصص لم توزع في هذا العرض ({ar(remaining.length)})</h3>
+    <div className="flex flex-wrap gap-2">{remaining.map((cid, k) => <button type="button" key={cid + k} draggable onDragStart={() => setPick({ card: cid })} onClick={() => setPick({ card: cid })} className={`rounded border border-dashed border-border px-2 py-1 text-xs ${pick?.card === cid && pick.from === undefined ? "ring-2 ring-primary" : ""}`}>{n.card(cid)}</button>)}</div>
+    {pick && <Button size="sm" variant="ghost" className="mt-2" onClick={() => setPick(null)}>إلغاء الاختيار</Button>}
+    <Versions y={y} d={d} run={run} slots={slots} onRestore={(s) => change(s)} />
+  </Card>;
+}
+
+function Versions({ y, d, run, slots, onRestore }: SecProps & { slots: BuilderSlot[]; onRestore: (s: BuilderSlot[]) => void }) {
+  return <div className="mt-6 border-t border-border pt-4">
+    <h3 className="mb-2 text-sm font-medium">النسخ المحفوظة</h3>
+    <AddLine placeholder="اسم النسخة (مثال: نسخة قبل التعديل)" onAdd={(name) => run(() => must(tb("tt_versions").insert({ year_id: y.id, name, slots })), "حُفظت النسخة")} />
+    <ul className="mt-2 text-sm">{d.versions.map((v) => <li key={v.id} className="flex items-center justify-between py-1"><span>{v.name}{v.approved ? " (معتمدة)" : ""} — {new Date(v.created_at).toLocaleDateString("ar-SA")}</span><span className="flex gap-1"><Button size="sm" variant="outline" onClick={() => { if (confirm("استرجاع هذه النسخة؟ لن تُحفظ حتى تضغط حفظ.")) onRestore((v.slots as BuilderSlot[]).filter((s) => d.cards.some((c) => c.id === s.card_id))); }}>استرجاع</Button><Del onClick={() => run(() => must(tb("tt_versions").delete().eq("id", v.id)))} /></span></li>)}</ul>
+  </div>;
+}
+
+function TestSec({ y, d, run }: SecProps) {
+  const n = useNames(d); const eng = useEngine(d);
+  const slots = d.slots.map((s) => ({ card_id: s.card_id, day: s.day, period: s.period }));
+  const issues = testTimetable(eng.cards, slots, eng.rules, eng.un, { card: n.card });
+  const unlinked = d.teachers.filter((t) => !t.teacher_id && d.cards.some((c) => c.tt_teacher_id === t.id));
+  const badDays = d.days.some((x) => x.active && x.day_index > 4);
+  async function approve() {
+    if (!confirm("سيحل هذا الجدول محل جداول المعلمين والفصول الحالية ويظهر في الانتظار والمناوبة. متابعة؟")) return;
+    await run(async () => {
+      const ex = await must(supabase.from("teacher_schedule").select("id, teacher_id, day, period, subject, grade, section"));
+      const rows = d.slots.flatMap((s) => {
+        const c = d.cards.find((x) => x.id === s.card_id); const t = d.teachers.find((x) => x.id === c?.tt_teacher_id); const sec = d.sections.find((x) => x.id === c?.section_id);
+        if (!c || !t?.teacher_id || !sec) return [];
+        return [{ teacher_id: t.teacher_id, day: s.day, period: s.period, subject: n.sub.get(c.subject_id) ?? "", grade: d.grades.find((g) => g.id === sec.grade_id)?.name ?? "", section: sec.name }];
+      });
+      await saveTimetable(ex ?? [], rows, (ex ?? []).map((r) => r.id));
+      await must(supabase.from("tt_academic_years").update({ approved_at: new Date().toISOString() }).eq("id", y.id));
+      await must(tb("tt_versions").insert({ year_id: y.id, name: `النسخة المعتمدة ${new Date().toLocaleDateString("ar-SA")}`, slots: d.slots.map((s) => ({ card_id: s.card_id, day: s.day, period: s.period, locked: s.locked })), approved: true }));
+    }, "اعتُمد الجدول ونُقل إلى الجدول المدرسي");
+  }
+  return <Card title="اختبار الجدول">
+    {issues.length ? <ul className="mb-4 space-y-1 text-sm">{issues.map((x, i) => <li key={i} className="rounded bg-destructive/10 p-2">{x.message}</li>)}</ul> : <p className="mb-4 rounded-lg bg-primary/10 p-3 text-sm">لا توجد تعارضات، وجميع الحصص موزعة ضمن القيود.</p>}
+    {unlinked.length > 0 && <p className="mb-2 text-sm text-destructive">معلمون غير مرتبطين بالمنصة ولن تُنقل حصصهم عند الاعتماد: {unlinked.map((t) => t.full_name).join("، ")}</p>}
+    {badDays && <p className="mb-2 text-sm text-destructive">الجدول المدرسي يدعم من الأحد إلى الخميس فقط.</p>}
+    <div className="flex flex-wrap gap-2">
+      <Button disabled={issues.length > 0} onClick={() => run(() => must(supabase.from("tt_academic_years").update({ tested_at: new Date().toISOString() }).eq("id", y.id)), "اكتمل اختبار الجدول")}><CheckCircle2 className="h-4 w-4" />{y.tested_at ? "تم الاختبار" : "تأكيد سلامة الجدول"}</Button>
+      <Button variant="outline" disabled={!y.tested_at || badDays} onClick={approve}><Save className="h-4 w-4" />اعتماد ونقله للجدول المدرسي</Button>
+    </div>
+  </Card>;
+}
+
+function ReportsSec({ d }: { d: Data }) {
+  const n = useNames(d);
+  const [kind, setKind] = useState<"section" | "teacher" | "load">("section");
+  const [id, setId] = useState("");
+  const list = kind === "section" ? d.sections.map((s) => [s.id, n.sec.get(s.id) ?? ""]) : d.teachers.map((t) => [t.id, t.full_name]);
+  const cur = id || list[0]?.[0] || "";
+  const days = d.days.filter((x) => x.active);
+  const cell = (day: number, p: number) => d.slots.find((s) => { const c = d.cards.find((x) => x.id === s.card_id); return s.day === day && s.period === p && c && (kind === "section" ? c.section_id === cur : c.tt_teacher_id === cur); });
+  return <Card title="التقارير" actions={<Button onClick={() => void printPage()}><Printer className="h-4 w-4" />طباعة</Button>}>
+    <div className="no-print mb-3 grid gap-2 sm:grid-cols-2">
+      <select aria-label="نوع التقرير" className={inp} value={kind} onChange={(e) => { setKind(e.target.value as typeof kind); setId(""); }}><option value="section">جدول فصل</option><option value="teacher">جدول معلم</option><option value="load">أنصبة المعلمين</option></select>
+      {kind !== "load" && <select aria-label="الاختيار" className={inp} value={cur} onChange={(e) => setId(e.target.value)}>{list.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}
+    </div>
+    <style>{`@media print{@page{size:A4 landscape;margin:8mm}.no-print,header,nav{display:none!important}}`}</style>
+    <div data-school-stamp-target>
+      <PrintHeader title={kind === "load" ? "أنصبة المعلمين" : `جدول ${list.find(([k]) => k === cur)?.[1] ?? ""}`} />
+      {kind === "load" ? <table className="w-full border-collapse text-sm"><thead><tr><th className="border border-border p-2">المعلم</th><th className="border border-border p-2">الحصص</th><th className="border border-border p-2">الحد</th><th className="border border-border p-2">المهام</th></tr></thead><tbody>
+        {d.teachers.map((t) => { const l = d.cards.filter((c) => c.tt_teacher_id === t.id).reduce((a, c) => a + c.weekly, 0); const rs = d.roles.filter((r) => r.tt_teacher_id === t.id); return <tr key={t.id}><td className="border border-border p-2">{t.full_name}</td><td className="border border-border p-2 text-center">{ar(l)}</td><td className="border border-border p-2 text-center">{ar(t.max_load - rs.reduce((a, r) => a + r.reduction, 0))}</td><td className="border border-border p-2">{rs.map((r) => r.role).join("، ")}</td></tr>; })}
+      </tbody></table> : <table className="w-full table-fixed border-collapse text-center text-xs"><thead><tr><th className="border border-border p-1" />{d.periods.map((p) => <th key={p.id} className="border border-border p-1">{ar(p.period_no)}{p.start_time && <div className="font-normal">{p.start_time}</div>}</th>)}</tr></thead><tbody>
+        {days.map((day) => <tr key={day.id}><th className="border border-border p-1">{day.name}</th>{d.periods.map((p) => { const s = cell(day.day_index, p.period_no); const c = s && d.cards.find((x) => x.id === s.card_id); return <td key={p.id} className="h-12 border border-border p-1">{c && <><div className="font-medium">{n.sub.get(c.subject_id)}</div><div>{kind === "section" ? n.tea.get(c.tt_teacher_id ?? "") : n.sec.get(c.section_id)}</div></>}</td>; })}</tr>)}
+      </tbody></table>}
+    </div>
+  </Card>;
+}
+export type { Row };
