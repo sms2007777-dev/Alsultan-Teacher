@@ -597,7 +597,7 @@ function TeacherForm({ d, onClose, onSave }: { d: Data; onClose: () => void; onS
 }
 function PasteForm({ onClose, onSave }: { onClose: () => void; onSave: (r: Record<string, string>[]) => void }) {
   const [txt, setTxt] = useState("");
-  const rows = txt.split(/\r?\n/).map((l) => l.split("\t").map((c) => c.trim())).filter((c) => c[0]).map(([full_name, short_name = "", phone = "", specialization = ""]) => ({ full_name, short_name, phone, specialization }));
+  const rows = txt.split(/\r?\n/).map((l) => l.split("\t").map((c) => c.trim())).filter((c) => c[0]).map(([full_name = "", short_name = "", phone = "", specialization = ""]) => ({ full_name, short_name, phone, specialization }));
   return <Card title="لصق قائمة من Excel" actions={<Button size="icon" variant="ghost" aria-label="إغلاق" onClick={onClose}><X className="h-4 w-4" /></Button>}>
     <p className="mb-2 text-sm text-muted-foreground">انسخ الأعمدة من Excel بالترتيب: الاسم، المختصر، الجوال، التخصص (الأعمدة بعد الاسم اختيارية).</p>
     <textarea aria-label="القائمة" className="h-40 w-full rounded-lg border border-border bg-background p-3 text-sm" value={txt} onChange={(e) => setTxt(e.target.value)} />
