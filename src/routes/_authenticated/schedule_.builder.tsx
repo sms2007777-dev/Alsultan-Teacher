@@ -299,7 +299,7 @@ function SettingsSec({ y, d, run }: SecProps) {
         </div>
         {!rows.length && <div className="mb-3 grid gap-2 rounded-lg border border-dashed border-border p-3 sm:grid-cols-[1fr_auto] sm:items-end"><label className="text-sm">بداية اليوم للقالب الافتراضي (٧ حصص × ٤٥ دقيقة وبينها ١٥ دقيقة)<input type="time" className={inp} value={tplStart} onChange={(e) => setTplStart(e.target.value)} /></label><Button variant="outline" onClick={() => setRows(defaultTemplate(tplStart))}><Wand2 className="h-4 w-4" />تطبيق القالب</Button></div>}
         <div className="hidden grid-cols-[minmax(0,2fr)_1fr_1fr_110px_auto] gap-2 px-1 pb-1 text-xs text-muted-foreground sm:grid"><span>الاسم</span><span>البداية</span><span>النهاية</span><span>النوع</span><span /></div>
-        <div className="space-y-2">{rows.map((r, i) => <div key={i} className={`grid grid-cols-2 gap-2 rounded-lg p-1 sm:grid-cols-[minmax(0,2fr)_1fr_1fr_110px_auto] ${r.kind !== "teaching" ? "bg-accent/10" : ""}`}>
+        <div className="space-y-2">{rows.map((r, i) => <div key={i} className={`grid grid-cols-2 gap-2 rounded-lg p-1 sm:grid-cols-[minmax(0,3fr)_1fr_1fr_110px_auto] ${r.kind !== "teaching" ? "bg-accent/10" : ""}`}>
           <input aria-label="اسم الحصة" className={`${inp} col-span-2 h-11 sm:col-span-1`} value={r.name} onChange={(e) => upd(i, { name: e.target.value })} />
           <input type="time" aria-label="البداية" className={`${inp} h-11`} value={r.start_time} onChange={(e) => upd(i, { start_time: e.target.value })} />
           <input type="time" aria-label="النهاية" className={`${inp} h-11`} value={r.end_time} onChange={(e) => upd(i, { end_time: e.target.value })} />

@@ -1534,6 +1534,13 @@
       "when": 1796465293051,
       "tag": "0218_timetable_school_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 219,
+      "version": "7",
+      "when": 1796465525727,
+      "tag": "0219_tt_copy_year_settings",
+      "breakpoints": true
     }
   ]
 }
