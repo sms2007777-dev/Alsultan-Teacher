@@ -33,14 +33,14 @@ const NAV: { k: Sec; l: string; I: typeof Home }[] = [
   { k: "teachers", l: "المعلمون", I: Users }, { k: "classes", l: "الصفوف والفصول", I: Layers }, { k: "cards", l: "بطاقات الحصص", I: ClipboardCheck },
   { k: "timetable", l: "الجدول", I: CalendarCog }, { k: "test", l: "اختبار الجدول", I: CheckCircle2 }, { k: "reports", l: "التقارير", I: FileBarChart },
 ];
-const DEFAULT_DAYS = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس"];
 const inp = "h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
 
-type Year = { id: string; name: string; sem1_start: string | null; sem1_end: string | null; sem2_start: string | null; sem2_end: string | null; tested_at: string | null; approved_at: string | null; created_at: string };
+type Year = { id: string; name: string; sem1_start: string | null; sem1_end: string | null; sem2_start: string | null; sem2_end: string | null; tested_at: string | null; approved_at: string | null; created_at: string; school_name: string; principal_name: string; logo_url: string; semester: string; school_type: string; stage_label: string; week_days: number; max_class_daily: number };
+type Period = { id: string; period_no: number; start_time: string; end_time: string; name: string; kind: string; sort: number; stage_id: string | null };
 
 type Data = {
-  days: { id: string; day_index: number; name: string; active: boolean }[]; periods: { id: string; period_no: number; start_time: string; end_time: string }[];
-  holidays: { id: string; name: string; start_date: string; end_date: string }[]; stages: { id: string; name: string }[]; rooms: { id: string; name: string }[];
+  days: { id: string; day_index: number; name: string; active: boolean }[]; periods: Period[]; allPeriods: Period[]; special: { id: string; day_date: string; note: string; periods: unknown }[];
+  holidays: { id: string; name: string; start_date: string; end_date: string; kind: string }[]; stages: { id: string; name: string }[]; rooms: { id: string; name: string }[];
   subjects: { id: string; name: string }[]; quotas: { id: string; subject_id: string; grade_id: string; weekly: number }[];
   teachers: { id: string; teacher_id: string | null; full_name: string; specialization: string; max_load: number }[];
   avail: { id: string; tt_teacher_id: string; day: number; period: number }[]; roles: { id: string; tt_teacher_id: string; role: string; reduction: number }[];
@@ -50,7 +50,7 @@ type Data = {
   slots: { id: string; card_id: string; day: number; period: number; locked: boolean }[]; versions: { id: string; name: string; slots: unknown; approved: boolean; created_at: string }[];
   fair: { id: string; max_daily: number; max_consecutive: number; spread_subjects: boolean } | null;
 };
-const EMPTY: Data = { days: [], periods: [], holidays: [], stages: [], rooms: [], subjects: [], quotas: [], teachers: [], avail: [], roles: [], grades: [], sections: [], groups: [], cards: [], slots: [], versions: [], fair: null };
+const EMPTY: Data = { days: [], periods: [], allPeriods: [], special: [], holidays: [], stages: [], rooms: [], subjects: [], quotas: [], teachers: [], avail: [], roles: [], grades: [], sections: [], groups: [], cards: [], slots: [], versions: [], fair: null };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const tb = (t: string) => supabase.from(t as "tt_days") as any;
@@ -74,9 +74,10 @@ function BuilderPage() {
   const load = useCallback(async () => {
     if (!yearId) return;
     const q = (t: string, order = "created_at") => tb(t).select("*").eq("year_id", yearId).order(order);
-    const r = await Promise.all([q("tt_days", "day_index"), q("tt_periods", "period_no"), q("tt_holidays", "start_date"), q("tt_stages", "sort"), q("tt_rooms"), q("tt_subjects"), tb("tt_subject_quotas").select("*").eq("year_id", yearId), q("tt_teachers", "full_name"), tb("tt_teacher_availability").select("*").eq("year_id", yearId), tb("tt_teacher_roles").select("*").eq("year_id", yearId), q("tt_grades", "sort"), q("tt_sections", "name"), q("tt_section_groups"), q("tt_lesson_cards"), tb("tt_timetable_slots").select("*").eq("year_id", yearId), q("tt_versions"), tb("tt_fairness_settings").select("*").eq("year_id", yearId).maybeSingle()]);
+    const r = await Promise.all([q("tt_days", "day_index"), q("tt_periods", "sort"), q("tt_holidays", "start_date"), q("tt_stages", "sort"), q("tt_rooms"), q("tt_subjects"), tb("tt_subject_quotas").select("*").eq("year_id", yearId), q("tt_teachers", "full_name"), tb("tt_teacher_availability").select("*").eq("year_id", yearId), tb("tt_teacher_roles").select("*").eq("year_id", yearId), q("tt_grades", "sort"), q("tt_sections", "name"), q("tt_section_groups"), q("tt_lesson_cards"), tb("tt_timetable_slots").select("*").eq("year_id", yearId), q("tt_versions"), tb("tt_fairness_settings").select("*").eq("year_id", yearId).maybeSingle(), q("tt_special_days", "day_date")]);
     const v = r.map((x: { data: unknown }) => x.data ?? []);
-    setD({ days: v[0], periods: v[1], holidays: v[2], stages: v[3], rooms: v[4], subjects: v[5], quotas: v[6], teachers: v[7], avail: v[8], roles: v[9], grades: v[10], sections: v[11], groups: v[12], cards: v[13], slots: v[14], versions: v[15], fair: r[16].data ?? null } as Data);
+    const all = v[1] as Period[];
+    setD({ days: v[0], allPeriods: all, periods: all.filter((p) => !p.stage_id && p.kind === "teaching"), special: v[17], holidays: v[2], stages: v[3], rooms: v[4], subjects: v[5], quotas: v[6], teachers: v[7], avail: v[8], roles: v[9], grades: v[10], sections: v[11], groups: v[12], cards: v[13], slots: v[14], versions: v[15], fair: r[16].data ?? null } as Data);
     setLoading(false);
   }, [yearId]);
   useEffect(() => { if (isAdmin) void loadYears(); }, [isAdmin, loadYears]);
@@ -171,8 +172,8 @@ function YearBar({ years, yearId, setYearId, onChange }: { years: Year[]; yearId
       if (src) id = String(await must(supabase.rpc("tt_copy_year", { _src: src, _name: name })));
       else {
         const y = await must(supabase.from("tt_academic_years").insert({ name }).select("id").single()); if (!y) throw new Error("تعذر الإنشاء"); id = y.id;
-        await must(tb("tt_days").insert(DEFAULT_DAYS.map((n, i) => ({ year_id: id, day_index: i, name: n }))));
-        await must(tb("tt_periods").insert([1, 2, 3, 4, 5, 6, 7].map((p) => ({ year_id: id, period_no: p }))));
+        await must(tb("tt_days").insert(ALL_DAYS.map((n, i) => ({ year_id: id, day_index: i, name: n, active: i < 5 }))));
+        await must(tb("tt_periods").insert(periodRows(id, null, defaultTemplate())));
         await must(tb("tt_fairness_settings").insert({ year_id: id }));
       }
       toast.success(src ? "أُنشئ العام بنسخ الهيكل دون الجدول" : "أُنشئ عام دراسي جديد فارغ");
@@ -222,54 +223,151 @@ function HomeSec({ steps, pct, unlocked, year }: { steps: { k: Sec; l: string; d
   );
 }
 
+const ORD = ["الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة", "السابعة", "الثامنة", "التاسعة", "العاشرة"];
+const ALL_DAYS = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+const KINDS: Record<string, { l: string; c: string }> = { teaching: { l: "تدريس", c: "bg-primary/10 text-primary" }, break: { l: "فسحة", c: "bg-accent/30 text-accent-foreground" }, prayer: { l: "صلاة", c: "bg-secondary text-secondary-foreground" } };
+type PDraft = { name: string; start_time: string; end_time: string; kind: string };
+const toMin = (t: string) => { const [h, m] = t.split(":").map(Number); return (h ?? 0) * 60 + (m ?? 0); };
+const toTime = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+function defaultTemplate(start = "07:00", count = 7, len = 45, gap = 15): PDraft[] {
+  return Array.from({ length: count }, (_, i) => { const s = toMin(start) + i * (len + gap); return { name: `الحصة ${ORD[i] ?? i + 1}`, start_time: toTime(s), end_time: toTime(s + len), kind: "teaching" }; });
+}
+const periodRows = (yearId: string, stage: string | null, rows: PDraft[]) => { let n = 0; return rows.map((r, i) => ({ year_id: yearId, stage_id: stage, name: r.name, start_time: r.start_time, end_time: r.end_time, kind: r.kind, sort: i + 1, period_no: r.kind === "teaching" ? ++n : 0 })); };
+
 function SettingsSec({ y, d, run }: SecProps) {
   const [yr, setYr] = useState(y);
-  const [h, setH] = useState({ name: "", start_date: "", end_date: "" });
+  const [days, setDays] = useState(() => ALL_DAYS.map((n, i) => { const r = d.days.find((x) => x.day_index === i); return { day_index: i, name: r?.name ?? n, active: r?.active ?? i < 5 }; }));
+  const [stage, setStage] = useState<string>("");
+  const draftFor = (st: string) => d.allPeriods.filter((p) => (p.stage_id ?? "") === st).map((p) => ({ name: p.name || `الحصة ${ORD[p.period_no - 1] ?? p.period_no}`, start_time: p.start_time, end_time: p.end_time, kind: p.kind }));
+  const [rows, setRows] = useState<PDraft[]>(() => draftFor(""));
+  const [tplStart, setTplStart] = useState("07:00");
+  const [h, setH] = useState({ name: "", start_date: "", end_date: "", kind: "national" });
+  const [sp, setSp] = useState({ day_date: "", note: "", count: "", len: "", start: "" });
+  const [hOpen, setHOpen] = useState(false);
+  const teach = rows.filter((r) => r.kind === "teaching").length;
+  const upd = (i: number, p: Partial<PDraft>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...p } : r)));
+  const move = (i: number, dir: number) => { const j = i + dir; if (j < 0 || j >= rows.length) return; const n = [...rows]; const a = n[i], b = n[j]; if (!a || !b) return; n[i] = b; n[j] = a; setRows(n); };
+  const addRow = (kind: string) => { const last = rows.at(-1); const s = last?.end_time ? toMin(last.end_time) + (kind === "teaching" ? 15 : 0) : toMin(tplStart); const len = kind === "teaching" ? 45 : 15; setRows([...rows, { name: kind === "teaching" ? `الحصة ${ORD[teach] ?? teach + 1}` : kind === "break" ? "فسحة" : "صلاة الظهر", start_time: toTime(s), end_time: toTime(s + len), kind }]); };
+  async function saveAll() {
+    const active = days.filter((x) => x.active).length;
+    if (active > yr.week_days) throw new Error(`فعّلت ${ar(active)} أيام والأسبوع ${ar(yr.week_days)} أيام`);
+    if (teach > 7 && !stage) throw new Error("الحد الأعلى ٧ حصص تدريس ليتوافق مع الجدول المدرسي");
+    if (rows.some((r) => r.start_time && r.end_time && toMin(r.end_time) <= toMin(r.start_time))) throw new Error("وقت النهاية يجب أن يكون بعد البداية");
+    await must(supabase.from("tt_academic_years").update({ name: yr.name, school_name: yr.school_name, principal_name: yr.principal_name, logo_url: yr.logo_url, semester: yr.semester, school_type: yr.school_type, stage_label: yr.stage_label, week_days: yr.week_days, max_class_daily: yr.max_class_daily, sem1_start: yr.sem1_start || null, sem1_end: yr.sem1_end || null, sem2_start: yr.sem2_start || null, sem2_end: yr.sem2_end || null }).eq("id", y.id));
+    await must(tb("tt_days").upsert(days.map((x) => ({ year_id: y.id, ...x })), { onConflict: "year_id,day_index" }));
+    const q = tb("tt_periods").delete().eq("year_id", y.id);
+    await must(stage ? q.eq("stage_id", stage) : q.is("stage_id", null));
+    if (rows.length) await must(tb("tt_periods").insert(periodRows(y.id, stage || null, rows)));
+  }
+  async function copyToStages() {
+    for (const st of ["", ...d.stages.map((s) => s.id)].filter((x) => x !== stage)) {
+      const q = tb("tt_periods").delete().eq("year_id", y.id);
+      await must(st ? q.eq("stage_id", st) : q.is("stage_id", null));
+      if (rows.length) await must(tb("tt_periods").insert(periodRows(y.id, st || null, rows)));
+    }
+  }
+  function onLogo(f: File | undefined) {
+    if (!f) return; if (f.size > 400_000) { toast.error("حجم الشعار يجب ألا يتجاوز ٤٠٠ كيلوبايت"); return; }
+    const r = new FileReader(); r.onload = () => setYr({ ...yr, logo_url: String(r.result) }); r.readAsDataURL(f);
+  }
   const fair = d.fair ?? { id: "", max_daily: 6, max_consecutive: 4, spread_subjects: true };
   const saveFair = (p: Partial<typeof fair>) => run(() => must(fair.id ? tb("tt_fairness_settings").update(p).eq("id", fair.id) : tb("tt_fairness_settings").insert({ year_id: y.id, ...p })));
+  const F = ({ label, k, ph }: { label: string; k: "school_name" | "principal_name" | "name" | "semester"; ph?: string }) => <label className="text-sm text-muted-foreground">{label}<input className={`${inp} mt-1 h-12 text-foreground`} placeholder={ph} value={yr[k]} onChange={(e) => setYr({ ...yr, [k]: e.target.value })} /></label>;
   return <>
-    <Card title="العام الدراسي بفصليه" actions={<Button onClick={() => run(() => must(supabase.from("tt_academic_years").update({ name: yr.name, sem1_start: yr.sem1_start || null, sem1_end: yr.sem1_end || null, sem2_start: yr.sem2_start || null, sem2_end: yr.sem2_end || null }).eq("id", y.id)), "حُفظ العام")}><Save className="h-4 w-4" />حفظ</Button>}>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <label className="text-sm">الاسم<input className={inp} value={yr.name} onChange={(e) => setYr({ ...yr, name: e.target.value })} /></label>
-        {(["sem1_start", "sem1_end", "sem2_start", "sem2_end"] as const).map((k, i) => <label key={k} className="text-sm">{["بداية الفصل الأول", "نهاية الفصل الأول", "بداية الفصل الثاني", "نهاية الفصل الثاني"][i]}<input type="date" className={inp} value={yr[k] ?? ""} onChange={(e) => setYr({ ...yr, [k]: e.target.value })} /></label>)}
+    <div className="mb-5 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+      <div className="min-w-0"><h2 className="font-display text-2xl">إعدادات المدرسة واليوم الدراسي</h2><p className="text-sm text-muted-foreground">البيانات الأساسية وأيام الدراسة وجدول الحصص والعطل</p></div>
+      <Button className="shrink-0" onClick={() => run(saveAll, "حُفظت الإعدادات")}><CheckCircle2 className="h-4 w-4" />حفظ الإعدادات</Button>
+    </div>
+    <Card title="بيانات المدرسة">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <F label="اسم المدرسة" k="school_name" /><F label="مدير المدرسة" k="principal_name" /><F label="العام الدراسي" k="name" />
+        <label className="text-sm text-muted-foreground">الفصل الدراسي<select className={`${inp} mt-1 h-12 text-foreground`} value={yr.semester} onChange={(e) => setYr({ ...yr, semester: e.target.value })}><option value="">— اختر —</option><option>الفصل الأول</option><option>الفصل الثاني</option></select></label>
+        <label className="text-sm text-muted-foreground">نوع المدرسة<select className={`${inp} mt-1 h-12 text-foreground`} value={yr.school_type} onChange={(e) => setYr({ ...yr, school_type: e.target.value })}><option value="">— اختر —</option><option>بنين</option><option>بنات</option></select></label>
+        <label className="text-sm text-muted-foreground">المرحلة<select className={`${inp} mt-1 h-12 text-foreground`} value={yr.stage_label} onChange={(e) => setYr({ ...yr, stage_label: e.target.value })}><option value="">— اختر —</option><option>ابتدائي</option><option>متوسط</option><option>ثانوي</option><option>مجمع</option></select></label>
+        <label className="text-sm text-muted-foreground sm:col-span-2">شعار المدرسة
+          <div className="mt-1 flex items-center gap-3">{yr.logo_url && <img src={yr.logo_url} alt="شعار المدرسة" className="h-12 w-12 rounded border border-border object-contain" />}<input type="file" accept="image/*" aria-label="رفع الشعار" className="text-sm" onChange={(e) => onLogo(e.target.files?.[0])} />{yr.logo_url && <Button size="sm" variant="ghost" onClick={() => setYr({ ...yr, logo_url: "" })}>إزالة</Button>}</div>
+        </label>
+      </div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {(["sem1_start", "sem1_end", "sem2_start", "sem2_end"] as const).map((k, i) => <label key={k} className="text-sm text-muted-foreground">{["بداية الفصل الأول", "نهاية الفصل الأول", "بداية الفصل الثاني", "نهاية الفصل الثاني"][i]}<input type="date" className={`${inp} mt-1 text-foreground`} value={yr[k] ?? ""} onChange={(e) => setYr({ ...yr, [k]: e.target.value })} /></label>)}
       </div>
     </Card>
-    <Card title="أيام الدراسة">
-      <div className="grid gap-2 sm:grid-cols-5">
-        {d.days.map((x) => <label key={x.id} className="flex items-center gap-2 rounded-lg border border-border p-2 text-sm"><input type="checkbox" checked={x.active} onChange={(e) => run(() => must(tb("tt_days").update({ active: e.target.checked }).eq("id", x.id)))} />{x.name}</label>)}
+    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <Card title="جدول الحصص" actions={<span className="rounded-full bg-primary/10 px-3 py-1 text-xs text-primary">{ar(teach)} حصص تدريس · {ar(rows.length - teach)} فترة غير تدريسية</span>}>
+        <div className="mb-3 flex flex-wrap gap-2">
+          {[{ id: "", name: "الجدول العام" }, ...d.stages].map((st) => <Button key={st.id} size="sm" variant={stage === st.id ? "default" : "outline"} onClick={() => { setStage(st.id); setRows(draftFor(st.id)); }}>{st.name}</Button>)}
+        </div>
+        {!rows.length && <div className="mb-3 grid gap-2 rounded-lg border border-dashed border-border p-3 sm:grid-cols-[1fr_auto] sm:items-end"><label className="text-sm">بداية اليوم للقالب الافتراضي (٧ حصص × ٤٥ دقيقة وبينها ١٥ دقيقة)<input type="time" className={inp} value={tplStart} onChange={(e) => setTplStart(e.target.value)} /></label><Button variant="outline" onClick={() => setRows(defaultTemplate(tplStart))}><Wand2 className="h-4 w-4" />تطبيق القالب</Button></div>}
+        <div className="hidden grid-cols-[minmax(0,2fr)_1fr_1fr_110px_auto] gap-2 px-1 pb-1 text-xs text-muted-foreground sm:grid"><span>الاسم</span><span>البداية</span><span>النهاية</span><span>النوع</span><span /></div>
+        <div className="space-y-2">{rows.map((r, i) => <div key={i} className={`grid grid-cols-2 gap-2 rounded-lg p-1 sm:grid-cols-[minmax(0,2fr)_1fr_1fr_110px_auto] ${r.kind !== "teaching" ? "bg-accent/10" : ""}`}>
+          <input aria-label="اسم الحصة" className={`${inp} col-span-2 h-11 sm:col-span-1`} value={r.name} onChange={(e) => upd(i, { name: e.target.value })} />
+          <input type="time" aria-label="البداية" className={`${inp} h-11`} value={r.start_time} onChange={(e) => upd(i, { start_time: e.target.value })} />
+          <input type="time" aria-label="النهاية" className={`${inp} h-11`} value={r.end_time} onChange={(e) => upd(i, { end_time: e.target.value })} />
+          <select aria-label="النوع" className={`h-11 rounded-full border-0 px-3 text-center text-sm ${KINDS[r.kind]?.c ?? ""}`} value={r.kind} onChange={(e) => upd(i, { kind: e.target.value })}>{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v.l}</option>)}</select>
+          <div className="flex items-center gap-1"><Button size="icon" variant="ghost" aria-label="أعلى" onClick={() => move(i, -1)}>↑</Button><Button size="icon" variant="ghost" aria-label="أسفل" onClick={() => move(i, 1)}>↓</Button><Button size="icon" variant="outline" aria-label="حذف الحصة" onClick={() => setRows(rows.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4 text-destructive" /></Button></div>
+        </div>)}</div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => addRow("teaching")}><Plus className="h-4 w-4" />إضافة حصة</Button>
+          <Button variant="outline" onClick={() => addRow("break")}><Plus className="h-4 w-4" />إضافة فترة (فسحة/صلاة)</Button>
+          <Button variant="outline" disabled={!d.stages.length} title={d.stages.length ? "" : "أضف المراحل أولًا"} onClick={() => { if (confirm("نسخ هذا الجدول لباقي المراحل؟ سيُستبدل جدول حصصها.")) void run(copyToStages, "نُسخت الإعدادات لباقي المراحل"); }}>نسخ لباقي المراحل</Button>
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">احفظ الإعدادات بعد التعديل؛ التوزيع التلقائي يعتمد حصص التدريس في الجدول العام.</p>
+      </Card>
+      <div>
+        <Card title="معاينة اليوم الدراسي">
+          {rows.length ? <ul className="space-y-1.5">{rows.map((r, i) => <li key={i} className={`flex justify-between rounded-lg px-3 ${r.kind === "teaching" ? "py-2" : "py-1 text-xs"} ${KINDS[r.kind]?.c ?? ""}`}><strong className="text-sm">{r.name}</strong><span dir="ltr" className="text-xs">{r.start_time} - {r.end_time}</span></li>)}</ul> : <p className="text-sm text-muted-foreground">لا توجد حصص بعد.</p>}
+        </Card>
+        <Card title="أيام الدراسة">
+          <label className="mb-3 block text-sm text-muted-foreground">أيام الأسبوع<select className={`${inp} mt-1 text-foreground`} value={yr.week_days} onChange={(e) => setYr({ ...yr, week_days: Number(e.target.value) })}><option value={5}>٥ أيام</option><option value={6}>٦ أيام</option></select></label>
+          <div className="space-y-2">{days.map((x, i) => <div key={x.day_index} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+            <input aria-label={`اسم اليوم ${ALL_DAYS[i]}`} className={`${inp} h-11 ${x.active ? "" : "text-muted-foreground"}`} value={x.name} onChange={(e) => setDays(days.map((z, j) => (j === i ? { ...z, name: e.target.value } : z)))} />
+            <button type="button" role="switch" aria-checked={x.active} aria-label={`تفعيل ${ALL_DAYS[i]}`} onClick={() => setDays(days.map((z, j) => (j === i ? { ...z, active: !z.active } : z)))} className={`relative h-7 w-12 shrink-0 rounded-full transition ${x.active ? "bg-primary" : "bg-muted"}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-background shadow transition-all ${x.active ? "right-1" : "right-6"}`} /></button>
+          </div>)}</div>
+          <label className="mt-4 block text-sm text-muted-foreground">أقصى حصص تدريس للفصل في اليوم<select className={`${inp} mt-1 text-foreground`} value={yr.max_class_daily} onChange={(e) => setYr({ ...yr, max_class_daily: Number(e.target.value) })}>{[4, 5, 6, 7].map((n) => <option key={n} value={n}>{ar(n)} حصص</option>)}</select></label>
+        </Card>
       </div>
+    </div>
+    <Card title="العطل والتقويم" actions={<Button variant="outline" onClick={() => setHOpen(!hOpen)}><Plus className="h-4 w-4" />إضافة عطلة</Button>}>
+      {hOpen && <form className="mb-4 grid gap-2 sm:grid-cols-[2fr_1fr_1fr_1fr_auto]" onSubmit={(e) => { e.preventDefault(); if (!h.name || !h.start_date) { toast.error("أدخل اسم العطلة وتاريخ بدايتها"); return; } if (h.end_date && h.end_date < h.start_date) { toast.error("تاريخ النهاية قبل البداية"); return; } void run(() => must(tb("tt_holidays").insert({ year_id: y.id, ...h, end_date: h.end_date || h.start_date })), "أُضيفت العطلة").then(() => { setH({ name: "", start_date: "", end_date: "", kind: "national" }); setHOpen(false); }); }}>
+        <input className={inp} placeholder="اسم العطلة" value={h.name} onChange={(e) => setH({ ...h, name: e.target.value })} />
+        <input type="date" aria-label="تاريخ البداية" className={inp} value={h.start_date} onChange={(e) => setH({ ...h, start_date: e.target.value })} />
+        <input type="date" aria-label="تاريخ النهاية" className={inp} value={h.end_date} onChange={(e) => setH({ ...h, end_date: e.target.value })} />
+        <select aria-label="نوع العطلة" className={inp} value={h.kind} onChange={(e) => setH({ ...h, kind: e.target.value })}><option value="national">وطنية</option><option value="academic">أكاديمية</option></select>
+        <Button type="submit">حفظ</Button>
+      </form>}
+      {!d.holidays.length ? <p className="text-sm text-muted-foreground">لا توجد عطل مضافة.</p> : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{d.holidays.map((x) => <div key={x.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-xl border border-border p-3">
+        <div className="min-w-0"><div className="font-medium">{x.name}</div><div className="text-xs text-muted-foreground">من {x.start_date} إلى {x.end_date}</div><span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs ${holidayCls(x.kind)}`}>{x.kind === "national" ? "وطنية" : "أكاديمية"}</span></div>
+        <Del onClick={() => run(() => must(tb("tt_holidays").delete().eq("id", x.id)))} />
+      </div>)}</div>}
+      <h3 className="mb-2 mt-5 text-sm font-medium">يوم بجدول مختلف</h3>
+      <form className="grid gap-2 sm:grid-cols-[1fr_2fr_1fr_1fr_1fr_auto]" onSubmit={(e) => { e.preventDefault(); if (!sp.day_date) { toast.error("حدد التاريخ"); return; } const per = sp.count && sp.len && sp.start ? defaultTemplate(sp.start, Number(sp.count), Number(sp.len), 5) : []; void run(() => must(tb("tt_special_days").insert({ year_id: y.id, day_date: sp.day_date, note: sp.note, periods: per })), "أُضيف اليوم").then(() => setSp({ day_date: "", note: "", count: "", len: "", start: "" })); }}>
+        <input type="date" aria-label="تاريخ اليوم" className={inp} value={sp.day_date} onChange={(e) => setSp({ ...sp, day_date: e.target.value })} />
+        <input className={inp} placeholder="السبب (مثال: يوم مفتوح)" value={sp.note} onChange={(e) => setSp({ ...sp, note: e.target.value })} />
+        <input type="time" aria-label="بداية اليوم" className={inp} value={sp.start} onChange={(e) => setSp({ ...sp, start: e.target.value })} />
+        <input type="number" min={1} max={10} className={inp} placeholder="عدد الحصص" value={sp.count} onChange={(e) => setSp({ ...sp, count: e.target.value })} />
+        <input type="number" min={10} max={60} className={inp} placeholder="مدة الحصة" value={sp.len} onChange={(e) => setSp({ ...sp, len: e.target.value })} />
+        <Button type="submit"><Plus className="h-4 w-4" /></Button>
+      </form>
+      <ul className="mt-2 text-sm">{d.special.map((x) => { const per = Array.isArray(x.periods) ? (x.periods as PDraft[]) : []; return <li key={x.id} className="flex items-center justify-between border-b border-border py-1.5"><span>{x.day_date} — {x.note || "جدول مختلف"}{per.length ? ` · ${ar(per.length)} حصص من ${per[0]?.start_time} إلى ${per.at(-1)?.end_time}` : ""}</span><Del onClick={() => run(() => must(tb("tt_special_days").delete().eq("id", x.id)))} /></li>; })}</ul>
+      <p className="mt-3 text-xs text-muted-foreground">تظهر أيام العطل بلون مختلف في الجدول والتقارير.</p>
     </Card>
-    <Card title="الحصص اليومية" actions={<Button variant="outline" disabled={d.periods.length >= 7} onClick={() => run(() => must(tb("tt_periods").insert({ year_id: y.id, period_no: (d.periods.at(-1)?.period_no ?? 0) + 1 })))}><Plus className="h-4 w-4" />حصة</Button>}>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        {d.periods.map((p) => <div key={p.id} className="grid grid-cols-[auto_1fr_1fr_auto] items-center gap-2 rounded-lg border border-border p-2 text-sm"><strong>{ar(p.period_no)}</strong>
-          <input type="time" aria-label="البداية" className={inp} defaultValue={p.start_time} onBlur={(e) => run(() => must(tb("tt_periods").update({ start_time: e.target.value }).eq("id", p.id)))} />
-          <input type="time" aria-label="النهاية" className={inp} defaultValue={p.end_time} onBlur={(e) => run(() => must(tb("tt_periods").update({ end_time: e.target.value }).eq("id", p.id)))} />
-          {p.period_no === d.periods.at(-1)?.period_no ? <Del onClick={() => run(() => must(tb("tt_periods").delete().eq("id", p.id)))} /> : <span />}
-        </div>)}
-      </div>
-      <p className="mt-2 text-xs text-muted-foreground">الحد الأعلى ٧ حصص يوميًا ليتوافق مع الجدول المدرسي والانتظار.</p>
-    </Card>
-    <Card title="العدالة في التوزيع">
+    <div className="grid gap-5 md:grid-cols-2">
+      <Card title="المراحل الدراسية"><AddLine placeholder="مثال: الصفوف الأولية" onAdd={(name) => run(() => must(tb("tt_stages").insert({ year_id: y.id, name, sort: d.stages.length })))} /><NameList rows={d.stages} table="tt_stages" run={run} /></Card>
+      <Card title="القاعات والمعامل"><AddLine placeholder="مثال: معمل العلوم" onAdd={(name) => run(() => must(tb("tt_rooms").insert({ year_id: y.id, name })))} /><NameList rows={d.rooms} table="tt_rooms" run={run} /></Card>
+    </div>
+    <Card title="العدالة في توزيع المعلمين">
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="text-sm">أقصى حصص للمعلم في اليوم<input type="number" min={1} max={7} className={inp} defaultValue={fair.max_daily} onBlur={(e) => saveFair({ max_daily: Number(e.target.value) })} /></label>
         <label className="text-sm">أقصى حصص متتالية<input type="number" min={1} max={7} className={inp} defaultValue={fair.max_consecutive} onBlur={(e) => saveFair({ max_consecutive: Number(e.target.value) })} /></label>
         <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" checked={fair.spread_subjects} onChange={(e) => saveFair({ spread_subjects: e.target.checked })} />توزيع حصص المادة على أيام الأسبوع</label>
       </div>
     </Card>
-    <Card title="الإجازات">
-      <form className="mb-3 grid gap-2 sm:grid-cols-[2fr_1fr_1fr_auto]" onSubmit={(e) => { e.preventDefault(); if (h.name && h.start_date) void run(() => must(tb("tt_holidays").insert({ year_id: y.id, ...h, end_date: h.end_date || h.start_date })), "أُضيفت الإجازة").then(() => setH({ name: "", start_date: "", end_date: "" })); }}>
-        <input className={inp} placeholder="اسم الإجازة" value={h.name} onChange={(e) => setH({ ...h, name: e.target.value })} />
-        <input type="date" aria-label="من" className={inp} value={h.start_date} onChange={(e) => setH({ ...h, start_date: e.target.value })} />
-        <input type="date" aria-label="إلى" className={inp} value={h.end_date} onChange={(e) => setH({ ...h, end_date: e.target.value })} />
-        <Button type="submit"><Plus className="h-4 w-4" />إضافة</Button>
-      </form>
-      <ul className="divide-y divide-border text-sm">{d.holidays.map((x) => <li key={x.id} className="flex items-center justify-between py-2"><span>{x.name} — {x.start_date}{x.end_date !== x.start_date ? ` إلى ${x.end_date}` : ""}</span><Del onClick={() => run(() => must(tb("tt_holidays").delete().eq("id", x.id)))} /></li>)}</ul>
-    </Card>
-    <div className="grid gap-5 md:grid-cols-2">
-      <Card title="المراحل الدراسية"><AddLine placeholder="مثال: المرحلة الابتدائية" onAdd={(name) => run(() => must(tb("tt_stages").insert({ year_id: y.id, name, sort: d.stages.length })))} /><NameList rows={d.stages} table="tt_stages" run={run} /></Card>
-      <Card title="القاعات والمعامل"><AddLine placeholder="مثال: معمل العلوم" onAdd={(name) => run(() => must(tb("tt_rooms").insert({ year_id: y.id, name })))} /><NameList rows={d.rooms} table="tt_rooms" run={run} /></Card>
-    </div>
   </>;
+}
+const holidayCls = (k: string) => (k === "national" ? "bg-accent/30 text-accent-foreground" : "bg-secondary text-secondary-foreground");
+function HolidayStrip({ d }: { d: Data }) {
+  if (!d.holidays.length && !d.special.length) return null;
+  return <div className="mb-3 flex flex-wrap gap-2 text-xs">{d.holidays.map((x) => <span key={x.id} className={`rounded-full px-3 py-1 ${holidayCls(x.kind)}`}>عطلة: {x.name} ({x.start_date}{x.end_date !== x.start_date ? ` – ${x.end_date}` : ""})</span>)}{d.special.map((x) => <span key={x.id} className="rounded-full border border-dashed border-primary px-3 py-1 text-primary">جدول مختلف: {x.day_date} {x.note}</span>)}</div>;
 }
 const NameList = ({ rows, table, run }: { rows: { id: string; name: string }[]; table: string; run: SecProps["run"] }) => <ul className="mt-2 divide-y divide-border text-sm">{rows.map((r) => <li key={r.id} className="flex items-center justify-between py-1.5"><span>{r.name}</span><Del onClick={() => run(() => must(tb(table).delete().eq("id", r.id)))} /></li>)}</ul>;
 
@@ -453,9 +551,10 @@ function TimetableSec({ y, d, run }: SecProps) {
       <select aria-label="الاختيار" className={inp} value={view.id} onChange={(e) => setView({ ...view, id: e.target.value })}>{(view.kind === "section" ? d.sections.map((s) => [s.id, n.sec.get(s.id)]) : d.teachers.map((t) => [t.id, t.full_name])).map(([id, l]) => <option key={id} value={id}>{l}</option>)}</select>
       <Button variant="ghost" onClick={() => { if (confirm("مسح الحصص غير المثبتة؟")) change(slots.filter((s) => s.locked)); }}>مسح غير المثبت</Button>
     </div>
+    <HolidayStrip d={d} />
     {conflicts.length > 0 && <p className="mb-2 rounded-lg bg-destructive/10 p-2 text-sm">{ar(conflicts.length)} تعارض — راجع «اختبار الجدول».</p>}
     <p className="mb-2 text-xs text-muted-foreground">اضغط على حصة ثم على خانة أخرى لنقلها أو تبديلها، أو اسحبها بالفأرة. القفل يثبت الحصة عند التوزيع التلقائي.</p>
-    <div className="overflow-x-auto"><table className="w-full min-w-[640px] table-fixed border-collapse text-center text-xs"><thead><tr><th className="w-20 p-1" />{d.periods.map((p) => <th key={p.id} className="p-1">الحصة {ar(p.period_no)}</th>)}</tr></thead><tbody>
+    <div className="overflow-x-auto"><table className="w-full min-w-[640px] table-fixed border-collapse text-center text-xs"><thead><tr><th className="w-20 p-1" />{d.periods.map((p) => <th key={p.id} className="p-1">{p.name || `الحصة ${ar(p.period_no)}`}</th>)}</tr></thead><tbody>
       {days.map((day) => <tr key={day.id}><th className="border border-border bg-muted p-1">{day.name}</th>{d.periods.map((p) => {
         const i = slots.findIndex((s) => s.day === day.day_index && s.period === p.period_no && inView(s.card_id));
         const sl = slots[i]; const c = sl ? cardOf(sl.card_id) : undefined;
@@ -529,6 +628,7 @@ function ReportsSec({ d }: { d: Data }) {
     </div>
     <style>{`@media print{@page{size:A4 landscape;margin:8mm}.no-print,header,nav{display:none!important}}`}</style>
     <div data-school-stamp-target>
+      <HolidayStrip d={d} />
       <PrintHeader title={kind === "load" ? "أنصبة المعلمين" : `جدول ${list.find(([k]) => k === cur)?.[1] ?? ""}`} />
       {kind === "load" ? <table className="w-full border-collapse text-sm"><thead><tr><th className="border border-border p-2">المعلم</th><th className="border border-border p-2">الحصص</th><th className="border border-border p-2">الحد</th><th className="border border-border p-2">المهام</th></tr></thead><tbody>
         {d.teachers.map((t) => { const l = d.cards.filter((c) => c.tt_teacher_id === t.id).reduce((a, c) => a + c.weekly, 0); const rs = d.roles.filter((r) => r.tt_teacher_id === t.id); return <tr key={t.id}><td className="border border-border p-2">{t.full_name}</td><td className="border border-border p-2 text-center">{ar(l)}</td><td className="border border-border p-2 text-center">{ar(t.max_load - rs.reduce((a, r) => a + r.reduction, 0))}</td><td className="border border-border p-2">{rs.map((r) => r.role).join("، ")}</td></tr>; })}

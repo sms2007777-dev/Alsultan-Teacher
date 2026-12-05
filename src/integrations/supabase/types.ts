@@ -6710,13 +6710,21 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          logo_url: string
+          max_class_daily: number
           name: string
+          principal_name: string
+          school_name: string
+          school_type: string
           sem1_end: string | null
           sem1_start: string | null
           sem2_end: string | null
           sem2_start: string | null
+          semester: string
           source_year_id: string | null
+          stage_label: string
           tested_at: string | null
+          week_days: number
         }
         ComputedFields: never
         Insert: {
@@ -6724,26 +6732,42 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          logo_url?: string
+          max_class_daily?: number
           name: string
+          principal_name?: string
+          school_name?: string
+          school_type?: string
           sem1_end?: string | null
           sem1_start?: string | null
           sem2_end?: string | null
           sem2_start?: string | null
+          semester?: string
           source_year_id?: string | null
+          stage_label?: string
           tested_at?: string | null
+          week_days?: number
         }
         Update: {
           approved_at?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
+          logo_url?: string
+          max_class_daily?: number
           name?: string
+          principal_name?: string
+          school_name?: string
+          school_type?: string
           sem1_end?: string | null
           sem1_start?: string | null
           sem2_end?: string | null
           sem2_start?: string | null
+          semester?: string
           source_year_id?: string | null
+          stage_label?: string
           tested_at?: string | null
+          week_days?: number
         }
         Relationships: []
       }
@@ -6908,6 +6932,7 @@ export type Database = {
           created_at: string
           end_date: string
           id: string
+          kind: string
           name: string
           start_date: string
           year_id: string
@@ -6917,6 +6942,7 @@ export type Database = {
           created_at?: string
           end_date: string
           id?: string
+          kind?: string
           name: string
           start_date: string
           year_id: string
@@ -6925,6 +6951,7 @@ export type Database = {
           created_at?: string
           end_date?: string
           id?: string
+          kind?: string
           name?: string
           start_date?: string
           year_id?: string
@@ -7013,7 +7040,11 @@ export type Database = {
         Row: {
           end_time: string
           id: string
+          kind: string
+          name: string
           period_no: number
+          sort: number
+          stage_id: string | null
           start_time: string
           year_id: string
         }
@@ -7021,18 +7052,33 @@ export type Database = {
         Insert: {
           end_time?: string
           id?: string
+          kind?: string
+          name?: string
           period_no: number
+          sort?: number
+          stage_id?: string | null
           start_time?: string
           year_id: string
         }
         Update: {
           end_time?: string
           id?: string
+          kind?: string
+          name?: string
           period_no?: number
+          sort?: number
+          stage_id?: string | null
           start_time?: string
           year_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "tt_periods_stage_id_fkey"
+            columns: ["stage_id"]
+            isOneToOne: false
+            referencedRelation: "tt_stages"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "tt_periods_year_id_fkey"
             columns: ["year_id"]
@@ -7141,6 +7187,42 @@ export type Database = {
           },
           {
             foreignKeyName: "tt_sections_year_id_fkey"
+            columns: ["year_id"]
+            isOneToOne: false
+            referencedRelation: "tt_academic_years"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tt_special_days: {
+        Row: {
+          created_at: string
+          day_date: string
+          id: string
+          note: string
+          periods: NonNullable<Json>
+          year_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          day_date: string
+          id?: string
+          note?: string
+          periods?: NonNullable<Json>
+          year_id: string
+        }
+        Update: {
+          created_at?: string
+          day_date?: string
+          id?: string
+          note?: string
+          periods?: NonNullable<Json>
+          year_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tt_special_days_year_id_fkey"
             columns: ["year_id"]
             isOneToOne: false
             referencedRelation: "tt_academic_years"

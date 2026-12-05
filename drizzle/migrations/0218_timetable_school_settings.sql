@@ -1,0 +1,12 @@
+ALTER TABLE public.tt_academic_years ADD COLUMN school_name text NOT NULL DEFAULT '', ADD COLUMN principal_name text NOT NULL DEFAULT '', ADD COLUMN logo_url text NOT NULL DEFAULT '', ADD COLUMN semester text NOT NULL DEFAULT '', ADD COLUMN school_type text NOT NULL DEFAULT '', ADD COLUMN stage_label text NOT NULL DEFAULT '', ADD COLUMN week_days smallint NOT NULL DEFAULT 5, ADD COLUMN max_class_daily smallint NOT NULL DEFAULT 7;
+ALTER TABLE public.tt_periods DROP CONSTRAINT IF EXISTS tt_periods_year_id_period_no_key;
+ALTER TABLE public.tt_periods ADD COLUMN stage_id uuid REFERENCES public.tt_stages(id) ON DELETE CASCADE, ADD COLUMN name text NOT NULL DEFAULT '', ADD COLUMN kind text NOT NULL DEFAULT 'teaching', ADD COLUMN sort smallint NOT NULL DEFAULT 0;
+UPDATE public.tt_periods SET sort = period_no;
+CREATE INDEX ON public.tt_periods(stage_id);
+ALTER TABLE public.tt_holidays ADD COLUMN kind text NOT NULL DEFAULT 'academic';
+CREATE TABLE public.tt_special_days(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), year_id uuid NOT NULL REFERENCES public.tt_academic_years(id) ON DELETE CASCADE, day_date date NOT NULL, note text NOT NULL DEFAULT '', periods jsonb NOT NULL DEFAULT '[]', created_at timestamptz NOT NULL DEFAULT now());
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.tt_special_days TO authenticated;
+GRANT ALL ON public.tt_special_days TO service_role;
+ALTER TABLE public.tt_special_days ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "admins manage tt_special_days" ON public.tt_special_days FOR ALL TO authenticated USING ((select public.has_role((select auth.uid()), 'admin'))) WITH CHECK ((select public.has_role((select auth.uid()), 'admin')));
+CREATE INDEX ON public.tt_special_days(year_id);
