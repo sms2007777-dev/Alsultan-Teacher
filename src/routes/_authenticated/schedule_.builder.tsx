@@ -37,7 +37,7 @@ const DEFAULT_DAYS = ["الأحد", "الإثنين", "الثلاثاء", "ال�
 const inp = "h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
 
 type Year = { id: string; name: string; sem1_start: string | null; sem1_end: string | null; sem2_start: string | null; sem2_end: string | null; tested_at: string | null; approved_at: string | null; created_at: string };
-type Row = { id: string; [k: string]: unknown };
+
 type Data = {
   days: { id: string; day_index: number; name: string; active: boolean }[]; periods: { id: string; period_no: number; start_time: string; end_time: string }[];
   holidays: { id: string; name: string; start_date: string; end_date: string }[]; stages: { id: string; name: string }[]; rooms: { id: string; name: string }[];
@@ -118,7 +118,7 @@ function BuilderPage() {
         </div>
       </header>
       <div className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-8">
-        <YearBar years={years} yearId={yearId} setYearId={setYearId} onChange={async (id) => { await loadYears(); setYearId(id); }} />
+        <YearBar years={years} yearId={yearId} setYearId={setYearId} onChange={async (id) => { setYearId(id); await loadYears(); }} />
         {!year ? <p className="mt-10 text-center text-muted-foreground">{loading ? "جارٍ التحميل…" : "أنشئ عامًا دراسيًا للبدء."}</p> : (
           <div className="mt-6 grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
             <nav className="no-print flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible" aria-label="أقسام بناء الجدول">
@@ -168,9 +168,9 @@ function YearBar({ years, yearId, setYearId, onChange }: { years: Year[]; yearId
   async function create() {
     try {
       let id: string;
-      if (src) id = await must(supabase.rpc("tt_copy_year", { _src: src, _name: name }));
+      if (src) id = String(await must(supabase.rpc("tt_copy_year", { _src: src, _name: name })));
       else {
-        const y = await must(supabase.from("tt_academic_years").insert({ name }).select("id").single()); id = y.id;
+        const y = await must(supabase.from("tt_academic_years").insert({ name }).select("id").single()); if (!y) throw new Error("تعذر الإنشاء"); id = y.id;
         await must(tb("tt_days").insert(DEFAULT_DAYS.map((n, i) => ({ year_id: id, day_index: i, name: n }))));
         await must(tb("tt_periods").insert([1, 2, 3, 4, 5, 6, 7].map((p) => ({ year_id: id, period_no: p }))));
         await must(tb("tt_fairness_settings").insert({ year_id: id }));
@@ -188,6 +188,7 @@ function YearBar({ years, yearId, setYearId, onChange }: { years: Year[]; yearId
             {!years.length && <option value="">لا توجد أعوام</option>}
             {years.map((y) => <option key={y.id} value={y.id}>{y.name}{y.approved_at ? " (معتمد)" : ""}</option>)}
           </select>
+          {yearId && <Button variant="ghost" size="sm" className="mt-1 text-destructive" onClick={async () => { if (!confirm("حذف هذا العام وكل بيانات بنائه؟ لا يؤثر على الجدول المدرسي المعتمد.")) return; try { await must(supabase.from("tt_academic_years").delete().eq("id", yearId)); toast.success("حُذف العام"); await onChange(""); } catch (e) { toast.error(e instanceof Error ? e.message : "تعذر الحذف"); } }}><Trash2 className="h-4 w-4" />حذف العام</Button>}
         </label>
         <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           <label className="text-sm">اسم العام الجديد<input className={inp} value={name} onChange={(e) => setName(e.target.value)} /></label>
@@ -537,4 +538,4 @@ function ReportsSec({ d }: { d: Data }) {
     </div>
   </Card>;
 }
-export type { Row };
+

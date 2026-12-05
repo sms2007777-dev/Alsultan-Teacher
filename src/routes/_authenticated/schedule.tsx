@@ -114,6 +114,7 @@ function SchedulePage() {
               <p className="mt-1 text-sm text-muted-foreground">{ar(new Set(slots.map((s) => s.teacher_id)).size)} معلم بجداول · {ar(slots.length)} حصة أسبوعيًا</p>
             </div>
           </div>
+          {isAdmin && <Link to="/schedule/builder" search={{ s: "home" }} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground"><Wand2 className="h-4 w-4" />بناء الجدول الدراسي لعام جديد</Link>}
           {(isAdmin || (isStaff && !isTeacher)) && (
             <FunctionGrid label="وظائف الجدول المدرسي" className="basis-full">
               {tabs.map(([k, l, I]) => (
