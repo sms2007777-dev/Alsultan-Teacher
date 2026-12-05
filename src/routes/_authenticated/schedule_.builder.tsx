@@ -9,6 +9,8 @@ import { printPage } from "@/lib/print";
 import { ar } from "@/lib/schedule-utils";
 import { saveTimetable } from "@/lib/school-timetable";
 import { generateTimetable, testTimetable, type BuilderCard, type BuilderSlot } from "@/lib/timetable-builder";
+import { LessonCardsPanel } from "@/components/lesson-cards-panel";
+import type { LessonCard } from "@/lib/lesson-card-assignment";
 
 const SECTIONS = ["home", "settings", "subjects", "teachers", "classes", "rooms", "cards", "timetable", "test", "reports"] as const;
 type Sec = (typeof SECTIONS)[number];
@@ -46,7 +48,7 @@ type Data = {
   avail: { id: string; tt_teacher_id: string; day: number; period: number; status: string }[]; roles: { id: string; tt_teacher_id: string; role: string; reduction: number }[];
   grades: { id: string; name: string; sort: number; stage_id: string | null }[]; sections: { id: string; grade_id: string; name: string; homeroom_teacher_id: string | null; room_id: string | null; students: number | null }[];
   groups: { id: string; name: string; section_ids: string[] }[];
-  cards: { id: string; subject_id: string; section_id: string; tt_teacher_id: string | null; room_id: string | null; weekly: number; class_group_id: string | null }[];
+  cards: LessonCard[];
   slots: { id: string; card_id: string; day: number; period: number; locked: boolean }[]; versions: { id: string; name: string; slots: unknown; approved: boolean; created_at: string }[];
   fair: { id: string; max_daily: number; max_consecutive: number; spread_subjects: boolean } | null;
 };
@@ -705,37 +707,23 @@ function useNames(d: Data) {
 }
 
 function CardsSec({ y, d, run }: SecProps) {
-  const n = useNames(d);
-  const generate = () => run(async () => {
-    const rows: Record<string, unknown>[] = [];
-    for (const s of d.sections) for (const q of d.quotas.filter((x) => x.grade_id === s.grade_id)) {
-      if (d.cards.some((c) => c.section_id === s.id && c.subject_id === q.subject_id)) continue;
-      const subj = n.sub.get(q.subject_id) ?? "";
-      const guess = d.teachers.find((t) => t.specialization && (t.specialization.includes(subj) || subj.includes(t.specialization)));
-      rows.push({ year_id: y.id, section_id: s.id, subject_id: q.subject_id, weekly: q.weekly, tt_teacher_id: guess?.id ?? null });
+  const save = (rows: Partial<LessonCard>[]) => run(async () => {
+    const fresh = rows.filter((r) => !r.id);
+    if (fresh.length) await must(tb("tt_lesson_cards").insert(fresh.map((r) => ({ ...r, year_id: y.id }))));
+    for (const { id, ...patch } of rows.filter((r) => r.id)) {
+      await must(tb("tt_lesson_cards").update(patch).eq("id", id).eq("year_id", y.id));
     }
-    if (rows.length) await must(tb("tt_lesson_cards").insert(rows));
-  }, "أُنشئت البطاقات من النصاب");
-  const upd = (id: string, p: Record<string, unknown>) => run(() => must(tb("tt_lesson_cards").update(p).eq("id", id)));
-  const missing = d.cards.filter((c) => !c.tt_teacher_id).length;
-  return <Card title={`بطاقات الحصص (${ar(d.cards.length)})`} actions={<Button onClick={generate}><Wand2 className="h-4 w-4" />إنشاء من النصاب</Button>}>
-    {missing > 0 && <p className="mb-3 rounded-lg bg-destructive/10 p-2 text-sm">{ar(missing)} بطاقة دون معلم — أسند معلمًا لكل بطاقة لإكمال الخطوة.</p>}
-    <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm"><thead><tr className="text-right"><th className="p-2">الفصل</th><th className="p-2">المادة</th><th className="p-2">المجموعة</th><th className="p-2">المعلم</th><th className="p-2">الحصص</th><th className="p-2">القاعة</th><th /></tr></thead><tbody>
-      {[...d.cards].sort((a, b) => (n.sec.get(a.section_id) ?? "").localeCompare(n.sec.get(b.section_id) ?? "", "ar")).map((c) => <tr key={c.id} className="border-t border-border">
-        <td className="p-2">{n.sec.get(c.section_id)}</td><td className="p-2">{n.sub.get(c.subject_id)}</td>
-        <td className="p-1"><select aria-label="المجموعة" className={inp} value={c.class_group_id ?? ""} onChange={(e) => upd(c.id, { class_group_id: e.target.value || null })}><option value="">الفصل بالكامل</option>{d.classGroups.filter((g) => g.section_id === c.section_id).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></td>
-        <td className="p-1"><select aria-label="المعلم" className={inp} value={c.tt_teacher_id ?? ""} onChange={(e) => upd(c.id, { tt_teacher_id: e.target.value || null })}><option value="">— اختر —</option>{d.teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select></td>
-        <td className="w-24 p-1"><input type="number" min={1} max={20} aria-label="عدد الحصص" className={inp} defaultValue={c.weekly} onBlur={(e) => Number(e.target.value) !== c.weekly && upd(c.id, { weekly: Number(e.target.value) || 1 })} /></td>
-        <td className="p-1"><select aria-label="القاعة" className={inp} value={c.room_id ?? ""} onChange={(e) => upd(c.id, { room_id: e.target.value || null })}><option value="">الفصل</option>{d.rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></td>
-        <td><Del onClick={() => run(() => must(tb("tt_lesson_cards").delete().eq("id", c.id)))} /></td>
-      </tr>)}
-    </tbody></table></div>
-  </Card>;
+    await must(supabase.from("tt_academic_years").update({ tested_at: null }).eq("id", y.id));
+  }, "حُفظت بطاقات الحصص والإسناد");
+  return <LessonCardsPanel d={d} save={save} remove={(id) => run(async () => {
+    await must(tb("tt_lesson_cards").delete().eq("id", id).eq("year_id", y.id));
+    await must(supabase.from("tt_academic_years").update({ tested_at: null }).eq("id", y.id));
+  }, "حُذفت البطاقة من المسودة")} />;
 }
 
 function useEngine(d: Data) {
   return useMemo(() => {
-    const cards: BuilderCard[] = d.cards.map((c) => ({ id: c.id, teacher: c.tt_teacher_id, section: c.section_id, subject: c.subject_id, weekly: c.weekly, group: c.class_group_id, maxDaily: d.subjects.find((x) => x.id === c.subject_id)?.max_daily ?? 1 }));
+    const cards: BuilderCard[] = d.cards.map((c) => ({ id: c.id, teacher: c.tt_teacher_id, section: c.section_id, subject: c.subject_id, weekly: c.weekly, group: c.class_group_id, consecutive: c.consecutive, maxDaily: d.subjects.find((x) => x.id === c.subject_id)?.max_daily ?? 1 }));
     const f = d.fair ?? { max_daily: 6, max_consecutive: 4, spread_subjects: true };
     const rules = { days: d.days.filter((x) => x.active).map((x) => x.day_index), periods: d.periods.map((p) => p.period_no), maxDaily: f.max_daily, maxConsecutive: f.max_consecutive, spreadSubjects: f.spread_subjects };
     const un = new Set(d.avail.filter((a) => a.status === "unavailable").map((a) => `${a.tt_teacher_id}|${a.day}|${a.period}`));

@@ -7002,6 +7002,7 @@ export type Database = {
       tt_lesson_cards: {
         Row: {
           class_group_id: string | null
+          consecutive: number
           created_at: string
           id: string
           room_id: string | null
@@ -7014,6 +7015,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           class_group_id?: string | null
+          consecutive?: number
           created_at?: string
           id?: string
           room_id?: string | null
@@ -7025,6 +7027,7 @@ export type Database = {
         }
         Update: {
           class_group_id?: string | null
+          consecutive?: number
           created_at?: string
           id?: string
           room_id?: string | null

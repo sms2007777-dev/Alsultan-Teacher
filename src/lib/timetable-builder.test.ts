@@ -10,6 +10,14 @@ const cards: BuilderCard[] = [
 ];
 
 describe("timetable builder", () => {
+  it("يضع بطاقة الحصتين المتتاليتين ككتلة واحدة ويكشف تفريقها", () => {
+    const double: BuilderCard[] = [{ id: "double", teacher: "t1", section: "s1", subject: "math", weekly: 4, maxDaily: 2, consecutive: 2 }];
+    const result = generateTimetable(double, rules, new Set());
+    expect(result.slots).toHaveLength(4);
+    expect(testTimetable(double, result.slots, rules, new Set())).toEqual([]);
+    const separated = [1, 3, 5, 7].map((period) => ({ card_id: "double", day: 0, period }));
+    expect(testTimetable(double, separated, rules, new Set()).some((c) => c.kind === "consecutive" && c.cardId === "double")).toBe(true);
+  });
   it("places every card without teacher or class clashes", () => {
     const r = generateTimetable(cards, rules, new Set());
     expect(r.unplaced).toEqual([]);

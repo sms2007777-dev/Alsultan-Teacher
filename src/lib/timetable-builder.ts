@@ -1,5 +1,5 @@
 /** محرك توزيع بطاقات الحصص على الجدول — منطق خالص قابل للاختبار. */
-export type BuilderCard = { id: string; teacher: string | null; section: string; subject: string; weekly: number; maxDaily?: number; group?: string | null };
+export type BuilderCard = { id: string; teacher: string | null; section: string; subject: string; weekly: number; maxDaily?: number; group?: string | null; consecutive?: number };
 export type BuilderSlot = { card_id: string; day: number; period: number; locked?: boolean };
 export type BuilderRules = { days: number[]; periods: number[]; maxDaily: number; maxConsecutive: number; spreadSubjects: boolean };
 export type Unavailable = Set<string>; // `${teacher}|${day}|${period}`
@@ -57,21 +57,29 @@ export function generateTimetable(cards: BuilderCard[], rules: BuilderRules, una
     const slots: BuilderSlot[] = validLocked.map((s) => ({ ...s, locked: true }));
     const placedCount = new Map<string, number>(); validLocked.forEach((s) => placedCount.set(s.card_id, (placedCount.get(s.card_id) ?? 0) + 1));
     const tLoad = new Map<string, number>(); cards.forEach((c) => c.teacher && tLoad.set(c.teacher, (tLoad.get(c.teacher) ?? 0) + c.weekly));
-    const queue: BuilderCard[] = [];
-    cards.forEach((c) => { for (let i = placedCount.get(c.id) ?? 0; i < c.weekly; i++) queue.push(c); });
-    queue.sort((x, y) => (tLoad.get(y.teacher ?? "") ?? 0) - (tLoad.get(x.teacher ?? "") ?? 0) + (rnd() - 0.5) * 6);
+    const queue: { card: BuilderCard; size: number }[] = [];
+    cards.forEach((c) => { const size = Math.max(1, c.consecutive ?? 1); for (let i = placedCount.get(c.id) ?? 0; i < c.weekly; i += size) queue.push({ card: c, size: Math.min(size, c.weekly - i) }); });
+    queue.sort((x, y) => y.size - x.size || (tLoad.get(y.card.teacher ?? "") ?? 0) - (tLoad.get(x.card.teacher ?? "") ?? 0) + (rnd() - 0.5) * 6);
     const unplaced: string[] = [];
-    for (const c of queue) {
+    for (const { card: c, size } of queue) {
       const cap = c.maxDaily ? c.maxDaily : rules.spreadSubjects ? Math.max(1, Math.ceil(c.weekly / rules.days.length)) : rules.periods.length;
       const cells: [number, number][] = [];
       rules.days.forEach((d) => rules.periods.forEach((p) => cells.push([d, p])));
       cells.sort(() => rnd() - 0.5);
       let done = false;
       for (const tryCap of c.maxDaily ? [cap] : [cap, rules.periods.length]) {
-        const hit = cells.find(([d, p]) => canPlace(g, c, d, p, rules, unavailable, tryCap));
-        if (hit) { const s = { card_id: c.id, day: hit[0], period: hit[1] }; g.add(s); slots.push(s); done = true; break; }
+        const hit = cells.find(([d, p]) => {
+          if (size === 1) return canPlace(g, c, d, p, rules, unavailable, tryCap);
+          const trial = new Grid(map); slots.forEach((s) => trial.add(s));
+          for (let i = 0; i < size; i++) {
+            if (!rules.periods.includes(p + i) || !canPlace(trial, c, d, p + i, rules, unavailable, tryCap)) return false;
+            trial.add({ card_id: c.id, day: d, period: p + i });
+          }
+          return true;
+        });
+        if (hit) { for (let i = 0; i < size; i++) { const s = { card_id: c.id, day: hit[0], period: hit[1] + i }; g.add(s); slots.push(s); } done = true; break; }
       }
-      if (!done) unplaced.push(c.id);
+      if (!done) for (let i = 0; i < size; i++) unplaced.push(c.id);
     }
     if (!best || unplaced.length < best.unplaced.length) best = { slots, unplaced };
     if (!unplaced.length) break;
@@ -107,5 +115,17 @@ export function testTimetable(cards: BuilderCard[], slots: BuilderSlot[], rules:
     if (n > rules.maxConsecutive) { seen.add(tid + d); out.push({ kind: "consecutive", message: `معلم لديه ${n} حصص متتالية في اليوم ${Number(d) + 1}` }); }
   });
   cards.forEach((c) => { const n = count.get(c.id) ?? 0; if (n < c.weekly) out.push({ kind: "unplaced", cardId: c.id, message: `${names.card(c.id)}: موزع ${n} من ${c.weekly}` }); });
+  cards.filter((c) => (c.consecutive ?? 1) > 1 && count.get(c.id) === c.weekly).forEach((c) => {
+    const size = c.consecutive ?? 1;
+    const cells = new Set(slots.filter((s) => s.card_id === c.id).map((s) => key(s.day, s.period)));
+    const runs: number[] = [];
+    for (const s of slots.filter((s) => s.card_id === c.id)) {
+      if (cells.has(key(s.day, s.period - 1))) continue;
+      let length = 0; while (cells.has(key(s.day, s.period + length))) length++;
+      const remainder = length % size; if (remainder) runs.push(remainder);
+    }
+    const remainder = c.weekly % size;
+    if (runs.length !== (remainder ? 1 : 0) || (remainder && runs[0] !== remainder)) out.push({ kind: "consecutive", cardId: c.id, message: `${names.card(c.id)}: يلزم تجميع الحصص في مجموعات من ${size} حصص متتالية` });
+  });
   return out;
 }

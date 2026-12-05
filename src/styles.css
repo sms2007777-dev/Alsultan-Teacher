@@ -10,6 +10,12 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+.lesson-card-dialog { width:calc(100% - 32px)!important; max-width:560px!important; max-height:calc(100dvh - 32px); overflow-y:auto; }
+.lesson-load { appearance:none; border:0; border-radius:99px; overflow:hidden; background:var(--muted); }
+.lesson-load::-webkit-progress-bar { background:var(--muted); border-radius:99px; }
+.lesson-load::-webkit-progress-value { background:currentColor; border-radius:99px; }
+.lesson-load::-moz-progress-bar { background:currentColor; border-radius:99px; }
+
 /* يمنع تكبير النص تلقائيًا على iPhone (font boosting) فيتداخل النص مع الأزرار */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .deduction-document { max-width:194mm; margin:0 auto; padding:6mm; background:var(--print-paper); color:var(--print-ink); font-size:11pt; line-height:1.85; overflow-wrap:anywhere; }

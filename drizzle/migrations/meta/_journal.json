@@ -1562,6 +1562,13 @@
       "when": 1796466528433,
       "tag": "0222_tt_classes_groups_rooms",
       "breakpoints": true
+    },
+    {
+      "idx": 223,
+      "version": "7",
+      "when": 1796467361361,
+      "tag": "0223_tt_lesson_cards_consecutive",
+      "breakpoints": true
     }
   ]
 }
