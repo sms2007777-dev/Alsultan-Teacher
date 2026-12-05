@@ -427,7 +427,7 @@ function SubjectsSec({ y, d, run }: SecProps) {
     setForm(null);
   }, "حُفظت المادة");
   const tog = (label: string, k: "allow_double" | "heavy" | "needs_room") => subj && <div className="flex items-center justify-between py-1.5 text-sm"><span>{label}</span><button type="button" role="switch" aria-checked={subj[k]} aria-label={label} onClick={() => updS({ [k]: !subj[k] })} className={`relative h-7 w-12 rounded-full transition ${subj[k] ? "bg-primary" : "bg-muted"}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-background shadow transition-all ${subj[k] ? "right-1" : "right-6"}`} /></button></div>;
-  const stCls = { ok: "border-primary/40 bg-primary/5 text-primary", under: "border-accent bg-accent/20 text-accent-foreground", over: "border-destructive bg-destructive/10 text-destructive" };
+  const stCls = { ok: "border-success bg-success/10 text-success", under: "border-warning bg-warning/15 text-warning", over: "border-destructive bg-destructive/10 text-destructive" };
   return <>
     <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
       <div className="min-w-0"><h2 className="font-display text-2xl">المواد والنصاب</h2><p className="text-sm text-muted-foreground">النصاب الأسبوعي لكل مادة في كل صف، ومجموعه مقابل الحصص المتاحة</p></div>
