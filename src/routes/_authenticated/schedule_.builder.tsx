@@ -8,7 +8,7 @@ import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { ar } from "@/lib/schedule-utils";
 import { saveTimetable } from "@/lib/school-timetable";
-import { generateTimetable, testTimetable, type BuilderCard, type BuilderSlot } from "@/lib/timetable-builder";
+import { generateTimetable, testTimetable, type BuilderCard, type BuilderRelation, type BuilderSlot } from "@/lib/timetable-builder";
 import { LessonCardsPanel } from "@/components/lesson-cards-panel";
 import type { LessonCard } from "@/lib/lesson-card-assignment";
 
@@ -39,6 +39,7 @@ const inp = "h-10 w-full rounded-lg border border-border bg-background px-3 text
 
 type Year = { id: string; name: string; sem1_start: string | null; sem1_end: string | null; sem2_start: string | null; sem2_end: string | null; tested_at: string | null; approved_at: string | null; created_at: string; school_name: string; principal_name: string; logo_url: string; semester: string; school_type: string; stage_label: string; week_days: number; max_class_daily: number };
 type Period = { id: string; period_no: number; start_time: string; end_time: string; name: string; kind: string; sort: number; stage_id: string | null };
+type RelationRow = { id: string; name: string; kind: string; card_a: string; card_b: string; card_ids: string[] | null; strength: string; weight: number; min_gap: number | null; room_id: string | null; capacity: number | null };
 
 type Data = {
   days: { id: string; day_index: number; name: string; active: boolean }[]; periods: Period[]; allPeriods: Period[]; special: { id: string; day_date: string; note: string; periods: unknown }[];
@@ -49,10 +50,11 @@ type Data = {
   grades: { id: string; name: string; sort: number; stage_id: string | null }[]; sections: { id: string; grade_id: string; name: string; homeroom_teacher_id: string | null; room_id: string | null; students: number | null }[];
   groups: { id: string; name: string; section_ids: string[] }[];
   cards: LessonCard[];
+  relations: BuilderRelation[];
   slots: { id: string; card_id: string; day: number; period: number; locked: boolean }[]; versions: { id: string; name: string; slots: unknown; approved: boolean; created_at: string }[];
   fair: { id: string; max_daily: number; max_consecutive: number; spread_subjects: boolean } | null;
 };
-const EMPTY: Data = { days: [], periods: [], allPeriods: [], special: [], holidays: [], stages: [], rooms: [], subjects: [], quotas: [], teachers: [], avail: [], roles: [], grades: [], sections: [], groups: [], classGroups: [], cards: [], slots: [], versions: [], fair: null };
+const EMPTY: Data = { days: [], periods: [], allPeriods: [], special: [], holidays: [], stages: [], rooms: [], subjects: [], quotas: [], teachers: [], avail: [], roles: [], grades: [], sections: [], groups: [], classGroups: [], cards: [], relations: [], slots: [], versions: [], fair: null };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const tb = (t: string) => supabase.from(t as "tt_days") as any;
@@ -76,10 +78,11 @@ function BuilderPage() {
   const load = useCallback(async () => {
     if (!yearId) return;
     const q = (t: string, order = "created_at") => tb(t).select("*").eq("year_id", yearId).order(order);
-    const r = await Promise.all([q("tt_days", "day_index"), q("tt_periods", "sort"), q("tt_holidays", "start_date"), q("tt_stages", "sort"), q("tt_rooms"), q("tt_subjects", "sort"), tb("tt_subject_quotas").select("*").eq("year_id", yearId), q("tt_teachers", "full_name"), tb("tt_teacher_availability").select("*").eq("year_id", yearId), tb("tt_teacher_roles").select("*").eq("year_id", yearId), q("tt_grades", "sort"), q("tt_sections", "name"), q("tt_section_groups"), q("tt_lesson_cards"), tb("tt_timetable_slots").select("*").eq("year_id", yearId), q("tt_versions"), tb("tt_fairness_settings").select("*").eq("year_id", yearId).maybeSingle(), q("tt_special_days", "day_date"), q("tt_class_groups", "name")]);
+    const r = await Promise.all([q("tt_days", "day_index"), q("tt_periods", "sort"), q("tt_holidays", "start_date"), q("tt_stages", "sort"), q("tt_rooms"), q("tt_subjects", "sort"), tb("tt_subject_quotas").select("*").eq("year_id", yearId), q("tt_teachers", "full_name"), tb("tt_teacher_availability").select("*").eq("year_id", yearId), tb("tt_teacher_roles").select("*").eq("year_id", yearId), q("tt_grades", "sort"), q("tt_sections", "name"), q("tt_section_groups"), q("tt_lesson_cards"), tb("tt_timetable_slots").select("*").eq("year_id", yearId), q("tt_versions"), tb("tt_fairness_settings").select("*").eq("year_id", yearId).maybeSingle(), q("tt_special_days", "day_date"), q("tt_class_groups", "name"), q("tt_card_relations", "name")]);
     const v = r.map((x: { data: unknown }) => x.data ?? []);
     const all = v[1] as Period[];
-    setD({ days: v[0], allPeriods: all, periods: all.filter((p) => !p.stage_id && p.kind === "teaching"), special: v[17], holidays: v[2], stages: v[3], rooms: v[4], subjects: v[5], quotas: v[6], teachers: v[7], avail: v[8], roles: v[9], grades: v[10], sections: v[11], groups: v[12], cards: v[13], slots: v[14], versions: v[15], fair: r[16].data ?? null, classGroups: v[18] } as Data);
+    const relations: BuilderRelation[] = (v[19] as RelationRow[]).map((r) => ({ id: r.id, name: r.name, kind: r.kind as BuilderRelation["kind"], cardIds: r.card_ids?.length ? r.card_ids : [r.card_a, r.card_b], strength: r.strength as BuilderRelation["strength"], weight: r.weight, minGap: r.min_gap, roomId: r.room_id, capacity: r.capacity }));
+    setD({ days: v[0], allPeriods: all, periods: all.filter((p) => !p.stage_id && p.kind === "teaching"), special: v[17], holidays: v[2], stages: v[3], rooms: v[4], subjects: v[5], quotas: v[6], teachers: v[7], avail: v[8], roles: v[9], grades: v[10], sections: v[11], groups: v[12], cards: v[13], slots: v[14], versions: v[15], fair: r[16].data ?? null, classGroups: v[18], relations } as Data);
     setLoading(false);
   }, [yearId]);
   useEffect(() => { if (isAdmin) void loadYears(); }, [isAdmin, loadYears]);
@@ -707,17 +710,40 @@ function useNames(d: Data) {
 }
 
 function CardsSec({ y, d, run }: SecProps) {
+  const invalidateTest = () => must(supabase.from("tt_academic_years").update({ tested_at: null }).eq("id", y.id));
   const save = (rows: Partial<LessonCard>[]) => run(async () => {
     const fresh = rows.filter((r) => !r.id);
     if (fresh.length) await must(tb("tt_lesson_cards").insert(fresh.map((r) => ({ ...r, year_id: y.id }))));
     for (const { id, ...patch } of rows.filter((r) => r.id)) {
       await must(tb("tt_lesson_cards").update(patch).eq("id", id).eq("year_id", y.id));
     }
-    await must(supabase.from("tt_academic_years").update({ tested_at: null }).eq("id", y.id));
+    await invalidateTest();
   }, "حُفظت بطاقات الحصص والإسناد");
-  return <LessonCardsPanel d={d} save={save} remove={(id) => run(async () => {
+  const saveRelation = (relation: BuilderRelation) => run(async () => {
+    if (relation.cardIds.length < 2) throw new Error("اختر بطاقتين على الأقل");
+    const row = {
+      year_id: y.id,
+      card_a: relation.cardIds[0],
+      card_b: relation.cardIds[1],
+      card_ids: relation.cardIds,
+      kind: relation.kind,
+      name: relation.name.trim(),
+      strength: relation.strength,
+      weight: relation.weight,
+      min_gap: relation.kind === "min_gap" ? Math.max(1, relation.minGap ?? 1) : null,
+      room_id: relation.kind === "shared_room" ? relation.roomId : null,
+      capacity: relation.kind === "shared_room" ? Math.max(1, relation.capacity ?? 1) : null,
+    };
+    await must(relation.id ? tb("tt_card_relations").update(row).eq("id", relation.id).eq("year_id", y.id) : tb("tt_card_relations").insert(row));
+    await invalidateTest();
+  }, "حُفظت العلاقة");
+  const removeRelation = (id: string) => run(async () => {
+    await must(tb("tt_card_relations").delete().eq("id", id).eq("year_id", y.id));
+    await invalidateTest();
+  }, "حُذفت العلاقة");
+  return <LessonCardsPanel d={d} save={save} saveRelation={saveRelation} removeRelation={removeRelation} remove={(id) => run(async () => {
     await must(tb("tt_lesson_cards").delete().eq("id", id).eq("year_id", y.id));
-    await must(supabase.from("tt_academic_years").update({ tested_at: null }).eq("id", y.id));
+    await invalidateTest();
   }, "حُذفت البطاقة من المسودة")} />;
 }
 
@@ -727,7 +753,7 @@ function useEngine(d: Data) {
     const f = d.fair ?? { max_daily: 6, max_consecutive: 4, spread_subjects: true };
     const rules = { days: d.days.filter((x) => x.active).map((x) => x.day_index), periods: d.periods.map((p) => p.period_no), maxDaily: f.max_daily, maxConsecutive: f.max_consecutive, spreadSubjects: f.spread_subjects };
     const un = new Set(d.avail.filter((a) => a.status === "unavailable").map((a) => `${a.tt_teacher_id}|${a.day}|${a.period}`));
-    return { cards, rules, un };
+    return { cards, rules, un, relations: d.relations };
   }, [d]);
 }
 async function persistSlots(yearId: string, slots: BuilderSlot[]) {
@@ -747,7 +773,16 @@ function TimetableSec({ y, d, run }: SecProps) {
   const inView = (cid: string) => { const c = cardOf(cid); return c && (view.kind === "section" ? c.section_id === view.id : c.tt_teacher_id === view.id); };
   const days = d.days.filter((x) => x.active);
   const remaining = eng.cards.filter((c) => inView(c.id)).flatMap((c) => Array.from({ length: Math.max(0, c.weekly - slots.filter((s) => s.card_id === c.id).length) }, () => c.id));
-  const auto = () => { const r = generateTimetable(eng.cards, eng.rules, eng.un, slots.filter((s) => s.locked)); change(r.slots); toast[r.unplaced.length ? "warning" : "success"](r.unplaced.length ? `وُزع الجدول وبقيت ${ar(r.unplaced.length)} حصة دون مكان مناسب` : "وُزعت جميع الحصص دون تعارض"); };
+  const auto = () => {
+    const r = generateTimetable(eng.cards, eng.rules, eng.un, slots.filter((s) => s.locked), 30, eng.relations);
+    change(r.slots);
+    const issues = testTimetable(eng.cards, r.slots, eng.rules, eng.un, { card: n.card }, eng.relations);
+    const hard = issues.filter((x) => x.kind !== "relation" || x.strength === "required");
+    const preferred = issues.filter((x) => x.kind === "relation" && x.strength === "preferred");
+    if (r.unplaced.length || hard.length) toast.warning(`وُزع الجدول مع ${ar(r.unplaced.length)} حصة غير موزعة و${ar(hard.length)} مخالفة؛ راجع اختبار الجدول`);
+    else if (preferred.length) toast.warning(`وُزعت الحصص، وبقي ${ar(preferred.length)} تفضيل غير متحقق`);
+    else toast.success("وُزعت جميع الحصص دون تعارض");
+  };
   const drop = (day: number, period: number) => {
     if (!pick) return;
     const idx = slots.findIndex((s, i) => i !== pick.from && s.day === day && s.period === period && inView(s.card_id));
@@ -762,7 +797,7 @@ function TimetableSec({ y, d, run }: SecProps) {
     }
     setPick(null); change(next);
   };
-  const conflicts = useMemo(() => testTimetable(eng.cards, slots, eng.rules, eng.un).filter((c) => c.kind === "teacher" || c.kind === "section" || c.kind === "unavailable"), [slots, eng]);
+  const conflicts = useMemo(() => testTimetable(eng.cards, slots, eng.rules, eng.un, { card: n.card }, eng.relations).filter((c) => c.kind !== "unplaced"), [slots, eng, n]);
   return <Card title="توزيع الجدول" actions={<>
     <Button variant="outline" onClick={auto}><Shuffle className="h-4 w-4" />توزيع تلقائي</Button>
     <Button disabled={!dirty} onClick={() => run(() => persistSlots(y.id, slots), "حُفظ الجدول").then(() => setDirty(false))}><Save className="h-4 w-4" />حفظ</Button>
@@ -773,7 +808,7 @@ function TimetableSec({ y, d, run }: SecProps) {
       <Button variant="ghost" onClick={() => { if (confirm("مسح الحصص غير المثبتة؟")) change(slots.filter((s) => s.locked)); }}>مسح غير المثبت</Button>
     </div>
     <HolidayStrip d={d} />
-    {conflicts.length > 0 && <p className="mb-2 rounded-lg bg-destructive/10 p-2 text-sm">{ar(conflicts.length)} تعارض — راجع «اختبار الجدول».</p>}
+    {conflicts.length > 0 && <div className="mb-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm"><p className="mb-2 font-medium">{ar(conflicts.length)} تعارض أو تنبيه — راجع «اختبار الجدول».</p><ul className="max-h-48 space-y-1 overflow-y-auto">{conflicts.map((c, i) => <li key={`${c.relationId ?? c.kind}-${i}`} className={c.kind === "relation" && c.strength === "preferred" ? "text-warning" : "text-destructive"}>{c.message}</li>)}</ul></div>}
     <p className="mb-2 text-xs text-muted-foreground">اضغط على حصة ثم على خانة أخرى لنقلها أو تبديلها، أو اسحبها بالفأرة. القفل يثبت الحصة عند التوزيع التلقائي.</p>
     <div className="overflow-x-auto"><table className="w-full min-w-[640px] table-fixed border-collapse text-center text-xs"><thead><tr><th className="w-20 p-1" />{d.periods.map((p) => <th key={p.id} className="p-1">{p.name || `الحصة ${ar(p.period_no)}`}</th>)}</tr></thead><tbody>
       {days.map((day) => <tr key={day.id}><th className="border border-border bg-muted p-1">{day.name}</th>{d.periods.map((p) => {
@@ -806,7 +841,8 @@ function Versions({ y, d, run, slots, onRestore }: SecProps & { slots: BuilderSl
 function TestSec({ y, d, run }: SecProps) {
   const n = useNames(d); const eng = useEngine(d);
   const slots = d.slots.map((s) => ({ card_id: s.card_id, day: s.day, period: s.period }));
-  const issues = testTimetable(eng.cards, slots, eng.rules, eng.un, { card: n.card });
+  const issues = testTimetable(eng.cards, slots, eng.rules, eng.un, { card: n.card }, eng.relations);
+  const blocking = issues.filter((x) => x.kind !== "relation" || x.strength === "required");
   const unlinked = d.teachers.filter((t) => !t.teacher_id && d.cards.some((c) => c.tt_teacher_id === t.id));
   const badDays = d.days.some((x) => x.active && x.day_index > 4);
   async function approve() {
@@ -824,11 +860,11 @@ function TestSec({ y, d, run }: SecProps) {
     }, "اعتُمد الجدول ونُقل إلى الجدول المدرسي");
   }
   return <Card title="اختبار الجدول">
-    {issues.length ? <ul className="mb-4 space-y-1 text-sm">{issues.map((x, i) => <li key={i} className="rounded bg-destructive/10 p-2">{x.message}</li>)}</ul> : <p className="mb-4 rounded-lg bg-primary/10 p-3 text-sm">لا توجد تعارضات، وجميع الحصص موزعة ضمن القيود.</p>}
+    {issues.length ? <ul className="mb-4 space-y-1 text-sm">{issues.map((x, i) => <li key={i} className={`rounded p-2 ${x.kind === "relation" && x.strength === "preferred" ? "bg-warning/10 text-warning" : "bg-destructive/10"}`}>{x.message}</li>)}</ul> : <p className="mb-4 rounded-lg bg-primary/10 p-3 text-sm">لا توجد تعارضات، وجميع الحصص موزعة ضمن القيود.</p>}
     {unlinked.length > 0 && <p className="mb-2 text-sm text-destructive">معلمون غير مرتبطين بالمنصة ولن تُنقل حصصهم عند الاعتماد: {unlinked.map((t) => t.full_name).join("، ")}</p>}
     {badDays && <p className="mb-2 text-sm text-destructive">الجدول المدرسي يدعم من الأحد إلى الخميس فقط.</p>}
     <div className="flex flex-wrap gap-2">
-      <Button disabled={issues.length > 0} onClick={() => run(() => must(supabase.from("tt_academic_years").update({ tested_at: new Date().toISOString() }).eq("id", y.id)), "اكتمل اختبار الجدول")}><CheckCircle2 className="h-4 w-4" />{y.tested_at ? "تم الاختبار" : "تأكيد سلامة الجدول"}</Button>
+      <Button disabled={blocking.length > 0} onClick={() => run(() => must(supabase.from("tt_academic_years").update({ tested_at: new Date().toISOString() }).eq("id", y.id)), "اكتمل اختبار الجدول")}><CheckCircle2 className="h-4 w-4" />{y.tested_at ? "تم الاختبار" : "تأكيد سلامة الجدول"}</Button>
       <Button variant="outline" disabled={!y.tested_at || badDays} onClick={approve}><Save className="h-4 w-4" />اعتماد ونقله للجدول المدرسي</Button>
     </div>
   </Card>;

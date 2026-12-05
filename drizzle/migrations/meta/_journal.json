@@ -1569,6 +1569,27 @@
       "when": 1796467361361,
       "tag": "0223_tt_lesson_cards_consecutive",
       "breakpoints": true
+    },
+    {
+      "idx": 224,
+      "version": "7",
+      "when": 1796468339223,
+      "tag": "0224_tt_card_relation_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 225,
+      "version": "7",
+      "when": 1796468353201,
+      "tag": "0225_fix_tt_copy_year_relations",
+      "breakpoints": true
+    },
+    {
+      "idx": 226,
+      "version": "7",
+      "when": 1796468769556,
+      "tag": "0226_fix_tt_copy_year_temp_cleanup",
+      "breakpoints": true
     }
   ]
 }

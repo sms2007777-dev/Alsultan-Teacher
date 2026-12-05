@@ -6773,25 +6773,46 @@ export type Database = {
       }
       tt_card_relations: {
         Row: {
+          capacity: number | null
           card_a: string
           card_b: string
+          card_ids: string[]
           id: string
           kind: string
+          min_gap: number | null
+          name: string
+          room_id: string | null
+          strength: string
+          weight: number
           year_id: string
         }
         ComputedFields: never
         Insert: {
+          capacity?: number | null
           card_a: string
           card_b: string
+          card_ids?: string[]
           id?: string
           kind?: string
+          min_gap?: number | null
+          name?: string
+          room_id?: string | null
+          strength?: string
+          weight?: number
           year_id: string
         }
         Update: {
+          capacity?: number | null
           card_a?: string
           card_b?: string
+          card_ids?: string[]
           id?: string
           kind?: string
+          min_gap?: number | null
+          name?: string
+          room_id?: string | null
+          strength?: string
+          weight?: number
           year_id?: string
         }
         Relationships: [
@@ -6807,6 +6828,13 @@ export type Database = {
             columns: ["card_b"]
             isOneToOne: false
             referencedRelation: "tt_lesson_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tt_card_relations_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "tt_rooms"
             referencedColumns: ["id"]
           },
           {

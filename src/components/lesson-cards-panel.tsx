@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
-import { AlertTriangle, CheckCheck, ClipboardList, Plus, Search, Settings2, Shuffle, Trash2, UserRound, Wand2 } from "lucide-react";
+import { AlertTriangle, CheckCheck, ClipboardList, Link2, Plus, Search, Settings2, Shuffle, Trash2, UserRound, Wand2 } from "lucide-react";
+import { LessonCardRelations } from "@/components/lesson-card-relations";
+import type { BuilderRelation } from "@/lib/timetable-builder";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ar } from "@/lib/schedule-utils";
@@ -10,13 +12,15 @@ type PanelData = Omit<AssignmentData, "subjects" | "teachers" | "sections" | "gr
   teachers: (AssignmentData["teachers"][number] & { short_name: string })[];
   sections: (AssignmentData["sections"][number] & { name: string })[];
   grades: (AssignmentData["grades"][number] & { name: string })[];
-  rooms: { id: string; name: string }[];
+  rooms: { id: string; name: string; capacity: number | null }[];
   classGroups: { id: string; section_id: string; name: string }[];
+  relations: BuilderRelation[];
 };
-type Props = { d: PanelData; save: (rows: Partial<LessonCard>[]) => Promise<void>; remove: (id: string) => Promise<void> };
+type Props = { d: PanelData; save: (rows: Partial<LessonCard>[]) => Promise<void>; remove: (id: string) => Promise<void>; saveRelation: (relation: BuilderRelation) => Promise<void>; removeRelation: (id: string) => Promise<void> };
 const input = "h-10 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-sm";
 const panel = "rounded-[20px] border border-border bg-card p-4 shadow-brand";
-export function LessonCardsPanel({ d, save, remove }: Props) {
+export function LessonCardsPanel({ d, save, remove, saveRelation, removeRelation }: Props) {
+  const [tab, setTab] = useState<"assignment" | "relations">("assignment");
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmHomeroom, setConfirmHomeroom] = useState(false);
@@ -52,6 +56,11 @@ export function LessonCardsPanel({ d, save, remove }: Props) {
       <Button disabled={busy || !balancedAssignments(d).length} onClick={() => void execute(() => save(balancedAssignments(d)))}><Shuffle className="h-4 w-4" />إسناد تلقائي متوازن</Button>
       <Button variant="outline" size="icon" title="إضافة بطاقة" aria-label="إضافة بطاقة" onClick={() => setEditor({ section_id: d.sections[0]?.id ?? "", subject_id: d.subjects[0]?.id ?? "", weekly: 1, consecutive: 1, tt_teacher_id: null, room_id: null, class_group_id: null })}><Plus className="h-4 w-4" /></Button>
     </div></div>
+    <div role="tablist" aria-label="أقسام بطاقات الحصص" className="flex w-fit rounded-xl border border-border bg-muted/50 p-1">
+      <button type="button" role="tab" aria-selected={tab === "assignment"} onClick={() => setTab("assignment")} className={`rounded-lg px-5 py-2 text-sm font-medium ${tab === "assignment" ? "bg-card text-primary shadow-sm" : "text-muted-foreground"}`}><ClipboardList className="ms-1 inline h-4 w-4" />الإسناد</button>
+      <button type="button" role="tab" aria-selected={tab === "relations"} onClick={() => setTab("relations")} className={`rounded-lg px-5 py-2 text-sm font-medium ${tab === "relations" ? "bg-card text-primary shadow-sm" : "text-muted-foreground"}`}><Link2 className="ms-1 inline h-4 w-4" />العلاقات</button>
+    </div>
+    {tab === "relations" ? <LessonCardRelations cards={d.cards} subjects={d.subjects} sections={d.sections} grades={d.grades} rooms={d.rooms} relations={d.relations} save={saveRelation} remove={removeRelation} /> : <>
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{[
       { label: "إجمالي البطاقات", value: d.cards.length, Icon: ClipboardList, color: "text-primary", hint: "" },
       { label: "مسندة لمعلم", value: assigned, Icon: CheckCheck, color: "text-success", hint: d.cards.length ? `${ar(Math.round(assigned / d.cards.length * 100))}٪` : "" },
@@ -78,5 +87,6 @@ export function LessonCardsPanel({ d, save, remove }: Props) {
       <div className="col-span-2 flex justify-between"><Button type="submit" disabled={busy}>حفظ البطاقة</Button>{editor.id && <Button type="button" variant="outline" className="text-destructive" onClick={() => setDeleting(editor.id ?? null)}><Trash2 className="h-4 w-4" />حذف البطاقة</Button>}</div>
     </form>}</DialogContent></Dialog>
     <Dialog open={deleting !== null} onOpenChange={(v) => { if (!v) setDeleting(null); }}><DialogContent dir="rtl" className="lesson-card-dialog"><DialogHeader><DialogTitle>حذف البطاقة؟</DialogTitle></DialogHeader><p className="text-sm">تُحذف البطاقة وحصصها من مسودة الجدول فقط، دون تغيير الجدول المعتمد.</p><Button variant="destructive" onClick={() => { const id = deleting; if (!id) return; setDeleting(null); setEditor(null); void execute(() => remove(id)); }}>تأكيد الحذف</Button></DialogContent></Dialog>
+    </>}
   </div>;
 }

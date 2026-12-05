@@ -3,7 +3,38 @@ export type BuilderCard = { id: string; teacher: string | null; section: string;
 export type BuilderSlot = { card_id: string; day: number; period: number; locked?: boolean };
 export type BuilderRules = { days: number[]; periods: number[]; maxDaily: number; maxConsecutive: number; spreadSubjects: boolean };
 export type Unavailable = Set<string>; // `${teacher}|${day}|${period}`
-export type Conflict = { kind: "teacher" | "section" | "unavailable" | "daily" | "consecutive" | "unplaced"; message: string; cardId?: string };
+export type RelationKind = "same_day" | "different_day" | "before" | "after" | "same_time" | "consecutive" | "non_consecutive" | "min_gap" | "shared_room";
+export type BuilderRelation = {
+  id: string;
+  name: string;
+  kind: RelationKind;
+  cardIds: string[];
+  strength: "required" | "preferred";
+  weight: number;
+  minGap?: number | null;
+  roomId?: string | null;
+  capacity?: number | null;
+};
+export type Conflict = {
+  kind: "teacher" | "section" | "unavailable" | "daily" | "consecutive" | "unplaced" | "relation";
+  message: string;
+  cardId?: string;
+  relationId?: string;
+  strength?: "required" | "preferred";
+  weight?: number;
+};
+
+export const RELATION_KINDS: Record<RelationKind, string> = {
+  same_day: "نفس اليوم",
+  different_day: "يوم مختلف",
+  before: "قبل بطاقة أخرى",
+  after: "بعد بطاقة أخرى",
+  same_time: "في نفس الحصة معًا",
+  consecutive: "متتالية",
+  non_consecutive: "غير متتالية",
+  min_gap: "أقل فاصل بين حصتين",
+  shared_room: "قاعة مشتركة",
+};
 
 const key = (...p: (string | number)[]) => p.join("|");
 /** مجموعة البطاقة داخل الفصل: null = الفصل بالكامل. */
@@ -46,11 +77,101 @@ export function canPlace(g: Grid, c: BuilderCard, day: number, period: number, r
   return g.run(c.teacher, day, period) <= rules.maxConsecutive;
 }
 
-/** يوزع البطاقات مع إبقاء الحصص المثبتة، ويجرب عدة محاولات ويعيد أفضلها. */
-export function generateTimetable(cards: BuilderCard[], rules: BuilderRules, unavailable: Unavailable, locked: BuilderSlot[] = [], attempts = 30) {
+function pairOk(kind: RelationKind, a: BuilderSlot, b: BuilderSlot, minGap: number) {
+  const sameDay = a.day === b.day;
+  const distance = Math.abs(a.period - b.period);
+  if (kind === "same_day") return sameDay;
+  if (kind === "different_day") return !sameDay;
+  if (kind === "before") return sameDay && a.period < b.period;
+  if (kind === "after") return sameDay && a.period > b.period;
+  if (kind === "same_time") return sameDay && a.period === b.period;
+  if (kind === "consecutive") return sameDay && distance === 1;
+  if (kind === "non_consecutive") return !sameDay || distance > 1;
+  if (kind === "min_gap") return !sameDay || distance >= minGap;
+  return true;
+}
+
+function relationPairs(r: BuilderRelation) {
+  const pairs: [number, number][] = [];
+  if (r.kind === "consecutive") {
+    for (let i = 0; i < r.cardIds.length - 1; i++) pairs.push([i, i + 1]);
+  } else if (r.kind === "before" || r.kind === "after") {
+    for (let i = 0; i < r.cardIds.length; i++) for (let j = i + 1; j < r.cardIds.length; j++) pairs.push([i, j]);
+  } else if (r.kind !== "same_day" && r.kind !== "same_time" && r.kind !== "shared_room") {
+    for (let i = 0; i < r.cardIds.length; i++) for (let j = i + 1; j < r.cardIds.length; j++) pairs.push([i, j]);
+  }
+  return pairs;
+}
+
+/** يمنع وضع حصة تخالف علاقة إلزامية مع الحصص التي وُزعت فعلًا. */
+export function canPlaceRelation(relations: BuilderRelation[], cardId: string, candidate: BuilderSlot, slots: BuilderSlot[]) {
+  return relations.every((r) => {
+    if (r.strength !== "required" || !r.cardIds.includes(cardId)) return true;
+    const index = r.cardIds.indexOf(cardId);
+    const others = slots.filter((s) => s.card_id !== cardId && r.cardIds.includes(s.card_id));
+    if (r.kind === "same_day") return others.every((s) => s.day === candidate.day);
+    if (r.kind === "same_time") return others.every((s) => s.day === candidate.day && s.period === candidate.period);
+    if (r.kind === "shared_room") return others.filter((s) => s.day === candidate.day && s.period === candidate.period).length + 1 <= Math.max(1, r.capacity ?? 1);
+    if (r.kind === "before" || r.kind === "after") {
+      return others.every((s) => {
+        const otherIndex = r.cardIds.indexOf(s.card_id);
+        const first = r.kind === "before" ? index < otherIndex : index > otherIndex;
+        return pairOk(first ? "before" : "after", candidate, { ...s, card_id: s.card_id }, 1);
+      });
+    }
+    return others.filter((s) => r.kind !== "consecutive" || Math.abs(r.cardIds.indexOf(s.card_id) - index) === 1).every((s) => pairOk(r.kind, candidate, s, Math.max(1, r.minGap ?? 1)));
+  });
+}
+
+/** يفحص كل علاقة ويعيد مخالفة واحدة واضحة باسمها وشدتها ووزنها. */
+export function relationIssues(cards: BuilderCard[], slots: BuilderSlot[], relations: BuilderRelation[], names: { card: (id: string) => string } = { card: (id) => id }) {
+  const known = new Set(cards.map((c) => c.id));
+  const out: Conflict[] = [];
+  for (const r of relations) {
+    const ids = r.cardIds.filter((id) => known.has(id));
+    if (ids.length < 2) continue;
+    const related = slots.filter((s) => ids.includes(s.card_id));
+    if (!related.length || ids.some((id) => !related.some((s) => s.card_id === id))) continue;
+    let detail = "";
+    if (r.kind === "same_day" && new Set(related.map((s) => s.day)).size > 1) detail = "يجب أن تقع كل حصص البطاقات المرتبطة في يوم واحد";
+    if (r.kind === "same_time" && new Set(related.map((s) => key(s.day, s.period))).size > 1) detail = "يجب أن تقع كل حصص البطاقات المرتبطة في اليوم والحصة نفسيهما";
+    if (r.kind === "shared_room") {
+      const counts = new Map<string, number>();
+      related.forEach((s) => { const k = key(s.day, s.period); counts.set(k, (counts.get(k) ?? 0) + 1); });
+      const cap = Math.max(1, r.capacity ?? 1);
+      const over = [...counts.values()].some((n) => n > cap);
+      if (over) detail = `عدد الفصول المتزامنة يتجاوز سعة القاعة (${cap})`;
+    }
+    if (!detail && r.kind !== "same_day" && r.kind !== "same_time" && r.kind !== "shared_room") {
+      outer: for (const [ai, bi] of relationPairs(r)) {
+        const aId = ids[ai], bId = ids[bi]; if (!aId || !bId) continue;
+        const aSlots = related.filter((s) => s.card_id === aId), bSlots = related.filter((s) => s.card_id === bId);
+        for (const a of aSlots) for (const b of bSlots) {
+          if (!pairOk(r.kind, a, b, Math.max(1, r.minGap ?? 1))) {
+            detail = `${names.card(aId)} مع ${names.card(bId)}: ${RELATION_KINDS[r.kind]}${r.kind === "min_gap" ? ` ${Math.max(1, r.minGap ?? 1)} حصص` : ""}`;
+            break outer;
+          }
+        }
+      }
+    }
+    if (!detail) continue;
+    const label = r.strength === "required" ? "مخالفة علاقة إلزامية" : "تفضيل غير متحقق";
+    out.push({ kind: "relation", relationId: r.id, strength: r.strength, weight: r.weight, message: `${label}: ${r.name} — ${detail} (الوزن ${r.weight})` });
+  }
+  return out;
+}
+
+function relationScore(cards: BuilderCard[], slots: BuilderSlot[], relations: BuilderRelation[]) {
+  return relationIssues(cards, slots, relations).reduce((score, issue) => score + (issue.strength === "required" ? 10_000 : Math.max(1, issue.weight ?? 1)), 0);
+}
+
+/** يوزع البطاقات مع إبقاء الحصص المثبتة، ويطبق العلاقات الإلزامية ويوازن المفضلة بحسب وزنها. */
+export function generateTimetable(cards: BuilderCard[], rules: BuilderRules, unavailable: Unavailable, locked: BuilderSlot[] = [], attempts = 30, relations: BuilderRelation[] = []) {
   const map = new Map(cards.map((c) => [c.id, c]));
   const validLocked = locked.filter((s) => map.has(s.card_id));
-  let best: { slots: BuilderSlot[]; unplaced: string[] } | null = null;
+  const requiredDegree = new Map<string, number>();
+  relations.filter((r) => r.strength === "required").forEach((r) => r.cardIds.forEach((id) => requiredDegree.set(id, (requiredDegree.get(id) ?? 0) + 1)));
+  let best: { slots: BuilderSlot[]; unplaced: string[]; score: number } | null = null;
   for (let a = 0; a < attempts; a++) {
     const rnd = seeded(a + 7);
     const g = new Grid(map); validLocked.forEach((s) => g.add(s));
@@ -59,7 +180,7 @@ export function generateTimetable(cards: BuilderCard[], rules: BuilderRules, una
     const tLoad = new Map<string, number>(); cards.forEach((c) => c.teacher && tLoad.set(c.teacher, (tLoad.get(c.teacher) ?? 0) + c.weekly));
     const queue: { card: BuilderCard; size: number }[] = [];
     cards.forEach((c) => { const size = Math.max(1, c.consecutive ?? 1); for (let i = placedCount.get(c.id) ?? 0; i < c.weekly; i += size) queue.push({ card: c, size: Math.min(size, c.weekly - i) }); });
-    queue.sort((x, y) => y.size - x.size || (tLoad.get(y.card.teacher ?? "") ?? 0) - (tLoad.get(x.card.teacher ?? "") ?? 0) + (rnd() - 0.5) * 6);
+    queue.sort((x, y) => y.size - x.size || (requiredDegree.get(y.card.id) ?? 0) - (requiredDegree.get(x.card.id) ?? 0) || (tLoad.get(y.card.teacher ?? "") ?? 0) - (tLoad.get(x.card.teacher ?? "") ?? 0) + (rnd() - 0.5) * 6);
     const unplaced: string[] = [];
     for (const { card: c, size } of queue) {
       const cap = c.maxDaily ? c.maxDaily : rules.spreadSubjects ? Math.max(1, Math.ceil(c.weekly / rules.days.length)) : rules.periods.length;
@@ -69,11 +190,13 @@ export function generateTimetable(cards: BuilderCard[], rules: BuilderRules, una
       let done = false;
       for (const tryCap of c.maxDaily ? [cap] : [cap, rules.periods.length]) {
         const hit = cells.find(([d, p]) => {
-          if (size === 1) return canPlace(g, c, d, p, rules, unavailable, tryCap);
+          if (size === 1) return canPlace(g, c, d, p, rules, unavailable, tryCap) && canPlaceRelation(relations, c.id, { card_id: c.id, day: d, period: p }, slots);
           const trial = new Grid(map); slots.forEach((s) => trial.add(s));
+          const trialSlots = [...slots];
           for (let i = 0; i < size; i++) {
-            if (!rules.periods.includes(p + i) || !canPlace(trial, c, d, p + i, rules, unavailable, tryCap)) return false;
-            trial.add({ card_id: c.id, day: d, period: p + i });
+            const candidate = { card_id: c.id, day: d, period: p + i };
+            if (!rules.periods.includes(p + i) || !canPlace(trial, c, d, p + i, rules, unavailable, tryCap) || !canPlaceRelation(relations, c.id, candidate, trialSlots)) return false;
+            trial.add(candidate); trialSlots.push(candidate);
           }
           return true;
         });
@@ -81,14 +204,15 @@ export function generateTimetable(cards: BuilderCard[], rules: BuilderRules, una
       }
       if (!done) for (let i = 0; i < size; i++) unplaced.push(c.id);
     }
-    if (!best || unplaced.length < best.unplaced.length) best = { slots, unplaced };
-    if (!unplaced.length) break;
+    const score = unplaced.length * 1_000_000 + relationScore(cards, slots, relations);
+    if (!best || score < best.score) best = { slots, unplaced, score };
+    if (!unplaced.length && score === 0) break;
   }
-  return best ?? { slots: [], unplaced: [] };
+  return best ? { slots: best.slots, unplaced: best.unplaced } : { slots: [], unplaced: [] };
 }
 
-/** اختبار الجدول: التعارضات والقيود والبطاقات الناقصة. */
-export function testTimetable(cards: BuilderCard[], slots: BuilderSlot[], rules: BuilderRules, unavailable: Unavailable, names: { card: (id: string) => string } = { card: (id) => id }) {
+/** اختبار الجدول: التعارضات والقيود والعلاقات والبطاقات الناقصة. */
+export function testTimetable(cards: BuilderCard[], slots: BuilderSlot[], rules: BuilderRules, unavailable: Unavailable, names: { card: (id: string) => string } = { card: (id) => id }, relations: BuilderRelation[] = []) {
   const map = new Map(cards.map((c) => [c.id, c]));
   const out: Conflict[] = [];
   const t = new Map<string, string>(), s = new Map<string, { id: string; group: string | null }[]>(), daily = new Map<string, number>(), count = new Map<string, number>();
@@ -127,5 +251,6 @@ export function testTimetable(cards: BuilderCard[], slots: BuilderSlot[], rules:
     const remainder = c.weekly % size;
     if (runs.length !== (remainder ? 1 : 0) || (remainder && runs[0] !== remainder)) out.push({ kind: "consecutive", cardId: c.id, message: `${names.card(c.id)}: يلزم تجميع الحصص في مجموعات من ${size} حصص متتالية` });
   });
+  out.push(...relationIssues(cards, slots, relations, names));
   return out;
 }
