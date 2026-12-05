@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ArrowRight, BookOpen, CalendarCog, CheckCircle2, ClipboardCheck, FileBarChart, Home, Layers, Lock, LockOpen, Plus, Printer, Save, Settings, Search, Shuffle, Trash2, Upload, Users, Wand2, X } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarCog, CheckCircle2, DoorOpen, ClipboardCheck, FileBarChart, Home, Layers, Lock, LockOpen, Plus, Printer, Save, Settings, Search, Shuffle, Trash2, Upload, Users, Wand2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { PrintHeader } from "@/components/print-header";
@@ -10,7 +10,7 @@ import { ar } from "@/lib/schedule-utils";
 import { saveTimetable } from "@/lib/school-timetable";
 import { generateTimetable, testTimetable, type BuilderCard, type BuilderSlot } from "@/lib/timetable-builder";
 
-const SECTIONS = ["home", "settings", "subjects", "teachers", "classes", "cards", "timetable", "test", "reports"] as const;
+const SECTIONS = ["home", "settings", "subjects", "teachers", "classes", "rooms", "cards", "timetable", "test", "reports"] as const;
 type Sec = (typeof SECTIONS)[number];
 
 export const Route = createFileRoute("/_authenticated/schedule_/builder")({
@@ -30,7 +30,7 @@ export const Route = createFileRoute("/_authenticated/schedule_/builder")({
 
 const NAV: { k: Sec; l: string; I: typeof Home }[] = [
   { k: "home", l: "الرئيسية", I: Home }, { k: "settings", l: "الإعدادات", I: Settings }, { k: "subjects", l: "المواد والنصاب", I: BookOpen },
-  { k: "teachers", l: "المعلمون", I: Users }, { k: "classes", l: "الصفوف والفصول", I: Layers }, { k: "cards", l: "بطاقات الحصص", I: ClipboardCheck },
+  { k: "teachers", l: "المعلمون", I: Users }, { k: "classes", l: "الصفوف والفصول", I: Layers }, { k: "rooms", l: "الغرف", I: DoorOpen }, { k: "cards", l: "بطاقات الحصص", I: ClipboardCheck },
   { k: "timetable", l: "الجدول", I: CalendarCog }, { k: "test", l: "اختبار الجدول", I: CheckCircle2 }, { k: "reports", l: "التقارير", I: FileBarChart },
 ];
 const inp = "h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
@@ -40,17 +40,17 @@ type Period = { id: string; period_no: number; start_time: string; end_time: str
 
 type Data = {
   days: { id: string; day_index: number; name: string; active: boolean }[]; periods: Period[]; allPeriods: Period[]; special: { id: string; day_date: string; note: string; periods: unknown }[];
-  holidays: { id: string; name: string; start_date: string; end_date: string; kind: string }[]; stages: { id: string; name: string }[]; rooms: { id: string; name: string; capacity: number | null }[];
+  holidays: { id: string; name: string; start_date: string; end_date: string; kind: string }[]; stages: { id: string; name: string }[]; rooms: { id: string; name: string; capacity: number | null; kind: string }[]; classGroups: { id: string; section_id: string; name: string }[];
   subjects: { id: string; name: string; short_name: string; color: string; kind: string; room_id: string | null; max_daily: number; allow_double: boolean; heavy: boolean; needs_room: boolean }[]; quotas: { id: string; subject_id: string; grade_id: string; weekly: number }[];
   teachers: { id: string; teacher_id: string | null; full_name: string; specialization: string; max_load: number; short_name: string; phone: string; color: string; stage_ids: string[]; subject_ids: string[]; is_vacant: boolean; max_daily: number | null; max_consecutive: number | null; max_gaps: number | null; rest_day: number | null }[];
   avail: { id: string; tt_teacher_id: string; day: number; period: number; status: string }[]; roles: { id: string; tt_teacher_id: string; role: string; reduction: number }[];
-  grades: { id: string; name: string; sort: number; stage_id: string | null }[]; sections: { id: string; grade_id: string; name: string }[];
+  grades: { id: string; name: string; sort: number; stage_id: string | null }[]; sections: { id: string; grade_id: string; name: string; homeroom_teacher_id: string | null; room_id: string | null; students: number | null }[];
   groups: { id: string; name: string; section_ids: string[] }[];
-  cards: { id: string; subject_id: string; section_id: string; tt_teacher_id: string | null; room_id: string | null; weekly: number }[];
+  cards: { id: string; subject_id: string; section_id: string; tt_teacher_id: string | null; room_id: string | null; weekly: number; class_group_id: string | null }[];
   slots: { id: string; card_id: string; day: number; period: number; locked: boolean }[]; versions: { id: string; name: string; slots: unknown; approved: boolean; created_at: string }[];
   fair: { id: string; max_daily: number; max_consecutive: number; spread_subjects: boolean } | null;
 };
-const EMPTY: Data = { days: [], periods: [], allPeriods: [], special: [], holidays: [], stages: [], rooms: [], subjects: [], quotas: [], teachers: [], avail: [], roles: [], grades: [], sections: [], groups: [], cards: [], slots: [], versions: [], fair: null };
+const EMPTY: Data = { days: [], periods: [], allPeriods: [], special: [], holidays: [], stages: [], rooms: [], subjects: [], quotas: [], teachers: [], avail: [], roles: [], grades: [], sections: [], groups: [], classGroups: [], cards: [], slots: [], versions: [], fair: null };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const tb = (t: string) => supabase.from(t as "tt_days") as any;
@@ -74,10 +74,10 @@ function BuilderPage() {
   const load = useCallback(async () => {
     if (!yearId) return;
     const q = (t: string, order = "created_at") => tb(t).select("*").eq("year_id", yearId).order(order);
-    const r = await Promise.all([q("tt_days", "day_index"), q("tt_periods", "sort"), q("tt_holidays", "start_date"), q("tt_stages", "sort"), q("tt_rooms"), q("tt_subjects", "sort"), tb("tt_subject_quotas").select("*").eq("year_id", yearId), q("tt_teachers", "full_name"), tb("tt_teacher_availability").select("*").eq("year_id", yearId), tb("tt_teacher_roles").select("*").eq("year_id", yearId), q("tt_grades", "sort"), q("tt_sections", "name"), q("tt_section_groups"), q("tt_lesson_cards"), tb("tt_timetable_slots").select("*").eq("year_id", yearId), q("tt_versions"), tb("tt_fairness_settings").select("*").eq("year_id", yearId).maybeSingle(), q("tt_special_days", "day_date")]);
+    const r = await Promise.all([q("tt_days", "day_index"), q("tt_periods", "sort"), q("tt_holidays", "start_date"), q("tt_stages", "sort"), q("tt_rooms"), q("tt_subjects", "sort"), tb("tt_subject_quotas").select("*").eq("year_id", yearId), q("tt_teachers", "full_name"), tb("tt_teacher_availability").select("*").eq("year_id", yearId), tb("tt_teacher_roles").select("*").eq("year_id", yearId), q("tt_grades", "sort"), q("tt_sections", "name"), q("tt_section_groups"), q("tt_lesson_cards"), tb("tt_timetable_slots").select("*").eq("year_id", yearId), q("tt_versions"), tb("tt_fairness_settings").select("*").eq("year_id", yearId).maybeSingle(), q("tt_special_days", "day_date"), q("tt_class_groups", "name")]);
     const v = r.map((x: { data: unknown }) => x.data ?? []);
     const all = v[1] as Period[];
-    setD({ days: v[0], allPeriods: all, periods: all.filter((p) => !p.stage_id && p.kind === "teaching"), special: v[17], holidays: v[2], stages: v[3], rooms: v[4], subjects: v[5], quotas: v[6], teachers: v[7], avail: v[8], roles: v[9], grades: v[10], sections: v[11], groups: v[12], cards: v[13], slots: v[14], versions: v[15], fair: r[16].data ?? null } as Data);
+    setD({ days: v[0], allPeriods: all, periods: all.filter((p) => !p.stage_id && p.kind === "teaching"), special: v[17], holidays: v[2], stages: v[3], rooms: v[4], subjects: v[5], quotas: v[6], teachers: v[7], avail: v[8], roles: v[9], grades: v[10], sections: v[11], groups: v[12], cards: v[13], slots: v[14], versions: v[15], fair: r[16].data ?? null, classGroups: v[18] } as Data);
     setLoading(false);
   }, [yearId]);
   useEffect(() => { if (isAdmin) void loadYears(); }, [isAdmin, loadYears]);
@@ -100,7 +100,7 @@ function BuilderPage() {
     ];
   }, [d, year]);
   const unlocked = (k: Sec) => {
-    if (k === "home") return true;
+    if (k === "home" || k === "rooms") return true;
     if (k === "reports") return steps[5]?.done ?? false;
     const i = steps.findIndex((x) => x.k === k);
     return steps.slice(0, i).every((x) => x.done);
@@ -137,6 +137,7 @@ function BuilderPage() {
                 {active === "subjects" && <SubjectsSec y={year} d={d} run={run} />}
                 {active === "teachers" && <TeachersSec y={year} d={d} run={run} />}
                 {active === "classes" && <ClassesSec y={year} d={d} run={run} />}
+                {active === "rooms" && <RoomsSec y={year} d={d} run={run} />}
                 {active === "cards" && <CardsSec y={year} d={d} run={run} />}
                 {active === "timetable" && <TimetableSec y={year} d={d} run={run} />}
                 {active === "test" && <TestSec y={year} d={d} run={run} />}
@@ -609,7 +610,10 @@ function RoleAdd({ onAdd }: { onAdd: (r: string, n: number) => void }) {
   return <form className="grid grid-cols-[1fr_90px_auto] gap-2" onSubmit={(e) => { e.preventDefault(); if (r.trim()) { onAdd(r.trim(), n); setR(""); setN(0); } }}><input className={inp} placeholder="المهمة (مثال: رائد نشاط)" value={r} onChange={(e) => setR(e.target.value)} /><input type="number" min={0} aria-label="التخفيض" className={inp} value={n} onChange={(e) => setN(Number(e.target.value))} /><Button type="submit"><Plus className="h-4 w-4" /></Button></form>;
 }
 
+const LETTERS = ["أ", "ب", "ج", "د", "هـ", "و", "ز", "ح", "ط", "ي", "ك", "ل"];
+const GROUP_PRESETS = ["مجموعة ١", "مجموعة ٢", "أولاد", "بنات"];
 function ClassesSec({ y, d, run }: SecProps) {
+  const [gn, setGn] = useState(""); const [cnt, setCnt] = useState(2);
   const [gName, setG] = useState<string[]>([]);
   const importClasses = () => run(async () => {
     const cls = await must(supabase.from("classes").select("grade, section"));
@@ -621,26 +625,74 @@ function ClassesSec({ y, d, run }: SecProps) {
       if (!d.sections.some((s) => s.grade_id === gid && s.name === c.section)) await must(tb("tt_sections").insert({ year_id: y.id, grade_id: gid, name: c.section }));
     }
   }, "استُوردت فصول المنصة");
+  const addGrade = () => { const name = gn.trim(); if (!name) return; void run(async () => {
+    const g = await must(tb("tt_grades").insert({ year_id: y.id, name, sort: d.grades.length }).select("id").single()) as { id: string };
+    const n = Math.max(0, Math.min(LETTERS.length, cnt));
+    if (n) await must(tb("tt_sections").insert(LETTERS.slice(0, n).map((l) => ({ year_id: y.id, grade_id: g.id, name: `${name} ${l}` }))));
+    setGn("");
+  }, "أُضيف الصف وفصوله"); };
+  const addSection = (gid: string, gname: string) => { const used = new Set(d.sections.filter((s) => s.grade_id === gid).map((s) => s.name)); const l = LETTERS.find((x) => !used.has(`${gname} ${x}`)) ?? String(used.size + 1); return run(() => must(tb("tt_sections").insert({ year_id: y.id, grade_id: gid, name: `${gname} ${l}` }))); };
+  const updSec = (id: string, p: Record<string, unknown>) => run(() => must(tb("tt_sections").update(p).eq("id", id)));
   const label = (id: string) => { const s = d.sections.find((x) => x.id === id); return s ? `${d.grades.find((g) => g.id === s.grade_id)?.name ?? ""} ${s.name}` : ""; };
   return <>
     <Card title="الصفوف والفصول" actions={<Button variant="outline" onClick={importClasses}><Layers className="h-4 w-4" />استيراد من فصول المنصة</Button>}>
-      <AddLine placeholder="اسم الصف (مثال: الأول)" onAdd={(name) => run(() => must(tb("tt_grades").insert({ year_id: y.id, name, sort: d.grades.length })))} />
-      <div className="mt-3 grid gap-3 md:grid-cols-2">
-        {d.grades.map((g) => <div key={g.id} className="rounded-lg border border-border p-3">
-          <div className="mb-2 flex items-center justify-between"><strong>{g.name}</strong>
-            {d.stages.length > 0 && <select aria-label="المرحلة" className="h-8 rounded border border-border bg-background px-2 text-xs" value={g.stage_id ?? ""} onChange={(e) => run(() => must(tb("tt_grades").update({ stage_id: e.target.value || null }).eq("id", g.id)))}><option value="">دون مرحلة</option>{d.stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}
-            <Del onClick={() => run(() => must(tb("tt_grades").delete().eq("id", g.id)))} /></div>
-          <div className="mb-2 flex flex-wrap gap-2">{d.sections.filter((s) => s.grade_id === g.id).map((s) => <span key={s.id} className="inline-flex items-center gap-1 rounded-full bg-muted px-3 py-1 text-sm">{s.name}<button type="button" aria-label={`حذف ${s.name}`} onClick={() => { if (confirm("حذف الفصل؟")) void run(() => must(tb("tt_sections").delete().eq("id", s.id))); }}><X className="h-3 w-3" /></button></span>)}</div>
-          <AddLine placeholder="فصل جديد (مثال: ١)" onAdd={(name) => run(() => must(tb("tt_sections").insert({ year_id: y.id, grade_id: g.id, name })))} />
-        </div>)}
-      </div>
+      <form className="grid grid-cols-[minmax(0,1fr)_90px_auto] gap-2" onSubmit={(e) => { e.preventDefault(); addGrade(); }}>
+        <input className={inp} placeholder="اسم الصف (مثال: أول)" value={gn} onChange={(e) => setGn(e.target.value)} />
+        <input type="number" min={0} max={12} aria-label="عدد الفصول" className={inp} value={cnt} onChange={(e) => setCnt(Number(e.target.value))} />
+        <Button type="submit"><Plus className="h-4 w-4" />إضافة</Button>
+      </form>
+      <p className="mt-1 text-xs text-muted-foreground">تُسمى الفصول تلقائيًا (أول أ، أول ب...) ويمكنك تعديل الاسم.</p>
     </Card>
-    <Card title="مجموعات الفصول (للدمج)">
+    {d.grades.map((g) => { const secs = d.sections.filter((s) => s.grade_id === g.id); const weekly = d.cards.filter((c) => secs.some((s) => s.id === c.section_id)).reduce((a, c) => a + c.weekly, 0); return (
+      <Card key={g.id} title={g.name} actions={<div className="flex items-center gap-2">
+        {d.stages.length > 0 && <select aria-label="المرحلة" className="h-8 rounded border border-border bg-background px-2 text-xs" value={g.stage_id ?? ""} onChange={(e) => run(() => must(tb("tt_grades").update({ stage_id: e.target.value || null }).eq("id", g.id)))}><option value="">دون مرحلة</option>{d.stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}
+        <Del onClick={() => run(() => must(tb("tt_grades").delete().eq("id", g.id)))} /></div>}>
+        <div className="mb-3 flex flex-wrap gap-2 text-sm"><span className="rounded-full bg-primary/10 px-3 py-1 text-primary">{ar(secs.length)} فصول</span><span className="rounded-full bg-amber-100 px-3 py-1 text-amber-800">مجموع الحصص الأسبوعي: {ar(weekly)}</span></div>
+        <div className="grid gap-3 md:grid-cols-2">{secs.map((s) => { const gs = d.classGroups.filter((x) => x.section_id === s.id); return (
+          <div key={s.id} className="rounded-xl border border-border p-3">
+            <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2"><input aria-label="اسم الفصل" className={`${inp} font-semibold`} key={s.id + s.name} defaultValue={s.name} onBlur={(e) => e.target.value.trim() && e.target.value !== s.name && updSec(s.id, { name: e.target.value.trim() })} /><Del onClick={() => { if (confirm("حذف الفصل؟")) void run(() => must(tb("tt_sections").delete().eq("id", s.id))); }} /></div>
+            <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+              <label className="col-span-2">معلم الفصل<select className={`${inp} mt-1 text-foreground`} value={s.homeroom_teacher_id ?? ""} onChange={(e) => updSec(s.id, { homeroom_teacher_id: e.target.value || null })}><option value="">—</option>{d.teachers.map((t) => <option key={t.id} value={t.id}>{t.is_vacant ? "مقعد شاغر" : t.full_name}</option>)}</select></label>
+              <label>الغرفة الرئيسية<select className={`${inp} mt-1 text-foreground`} value={s.room_id ?? ""} onChange={(e) => updSec(s.id, { room_id: e.target.value || null })}><option value="">—</option>{d.rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+              <label>عدد الطلاب<input type="number" min={0} className={`${inp} mt-1 text-foreground`} key={s.id + "st"} defaultValue={s.students ?? ""} onBlur={(e) => updSec(s.id, { students: e.target.value === "" ? null : Number(e.target.value) })} /></label>
+            </div>
+            <div className="mt-3 text-xs text-muted-foreground">المجموعات</div>
+            <div className="mt-1 flex flex-wrap gap-1.5"><span className="rounded-full bg-primary px-3 py-1 text-xs text-primary-foreground">الفصل بالكامل</span>
+              {gs.map((x) => <span key={x.id} className="inline-flex items-center gap-1 rounded-full bg-muted px-3 py-1 text-xs">{x.name}<button type="button" aria-label={`حذف ${x.name}`} onClick={() => run(() => must(tb("tt_class_groups").delete().eq("id", x.id)))}><X className="h-3 w-3" /></button></span>)}</div>
+            <div className="mt-2 flex flex-wrap gap-1">{GROUP_PRESETS.filter((p) => !gs.some((x) => x.name === p)).map((p) => <Button key={p} size="sm" variant="outline" className="h-7 text-xs" onClick={() => run(() => must(tb("tt_class_groups").insert({ year_id: y.id, section_id: s.id, name: p })))}>+ {p}</Button>)}</div>
+            <div className="mt-2"><AddLine placeholder="اسم مجموعة أخرى" onAdd={(name) => run(() => must(tb("tt_class_groups").insert({ year_id: y.id, section_id: s.id, name })))} /></div>
+          </div>); })}</div>
+        <Button className="mt-3" size="sm" variant="outline" onClick={() => addSection(g.id, g.name)}><Plus className="h-4 w-4" />فصل جديد</Button>
+      </Card>); })}
+    <Card title="قاعدة التزامن">
+      <p className="text-sm text-muted-foreground">لا تتزامن حصتان لنفس المجموعة، ولا يتزامن «الفصل بالكامل» مع أي مجموعة منه، ويجوز تزامن مجموعتين مختلفتين من الفصل نفسه. حدّد المجموعة في بطاقة الحصة.</p>
+    </Card>
+    <Card title="دمج فصول (حصص مشتركة)">
       <div className="mb-2 flex flex-wrap gap-2">{d.sections.map((s) => <label key={s.id} className="flex items-center gap-1 rounded border border-border px-2 py-1 text-xs"><input type="checkbox" checked={gName.includes(s.id)} onChange={(e) => setG(e.target.checked ? [...gName, s.id] : gName.filter((x) => x !== s.id))} />{label(s.id)}</label>)}</div>
-      <AddLine placeholder="اسم المجموعة للفصول المحددة" onAdd={(name) => { if (gName.length < 2) { toast.error("حدد فصلين على الأقل"); return; } void run(() => must(tb("tt_section_groups").insert({ year_id: y.id, name, section_ids: gName }))).then(() => setG([])); }} />
+      <AddLine placeholder="اسم الدمج للفصول المحددة" onAdd={(name) => { if (gName.length < 2) { toast.error("حدد فصلين على الأقل"); return; } void run(() => must(tb("tt_section_groups").insert({ year_id: y.id, name, section_ids: gName }))).then(() => setG([])); }} />
       <ul className="mt-2 text-sm">{d.groups.map((g) => <li key={g.id} className="flex items-center justify-between py-1">{g.name}: {g.section_ids.map(label).join("، ")}<Del onClick={() => run(() => must(tb("tt_section_groups").delete().eq("id", g.id)))} /></li>)}</ul>
     </Card>
   </>;
+}
+const ROOM_KINDS = ["قاعة", "ملعب", "معمل", "مصادر تعلم", "أخرى"];
+function RoomsSec({ y, d, run }: SecProps) {
+  const [f, setF] = useState({ name: "", kind: "قاعة", capacity: 1 });
+  const upd = (id: string, p: Record<string, unknown>) => run(() => must(tb("tt_rooms").update(p).eq("id", id)));
+  return <Card title={`الغرف (${ar(d.rooms.length)})`}>
+    <form className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_140px_110px_auto]" onSubmit={(e) => { e.preventDefault(); if (f.name.trim()) void run(async () => { await must(tb("tt_rooms").insert({ year_id: y.id, name: f.name.trim(), kind: f.kind, capacity: f.capacity || 1 })); setF({ ...f, name: "" }); }); }}>
+      <input className={inp} placeholder="اسم الغرفة (مثال: معمل العلوم)" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+      <select aria-label="النوع" className={inp} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>{ROOM_KINDS.map((k) => <option key={k}>{k}</option>)}</select>
+      <input type="number" min={1} max={20} aria-label="السعة" className={inp} value={f.capacity} onChange={(e) => setF({ ...f, capacity: Number(e.target.value) })} />
+      <Button type="submit"><Plus className="h-4 w-4" />إضافة</Button>
+    </form>
+    <p className="mt-1 text-xs text-muted-foreground">السعة = كم فصلًا يمكن أن يستخدم الغرفة في الوقت نفسه.</p>
+    <div className="mt-3 grid gap-2">{d.rooms.map((r) => <div key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border p-2 sm:grid-cols-[minmax(0,1fr)_140px_110px_auto]">
+      <input aria-label="اسم الغرفة" className={inp} key={r.id + r.name} defaultValue={r.name} onBlur={(e) => e.target.value.trim() && e.target.value !== r.name && upd(r.id, { name: e.target.value.trim() })} />
+      <select aria-label="النوع" className={`${inp} hidden sm:block`} value={r.kind} onChange={(e) => upd(r.id, { kind: e.target.value })}>{ROOM_KINDS.map((k) => <option key={k}>{k}</option>)}</select>
+      <input type="number" min={1} aria-label="السعة" className={`${inp} hidden sm:block`} key={r.id + "c"} defaultValue={r.capacity ?? 1} onBlur={(e) => upd(r.id, { capacity: Number(e.target.value) || 1 })} />
+      <Del onClick={() => run(() => must(tb("tt_rooms").delete().eq("id", r.id)))} />
+    </div>)}{!d.rooms.length && <p className="text-sm text-muted-foreground">لا توجد غرف بعد.</p>}</div>
+  </Card>;
 }
 
 function useNames(d: Data) {
@@ -668,9 +720,10 @@ function CardsSec({ y, d, run }: SecProps) {
   const missing = d.cards.filter((c) => !c.tt_teacher_id).length;
   return <Card title={`بطاقات الحصص (${ar(d.cards.length)})`} actions={<Button onClick={generate}><Wand2 className="h-4 w-4" />إنشاء من النصاب</Button>}>
     {missing > 0 && <p className="mb-3 rounded-lg bg-destructive/10 p-2 text-sm">{ar(missing)} بطاقة دون معلم — أسند معلمًا لكل بطاقة لإكمال الخطوة.</p>}
-    <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm"><thead><tr className="text-right"><th className="p-2">الفصل</th><th className="p-2">المادة</th><th className="p-2">المعلم</th><th className="p-2">الحصص</th><th className="p-2">القاعة</th><th /></tr></thead><tbody>
+    <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm"><thead><tr className="text-right"><th className="p-2">الفصل</th><th className="p-2">المادة</th><th className="p-2">المجموعة</th><th className="p-2">المعلم</th><th className="p-2">الحصص</th><th className="p-2">القاعة</th><th /></tr></thead><tbody>
       {[...d.cards].sort((a, b) => (n.sec.get(a.section_id) ?? "").localeCompare(n.sec.get(b.section_id) ?? "", "ar")).map((c) => <tr key={c.id} className="border-t border-border">
         <td className="p-2">{n.sec.get(c.section_id)}</td><td className="p-2">{n.sub.get(c.subject_id)}</td>
+        <td className="p-1"><select aria-label="المجموعة" className={inp} value={c.class_group_id ?? ""} onChange={(e) => upd(c.id, { class_group_id: e.target.value || null })}><option value="">الفصل بالكامل</option>{d.classGroups.filter((g) => g.section_id === c.section_id).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></td>
         <td className="p-1"><select aria-label="المعلم" className={inp} value={c.tt_teacher_id ?? ""} onChange={(e) => upd(c.id, { tt_teacher_id: e.target.value || null })}><option value="">— اختر —</option>{d.teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select></td>
         <td className="w-24 p-1"><input type="number" min={1} max={20} aria-label="عدد الحصص" className={inp} defaultValue={c.weekly} onBlur={(e) => Number(e.target.value) !== c.weekly && upd(c.id, { weekly: Number(e.target.value) || 1 })} /></td>
         <td className="p-1"><select aria-label="القاعة" className={inp} value={c.room_id ?? ""} onChange={(e) => upd(c.id, { room_id: e.target.value || null })}><option value="">الفصل</option>{d.rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></td>
@@ -682,7 +735,7 @@ function CardsSec({ y, d, run }: SecProps) {
 
 function useEngine(d: Data) {
   return useMemo(() => {
-    const cards: BuilderCard[] = d.cards.map((c) => ({ id: c.id, teacher: c.tt_teacher_id, section: c.section_id, subject: c.subject_id, weekly: c.weekly, maxDaily: d.subjects.find((x) => x.id === c.subject_id)?.max_daily ?? 1 }));
+    const cards: BuilderCard[] = d.cards.map((c) => ({ id: c.id, teacher: c.tt_teacher_id, section: c.section_id, subject: c.subject_id, weekly: c.weekly, group: c.class_group_id, maxDaily: d.subjects.find((x) => x.id === c.subject_id)?.max_daily ?? 1 }));
     const f = d.fair ?? { max_daily: 6, max_consecutive: 4, spread_subjects: true };
     const rules = { days: d.days.filter((x) => x.active).map((x) => x.day_index), periods: d.periods.map((p) => p.period_no), maxDaily: f.max_daily, maxConsecutive: f.max_consecutive, spreadSubjects: f.spread_subjects };
     const un = new Set(d.avail.filter((a) => a.status === "unavailable").map((a) => `${a.tt_teacher_id}|${a.day}|${a.period}`));

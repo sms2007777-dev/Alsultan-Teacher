@@ -6818,6 +6818,39 @@ export type Database = {
           },
         ]
       }
+      tt_class_groups: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          section_id: string
+          year_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          section_id: string
+          year_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          section_id?: string
+          year_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tt_class_groups_section_id_fkey"
+            columns: ["section_id"]
+            isOneToOne: false
+            referencedRelation: "tt_sections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tt_days: {
         Row: {
           active: boolean
@@ -6968,6 +7001,7 @@ export type Database = {
       }
       tt_lesson_cards: {
         Row: {
+          class_group_id: string | null
           created_at: string
           id: string
           room_id: string | null
@@ -6979,6 +7013,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          class_group_id?: string | null
           created_at?: string
           id?: string
           room_id?: string | null
@@ -6989,6 +7024,7 @@ export type Database = {
           year_id: string
         }
         Update: {
+          class_group_id?: string | null
           created_at?: string
           id?: string
           room_id?: string | null
@@ -7093,6 +7129,7 @@ export type Database = {
           capacity: number | null
           created_at: string
           id: string
+          kind: string
           name: string
           year_id: string
         }
@@ -7101,6 +7138,7 @@ export type Database = {
           capacity?: number | null
           created_at?: string
           id?: string
+          kind?: string
           name: string
           year_id: string
         }
@@ -7108,6 +7146,7 @@ export type Database = {
           capacity?: number | null
           created_at?: string
           id?: string
+          kind?: string
           name?: string
           year_id?: string
         }
@@ -7158,23 +7197,32 @@ export type Database = {
         Row: {
           created_at: string
           grade_id: string
+          homeroom_teacher_id: string | null
           id: string
           name: string
+          room_id: string | null
+          students: number | null
           year_id: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
           grade_id: string
+          homeroom_teacher_id?: string | null
           id?: string
           name: string
+          room_id?: string | null
+          students?: number | null
           year_id: string
         }
         Update: {
           created_at?: string
           grade_id?: string
+          homeroom_teacher_id?: string | null
           id?: string
           name?: string
+          room_id?: string | null
+          students?: number | null
           year_id?: string
         }
         Relationships: [

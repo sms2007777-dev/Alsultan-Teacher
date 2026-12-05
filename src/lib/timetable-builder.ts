@@ -1,11 +1,17 @@
 /** محرك توزيع بطاقات الحصص على الجدول — منطق خالص قابل للاختبار. */
-export type BuilderCard = { id: string; teacher: string | null; section: string; subject: string; weekly: number; maxDaily?: number };
+export type BuilderCard = { id: string; teacher: string | null; section: string; subject: string; weekly: number; maxDaily?: number; group?: string | null };
 export type BuilderSlot = { card_id: string; day: number; period: number; locked?: boolean };
 export type BuilderRules = { days: number[]; periods: number[]; maxDaily: number; maxConsecutive: number; spreadSubjects: boolean };
 export type Unavailable = Set<string>; // `${teacher}|${day}|${period}`
 export type Conflict = { kind: "teacher" | "section" | "unavailable" | "daily" | "consecutive" | "unplaced"; message: string; cardId?: string };
 
 const key = (...p: (string | number)[]) => p.join("|");
+/** مجموعة البطاقة داخل الفصل: null = الفصل بالكامل. */
+export function groupsClash(occupied: (string | null)[], group: string | null) {
+  if (!occupied.length) return false;
+  if (group === null) return true;
+  return occupied.some((g) => g === null || g === group);
+}
 
 function seeded(seed: number) {
   let s = seed >>> 0 || 1;
@@ -13,13 +19,13 @@ function seeded(seed: number) {
 }
 
 class Grid {
-  teacher = new Map<string, string>(); section = new Map<string, string>();
+  teacher = new Map<string, string>(); section = new Map<string, { id: string; group: string | null }[]>();
   tDay = new Map<string, number>(); subDay = new Map<string, number>(); tCells = new Set<string>();
   constructor(private cards: Map<string, BuilderCard>) {}
   add(s: BuilderSlot) {
     const c = this.cards.get(s.card_id); if (!c) return;
     if (c.teacher) { this.teacher.set(key(c.teacher, s.day, s.period), c.id); this.tCells.add(key(c.teacher, s.day, s.period)); this.tDay.set(key(c.teacher, s.day), (this.tDay.get(key(c.teacher, s.day)) ?? 0) + 1); }
-    this.section.set(key(c.section, s.day, s.period), c.id);
+    const sk = key(c.section, s.day, s.period); this.section.set(sk, [...(this.section.get(sk) ?? []), { id: c.id, group: c.group ?? null }]);
     this.subDay.set(key(c.section, c.subject, s.day), (this.subDay.get(key(c.section, c.subject, s.day)) ?? 0) + 1);
   }
   run(teacher: string, day: number, period: number) {
@@ -31,7 +37,7 @@ class Grid {
 }
 
 export function canPlace(g: Grid, c: BuilderCard, day: number, period: number, rules: BuilderRules, unavailable: Unavailable, subjectCap: number) {
-  if (g.section.has(key(c.section, day, period))) return false;
+  if (groupsClash((g.section.get(key(c.section, day, period)) ?? []).map((x) => x.group), c.group ?? null)) return false;
   if ((g.subDay.get(key(c.section, c.subject, day)) ?? 0) >= subjectCap) return false;
   if (!c.teacher) return true;
   if (g.teacher.has(key(c.teacher, day, period))) return false;
@@ -77,12 +83,15 @@ export function generateTimetable(cards: BuilderCard[], rules: BuilderRules, una
 export function testTimetable(cards: BuilderCard[], slots: BuilderSlot[], rules: BuilderRules, unavailable: Unavailable, names: { card: (id: string) => string } = { card: (id) => id }) {
   const map = new Map(cards.map((c) => [c.id, c]));
   const out: Conflict[] = [];
-  const t = new Map<string, string>(), s = new Map<string, string>(), daily = new Map<string, number>(), count = new Map<string, number>();
+  const t = new Map<string, string>(), s = new Map<string, { id: string; group: string | null }[]>(), daily = new Map<string, number>(), count = new Map<string, number>();
   for (const sl of slots) {
     const c = map.get(sl.card_id); if (!c) continue;
     count.set(c.id, (count.get(c.id) ?? 0) + 1);
     const sk = key(c.section, sl.day, sl.period);
-    if (s.has(sk)) out.push({ kind: "section", cardId: c.id, message: `تعارض فصل: ${names.card(c.id)} مع ${names.card(s.get(sk) ?? "")}` }); else s.set(sk, c.id);
+    const occ = s.get(sk) ?? [];
+    const hit = occ.find((o) => groupsClash([o.group], c.group ?? null));
+    if (hit) out.push({ kind: "section", cardId: c.id, message: `تعارض فصل: ${names.card(c.id)} مع ${names.card(hit.id)}` });
+    s.set(sk, [...occ, { id: c.id, group: c.group ?? null }]);
     if (!c.teacher) continue;
     const tk = key(c.teacher, sl.day, sl.period);
     if (t.has(tk)) out.push({ kind: "teacher", cardId: c.id, message: `تعارض معلم: ${names.card(c.id)} مع ${names.card(t.get(tk) ?? "")}` }); else t.set(tk, c.id);

@@ -30,3 +30,24 @@ describe("timetable builder", () => {
     expect(c.filter((x) => x.kind === "unplaced").length).toBe(4);
   });
 });
+
+describe("مجموعات الفصل", () => {
+  it("قواعد التزامن", async () => {
+    const { groupsClash } = await import("./timetable-builder");
+    expect(groupsClash(["g1"], "g1")).toBe(true);
+    expect(groupsClash(["g1"], null)).toBe(true);
+    expect(groupsClash([null], "g1")).toBe(true);
+    expect(groupsClash(["g1"], "g2")).toBe(false);
+  });
+  it("اختبار الجدول يقبل مجموعتين مختلفتين ويرفض الفصل بالكامل معهما", () => {
+    const cs: BuilderCard[] = [
+      { id: "b", teacher: "t1", section: "s1", subject: "pe", weekly: 1, group: "boys" },
+      { id: "g", teacher: "t2", section: "s1", subject: "pe", weekly: 1, group: "girls" },
+      { id: "w", teacher: "t3", section: "s1", subject: "ar", weekly: 1 },
+    ];
+    const ok = testTimetable(cs.slice(0, 2), [{ card_id: "b", day: 0, period: 1 }, { card_id: "g", day: 0, period: 1 }], rules, new Set());
+    expect(ok.filter((c) => c.kind === "section")).toHaveLength(0);
+    const bad = testTimetable(cs, [{ card_id: "b", day: 0, period: 1 }, { card_id: "w", day: 0, period: 1 }], rules, new Set());
+    expect(bad.filter((c) => c.kind === "section")).toHaveLength(1);
+  });
+});
