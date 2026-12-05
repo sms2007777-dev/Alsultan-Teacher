@@ -40,8 +40,8 @@ type Period = { id: string; period_no: number; start_time: string; end_time: str
 
 type Data = {
   days: { id: string; day_index: number; name: string; active: boolean }[]; periods: Period[]; allPeriods: Period[]; special: { id: string; day_date: string; note: string; periods: unknown }[];
-  holidays: { id: string; name: string; start_date: string; end_date: string; kind: string }[]; stages: { id: string; name: string }[]; rooms: { id: string; name: string }[];
-  subjects: { id: string; name: string }[]; quotas: { id: string; subject_id: string; grade_id: string; weekly: number }[];
+  holidays: { id: string; name: string; start_date: string; end_date: string; kind: string }[]; stages: { id: string; name: string }[]; rooms: { id: string; name: string; capacity: number | null }[];
+  subjects: { id: string; name: string; short_name: string; color: string; kind: string; room_id: string | null; max_daily: number; allow_double: boolean; heavy: boolean; needs_room: boolean }[]; quotas: { id: string; subject_id: string; grade_id: string; weekly: number }[];
   teachers: { id: string; teacher_id: string | null; full_name: string; specialization: string; max_load: number }[];
   avail: { id: string; tt_teacher_id: string; day: number; period: number }[]; roles: { id: string; tt_teacher_id: string; role: string; reduction: number }[];
   grades: { id: string; name: string; sort: number; stage_id: string | null }[]; sections: { id: string; grade_id: string; name: string }[];
@@ -74,7 +74,7 @@ function BuilderPage() {
   const load = useCallback(async () => {
     if (!yearId) return;
     const q = (t: string, order = "created_at") => tb(t).select("*").eq("year_id", yearId).order(order);
-    const r = await Promise.all([q("tt_days", "day_index"), q("tt_periods", "sort"), q("tt_holidays", "start_date"), q("tt_stages", "sort"), q("tt_rooms"), q("tt_subjects"), tb("tt_subject_quotas").select("*").eq("year_id", yearId), q("tt_teachers", "full_name"), tb("tt_teacher_availability").select("*").eq("year_id", yearId), tb("tt_teacher_roles").select("*").eq("year_id", yearId), q("tt_grades", "sort"), q("tt_sections", "name"), q("tt_section_groups"), q("tt_lesson_cards"), tb("tt_timetable_slots").select("*").eq("year_id", yearId), q("tt_versions"), tb("tt_fairness_settings").select("*").eq("year_id", yearId).maybeSingle(), q("tt_special_days", "day_date")]);
+    const r = await Promise.all([q("tt_days", "day_index"), q("tt_periods", "sort"), q("tt_holidays", "start_date"), q("tt_stages", "sort"), q("tt_rooms"), q("tt_subjects", "sort"), tb("tt_subject_quotas").select("*").eq("year_id", yearId), q("tt_teachers", "full_name"), tb("tt_teacher_availability").select("*").eq("year_id", yearId), tb("tt_teacher_roles").select("*").eq("year_id", yearId), q("tt_grades", "sort"), q("tt_sections", "name"), q("tt_section_groups"), q("tt_lesson_cards"), tb("tt_timetable_slots").select("*").eq("year_id", yearId), q("tt_versions"), tb("tt_fairness_settings").select("*").eq("year_id", yearId).maybeSingle(), q("tt_special_days", "day_date")]);
     const v = r.map((x: { data: unknown }) => x.data ?? []);
     const all = v[1] as Period[];
     setD({ days: v[0], allPeriods: all, periods: all.filter((p) => !p.stage_id && p.kind === "teaching"), special: v[17], holidays: v[2], stages: v[3], rooms: v[4], subjects: v[5], quotas: v[6], teachers: v[7], avail: v[8], roles: v[9], grades: v[10], sections: v[11], groups: v[12], cards: v[13], slots: v[14], versions: v[15], fair: r[16].data ?? null } as Data);
@@ -371,20 +371,107 @@ function HolidayStrip({ d }: { d: Data }) {
 }
 const NameList = ({ rows, table, run }: { rows: { id: string; name: string }[]; table: string; run: SecProps["run"] }) => <ul className="mt-2 divide-y divide-border text-sm">{rows.map((r) => <li key={r.id} className="flex items-center justify-between py-1.5"><span>{r.name}</span><Del onClick={() => run(() => must(tb(table).delete().eq("id", r.id)))} /></li>)}</ul>;
 
+const SUBJECT_KINDS: Record<string, string> = { theory: "نظرية", lab: "معمل", physical: "بدنية", art: "فنية", activity: "نشاط" };
+const PALETTE = ["#2563eb", "#0d9488", "#ca8a04", "#16a34a", "#7c3aed", "#dc2626", "#ea580c", "#db2777", "#4d7c0f", "#78716c", "#475569"];
+type Tpl = { grades: string[]; subjects: { name: string; kind?: string; q?: number[] }[] };
+const TEMPLATES: Record<string, { l: string; t: Tpl }> = {
+  primary: { l: "قالب الابتدائي", t: { grades: ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"], subjects: [
+    { name: "قرآن ودراسات", q: [5, 5, 5, 5, 5, 5] }, { name: "لغتي", q: [8, 7, 6, 5, 5, 5] }, { name: "رياضيات", q: [5, 6, 6, 6, 6, 6] }, { name: "علوم", kind: "lab", q: [3, 3, 4, 4, 4, 4] },
+    { name: "اجتماعيات", q: [0, 0, 0, 2, 2, 2] }, { name: "لغة إنجليزية", q: [3, 3, 3, 3, 3, 3] }, { name: "مهارات رقمية", kind: "lab", q: [0, 0, 0, 2, 2, 2] }, { name: "تربية فنية", kind: "art", q: [2, 2, 2, 1, 1, 1] },
+    { name: "تربية بدنية", kind: "physical", q: [3, 3, 3, 2, 2, 2] }, { name: "مهارات حياتية وأسرية", q: [1, 1, 1, 1, 1, 1] }, { name: "نشاط", kind: "activity", q: [3, 3, 3, 2, 2, 2] } ] } },
+  middle: { l: "قالب المتوسط", t: { grades: ["أول متوسط", "ثاني متوسط", "ثالث متوسط"], subjects: [
+    { name: "الدراسات الإسلامية" }, { name: "القرآن الكريم" }, { name: "لغتي الخالدة" }, { name: "رياضيات" }, { name: "علوم", kind: "lab" }, { name: "الدراسات الاجتماعية" }, { name: "لغة إنجليزية" },
+    { name: "المهارات الرقمية", kind: "lab" }, { name: "التربية الفنية", kind: "art" }, { name: "التربية البدنية والدفاع عن النفس", kind: "physical" }, { name: "التفكير الناقد" }, { name: "المهارات الحياتية والأسرية" }, { name: "نشاط", kind: "activity" } ] } },
+  secondary: { l: "قالب الثانوي", t: { grades: ["أول ثانوي", "ثاني ثانوي", "ثالث ثانوي"], subjects: [
+    { name: "القرآن الكريم والتفسير" }, { name: "الحديث" }, { name: "الفقه" }, { name: "التوحيد" }, { name: "الكفايات اللغوية" }, { name: "رياضيات" }, { name: "الفيزياء", kind: "lab" }, { name: "الكيمياء", kind: "lab" },
+    { name: "الأحياء", kind: "lab" }, { name: "اللغة الإنجليزية" }, { name: "التقنية الرقمية", kind: "lab" }, { name: "التربية البدنية والصحية", kind: "physical" }, { name: "التفكير الناقد" }, { name: "التاريخ" }, { name: "الجغرافيا" }, { name: "نشاط", kind: "activity" } ] } },
+  empty: { l: "قالب فارغ", t: { grades: [], subjects: [] } },
+};
+/** حالة مجموع النصاب: أحمر عند التجاوز، أخضر حتى نقص حصة يوميًا كحد أقصى، برتقالي دون ذلك. */
+function quotaStatus(total: number, available: number, days: number) {
+  if (total > available) return "over";
+  return total >= available - days ? "ok" : "under";
+}
+
 function SubjectsSec({ y, d, run }: SecProps) {
+  const [sel, setSel] = useState<string>(d.subjects[0]?.id ?? "");
+  const [form, setForm] = useState<{ id?: string; name: string; short_name: string; color: string; kind: string } | null>(null);
+  const [tpl, setTpl] = useState("primary");
   const quota = (s: string, g: string) => d.quotas.find((q) => q.subject_id === s && q.grade_id === g);
   const setQuota = (s: string, g: string, v: number) => {
     const q = quota(s, g);
     return run(() => must(q ? (v > 0 ? tb("tt_subject_quotas").update({ weekly: v }).eq("id", q.id) : tb("tt_subject_quotas").delete().eq("id", q.id)) : v > 0 ? tb("tt_subject_quotas").insert({ year_id: y.id, subject_id: s, grade_id: g, weekly: v }) : Promise.resolve({ data: null, error: null })));
   };
+  const activeDays = d.days.filter((x) => x.active).length;
+  const available = activeDays * Math.min(d.periods.length, y.max_class_daily || d.periods.length);
+  const subj = d.subjects.find((s) => s.id === sel) ?? d.subjects[0];
+  const updS = (p: Record<string, unknown>) => subj && run(() => must(tb("tt_subjects").update(p).eq("id", subj.id)));
+  const applyTpl = () => run(async () => {
+    const t = TEMPLATES[tpl]?.t; if (!t) return;
+    const gIds: string[] = [];
+    for (const [i, gn] of t.grades.entries()) {
+      const ex = d.grades.find((g) => g.name === gn);
+      if (ex) gIds.push(ex.id); else { const g = await must(tb("tt_grades").insert({ year_id: y.id, name: gn, sort: d.grades.length + i }).select("id").single()) as { id: string }; gIds.push(g.id); }
+    }
+    for (const [i, s] of t.subjects.entries()) {
+      let sid = d.subjects.find((x) => x.name === s.name)?.id;
+      if (!sid) { const r = await must(tb("tt_subjects").insert({ year_id: y.id, name: s.name, kind: s.kind ?? "theory", color: PALETTE[i % PALETTE.length], sort: d.subjects.length + i, needs_room: s.kind === "lab" || s.kind === "physical" }).select("id").single()) as { id: string }; sid = r.id; }
+      const rows = (s.q ?? []).map((v, j) => ({ v, g: gIds[j] })).filter((x) => x.v > 0 && x.g && !quota(sid ?? "", x.g)).map((x) => ({ year_id: y.id, subject_id: sid, grade_id: x.g, weekly: x.v }));
+      if (rows.length) await must(tb("tt_subject_quotas").insert(rows));
+    }
+  }, "طُبق القالب — راجع الأرقام قبل الاعتماد");
+  const saveForm = () => form && run(async () => {
+    if (!form.name.trim()) throw new Error("اكتب اسم المادة");
+    const p = { name: form.name.trim(), short_name: form.short_name.trim(), color: form.color, kind: form.kind };
+    await must(form.id ? tb("tt_subjects").update(p).eq("id", form.id) : tb("tt_subjects").insert({ year_id: y.id, sort: d.subjects.length, ...p }));
+    setForm(null);
+  }, "حُفظت المادة");
+  const tog = (label: string, k: "allow_double" | "heavy" | "needs_room") => subj && <div className="flex items-center justify-between py-1.5 text-sm"><span>{label}</span><button type="button" role="switch" aria-checked={subj[k]} aria-label={label} onClick={() => updS({ [k]: !subj[k] })} className={`relative h-7 w-12 rounded-full transition ${subj[k] ? "bg-primary" : "bg-muted"}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-background shadow transition-all ${subj[k] ? "right-1" : "right-6"}`} /></button></div>;
+  const stCls = { ok: "border-primary/40 bg-primary/5 text-primary", under: "border-accent bg-accent/20 text-accent-foreground", over: "border-destructive bg-destructive/10 text-destructive" };
   return <>
-    <Card title="المواد الدراسية"><AddLine placeholder="اسم المادة" onAdd={(name) => run(() => must(tb("tt_subjects").insert({ year_id: y.id, name })))} /><NameList rows={d.subjects} table="tt_subjects" run={run} /></Card>
-    <Card title="النصاب الأسبوعي لكل صف">
-      {!d.grades.length ? <p className="text-sm text-muted-foreground">أضف الصفوف من «الصفوف والفصول» ليظهر جدول النصاب هنا.</p> : (
-        <div className="overflow-x-auto"><table className="w-full min-w-[480px] text-sm"><thead><tr><th className="p-2 text-right">المادة</th>{d.grades.map((g) => <th key={g.id} className="p-2">{g.name}</th>)}</tr></thead>
-          <tbody>{d.subjects.map((s) => <tr key={s.id} className="border-t border-border"><td className="p-2 font-medium">{s.name}</td>{d.grades.map((g) => <td key={g.id} className="p-1"><input type="number" min={0} max={20} aria-label={`نصاب ${s.name} ${g.name}`} className={`${inp} text-center`} defaultValue={quota(s.id, g.id)?.weekly ?? 0} onBlur={(e) => { const v = Number(e.target.value) || 0; if (v !== (quota(s.id, g.id)?.weekly ?? 0)) void setQuota(s.id, g.id, v); }} /></td>)}</tr>)}</tbody></table></div>
-      )}
-    </Card>
+    <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+      <div className="min-w-0"><h2 className="font-display text-2xl">المواد والنصاب</h2><p className="text-sm text-muted-foreground">النصاب الأسبوعي لكل مادة في كل صف، ومجموعه مقابل الحصص المتاحة</p></div>
+      <div className="flex flex-wrap gap-2">
+        <select aria-label="القالب" className="h-10 rounded-lg border border-border bg-background px-3 text-sm" value={tpl} onChange={(e) => setTpl(e.target.value)}>{Object.entries(TEMPLATES).map(([k, v]) => <option key={k} value={k}>{v.l}</option>)}</select>
+        <Button variant="outline" disabled={tpl === "empty"} onClick={() => { if (confirm("تطبيق القالب؟ تُضاف المواد والصفوف الناقصة فقط دون حذف الموجود.")) void applyTpl(); }}>تطبيق القالب</Button>
+        <Button onClick={() => setForm({ name: "", short_name: "", color: PALETTE[d.subjects.length % PALETTE.length] ?? "#2563eb", kind: "theory" })}><Plus className="h-4 w-4" />إضافة مادة</Button>
+      </div>
+    </div>
+    <p role="note" className="mb-4 rounded-xl border border-accent bg-accent/15 p-3 text-sm">⚠ <strong>راجع النصاب</strong> مع الخطة الدراسية المعتمدة من الوزارة للعام الحالي، فالأرقام في القوالب أولية وقابلة للتعديل.</p>
+    {form && <Card title={form.id ? "تعديل مادة" : "مادة جديدة"} actions={<Button size="icon" variant="ghost" aria-label="إغلاق" onClick={() => setForm(null)}><X className="h-4 w-4" /></Button>}>
+      <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto_auto] sm:items-end">
+        <label className="text-sm">اسم المادة<input className={inp} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+        <label className="text-sm">المختصر<input className={inp} value={form.short_name} onChange={(e) => setForm({ ...form, short_name: e.target.value })} /></label>
+        <label className="text-sm">النوع<select className={inp} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>{Object.entries(SUBJECT_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+        <label className="text-sm">اللون<input type="color" className="block h-10 w-14 rounded border border-border" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} /></label>
+        <Button onClick={saveForm}><Save className="h-4 w-4" />حفظ</Button>
+      </div>
+    </Card>}
+    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <Card title="مصفوفة النصاب الأسبوعي">
+        {!d.grades.length ? <p className="text-sm text-muted-foreground">طبّق قالبًا أو أضف الصفوف من «الصفوف والفصول» لتظهر الأعمدة.</p> : (
+          <div className="overflow-x-auto"><table className="w-full min-w-[560px] border-separate border-spacing-1 text-sm"><thead><tr><th />{d.grades.map((g) => <th key={g.id} className="rounded-lg bg-primary/10 p-2 text-primary">{g.name}</th>)}</tr></thead>
+            <tbody>{d.subjects.map((s) => <tr key={s.id}>
+              <td className={`rounded-lg p-0 ${subj?.id === s.id ? "ring-2 ring-primary" : ""}`}><div className="flex items-center gap-1 bg-muted/60 rounded-lg"><button type="button" onClick={() => setSel(s.id)} className="flex min-w-0 flex-1 items-center gap-2 p-2 text-right font-medium"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: s.color || "currentColor" }} /><span className="truncate">{s.name}</span></button><Button size="icon" variant="ghost" aria-label={`تعديل ${s.name}`} onClick={() => setForm({ id: s.id, name: s.name, short_name: s.short_name, color: s.color || "#2563eb", kind: s.kind })}>✎</Button><Del onClick={() => run(() => must(tb("tt_subjects").delete().eq("id", s.id)))} /></div></td>
+              {d.grades.map((g) => { const v = quota(s.id, g.id)?.weekly ?? 0; return <td key={g.id}><input inputMode="numeric" aria-label={`نصاب ${s.name} ${g.name}`} className={`h-11 w-full rounded-lg border bg-background text-center font-semibold outline-none focus:border-primary ${v ? "border-border" : "border-dashed border-border text-muted-foreground"}`} defaultValue={v ? ar(v) : "–"} key={`${s.id}${g.id}${v}`} onFocus={(e) => { if (e.target.value === "–") e.target.value = ""; }} onBlur={(e) => { const raw = e.target.value.replace(/[٠-٩]/g, (c) => String("٠١٢٣٤٥٦٧٨٩".indexOf(c))).replace(/[^0-9]/g, ""); const nv = Math.min(20, Number(raw) || 0); if (nv !== v) void setQuota(s.id, g.id, nv); else e.target.value = v ? ar(v) : "–"; }} /></td>; })}
+            </tr>)}
+            <tr><td className="rounded-lg bg-primary/10 p-2"><div className="font-bold text-primary">المجموع الأسبوعي</div><div className="text-xs text-muted-foreground">من {ar(available)} حصة متاحة</div></td>
+              {d.grades.map((g) => { const t = d.quotas.filter((q) => q.grade_id === g.id).reduce((a, q) => a + q.weekly, 0); const st = quotaStatus(t, available, activeDays); return <td key={g.id} data-status={st} className={`rounded-lg border p-2 text-center ${stCls[st]}`}><div className="text-lg font-bold">{ar(t)}</div><div className="text-xs">من {ar(available)}</div></td>; })}</tr>
+            </tbody></table>
+            <div className="mt-2 flex flex-wrap gap-4 text-xs text-muted-foreground"><span>🟩 المجموع ضمن المتاح</span><span>🟧 نقص عن الحصص المتاحة</span><span>🟥 تجاوز الحصص المتاحة</span></div>
+          </div>)}
+      </Card>
+      {subj ? <Card title={`خيارات مادة: ${subj.name}`}>
+        <div className="space-y-3">
+          <label className="block text-sm text-muted-foreground">نوع المادة<select className={`${inp} mt-1 text-foreground`} value={subj.kind} onChange={(e) => updS({ kind: e.target.value })}>{Object.entries(SUBJECT_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          <label className="block text-sm text-muted-foreground">القاعة المطلوبة<select className={`${inp} mt-1 text-foreground`} value={subj.room_id ?? ""} onChange={(e) => updS({ room_id: e.target.value || null })}><option value="">الفصل الدراسي</option>{d.rooms.map((r) => <option key={r.id} value={r.id}>{r.name}{r.capacity ? ` · يتسع لـ ${ar(r.capacity)} فصول` : ""}</option>)}</select></label>
+          {subj.room_id && <label className="block text-sm text-muted-foreground">سعة القاعة (عدد الفصول في الوقت نفسه)<input type="number" min={1} max={10} className={`${inp} mt-1 text-foreground`} defaultValue={d.rooms.find((r) => r.id === subj.room_id)?.capacity ?? 1} key={subj.room_id} onBlur={(e) => run(() => must(tb("tt_rooms").update({ capacity: Number(e.target.value) || 1 }).eq("id", subj.room_id)))} /></label>}
+          <label className="block text-sm text-muted-foreground">أقصى حصص يومية للفصل<select className={`${inp} mt-1 text-foreground`} value={subj.max_daily} onChange={(e) => updS({ max_daily: Number(e.target.value) })}>{[1, 2, 3].map((n) => <option key={n} value={n}>{ar(n)} حصة</option>)}</select></label>
+          {tog("حصتان متتاليتان", "allow_double")}{tog("مادة ثقيلة", "heavy")}{tog("تتطلب قاعة خاصة", "needs_room")}
+          {!d.rooms.length && <p className="text-xs text-muted-foreground">أضف القاعات والمعامل من الإعدادات لاختيارها هنا.</p>}
+        </div>
+      </Card> : <Card title="خيارات المادة"><p className="text-sm text-muted-foreground">اختر مادة من المصفوفة.</p></Card>}
+    </div>
   </>;
 }
 
@@ -502,7 +589,7 @@ function CardsSec({ y, d, run }: SecProps) {
 
 function useEngine(d: Data) {
   return useMemo(() => {
-    const cards: BuilderCard[] = d.cards.map((c) => ({ id: c.id, teacher: c.tt_teacher_id, section: c.section_id, subject: c.subject_id, weekly: c.weekly }));
+    const cards: BuilderCard[] = d.cards.map((c) => ({ id: c.id, teacher: c.tt_teacher_id, section: c.section_id, subject: c.subject_id, weekly: c.weekly, maxDaily: d.subjects.find((x) => x.id === c.subject_id)?.max_daily ?? 1 }));
     const f = d.fair ?? { max_daily: 6, max_consecutive: 4, spread_subjects: true };
     const rules = { days: d.days.filter((x) => x.active).map((x) => x.day_index), periods: d.periods.map((p) => p.period_no), maxDaily: f.max_daily, maxConsecutive: f.max_consecutive, spreadSubjects: f.spread_subjects };
     const un = new Set(d.avail.map((a) => `${a.tt_teacher_id}|${a.day}|${a.period}`));

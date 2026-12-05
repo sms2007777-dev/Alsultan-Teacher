@@ -1,5 +1,5 @@
 /** محرك توزيع بطاقات الحصص على الجدول — منطق خالص قابل للاختبار. */
-export type BuilderCard = { id: string; teacher: string | null; section: string; subject: string; weekly: number };
+export type BuilderCard = { id: string; teacher: string | null; section: string; subject: string; weekly: number; maxDaily?: number };
 export type BuilderSlot = { card_id: string; day: number; period: number; locked?: boolean };
 export type BuilderRules = { days: number[]; periods: number[]; maxDaily: number; maxConsecutive: number; spreadSubjects: boolean };
 export type Unavailable = Set<string>; // `${teacher}|${day}|${period}`
@@ -56,12 +56,12 @@ export function generateTimetable(cards: BuilderCard[], rules: BuilderRules, una
     queue.sort((x, y) => (tLoad.get(y.teacher ?? "") ?? 0) - (tLoad.get(x.teacher ?? "") ?? 0) + (rnd() - 0.5) * 6);
     const unplaced: string[] = [];
     for (const c of queue) {
-      const cap = rules.spreadSubjects ? Math.max(1, Math.ceil(c.weekly / rules.days.length)) : rules.periods.length;
+      const cap = c.maxDaily ? c.maxDaily : rules.spreadSubjects ? Math.max(1, Math.ceil(c.weekly / rules.days.length)) : rules.periods.length;
       const cells: [number, number][] = [];
       rules.days.forEach((d) => rules.periods.forEach((p) => cells.push([d, p])));
       cells.sort(() => rnd() - 0.5);
       let done = false;
-      for (const tryCap of [cap, rules.periods.length]) {
+      for (const tryCap of c.maxDaily ? [cap] : [cap, rules.periods.length]) {
         const hit = cells.find(([d, p]) => canPlace(g, c, d, p, rules, unavailable, tryCap));
         if (hit) { const s = { card_id: c.id, day: hit[0], period: hit[1] }; g.add(s); slots.push(s); done = true; break; }
       }
