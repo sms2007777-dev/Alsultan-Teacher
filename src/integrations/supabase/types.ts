@@ -7379,6 +7379,7 @@ export type Database = {
           day: number
           id: string
           period: number
+          status: string
           tt_teacher_id: string
           year_id: string
         }
@@ -7387,6 +7388,7 @@ export type Database = {
           day: number
           id?: string
           period: number
+          status?: string
           tt_teacher_id: string
           year_id: string
         }
@@ -7394,6 +7396,7 @@ export type Database = {
           day?: number
           id?: string
           period?: number
+          status?: string
           tt_teacher_id?: string
           year_id?: string
         }
@@ -7456,30 +7459,60 @@ export type Database = {
       }
       tt_teachers: {
         Row: {
+          color: string
           created_at: string
           full_name: string
           id: string
+          is_vacant: boolean
+          max_consecutive: number | null
+          max_daily: number | null
+          max_gaps: number | null
           max_load: number
+          phone: string
+          rest_day: number | null
+          short_name: string
           specialization: string
+          stage_ids: string[]
+          subject_ids: string[]
           teacher_id: string | null
           year_id: string
         }
         ComputedFields: never
         Insert: {
+          color?: string
           created_at?: string
           full_name: string
           id?: string
+          is_vacant?: boolean
+          max_consecutive?: number | null
+          max_daily?: number | null
+          max_gaps?: number | null
           max_load?: number
+          phone?: string
+          rest_day?: number | null
+          short_name?: string
           specialization?: string
+          stage_ids?: string[]
+          subject_ids?: string[]
           teacher_id?: string | null
           year_id: string
         }
         Update: {
+          color?: string
           created_at?: string
           full_name?: string
           id?: string
+          is_vacant?: boolean
+          max_consecutive?: number | null
+          max_daily?: number | null
+          max_gaps?: number | null
           max_load?: number
+          phone?: string
+          rest_day?: number | null
+          short_name?: string
           specialization?: string
+          stage_ids?: string[]
+          subject_ids?: string[]
           teacher_id?: string | null
           year_id?: string
         }
