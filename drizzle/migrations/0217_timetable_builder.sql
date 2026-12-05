@@ -1,0 +1,63 @@
+CREATE TABLE public.tt_academic_years(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL, sem1_start date, sem1_end date, sem2_start date, sem2_end date, source_year_id uuid, tested_at timestamptz, approved_at timestamptz, created_by uuid DEFAULT auth.uid(), created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE public.tt_stages(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), year_id uuid NOT NULL REFERENCES public.tt_academic_years(id) ON DELETE CASCADE, name text NOT NULL, sort smallint NOT NULL DEFAULT 0, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE public.tt_days(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), year_id uuid NOT NULL REFERENCES public.tt_academic_years(id) ON DELETE CASCADE, day_index smallint NOT NULL, name text NOT NULL, active boolean NOT NULL DEFAULT true, UNIQUE(year_id, day_index));
+CREATE TABLE public.tt_periods(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), year_id uuid NOT NULL REFERENCES public.tt_academic_years(id) ON DELETE CASCADE, period_no smallint NOT NULL, start_time text NOT NULL DEFAULT '', end_time text NOT NULL DEFAULT '', UNIQUE(year_id, period_no));
+CREATE TABLE public.tt_holidays(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), year_id uuid NOT NULL REFERENCES public.tt_academic_years(id) ON DELETE CASCADE, name text NOT NULL, start_date date NOT NULL, end_date date NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE public.tt_subjects(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), year_id uuid NOT NULL REFERENCES public.tt_academic_years(id) ON DELETE CASCADE, name text NOT NULL, color text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE public.tt_grades(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), year_id uuid NOT NULL REFERENCES public.tt_academic_years(id) ON DELETE CASCADE, stage_id uuid REFERENCES public.tt_stages(id) ON DELETE SET NULL, name text NOT NULL, sort smallint NOT NULL DEFAULT 0, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE public.tt_subject_quotas(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), year_id uuid NOT NULL REFERENCES public.tt_academic_years(id) ON DELETE CASCADE, subject_id uuid NOT NULL REFERENCES public.tt_subjects(id) ON DELETE CASCADE, grade_id uuid NOT NULL REFERENCES public.tt_grades(id) ON DELETE CASCADE, weekly smallint NOT NULL DEFAULT 1, UNIQUE(subject_id, grade_id));
+CREATE TABLE public.tt_sections(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), year_id uuid NOT NULL REFERENCES public.tt_academic_years(id) ON DELETE CASCADE, grade_id uuid NOT NULL REFERENCES public.tt_grades(id) ON DELETE CASCADE, name text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE public.tt_section_groups(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), year_id uuid NOT NULL REFERENCES public.tt_academic_years(id) ON DELETE CASCADE, name text NOT NULL, section_ids uuid[] NOT NULL DEFAULT '{}', created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE public.tt_rooms(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), year_id uuid NOT NULL REFERENCES public.tt_academic_years(id) ON DELETE CASCADE, name text NOT NULL, capacity smallint, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE public.tt_teachers(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), year_id uuid NOT NULL REFERENCES public.tt_academic_years(id) ON DELETE CASCADE, teacher_id uuid, full_name text NOT NULL, specialization text NOT NULL DEFAULT '', max_load smallint NOT NULL DEFAULT 24, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE public.tt_teacher_availability(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), year_id uuid NOT NULL REFERENCES public.tt_academic_years(id) ON DELETE CASCADE, tt_teacher_id uuid NOT NULL REFERENCES public.tt_teachers(id) ON DELETE CASCADE, day smallint NOT NULL, period smallint NOT NULL, UNIQUE(tt_teacher_id, day, period));
+CREATE TABLE public.tt_teacher_roles(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), year_id uuid NOT NULL REFERENCES public.tt_academic_years(id) ON DELETE CASCADE, tt_teacher_id uuid NOT NULL REFERENCES public.tt_teachers(id) ON DELETE CASCADE, role text NOT NULL, reduction smallint NOT NULL DEFAULT 0);
+CREATE TABLE public.tt_lesson_cards(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), year_id uuid NOT NULL REFERENCES public.tt_academic_years(id) ON DELETE CASCADE, subject_id uuid NOT NULL REFERENCES public.tt_subjects(id) ON DELETE CASCADE, section_id uuid NOT NULL REFERENCES public.tt_sections(id) ON DELETE CASCADE, tt_teacher_id uuid REFERENCES public.tt_teachers(id) ON DELETE SET NULL, room_id uuid REFERENCES public.tt_rooms(id) ON DELETE SET NULL, weekly smallint NOT NULL DEFAULT 1, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE public.tt_card_relations(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), year_id uuid NOT NULL REFERENCES public.tt_academic_years(id) ON DELETE CASCADE, card_a uuid NOT NULL REFERENCES public.tt_lesson_cards(id) ON DELETE CASCADE, card_b uuid NOT NULL REFERENCES public.tt_lesson_cards(id) ON DELETE CASCADE, kind text NOT NULL DEFAULT 'same_time');
+CREATE TABLE public.tt_timetable_slots(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), year_id uuid NOT NULL REFERENCES public.tt_academic_years(id) ON DELETE CASCADE, card_id uuid NOT NULL REFERENCES public.tt_lesson_cards(id) ON DELETE CASCADE, day smallint NOT NULL, period smallint NOT NULL, locked boolean NOT NULL DEFAULT false);
+CREATE TABLE public.tt_versions(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), year_id uuid NOT NULL REFERENCES public.tt_academic_years(id) ON DELETE CASCADE, name text NOT NULL, slots jsonb NOT NULL DEFAULT '[]', approved boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE public.tt_fairness_settings(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), year_id uuid NOT NULL UNIQUE REFERENCES public.tt_academic_years(id) ON DELETE CASCADE, max_daily smallint NOT NULL DEFAULT 6, max_consecutive smallint NOT NULL DEFAULT 4, spread_subjects boolean NOT NULL DEFAULT true);
+DO $$ DECLARE t text; BEGIN
+ FOREACH t IN ARRAY ARRAY['tt_academic_years','tt_stages','tt_days','tt_periods','tt_holidays','tt_subjects','tt_grades','tt_subject_quotas','tt_sections','tt_section_groups','tt_rooms','tt_teachers','tt_teacher_availability','tt_teacher_roles','tt_lesson_cards','tt_card_relations','tt_timetable_slots','tt_versions','tt_fairness_settings'] LOOP
+  EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO authenticated', t);
+  EXECUTE format('GRANT ALL ON public.%I TO service_role', t);
+  EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+  EXECUTE format('CREATE POLICY "admins manage %s" ON public.%I FOR ALL TO authenticated USING ((select public.has_role((select auth.uid()), ''admin''))) WITH CHECK ((select public.has_role((select auth.uid()), ''admin'')))', t, t);
+  IF t <> 'tt_academic_years' THEN EXECUTE format('CREATE INDEX ON public.%I (year_id)', t); END IF;
+ END LOOP; END $$;
+CREATE INDEX ON public.tt_subject_quotas(grade_id); CREATE INDEX ON public.tt_sections(grade_id); CREATE INDEX ON public.tt_teacher_availability(tt_teacher_id);
+CREATE INDEX ON public.tt_teacher_roles(tt_teacher_id); CREATE INDEX ON public.tt_lesson_cards(section_id); CREATE INDEX ON public.tt_lesson_cards(subject_id); CREATE INDEX ON public.tt_lesson_cards(tt_teacher_id); CREATE INDEX ON public.tt_lesson_cards(room_id);
+CREATE INDEX ON public.tt_card_relations(card_a); CREATE INDEX ON public.tt_card_relations(card_b); CREATE INDEX ON public.tt_timetable_slots(card_id); CREATE INDEX ON public.tt_grades(stage_id);
+
+CREATE OR REPLACE FUNCTION public.tt_copy_year(_src uuid, _name text) RETURNS uuid LANGUAGE plpgsql SECURITY INVOKER SET search_path=public AS $$
+DECLARE y uuid;
+BEGIN
+ IF NOT public.has_role(auth.uid(),'admin') THEN RAISE EXCEPTION 'غير مصرح'; END IF;
+ INSERT INTO tt_academic_years(name, source_year_id) VALUES (_name, _src) RETURNING id INTO y;
+ CREATE TEMP TABLE IF NOT EXISTS tt_map(o uuid PRIMARY KEY, n uuid NOT NULL) ON COMMIT DROP; DELETE FROM tt_map;
+ INSERT INTO tt_map SELECT id, gen_random_uuid() FROM tt_stages WHERE year_id=_src;
+ INSERT INTO tt_map SELECT id, gen_random_uuid() FROM tt_subjects WHERE year_id=_src;
+ INSERT INTO tt_map SELECT id, gen_random_uuid() FROM tt_grades WHERE year_id=_src;
+ INSERT INTO tt_map SELECT id, gen_random_uuid() FROM tt_sections WHERE year_id=_src;
+ INSERT INTO tt_map SELECT id, gen_random_uuid() FROM tt_rooms WHERE year_id=_src;
+ INSERT INTO tt_map SELECT id, gen_random_uuid() FROM tt_teachers WHERE year_id=_src;
+ INSERT INTO tt_map SELECT id, gen_random_uuid() FROM tt_lesson_cards WHERE year_id=_src;
+ INSERT INTO tt_stages(id,year_id,name,sort) SELECT m.n,y,name,sort FROM tt_stages s JOIN tt_map m ON m.o=s.id;
+ INSERT INTO tt_days(year_id,day_index,name,active) SELECT y,day_index,name,active FROM tt_days WHERE year_id=_src;
+ INSERT INTO tt_periods(year_id,period_no,start_time,end_time) SELECT y,period_no,start_time,end_time FROM tt_periods WHERE year_id=_src;
+ INSERT INTO tt_subjects(id,year_id,name,color) SELECT m.n,y,name,color FROM tt_subjects s JOIN tt_map m ON m.o=s.id;
+ INSERT INTO tt_grades(id,year_id,stage_id,name,sort) SELECT m.n,y,(SELECT n FROM tt_map WHERE o=g.stage_id),name,sort FROM tt_grades g JOIN tt_map m ON m.o=g.id;
+ INSERT INTO tt_subject_quotas(year_id,subject_id,grade_id,weekly) SELECT y,(SELECT n FROM tt_map WHERE o=q.subject_id),(SELECT n FROM tt_map WHERE o=q.grade_id),weekly FROM tt_subject_quotas q WHERE year_id=_src;
+ INSERT INTO tt_sections(id,year_id,grade_id,name) SELECT m.n,y,(SELECT n FROM tt_map WHERE o=s.grade_id),name FROM tt_sections s JOIN tt_map m ON m.o=s.id;
+ INSERT INTO tt_section_groups(year_id,name,section_ids) SELECT y,name,ARRAY(SELECT n FROM tt_map WHERE o=ANY(g.section_ids)) FROM tt_section_groups g WHERE year_id=_src;
+ INSERT INTO tt_rooms(id,year_id,name,capacity) SELECT m.n,y,name,capacity FROM tt_rooms r JOIN tt_map m ON m.o=r.id;
+ INSERT INTO tt_teachers(id,year_id,teacher_id,full_name,specialization,max_load) SELECT m.n,y,teacher_id,full_name,specialization,max_load FROM tt_teachers t JOIN tt_map m ON m.o=t.id;
+ INSERT INTO tt_teacher_availability(year_id,tt_teacher_id,day,period) SELECT y,(SELECT n FROM tt_map WHERE o=a.tt_teacher_id),day,period FROM tt_teacher_availability a WHERE year_id=_src;
+ INSERT INTO tt_teacher_roles(year_id,tt_teacher_id,role,reduction) SELECT y,(SELECT n FROM tt_map WHERE o=r.tt_teacher_id),role,reduction FROM tt_teacher_roles r WHERE year_id=_src;
+ INSERT INTO tt_lesson_cards(id,year_id,subject_id,section_id,tt_teacher_id,room_id,weekly) SELECT m.n,y,(SELECT n FROM tt_map WHERE o=c.subject_id),(SELECT n FROM tt_map WHERE o=c.section_id),(SELECT n FROM tt_map WHERE o=c.tt_teacher_id),(SELECT n FROM tt_map WHERE o=c.room_id),weekly FROM tt_lesson_cards c JOIN tt_map m ON m.o=c.id;
+ INSERT INTO tt_card_relations(year_id,card_a,card_b,kind) SELECT y,(SELECT n FROM tt_map WHERE o=r.card_a),(SELECT n FROM tt_map WHERE o=r.card_b),kind FROM tt_card_relations r WHERE year_id=_src;
+ INSERT INTO tt_fairness_settings(year_id,max_daily,max_consecutive,spread_subjects) SELECT y,max_daily,max_consecutive,spread_subjects FROM tt_fairness_settings WHERE year_id=_src;
+ RETURN y;
+END $$;
+REVOKE ALL ON FUNCTION public.tt_copy_year(uuid,text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.tt_copy_year(uuid,text) TO authenticated, service_role;

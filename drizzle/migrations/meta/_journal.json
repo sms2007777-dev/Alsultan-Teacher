@@ -1520,6 +1520,13 @@
       "when": 1796406787327,
       "tag": "0216_student_level_parent_access",
       "breakpoints": true
+    },
+    {
+      "idx": 217,
+      "version": "7",
+      "when": 1796464766820,
+      "tag": "0217_timetable_builder",
+      "breakpoints": true
     }
   ]
 }

@@ -6704,6 +6704,761 @@ export type Database = {
         }
         Relationships: []
       }
+      tt_academic_years: {
+        Row: {
+          approved_at: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          sem1_end: string | null
+          sem1_start: string | null
+          sem2_end: string | null
+          sem2_start: string | null
+          source_year_id: string | null
+          tested_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          sem1_end?: string | null
+          sem1_start?: string | null
+          sem2_end?: string | null
+          sem2_start?: string | null
+          source_year_id?: string | null
+          tested_at?: string | null
+        }
+        Update: {
+          approved_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          sem1_end?: string | null
+          sem1_start?: string | null
+          sem2_end?: string | null
+          sem2_start?: string | null
+          source_year_id?: string | null
+          tested_at?: string | null
+        }
+        Relationships: []
+      }
+      tt_card_relations: {
+        Row: {
+          card_a: string
+          card_b: string
+          id: string
+          kind: string
+          year_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          card_a: string
+          card_b: string
+          id?: string
+          kind?: string
+          year_id: string
+        }
+        Update: {
+          card_a?: string
+          card_b?: string
+          id?: string
+          kind?: string
+          year_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tt_card_relations_card_a_fkey"
+            columns: ["card_a"]
+            isOneToOne: false
+            referencedRelation: "tt_lesson_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tt_card_relations_card_b_fkey"
+            columns: ["card_b"]
+            isOneToOne: false
+            referencedRelation: "tt_lesson_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tt_card_relations_year_id_fkey"
+            columns: ["year_id"]
+            isOneToOne: false
+            referencedRelation: "tt_academic_years"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tt_days: {
+        Row: {
+          active: boolean
+          day_index: number
+          id: string
+          name: string
+          year_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          day_index: number
+          id?: string
+          name: string
+          year_id: string
+        }
+        Update: {
+          active?: boolean
+          day_index?: number
+          id?: string
+          name?: string
+          year_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tt_days_year_id_fkey"
+            columns: ["year_id"]
+            isOneToOne: false
+            referencedRelation: "tt_academic_years"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tt_fairness_settings: {
+        Row: {
+          id: string
+          max_consecutive: number
+          max_daily: number
+          spread_subjects: boolean
+          year_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          max_consecutive?: number
+          max_daily?: number
+          spread_subjects?: boolean
+          year_id: string
+        }
+        Update: {
+          id?: string
+          max_consecutive?: number
+          max_daily?: number
+          spread_subjects?: boolean
+          year_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tt_fairness_settings_year_id_fkey"
+            columns: ["year_id"]
+            isOneToOne: true
+            referencedRelation: "tt_academic_years"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tt_grades: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          sort: number
+          stage_id: string | null
+          year_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          sort?: number
+          stage_id?: string | null
+          year_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          sort?: number
+          stage_id?: string | null
+          year_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tt_grades_stage_id_fkey"
+            columns: ["stage_id"]
+            isOneToOne: false
+            referencedRelation: "tt_stages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tt_grades_year_id_fkey"
+            columns: ["year_id"]
+            isOneToOne: false
+            referencedRelation: "tt_academic_years"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tt_holidays: {
+        Row: {
+          created_at: string
+          end_date: string
+          id: string
+          name: string
+          start_date: string
+          year_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          end_date: string
+          id?: string
+          name: string
+          start_date: string
+          year_id: string
+        }
+        Update: {
+          created_at?: string
+          end_date?: string
+          id?: string
+          name?: string
+          start_date?: string
+          year_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tt_holidays_year_id_fkey"
+            columns: ["year_id"]
+            isOneToOne: false
+            referencedRelation: "tt_academic_years"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tt_lesson_cards: {
+        Row: {
+          created_at: string
+          id: string
+          room_id: string | null
+          section_id: string
+          subject_id: string
+          tt_teacher_id: string | null
+          weekly: number
+          year_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          room_id?: string | null
+          section_id: string
+          subject_id: string
+          tt_teacher_id?: string | null
+          weekly?: number
+          year_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          room_id?: string | null
+          section_id?: string
+          subject_id?: string
+          tt_teacher_id?: string | null
+          weekly?: number
+          year_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tt_lesson_cards_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "tt_rooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tt_lesson_cards_section_id_fkey"
+            columns: ["section_id"]
+            isOneToOne: false
+            referencedRelation: "tt_sections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tt_lesson_cards_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "tt_subjects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tt_lesson_cards_tt_teacher_id_fkey"
+            columns: ["tt_teacher_id"]
+            isOneToOne: false
+            referencedRelation: "tt_teachers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tt_lesson_cards_year_id_fkey"
+            columns: ["year_id"]
+            isOneToOne: false
+            referencedRelation: "tt_academic_years"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tt_periods: {
+        Row: {
+          end_time: string
+          id: string
+          period_no: number
+          start_time: string
+          year_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          end_time?: string
+          id?: string
+          period_no: number
+          start_time?: string
+          year_id: string
+        }
+        Update: {
+          end_time?: string
+          id?: string
+          period_no?: number
+          start_time?: string
+          year_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tt_periods_year_id_fkey"
+            columns: ["year_id"]
+            isOneToOne: false
+            referencedRelation: "tt_academic_years"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tt_rooms: {
+        Row: {
+          capacity: number | null
+          created_at: string
+          id: string
+          name: string
+          year_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          capacity?: number | null
+          created_at?: string
+          id?: string
+          name: string
+          year_id: string
+        }
+        Update: {
+          capacity?: number | null
+          created_at?: string
+          id?: string
+          name?: string
+          year_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tt_rooms_year_id_fkey"
+            columns: ["year_id"]
+            isOneToOne: false
+            referencedRelation: "tt_academic_years"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tt_section_groups: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          section_ids: string[]
+          year_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          section_ids?: string[]
+          year_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          section_ids?: string[]
+          year_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tt_section_groups_year_id_fkey"
+            columns: ["year_id"]
+            isOneToOne: false
+            referencedRelation: "tt_academic_years"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tt_sections: {
+        Row: {
+          created_at: string
+          grade_id: string
+          id: string
+          name: string
+          year_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          grade_id: string
+          id?: string
+          name: string
+          year_id: string
+        }
+        Update: {
+          created_at?: string
+          grade_id?: string
+          id?: string
+          name?: string
+          year_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tt_sections_grade_id_fkey"
+            columns: ["grade_id"]
+            isOneToOne: false
+            referencedRelation: "tt_grades"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tt_sections_year_id_fkey"
+            columns: ["year_id"]
+            isOneToOne: false
+            referencedRelation: "tt_academic_years"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tt_stages: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          sort: number
+          year_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          sort?: number
+          year_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          sort?: number
+          year_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tt_stages_year_id_fkey"
+            columns: ["year_id"]
+            isOneToOne: false
+            referencedRelation: "tt_academic_years"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tt_subject_quotas: {
+        Row: {
+          grade_id: string
+          id: string
+          subject_id: string
+          weekly: number
+          year_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          grade_id: string
+          id?: string
+          subject_id: string
+          weekly?: number
+          year_id: string
+        }
+        Update: {
+          grade_id?: string
+          id?: string
+          subject_id?: string
+          weekly?: number
+          year_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tt_subject_quotas_grade_id_fkey"
+            columns: ["grade_id"]
+            isOneToOne: false
+            referencedRelation: "tt_grades"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tt_subject_quotas_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "tt_subjects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tt_subject_quotas_year_id_fkey"
+            columns: ["year_id"]
+            isOneToOne: false
+            referencedRelation: "tt_academic_years"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tt_subjects: {
+        Row: {
+          color: string
+          created_at: string
+          id: string
+          name: string
+          year_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          color?: string
+          created_at?: string
+          id?: string
+          name: string
+          year_id: string
+        }
+        Update: {
+          color?: string
+          created_at?: string
+          id?: string
+          name?: string
+          year_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tt_subjects_year_id_fkey"
+            columns: ["year_id"]
+            isOneToOne: false
+            referencedRelation: "tt_academic_years"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tt_teacher_availability: {
+        Row: {
+          day: number
+          id: string
+          period: number
+          tt_teacher_id: string
+          year_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: number
+          id?: string
+          period: number
+          tt_teacher_id: string
+          year_id: string
+        }
+        Update: {
+          day?: number
+          id?: string
+          period?: number
+          tt_teacher_id?: string
+          year_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tt_teacher_availability_tt_teacher_id_fkey"
+            columns: ["tt_teacher_id"]
+            isOneToOne: false
+            referencedRelation: "tt_teachers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tt_teacher_availability_year_id_fkey"
+            columns: ["year_id"]
+            isOneToOne: false
+            referencedRelation: "tt_academic_years"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tt_teacher_roles: {
+        Row: {
+          id: string
+          reduction: number
+          role: string
+          tt_teacher_id: string
+          year_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          reduction?: number
+          role: string
+          tt_teacher_id: string
+          year_id: string
+        }
+        Update: {
+          id?: string
+          reduction?: number
+          role?: string
+          tt_teacher_id?: string
+          year_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tt_teacher_roles_tt_teacher_id_fkey"
+            columns: ["tt_teacher_id"]
+            isOneToOne: false
+            referencedRelation: "tt_teachers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tt_teacher_roles_year_id_fkey"
+            columns: ["year_id"]
+            isOneToOne: false
+            referencedRelation: "tt_academic_years"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tt_teachers: {
+        Row: {
+          created_at: string
+          full_name: string
+          id: string
+          max_load: number
+          specialization: string
+          teacher_id: string | null
+          year_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          full_name: string
+          id?: string
+          max_load?: number
+          specialization?: string
+          teacher_id?: string | null
+          year_id: string
+        }
+        Update: {
+          created_at?: string
+          full_name?: string
+          id?: string
+          max_load?: number
+          specialization?: string
+          teacher_id?: string | null
+          year_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tt_teachers_year_id_fkey"
+            columns: ["year_id"]
+            isOneToOne: false
+            referencedRelation: "tt_academic_years"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tt_timetable_slots: {
+        Row: {
+          card_id: string
+          day: number
+          id: string
+          locked: boolean
+          period: number
+          year_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          card_id: string
+          day: number
+          id?: string
+          locked?: boolean
+          period: number
+          year_id: string
+        }
+        Update: {
+          card_id?: string
+          day?: number
+          id?: string
+          locked?: boolean
+          period?: number
+          year_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tt_timetable_slots_card_id_fkey"
+            columns: ["card_id"]
+            isOneToOne: false
+            referencedRelation: "tt_lesson_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tt_timetable_slots_year_id_fkey"
+            columns: ["year_id"]
+            isOneToOne: false
+            referencedRelation: "tt_academic_years"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tt_versions: {
+        Row: {
+          approved: boolean
+          created_at: string
+          id: string
+          name: string
+          slots: NonNullable<Json>
+          year_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved?: boolean
+          created_at?: string
+          id?: string
+          name: string
+          slots?: NonNullable<Json>
+          year_id: string
+        }
+        Update: {
+          approved?: boolean
+          created_at?: string
+          id?: string
+          name?: string
+          slots?: NonNullable<Json>
+          year_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tt_versions_year_id_fkey"
+            columns: ["year_id"]
+            isOneToOne: false
+            referencedRelation: "tt_academic_years"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           id: string
@@ -7441,6 +8196,7 @@ export type Database = {
         Args: { _date: string; _year: number }
         Returns: Json
       }
+      tt_copy_year: { Args: { _name: string; _src: string }; Returns: string }
       visit_exchange_directory: {
         Args: Record<PropertyKey, never>
         Returns: Json
