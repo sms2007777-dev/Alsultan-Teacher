@@ -1,0 +1,2 @@
+ALTER TABLE public.tt_subjects ADD COLUMN short_name text NOT NULL DEFAULT '', ADD COLUMN kind text NOT NULL DEFAULT 'theory', ADD COLUMN room_id uuid REFERENCES public.tt_rooms(id) ON DELETE SET NULL, ADD COLUMN max_daily smallint NOT NULL DEFAULT 1, ADD COLUMN allow_double boolean NOT NULL DEFAULT false, ADD COLUMN heavy boolean NOT NULL DEFAULT false, ADD COLUMN needs_room boolean NOT NULL DEFAULT false, ADD COLUMN sort smallint NOT NULL DEFAULT 0;
+CREATE INDEX ON public.tt_subjects(room_id);

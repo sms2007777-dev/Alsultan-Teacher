@@ -7312,28 +7312,59 @@ export type Database = {
       }
       tt_subjects: {
         Row: {
+          allow_double: boolean
           color: string
           created_at: string
+          heavy: boolean
           id: string
+          kind: string
+          max_daily: number
           name: string
+          needs_room: boolean
+          room_id: string | null
+          short_name: string
+          sort: number
           year_id: string
         }
         ComputedFields: never
         Insert: {
+          allow_double?: boolean
           color?: string
           created_at?: string
+          heavy?: boolean
           id?: string
+          kind?: string
+          max_daily?: number
           name: string
+          needs_room?: boolean
+          room_id?: string | null
+          short_name?: string
+          sort?: number
           year_id: string
         }
         Update: {
+          allow_double?: boolean
           color?: string
           created_at?: string
+          heavy?: boolean
           id?: string
+          kind?: string
+          max_daily?: number
           name?: string
+          needs_room?: boolean
+          room_id?: string | null
+          short_name?: string
+          sort?: number
           year_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "tt_subjects_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "tt_rooms"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "tt_subjects_year_id_fkey"
             columns: ["year_id"]
