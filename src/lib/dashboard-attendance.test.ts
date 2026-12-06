@@ -11,3 +11,6 @@ describe('رسم حضور جميع المنسوبين', () => {
   it('لا يفترض حضور الاسم غير المرصود', () => { expect(dashboardAttendance([person('t', false)], empty)).toEqual({ present: 0, absent: 0, training: 0, pending: 1, total: 1 }); });
   it('لا يكرر أصحاب السجلين عند توحيد الهوية', () => { expect(dashboardAttendance(mergeHadouriPeople([person('t', false, '100'), person('s', true, '100')]), empty).total).toBe(1); });
 });
+it('الدورة ضمن الحضور مع الاحتفاظ بعدد التدريب كمعلومة', () => {
+  expect(dashboardAttendance([person('t', false)], { ...empty, teacher_absences: [{ teacher_id: 't', excused: true, excuse_note: 'دورة تدريبية', leave_uploaded: true }] })).toEqual({ present: 1, absent: 0, training: 1, pending: 0, total: 1 });
+});

@@ -22,7 +22,7 @@ import { filterLatenessReport } from "@/lib/lateness-report";
 import { Button } from "@/components/ui/button";
 import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { PersonRow, RecordRow, StatCard, StatCardContent, StatusSegment } from "@/components/record-presentation";
-import { isTrainingAbsence, requiresAbsenceAccountability, trainingAbsencePatch } from "@/lib/absence-accountability";
+import { countedAbsences, isTrainingAbsence, requiresAbsenceAccountability, trainingAbsencePatch } from "@/lib/absence-accountability";
 import { AttendanceDayModeControl } from "@/components/attendance-day-mode";
 import { HadouriImport } from "@/components/hadouri-import";
 import { LEAVE_TYPES } from "@/lib/attendance-links";
@@ -115,8 +115,8 @@ function MyAttendance() {
       supabase.from("teacher_absences").select("absence_date, excused, excuse_note").eq("teacher_id", id).gte("absence_date", yStart(CUR_YEAR)).lte("absence_date", yEnd(CUR_YEAR)).order("absence_date", { ascending: false }),
       supabase.from("teacher_lateness").select("*").eq("teacher_id", id).gte("late_date", yStart(CUR_YEAR)).lte("late_date", yEnd(CUR_YEAR)).order("late_date", { ascending: false }),
     ]);
-    setAbsences((a.data ?? []).map((r) => r.absence_date));
-    setAbsExcused(new Set((a.data ?? []).filter((r) => r.excused).map((r) => r.absence_date)));
+    setAbsences(countedAbsences(a.data ?? []).map((r) => r.absence_date));
+    setAbsExcused(new Set(countedAbsences(a.data ?? []).filter((r) => r.excused).map((r) => r.absence_date)));
     setAbsenceNotes(new Map((a.data ?? []).map(r => [r.absence_date, r.excuse_note ?? ""])));
     setLates((l.data ?? []) as Late[]);
   }
@@ -251,6 +251,7 @@ function Absence({ teachers, initialDate = '' }: { teachers: Teacher[]; initialD
   async function toggleTraining(id: string) {
     const enabled = !isTrainingAbsence({ excused: excusedIds.has(id), excuse_note: excuseNotes.get(id) });
     const patch = trainingAbsencePatch(enabled);
+    if (enabled && !absent.has(id)) setAbsent(prev => new Set([...prev, id]));
     if (saved.has(id)) {
       const tbl = teachers.find(t => t.id === id)?.staff ? "staff_absences" : "teacher_absences";
       const { error } = await supabase.from(tbl).update(patch).eq("absence_date", date).eq("teacher_id", id);
@@ -288,9 +289,11 @@ function Absence({ teachers, initialDate = '' }: { teachers: Teacher[]; initialD
     }
     setSaved(new Set(absent)); setSaving(false);
     setExcusedIds((prev) => new Set([...prev].filter((id) => absent.has(id))));
-    setOk(`تم حفظ الغياب بنجاح (${ar(absent.size)} غائب، ${ar(teachers.length - absent.size)} حاضر)`);
+    setOk(`تم حفظ الغياب بنجاح (${ar(absent.size - [...absent].filter(id => isTrainingAbsence({ excused: excusedIds.has(id), excuse_note: excuseNotes.get(id) })).length)} غائب، ${ar(teachers.length - absent.size + [...absent].filter(id => isTrainingAbsence({ excused: excusedIds.has(id), excuse_note: excuseNotes.get(id) })).length)} حاضر)`);
   }
 
+  const trainingIds = new Set([...absent].filter(id => isTrainingAbsence({ excused: excusedIds.has(id), excuse_note: excuseNotes.get(id) })));
+  const absenceCount = absent.size - trainingIds.size;
   const list = teachers.filter((t) => t.full_name.includes(q.trim()) && (personFilter === "all" || (personFilter === "staff" ? t.staff : !t.staff)));
   return (
     <section className="ds-rise">
@@ -300,8 +303,8 @@ function Absence({ teachers, initialDate = '' }: { teachers: Teacher[]; initialD
         <div className="basis-full"><DayOffBanner date={date} note="لا يُسمح بالإدخال في أيام الإجازات حسب التقويم المدرسي." /></div>
       </div>
       <div className="attendance-summary">
-        <StatCard label="حاضر" value={teachers.length - absent.size} tone="present" />
-        <StatCard label="غائب" value={absent.size} tone="absent" />
+        <StatCard label="حاضر" value={teachers.length - absenceCount} tone="present" />
+        <StatCard label="غائب" value={absenceCount} tone="absent" />
       </div>
       <div className="attendance-search relative"><Search className="absolute right-3 top-3.5 h-4 w-4 text-muted-foreground" /><input placeholder="بحث باسم المعلم" value={q} onChange={(e) => setQ(e.target.value)} className={`${inputCls} pr-9`} /></div>
       <div className="mt-3 flex flex-wrap gap-2">{([['all', 'الكل'], ['teacher', 'المعلمون'], ['staff', 'الإداريون']] as const).map(([key, label]) => <Button key={key} variant={personFilter === key ? 'default' : 'outline'} className="person-filter-chip" size="sm" aria-pressed={personFilter === key} onClick={() => setPersonFilter(key)}>{label}</Button>)}</div>
@@ -313,9 +316,9 @@ function Absence({ teachers, initialDate = '' }: { teachers: Teacher[]; initialD
         {list.map((t) => {
           const a = absent.has(t.id);
           return (
-            <PersonRow key={t.id} name={t.full_name} role={t.specialization} badge={t.staff ? "إداري" : null} tone={t.staff ? "gold" : "royal"} note={<span className={a ? "text-destructive" : "text-success"}>{a ? (excusedIds.has(t.id) ? "غائب بعذر" : "غائب") : attendancePresenceLabel(dayMode)}</span>} actions={<StatusSegment name={t.full_name} value={a ? "absent" : "present"} options={["present", "absent"]} onChange={status => { if ((status === "absent") !== a) toggle(t.id); }} />}>
-              {a && <Button type="button" size="sm" variant={isTrainingAbsence({ excused: excusedIds.has(t.id), excuse_note: excuseNotes.get(t.id) }) ? "default" : "outline"} aria-pressed={isTrainingAbsence({ excused: excusedIds.has(t.id), excuse_note: excuseNotes.get(t.id) })} disabled={saving} onClick={e => { e.preventDefault(); void toggleTraining(t.id); }}>لديه دورة تدريبية</Button>}
-              {a && saved.has(t.id) && (
+            <PersonRow key={t.id} name={t.full_name} role={t.specialization} badge={t.staff ? "إداري" : null} tone={t.staff ? "gold" : "royal"} note={<span className={a && !trainingIds.has(t.id) ? "text-destructive" : "text-success"}>{trainingIds.has(t.id) ? "حاضر — دورة تدريبية" : a ? (excusedIds.has(t.id) ? "غائب بعذر" : "غائب") : attendancePresenceLabel(dayMode)}</span>} actions={<StatusSegment name={t.full_name} value={a && !trainingIds.has(t.id) ? "absent" : "present"} options={["present", "absent"]} onChange={status => { if (trainingIds.has(t.id) || (status === "absent") !== a) { if (trainingIds.has(t.id) && status === "absent") void toggleTraining(t.id); else toggle(t.id); } }} />}>
+              {<Button type="button" size="sm" variant={isTrainingAbsence({ excused: excusedIds.has(t.id), excuse_note: excuseNotes.get(t.id) }) ? "default" : "outline"} aria-pressed={isTrainingAbsence({ excused: excusedIds.has(t.id), excuse_note: excuseNotes.get(t.id) })} disabled={saving} onClick={e => { e.preventDefault(); void toggleTraining(t.id); }}>لديه دورة تدريبية</Button>}
+              {a && !trainingIds.has(t.id) && saved.has(t.id) && (
                 <>
                   <button type="button" onClick={(e) => { e.preventDefault(); toggleExcuse(t.id); }} title="تعديل يدوي: تحويل بين بعذر وبدون عذر" className={`rounded-full border px-3 py-1 text-xs transition ${excusedIds.has(t.id) ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:border-primary hover:text-primary"}`}>{excusedIds.has(t.id) ? "بعذر ✓ (إلغاء)" : "بدون عذر ← تحويل إلى عذر"}</button>
                   {excusedIds.has(t.id) && excuseNotes.get(t.id) && <span className="max-w-44 truncate text-[11px] text-primary" title={excuseNotes.get(t.id)}>سبب العذر: {excuseNotes.get(t.id)}</span>}
@@ -326,7 +329,7 @@ function Absence({ teachers, initialDate = '' }: { teachers: Teacher[]; initialD
         })}
       </div>
       <div className="attendance-save flex flex-wrap items-center justify-between gap-3">
-        <div><span className="block text-sm font-bold">{ar(teachers.length - absent.size)} حاضر · {ar(absent.size)} غائب</span><span className="text-xs text-muted-foreground">{dirty ? "لديك تغييرات غير محفوظة" : "لا توجد تغييرات"}</span></div>
+        <div><span className="block text-sm font-bold">{ar(teachers.length - absent.size + [...absent].filter(id => isTrainingAbsence({ excused: excusedIds.has(id), excuse_note: excuseNotes.get(id) })).length)} حاضر · {ar(absent.size - [...absent].filter(id => isTrainingAbsence({ excused: excusedIds.has(id), excuse_note: excuseNotes.get(id) })).length)} غائب</span><span className="text-xs text-muted-foreground">{dirty ? "لديك تغييرات غير محفوظة" : "لا توجد تغييرات"}</span></div>
         <Button onClick={save} disabled={!dirty || saving}>{saving ? "جارٍ الحفظ…" : "حفظ الغياب"}</Button>
       </div>
     </section>
@@ -759,13 +762,13 @@ function Reports({ teachers, year = CUR_YEAR }: { teachers: Teacher[]; year?: nu
       if (isAll) {
         setAbsences([]); setLates([]);
         const mk = (tbl: "teacher_absences" | "staff_absences") => supabase.from(tbl).select("teacher_id, absence_date, excused, excuse_note").order("absence_date", { ascending: false }).limit(5000).gte("absence_date", from > ys ? from : ys).lte("absence_date", to && to < ye ? to : ye);
-        Promise.all([mk("teacher_absences"), mk("staff_absences")]).then(([a, b]) => { if (live) { setAllAbs([...(a.data ?? []), ...(b.data ?? [])].sort((x, y) => y.absence_date.localeCompare(x.absence_date))); setLoading(false); } });
+        Promise.all([mk("teacher_absences"), mk("staff_absences")]).then(([a, b]) => { if (live) { setAllAbs(countedAbsences([...(a.data ?? []), ...(b.data ?? [])]).sort((x, y) => y.absence_date.localeCompare(x.absence_date))); setLoading(false); } });
       } else {
         setAllAbs([]); setAllLate([]);
         let qs = supabase.from(teachers.find((t) => t.id === teacherId)?.staff ? "staff_absences" : "teacher_absences").select("absence_date, excused, excuse_note").eq("teacher_id", teacherId).order("absence_date", { ascending: false });
         qs = qs.gte("absence_date", from > ys ? from : ys);
         qs = qs.lte("absence_date", to && to < ye ? to : ye);
-        qs.then(({ data }) => { if (live) { setAbsences((data ?? []).map((r) => r.absence_date)); setAbsEx(new Set((data ?? []).filter((r) => r.excused).map((r) => r.absence_date))); setAbsNotes(new Map((data ?? []).filter((r) => r.excuse_note).map((r) => [r.absence_date, r.excuse_note as string]))); setLoading(false); } });
+        qs.then(({ data }) => { if (live) { setAbsences(countedAbsences(data ?? []).map((r) => r.absence_date)); setAbsEx(new Set(countedAbsences(data ?? []).filter((r) => r.excused).map((r) => r.absence_date))); setAbsNotes(new Map((data ?? []).filter((r) => r.excuse_note).map((r) => [r.absence_date, r.excuse_note as string]))); setLoading(false); } });
       }
     } else {
       if (isAll) {
@@ -1694,7 +1697,7 @@ function AbsenceFollowup({ teachers, initialDate = '' }: { teachers: Teacher[]; 
   const list = rows.filter((r) => matchesFollowup(r, filter, deductedKeys) && (!q || (names[r.teacher_id] ?? "").includes(q)));
   const dayName = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ar-SA", { weekday: "long" });
   const hijri = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" });
-  const count = (value: FollowupFilter) => rows.filter(r => matchesFollowup(r, value, deductedKeys)).length;
+  const count = (value: FollowupFilter) => countedAbsences(rows).filter(r => matchesFollowup(r, value, deductedKeys)).length;
   const summaries: { value: FollowupFilter; label: string }[] = [{ value: 'all', label: 'إجمالي الغيابات' }, { value: 'accountability', label: 'مساءلة غير منجزة' }, { value: 'leave', label: 'إجازة لم تُرفع' }, { value: 'uploaded', label: 'تم رفع الإجازة' }, { value: 'deducted', label: 'تم الحسم' }];
   return (
     <div className="grid gap-4">
@@ -1710,8 +1713,8 @@ function AbsenceFollowup({ teachers, initialDate = '' }: { teachers: Teacher[]; 
           {[...new Set(list.map(r => r.absence_date))].map(date => <section key={date}>
             <div className="record-day"><span>{dayName(date)} — {hijri(date)} — {date}</span><span className="record-day-count">{ar(list.filter(r => r.absence_date === date).length)}</span></div>
             <div className="person-list">{list.filter(r => r.absence_date === date).map(r => (
-            <RecordRow key={r.id} name={names[r.teacher_id] ?? "—"} role={teachers.find(t => t.id === r.teacher_id)?.specialization} tone={r.tbl === "staff_absences" ? "gold" : "royal"} status="absent" statusLabel={r.excused ? <>بعذر{r.excuse_note ? `: ${r.excuse_note}` : ""}</> : "غائب"} time={`${dayName(r.absence_date)} — ${hijri(r.absence_date)} — ${r.absence_date}`}>
-              {isTrainingAbsence(r) ? <span className="text-sm font-medium text-primary">دورة تدريبية — لا تلزم مساءلة</span> : r.leave_uploaded && !r.accountability_done
+            <RecordRow key={r.id} name={names[r.teacher_id] ?? "—"} role={teachers.find(t => t.id === r.teacher_id)?.specialization} tone={r.tbl === "staff_absences" ? "gold" : "royal"} status={isTrainingAbsence(r) ? "present" : "absent"} statusLabel={isTrainingAbsence(r) ? "حاضر — دورة تدريبية" : r.excused ? <>بعذر{r.excuse_note ? `: ${r.excuse_note}` : ""}</> : "غائب"} time={`${dayName(r.absence_date)} — ${hijri(r.absence_date)} — ${r.absence_date}`}>
+              {isTrainingAbsence(r) ? <span className="text-sm font-medium text-primary">حاضر — دورة تدريبية (لا تلزم مساءلة)</span> : r.leave_uploaded && !r.accountability_done
                 ? <button disabled title="رُفعت الإجازة فلا تلزم المساءلة" className="cursor-not-allowed rounded-xl border border-border bg-muted px-4 py-2 text-sm font-medium text-muted-foreground line-through opacity-60">عمل المساءلة — لا تلزم</button>
                 : <button onClick={() => toggle(r, "accountability_done")} className={`rounded-xl px-4 py-2 text-sm font-medium transition ${r.accountability_done ? "bg-primary text-primary-foreground" : "border border-destructive/40 bg-destructive/5 text-destructive"}`}>{r.accountability_done ? "✓ تم عمل المساءلة" : "عمل المساءلة"}</button>}
               {isDeductedAbsence(r, deductedKeys) ? <span className="text-sm font-semibold text-primary">✓ تم الحسم</span> : <Button variant={r.leave_uploaded ? "default" : "outline"} onClick={() => toggle(r, "leave_uploaded")}>{r.leave_uploaded ? "✓ تم رفع الإجازة" : "لم يتم رفع الإجازة"}</Button>}

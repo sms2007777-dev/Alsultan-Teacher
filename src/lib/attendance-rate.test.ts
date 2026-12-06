@@ -24,3 +24,14 @@ describe('نسبة الغياب', () => {
   it('تكون نسبة الغياب دون عذر صفرًا عندما يكون الغياب كله بعذر', () => { const result = calc([row('2026-11-02', false, true)]); expect(result.rate).toBe(20); expect(result.unexcusedRate).toBe(0); });
   it('لا تحسب الإجازة المرفوعة في نسبة الغياب دون عذر', () => { const result = calc([row('2026-11-01', true, false), row('2026-11-02')]); expect(result.unexcusedRate).toBe(25); });
 });
+it('الدورة حضور ضمن أيام العمل حتى مع إجازة مرفوعة', () => {
+  const training = { ...row('2026-11-02', true, true), excuse_note: 'دورة تدريبية' };
+  for (const uploaded of [false, true]) {
+    const result = attendanceRate(cal, '2026-11-01', '2026-11-07', '2026-11-07', [training], uploaded);
+    expect(result.eligible).toBe(5);
+    expect(result.absent).toBe(0);
+    expect(result.leave).toBe(0);
+    expect(result.rate).toBe(0);
+  }
+  expect(attendanceRateDetails(cal, '2026-11-01', '2026-11-07', '2026-11-07', [training])[0]).toMatchObject({ status: 'حاضر — دورة تدريبية', note: 'دورة تدريبية' });
+});

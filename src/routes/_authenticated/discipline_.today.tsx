@@ -1,3 +1,4 @@
+import { countedAbsences } from "@/lib/absence-accountability";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
@@ -76,13 +77,13 @@ function TodayPage() {
         supabase.from("morning_assembly").select("teacher_id").eq("assembly_date", dateKey).eq("absent", true),
         supabase.from("staff_assembly").select("teacher_id").eq("assembly_date", dateKey).eq("absent", true),
         isAdmin ? Promise.resolve({ data: null }) : supabase.rpc("my_person_names"),
-        supabase.from("teacher_absences").select("teacher_id").eq("absence_date", dateKey),
-        supabase.from("staff_absences").select("teacher_id").eq("absence_date", dateKey),
+        supabase.from("teacher_absences").select("teacher_id,excused,excuse_note").eq("absence_date", dateKey),
+        supabase.from("staff_absences").select("teacher_id,excused,excuse_note").eq("absence_date", dateKey),
       ]);
       if (off) return;
       setAbsenceCount(teacherAbsences.error || staffAbsences.error ? null : new Set([
-        ...(teacherAbsences.data ?? []).map((row) => `teacher:${row.teacher_id}`),
-        ...(staffAbsences.data ?? []).map((row) => `staff:${row.teacher_id}`),
+        ...countedAbsences(teacherAbsences.data ?? []).map((row) => `teacher:${row.teacher_id}`),
+        ...countedAbsences(staffAbsences.data ?? []).map((row) => `staff:${row.teacher_id}`),
       ]).size);
       const mine = new Set(((me.data as string[] | null) ?? []).map((n) => n.trim()));
       const own = (n: string | null | undefined) => isAdmin || (!!n && mine.has(n.trim()));

@@ -1,6 +1,6 @@
 import { buildPlans, buildResults, type AnalysisLike } from './results-progress';
 import { attendanceRate } from './attendance-rate';
-import { isTrainingAbsence } from './absence-accountability';
+import { countedAbsences } from './absence-accountability';
 import type { SchoolCalendar } from './school-weeks';
 
 export type FollowupTeacher = { id: string; full_name: string; specialization: string };
@@ -21,8 +21,8 @@ export function teacherFollowupRows(teachers: FollowupTeacher[], analyses: Follo
       const scores = buildResults([a]).filter(r => Number.isFinite(r.score) && r.score >= 0 && r.score <= r.max);
       return { id: a.id, title: a.title || a.exam_type, subject: a.subject, grade: a.grade, section: a.section, count: scores.length, average: scores.length ? scores.reduce((s, r) => s + r.pct, 0) / scores.length : null, shared: a.teacher_ids.length > 1 };
     });
-    const datedAbsences = absences.filter(a => a.teacher_id === teacher.id && a.absence_date >= from && a.absence_date <= to && a.absence_date <= asOf);
-    const rate = attendanceRate(calendar, from, to, asOf, datedAbsences.map(a => ({ ...a, leave_uploaded: a.leave_uploaded || isTrainingAbsence(a) })));
+    const datedAbsences = countedAbsences(absences).filter(a => a.teacher_id === teacher.id && a.absence_date >= from && a.absence_date <= to && a.absence_date <= asOf);
+    const rate = attendanceRate(calendar, from, to, asOf, datedAbsences);
     return { ...teacher, remedial, support, results, absences: datedAbsences, attendance: rate };
   });
 }

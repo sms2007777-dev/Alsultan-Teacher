@@ -1,3 +1,4 @@
+import { countedAbsences } from "@/lib/absence-accountability";
 import { useEffect, useState } from 'react';
 import { includedAttendancePeople } from '@/lib/attendance-roster-browser';
 import { createPortal } from 'react-dom';
@@ -44,8 +45,8 @@ export function AbsenceDeductions() {
     const responses = await Promise.all([
       supabase.from('teachers').select('id,full_name,national_id,specialization'),
       supabase.from('staff').select('id,full_name,national_id,position'),
-      supabase.from('teacher_absences').select('teacher_id,absence_date,excused').order('absence_date',{ascending:false}),
-      supabase.from('staff_absences').select('teacher_id,absence_date,excused').order('absence_date',{ascending:false}),
+      supabase.from('teacher_absences').select('teacher_id,absence_date,excused,excuse_note').order('absence_date',{ascending:false}),
+      supabase.from('staff_absences').select('teacher_id,absence_date,excused,excuse_note').order('absence_date',{ascending:false}),
       supabase.from('absence_deduction_decisions').select('*').order('created_at',{ascending:false}),
       supabase.from('absence_deduction_settings').select('letter_text').eq('id',1).maybeSingle(),
       supabase.from('school_profile').select('school_name,print_school,principal_name').eq('id',1).maybeSingle(),
@@ -53,7 +54,7 @@ export function AbsenceDeductions() {
     const [t,s,a,b,r,settings,profile] = responses;
     if (responses.some(x=>x.error)) { setMsg('تعذّر تحميل بيانات قرارات الحسم');setLoading(false);return; }
     try { setPeople((await includedAttendancePeople([...(t.data??[]).map(p=>({...p,specialty:p.specialization,staff:false})),...(s.data??[]).map(p=>({...p,specialty:p.position,staff:true}))])).sort((a,b)=>a.full_name.localeCompare(b.full_name,'ar'))); } catch { setMsg('تعذر تحميل استبعادات الدوام'); setLoading(false); return; }
-    setAbsences([...(a.data??[]).map(r=>({...r,staff:false})),...(b.data??[]).map(r=>({...r,staff:true}))]);
+    setAbsences(countedAbsences([...(a.data??[]).map(r=>({...r,staff:false})),...(b.data??[]).map(r=>({...r,staff:true}))]));
     setRecords(r.data??[]);setDefaultText(settings.data?.letter_text??'');
     if(profile.data) setSchool({school_name:profile.data.print_school||profile.data.school_name,principal_name:profile.data.principal_name});
     setLoading(false);

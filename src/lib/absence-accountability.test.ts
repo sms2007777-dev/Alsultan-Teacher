@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isTrainingAbsence, requiresAbsenceAccountability, trainingAbsencePatch } from "./absence-accountability";
+import { countedAbsences, isTrainingAbsence, requiresAbsenceAccountability, trainingAbsencePatch } from "./absence-accountability";
 
 describe("استثناء الدورة التدريبية من المساءلة", () => {
   it("يسجل الدورة كعذر مستقل دون الادعاء برفع إجازة", () => {
@@ -18,4 +18,9 @@ describe("استثناء الدورة التدريبية من المساءلة",
   it("يحافظ على استثناء الإجازة المرفوعة", () => {
     expect(requiresAbsenceAccountability({ leave_uploaded: true, excused: true, excuse_note: "إجازة مرضية" })).toBe(false);
   });
+});
+it("يستثني الدورة من الغياب ويحفظ الإجازة المرضية والسجل الأصلي", () => {
+  const rows = [trainingAbsencePatch(true), { excused: true, excuse_note: "إجازة مرضية" }, trainingAbsencePatch(false)];
+  expect(countedAbsences(rows)).toEqual([rows[1], rows[2]]);
+  expect(rows).toHaveLength(3);
 });

@@ -74,3 +74,7 @@ describe("ارتباط سجلات الدوام", () => {
     expect(projectAssembly([], [{ teacher_id: "t", late_date: "2026-11-12", kind: "morning", excused: true }], [absence])[0]?.excused).toBe(false);
   });
 });
+it('الدورة لا تحول حضور الطابور إلى غياب دوام', () => {
+  const assembly = { teacher_id: 't', assembly_date: '2026-11-12', absent: false, inactive: false };
+  expect(projectAssembly([assembly], [], [{ ...absence, excused: true, excuse_note: 'دورة تدريبية' }])).toEqual([assembly]);
+});

@@ -13,3 +13,7 @@ export function requiresAbsenceAccountability(row: AbsenceStatus) {
 export function trainingAbsencePatch(enabled: boolean) {
   return { excused: enabled, excuse_note: enabled ? TRAINING_ABSENCE_NOTE : "" };
 }
+/** Training is attendance for statistics, but remains off-site for duty coverage. */
+export function countedAbsences<T extends AbsenceStatus>(rows: T[]): T[] {
+  return rows.filter(row => !isTrainingAbsence(row));
+}

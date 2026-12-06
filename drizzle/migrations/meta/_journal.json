@@ -1674,6 +1674,13 @@
       "when": 1796555614069,
       "tag": "0238_timetable_readonly_all_registered",
       "breakpoints": true
+    },
+    {
+      "idx": 239,
+      "version": "7",
+      "when": 1796564698676,
+      "tag": "0239_training_counts_as_attendance",
+      "breakpoints": true
     }
   ]
 }

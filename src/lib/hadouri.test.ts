@@ -36,7 +36,9 @@ describe('Hadouri reviewed daily import', () => {
   });
   it('keeps training exempt under the existing absence rules', () => {
     const training = { teacher_id: 't', excused: true, excuse_note: 'دورة تدريبية', leave_uploaded: false };
-    expect(dailyHadouriRows([teacher], { ...state, teacher_absences: [training] })[0]?.status).toBe('دورة تدريبية');
+    expect(dailyHadouriRows([teacher], { ...state, teacher_absences: [training] })[0]?.status).toBe('حاضر');
+    expect(dailyHadouriRows([teacher], { ...state, teacher_absences: [training] })[0]?.note).toBe('دورة تدريبية');
+    expect(dailyHadouriRows([teacher], { ...state, teacher_absences: [training] })[0]?.excused).toBe(true);
     expect(automaticAbsenceRecords([{ ...training, absence_date: '2026-11-23' }], [], [])).toHaveLength(0);
   });
   it('accepts lateness excuses without rewriting arrival or minutes and removes eligibility', () => {

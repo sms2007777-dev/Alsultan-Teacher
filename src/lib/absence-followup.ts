@@ -13,7 +13,7 @@ export function matchesFollowup(row: FollowupAbsence, filter: FollowupFilter, ke
   const deducted = isDeductedAbsence(row, keys);
   if (filter === 'deducted') return deducted;
   if (filter === 'leave') return !deducted && !row.leave_uploaded && !isTrainingAbsence(row);
-  if (filter === 'uploaded') return !deducted && row.leave_uploaded;
+  if (filter === 'uploaded') return !deducted && row.leave_uploaded && !isTrainingAbsence(row);
   if (filter === 'accountability') return !row.accountability_done && requiresAbsenceAccountability(row);
   return true;
 }

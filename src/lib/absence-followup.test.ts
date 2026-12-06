@@ -22,4 +22,9 @@ describe('absence followup deductions', () => {
     expect(matchesFollowup({ ...row, accountability_done: true }, 'accountability', keys)).toBe(false);
     expect(matchesFollowup({ ...row, leave_uploaded: true, excused: true }, 'accountability', keys)).toBe(false);
   });
+});it('الدورة ليست إجازة مرفوعة أو غيابًا مطلوب المساءلة', () => {
+  const training = { ...row, excused: true, excuse_note: 'دورة تدريبية', leave_uploaded: true };
+  expect(matchesFollowup(training, 'uploaded', new Set())).toBe(false);
+  expect(matchesFollowup(training, 'accountability', new Set())).toBe(false);
+  expect(training.leave_uploaded).toBe(true);
 });

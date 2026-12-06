@@ -1,4 +1,4 @@
-import { isTrainingAbsence } from './absence-accountability';
+import { countedAbsences, isTrainingAbsence } from './absence-accountability';
 
 export type HadouriPerson = { id: string; full_name: string; staff: boolean; role: string; national_id: string; aliases?: { id: string; staff: boolean; full_name: string }[] };
 export type HadouriShift = { active_season: string; summer_start: string; winter_start: string; summer_from: string | null; winter_from: string | null };
@@ -85,14 +85,18 @@ export function rowProblem(row: HadouriDraft, person: HadouriPerson | undefined,
 }
 export function dailyHadouriRows(people: HadouriPerson[], state: HadouriState) {
   return people.map(p => {
-    const { abs, late, entries } = recordsFor(p, state);
+    const linked = recordsFor(p, state);
+    const training = linked.abs.some(isTrainingAbsence);
+    const abs = countedAbsences(linked.abs);
+    const { late, entries } = linked;
     const entry = entries[0];
     const minutes = late.reduce((s, l) => s + l.minutes, 0);
     const conflict = (abs.length > 0 && (late.length > 0 || entry?.status === 'present')) || (entry?.status === 'absent' && late.length > 0) || (entry?.status === 'present' && late.some(l => l.minutes !== entry.minutes || (!!l.event_time && l.event_time.slice(0, 5) !== entry.arrival_time)));
     const excusedMinutes = late.filter(l => l.excused).reduce((s, l) => s + l.minutes, 0);
-    const excused = abs.length ? abs.every(a => a.excused || a.leave_uploaded) : late.length ? late.every(l => l.excused) : false;
+    const excused = training ? true : abs.length ? abs.every(a => a.excused || a.leave_uploaded) : late.length ? late.every(l => l.excused) : false;
     const excuseNotes = [...new Set([...abs.map(a => `غياب ${a.excused || a.leave_uploaded ? 'بعذر' : 'بدون عذر'}`), ...late.map(l => `تأخر ${l.excused ? 'بعذر' : 'بدون عذر'}`)])];
-    if (!abs.length && entry?.status === 'absent') excuseNotes.unshift('غياب بدون عذر');
-    return { ...p, excused, status: conflict ? 'تعارض يحتاج مراجعة' : abs.length ? (abs.every(isTrainingAbsence) ? 'دورة تدريبية' : 'غياب') : late.length ? 'متأخر' : entry?.status === 'present' ? 'حاضر' : entry?.status === 'absent' ? 'غياب' : 'لم يُرصد وقت الحضور', arrival: entry?.status === 'present' ? entry.arrival_time ?? '—' : late[0]?.event_time ?? '—', minutes, excusedMinutes, netMinutes: minutes - excusedMinutes, note: excuseNotes.join('، ') };
+    if (training) excuseNotes.unshift('دورة تدريبية');
+    if (!training && !abs.length && entry?.status === 'absent') excuseNotes.unshift('غياب بدون عذر');
+    return { ...p, training, excused, status: conflict ? 'تعارض يحتاج مراجعة' : abs.length ? 'غياب' : training ? 'حاضر' : late.length ? 'متأخر' : entry?.status === 'present' ? 'حاضر' : entry?.status === 'absent' ? 'غياب' : 'لم يُرصد وقت الحضور', arrival: entry?.status === 'present' ? entry.arrival_time ?? '—' : late[0]?.event_time ?? '—', minutes, excusedMinutes, netMinutes: minutes - excusedMinutes, note: excuseNotes.join('، ') };
   });
 }

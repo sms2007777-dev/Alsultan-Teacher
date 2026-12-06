@@ -1,3 +1,4 @@
+import { countedAbsences } from "@/lib/absence-accountability";
 import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -75,7 +76,7 @@ function CalendarPage() {
   useEffect(() => {
     if (!teacherId) { setLates([]); setAbsent(false); return; }
     supabase.from("teacher_lateness").select("*").eq("teacher_id", teacherId).eq("late_date", date).then(({ data }) => setLates((data ?? []) as Late[]));
-    supabase.from("teacher_absences").select("id").eq("teacher_id", teacherId).eq("absence_date", date).then(({ data }) => setAbsent((data ?? []).length > 0));
+    supabase.from("teacher_absences").select("id,excused,excuse_note").eq("teacher_id", teacherId).eq("absence_date", date).then(({ data }) => setAbsent(countedAbsences(data ?? []).length > 0));
   }, [teacherId, date]);
 
   const dayPeriods = periods.filter((p) => p.season === season);

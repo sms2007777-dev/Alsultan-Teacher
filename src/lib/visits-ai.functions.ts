@@ -1,3 +1,4 @@
+import { countedAbsences } from "./absence-accountability";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -80,7 +81,7 @@ export const analyzeVisit = createServerFn({ method: "POST" })
     const [t, prev, abs, late, asg, mad, work] = await Promise.all([
       sb.from("teachers").select("full_name, specialization").eq("id", tid).maybeSingle(),
       sb.from("class_visits").select("visit_date, total, max_total, subject").eq("teacher_id", tid).neq("id", v.id).order("visit_date", { ascending: false }).limit(5),
-      sb.from("teacher_absences").select("excused").eq("teacher_id", tid),
+      sb.from("teacher_absences").select("excused, excuse_note").eq("teacher_id", tid),
       sb.from("teacher_lateness").select("minutes, excused").eq("teacher_id", tid),
       sb.from("teacher_assignments").select("subject, grade, section, periods").eq("teacher_id", tid),
       sb.from("madrasati_report_rows").select("week_start, prep, homework, enrichment, exams, other").eq("teacher_id", tid).order("week_start", { ascending: false }).limit(8),
@@ -93,7 +94,7 @@ export const analyzeVisit = createServerFn({ method: "POST" })
     const platform = {
       المعلم: t.data?.full_name, التخصص: t.data?.specialization,
       الأنصبة: (asg.data ?? []).map((a) => `${a.subject} ${a.grade} ${a.section} (${a.periods})`),
-      الغياب: { المجموع: abs.data?.length ?? 0, بدون_عذر: (abs.data ?? []).filter((x) => !x.excused).length },
+      الغياب: { المجموع: countedAbsences(abs.data ?? []).length, بدون_عذر: countedAbsences(abs.data ?? []).filter((x) => !x.excused).length },
       التأخر: { المرات: lateRows.length, الدقائق: lateRows.reduce((s, x) => s + (x.minutes || 0), 0) },
       منصة_مدرستي_آخر_الأسابيع: mad.data ?? [],
       متابعة_أعمال_المعلم: work.data ?? [],

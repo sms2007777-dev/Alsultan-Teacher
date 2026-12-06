@@ -1,3 +1,4 @@
+import { countedAbsences } from "@/lib/absence-accountability";
 import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { mergeDual } from "@/lib/people";
 import { DayOffBanner } from "@/hooks/use-school-day-off";
@@ -73,12 +74,12 @@ function AssemblyPage() {
     const read = async (table: "morning_assembly" | "staff_assembly" | "teacher_absences" | "staff_absences", school: boolean) => {
       const rows: unknown[] = [];
       for (let offset = 0; ; offset += 1000) {
-        const column = school ? "absence_date" : "assembly_date";
-        const result = await supabase.from(table).select(school ? "teacher_id,absence_date" : "teacher_id,assembly_date,absent,inactive")
-          .gte(column, `${y}-01-01`).lte(column, `${y}-12-31`).order("id").range(offset, offset + 999);
+        const result = table === "teacher_absences" || table === "staff_absences"
+          ? await supabase.from(table).select("teacher_id,absence_date,excused,excuse_note").gte("absence_date", `${y}-01-01`).lte("absence_date", `${y}-12-31`).order("id").range(offset, offset + 999)
+          : await supabase.from(table).select("teacher_id,assembly_date,absent,inactive").gte("assembly_date", `${y}-01-01`).lte("assembly_date", `${y}-12-31`).order("id").range(offset, offset + 999);
         if (result.error) throw result.error;
         const batch = result.data ?? [];
-        rows.push(...batch);
+        rows.push(...(school ? countedAbsences(batch as LinkedAbsence[]) : batch));
         if (batch.length < 1000) return rows;
       }
     };

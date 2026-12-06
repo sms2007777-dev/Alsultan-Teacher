@@ -1,3 +1,4 @@
+import { countedAbsences } from "./absence-accountability";
 import { supabase } from "@/integrations/supabase/client";
 import { pct, SOURCES, type Block, type SourceKey } from "./school-reports";
 import { loadGradingVisits } from "./grading-followup-data";
@@ -73,11 +74,11 @@ export async function fetchBlock(key: SourceKey, r: Range, teacherIds: string[])
     }
     case "attendance": {
       const [{ data: ab }, { data: la }, tc] = await Promise.all([
-        byT(rng(supabase.from("teacher_absences").select("teacher_id, excused"), "absence_date", r), teacherIds),
+        byT(rng(supabase.from("teacher_absences").select("teacher_id, excused, excuse_note"), "absence_date", r), teacherIds),
         byT(rng(supabase.from("teacher_lateness").select("teacher_id, minutes, excused"), "late_date", r), teacherIds),
         supabase.from("teachers").select("id", { count: "exact", head: true }),
       ]);
-      const a = ab ?? [], l = la ?? [];
+      const a = countedAbsences(ab ?? []), l = la ?? [];
       const exA = a.filter((x) => x.excused).length;
       const mins = l.reduce((s, x) => s + (x.minutes ?? 0), 0);
       const people = new Set([...a, ...l].map((x) => x.teacher_id)).size;

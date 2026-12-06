@@ -22,7 +22,7 @@ describe('teacher follow-up', () => {
   it('excludes uploaded leave and training from actual absence while retaining their details', () => {
     const rows = project([source], ['2026-11-01', '2026-11-02', '2026-11-03'].map((date, i) => ({ teacher_id: 't1', absence_date: date, excused: i === 2, excuse_note: i === 2 ? 'دورة تدريبية' : '', leave_uploaded: i === 1 })));
     expect(rows[0]?.attendance.absent).toBe(1);
-    expect(rows[0]?.attendance.leave).toBe(2);
-    expect(rows[0]?.absences).toHaveLength(3);
+    expect(rows[0]?.attendance.leave).toBe(1);
+    expect(rows[0]?.absences).toHaveLength(2);
   });
 });
