@@ -45,7 +45,7 @@ type RelationRow = { id: string; name: string; kind: string; card_a: string; car
 type Data = {
   days: { id: string; day_index: number; name: string; active: boolean }[]; periods: Period[]; allPeriods: Period[]; special: { id: string; day_date: string; note: string; periods: unknown }[];
   holidays: { id: string; name: string; start_date: string; end_date: string; kind: string }[]; stages: { id: string; name: string }[]; rooms: { id: string; name: string; capacity: number | null; kind: string }[]; classGroups: { id: string; section_id: string; name: string }[];
-  subjects: { id: string; name: string; short_name: string; color: string; kind: string; room_id: string | null; max_daily: number; allow_double: boolean; heavy: boolean; needs_room: boolean }[]; quotas: { id: string; subject_id: string; grade_id: string; weekly: number }[];
+  subjects: { id: string; name: string; short_name: string; color: string; kind: string; room_id: string | null; max_daily: number; allow_double: boolean; heavy: boolean; needs_room: boolean; avoid_first?: boolean; avoid_after_break?: boolean }[]; quotas: { id: string; subject_id: string; grade_id: string; weekly: number }[];
   teachers: { id: string; teacher_id: string | null; full_name: string; specialization: string; max_load: number; short_name: string; phone: string; color: string; stage_ids: string[]; subject_ids: string[]; is_vacant: boolean; max_daily: number | null; max_consecutive: number | null; max_gaps: number | null; rest_day: number | null }[];
   avail: { id: string; tt_teacher_id: string; day: number; period: number; status: string }[]; roles: { id: string; tt_teacher_id: string; role: string; reduction: number }[];
   grades: { id: string; name: string; sort: number; stage_id: string | null }[]; sections: { id: string; grade_id: string; name: string; homeroom_teacher_id: string | null; room_id: string | null; students: number | null }[];
@@ -125,10 +125,10 @@ function BuilderPage() {
           <span className="text-muted-foreground">/</span><span className="text-sm font-medium">بناء الجدول الدراسي</span>
         </div>
       </header>
-      <div className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-8">
+      <div className="mx-auto max-w-[1600px] px-4 pb-16 pt-6 sm:px-8">
         <YearBar years={years} yearId={yearId} setYearId={setYearId} onChange={async (id) => { setYearId(id); await loadYears(); }} />
         {!year ? <p className="mt-10 text-center text-muted-foreground">{loading ? "جارٍ التحميل…" : "أنشئ عامًا دراسيًا للبدء."}</p> : (
-          <div className="mt-6 grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+          <div className="mt-6 grid gap-6 lg:grid-cols-[180px_minmax(0,1fr)]">
             <nav className="no-print flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible" aria-label="أقسام بناء الجدول">
               {NAV.map(({ k, l, I }) => {
                 const open = unlocked(k);
@@ -751,9 +751,9 @@ function CardsSec({ y, d, run }: SecProps) {
 
 function useEngine(d: Data) {
   return useMemo(() => {
-    const cards: BuilderCard[] = d.cards.map((c) => ({ id: c.id, teacher: c.tt_teacher_id, section: c.section_id, subject: c.subject_id, weekly: c.weekly, group: c.class_group_id, consecutive: c.consecutive, room: c.room_id ?? d.subjects.find((x) => x.id === c.subject_id)?.room_id ?? null, teacherMaxDaily: d.teachers.find((t) => t.id === c.tt_teacher_id)?.max_daily ?? null, teacherMaxConsecutive: d.teachers.find((t) => t.id === c.tt_teacher_id)?.max_consecutive ?? null, teacherMaxGaps: d.teachers.find((t) => t.id === c.tt_teacher_id)?.max_gaps ?? null, maxDaily: d.subjects.find((x) => x.id === c.subject_id)?.max_daily ?? 1 }));
+    const cards: BuilderCard[] = d.cards.map((c) => ({ id: c.id, teacher: c.tt_teacher_id, section: c.section_id, subject: c.subject_id, weekly: c.weekly, group: c.class_group_id, consecutive: c.consecutive, avoidFirst: d.subjects.find((x) => x.id === c.subject_id)?.avoid_first ?? false, avoidAfterBreak: d.subjects.find((x) => x.id === c.subject_id)?.avoid_after_break ?? false, room: c.room_id ?? d.subjects.find((x) => x.id === c.subject_id)?.room_id ?? null, teacherMaxDaily: d.teachers.find((t) => t.id === c.tt_teacher_id)?.max_daily ?? null, teacherMaxConsecutive: d.teachers.find((t) => t.id === c.tt_teacher_id)?.max_consecutive ?? null, teacherMaxGaps: d.teachers.find((t) => t.id === c.tt_teacher_id)?.max_gaps ?? null, maxDaily: d.subjects.find((x) => x.id === c.subject_id)?.max_daily ?? 1 }));
     const f = d.fair ?? { max_daily: 6, max_consecutive: 4, spread_subjects: true };
-    const rules = { days: d.days.filter((x) => x.active).map((x) => x.day_index), periods: d.periods.map((p) => p.period_no), maxDaily: f.max_daily, maxConsecutive: f.max_consecutive, spreadSubjects: f.spread_subjects, rooms: Object.fromEntries(d.rooms.map((r) => [r.id, r.capacity ?? 1])), teachers: Object.fromEntries(d.teachers.map((t) => [t.id, { maxDaily: t.max_daily ?? f.max_daily, maxConsecutive: t.max_consecutive ?? f.max_consecutive, maxGaps: t.max_gaps }])) };
+    const rules = { days: d.days.filter((x) => x.active).map((x) => x.day_index), periods: d.periods.map((p) => p.period_no), maxDaily: f.max_daily, maxConsecutive: f.max_consecutive, spreadSubjects: f.spread_subjects, afterBreak: d.allPeriods.filter((p) => !p.stage_id).sort((a,b) => a.sort-b.sort).filter((p,i,all) => p.kind === "teaching" && all[i-1]?.kind === "break").map((p) => p.period_no), rooms: Object.fromEntries(d.rooms.map((r) => [r.id, r.capacity ?? 1])), teachers: Object.fromEntries(d.teachers.map((t) => [t.id, { maxDaily: t.max_daily ?? f.max_daily, maxConsecutive: t.max_consecutive ?? f.max_consecutive, maxGaps: t.max_gaps }])) };
     const un = new Set(d.avail.filter((a) => a.status === "unavailable").map((a) => `${a.tt_teacher_id}|${a.day}|${a.period}`));
     return { cards, rules, un, relations: d.relations };
   }, [d]);
@@ -797,7 +797,7 @@ function ReportsSec({ d }: { d: Data }) {
   const list = kind === "section" ? d.sections.map((s) => [s.id, n.sec.get(s.id) ?? ""]) : d.teachers.map((t) => [t.id, t.full_name]);
   const cur = id || list[0]?.[0] || "";
   const days = d.days.filter((x) => x.active);
-  const cell = (day: number, p: number) => d.slots.find((s) => { const c = d.cards.find((x) => x.id === s.card_id); return s.day === day && s.period === p && c && (kind === "section" ? c.section_id === cur : c.tt_teacher_id === cur); });
+  const cell = (day: number, p: number) => d.slots.find((s) => { const c = d.cards.find((x) => x.id === s.card_id); return s.day === day && s.period === p && c && (kind === "section" ? c.section_id === cur : (s.tt_teacher_id ?? c.tt_teacher_id) === cur); });
   return <Card title="التقارير" actions={<Button onClick={() => void printPage()}><Printer className="h-4 w-4" />طباعة</Button>}>
     <div className="no-print mb-3 grid gap-2 sm:grid-cols-2">
       <select aria-label="نوع التقرير" className={inp} value={kind} onChange={(e) => { setKind(e.target.value as typeof kind); setId(""); }}><option value="section">جدول فصل</option><option value="teacher">جدول معلم</option><option value="load">أنصبة المعلمين</option></select>
@@ -810,7 +810,7 @@ function ReportsSec({ d }: { d: Data }) {
       {kind === "load" ? <table className="w-full border-collapse text-sm"><thead><tr><th className="border border-border p-2">المعلم</th><th className="border border-border p-2">الحصص</th><th className="border border-border p-2">الحد</th><th className="border border-border p-2">المهام</th></tr></thead><tbody>
         {d.teachers.map((t) => { const l = d.cards.filter((c) => c.tt_teacher_id === t.id).reduce((a, c) => a + c.weekly, 0); const rs = d.roles.filter((r) => r.tt_teacher_id === t.id); return <tr key={t.id}><td className="border border-border p-2">{t.full_name}</td><td className="border border-border p-2 text-center">{ar(l)}</td><td className="border border-border p-2 text-center">{ar(t.max_load - rs.reduce((a, r) => a + r.reduction, 0))}</td><td className="border border-border p-2">{rs.map((r) => r.role).join("، ")}</td></tr>; })}
       </tbody></table> : <table className="w-full table-fixed border-collapse text-center text-xs"><thead><tr><th className="border border-border p-1" />{d.periods.map((p) => <th key={p.id} className="border border-border p-1">{ar(p.period_no)}{p.start_time && <div className="font-normal">{p.start_time}</div>}</th>)}</tr></thead><tbody>
-        {days.map((day) => <tr key={day.id}><th className="border border-border p-1">{day.name}</th>{d.periods.map((p) => { const s = cell(day.day_index, p.period_no); const c = s && d.cards.find((x) => x.id === s.card_id); return <td key={p.id} className="h-12 border border-border p-1">{c && <><div className="font-medium">{n.sub.get(c.subject_id)}</div><div>{kind === "section" ? n.tea.get(c.tt_teacher_id ?? "") : n.sec.get(c.section_id)}</div></>}</td>; })}</tr>)}
+        {days.map((day) => <tr key={day.id}><th className="border border-border p-1">{day.name}</th>{d.periods.map((p) => { const s = cell(day.day_index, p.period_no); const c = s && d.cards.find((x) => x.id === s.card_id); return <td key={p.id} className="h-12 border border-border p-1">{c && <><div className="font-medium">{n.sub.get(c.subject_id)}</div><div>{kind === "section" ? n.tea.get(s?.tt_teacher_id ?? c.tt_teacher_id ?? "") : n.sec.get(c.section_id)}</div></>}</td>; })}</tr>)}
       </tbody></table>}
     </div>
   </Card>;

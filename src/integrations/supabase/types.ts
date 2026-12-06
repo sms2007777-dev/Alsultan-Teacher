@@ -7392,6 +7392,8 @@ export type Database = {
       tt_subjects: {
         Row: {
           allow_double: boolean
+          avoid_after_break: boolean
+          avoid_first: boolean
           color: string
           created_at: string
           heavy: boolean
@@ -7408,6 +7410,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           allow_double?: boolean
+          avoid_after_break?: boolean
+          avoid_first?: boolean
           color?: string
           created_at?: string
           heavy?: boolean
@@ -7423,6 +7427,8 @@ export type Database = {
         }
         Update: {
           allow_double?: boolean
+          avoid_after_break?: boolean
+          avoid_first?: boolean
           color?: string
           created_at?: string
           heavy?: boolean

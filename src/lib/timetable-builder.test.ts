@@ -59,3 +59,31 @@ describe("مجموعات الفصل", () => {
     expect(bad.filter((c) => c.kind === "section")).toHaveLength(1);
   });
 });
+
+describe("قيود محرر الجدول", () => {
+  it("يكشف ازدواج الغرفة فوق سعة فصل واحد ويقبل سعة فصلين", () => {
+    const cs: BuilderCard[] = [{ id: "x", teacher: "t1", section: "s1", subject: "science", weekly: 1, room: "lab" }, { id: "y", teacher: "t2", section: "s2", subject: "pe", weekly: 1, room: "lab" }];
+    const slots = cs.map((c) => ({ card_id: c.id, day: 0, period: 1 }));
+    expect(testTimetable(cs, slots, { ...rules, rooms: { lab: 1 } }, new Set()).filter((c) => c.kind === "room")).toHaveLength(1);
+    expect(testTimetable(cs, slots, { ...rules, rooms: { lab: 2 } }, new Set()).filter((c) => c.kind === "room")).toHaveLength(0);
+  });
+  it("يستخدم معلم الحصة البديل في فحص عدم التوفر", () => {
+    const cs: BuilderCard[] = [{ id: "x", teacher: "t1", section: "s1", subject: "science", weekly: 1 }];
+    const issues = testTimetable(cs, [{ card_id: "x", day: 0, period: 1, tt_teacher_id: "t2" }], rules, new Set(["t2|0|1"]));
+    expect(issues.filter((c) => c.kind === "unavailable")).toHaveLength(1);
+  });
+  it("يرصد الحد اليومي الخاص بالمعلم", () => {
+    const cs: BuilderCard[] = [{ id: "x", teacher: "t1", section: "s1", subject: "science", weekly: 2, teacherMaxDaily: 1 }];
+    expect(testTimetable(cs, [1, 3].map((period) => ({ card_id: "x", day: 0, period })), rules, new Set()).some((c) => c.kind === "daily")).toBe(true);
+  });
+  it("يرصد تكرار المادة فوق الحد", () => {
+    const cs: BuilderCard[] = [{ id: "x", teacher: "t1", section: "s1", subject: "science", weekly: 2, maxDaily: 1 }];
+    expect(testTimetable(cs, [1, 3].map((period) => ({ card_id: "x", day: 0, period })), rules, new Set()).some((c) => c.kind === "subject_daily")).toBe(true);
+  });
+  it("يرصد الحصص الفارغة والزيادة فوق النصاب", () => {
+    const cs: BuilderCard[] = [{ id: "x", teacher: "t1", section: "s1", subject: "science", weekly: 1, teacherMaxGaps: 0 }];
+    const issues = testTimetable(cs, [1, 3].map((period) => ({ card_id: "x", day: 0, period })), rules, new Set());
+    expect(issues.filter((c) => c.kind === "gaps")).toHaveLength(1);
+    expect(issues.filter((c) => c.kind === "quota")).toHaveLength(1);
+  });
+});

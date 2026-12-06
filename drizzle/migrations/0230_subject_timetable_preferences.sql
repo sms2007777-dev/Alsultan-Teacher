@@ -1,0 +1,1 @@
+ALTER TABLE public.tt_subjects ADD COLUMN avoid_first boolean NOT NULL DEFAULT false, ADD COLUMN avoid_after_break boolean NOT NULL DEFAULT false;

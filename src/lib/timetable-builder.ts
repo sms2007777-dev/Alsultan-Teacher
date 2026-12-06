@@ -1,11 +1,11 @@
 /** محرك توزيع بطاقات الحصص على الجدول — منطق خالص قابل للاختبار. */
 export type BuilderCard = {
   id: string; teacher: string | null; section: string; subject: string; weekly: number;
-  maxDaily?: number; group?: string | null; consecutive?: number; room?: string | null;
+  avoidFirst?: boolean; avoidAfterBreak?: boolean; maxDaily?: number; group?: string | null; consecutive?: number; room?: string | null;
   teacherMaxDaily?: number | null; teacherMaxConsecutive?: number | null; teacherMaxGaps?: number | null; restDay?: number | null;
 };
 export type BuilderSlot = { card_id: string; day: number; period: number; locked?: boolean; room_id?: string | null; tt_teacher_id?: string | null };
-export type BuilderRules = { days: number[]; periods: number[]; maxDaily: number; maxConsecutive: number; spreadSubjects: boolean; rooms?: Record<string, number>; teachers?: Record<string, { maxDaily: number; maxConsecutive: number; maxGaps: number | null }> };
+export type BuilderRules = { days: number[]; periods: number[]; maxDaily: number; maxConsecutive: number; spreadSubjects: boolean; afterBreak?: number[]; rooms?: Record<string, number>; teachers?: Record<string, { maxDaily: number; maxConsecutive: number; maxGaps: number | null }> };
 export type Unavailable = Set<string>; // `${teacher}|${day}|${period}`
 export type RelationKind = "same_day" | "different_day" | "before" | "after" | "same_time" | "consecutive" | "non_consecutive" | "min_gap" | "shared_room";
 export type BuilderRelation = {
@@ -20,7 +20,7 @@ export type BuilderRelation = {
   capacity?: number | null;
 };
 export type Conflict = {
-  kind: "teacher" | "section" | "unavailable" | "daily" | "consecutive" | "unplaced" | "relation" | "room" | "subject_daily" | "gaps" | "quota";
+  kind: "teacher" | "section" | "unavailable" | "daily" | "consecutive" | "unplaced" | "relation" | "room" | "subject_daily" | "gaps" | "quota" | "undesirable";
   message: string;
   cardId?: string;
   relatedCardId?: string;
@@ -235,6 +235,7 @@ export function testTimetable(cards: BuilderCard[], slots: BuilderSlot[], rules:
     const original = map.get(sl.card_id); if (!original) continue;
     const c = { ...original, teacher: sl.tt_teacher_id ?? original.teacher };
     count.set(c.id, (count.get(c.id) ?? 0) + 1);
+    if ((c.avoidFirst && sl.period === rules.periods[0]) || (c.avoidAfterBreak && rules.afterBreak?.includes(sl.period))) out.push({ kind: "undesirable", cardId: c.id, day: sl.day, period: sl.period, message: `${names.card(c.id)}: موقع غير مفضل ${sl.period === rules.periods[0] ? "في الحصة الأولى" : "بعد الفسحة مباشرة"}` });
     const sk = key(c.section, sl.day, sl.period);
     const occ = s.get(sk) ?? [];
     const hit = occ.find((o) => groupsClash([o.group], c.group ?? null));

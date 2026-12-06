@@ -26,3 +26,5 @@
 - Student-level cards derive from live result analyses, parent contacts and actual remedial plans; phone-only parent access uses hashed server sessions and attempt logs, and responses contain only children matched to the verified session without source IDs.
 - The timetable builder (/schedule/builder) keeps each academic year's build data in admin-only tt_* tables, separate from the live timetable; only an explicit tested approval replaces teacher_schedule through save_school_schedule, so drafts never affect substitutions or duty. Allocation and conflict checks live in pure src/lib/timetable-builder.ts.
 - Timetable class groups live in tt_class_groups; a lesson card with class_group_id null means the whole class. groupsClash() in timetable-builder.ts is the single overlap rule (same group or whole-class clash; different groups may coincide).
+
+- Timetable editing uses a per-year optimistic locked RPC for slots, assignment changes and individual edit logs; per-slot teacher/room overrides and version assignment snapshots feed the shared conflict engine, so draft history, approval and reports agree without changing the live schedule.

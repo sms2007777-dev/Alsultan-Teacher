@@ -4,7 +4,7 @@ export type PlacementStatus = "suitable" | "warning" | "blocked";
 export type PlacementEvaluation = { slots: BuilderSlot[]; status: PlacementStatus; issues: Conflict[] };
 
 const critical = (c: Conflict) => ["teacher", "section", "unavailable", "room"].includes(c.kind) || (c.kind === "relation" && c.strength === "required");
-const warning = (c: Conflict) => ["daily", "consecutive", "subject_daily", "gaps"].includes(c.kind) || (c.kind === "relation" && c.strength === "preferred");
+const warning = (c: Conflict) => ["daily", "consecutive", "subject_daily", "gaps", "undesirable"].includes(c.kind) || (c.kind === "relation" && c.strength === "preferred");
 const signature = (c: Conflict) => [c.kind, c.cardId, c.relatedCardId, c.day, c.period, c.relationId, c.message].join("|");
 
 export function newConflicts(before: Conflict[], after: Conflict[]) {
@@ -37,6 +37,7 @@ export function evaluatePlacement(
   names: { card: (id: string) => string } = { card: (id) => id }, targetIndex?: number,
 ): PlacementEvaluation {
   const next = applyPlacement(slots, cardId, from, day, period, targetIndex);
+  if ((from !== undefined && slots[from]?.locked) || (targetIndex !== undefined && slots[targetIndex]?.locked)) return { slots: next, status: "blocked", issues: [{ kind: "unavailable", cardId, day, period, message: "الحصة مقفلة" }] };
   const issues = newConflicts(
     testTimetable(cards, slots, rules, unavailable, names, relations),
     testTimetable(cards, next, rules, unavailable, names, relations),
@@ -80,8 +81,8 @@ export function teacherReplacementPlan(
     if (!options.qualified(card)) { result.failed.push({ id: card.id, reason: "المعلم البديل غير مؤهل للمادة أو المرحلة" }); continue; }
     const ownSlots = slots.filter((s) => s.card_id === card.id);
     if (ownSlots.some((s) => options.unavailable.has(`${target}|${s.day}|${s.period}`))) { result.failed.push({ id: card.id, reason: "المعلم البديل غير متاح في أحد مواعيد البطاقة" }); continue; }
-    const replacing = new Set(selected.map((c) => c.id));
-    if (ownSlots.some((s) => slots.some((o) => o.card_id !== s.card_id && !replacing.has(o.card_id) && o.day === s.day && o.period === s.period && cards.find((c) => c.id === o.card_id)?.teacher === target))) {
+    const replacing = new Set(result.updates.map((c) => c.id));
+    if (ownSlots.some((s) => slots.some((o) => o.card_id !== s.card_id && o.day === s.day && o.period === s.period && ((o.tt_teacher_id ?? cards.find((c) => c.id === o.card_id)?.teacher) === target || replacing.has(o.card_id))))) {
       result.failed.push({ id: card.id, reason: "للمعلم البديل حصة أخرى في أحد المواعيد" }); continue;
     }
     if (load + card.weekly > options.capacity) { result.failed.push({ id: card.id, reason: `تجاوز النصاب الصافي (${options.capacity} حصص)` }); continue; }
@@ -90,22 +91,25 @@ export function teacherReplacementPlan(
   return result;
 }
 
-export type VersionDiff = { cardId: string; change: "نقل" | "إضافة" | "حذف" | "قاعة"; from?: BuilderSlot; to?: BuilderSlot };
+export type VersionDiff = { cardId: string; change: "نقل" | "إضافة" | "حذف" | "قاعة" | "معلم" | "قفل"; from?: BuilderSlot; to?: BuilderSlot };
 export function compareVersions(a: BuilderSlot[], b: BuilderSlot[]): VersionDiff[] {
   const out: VersionDiff[] = [];
   const ids = new Set([...a.map((s) => s.card_id), ...b.map((s) => s.card_id)]);
   ids.forEach((id) => {
     const aa = a.filter((s) => s.card_id === id), bb = b.filter((s) => s.card_id === id);
-    const matched = new Set<number>();
-    aa.forEach((s) => { const i = bb.findIndex((x, j) => !matched.has(j) && x.day === s.day && x.period === s.period && (x.room_id ?? null) === (s.room_id ?? null)); if (i >= 0) matched.add(i); });
-    const unmatchedA = aa.filter((s) => !bb.some((x, j) => matched.has(j) && x === bb[j] && x.day === s.day && x.period === s.period && (x.room_id ?? null) === (s.room_id ?? null)));
-    const unmatchedB = bb.filter((_, j) => !matched.has(j));
+    const matchedA = new Set<number>(), matchedB = new Set<number>();
+    aa.forEach((s, ai) => {
+      const bi = bb.findIndex((x, j) => !matchedB.has(j) && x.day === s.day && x.period === s.period && (x.room_id ?? null) === (s.room_id ?? null) && (x.tt_teacher_id ?? null) === (s.tt_teacher_id ?? null) && Boolean(x.locked) === Boolean(s.locked));
+      if (bi >= 0) { matchedA.add(ai); matchedB.add(bi); }
+    });
+    const unmatchedA = aa.filter((_, i) => !matchedA.has(i));
+    const unmatchedB = bb.filter((_, j) => !matchedB.has(j));
     const n = Math.max(unmatchedA.length, unmatchedB.length);
     for (let i = 0; i < n; i++) {
       const from = unmatchedA[i], to = unmatchedB[i];
       if (from && to) {
         const roomOnly = from.day === to.day && from.period === to.period;
-        out.push({ cardId: id, change: roomOnly ? "قاعة" : "نقل", from, to });
+        out.push({ cardId: id, change: roomOnly ? (from.tt_teacher_id !== to.tt_teacher_id ? "معلم" : Boolean(from.locked) !== Boolean(to.locked) ? "قفل" : "قاعة") : "نقل", from, to });
       } else if (from) out.push({ cardId: id, change: "حذف", from });
       else if (to) out.push({ cardId: id, change: "إضافة", to });
     }

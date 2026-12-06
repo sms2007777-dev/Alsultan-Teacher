@@ -39,3 +39,33 @@ describe("محرر الجدول", () => {
     expect(diff[0]?.change).toBe("قاعة");
   });
 });
+
+it("يحافظ على الحصة المقفلة ويمنع نقلها", () => {
+  const slots = [{ card_id: "a", day: 0, period: 1, locked: true }];
+  expect(applyPlacement(slots, "a", 0, 1, 2)).toEqual(slots);
+  expect(evaluatePlacement(cards, slots, rules, new Set(), [], "a", 0, 1, 2).status).toBe("blocked");
+});
+it("لا يبدل حصة فصل آخر دون اختيار هدف التبديل", () => {
+  const slots = [{ card_id: "a", day: 0, period: 1 }, { card_id: "c", day: 1, period: 2 }];
+  expect(applyPlacement(slots, "a", 0, 1, 2)[1]).toEqual(slots[1]);
+});
+it("يصنف تجاوز الحد اليومي كتحذير أصفر", () => {
+  const cs = [{ id: "a", teacher: "t1", section: "s1", subject: "math", weekly: 2, teacherMaxDaily: 1 }];
+  const slots = [{ card_id: "a", day: 0, period: 1 }, { card_id: "a", day: 1, period: 2 }];
+  expect(evaluatePlacement(cs, slots, rules, new Set(), [], "a", 1, 0, 3).status).toBe("warning");
+});
+it("يضيف الحصة غير الموزعة دون حذف الحصص الموجودة", () => {
+  const slots = [{ card_id: "a", day: 0, period: 1 }];
+  expect(applyPlacement(slots, "b", undefined, 1, 2)).toHaveLength(2);
+});
+it("يستبدل فصولًا محددة فقط ويمنع وقتًا غير متاح", () => {
+  const cs = [{ id: "a", teacher: "t1", section: "s1", subject: "math", weekly: 1 }, { id: "b", teacher: "t1", section: "s2", subject: "ar", weekly: 1 }];
+  const opts = { qualified: () => true, capacity: 24, currentLoad: 0, unavailable: new Set<string>() };
+  expect(teacherReplacementPlan(cs, [], "t1", "t2", ["s1"], opts).updates).toEqual([{ id: "a", tt_teacher_id: "t2" }]);
+  expect(teacherReplacementPlan(cs, [{ card_id: "a", day: 0, period: 1 }], "t1", "t2", ["s1"], { ...opts, unavailable: new Set(["t2|0|1"]) }).failed).toHaveLength(1);
+});
+it("يقارن المعلم والقفل ويحافظ على عدد الحصص المكررة", () => {
+  expect(compareVersions([{ card_id: "a", day: 0, period: 1 }], [{ card_id: "a", day: 0, period: 1, tt_teacher_id: "t2" }])[0]?.change).toBe("معلم");
+  expect(compareVersions([{ card_id: "a", day: 0, period: 1 }], [{ card_id: "a", day: 0, period: 1, locked: true }])[0]?.change).toBe("قفل");
+  expect(compareVersions([{ card_id: "a", day: 0, period: 1 }, { card_id: "a", day: 0, period: 1 }], [{ card_id: "a", day: 0, period: 1 }])).toHaveLength(1);
+});

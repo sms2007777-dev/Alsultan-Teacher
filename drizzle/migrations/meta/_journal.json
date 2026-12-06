@@ -1611,6 +1611,13 @@
       "when": 1796548224582,
       "tag": "0229_timetable_assignment_snapshots",
       "breakpoints": true
+    },
+    {
+      "idx": 230,
+      "version": "7",
+      "when": 1796548704661,
+      "tag": "0230_subject_timetable_preferences",
+      "breakpoints": true
     }
   ]
 }

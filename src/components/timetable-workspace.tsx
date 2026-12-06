@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { ar } from "@/lib/schedule-utils";
 import { generateTimetable, testTimetable, type BuilderCard, type BuilderRelation, type BuilderSlot, type Conflict } from "@/lib/timetable-builder";
 import { applyPlacement, compareVersions, evaluatePlacement, suggestPlacements, teacherReplacementPlan, type PlacementStatus } from "@/lib/timetable-editor";
+import { SubjectTimetablePanel } from "./subject-timetable-panel";
 import { netLoad, qualified, teacherLoads, type LessonCard } from "@/lib/lesson-card-assignment";
 
 const input = "h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
@@ -19,7 +20,7 @@ export type TimetableData = {
   days: { id: string; day_index: number; name: string; active: boolean }[];
   periods: Period[]; allPeriods: Period[];
   rooms: { id: string; name: string; capacity: number | null; kind: string }[];
-  subjects: { id: string; name: string; short_name: string; color: string; kind: string; room_id: string | null; max_daily: number; allow_double: boolean; heavy: boolean; needs_room: boolean }[];
+  subjects: { id: string; name: string; short_name: string; color: string; kind: string; room_id: string | null; max_daily: number; allow_double: boolean; heavy: boolean; needs_room: boolean; avoid_first?: boolean; avoid_after_break?: boolean }[];
   teachers: { id: string; teacher_id: string | null; full_name: string; specialization: string; max_load: number; short_name: string; phone: string; color: string; stage_ids: string[]; subject_ids: string[]; is_vacant: boolean; max_daily: number | null; max_consecutive: number | null; max_gaps: number | null; rest_day: number | null }[];
   avail: { id: string; tt_teacher_id: string; day: number; period: number; status: string }[];
   roles: { id: string; tt_teacher_id: string; role: string; reduction: number }[];
@@ -89,21 +90,33 @@ export function TimetableWorkspace({ y, d: saved, run }: Props) {
   const visible = (c: LessonCard, s?: BuilderSlot) => view === "master" || (view === "section" ? c.section_id === viewId : view === "teacher" ? (s?.tt_teacher_id ?? c.tt_teacher_id) === viewId : view === "subject" ? c.subject_id === viewId : view === "room" ? roomOf(s ?? { card_id: c.id, day: 0, period: 0 }, c) === viewId : false);
   const engineCards: BuilderCard[] = useMemo(() => d.cards.map((c) => {
     const teacher = d.teachers.find((t) => t.id === c.tt_teacher_id), subject = d.subjects.find((s) => s.id === c.subject_id);
-    return { id: c.id, teacher: c.tt_teacher_id, section: c.section_id, subject: c.subject_id, weekly: c.weekly, group: c.class_group_id, consecutive: c.consecutive, maxDaily: subject?.max_daily ?? 1, room: c.room_id ?? subject?.room_id ?? null, teacherMaxDaily: teacher?.max_daily ?? null, teacherMaxConsecutive: teacher?.max_consecutive ?? null, teacherMaxGaps: teacher?.max_gaps ?? null, restDay: teacher?.rest_day ?? null };
+    return { id: c.id, teacher: c.tt_teacher_id, section: c.section_id, subject: c.subject_id, weekly: c.weekly, group: c.class_group_id, consecutive: c.consecutive, avoidFirst: subject?.avoid_first ?? false, avoidAfterBreak: subject?.avoid_after_break ?? false, maxDaily: subject?.max_daily ?? 1, room: c.room_id ?? subject?.room_id ?? null, teacherMaxDaily: teacher?.max_daily ?? null, teacherMaxConsecutive: teacher?.max_consecutive ?? null, teacherMaxGaps: teacher?.max_gaps ?? null, restDay: teacher?.rest_day ?? null };
   }), [d]);
   const fair = d.fair ?? { max_daily: 6, max_consecutive: 4, spread_subjects: true };
-  const rules = useMemo(() => ({ days: d.days.filter((x) => x.active).map((x) => x.day_index), periods: d.periods.map((p) => p.period_no), maxDaily: fair.max_daily, maxConsecutive: fair.max_consecutive, spreadSubjects: fair.spread_subjects, rooms: Object.fromEntries(d.rooms.map((r) => [r.id, Math.max(1, r.capacity ?? 1)])), teachers: Object.fromEntries(d.teachers.map((t) => [t.id, { maxDaily: t.max_daily ?? fair.max_daily, maxConsecutive: t.max_consecutive ?? fair.max_consecutive, maxGaps: t.max_gaps }])) }), [d, fair.max_daily, fair.max_consecutive, fair.spread_subjects]);
+  const rules = useMemo(() => ({ days: d.days.filter((x) => x.active).map((x) => x.day_index), periods: d.periods.map((p) => p.period_no), maxDaily: fair.max_daily, maxConsecutive: fair.max_consecutive, spreadSubjects: fair.spread_subjects, afterBreak: d.allPeriods.filter((p) => !p.stage_id).sort((a,b) => a.sort-b.sort).filter((p,i,all) => p.kind === "teaching" && all[i-1]?.kind === "break").map((p) => p.period_no), rooms: Object.fromEntries(d.rooms.map((r) => [r.id, Math.max(1, r.capacity ?? 1)])), teachers: Object.fromEntries(d.teachers.map((t) => [t.id, { maxDaily: t.max_daily ?? fair.max_daily, maxConsecutive: t.max_consecutive ?? fair.max_consecutive, maxGaps: t.max_gaps }])) }), [d, fair.max_daily, fair.max_consecutive, fair.spread_subjects]);
   const unavailable = useMemo(() => new Set(d.avail.filter((a) => a.status === "unavailable").map((a) => `${a.tt_teacher_id}|${a.day}|${a.period}`)), [d.avail]);
   const preferred = useMemo(() => new Set(d.avail.filter((a) => a.status === "preferred").map((a) => `${a.tt_teacher_id}|${a.day}|${a.period}`)), [d.avail]);
   const conflicts = useMemo(() => testTimetable(engineCards, slots, rules, unavailable, { card: names.card }, d.relations), [engineCards, slots, rules, unavailable, names, d.relations]);
   const relevant = conflicts.filter((issue) => {
     if (view === "master") return true;
     const card = cardOf(issue.cardId ?? ""), related = cardOf(issue.relatedCardId ?? "");
-    return Boolean((card && visible(card)) || (related && visible(related)));
+    return Boolean((card && (visible(card) || slots.some((s) => s.card_id === card.id && visible(card, s)))) || (related && visible(related)));
   });
   const shownConflicts = relevant.filter((c) => filter === "all" || conflictGroup(c) === filter);
   const remaining = d.cards.filter((c) => visible(c)).flatMap((c) => Array.from({ length: Math.max(0, c.weekly - slots.filter((s) => s.card_id === c.id).length) }, () => c.id));
-  const hoverEvaluation = pick && hover ? evaluatePlacement(engineCards, slots, rules, unavailable, d.relations, pick.cardId, pick.from, hover.day, hover.period, { card: names.card }, targetAt(hover.day, hover.period)) : null;
+  const rawHoverEvaluation = pick && hover ? evaluatePlacement(engineCards, slots, rules, unavailable, d.relations, pick.cardId, pick.from, hover.day, hover.period, { card: names.card }, targetAt(hover.day, hover.period)) : null;
+  const hoveredTeacher = pick ? (pick.from === undefined ? cardOf(pick.cardId)?.tt_teacher_id : slots[pick.from]?.tt_teacher_id ?? cardOf(pick.cardId)?.tt_teacher_id) : null;
+  const hoverEvaluation = rawHoverEvaluation && hover && hoveredTeacher && rawHoverEvaluation.status === "suitable" && (d.teachers.find((t) => t.id === hoveredTeacher)?.rest_day === hover.day || (d.avail.some((a) => a.tt_teacher_id === hoveredTeacher && a.status === "preferred") && !preferred.has(`${hoveredTeacher}|${hover.day}|${hover.period}`))) ? { ...rawHoverEvaluation, status: "warning" as const } : rawHoverEvaluation;
+  const placementMap = useMemo(() => {
+    if (!pick) return new Map<string, PlacementStatus>();
+    const map = new Map<string, PlacementStatus>();
+    for (const day of rules.days) for (const period of rules.periods) {
+      const result = evaluatePlacement(engineCards, slots, rules, unavailable, d.relations, pick.cardId, pick.from, day, period, { card: names.card }, targetAt(day, period));
+      const notPreferred = hoveredTeacher && (d.teachers.find((t) => t.id === hoveredTeacher)?.rest_day === day || (d.avail.some((a) => a.tt_teacher_id === hoveredTeacher && a.status === "preferred") && !preferred.has(`${hoveredTeacher}|${day}|${period}`)));
+      map.set(`${day}-${period}`, result.status === "suitable" && notPreferred ? "warning" : result.status);
+    }
+    return map;
+  }, [pick, slots, engineCards, rules, unavailable, d, view, viewId, hoveredTeacher, preferred, names]);
   const suggestions = useMemo(() => smart ? suggestPlacements(engineCards, slots, rules, unavailable, d.relations, smart.cardId, smart.from, { preferred, restDay: engineCards.find((c) => c.id === smart.cardId)?.restDay ?? null, names: { card: names.card } }) : [], [smart, engineCards, slots, rules, unavailable, d.relations, preferred, names.card]);
 
   function change(next: BuilderSlot[], label: string, nextAssignments = assignments) {
@@ -150,8 +163,10 @@ export function TimetableWorkspace({ y, d: saved, run }: Props) {
   }
   function goTo(c: Conflict) {
     if (c.cardId) { const card = cardOf(c.cardId); if (card) { setView("section"); setViewId(card.section_id); } }
-    if (c.day !== undefined && c.period !== undefined) {
-      const id = `cell-${c.day}-${c.period}`; setFocus(id);
+    const located = slots.find((s) => s.card_id === c.cardId && (c.day === undefined || c.day === s.day));
+    const day = c.day ?? located?.day, period = c.period ?? located?.period;
+    if (day !== undefined && period !== undefined) {
+      const id = `cell-${day}-${period}`; setFocus(id);
       window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" }), 80);
     }
   }
@@ -196,18 +211,24 @@ export function TimetableWorkspace({ y, d: saved, run }: Props) {
       </div>}
     </div>
 
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_310px]">
+    {view === "subject" ? <SubjectTimetablePanel yearId={y.id} d={d} slots={slots} subjectId={viewId} run={run} onCell={(cardId, day, period) => {
+      const c = cardOf(cardId); if (!c) return;
+      setView("section"); setViewId(c.section_id);
+      const index = slots.findIndex((s) => s.card_id === cardId && s.day === day && s.period === period);
+      window.setTimeout(() => { if (index >= 0) setPick({ cardId, from: index }); setFocus(`cell-${day}-${period}`); document.getElementById(`cell-${day}-${period}`)?.scrollIntoView({ block: "center" }); }, 100);
+    }} /> : <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_270px]">
       <div className="min-w-0 rounded-xl border border-border bg-card p-3 sm:p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>حصص الأسبوع</span>{pick && <Button size="sm" variant="ghost" onClick={() => { setPick(null); setHover(null); }}>إلغاء النقل</Button>}</div>
-        <div className="overflow-x-auto rounded-lg border border-border"><table className="w-full min-w-[720px] table-fixed border-collapse text-center text-xs">
+        <div className="overflow-x-auto rounded-lg border border-border"><table className="w-full min-w-[600px] table-fixed border-collapse text-center text-xs">
           <thead><tr><th className="w-24 bg-muted p-2">الحصة</th>{rules.days.map((day) => <th key={day} className="bg-primary/10 p-2 font-semibold text-primary">{dayName(d, day)}</th>)}</tr></thead>
           <tbody>{d.allPeriods.filter((p) => !p.stage_id).sort((a, b) => a.sort - b.sort).map((period) => period.kind !== "teaching" ? <tr key={period.id}><td colSpan={rules.days.length + 1} className={`border border-border p-2 text-center text-xs font-medium ${period.kind === "break" ? "bg-warning/10 text-warning" : "bg-secondary text-secondary-foreground"}`}>{period.name || (period.kind === "break" ? "فسحة" : "صلاة")} <span className="font-normal" dir="ltr">{period.start_time} – {period.end_time}</span></td></tr> : <tr key={period.id}>
             <th className="border border-border bg-muted p-2"><div>{period.name || `الحصة ${ar(period.period_no)}`}</div><div className="mt-1 text-[10px] font-normal text-muted-foreground" dir="ltr">{period.start_time} – {period.end_time}</div></th>
             {rules.days.map((day) => {
               const cellSlots = slots.map((s, index) => ({ s, index, c: cardOf(s.card_id) })).filter((x) => x.s.day === day && x.s.period === period.period_no && x.c && visible(x.c, x.s));
               const id = `cell-${day}-${period.period_no}`, hovering = hover?.day === day && hover.period === period.period_no;
-              const badges = relevant.filter((c) => c.day === day && c.period === period.period_no);
-              return <td id={id} key={day} aria-label={`${dayName(d, day)} ${period.name}`} onClick={() => pick && place(day, period.period_no)} onDragEnter={() => pick && setHover({ day, period: period.period_no })} onDragOver={(e) => { e.preventDefault(); if (pick) setHover({ day, period: period.period_no }); }} onDrop={(e) => { e.preventDefault(); place(day, period.period_no); }} className={`h-[76px] border border-border p-1 align-top transition-colors ${pick ? "cursor-pointer" : ""} ${hovering && hoverEvaluation ? statusClass[hoverEvaluation.status] : focus === id ? "ring-2 ring-primary" : ""}`}>
+              const placement = placementMap.get(`${day}-${period.period_no}`);
+              const badges = relevant.filter((c) => c.day === day && (c.period ?? slots.find((s) => s.card_id === c.cardId && s.day === c.day)?.period) === period.period_no);
+              return <td id={id} key={day} aria-label={`${dayName(d, day)} ${period.name}`} onClick={() => pick && place(day, period.period_no)} onMouseEnter={() => pick && setHover({ day, period: period.period_no })} onDragEnter={() => pick && setHover({ day, period: period.period_no })} onDragOver={(e) => { e.preventDefault(); if (pick) setHover({ day, period: period.period_no }); }} onDrop={(e) => { e.preventDefault(); place(day, period.period_no); }} className={`h-[76px] border border-border p-1 align-top transition-colors ${pick ? "cursor-pointer" : ""} ${placement ? statusClass[placement] : focus === id ? "ring-2 ring-primary" : ""}`}>
                 <div className="space-y-1">{cellSlots.map(({ s, index, c }) => {
                   if (!c) return null;
                   const sub = d.subjects.find((x) => x.id === c.subject_id), selected = pick?.from === index;
@@ -232,13 +253,13 @@ export function TimetableWorkspace({ y, d: saved, run }: Props) {
         <div className="mb-3 grid grid-cols-4 gap-1 rounded-lg bg-muted p-1 text-xs">{([["all", "الكل"], ["critical", "حرجة"], ["warning", "تحذيرات"], ["quota", "نقص/زيادة"]] as [Filter, string][]).map(([k, label]) => <Button variant="ghost" key={k} onClick={() => setFilter(k)} className={`rounded px-1 py-2 ${filter === k ? "bg-background font-semibold text-primary" : ""}`}>{label}<span className="block text-[10px]">{ar(k === "all" ? relevant.length : counts[k])}</span></Button>)}</div>
         <div className="max-h-[520px] space-y-2 overflow-y-auto">{shownConflicts.map((c, i) => <div key={`${c.kind}-${c.relationId ?? c.cardId}-${i}`} className={`rounded-lg border p-3 text-xs ${conflictGroup(c) === "critical" ? "border-destructive/30 bg-destructive/5" : conflictGroup(c) === "warning" ? "border-warning/30 bg-warning/5" : "border-primary/20 bg-primary/5"}`}>
           <div className="mb-1 flex items-center gap-1 font-semibold">{conflictGroup(c) === "critical" ? <AlertTriangle className="h-4 w-4 text-destructive" /> : conflictGroup(c) === "warning" ? <AlertTriangle className="h-4 w-4 text-warning" /> : <Info className="h-4 w-4 text-primary" />}{conflictGroup(c) === "critical" ? "خطأ حرج" : conflictGroup(c) === "warning" ? "تحذير" : "نقص / زيادة"}</div>
-          <p className="leading-5">{c.message}</p><div className="mt-2 flex flex-wrap gap-1"><Button size="sm" variant="outline" disabled={c.day === undefined} onClick={() => goTo(c)}><Search className="h-3 w-3" />اذهب للخلية</Button><Button size="sm" variant="outline" onClick={() => repair(c)}><Lightbulb className="h-3 w-3" />إصلاح مقترح</Button></div>
+          <p className="leading-5">{c.message}</p><div className="mt-2 flex flex-wrap gap-1"><Button size="sm" variant="outline" disabled={c.day === undefined && !slots.some((s) => s.card_id === c.cardId)} onClick={() => goTo(c)}><Search className="h-3 w-3" />اذهب للخلية</Button><Button size="sm" variant="outline" onClick={() => repair(c)}><Lightbulb className="h-3 w-3" />إصلاح مقترح</Button></div>
         </div>)}{!shownConflicts.length && <div className="rounded-lg bg-success/10 p-4 text-center text-sm text-success"><CheckCircle2 className="mx-auto mb-2 h-6 w-6" />لا توجد ملاحظات في هذا العرض.</div>}</div>
       </aside>
-    </div>
+    </div>}
 
     <div className="grid items-start gap-4 lg:grid-cols-2">
-      <section className="rounded-xl border border-border bg-card p-4"><h3 className="mb-3 font-display text-lg">حصص غير موزعة <span className="text-sm font-normal text-muted-foreground">({ar(remaining.length)})</span></h3><div className="flex max-h-56 flex-wrap gap-2 overflow-y-auto">{remaining.map((id, i) => { const c = cardOf(id), sub = d.subjects.find((s) => s.id === c?.subject_id); return <Button variant="ghost" type="button" draggable onDragStart={() => setPick({ cardId: id })} onClick={() => setPick({ cardId: id })} key={`${id}-${i}`} className={`rounded-lg border border-dashed px-3 py-2 text-right text-xs hover:bg-muted ${pick?.cardId === id && pick.from === undefined ? "border-primary ring-2 ring-primary/20" : ""}`}><strong>{sub?.name}</strong><span className="block text-muted-foreground">{names.section.get(c?.section_id ?? "")} · {names.teacher.get(c?.tt_teacher_id ?? "") ?? "بلا معلم"}</span></Button>; })}{!remaining.length && <p className="text-sm text-muted-foreground">جميع حصص هذا العرض موزعة.</p>}</div></section>
+      <section className="rounded-xl border border-border bg-card p-4"><h3 className="mb-3 font-display text-lg">حصص غير موزعة <span className="text-sm font-normal text-muted-foreground">({ar(remaining.length)})</span></h3><div className="flex max-h-56 flex-wrap gap-2 overflow-y-auto">{remaining.map((id, i) => { const c = cardOf(id), sub = d.subjects.find((s) => s.id === c?.subject_id); return <Button variant="ghost" type="button" draggable onDragStart={() => setPick({ cardId: id })} onClick={() => setPick({ cardId: id })} key={`${id}-${i}`} className={`h-auto flex-col items-start whitespace-normal rounded-lg border border-dashed px-3 py-2 text-right text-xs hover:bg-muted ${pick?.cardId === id && pick.from === undefined ? "border-primary ring-2 ring-primary/20" : ""}`}><strong>{sub?.name}</strong><span className="block text-muted-foreground">{names.section.get(c?.section_id ?? "")} · {names.teacher.get(c?.tt_teacher_id ?? "") ?? "بلا معلم"}</span></Button>; })}{!remaining.length && <p className="text-sm text-muted-foreground">جميع حصص هذا العرض موزعة.</p>}</div></section>
       <section className="rounded-xl border border-border bg-card p-4"><h3 className="mb-3 font-display text-lg">نسخ يوم إلى يوم</h3><div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"><select aria-label="اليوم المصدر" className={input} value={copyFrom} onChange={(e) => setCopyFrom(Number(e.target.value))}>{rules.days.map((day) => <option key={day} value={day}>{dayName(d, day)}</option>)}</select><select aria-label="اليوم الهدف" className={input} value={copyTo} onChange={(e) => setCopyTo(Number(e.target.value))}>{rules.days.map((day) => <option key={day} value={day}>{dayName(d, day)}</option>)}</select><Button variant="outline" disabled={copyFrom === copyTo} onClick={copyDay}><Copy className="h-4 w-4" />نسخ</Button></div><p className="mt-2 text-xs text-muted-foreground">ينسخ كل فصول الجدول العام؛ الحصص المقفلة في اليوم الهدف تبقى كما هي.</p></section>
     </div>
 
@@ -293,7 +314,7 @@ function SlotDialog({ slot, card, slots, subjectName, d, names, rules, unavailab
   useEffect(() => { setTeacher(slot?.tt_teacher_id ?? card?.tt_teacher_id ?? ""); setRoom(slot?.room_id ?? "default"); }, [card?.id, card?.tt_teacher_id, slot?.room_id, slot?.tt_teacher_id]);
   const loads = teacherLoads(d.cards);
   const teacherReason = (id: string) => {
-    if (!card || !slot || id === card.tt_teacher_id) return "";
+    if (!card || !slot || id === (slot.tt_teacher_id ?? card.tt_teacher_id)) return "";
     const t = d.teachers.find((x) => x.id === id); if (!t) return "غير موجود";
     if (!qualified(t, card, d)) return "غير مؤهل للمادة أو المرحلة";
     if (unavailable.has(`${id}|${slot.day}|${slot.period}`)) return "غير متاح في هذا الوقت";
@@ -313,7 +334,7 @@ function SlotDialog({ slot, card, slots, subjectName, d, names, rules, unavailab
 
 function ReplacementDialog({ open, onOpenChange, d, source, setSource, target, setTarget, sections, setSections, report, clearReport, onApply }: { open: boolean; onOpenChange: (v: boolean) => void; d: TimetableData; source: string; setSource: (v: string) => void; target: string; setTarget: (v: string) => void; sections: string[]; setSections: (v: string[]) => void; report: { updates: { id: string }[]; failed: { id: string; reason: string }[] } | null; clearReport: () => void; onApply: () => void }) {
   const sourceSections = d.sections.filter((s) => d.cards.some((c) => c.section_id === s.id && c.tt_teacher_id === source));
-  return <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) clearReport(); }}><DialogContent dir="rtl" className="max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>استبدال معلم</DialogTitle><DialogDescription>لكل حصصه أو لفصول محددة، مع إبقاء ما يتعذر نقله وسبب ذلك. احفظ الجدول أولًا.</DialogDescription></DialogHeader>
+  return <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) clearReport(); }}><DialogContent dir="rtl" className="max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>استبدال معلم</DialogTitle><DialogDescription>استبدال حصص المعلم مع تقرير بالبطاقات المتعذرة.</DialogDescription></DialogHeader>
     <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">المعلم الحالي<select aria-label="المعلم الحالي" className={input} value={source} onChange={(e) => { setSource(e.target.value); setSections([]); clearReport(); }}><option value="">اختر</option>{d.teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select></label><label className="text-sm">المعلم البديل<select aria-label="المعلم البديل" className={input} value={target} onChange={(e) => { setTarget(e.target.value); clearReport(); }}><option value="">اختر</option>{d.teachers.filter((t) => t.id !== source).map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select></label></div>
     {source && <fieldset className="rounded-lg border border-border p-3"><legend className="px-1 text-sm">الفصول — اتركها جميعًا دون تحديد لاستبدال كل الحصص</legend><div className="grid max-h-36 gap-2 overflow-y-auto sm:grid-cols-2">{sourceSections.map((s) => <label key={s.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sections.includes(s.id)} onChange={(e) => setSections(e.target.checked ? [...sections, s.id] : sections.filter((id) => id !== s.id))} />{d.grades.find((g) => g.id === s.grade_id)?.name} {s.name}</label>)}</div></fieldset>}
     {report && <div className="rounded-lg bg-muted p-3 text-sm"><p>يمكن نقل {ar(report.updates.length)} بطاقة، وتعذر {ar(report.failed.length)}.</p>{report.failed.map((f) => <p key={f.id} className="mt-1 text-xs text-destructive">{d.cards.find((c) => c.id === f.id)?.subject_id ? `${d.subjects.find((s) => s.id === d.cards.find((c) => c.id === f.id)?.subject_id)?.name}: ` : ""}{f.reason}</p>)}</div>}
