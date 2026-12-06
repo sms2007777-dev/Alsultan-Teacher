@@ -82,6 +82,7 @@ function PlansPage() {
   const [loading, setLoading] = useState(true);
   const [cat, setCat] = useState<string | null>(null);
   const [showMine, setShowMine] = useState(false);
+  const [group, setGroup] = useState<null | "plans" | "follow" | "reports">(null);
   const [showReports, setShowReports] = useState(false);
   const [showPerformanceReports, setShowPerformanceReports] = useState(false);
   const [canTools, setCanTools] = useState(false);
@@ -160,29 +161,25 @@ function PlansPage() {
   return (
     <div dir="rtl" className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
       <div className="mb-6 flex min-w-0 items-center gap-3">
-        {cat || showMine || showReports || showPerformanceReports
-          ? <button onClick={() => { setCat(null); setShowMine(false); setShowReports(false); setShowPerformanceReports(false); }} className="rounded-lg border border-border p-2 hover:border-primary" aria-label="رجوع"><ArrowRight className="h-4 w-4" /></button>
+        {cat || showMine || showReports || showPerformanceReports || group
+          ? <button onClick={() => { if (cat || showMine || showReports || showPerformanceReports) { setCat(null); setShowMine(false); setShowReports(false); setShowPerformanceReports(false); } else setGroup(null); }} className="rounded-lg border border-border p-2 hover:border-primary" aria-label="رجوع"><ArrowRight className="h-4 w-4" /></button>
           : <Link to="/dashboard" className="rounded-lg border border-border p-2 hover:border-primary" aria-label="الرئيسية"><ArrowRight className="h-4 w-4" /></Link>}
         <div className="section-nav-glyph h-11 w-11"><IconPlans className="h-6 w-6" /></div>
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-extrabold">{catInfo ? catInfo.name : showPerformanceReports ? "التقارير" : showReports ? "مركز التقارير المدرسية الذكية" : showMine ? "مسؤولياتي في تنفيذ الخطط" : "الخطط والمتابعة والتقارير"}</h1>
+          <h1 className="text-2xl font-extrabold">{catInfo ? catInfo.name : showPerformanceReports ? "التقارير" : showReports ? "مركز التقارير المدرسية الذكية" : showMine ? "مسؤولياتي في تنفيذ الخطط" : group === "plans" ? "الخطط" : group === "follow" ? "المتابعة" : group === "reports" ? "التقارير" : "الخطط والمتابعة والتقارير"}</h1>
           <p className="text-xs text-muted-foreground">{catInfo?.hint ?? (showReports ? "تقارير موثقة بالصور والشواهد والإحصاءات من بيانات المنصة الفعلية" : mine ? "خطتك حسب وظيفتك في المدرسة" : "خطط المدرسة ومتابعة إنجاز بنودها")}</p>
         </div>
       </div>
 
       {showMine && !cat && !loading && <MyPlanExecution tasks={tasks} onSaved={() => void load()} />}
-      {!showMine && !showReports && !showPerformanceReports && !cat && !loading && (myCats === null || myCats.length > 0) && <div className="mb-5 flex flex-wrap items-center gap-2 border-b border-border pb-4"><span className="text-sm font-bold">رفع خطة جديدة</span><select aria-label="نوع الخطة الجديدة" value={uploadCategory} onChange={(e) => setUploadCategory(e.target.value)} className="h-10 rounded-md border border-input bg-background px-2 text-sm">{visibleCats.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select><Button asChild disabled={importing}><label className="cursor-pointer"><FileUp />رفع PDF<input type="file" hidden accept="application/pdf" disabled={importing} onChange={(e) => { const f = e.target.files?.[0]; if (f) void importNew(f, uploadCategory); e.target.value = ""; }} /></label></Button></div>}
+      {group === "plans" && !showMine && !showReports && !showPerformanceReports && !cat && !loading && (myCats === null || myCats.length > 0) && <div className="mb-5 flex flex-wrap items-center gap-2 border-b border-border pb-4"><span className="text-sm font-bold">رفع خطة جديدة</span><select aria-label="نوع الخطة الجديدة" value={uploadCategory} onChange={(e) => setUploadCategory(e.target.value)} className="h-10 rounded-md border border-input bg-background px-2 text-sm">{visibleCats.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select><Button asChild disabled={importing}><label className="cursor-pointer"><FileUp />رفع PDF<input type="file" hidden accept="application/pdf" disabled={importing} onChange={(e) => { const f = e.target.files?.[0]; if (f) void importNew(f, uploadCategory); e.target.value = ""; }} /></label></Button></div>}
       {loading ? <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
         : showPerformanceReports && canTools ? <PerformanceReports uid={user.id} name={reportName} />
         : showReports ? <ReportsCenterPage embedded isAdmin={isAdmin} userId={user.id} />
         : showMine ? null : !cat ? (
-          <div className="function-grid">
-            {canTools && <>
-              <ServiceTile asChild legacy><button onClick={() => setShowPerformanceReports(true)} className="section-nav-card p-4 text-right"><span className="section-nav-glyph"><FileText /></span><span className="text-lg font-extrabold">التقارير</span></button></ServiceTile>
-              <ServiceTile asChild legacy><Link to="/performance/impact" className="section-nav-card p-4 text-right"><span className="section-nav-glyph"><FileText /></span><span className="text-lg font-extrabold">أداة قياس الأثر</span></Link></ServiceTile>
-              <ServiceTile asChild legacy><Link to="/performance/nafes" className="section-nav-card p-4 text-right"><span className="section-nav-glyph"><FileText /></span><span className="text-lg font-extrabold">شواهد نافس</span></Link></ServiceTile>
-            </>}
-            {tasks.length > 0 && (
+          <div className="space-y-5">
+            {!group && <>
+            {tasks.length > 0 && (<div className="function-grid">
               <ServiceTile asChild legacy><button onClick={() => setShowMine(true)} className="section-nav-card group min-h-0 p-4 text-right">
                 <div className="section-nav-glyph h-10 w-10"><CheckCircle2 className="h-5 w-5" /></div>
                 <div className="min-w-0 flex-1">
@@ -191,18 +188,26 @@ function PlansPage() {
                 </div>
                 <ChevronLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
               </button></ServiceTile>
-            )}
-            {hasAdminFollowup && <ServiceTile asChild legacy><Button asChild variant="ghost" className="section-nav-card h-auto justify-start whitespace-normal p-4 text-right"><Link to="/admin-followup"><ClipboardList className="section-nav-glyph h-6 w-6" /><span className="flex-1 text-lg font-extrabold">متابعة الإداريين</span><ChevronLeft className="h-4 w-4" /></Link></Button></ServiceTile>}
-            {(!mine || myCats?.some((c) => c === "counselor" || c === "health")) && <ServiceTile asChild legacy><Button asChild variant="ghost" className="section-nav-card h-auto justify-start whitespace-normal p-4 text-right"><Link to="/plans/mentor-programs"><ClipboardList className="section-nav-glyph h-6 w-6" /><span className="min-w-0 flex-1"><span className="block text-lg font-extrabold">متابعة الموجه الطلابي والصحي</span><span className="mt-1 block text-xs font-normal text-muted-foreground">برامج نور · موعد وحالة التنفيذ</span></span><ChevronLeft className="h-4 w-4" /></Link></Button></ServiceTile>}
-            {isAdmin && <ServiceTile asChild legacy><Button asChild variant="ghost" className="section-nav-card h-auto justify-start whitespace-normal p-4 text-right"><Link to="/plans/principal-weekly"><span className="section-nav-glyph"><FileText /></span><span className="min-w-0 flex-1"><span className="block text-lg font-extrabold">التقرير الأسبوعي للمدير</span><span className="mt-1 block text-xs font-normal text-muted-foreground">الأرشيف الأسبوعي · ملخصات المتابعة</span></span></Link></Button></ServiceTile>}
-            <ServiceTile asChild legacy><button onClick={() => setShowReports(true)} className="section-nav-card group min-h-0 p-4 text-right">
-              <div className="section-nav-glyph h-10 w-10"><FileText className="h-5 w-5" /></div>
-              <div className="min-w-0 flex-1">
-                <h3 className="text-lg font-extrabold leading-7">مركز التقارير المدرسية الذكية</h3>
-                <p className="text-xs text-muted-foreground">تقارير موثقة بالصور والشواهد والإحصاءات من بيانات المنصة</p>
-              </div>
+            </div>)}
+            <div className="function-grid">
+            <ServiceTile asChild legacy><button onClick={() => setGroup("plans")} className="section-nav-card group min-h-0 p-4 text-right">
+              <div className="section-nav-glyph h-10 w-10"><IconPlans className="h-5 w-5" /></div>
+              <div className="min-w-0 flex-1"><h3 className="text-lg font-extrabold leading-7">الخطط</h3><p className="text-xs text-muted-foreground">جميع خطط المدرسة ورفعها</p></div>
               <ChevronLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
             </button></ServiceTile>
+            <ServiceTile asChild legacy><button onClick={() => setGroup("follow")} className="section-nav-card group min-h-0 p-4 text-right">
+              <div className="section-nav-glyph h-10 w-10"><ClipboardList className="h-5 w-5" /></div>
+              <div className="min-w-0 flex-1"><h3 className="text-lg font-extrabold leading-7">المتابعة</h3><p className="text-xs text-muted-foreground">متابعة الإنجاز والإداريين والموجه</p></div>
+              <ChevronLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </button></ServiceTile>
+            <ServiceTile asChild legacy><button onClick={() => setGroup("reports")} className="section-nav-card group min-h-0 p-4 text-right">
+              <div className="section-nav-glyph h-10 w-10"><FileText className="h-5 w-5" /></div>
+              <div className="min-w-0 flex-1"><h3 className="text-lg font-extrabold leading-7">التقارير</h3><p className="text-xs text-muted-foreground">مركز التقارير والتقرير الأسبوعي ونافس وقياس الأثر</p></div>
+              <ChevronLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </button></ServiceTile>
+            </div>
+            </>}
+            {group === "follow" && <div className="function-grid">
             {!mine && (
               <ServiceTile asChild legacy><Link to="/plans/delivery" className="section-nav-card group min-h-0 p-4 text-right">
                 <div className="section-nav-glyph h-10 w-10"><ClipboardList className="h-5 w-5" /></div>
@@ -213,6 +218,26 @@ function PlansPage() {
                 <ChevronLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
               </Link></ServiceTile>
             )}
+            {hasAdminFollowup && <ServiceTile asChild legacy><Button asChild variant="ghost" className="section-nav-card h-auto justify-start whitespace-normal p-4 text-right"><Link to="/admin-followup"><ClipboardList className="section-nav-glyph h-6 w-6" /><span className="flex-1 text-lg font-extrabold">متابعة الإداريين</span><ChevronLeft className="h-4 w-4" /></Link></Button></ServiceTile>}
+            {(!mine || myCats?.some((c) => c === "counselor" || c === "health")) && <ServiceTile asChild legacy><Button asChild variant="ghost" className="section-nav-card h-auto justify-start whitespace-normal p-4 text-right"><Link to="/plans/mentor-programs"><ClipboardList className="section-nav-glyph h-6 w-6" /><span className="min-w-0 flex-1"><span className="block text-lg font-extrabold">متابعة الموجه الطلابي والصحي</span><span className="mt-1 block text-xs font-normal text-muted-foreground">برامج نور · موعد وحالة التنفيذ</span></span><ChevronLeft className="h-4 w-4" /></Link></Button></ServiceTile>}
+            </div>}
+            {group === "reports" && <div className="function-grid">
+            <ServiceTile asChild legacy><button onClick={() => setShowReports(true)} className="section-nav-card group min-h-0 p-4 text-right">
+              <div className="section-nav-glyph h-10 w-10"><FileText className="h-5 w-5" /></div>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-lg font-extrabold leading-7">مركز التقارير المدرسية الذكية</h3>
+                <p className="text-xs text-muted-foreground">تقارير موثقة بالصور والشواهد والإحصاءات من بيانات المنصة</p>
+              </div>
+              <ChevronLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </button></ServiceTile>
+            {isAdmin && <ServiceTile asChild legacy><Button asChild variant="ghost" className="section-nav-card h-auto justify-start whitespace-normal p-4 text-right"><Link to="/plans/principal-weekly"><span className="section-nav-glyph"><FileText /></span><span className="min-w-0 flex-1"><span className="block text-lg font-extrabold">التقرير الأسبوعي للمدير</span><span className="mt-1 block text-xs font-normal text-muted-foreground">الأرشيف الأسبوعي · ملخصات المتابعة</span></span></Link></Button></ServiceTile>}
+            {canTools && <>
+              <ServiceTile asChild legacy><button onClick={() => setShowPerformanceReports(true)} className="section-nav-card p-4 text-right"><span className="section-nav-glyph"><FileText /></span><span className="text-lg font-extrabold">التقارير</span></button></ServiceTile>
+              <ServiceTile asChild legacy><Link to="/performance/impact" className="section-nav-card p-4 text-right"><span className="section-nav-glyph"><FileText /></span><span className="text-lg font-extrabold">أداة قياس الأثر</span></Link></ServiceTile>
+              <ServiceTile asChild legacy><Link to="/performance/nafes" className="section-nav-card p-4 text-right"><span className="section-nav-glyph"><FileText /></span><span className="text-lg font-extrabold">شواهد نافس</span></Link></ServiceTile>
+            </>}
+            </div>}
+            {group === "plans" && <div className="function-grid">
             {visibleCats.map((c) => {
               const list = plans.filter((p) => p.category === c.code);
               const items = list.flatMap((p) => p.items);
@@ -229,6 +254,7 @@ function PlansPage() {
                 </button></ServiceTile>
               );
             })}
+            </div>}
           </div>
         ) : catInfo ? (
           <MultiList cat={catInfo} plans={plans.filter((p) => p.category === cat)} onOpen={setOpenId} importing={importing} onImport={(f) => void importReady(f)}
