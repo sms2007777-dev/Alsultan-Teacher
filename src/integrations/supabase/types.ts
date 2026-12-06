@@ -6704,6 +6704,34 @@ export type Database = {
         }
         Relationships: []
       }
+      timetable_notifications: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          is_read: boolean
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       tt_academic_years: {
         Row: {
           approved_at: string | null
@@ -8512,6 +8540,17 @@ export type Database = {
       teacher_lateness_followup: {
         Args: { _date: string; _year: number }
         Returns: Json
+      }
+      timetable_readonly_view: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          day: number
+          grade: string
+          period: number
+          section: string
+          subject: string
+          teacher_name: string
+        }[]
       }
       tt_copy_year: { Args: { _name: string; _src: string }; Returns: string }
       tt_save_editor: {

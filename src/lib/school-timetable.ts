@@ -40,4 +40,11 @@ export async function saveTimetable(existing: TimetableSlot[], rows: TimetableSl
     ? await supabase.rpc("save_school_schedule_override", { ...payload, _confirmation: "اعتماد رغم الأخطاء" })
     : await supabase.rpc("save_school_schedule", payload);
   if (error) throw new Error(error.message);
+  const affected = [...new Set([...normalized.map((row) => row.teacher_id), ...existing.filter((row) => row.id && deleted.includes(row.id)).map((row) => row.teacher_id)])];
+  if (affected.length) {
+    const { data: teachers } = await supabase.from("teachers").select("user_id").in("id", affected);
+    const notifications = (teachers ?? []).flatMap((teacher) => teacher.user_id ? [{ user_id: teacher.user_id, title: "تغيير في الجدول المدرسي", body: "تم تحديث حصصك في الجدول. افتح رابط الجدول لمراجعة النسخة الحالية." }] : []);
+    if (notifications.length) await supabase.from("timetable_notifications").insert(notifications);
+    await supabase.from("admin_notifications").insert({ kind: "timetable_change", title: "تغيير الجدول المدرسي", body: `حُفظ تغيير يشمل ${affected.length} معلمًا.`, created_by_email: "", details: { teachers: affected.length } });
+  }
 }

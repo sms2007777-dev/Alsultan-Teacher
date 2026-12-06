@@ -2,6 +2,7 @@ import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { escapeHtml } from "@/lib/html-escape";
 import { DayOffBanner } from "@/hooks/use-school-day-off";
 import { ClassTimetables } from "@/components/class-timetables";
+import { TimetableNotifications } from "@/components/timetable-notifications";
 import { MergedClassRotation } from "@/components/merged-class-rotation";
 import { saveTimetable, normalizeClass, timetableClassKey } from "@/lib/school-timetable";
 import { Button } from "@/components/ui/button";
@@ -34,8 +35,10 @@ export const Route = createFileRoute("/_authenticated/schedule")({
   component: SchedulePage,
 });
 
-type Teacher = { id: string; full_name: string; specialization: string; no_substitution?: boolean; phone?: string };
-type Slot = { id?: string | undefined; teacher_id: string; day: number; period: number; subject: string; grade: string; section: string };
+export type ScheduleTeacher = { id: string; full_name: string; specialization: string; no_substitution?: boolean; phone?: string };
+export type ScheduleSlot = { id?: string | undefined; teacher_id: string; day: number; period: number; subject: string; grade: string; section: string };
+type Teacher = ScheduleTeacher;
+type Slot = ScheduleSlot;
 type Sub = { absent_teacher_id: string; period: number; substitute_teacher_id: string | null; substitute_staff_id?: string | null; subject: string; grade: string; section: string };
 type SubExclusion = { id: string; absent_teacher_id: string; period: number };
 
@@ -114,7 +117,7 @@ function SchedulePage() {
               <p className="mt-1 text-sm text-muted-foreground">{ar(new Set(slots.map((s) => s.teacher_id)).size)} معلم بجداول · {ar(slots.length)} حصة أسبوعيًا</p>
             </div>
           </div>
-          {isAdmin && <Link to="/schedule/builder" search={{ s: "home" }} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground"><Wand2 className="h-4 w-4" />بناء الجدول الدراسي لعام جديد</Link>}
+          <div className="flex items-center gap-2"><TimetableNotifications />{isAdmin && <Link to="/schedule/builder" search={{ s: "home" }} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground"><Wand2 className="h-4 w-4" />بناء الجدول الدراسي لعام جديد</Link>}</div>
           {(isAdmin || (isStaff && !isTeacher)) && (
             <FunctionGrid label="وظائف الجدول المدرسي" className="basis-full">
               {tabs.map(([k, l, I]) => (
@@ -748,7 +751,7 @@ function ImportDialog({ teachers, current, existing, classHint, onClose, onDone 
 }
 
 /* ---------------- Substitution (waiting) schedule ---------------- */
-function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot[]; reload: () => Promise<void> }) {
+export function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slots: Slot[]; reload: () => Promise<void> }) {
   const [date, setDate] = useState(today());
   const [absent, setAbsent] = useState<string[]>([]);
   const [subs, setSubs] = useState<Sub[]>([]);

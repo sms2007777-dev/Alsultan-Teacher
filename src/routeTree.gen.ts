@@ -16,6 +16,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ReturnRouteImport } from './routes/return'
 import { Route as StudentLevelRouteImport } from './routes/student-level'
+import { Route as TimetableViewRouteImport } from './routes/timetable-view'
 import { Route as AuthenticatedAdminFollowupRouteImport } from './routes/_authenticated/admin-followup'
 import { Route as AuthenticatedAgendaRouteImport } from './routes/_authenticated/agenda'
 import { Route as AuthenticatedAssignmentsRouteImport } from './routes/_authenticated/assignments'
@@ -121,6 +122,11 @@ const ReturnRoute = ReturnRouteImport.update({
 const StudentLevelRoute = StudentLevelRouteImport.update({
   id: '/student-level',
   path: '/student-level',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TimetableViewRoute = TimetableViewRouteImport.update({
+  id: '/timetable-view',
+  path: '/timetable-view',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminFollowupRoute =
@@ -540,6 +546,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/return': typeof ReturnRoute
   '/student-level': typeof StudentLevelRoute
+  '/timetable-view': typeof TimetableViewRoute
   '/admin-followup': typeof AuthenticatedAdminFollowupRoute
   '/agenda': typeof AuthenticatedAgendaRoute
   '/assignments': typeof AuthenticatedAssignmentsRoute
@@ -620,6 +627,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/return': typeof ReturnRoute
   '/student-level': typeof StudentLevelRoute
+  '/timetable-view': typeof TimetableViewRoute
   '/admin-followup': typeof AuthenticatedAdminFollowupRoute
   '/agenda': typeof AuthenticatedAgendaRoute
   '/assignments': typeof AuthenticatedAssignmentsRoute
@@ -701,6 +709,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/return': typeof ReturnRoute
   '/student-level': typeof StudentLevelRoute
+  '/timetable-view': typeof TimetableViewRoute
   '/_authenticated/admin-followup': typeof AuthenticatedAdminFollowupRoute
   '/_authenticated/agenda': typeof AuthenticatedAgendaRoute
   '/_authenticated/assignments': typeof AuthenticatedAssignmentsRoute
@@ -783,6 +792,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/return'
     | '/student-level'
+    | '/timetable-view'
     | '/admin-followup'
     | '/agenda'
     | '/assignments'
@@ -863,6 +873,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/return'
     | '/student-level'
+    | '/timetable-view'
     | '/admin-followup'
     | '/agenda'
     | '/assignments'
@@ -943,6 +954,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/return'
     | '/student-level'
+    | '/timetable-view'
     | '/_authenticated/admin-followup'
     | '/_authenticated/agenda'
     | '/_authenticated/assignments'
@@ -1025,6 +1037,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   ReturnRoute: typeof ReturnRoute
   StudentLevelRoute: typeof StudentLevelRoute
+  TimetableViewRoute: typeof TimetableViewRoute
   CIdRoute: typeof CIdRoute
   CommunitySurveyTokenRoute: typeof CommunitySurveyTokenRoute
   DocRequestTokenRoute: typeof DocRequestTokenRoute
@@ -1086,6 +1099,13 @@ declare module '@tanstack/react-router' {
       path: '/student-level'
       fullPath: '/student-level'
       preLoaderRoute: typeof StudentLevelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/timetable-view': {
+      id: '/timetable-view'
+      path: '/timetable-view'
+      fullPath: '/timetable-view'
+      preLoaderRoute: typeof TimetableViewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin-followup': {
@@ -1762,6 +1782,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   ReturnRoute: ReturnRoute,
   StudentLevelRoute: StudentLevelRoute,
+  TimetableViewRoute: TimetableViewRoute,
   CIdRoute: CIdRoute,
   CommunitySurveyTokenRoute: CommunitySurveyTokenRoute,
   DocRequestTokenRoute: DocRequestTokenRoute,

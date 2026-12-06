@@ -1,0 +1,1 @@
+ALTER TABLE public.timetable_notifications DROP CONSTRAINT timetable_notifications_user_id_fkey;

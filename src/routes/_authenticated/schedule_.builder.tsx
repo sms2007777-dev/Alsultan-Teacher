@@ -1,18 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ArrowRight, BookOpen, CalendarCog, CheckCircle2, DoorOpen, ClipboardCheck, Download, FileBarChart, Home, Layers, Lock, LockOpen, Plus, Printer, Save, Scale, Settings, Search, Shuffle, Trash2, Upload, Users, Wand2, X } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarCog, CheckCircle2, DoorOpen, ClipboardCheck, FileBarChart, Home, Layers, Lock, LockOpen, Plus, Save, Scale, Settings, Search, Shuffle, Trash2, Upload, Users, Wand2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { PrintHeader } from "@/components/print-header";
-import { printPage } from "@/lib/print";
 import { ar } from "@/lib/schedule-utils";
 import { saveTimetable } from "@/lib/school-timetable";
 import { generateTimetable, testTimetable, type BuilderCard, type BuilderRelation, type BuilderSlot } from "@/lib/timetable-builder";
 import { TimetableWorkspace } from "@/components/timetable-workspace";
 import { TimetableFairnessPanel } from "@/components/timetable-fairness-panel";
 import { LessonCardsPanel } from "@/components/lesson-cards-panel";
-import { TimetableTestPanel, TimetableAuditGate } from "@/components/timetable-test-panel";
+import { TimetableTestPanel } from "@/components/timetable-test-panel";
+import { TimetableReports } from "@/components/timetable-reports";
 import { buildTimetableAudit } from "@/lib/timetable-audit";
 import type { LessonCard } from "@/lib/lesson-card-assignment";
 
@@ -810,44 +809,8 @@ function TestSec({ y, d, run }: SecProps) {
   return <TimetableTestPanel y={y} d={d} run={run} engine={{ ...eng, unavailable: eng.un }} audit={audit} onApprove={approve} />;
 }
 
-function ReportsSec({ d }: SecProps) {
-  const n = useNames(d), audit = useAudit(d);
-  const [kind, setKind] = useState<"section" | "teacher" | "load">("section");
-  const [id, setId] = useState("");
-  const [pending, setPending] = useState<"print" | "export" | null>(null);
-  const list = kind === "section" ? d.sections.map((s) => [s.id, n.sec.get(s.id) ?? ""]) : d.teachers.map((t) => [t.id, t.full_name]);
-  const cur = id || list[0]?.[0] || "";
-  const days = d.days.filter((x) => x.active);
-  const cell = (day: number, p: number) => d.slots.find((s) => { const c = d.cards.find((x) => x.id === s.card_id); return s.day === day && s.period === p && c && (kind === "section" ? c.section_id === cur : (s.tt_teacher_id ?? c.tt_teacher_id) === cur); });
-  function exportCsv() {
-    const rows: (string | number)[][] = kind === "load"
-      ? [["المعلم", "الحصص", "الحد", "المهام"], ...d.teachers.map((teacher) => { const load = d.cards.filter((card) => card.tt_teacher_id === teacher.id).reduce((sum, card) => sum + card.weekly, 0); const roles = d.roles.filter((role) => role.tt_teacher_id === teacher.id); return [teacher.full_name, load, teacher.max_load - roles.reduce((sum, role) => sum + role.reduction, 0), roles.map((role) => role.role).join("، ")]; })]
-      : [["اليوم", ...d.periods.map((period) => period.name)], ...days.map((day) => [day.name, ...d.periods.map((period) => { const slot = cell(day.day_index, period.period_no); const card = slot && d.cards.find((item) => item.id === slot.card_id); return card ? `${n.sub.get(card.subject_id) ?? ""} - ${kind === "section" ? n.tea.get(slot?.tt_teacher_id ?? card.tt_teacher_id ?? "") ?? "" : n.sec.get(card.section_id) ?? ""}` : ""; })])];
-    const csv = rows.map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(",")).join("\n");
-    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
-    const anchor = document.createElement("a"); anchor.href = url; anchor.download = `${kind === "load" ? "أنصبة-المعلمين" : "جدول-مدرسي"}.csv`; anchor.click(); URL.revokeObjectURL(url);
-    toast.success("صُدّر التقرير بصيغة CSV");
-  }
-  function execute(action: "print" | "export") { if (action === "print") void printPage(); else exportCsv(); }
-  function request(action: "print" | "export") { if (audit.ready) execute(action); else setPending(action); }
-  return <>
-    <Card title="التقارير" actions={<div className="flex flex-wrap gap-2"><Link to="/schedule/builder" search={{ s: "test" }}><Button variant="outline"><CheckCircle2 className="h-4 w-4" />اختبار الجدول</Button></Link><Button variant="outline" onClick={() => request("export")}><Download className="h-4 w-4" />تصدير CSV</Button><Button onClick={() => request("print")}><Printer className="h-4 w-4" />طباعة</Button></div>}>
-      <div className="no-print mb-3 grid gap-2 sm:grid-cols-2">
-        <select aria-label="نوع التقرير" className={inp} value={kind} onChange={(e) => { setKind(e.target.value as typeof kind); setId(""); }}><option value="section">جدول فصل</option><option value="teacher">جدول معلم</option><option value="load">أنصبة المعلمين</option></select>
-        {kind !== "load" && <select aria-label="الاختيار" className={inp} value={cur} onChange={(e) => setId(e.target.value)}>{list.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}
-      </div>
-      <style>{`@media print{@page{size:A4 landscape;margin:8mm}.no-print,header,nav{display:none!important}}`}</style>
-      <div data-school-stamp-target>
-        <HolidayStrip d={d} />
-        <PrintHeader title={kind === "load" ? "أنصبة المعلمين" : `جدول ${list.find(([k]) => k === cur)?.[1] ?? ""}`} />
-        {kind === "load" ? <table className="w-full border-collapse text-sm"><thead><tr><th className="border border-border p-2">المعلم</th><th className="border border-border p-2">الحصص</th><th className="border border-border p-2">الحد</th><th className="border border-border p-2">المهام</th></tr></thead><tbody>
-          {d.teachers.map((t) => { const l = d.cards.filter((c) => c.tt_teacher_id === t.id).reduce((a, c) => a + c.weekly, 0); const rs = d.roles.filter((r) => r.tt_teacher_id === t.id); return <tr key={t.id}><td className="border border-border p-2">{t.full_name}</td><td className="border border-border p-2 text-center">{ar(l)}</td><td className="border border-border p-2 text-center">{ar(t.max_load - rs.reduce((a, r) => a + r.reduction, 0))}</td><td className="border border-border p-2">{rs.map((r) => r.role).join("، ")}</td></tr>; })}
-        </tbody></table> : <table className="w-full table-fixed border-collapse text-center text-xs"><thead><tr><th className="border border-border p-1" />{d.periods.map((p) => <th key={p.id} className="border border-border p-1">{ar(p.period_no)}{p.start_time && <div className="font-normal">{p.start_time}</div>}</th>)}</tr></thead><tbody>
-          {days.map((day) => <tr key={day.id}><th className="border border-border p-1">{day.name}</th>{d.periods.map((p) => { const s = cell(day.day_index, p.period_no); const c = s && d.cards.find((x) => x.id === s.card_id); return <td key={p.id} className="h-12 border border-border p-1">{c && <><div className="font-medium">{n.sub.get(c.subject_id)}</div><div>{kind === "section" ? n.tea.get(s?.tt_teacher_id ?? c.tt_teacher_id ?? "") : n.sec.get(c.section_id)}</div></>}</td>; })}</tr>)}
-        </tbody></table>}
-      </div>
-    </Card>
-    <TimetableAuditGate open={pending !== null} onOpenChange={(open) => { if (!open) setPending(null); }} audit={audit} action={pending ?? "print"} onConfirm={() => { if (pending) execute(pending); setPending(null); }} />
-  </>;
+function ReportsSec({ y, d }: SecProps) {
+  const audit = useAudit(d), eng = useEngine(d);
+  return <TimetableReports y={y} d={d} audit={audit} engine={eng} />;
 }
 

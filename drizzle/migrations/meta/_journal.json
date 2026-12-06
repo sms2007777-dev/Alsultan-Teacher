@@ -1639,6 +1639,41 @@
       "when": 1796554981494,
       "tag": "0233_timetable_explicit_error_override",
       "breakpoints": true
+    },
+    {
+      "idx": 234,
+      "version": "7",
+      "when": 1796555281848,
+      "tag": "0234_timetable_readonly_and_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 235,
+      "version": "7",
+      "when": 1796555419074,
+      "tag": "0235_timetable_notification_write_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 236,
+      "version": "7",
+      "when": 1796555494822,
+      "tag": "0236_timetable_notification_account_link",
+      "breakpoints": true
+    },
+    {
+      "idx": 237,
+      "version": "7",
+      "when": 1796555599686,
+      "tag": "0237_timetable_readonly_owner_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 238,
+      "version": "7",
+      "when": 1796555614069,
+      "tag": "0238_timetable_readonly_all_registered",
+      "breakpoints": true
     }
   ]
 }
