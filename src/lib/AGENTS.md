@@ -28,3 +28,5 @@
 - Timetable class groups live in tt_class_groups; a lesson card with class_group_id null means the whole class. groupsClash() in timetable-builder.ts is the single overlap rule (same group or whole-class clash; different groups may coincide).
 
 - Timetable editing uses a per-year optimistic locked RPC for slots, assignment changes and individual edit logs; per-slot teacher/room overrides and version assignment snapshots feed the shared conflict engine, so draft history, approval and reports agree without changing the live schedule.
+
+- Subject timetable heatmaps and daily summaries derive from the editor slots through subject-timetable.ts; first-period/post-break preferences live on subjects and shared capacity lives on rooms, so warnings and edits use existing records without duplicate schedules.

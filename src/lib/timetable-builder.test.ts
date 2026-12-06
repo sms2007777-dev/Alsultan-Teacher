@@ -87,3 +87,9 @@ describe("قيود محرر الجدول", () => {
     expect(issues.filter((c) => c.kind === "quota")).toHaveLength(1);
   });
 });
+
+it("يظهر تفضيل المادة في الاختبار عند التفعيل فقط", () => {
+  const cs: BuilderCard[] = [{ id: "x", teacher: "t1", section: "s1", subject: "science", weekly: 2, avoidFirst: true, avoidAfterBreak: true }];
+  const slots = [1,4].map((period) => ({ card_id: "x", day: 0, period }));
+  expect(testTimetable(cs, slots, { ...rules, afterBreak: [4] }, new Set()).filter((c) => c.kind === "undesirable")).toHaveLength(2);
+});
