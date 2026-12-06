@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useRef } from "react";
+import { Link } from "@tanstack/react-router";
 import { AlertTriangle, ArrowDownUp, CheckCircle2, ChevronLeft, ClipboardCopy, Copy, FileClock, Info, Lightbulb, Lock, LockOpen, Plus, Redo2, Save, Search, Shuffle, Trash2, Undo2, UserRound, WandSparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -35,7 +36,7 @@ export type TimetableData = {
   fair: { id: string; max_daily: number; max_consecutive: number; spread_subjects: boolean; generation_weights?: unknown; max_late_weekly: number | null; max_late_consecutive: number | null; max_gaps: number | null; min_attendance_days: number | null } | null;
   editLogs: { id: string; action: string; details: unknown; created_at: string }[];
 };
-type Props = { y: { id: string; name: string }; d: TimetableData; run: (fn: () => Promise<unknown>, ok?: string) => Promise<void> };
+type Props = { y: { id: string; name: string }; d: TimetableData; run: (fn: () => Promise<unknown>, ok?: string) => Promise<void>; focus: { cardId: string; day: number | undefined; period: number | undefined } | undefined };
 type ViewKind = "section" | "teacher" | "room" | "subject" | "master";
 type PickSlot = { cardId: string; from?: number };
 type Filter = "all" | "critical" | "warning" | "quota";
@@ -55,7 +56,7 @@ const conflictGroup = (c: Conflict): Filter => {
 const dayName = (d: TimetableData, day?: number) => d.days.find((x) => x.day_index === day)?.name ?? "—";
 const periodName = (d: TimetableData, period?: number) => d.allPeriods.find((x) => x.period_no === period && !x.stage_id)?.name ?? (period ? `الحصة ${ar(period)}` : "—");
 
-export function TimetableWorkspace({ y, d: saved, run }: Props) {
+export function TimetableWorkspace({ y, d: saved, run, focus: focusRequest }: Props) {
   const [assignments, setAssignments] = useState<Record<string, string>>({});
   const d = useMemo(() => ({ ...saved, cards: saved.cards.map((c) => ({ ...c, tt_teacher_id: assignments[c.id] ?? c.tt_teacher_id })) }), [saved, assignments]);
   const fromSaved = (rows: TimetableData["slots"]): BuilderSlot[] => rows.map((s) => ({ card_id: s.card_id, day: s.day, period: s.period, locked: s.locked, room_id: s.room_id ?? null, tt_teacher_id: s.tt_teacher_id ?? null }));
@@ -80,6 +81,15 @@ export function TimetableWorkspace({ y, d: saved, run }: Props) {
     setViewId((id) => viewOptions(view, d).some(([key]) => key === id) ? id : first ?? ""); setPick(null); setEditIndex(null);
   }, [view]);
   useEffect(() => { if (viewId && !viewOptions(view, d).some(([id]) => id === viewId)) setViewId(viewOptions(view, d)[0]?.[0] ?? ""); }, [d, view, viewId]);
+  useEffect(() => {
+    if (!focusRequest) return;
+    const card = saved.cards.find((item) => item.id === focusRequest.cardId); if (!card) return;
+    setView("section"); setViewId(card.section_id);
+    const target = saved.slots.find((slot) => slot.card_id === card.id && (focusRequest.day === undefined || slot.day === focusRequest.day) && (focusRequest.period === undefined || slot.period === focusRequest.period));
+    if (!target) return;
+    const cellId = `cell-${target.day}-${target.period}`;
+    window.setTimeout(() => { setFocus(cellId); document.getElementById(cellId)?.scrollIntoView({ block: "center", behavior: "smooth" }); }, 120);
+  }, [focusRequest?.cardId, focusRequest?.day, focusRequest?.period, saved.cards, saved.slots]);
 
   const names = useMemo(() => {
     const subject = new Map(d.subjects.map((s) => [s.id, s.name])), teacher = new Map(d.teachers.map((t) => [t.id, t.full_name]));
@@ -194,6 +204,7 @@ export function TimetableWorkspace({ y, d: saved, run }: Props) {
           <Button variant="outline" size="icon" aria-label="إعادة" title="إعادة" disabled={!future.length} onClick={redo}><Redo2 className="h-4 w-4" /></Button>
           <Button variant="outline" onClick={() => setReplaceOpen(true)} ><ArrowDownUp className="h-4 w-4" />استبدال معلم</Button>
           <Button onClick={() => setGeneratorOpen(true)}><WandSparkles className="h-4 w-4" />توليد الجدول تلقائيًا</Button>
+          <Link to="/schedule/builder" search={{ s: "test" }}><Button variant="outline"><CheckCircle2 className="h-4 w-4" />اختبار الجدول</Button></Link>
           <Button variant="secondary" disabled={!dirty} onClick={() => void save()}><Save className="h-4 w-4" />حفظ التعديلات</Button>
         </div>
       </div>
