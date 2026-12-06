@@ -7605,6 +7605,42 @@ export type Database = {
           },
         ]
       }
+      tt_timetable_edit_logs: {
+        Row: {
+          action: string
+          created_at: string
+          details: NonNullable<Json>
+          id: string
+          user_id: string | null
+          year_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: string
+          user_id?: string | null
+          year_id: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: string
+          user_id?: string | null
+          year_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tt_timetable_edit_logs_year_id_fkey"
+            columns: ["year_id"]
+            isOneToOne: false
+            referencedRelation: "tt_academic_years"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tt_timetable_slots: {
         Row: {
           card_id: string
@@ -7612,6 +7648,7 @@ export type Database = {
           id: string
           locked: boolean
           period: number
+          room_id: string | null
           year_id: string
         }
         ComputedFields: never
@@ -7621,6 +7658,7 @@ export type Database = {
           id?: string
           locked?: boolean
           period: number
+          room_id?: string | null
           year_id: string
         }
         Update: {
@@ -7629,6 +7667,7 @@ export type Database = {
           id?: string
           locked?: boolean
           period?: number
+          room_id?: string | null
           year_id?: string
         }
         Relationships: [
@@ -7637,6 +7676,13 @@ export type Database = {
             columns: ["card_id"]
             isOneToOne: false
             referencedRelation: "tt_lesson_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tt_timetable_slots_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "tt_rooms"
             referencedColumns: ["id"]
           },
           {
