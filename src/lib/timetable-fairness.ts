@@ -128,21 +128,29 @@ export function fairnessReport(
     if (limits.maxLateConsecutive !== null && row.lateConsecutive > limits.maxLateConsecutive) violations.push(`المتأخرة المتتالية: ${row.lateConsecutive} فوق الحد ${limits.maxLateConsecutive}`);
     if (limits.maxGaps !== null && row.gaps > limits.maxGaps) violations.push(`الفراغات: ${row.gaps} فوق الحد ${limits.maxGaps}`);
     if (limits.minAttendanceDays !== null && row.attendance < limits.minAttendanceDays) violations.push(`أيام الحضور: ${row.attendance} أقل من ${limits.minAttendanceDays}`);
-    const large = metricKeys.some((key) => deviation(row[key], averages[key], key === "attendance") === "large");
-    const above = metricKeys.some((key) => deviation(row[key], averages[key], key === "attendance") === "above");
+    const large = metricKeys.some((key) => assessmentDeviation(row[key], averages[key], key === "attendance") === "large");
+    const above = metricKeys.some((key) => assessmentDeviation(row[key], averages[key], key === "attendance") === "above");
     return { ...row, violations, evaluation: violations.length || large ? "ظلم واضح" : above ? "مرتفع" : "عادل" };
   });
   return { rows, averages, score: fairnessScore(rows, averages, limits) };
 }
 
-/** اللون يتبع البعد الخام عن المتوسط؛ التقييم يعكس اتجاه أيام الحضور والحدود المدخلة. */
-export function deviation(value: number, avg: number, higherIsBetter = false): Deviation {
+/** اللون يتبع البعد الخام عن المتوسط: الأقل تركوازي والأعلى برتقالي أو أحمر. */
+export function deviation(value: number, avg: number): Deviation {
+  const raw = value - avg;
+  const largeAt = Math.max(1.5, Math.abs(avg) * 0.5);
+  if (raw > largeAt) return "large";
+  if (raw > 0.75) return "above";
+  if (raw < -0.75) return "below";
+  return "normal";
+}
+
+function assessmentDeviation(value: number, avg: number, higherIsBetter: boolean): Deviation {
   const raw = value - avg;
   const burden = higherIsBetter ? -raw : raw;
   const largeAt = Math.max(1.5, Math.abs(avg) * 0.5);
   if (burden > largeAt) return "large";
   if (burden > 0.75) return "above";
-  if (raw < -0.75) return "below";
   return "normal";
 }
 

@@ -27,6 +27,7 @@ describe("ميزان العدالة", () => {
     expect(deviation(6, 3)).toBe("large");
     expect(deviation(5, 3.8)).toBe("above");
     expect(deviation(3, 3.8)).toBe("below");
+    expect(deviation(4, 4.8)).toBe("below");
     expect(deviation(3.8, 3.8)).toBe("normal");
   });
 

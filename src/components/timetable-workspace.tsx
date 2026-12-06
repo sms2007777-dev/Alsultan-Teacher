@@ -32,7 +32,7 @@ export type TimetableData = {
   cards: LessonCard[]; relations: BuilderRelation[];
   slots: { id: string; card_id: string; day: number; period: number; locked: boolean; room_id?: string | null; tt_teacher_id?: string | null }[];
   versions: { id: string; name: string; slots: unknown; assignments?: Record<string, string>; approved: boolean; created_at: string; generation_report?: unknown }[];
-  fair: { id: string; max_daily: number; max_consecutive: number; spread_subjects: boolean; generation_weights?: unknown } | null;
+  fair: { id: string; max_daily: number; max_consecutive: number; spread_subjects: boolean; generation_weights?: unknown; max_late_weekly: number | null; max_late_consecutive: number | null; max_gaps: number | null; min_attendance_days: number | null } | null;
   editLogs: { id: string; action: string; details: unknown; created_at: string }[];
 };
 type Props = { y: { id: string; name: string }; d: TimetableData; run: (fn: () => Promise<unknown>, ok?: string) => Promise<void> };

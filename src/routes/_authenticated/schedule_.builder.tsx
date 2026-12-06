@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ArrowRight, BookOpen, CalendarCog, CheckCircle2, DoorOpen, ClipboardCheck, FileBarChart, Home, Layers, Lock, LockOpen, Plus, Printer, Save, Settings, Search, Shuffle, Trash2, Upload, Users, Wand2, X } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarCog, CheckCircle2, DoorOpen, ClipboardCheck, FileBarChart, Home, Layers, Lock, LockOpen, Plus, Printer, Save, Scale, Settings, Search, Shuffle, Trash2, Upload, Users, Wand2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { PrintHeader } from "@/components/print-header";
@@ -10,10 +10,11 @@ import { ar } from "@/lib/schedule-utils";
 import { saveTimetable } from "@/lib/school-timetable";
 import { generateTimetable, testTimetable, type BuilderCard, type BuilderRelation, type BuilderSlot } from "@/lib/timetable-builder";
 import { TimetableWorkspace } from "@/components/timetable-workspace";
+import { TimetableFairnessPanel } from "@/components/timetable-fairness-panel";
 import { LessonCardsPanel } from "@/components/lesson-cards-panel";
 import type { LessonCard } from "@/lib/lesson-card-assignment";
 
-const SECTIONS = ["home", "settings", "subjects", "teachers", "classes", "rooms", "cards", "timetable", "test", "reports"] as const;
+const SECTIONS = ["home", "settings", "subjects", "teachers", "classes", "rooms", "cards", "timetable", "test", "fairness", "reports"] as const;
 type Sec = (typeof SECTIONS)[number];
 
 export const Route = createFileRoute("/_authenticated/schedule_/builder")({
@@ -21,7 +22,7 @@ export const Route = createFileRoute("/_authenticated/schedule_/builder")({
   head: () => ({
     meta: [
       { title: "بناء الجدول الدراسي | منصة السلطان المدرسية" },
-      { name: "description", content: "بناء الجدول الدراسي لعام جديد: الإعدادات والمواد والمعلمون والفصول وبطاقات الحصص والتوزيع والاختبار والتقارير." },
+      { name: "description", content: "بناء الجدول الدراسي لعام جديد: الإعدادات والمواد والمعلمون والفصول وبطاقات الحصص والتوزيع والاختبار وميزان العدالة والتقارير." },
       { property: "og:title", content: "بناء الجدول الدراسي | منصة السلطان المدرسية" },
       { property: "og:description", content: "خطوات بناء الجدول الدراسي من الصفر مع توزيع تلقائي وتعديل يدوي واختبار قبل الاعتماد." },
       { property: "og:type", content: "website" },
@@ -34,7 +35,7 @@ export const Route = createFileRoute("/_authenticated/schedule_/builder")({
 const NAV: { k: Sec; l: string; I: typeof Home }[] = [
   { k: "home", l: "الرئيسية", I: Home }, { k: "settings", l: "الإعدادات", I: Settings }, { k: "subjects", l: "المواد والنصاب", I: BookOpen },
   { k: "teachers", l: "المعلمون", I: Users }, { k: "classes", l: "الصفوف والفصول", I: Layers }, { k: "rooms", l: "الغرف", I: DoorOpen }, { k: "cards", l: "بطاقات الحصص", I: ClipboardCheck },
-  { k: "timetable", l: "الجدول", I: CalendarCog }, { k: "test", l: "اختبار الجدول", I: CheckCircle2 }, { k: "reports", l: "التقارير", I: FileBarChart },
+  { k: "timetable", l: "الجدول", I: CalendarCog }, { k: "test", l: "اختبار الجدول", I: CheckCircle2 }, { k: "fairness", l: "ميزان العدالة", I: Scale }, { k: "reports", l: "التقارير", I: FileBarChart },
 ];
 const inp = "h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
 
@@ -54,7 +55,7 @@ type Data = {
   relations: BuilderRelation[];
   editLogs: { id: string; action: string; details: unknown; created_at: string }[];
   slots: { id: string; card_id: string; day: number; period: number; locked: boolean; room_id: string | null; tt_teacher_id: string | null }[]; versions: { id: string; name: string; slots: unknown; assignments?: Record<string, string>; approved: boolean; created_at: string; generation_report?: unknown }[];
-  fair: { id: string; max_daily: number; max_consecutive: number; spread_subjects: boolean; generation_weights?: unknown } | null;
+  fair: { id: string; max_daily: number; max_consecutive: number; spread_subjects: boolean; generation_weights?: unknown; max_late_weekly: number | null; max_late_consecutive: number | null; max_gaps: number | null; min_attendance_days: number | null } | null;
 };
 const EMPTY: Data = { days: [], periods: [], allPeriods: [], special: [], holidays: [], stages: [], rooms: [], subjects: [], quotas: [], teachers: [], avail: [], roles: [], grades: [], sections: [], groups: [], classGroups: [], cards: [], relations: [], slots: [], editLogs: [], versions: [], fair: null };
 
@@ -109,6 +110,7 @@ function BuilderPage() {
   const unlocked = (k: Sec) => {
     if (k === "home" || k === "rooms") return true;
     if (k === "reports") return steps[5]?.done ?? false;
+    if (k === "fairness") return steps.slice(0, 6).every((x) => x.done);
     const i = steps.findIndex((x) => x.k === k);
     return steps.slice(0, i).every((x) => x.done);
   };
@@ -148,6 +150,7 @@ function BuilderPage() {
                 {active === "cards" && <CardsSec y={year} d={d} run={run} />}
                 {active === "timetable" && <TimetableWorkspace key={year.id} y={year} d={d} run={run} />}
                 {active === "test" && <TestSec y={year} d={d} run={run} />}
+                {active === "fairness" && <TimetableFairnessPanel y={year} d={d} run={run} />}
                 {active === "reports" && <ReportsSec d={d} />}
               </>}
             </section>
