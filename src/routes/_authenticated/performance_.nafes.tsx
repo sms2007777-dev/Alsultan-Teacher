@@ -19,7 +19,7 @@ const options = (uid: string, isAdmin: boolean) => queryOptions({ queryKey: ['na
   return { entries: (entries.data ?? []) as NafesEntry[], teachers: teachers.data ?? [] };
 } });
 export const Route = createFileRoute('/_authenticated/performance_/nafes')({
-  beforeLoad: async () => { if (!(await canManagePerformanceTools())) throw redirect({ to: '/performance' }); },
+  beforeLoad: async () => { if (!(await canManagePerformanceTools())) throw redirect({ to: '/plans' }); },
   loader: ({ context }) => context.queryClient.ensureQueryData(options(context.user.id, context.isAdmin)),
   head: () => ({ meta: [
     { title: 'شواهد نافس | منصة السلطان المدرسية' }, { name: 'description', content: 'تقارير تنفيذ نافس التي يرفعها المعلمون، منظمة حسب الصف الدراسي.' },
@@ -85,7 +85,7 @@ function NafesPage() {
     await qc.invalidateQueries({ queryKey: query.queryKey });
   }
   return <div dir="rtl" className="min-h-screen bg-background">
-    <header className="border-b border-border"><div className="mx-auto flex max-w-6xl items-center gap-3 px-5 py-4"><Button variant="outline" size="icon" asChild><Link to="/performance" aria-label="العودة إلى الشواهد"><ArrowRight /></Link></Button><span className="text-sm text-muted-foreground">الشواهد / شواهد نافس</span></div></header>
+    <header className="border-b border-border"><div className="mx-auto flex max-w-6xl items-center gap-3 px-5 py-4"><Button variant="outline" size="icon" asChild><Link to="/plans" aria-label="العودة إلى الخطط والمتابعة والتقارير"><ArrowRight /></Link></Button><span className="text-sm text-muted-foreground">الخطط والمتابعة والتقارير / شواهد نافس</span></div></header>
     <main className="mx-auto max-w-6xl space-y-6 px-5 py-8"><div className="flex flex-wrap items-center gap-4"><span className="ds-glyph"><GraduationCap /></span><h1 className="font-display text-3xl">شواهد نافس</h1>{canUpload && <Button className="ms-auto" onClick={() => { if (grade !== 'all') setUploadGrade(grade); setUploadOpen(true); }}><Upload />رفع تقرير تنفيذ</Button>}</div>
       <div className="grid grid-cols-3 gap-3">{[[FileText, 'تقارير التنفيذ', data.entries.length], [GraduationCap, 'الصفوف ذات الشواهد', new Set(data.entries.map(e => e.item_no)).size], [Users, 'المساهمون', new Set(data.entries.map(e => e.user_id)).size]].map(([Icon, label, value]) => { const Glyph = Icon as typeof FileText; return <div className="ds-card !block cursor-default p-4" key={String(label)}><Glyph className="mb-2 h-5 w-5 text-gold" /><div className="text-xs text-muted-foreground">{String(label)}</div><b className="mt-2 block text-2xl">{Number(value).toLocaleString('ar-SA')}</b></div>; })}</div>
       <div className="flex flex-wrap gap-2"><Button variant={grade === 'all' ? 'default' : 'outline'} onClick={() => setGrade('all')}>جميع الصفوف</Button>{NAFES_GRADES.map(g => <Button key={g.id} variant={grade === g.id ? 'default' : 'outline'} onClick={() => setGrade(g.id)}>الصف {g.name}</Button>)}</div>

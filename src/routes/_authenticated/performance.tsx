@@ -11,7 +11,6 @@ import { safePrint } from "@/lib/print";
 import { extractPerfItems, generateVision, type PerfItem } from "@/lib/performance-ai.functions";
 import { PerformancePortfolio } from "@/components/performance-portfolio";
 import { noticeLine, type PerfNotice } from "@/lib/perf-notices";
-import { PerformanceReports } from "@/components/performance-reports";
 import { Button } from "@/components/ui/button";
 import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -19,17 +18,16 @@ import { deleteOwnEvidence } from "@/lib/evidence-deletion.functions";
 import { evidenceDeletionInput } from "@/lib/evidence-deletion";
 import { Celebration, GoldRing, Leaderboard, LevelCard } from "@/components/perf-celebrate";
 import { type CelebrationKind, celebrationFor, computeProgress, lineFor, levelFor, nearestItem } from "@/lib/perf-progress";
-import { canManagePerformanceTools } from "@/lib/performance-access.functions";
 import { performanceCategories } from "@/lib/performance-access";
 import { EvidenceThumbnail } from "@/components/evidence-thumbnail";
 
 export const Route = createFileRoute("/_authenticated/performance")({
   head: () => ({
     meta: [
-      { title: "شواهد الأداء والتقارير | منصة السلطان المدرسية" },
-      { name: "description", content: "السيرة وشواهد الأداء والتقارير العربية مع تنظيم البنود وفهرس وطباعة وتصدير PDF." },
-      { property: "og:title", content: "شواهد الأداء والتقارير | منصة السلطان المدرسية" },
-      { property: "og:description", content: "شواهد الأداء والتقارير والبنود والشواهد المحفوظة." },
+      { title: "شواهد الأداء الوظيفي | منصة السلطان المدرسية" },
+      { name: "description", content: "السيرة وشواهد الأداء الوظيفي العربية مع تنظيم البنود وفهرس وطباعة وتصدير PDF." },
+      { property: "og:title", content: "شواهد الأداء الوظيفي | منصة السلطان المدرسية" },
+      { property: "og:description", content: "شواهد الأداء الوظيفي والبنود والشواهد المحفوظة." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -89,15 +87,12 @@ function PerformancePage() {
   const [myCats, setMyCats] = useState<Cat[]>([]);
   const myCat: Cat | null = myCats[0] ?? null;
   const [baseSpec, setBaseSpec] = useState("");
-  const [open, setOpen] = useState<Cat | "reports" | null>(null);
-  const [tab, setTab] = useState<"cv" | "ev" | "portfolio" | "reports">("cv");
+  const [open, setOpen] = useState<Cat | null>(null);
+  const [tab, setTab] = useState<"cv" | "ev" | "portfolio">("cv");
   const [hidden, setHidden] = useState<string[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const [viewing, setViewing] = useState<Person | null>(null);
   const [q, setQ] = useState("");
-  const [canTools, setCanTools] = useState(false);
-  const fetchTools = useServerFn(canManagePerformanceTools);
-  useEffect(() => { void fetchTools().then(setCanTools).catch(() => setCanTools(false)); }, []);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -169,20 +164,16 @@ function PerformancePage() {
     <div className="min-h-screen bg-background font-sans text-foreground">
       <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md print:hidden">
         <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-5 sm:px-8">
-          <button onClick={() => (open ? (setOpen(null), setViewing(null)) : history.back())} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold hover:text-gold" aria-label="رجوع"><ArrowRight className="h-5 w-5" /></button>
-          <div className="truncate text-sm text-muted-foreground"><Link to="/dashboard">الرئيسية</Link> <span className="mx-1">/</span> <span className="font-medium text-foreground">شواهد الأداء والتقارير</span></div>
+          {open ? <button onClick={() => { setOpen(null); setViewing(null); }} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold hover:text-gold" aria-label="رجوع"><ArrowRight className="h-5 w-5" /></button> : <Link to="/visits" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold hover:text-gold" aria-label="رجوع"><ArrowRight className="h-5 w-5" /></Link>}
+          <div className="truncate text-sm text-muted-foreground"><Link to="/visits">إدارة الأداء الوظيفي</Link> <span className="mx-1">/</span> <span className="font-medium text-foreground">شواهد الأداء الوظيفي</span></div>
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-5 pb-16 pt-8 sm:px-8">
         {!open ? (
           <>
-            <h1 className="ds-rise font-display text-3xl sm:text-4xl">شواهد الأداء والتقارير</h1>
+            <h1 className="ds-rise font-display text-3xl sm:text-4xl">شواهد الأداء الوظيفي</h1>
             <p className="mt-2 text-sm text-muted-foreground">السيرة الذاتية ← اختيار الشاهد ← البنود ← رفع الشواهد ← مراجعة</p>
             <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {canTools && <><ServiceTile asChild legacy><Button variant="ghost" className="section-nav-card ds-rise h-auto whitespace-normal text-right" onClick={() => { setViewing(null); setOpen("reports"); }}><span className="section-nav-glyph"><FileText className="h-7 w-7" /></span><span className="font-display text-lg font-extrabold">التقارير</span></Button></ServiceTile>
-              <ServiceTile asChild legacy><Link to="/performance/impact" className="section-nav-card section-nav-featured ds-rise text-right"><span className="section-nav-glyph"><FileText className="h-7 w-7" /></span><span className="font-display text-lg font-extrabold">أداة قياس الأثر</span></Link></ServiceTile>
-              <ServiceTile asChild legacy><Link to="/performance/nafes" className="section-nav-card ds-rise text-right"><span className="section-nav-glyph"><FileText className="h-7 w-7" /></span><span className="font-display text-lg font-extrabold">شواهد نافس</span></Link></ServiceTile>
-              </>}
               {CATS.filter((c) => isAdmin || myCats.includes(c.key)).map((c) => {
                 const mine = myCats.includes(c.key);
                 const allowed = isAdmin || mine;
@@ -215,7 +206,7 @@ function PerformancePage() {
             )}
             {myCat === null && !isAdmin && <p className="mt-6 text-sm text-muted-foreground">لم تُحدَّد فئتك بعد من بياناتك في المنصة. تواصل مع مدير المنصة.</p>}
           </>
-        ) : open === "reports" ? <PerformanceReports key={user.id} uid={user.id} name={performanceName || name} /> : (
+        ) : (
           <>
             <h1 className="font-display text-2xl sm:text-3xl">{viewing ? viewing.name : CATS.find((c) => c.key === open)!.label}</h1>
             {viewing && (
@@ -226,14 +217,13 @@ function PerformancePage() {
               </div>
             )}
             <FunctionGrid label="وظائف شواهد الأداء" className="mt-5 print:hidden">
-              {([["cv", "السيرة الذاتية"], ["ev", "الشواهد المهنية"], ["portfolio", "ملف الإنجاز الذكي"], ["reports", "التقارير"]] as const).filter(([k]) => k !== "reports" || canTools).map(([k, l]) => (
+              {([["cv", "السيرة الذاتية"], ["ev", "الشواهد المهنية"], ["portfolio", "ملف الإنجاز الذكي"]] as const).map(([k, l]) => (
                 <FunctionCard key={k} active={tab === k} onClick={() => setTab(k)} axis="الجودة">{l}</FunctionCard>
               ))}
             </FunctionGrid>
             <div className="mt-6">
               {tab === "cv" ? <CvPanel key={viewing?.uid ?? "me"} readOnly={!!viewing} uid={viewing?.uid ?? user.id} name={viewing?.name ?? name} nameOptions={nameOptions} onNameChange={viewing ? undefined : setPerformanceName} baseSpec={viewing?.spec ?? baseSpec} role={CATS.find((c) => c.key === open)!.label.replace("شواهد أداء ", "")} hidden={hidden} setHidden={setHidden} isAdmin={isAdmin} />
                 : tab === "ev" ? <EvidencePanel key={viewing?.uid ?? "me"} ownerName={viewing?.name ?? (performanceName || name)} roleLabel={CATS.find((c) => c.key === open)!.label.replace("شواهد أداء ", "")} readOnly={!!viewing} cat={open} uid={viewing?.uid ?? user.id} isAdmin={isAdmin} />
-                  : tab === "reports" ? <PerformanceReports key={viewing?.uid ?? user.id} uid={viewing?.uid ?? user.id} name={viewing?.name ?? performanceName} readOnly={!!viewing} />
                   : <PerformancePortfolio key={`${viewing?.uid ?? "me"}-${open}`} uid={viewing?.uid ?? user.id} name={viewing?.name ?? performanceName} role={CATS.find((c) => c.key === open)!.label.replace("شواهد أداء ", "")} cat={open} hidden={hidden} />}
             </div>
           </>

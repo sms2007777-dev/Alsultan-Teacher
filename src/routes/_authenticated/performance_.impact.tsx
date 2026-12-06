@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { change, cohenD, dLabel, DEFAULT_TH, level, mastery, normalizedGain, pct, r1, targetMet, type Dir, type Thresholds } from "@/lib/impact";
 
 export const Route = createFileRoute("/_authenticated/performance_/impact")({
-  beforeLoad: async () => { if (!(await canManagePerformanceTools())) throw redirect({ to: "/performance" }); },
+  beforeLoad: async () => { if (!(await canManagePerformanceTools())) throw redirect({ to: "/plans" }); },
   head: () => ({
     meta: [
       { title: "أداة قياس الأثر | منصة السلطان المدرسية" },
@@ -143,8 +143,8 @@ function ImpactPage() {
     <div className="min-h-screen bg-background font-sans text-foreground">
       <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md print:hidden">
         <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-5 sm:px-8">
-          <Link to="/performance" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold hover:text-gold" aria-label="رجوع"><ArrowRight className="h-5 w-5" /></Link>
-          <div className="truncate text-sm text-muted-foreground"><Link to="/performance">شواهد الأداء والتقارير</Link> <span className="mx-1">/</span> <span className="font-medium text-foreground">قياس الأثر</span></div>
+          <Link to="/plans" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold hover:text-gold" aria-label="رجوع"><ArrowRight className="h-5 w-5" /></Link>
+          <div className="truncate text-sm text-muted-foreground"><Link to="/plans">الخطط والمتابعة والتقارير</Link> <span className="mx-1">/</span> <span className="font-medium text-foreground">قياس الأثر</span></div>
         </div>
       </header>
       <main className="mx-auto max-w-5xl space-y-6 px-5 pb-16 pt-8 sm:px-8">

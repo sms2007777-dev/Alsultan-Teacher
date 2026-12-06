@@ -15,6 +15,9 @@ import { printPage } from "@/lib/print";
 import { AcademicWeeklyPlan, type WeeklyData } from "@/components/academic-weekly-plan";
 import { ResultImprovementPlan, blankResultData } from "@/components/result-improvement-plan";
 import { ReportsCenterPage } from "./reports-center";
+import { useServerFn } from "@tanstack/react-start";
+import { canManagePerformanceTools } from "@/lib/performance-access.functions";
+import { PerformanceReports } from "@/components/performance-reports";
 
 export const Route = createFileRoute("/_authenticated/plans")({
   beforeLoad: async ({ context }) => {
@@ -80,6 +83,22 @@ function PlansPage() {
   const [cat, setCat] = useState<string | null>(null);
   const [showMine, setShowMine] = useState(false);
   const [showReports, setShowReports] = useState(false);
+  const [showPerformanceReports, setShowPerformanceReports] = useState(false);
+  const [canTools, setCanTools] = useState(false);
+  const [reportName, setReportName] = useState("");
+  const fetchTools = useServerFn(canManagePerformanceTools);
+  useEffect(() => { void fetchTools().then(async (allowed) => {
+    setCanTools(allowed);
+    if (!allowed) return;
+    const [t, s, p, cv] = await Promise.all([
+      supabase.from("teachers").select("full_name").eq("user_id", user.id).maybeSingle(),
+      supabase.from("staff").select("full_name").eq("user_id", user.id).maybeSingle(),
+      supabase.from("profiles").select("display_name").eq("user_id", user.id).maybeSingle(),
+      supabase.from("perf_cv").select("data").eq("user_id", user.id).maybeSingle(),
+    ]);
+    const saved = cv.data?.data as { display_name?: string } | null;
+    setReportName(saved?.display_name || t.data?.full_name || s.data?.full_name || p.data?.display_name || "");
+  }).catch(() => setCanTools(false)); }, [user.id]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [tasks, setTasks] = useState<PlanTask[]>([]);
 
@@ -141,22 +160,28 @@ function PlansPage() {
   return (
     <div dir="rtl" className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
       <div className="mb-6 flex min-w-0 items-center gap-3">
-        {cat || showMine || showReports
-          ? <button onClick={() => { setCat(null); setShowMine(false); setShowReports(false); }} className="rounded-lg border border-border p-2 hover:border-primary" aria-label="رجوع"><ArrowRight className="h-4 w-4" /></button>
+        {cat || showMine || showReports || showPerformanceReports
+          ? <button onClick={() => { setCat(null); setShowMine(false); setShowReports(false); setShowPerformanceReports(false); }} className="rounded-lg border border-border p-2 hover:border-primary" aria-label="رجوع"><ArrowRight className="h-4 w-4" /></button>
           : <Link to="/dashboard" className="rounded-lg border border-border p-2 hover:border-primary" aria-label="الرئيسية"><ArrowRight className="h-4 w-4" /></Link>}
         <div className="section-nav-glyph h-11 w-11"><IconPlans className="h-6 w-6" /></div>
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-extrabold">{catInfo ? catInfo.name : showReports ? "مركز التقارير المدرسية الذكية" : showMine ? "مسؤولياتي في تنفيذ الخطط" : "الخطط والمتابعة والتقارير"}</h1>
+          <h1 className="text-2xl font-extrabold">{catInfo ? catInfo.name : showPerformanceReports ? "التقارير" : showReports ? "مركز التقارير المدرسية الذكية" : showMine ? "مسؤولياتي في تنفيذ الخطط" : "الخطط والمتابعة والتقارير"}</h1>
           <p className="text-xs text-muted-foreground">{catInfo?.hint ?? (showReports ? "تقارير موثقة بالصور والشواهد والإحصاءات من بيانات المنصة الفعلية" : mine ? "خطتك حسب وظيفتك في المدرسة" : "خطط المدرسة ومتابعة إنجاز بنودها")}</p>
         </div>
       </div>
 
       {showMine && !cat && !loading && <MyPlanExecution tasks={tasks} onSaved={() => void load()} />}
-      {!showMine && !showReports && !cat && !loading && (myCats === null || myCats.length > 0) && <div className="mb-5 flex flex-wrap items-center gap-2 border-b border-border pb-4"><span className="text-sm font-bold">رفع خطة جديدة</span><select aria-label="نوع الخطة الجديدة" value={uploadCategory} onChange={(e) => setUploadCategory(e.target.value)} className="h-10 rounded-md border border-input bg-background px-2 text-sm">{visibleCats.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select><Button asChild disabled={importing}><label className="cursor-pointer"><FileUp />رفع PDF<input type="file" hidden accept="application/pdf" disabled={importing} onChange={(e) => { const f = e.target.files?.[0]; if (f) void importNew(f, uploadCategory); e.target.value = ""; }} /></label></Button></div>}
+      {!showMine && !showReports && !showPerformanceReports && !cat && !loading && (myCats === null || myCats.length > 0) && <div className="mb-5 flex flex-wrap items-center gap-2 border-b border-border pb-4"><span className="text-sm font-bold">رفع خطة جديدة</span><select aria-label="نوع الخطة الجديدة" value={uploadCategory} onChange={(e) => setUploadCategory(e.target.value)} className="h-10 rounded-md border border-input bg-background px-2 text-sm">{visibleCats.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select><Button asChild disabled={importing}><label className="cursor-pointer"><FileUp />رفع PDF<input type="file" hidden accept="application/pdf" disabled={importing} onChange={(e) => { const f = e.target.files?.[0]; if (f) void importNew(f, uploadCategory); e.target.value = ""; }} /></label></Button></div>}
       {loading ? <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+        : showPerformanceReports && canTools ? <PerformanceReports uid={user.id} name={reportName} />
         : showReports ? <ReportsCenterPage embedded isAdmin={isAdmin} userId={user.id} />
         : showMine ? null : !cat ? (
           <div className="function-grid">
+            {canTools && <>
+              <ServiceTile asChild legacy><button onClick={() => setShowPerformanceReports(true)} className="section-nav-card p-4 text-right"><span className="section-nav-glyph"><FileText /></span><span className="text-lg font-extrabold">التقارير</span></button></ServiceTile>
+              <ServiceTile asChild legacy><Link to="/performance/impact" className="section-nav-card p-4 text-right"><span className="section-nav-glyph"><FileText /></span><span className="text-lg font-extrabold">أداة قياس الأثر</span></Link></ServiceTile>
+              <ServiceTile asChild legacy><Link to="/performance/nafes" className="section-nav-card p-4 text-right"><span className="section-nav-glyph"><FileText /></span><span className="text-lg font-extrabold">شواهد نافس</span></Link></ServiceTile>
+            </>}
             {tasks.length > 0 && (
               <ServiceTile asChild legacy><button onClick={() => setShowMine(true)} className="section-nav-card group min-h-0 p-4 text-right">
                 <div className="section-nav-glyph h-10 w-10"><CheckCircle2 className="h-5 w-5" /></div>
