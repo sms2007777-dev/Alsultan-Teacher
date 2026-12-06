@@ -1625,6 +1625,13 @@
       "when": 1796550978244,
       "tag": "0231_add_timetable_generation_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 232,
+      "version": "7",
+      "when": 1796554021060,
+      "tag": "0232_add_timetable_fairness_limits",
+      "breakpoints": true
     }
   ]
 }

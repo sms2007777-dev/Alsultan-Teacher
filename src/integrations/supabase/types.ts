@@ -6918,6 +6918,10 @@ export type Database = {
           id: string
           max_consecutive: number
           max_daily: number
+          max_gaps: number | null
+          max_late_consecutive: number | null
+          max_late_weekly: number | null
+          min_attendance_days: number | null
           spread_subjects: boolean
           year_id: string
         }
@@ -6927,6 +6931,10 @@ export type Database = {
           id?: string
           max_consecutive?: number
           max_daily?: number
+          max_gaps?: number | null
+          max_late_consecutive?: number | null
+          max_late_weekly?: number | null
+          min_attendance_days?: number | null
           spread_subjects?: boolean
           year_id: string
         }
@@ -6935,6 +6943,10 @@ export type Database = {
           id?: string
           max_consecutive?: number
           max_daily?: number
+          max_gaps?: number | null
+          max_late_consecutive?: number | null
+          max_late_weekly?: number | null
+          min_attendance_days?: number | null
           spread_subjects?: boolean
           year_id?: string
         }
