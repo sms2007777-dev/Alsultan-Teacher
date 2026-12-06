@@ -47,6 +47,14 @@ describe("مولد الجدول متعدد المحاولات", () => {
     expect(contiguous).toBeLessThan(separated);
   });
 
+  it("يسمح بفصل الحصتين عند تعذر التتابع لأنه تفضيل مرن", () => {
+    const c = card({ weekly: 2, consecutive: 2 });
+    const oneDay = { ...rules, days: [0], periods: [1, 2, 3] };
+    const result = generateTimetable([c], oneDay, new Set(["t|0|2"]), [], 3, [], { weights: { ...zero, doubles: 10 }, softDoubles: true });
+    expect(result.unplaced).toEqual([]);
+    expect(result.slots.map((s) => s.period).sort()).toEqual([1, 3]);
+  });
+
   it("يراعي الوقت المفضل ويوم الراحة", () => {
     const preferred = new Set(["t|2|4"]);
     const c = card({ restDay: 1 });

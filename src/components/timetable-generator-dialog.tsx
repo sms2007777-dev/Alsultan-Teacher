@@ -99,13 +99,13 @@ export function TimetableGeneratorDialog({ open, onOpenChange, y, d, slots, card
     for (let i = 0; i < count; i++) {
       if (cancel.current) { setRunning(false); return; }
       await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
-      const result = generateTimetable(cards, rules, unavailable, fixed, 1, d.relations, { targetIds, weights, preferred, seedOffset: i * 997 });
+      const result = generateTimetable(cards, rules, unavailable, fixed, 1, d.relations, { targetIds, weights, preferred, seedOffset: i * 997, softDoubles: true });
       if (!winner || result.score < winner.score) winner = result;
       setBest(winner); setAttempt(i + 1); setBestPercent(Math.round(((total - winner.unplaced.length) / total) * 100));
     }
     setRunning(false);
     if (!winner || cancel.current) return;
-    const unplaced = explainUnplaced(cards, rules, unavailable, winner.slots, winner.unplaced, d.relations);
+    const unplaced = explainUnplaced(cards, rules, unavailable, winner.slots, winner.unplaced, d.relations, true);
     const finalReport: Report = { scope: scopeName, scopeKind: scope, scopeId, attempts: count, total, placed: total - winner.unplaced.length, percentage: Math.round(((total - winner.unplaced.length) / total) * 100), weights, unplaced, createdAt: new Date().toISOString() };
     setReport(finalReport);
     await persist(winner, finalReport);
