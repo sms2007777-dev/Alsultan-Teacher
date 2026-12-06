@@ -1632,6 +1632,13 @@
       "when": 1796554021060,
       "tag": "0232_add_timetable_fairness_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 233,
+      "version": "7",
+      "when": 1796554981494,
+      "tag": "0233_timetable_explicit_error_override",
+      "breakpoints": true
     }
   ]
 }

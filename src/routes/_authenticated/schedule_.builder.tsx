@@ -800,7 +800,7 @@ function TestSec({ y, d, run }: SecProps) {
         if (!c || !t?.teacher_id || !sec) return [];
         return [{ teacher_id: t.teacher_id, day: s.day, period: s.period, subject: n.sub.get(c.subject_id) ?? "", grade: d.grades.find((g) => g.id === sec.grade_id)?.name ?? "", section: sec.name }];
       });
-      await saveTimetable(ex ?? [], rows, (ex ?? []).map((r) => r.id));
+      await saveTimetable(ex ?? [], rows, (ex ?? []).map((r) => r.id), override);
       const now = new Date().toISOString();
       await must(supabase.from("tt_academic_years").update({ approved_at: now, tested_at: now }).eq("id", y.id));
       await must(tb("tt_versions").insert({ year_id: y.id, name: `النسخة المعتمدة ${new Date().toLocaleDateString("ar-SA")}`, slots: d.slots.map((s) => ({ card_id: s.card_id, day: s.day, period: s.period, locked: s.locked, room_id: s.room_id, tt_teacher_id: s.tt_teacher_id })), approved: true }));

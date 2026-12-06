@@ -23,14 +23,21 @@ export function timetableErrors(existing: TimetableSlot[], rows: TimetableSlot[]
   });
   return [...errors];
 }
-export async function saveTimetable(existing: TimetableSlot[], rows: TimetableSlot[], deleted: string[]) {
+export function assertTimetableSave(existing: TimetableSlot[], rows: TimetableSlot[], deleted: string[], override = false) {
+  if (rows.some(s => !s.teacher_id || !s.subject.trim() || !s.grade.trim() || !s.section.trim() || !Number.isInteger(s.day) || s.day < 0 || s.day > 4 || !Number.isInteger(s.period) || s.period < 1 || s.period > 7)) throw new Error("أكمل المعلم والمادة والصف والفصل لكل حصة");
+  const errors = timetableErrors(existing, rows, deleted);
+  if (errors.length && !override) throw new Error(errors.join("\n"));
+}
+export async function saveTimetable(existing: TimetableSlot[], rows: TimetableSlot[], deleted: string[], override = false) {
   const normalized = rows.map(s => ({ ...s, ...normalizeClass(s.grade, s.section) }));
-  const errors = timetableErrors(existing, normalized, deleted);
-  if (errors.length) throw new Error(errors.join("\n"));
-  const { error } = await supabase.rpc("save_school_schedule", {
+  assertTimetableSave(existing, normalized, deleted, override);
+  const payload = {
     _rows: normalized.map(s => ({ ...s, id: s.id ?? null })),
     _delete_ids: deleted,
     _expected: existing.map(s => ({ ...s, id: s.id ?? null })),
-  });
+  };
+  const { error } = override
+    ? await supabase.rpc("save_school_schedule_override", { ...payload, _confirmation: "اعتماد رغم الأخطاء" })
+    : await supabase.rpc("save_school_schedule", payload);
   if (error) throw new Error(error.message);
 }

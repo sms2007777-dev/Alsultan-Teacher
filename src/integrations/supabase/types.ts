@@ -8413,6 +8413,15 @@ export type Database = {
         Args: { _delete_ids: string[]; _expected: Json; _rows: Json }
         Returns: undefined
       }
+      save_school_schedule_override: {
+        Args: {
+          _confirmation: string
+          _delete_ids: string[]
+          _expected: Json
+          _rows: Json
+        }
+        Returns: undefined
+      }
       save_staff_performance: {
         Args: {
           _approve?: boolean
