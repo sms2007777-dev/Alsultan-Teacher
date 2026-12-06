@@ -5,9 +5,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ar } from "@/lib/schedule-utils";
-import { generateTimetable, testTimetable, type BuilderCard, type BuilderRelation, type BuilderSlot, type Conflict } from "@/lib/timetable-builder";
+import { testTimetable, type BuilderCard, type BuilderRelation, type BuilderSlot, type Conflict } from "@/lib/timetable-builder";
 import { applyPlacement, compareVersions, evaluatePlacement, suggestPlacements, teacherReplacementPlan, type PlacementStatus } from "@/lib/timetable-editor";
 import { SubjectTimetablePanel } from "./subject-timetable-panel";
+import { TimetableGeneratorDialog } from "./timetable-generator-dialog";
 import { netLoad, qualified, teacherLoads, type LessonCard } from "@/lib/lesson-card-assignment";
 
 const input = "h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
@@ -18,6 +19,7 @@ async function must<T>(promise: PromiseLike<{ data: T; error: { message: string 
 type Period = { id: string; period_no: number; start_time: string; end_time: string; name: string; kind: string; sort: number; stage_id: string | null };
 export type TimetableData = {
   days: { id: string; day_index: number; name: string; active: boolean }[];
+  stages: { id: string; name: string }[];
   periods: Period[]; allPeriods: Period[];
   rooms: { id: string; name: string; capacity: number | null; kind: string }[];
   subjects: { id: string; name: string; short_name: string; color: string; kind: string; room_id: string | null; max_daily: number; allow_double: boolean; heavy: boolean; needs_room: boolean; avoid_first?: boolean; avoid_after_break?: boolean }[];
@@ -29,8 +31,8 @@ export type TimetableData = {
   quotas: { subject_id: string; grade_id: string; weekly: number }[];
   cards: LessonCard[]; relations: BuilderRelation[];
   slots: { id: string; card_id: string; day: number; period: number; locked: boolean; room_id?: string | null; tt_teacher_id?: string | null }[];
-  versions: { id: string; name: string; slots: unknown; assignments?: Record<string, string>; approved: boolean; created_at: string }[];
-  fair: { id: string; max_daily: number; max_consecutive: number; spread_subjects: boolean } | null;
+  versions: { id: string; name: string; slots: unknown; assignments?: Record<string, string>; approved: boolean; created_at: string; generation_report?: unknown }[];
+  fair: { id: string; max_daily: number; max_consecutive: number; spread_subjects: boolean; generation_weights?: unknown } | null;
   editLogs: { id: string; action: string; details: unknown; created_at: string }[];
 };
 type Props = { y: { id: string; name: string }; d: TimetableData; run: (fn: () => Promise<unknown>, ok?: string) => Promise<void> };
@@ -69,7 +71,7 @@ export function TimetableWorkspace({ y, d: saved, run }: Props) {
   const [filter, setFilter] = useState<Filter>("all"), [focus, setFocus] = useState("");
   const [copyFrom, setCopyFrom] = useState(0), [copyTo, setCopyTo] = useState(1);
   const [versionName, setVersionName] = useState(""), [compareA, setCompareA] = useState(""), [compareB, setCompareB] = useState("");
-  const [replaceOpen, setReplaceOpen] = useState(false), [sourceTeacher, setSourceTeacher] = useState(""), [targetTeacher, setTargetTeacher] = useState("");
+  const [replaceOpen, setReplaceOpen] = useState(false), [generatorOpen, setGeneratorOpen] = useState(false), [sourceTeacher, setSourceTeacher] = useState(""), [targetTeacher, setTargetTeacher] = useState("");
   const [replaceSections, setReplaceSections] = useState<string[]>([]), [replaceReport, setReplaceReport] = useState<{ updates: { id: string }[]; failed: { id: string; reason: string }[] } | null>(null);
 
   useEffect(() => { if (!dirty) { setSlots(fromSaved(d.slots)); baseline.current = saved.slots; cardBaseline.current = saved.cards; } }, [d.slots, dirty, y.id]);
@@ -90,7 +92,7 @@ export function TimetableWorkspace({ y, d: saved, run }: Props) {
   const visible = (c: LessonCard, s?: BuilderSlot) => view === "master" || (view === "section" ? c.section_id === viewId : view === "teacher" ? (s?.tt_teacher_id ?? c.tt_teacher_id) === viewId : view === "subject" ? c.subject_id === viewId : view === "room" ? roomOf(s ?? { card_id: c.id, day: 0, period: 0 }, c) === viewId : false);
   const engineCards: BuilderCard[] = useMemo(() => d.cards.map((c) => {
     const teacher = d.teachers.find((t) => t.id === c.tt_teacher_id), subject = d.subjects.find((s) => s.id === c.subject_id);
-    return { id: c.id, teacher: c.tt_teacher_id, section: c.section_id, subject: c.subject_id, weekly: c.weekly, group: c.class_group_id, consecutive: c.consecutive, avoidFirst: subject?.avoid_first ?? false, avoidAfterBreak: subject?.avoid_after_break ?? false, maxDaily: subject?.max_daily ?? 1, room: c.room_id ?? subject?.room_id ?? null, teacherMaxDaily: teacher?.max_daily ?? null, teacherMaxConsecutive: teacher?.max_consecutive ?? null, teacherMaxGaps: teacher?.max_gaps ?? null, restDay: teacher?.rest_day ?? null };
+    return { id: c.id, teacher: c.tt_teacher_id, section: c.section_id, subject: c.subject_id, weekly: c.weekly, group: c.class_group_id, consecutive: c.consecutive, avoidFirst: subject?.avoid_first ?? false, avoidAfterBreak: subject?.avoid_after_break ?? false, maxDaily: subject?.max_daily ?? 1, room: c.room_id ?? subject?.room_id ?? null, heavy: subject?.heavy ?? false, teacherMaxDaily: teacher?.max_daily ?? null, teacherMaxConsecutive: teacher?.max_consecutive ?? null, teacherMaxGaps: teacher?.max_gaps ?? null, restDay: teacher?.rest_day ?? null };
   }), [d]);
   const fair = d.fair ?? { max_daily: 6, max_consecutive: 4, spread_subjects: true };
   const rules = useMemo(() => ({ days: d.days.filter((x) => x.active).map((x) => x.day_index), periods: d.periods.map((p) => p.period_no), maxDaily: fair.max_daily, maxConsecutive: fair.max_consecutive, spreadSubjects: fair.spread_subjects, afterBreak: d.allPeriods.filter((p) => !p.stage_id).sort((a,b) => a.sort-b.sort).filter((p,i,all) => p.kind === "teaching" && all[i-1]?.kind === "break").map((p) => p.period_no), rooms: Object.fromEntries(d.rooms.map((r) => [r.id, Math.max(1, r.capacity ?? 1)])), teachers: Object.fromEntries(d.teachers.map((t) => [t.id, { maxDaily: t.max_daily ?? fair.max_daily, maxConsecutive: t.max_consecutive ?? fair.max_consecutive, maxGaps: t.max_gaps }])) }), [d, fair.max_daily, fair.max_consecutive, fair.spread_subjects]);
@@ -134,13 +136,6 @@ export function TimetableWorkspace({ y, d: saved, run }: Props) {
       await must(supabase.rpc("tt_save_editor_full", { _year: y.id, _expected_cards: JSON.parse(JSON.stringify(cardBaseline.current)), _assignments: assignments, _expected: JSON.parse(JSON.stringify(baseline.current)), _slots: JSON.parse(JSON.stringify(slots)), _logs: JSON.parse(JSON.stringify(pendingLogs.length ? pendingLogs : [{ action }])) }));
       setDirty(false); setPast([]); setFuture([]); setPendingLogs([]); setAssignments({});
     }, "حُفظ الجدول وسجل التعديل");
-  }
-  function auto() {
-    const result = generateTimetable(engineCards, rules, unavailable, slots.filter((s) => s.locked), 30, d.relations);
-    change(result.slots, "توزيع تلقائي");
-    const hard = testTimetable(engineCards, result.slots, rules, unavailable, { card: names.card }, d.relations).filter((c) => conflictGroup(c) === "critical");
-    if (result.unplaced.length || hard.length) toast.warning(`بقي ${ar(result.unplaced.length)} غير موزعة و${ar(hard.length)} تعارض حرج`);
-    else toast.success("اكتمل التوزيع؛ راجع التحذيرات قبل الحفظ");
   }
   function targetAt(day: number, period: number) {
     if (!pick || pick.from === undefined) return undefined;
@@ -198,7 +193,7 @@ export function TimetableWorkspace({ y, d: saved, run }: Props) {
           <Button variant="outline" size="icon" aria-label="تراجع" title="تراجع" disabled={!past.length} onClick={undo}><Undo2 className="h-4 w-4" /></Button>
           <Button variant="outline" size="icon" aria-label="إعادة" title="إعادة" disabled={!future.length} onClick={redo}><Redo2 className="h-4 w-4" /></Button>
           <Button variant="outline" onClick={() => setReplaceOpen(true)} ><ArrowDownUp className="h-4 w-4" />استبدال معلم</Button>
-          <Button onClick={auto}><WandSparkles className="h-4 w-4" />توزيع تلقائي</Button>
+          <Button onClick={() => setGeneratorOpen(true)}><WandSparkles className="h-4 w-4" />توليد الجدول تلقائيًا</Button>
           <Button variant="secondary" disabled={!dirty} onClick={() => void save()}><Save className="h-4 w-4" />حفظ التعديلات</Button>
         </div>
       </div>
@@ -288,6 +283,7 @@ export function TimetableWorkspace({ y, d: saved, run }: Props) {
       toast.success(`استُبدلت ${ar(result.updates.length)} بطاقة في المسودة؛ احفظ التعديلات`);
 
     }} />
+    <TimetableGeneratorDialog open={generatorOpen} onOpenChange={setGeneratorOpen} y={y} d={d} slots={slots} cards={engineCards} rules={rules} unavailable={unavailable} preferred={preferred} run={run} />
   </div>;
 }
 

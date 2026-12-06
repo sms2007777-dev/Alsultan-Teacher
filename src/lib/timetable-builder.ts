@@ -1,12 +1,16 @@
 /** محرك توزيع بطاقات الحصص على الجدول — منطق خالص قابل للاختبار. */
 export type BuilderCard = {
   id: string; teacher: string | null; section: string; subject: string; weekly: number;
-  avoidFirst?: boolean; avoidAfterBreak?: boolean; maxDaily?: number; group?: string | null; consecutive?: number; room?: string | null;
+  avoidFirst?: boolean; avoidAfterBreak?: boolean; maxDaily?: number; group?: string | null; consecutive?: number; room?: string | null; heavy?: boolean;
   teacherMaxDaily?: number | null; teacherMaxConsecutive?: number | null; teacherMaxGaps?: number | null; restDay?: number | null;
 };
 export type BuilderSlot = { card_id: string; day: number; period: number; locked?: boolean; room_id?: string | null; tt_teacher_id?: string | null };
 export type BuilderRules = { days: number[]; periods: number[]; maxDaily: number; maxConsecutive: number; spreadSubjects: boolean; afterBreak?: number[]; rooms?: Record<string, number>; teachers?: Record<string, { maxDaily: number; maxConsecutive: number; maxGaps: number | null }> };
 export type Unavailable = Set<string>; // `${teacher}|${day}|${period}`
+export type GeneratorWeights = { spread: number; heavy: number; gaps: number; doubles: number; preferences: number; relations: number; fairness: number };
+export const DEFAULT_GENERATOR_WEIGHTS: GeneratorWeights = { spread: 8, heavy: 6, gaps: 7, doubles: 7, preferences: 6, relations: 8, fairness: 5 };
+export type GeneratorOptions = { targetIds?: Set<string>; preferred?: Unavailable; weights?: Partial<GeneratorWeights>; seedOffset?: number };
+export type GenerationResult = { slots: BuilderSlot[]; unplaced: string[]; score: number; softScore: number };
 export type RelationKind = "same_day" | "different_day" | "before" | "after" | "same_time" | "consecutive" | "non_consecutive" | "min_gap" | "shared_room";
 export type BuilderRelation = {
   id: string;
@@ -177,31 +181,113 @@ function relationScore(cards: BuilderCard[], slots: BuilderSlot[], relations: Bu
   return relationIssues(cards, slots, relations).reduce((score, issue) => score + (issue.strength === "required" ? 10_000 : Math.max(1, issue.weight ?? 1)), 0);
 }
 
-/** يوزع البطاقات مع إبقاء الحصص المثبتة، ويطبق العلاقات الإلزامية ويوازن المفضلة بحسب وزنها. */
-export function generateTimetable(cards: BuilderCard[], rules: BuilderRules, unavailable: Unavailable, locked: BuilderSlot[] = [], attempts = 30, relations: BuilderRelation[] = []) {
+function teacherGaps(g: Grid, teacher: string, day: number, periods: number[], extra: number[] = []) {
+  const used = periods.filter((p) => g.tCells.has(key(teacher, day, p)) || extra.includes(p));
+  if (used.length < 2) return 0;
+  const first = Math.min(...used), last = Math.max(...used);
+  return periods.filter((p) => p > first && p < last && !used.includes(p)).length;
+}
+
+function placementSoftScore(g: Grid, c: BuilderCard, day: number, start: number, size: number, rules: BuilderRules, weights: GeneratorWeights, preferred: Unavailable, preferredTeachers: Set<string>, relations: BuilderRelation[], slots: BuilderSlot[]) {
+  let score = 0;
+  score += (g.subDay.get(key(c.section, c.subject, day)) ?? 0) * weights.spread * 4;
+  if (c.heavy && rules.periods.length > 1) score += (rules.periods.indexOf(start) / (rules.periods.length - 1)) * weights.heavy * 4;
+  if (c.teacher) {
+    const teacher = c.teacher;
+    const periods = Array.from({ length: size }, (_, i) => start + i);
+    score += Math.max(0, teacherGaps(g, teacher, day, rules.periods, periods) - teacherGaps(g, teacher, day, rules.periods)) * weights.gaps * 3;
+    score += (g.tDay.get(key(teacher, day)) ?? 0) * weights.fairness;
+    if (c.restDay === day) score += weights.preferences * 5;
+    if (preferredTeachers.has(teacher)) {
+      const preferredBlock = periods.every((p) => preferred.has(key(teacher, day, p)));
+      if (!preferredBlock) score += weights.preferences * 3;
+    }
+  }
+  if (size > 1) score -= (size - 1) * weights.doubles;
+  for (const relation of relations) {
+    if (relation.strength !== "preferred" || !relation.cardIds.includes(c.id)) continue;
+    for (let i = 0; i < size; i++) {
+      const candidate = { card_id: c.id, day, period: start + i };
+      if (!canPlaceRelation([{ ...relation, strength: "required" }], c.id, candidate, slots)) score += weights.relations * Math.max(1, relation.weight);
+    }
+  }
+  return score;
+}
+
+/** تكلفة القيود المرنة للنسخة كاملة؛ كل قاعدة تتضاعف بوزنها المستقل. */
+export function generationSoftScore(cards: BuilderCard[], slots: BuilderSlot[], rules: BuilderRules, weightsInput: Partial<GeneratorWeights> = {}, preferred: Unavailable = new Set(), relations: BuilderRelation[] = []) {
+  const weights = { ...DEFAULT_GENERATOR_WEIGHTS, ...weightsInput };
+  const map = new Map(cards.map((c) => [c.id, c]));
+  let score = 0;
+  const subjectDays = new Map<string, number>();
+  const teacherDays = new Map<string, number>();
+  const teacherCells = new Map<string, Set<number>>();
+  const preferredTeachers = new Set([...preferred].map((k) => k.split("|")[0] ?? ""));
+  for (const slot of slots) {
+    const original = map.get(slot.card_id); if (!original) continue;
+    const c = { ...original, teacher: slot.tt_teacher_id ?? original.teacher };
+    const sk = key(c.section, c.subject, slot.day);
+    subjectDays.set(sk, (subjectDays.get(sk) ?? 0) + 1);
+    if (c.heavy && rules.periods.length > 1) score += (Math.max(0, rules.periods.indexOf(slot.period)) / (rules.periods.length - 1)) * weights.heavy * 4;
+    if (!c.teacher) continue;
+    const tk = key(c.teacher, slot.day);
+    teacherDays.set(tk, (teacherDays.get(tk) ?? 0) + 1);
+    teacherCells.set(tk, new Set([...(teacherCells.get(tk) ?? []), slot.period]));
+    if (c.restDay === slot.day) score += weights.preferences * 5;
+    if (preferredTeachers.has(c.teacher) && !preferred.has(key(c.teacher, slot.day, slot.period))) score += weights.preferences * 3;
+  }
+  subjectDays.forEach((n) => { if (n > 1) score += (n - 1) * weights.spread * 4; });
+  teacherCells.forEach((cells, k) => {
+    const nums = [...cells].sort((a, b) => a - b), first = nums[0], last = nums[nums.length - 1];
+    if (first === undefined || last === undefined) return;
+    score += rules.periods.filter((p) => p > first && p < last && !cells.has(p)).length * weights.gaps * 3;
+  });
+  const teachers = new Set(cards.map((c) => c.teacher).filter((x): x is string => Boolean(x)));
+  teachers.forEach((teacher) => {
+    const loads = rules.days.map((day) => teacherDays.get(key(teacher, day)) ?? 0);
+    score += (Math.max(...loads) - Math.min(...loads)) * weights.fairness;
+  });
+  cards.filter((c) => (c.consecutive ?? 1) > 1).forEach((c) => {
+    const cells = new Set(slots.filter((s) => s.card_id === c.id).map((s) => key(s.day, s.period)));
+    const size = c.consecutive ?? 1;
+    for (const slot of slots.filter((s) => s.card_id === c.id)) {
+      if (cells.has(key(slot.day, slot.period - 1))) continue;
+      let length = 0; while (cells.has(key(slot.day, slot.period + length))) length++;
+      if (length % size) score += weights.doubles * 3;
+    }
+  });
+  score += relationIssues(cards, slots, relations).filter((issue) => issue.strength === "preferred").reduce((sum, issue) => sum + weights.relations * Math.max(1, issue.weight ?? 1), 0);
+  return score;
+}
+
+/** يوزع البطاقات مع إبقاء الحصص المثبتة، ويطبق الصلب ويوازن المرن وفق الأوزان. */
+export function generateTimetable(cards: BuilderCard[], rules: BuilderRules, unavailable: Unavailable, locked: BuilderSlot[] = [], attempts = 30, relations: BuilderRelation[] = [], options: GeneratorOptions = {}): GenerationResult {
   const map = new Map(cards.map((c) => [c.id, c]));
   const validLocked = locked.filter((s) => map.has(s.card_id));
+  const weights = { ...DEFAULT_GENERATOR_WEIGHTS, ...options.weights };
+  const preferred = options.preferred ?? new Set<string>();
+  const preferredTeachers = new Set([...preferred].map((k) => k.split("|")[0] ?? ""));
   const requiredDegree = new Map<string, number>();
   relations.filter((r) => r.strength === "required").forEach((r) => r.cardIds.forEach((id) => requiredDegree.set(id, (requiredDegree.get(id) ?? 0) + 1)));
-  let best: { slots: BuilderSlot[]; unplaced: string[]; score: number } | null = null;
+  let best: GenerationResult | null = null;
   for (let a = 0; a < attempts; a++) {
-    const rnd = seeded(a + 7);
+    const rnd = seeded(a + 7 + (options.seedOffset ?? 0));
     const g = new Grid(map); validLocked.forEach((s) => g.add(s));
-    const slots: BuilderSlot[] = validLocked.map((s) => ({ ...s, locked: true }));
+    const slots: BuilderSlot[] = validLocked.map((s) => ({ ...s, locked: s.locked ?? true }));
     const placedCount = new Map<string, number>(); validLocked.forEach((s) => placedCount.set(s.card_id, (placedCount.get(s.card_id) ?? 0) + 1));
     const tLoad = new Map<string, number>(); cards.forEach((c) => c.teacher && tLoad.set(c.teacher, (tLoad.get(c.teacher) ?? 0) + c.weekly));
     const queue: { card: BuilderCard; size: number }[] = [];
-    cards.forEach((c) => { const size = Math.max(1, c.consecutive ?? 1); for (let i = placedCount.get(c.id) ?? 0; i < c.weekly; i += size) queue.push({ card: c, size: Math.min(size, c.weekly - i) }); });
+    cards.filter((c) => !options.targetIds || options.targetIds.has(c.id)).forEach((c) => { const size = Math.max(1, c.consecutive ?? 1); for (let i = placedCount.get(c.id) ?? 0; i < c.weekly; i += size) queue.push({ card: c, size: Math.min(size, c.weekly - i) }); });
     queue.sort((x, y) => y.size - x.size || (requiredDegree.get(y.card.id) ?? 0) - (requiredDegree.get(x.card.id) ?? 0) || (tLoad.get(y.card.teacher ?? "") ?? 0) - (tLoad.get(x.card.teacher ?? "") ?? 0) + (rnd() - 0.5) * 6);
     const unplaced: string[] = [];
     for (const { card: c, size } of queue) {
       const cap = c.maxDaily ? c.maxDaily : rules.spreadSubjects ? Math.max(1, Math.ceil(c.weekly / rules.days.length)) : rules.periods.length;
       const cells: [number, number][] = [];
       rules.days.forEach((d) => rules.periods.forEach((p) => cells.push([d, p])));
-      cells.sort(() => rnd() - 0.5);
+      const tie = new Map(cells.map(([d, p]) => [key(d, p), rnd()]));
       let done = false;
       for (const tryCap of c.maxDaily ? [cap] : [cap, rules.periods.length]) {
-        const hit = cells.find(([d, p]) => {
+        const valid = cells.filter(([d, p]) => {
           if (size === 1) return canPlace(g, c, d, p, rules, unavailable, tryCap) && canPlaceRelation(relations, c.id, { card_id: c.id, day: d, period: p }, slots);
           const trial = new Grid(map); slots.forEach((s) => trial.add(s));
           const trialSlots = [...slots];
@@ -212,15 +298,46 @@ export function generateTimetable(cards: BuilderCard[], rules: BuilderRules, una
           }
           return true;
         });
+        const ranked = valid.map((cell) => ({ cell, score: placementSoftScore(g, c, cell[0], cell[1], size, rules, weights, preferred, preferredTeachers, relations, slots) + (tie.get(key(cell[0], cell[1])) ?? 0) * 0.01 })).sort((a, b) => a.score - b.score);
+        const hit = ranked[0]?.cell;
         if (hit) { for (let i = 0; i < size; i++) { const s = { card_id: c.id, day: hit[0], period: hit[1] + i }; g.add(s); slots.push(s); } done = true; break; }
       }
       if (!done) for (let i = 0; i < size; i++) unplaced.push(c.id);
     }
-    const score = unplaced.length * 1_000_000 + relationScore(cards, slots, relations);
-    if (!best || score < best.score) best = { slots, unplaced, score };
+    const softScore = generationSoftScore(cards, slots, rules, weights, preferred, relations);
+    const requiredScore = relationScore(cards, slots, relations) - relationIssues(cards, slots, relations).filter((i) => i.strength === "preferred").reduce((sum, i) => sum + Math.max(1, i.weight ?? 1), 0);
+    const score = unplaced.length * 1_000_000 + requiredScore * 10_000 + softScore;
+    if (!best || score < best.score) best = { slots, unplaced, score, softScore };
     if (!unplaced.length && score === 0) break;
   }
-  return best ? { slots: best.slots, unplaced: best.unplaced } : { slots: [], unplaced: [] };
+  return best ?? { slots: [], unplaced: [], score: Number.MAX_SAFE_INTEGER, softScore: 0 };
+}
+
+export type UnplacedExplanation = { cardId: string; missing: number; reasons: string[] };
+/** يشرح سبب تعذر كل بطاقة بعد أفضل محاولة، دون اقتراح خرق قيد صلب. */
+export function explainUnplaced(cards: BuilderCard[], rules: BuilderRules, unavailable: Unavailable, slots: BuilderSlot[], unplaced: string[], relations: BuilderRelation[]): UnplacedExplanation[] {
+  const map = new Map(cards.map((c) => [c.id, c]));
+  return [...new Set(unplaced)].map((cardId) => {
+    const c = map.get(cardId);
+    if (!c) return { cardId, missing: unplaced.filter((id) => id === cardId).length, reasons: ["البطاقة غير موجودة"] };
+    const otherSlots = slots.filter((s) => s.card_id !== cardId);
+    const g = new Grid(map); otherSlots.forEach((s) => g.add(s));
+    const reasons = new Set<string>();
+    for (const day of rules.days) for (const period of rules.periods) {
+      const candidate = { card_id: cardId, day, period };
+      if (canPlace(g, c, day, period, rules, unavailable, Math.max(1, c.maxDaily ?? rules.periods.length)) && canPlaceRelation(relations, cardId, candidate, otherSlots)) continue;
+      if (groupsClash((g.section.get(key(c.section, day, period)) ?? []).map((x) => x.group), c.group ?? null)) reasons.add("الفصل أو المجموعة مشغول في كل الخانات الممكنة");
+      const room = c.room;
+      if (room && (g.rooms.get(key(room, day, period)) ?? 0) >= Math.max(1, rules.rooms?.[room] ?? 1)) reasons.add("القاعة ممتلئة أو تجاوزت سعتها");
+      if (c.teacher && g.teacher.has(key(c.teacher, day, period))) reasons.add("المعلم لديه حصة أخرى في الوقت نفسه");
+      if (c.teacher && unavailable.has(key(c.teacher, day, period))) reasons.add("المعلم غير متاح في الأوقات الممكنة");
+      if (c.teacher && (g.tDay.get(key(c.teacher, day)) ?? 0) >= (c.teacherMaxDaily ?? rules.maxDaily)) reasons.add("بلغ المعلم حد الحصص اليومي");
+      if (!canPlaceRelation(relations, cardId, candidate, otherSlots)) reasons.add("تمنعها علاقة إلزامية مع بطاقات أخرى");
+    }
+    if ((c.consecutive ?? 1) > 1) reasons.add(`تحتاج إلى ${Math.max(1, c.consecutive ?? 1)} حصص متتالية متاحة`);
+    if (!reasons.size) reasons.add("لم تكفِ الخانات المتبقية بعد تطبيق جميع القيود");
+    return { cardId, missing: unplaced.filter((id) => id === cardId).length, reasons: [...reasons] };
+  });
 }
 
 /** اختبار الجدول: التعارضات الحرجة والتحذيرات والنقص/الزيادة مع موقع الخلية. */

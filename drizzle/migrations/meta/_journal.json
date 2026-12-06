@@ -1618,6 +1618,13 @@
       "when": 1796548704661,
       "tag": "0230_subject_timetable_preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 231,
+      "version": "7",
+      "when": 1796550978244,
+      "tag": "0231_add_timetable_generation_settings",
+      "breakpoints": true
     }
   ]
 }

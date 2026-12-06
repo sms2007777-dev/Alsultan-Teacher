@@ -6914,6 +6914,7 @@ export type Database = {
       }
       tt_fairness_settings: {
         Row: {
+          generation_weights: NonNullable<Json>
           id: string
           max_consecutive: number
           max_daily: number
@@ -6922,6 +6923,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          generation_weights?: NonNullable<Json>
           id?: string
           max_consecutive?: number
           max_daily?: number
@@ -6929,6 +6931,7 @@ export type Database = {
           year_id: string
         }
         Update: {
+          generation_weights?: NonNullable<Json>
           id?: string
           max_consecutive?: number
           max_daily?: number
@@ -7715,6 +7718,7 @@ export type Database = {
           approved: boolean
           assignments: NonNullable<Json>
           created_at: string
+          generation_report: Json | null
           id: string
           name: string
           slots: NonNullable<Json>
@@ -7725,6 +7729,7 @@ export type Database = {
           approved?: boolean
           assignments?: NonNullable<Json>
           created_at?: string
+          generation_report?: Json | null
           id?: string
           name: string
           slots?: NonNullable<Json>
@@ -7734,6 +7739,7 @@ export type Database = {
           approved?: boolean
           assignments?: NonNullable<Json>
           created_at?: string
+          generation_report?: Json | null
           id?: string
           name?: string
           slots?: NonNullable<Json>

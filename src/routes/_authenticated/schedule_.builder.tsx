@@ -53,8 +53,8 @@ type Data = {
   cards: LessonCard[];
   relations: BuilderRelation[];
   editLogs: { id: string; action: string; details: unknown; created_at: string }[];
-  slots: { id: string; card_id: string; day: number; period: number; locked: boolean; room_id: string | null; tt_teacher_id: string | null }[]; versions: { id: string; name: string; slots: unknown; assignments?: Record<string, string>; approved: boolean; created_at: string }[];
-  fair: { id: string; max_daily: number; max_consecutive: number; spread_subjects: boolean } | null;
+  slots: { id: string; card_id: string; day: number; period: number; locked: boolean; room_id: string | null; tt_teacher_id: string | null }[]; versions: { id: string; name: string; slots: unknown; assignments?: Record<string, string>; approved: boolean; created_at: string; generation_report?: unknown }[];
+  fair: { id: string; max_daily: number; max_consecutive: number; spread_subjects: boolean; generation_weights?: unknown } | null;
 };
 const EMPTY: Data = { days: [], periods: [], allPeriods: [], special: [], holidays: [], stages: [], rooms: [], subjects: [], quotas: [], teachers: [], avail: [], roles: [], grades: [], sections: [], groups: [], classGroups: [], cards: [], relations: [], slots: [], editLogs: [], versions: [], fair: null };
 
@@ -751,7 +751,7 @@ function CardsSec({ y, d, run }: SecProps) {
 
 function useEngine(d: Data) {
   return useMemo(() => {
-    const cards: BuilderCard[] = d.cards.map((c) => ({ id: c.id, teacher: c.tt_teacher_id, section: c.section_id, subject: c.subject_id, weekly: c.weekly, group: c.class_group_id, consecutive: c.consecutive, avoidFirst: d.subjects.find((x) => x.id === c.subject_id)?.avoid_first ?? false, avoidAfterBreak: d.subjects.find((x) => x.id === c.subject_id)?.avoid_after_break ?? false, room: c.room_id ?? d.subjects.find((x) => x.id === c.subject_id)?.room_id ?? null, teacherMaxDaily: d.teachers.find((t) => t.id === c.tt_teacher_id)?.max_daily ?? null, teacherMaxConsecutive: d.teachers.find((t) => t.id === c.tt_teacher_id)?.max_consecutive ?? null, teacherMaxGaps: d.teachers.find((t) => t.id === c.tt_teacher_id)?.max_gaps ?? null, maxDaily: d.subjects.find((x) => x.id === c.subject_id)?.max_daily ?? 1 }));
+    const cards: BuilderCard[] = d.cards.map((c) => ({ id: c.id, teacher: c.tt_teacher_id, section: c.section_id, subject: c.subject_id, weekly: c.weekly, group: c.class_group_id, consecutive: c.consecutive, avoidFirst: d.subjects.find((x) => x.id === c.subject_id)?.avoid_first ?? false, avoidAfterBreak: d.subjects.find((x) => x.id === c.subject_id)?.avoid_after_break ?? false, room: c.room_id ?? d.subjects.find((x) => x.id === c.subject_id)?.room_id ?? null, teacherMaxDaily: d.teachers.find((t) => t.id === c.tt_teacher_id)?.max_daily ?? null, teacherMaxConsecutive: d.teachers.find((t) => t.id === c.tt_teacher_id)?.max_consecutive ?? null, teacherMaxGaps: d.teachers.find((t) => t.id === c.tt_teacher_id)?.max_gaps ?? null, maxDaily: d.subjects.find((x) => x.id === c.subject_id)?.max_daily ?? 1, heavy: d.subjects.find((x) => x.id === c.subject_id)?.heavy ?? false }));
     const f = d.fair ?? { max_daily: 6, max_consecutive: 4, spread_subjects: true };
     const rules = { days: d.days.filter((x) => x.active).map((x) => x.day_index), periods: d.periods.map((p) => p.period_no), maxDaily: f.max_daily, maxConsecutive: f.max_consecutive, spreadSubjects: f.spread_subjects, afterBreak: d.allPeriods.filter((p) => !p.stage_id).sort((a,b) => a.sort-b.sort).filter((p,i,all) => p.kind === "teaching" && all[i-1]?.kind === "break").map((p) => p.period_no), rooms: Object.fromEntries(d.rooms.map((r) => [r.id, r.capacity ?? 1])), teachers: Object.fromEntries(d.teachers.map((t) => [t.id, { maxDaily: t.max_daily ?? f.max_daily, maxConsecutive: t.max_consecutive ?? f.max_consecutive, maxGaps: t.max_gaps }])) };
     const un = new Set(d.avail.filter((a) => a.status === "unavailable").map((a) => `${a.tt_teacher_id}|${a.day}|${a.period}`));
