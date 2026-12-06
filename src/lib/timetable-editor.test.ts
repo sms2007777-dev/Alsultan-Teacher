@@ -11,7 +11,7 @@ const cards: BuilderCard[] = [
 
 describe("محرر الجدول", () => {
   it("يبدل حصتين بدل حذف إحداهما", () => {
-    const result = applyPlacement([{ card_id: "a", day: 0, period: 1 }, { card_id: "b", day: 1, period: 2 }], "a", 0, 1, 2);
+    const result = applyPlacement([{ card_id: "a", day: 0, period: 1 }, { card_id: "b", day: 1, period: 2 }], "a", 0, 1, 2, 1);
     expect(result).toEqual([{ card_id: "a", day: 1, period: 2 }, { card_id: "b", day: 0, period: 1 }]);
   });
   it("يصنف التزامن الممنوع بالأحمر والخانة السليمة بالأخضر", () => {

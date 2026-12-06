@@ -1597,6 +1597,20 @@
       "when": 1796547497273,
       "tag": "0227_timetable_slot_rooms_and_edit_log",
       "breakpoints": true
+    },
+    {
+      "idx": 228,
+      "version": "7",
+      "when": 1796548107438,
+      "tag": "0228_timetable_atomic_editor_save",
+      "breakpoints": true
+    },
+    {
+      "idx": 229,
+      "version": "7",
+      "when": 1796548224582,
+      "tag": "0229_timetable_assignment_snapshots",
+      "breakpoints": true
     }
   ]
 }

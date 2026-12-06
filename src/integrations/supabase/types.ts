@@ -7649,6 +7649,7 @@ export type Database = {
           locked: boolean
           period: number
           room_id: string | null
+          tt_teacher_id: string | null
           year_id: string
         }
         ComputedFields: never
@@ -7659,6 +7660,7 @@ export type Database = {
           locked?: boolean
           period: number
           room_id?: string | null
+          tt_teacher_id?: string | null
           year_id: string
         }
         Update: {
@@ -7668,6 +7670,7 @@ export type Database = {
           locked?: boolean
           period?: number
           room_id?: string | null
+          tt_teacher_id?: string | null
           year_id?: string
         }
         Relationships: [
@@ -7686,6 +7689,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "tt_timetable_slots_tt_teacher_id_fkey"
+            columns: ["tt_teacher_id"]
+            isOneToOne: false
+            referencedRelation: "tt_teachers"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "tt_timetable_slots_year_id_fkey"
             columns: ["year_id"]
             isOneToOne: false
@@ -7697,6 +7707,7 @@ export type Database = {
       tt_versions: {
         Row: {
           approved: boolean
+          assignments: NonNullable<Json>
           created_at: string
           id: string
           name: string
@@ -7706,6 +7717,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           approved?: boolean
+          assignments?: NonNullable<Json>
           created_at?: string
           id?: string
           name: string
@@ -7714,6 +7726,7 @@ export type Database = {
         }
         Update: {
           approved?: boolean
+          assignments?: NonNullable<Json>
           created_at?: string
           id?: string
           name?: string
@@ -8468,6 +8481,21 @@ export type Database = {
         Returns: Json
       }
       tt_copy_year: { Args: { _name: string; _src: string }; Returns: string }
+      tt_save_editor: {
+        Args: { _expected: Json; _logs: Json; _slots: Json; _year: string }
+        Returns: undefined
+      }
+      tt_save_editor_full: {
+        Args: {
+          _assignments: Json
+          _expected: Json
+          _expected_cards: Json
+          _logs: Json
+          _slots: Json
+          _year: string
+        }
+        Returns: undefined
+      }
       visit_exchange_directory: {
         Args: Record<PropertyKey, never>
         Returns: Json

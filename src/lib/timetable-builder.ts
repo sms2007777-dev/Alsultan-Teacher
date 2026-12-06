@@ -4,8 +4,8 @@ export type BuilderCard = {
   maxDaily?: number; group?: string | null; consecutive?: number; room?: string | null;
   teacherMaxDaily?: number | null; teacherMaxConsecutive?: number | null; teacherMaxGaps?: number | null; restDay?: number | null;
 };
-export type BuilderSlot = { card_id: string; day: number; period: number; locked?: boolean; room_id?: string | null };
-export type BuilderRules = { days: number[]; periods: number[]; maxDaily: number; maxConsecutive: number; spreadSubjects: boolean; rooms?: Record<string, number> };
+export type BuilderSlot = { card_id: string; day: number; period: number; locked?: boolean; room_id?: string | null; tt_teacher_id?: string | null };
+export type BuilderRules = { days: number[]; periods: number[]; maxDaily: number; maxConsecutive: number; spreadSubjects: boolean; rooms?: Record<string, number>; teachers?: Record<string, { maxDaily: number; maxConsecutive: number; maxGaps: number | null }> };
 export type Unavailable = Set<string>; // `${teacher}|${day}|${period}`
 export type RelationKind = "same_day" | "different_day" | "before" | "after" | "same_time" | "consecutive" | "non_consecutive" | "min_gap" | "shared_room";
 export type BuilderRelation = {
@@ -61,7 +61,8 @@ class Grid {
   tDay = new Map<string, number>(); subDay = new Map<string, number>(); tCells = new Set<string>(); rooms = new Map<string, number>();
   constructor(private cards: Map<string, BuilderCard>) {}
   add(s: BuilderSlot) {
-    const c = this.cards.get(s.card_id); if (!c) return;
+    const original = this.cards.get(s.card_id); if (!original) return;
+    const c = { ...original, teacher: s.tt_teacher_id ?? original.teacher };
     if (c.teacher) { this.teacher.set(key(c.teacher, s.day, s.period), c.id); this.tCells.add(key(c.teacher, s.day, s.period)); this.tDay.set(key(c.teacher, s.day), (this.tDay.get(key(c.teacher, s.day)) ?? 0) + 1); }
     const sk = key(c.section, s.day, s.period); this.section.set(sk, [...(this.section.get(sk) ?? []), { id: c.id, group: c.group ?? null }]);
     this.subDay.set(key(c.section, c.subject, s.day), (this.subDay.get(key(c.section, c.subject, s.day)) ?? 0) + 1);
@@ -167,7 +168,7 @@ export function relationIssues(cards: BuilderCard[], slots: BuilderSlot[], relat
     if (!detail) continue;
     const label = r.strength === "required" ? "مخالفة علاقة إلزامية" : "تفضيل غير متحقق";
     const first = related[0];
-    out.push({ kind: "relation", relationId: r.id, cardId: first?.card_id, day: first?.day, period: first?.period, strength: r.strength, weight: r.weight, message: `${label}: ${r.name} — ${detail} (الوزن ${r.weight})` });
+    out.push({ kind: "relation", relationId: r.id, ...(first ? { cardId: first.card_id, day: first.day, period: first.period } : {}), strength: r.strength, weight: r.weight, message: `${label}: ${r.name} — ${detail} (الوزن ${r.weight})` });
   }
   return out;
 }
@@ -231,7 +232,8 @@ export function testTimetable(cards: BuilderCard[], slots: BuilderSlot[], rules:
   const subjectDaily = new Map<string, { n: number; cap: number; cardId: string; day: number }>();
   const roomUse = new Map<string, { ids: string[]; day: number; period: number; room: string }>();
   for (const sl of slots) {
-    const c = map.get(sl.card_id); if (!c) continue;
+    const original = map.get(sl.card_id); if (!original) continue;
+    const c = { ...original, teacher: sl.tt_teacher_id ?? original.teacher };
     count.set(c.id, (count.get(c.id) ?? 0) + 1);
     const sk = key(c.section, sl.day, sl.period);
     const occ = s.get(sk) ?? [];
@@ -247,14 +249,14 @@ export function testTimetable(cards: BuilderCard[], slots: BuilderSlot[], rules:
     sub.n++; subjectDaily.set(sd, sub);
     if (!c.teacher) continue;
     const tk = key(c.teacher, sl.day, sl.period);
-    if (t.has(tk)) out.push({ kind: "teacher", cardId: c.id, relatedCardId: t.get(tk), day: sl.day, period: sl.period, message: `المعلم مسند لفصلين في الوقت نفسه: ${names.card(c.id)} مع ${names.card(t.get(tk) ?? "")}` }); else t.set(tk, c.id);
+    if (t.has(tk)) out.push({ kind: "teacher", cardId: c.id, relatedCardId: t.get(tk) ?? "", day: sl.day, period: sl.period, message: `المعلم مسند لفصلين في الوقت نفسه: ${names.card(c.id)} مع ${names.card(t.get(tk) ?? "")}` }); else t.set(tk, c.id);
     if (unavailable.has(tk)) out.push({ kind: "unavailable", cardId: c.id, day: sl.day, period: sl.period, message: `${names.card(c.id)} في وقت غير متاح للمعلم` });
-    const dk = key(c.teacher, sl.day), item = daily.get(dk) ?? { n: 0, cap: c.teacherMaxDaily ?? rules.maxDaily, cardId: c.id, day: sl.day };
-    item.n++; item.cap = Math.min(item.cap, c.teacherMaxDaily ?? rules.maxDaily); daily.set(dk, item);
+    const dk = key(c.teacher, sl.day), item = daily.get(dk) ?? { n: 0, cap: rules.teachers?.[c.teacher]?.maxDaily ?? c.teacherMaxDaily ?? rules.maxDaily, cardId: c.id, day: sl.day };
+    item.n++; item.cap = Math.min(item.cap, rules.teachers?.[c.teacher]?.maxDaily ?? c.teacherMaxDaily ?? rules.maxDaily); daily.set(dk, item);
   }
   roomUse.forEach((use, k) => {
     const room = k.split("|")[0] ?? "", cap = Math.max(1, rules.rooms?.[room] ?? 1);
-    if (use.ids.length > cap) out.push({ kind: "room", cardId: use.ids[use.ids.length - 1], day: use.day, period: use.period, message: `القاعة مزدوجة فوق سعتها (${use.ids.length}/${cap}): ${use.ids.map(names.card).join(" مع ")}` });
+    if (use.ids.length > cap) out.push({ kind: "room", cardId: use.ids[use.ids.length - 1] ?? "", day: use.day, period: use.period, message: `القاعة مزدوجة فوق سعتها (${use.ids.length}/${cap}): ${use.ids.map(names.card).join(" مع ")}` });
   });
   daily.forEach((v) => { if (v.n > v.cap) out.push({ kind: "daily", cardId: v.cardId, day: v.day, message: `معلم تجاوز الحد اليومي (${v.n}/${v.cap} حصص) في اليوم ${v.day + 1}` }); });
   subjectDaily.forEach((v) => { if (v.n > v.cap) out.push({ kind: "subject_daily", cardId: v.cardId, day: v.day, message: `${names.card(v.cardId)}: تكرار المادة ${v.n} مرات فوق الحد اليومي ${v.cap}` }); });
@@ -263,18 +265,19 @@ export function testTimetable(cards: BuilderCard[], slots: BuilderSlot[], rules:
     const [tid, d, p] = k.split("|"); if (!tid || !d || !p) return;
     if (tCells.has(key(tid, d, Number(p) - 1)) || seen.has(tid + d)) return;
     let n = 0; while (tCells.has(key(tid, d, Number(p) + n))) n++;
-    const first = slots.find((sl) => map.get(sl.card_id)?.teacher === tid && sl.day === Number(d) && sl.period === Number(p));
-    const cap = Math.min(...cards.filter((c) => c.teacher === tid).map((c) => c.teacherMaxConsecutive ?? rules.maxConsecutive));
-    if (n > cap) { seen.add(tid + d); out.push({ kind: "consecutive", cardId: first?.card_id, day: Number(d), period: Number(p), message: `معلم لديه ${n} حصص متتالية فوق الحد ${cap} في اليوم ${Number(d) + 1}` }); }
+    const first = slots.find((sl) => (sl.tt_teacher_id ?? map.get(sl.card_id)?.teacher) === tid && sl.day === Number(d) && sl.period === Number(p));
+    const cap = rules.teachers?.[tid]?.maxConsecutive ?? Math.min(rules.maxConsecutive, ...cards.filter((c) => c.teacher === tid).map((c) => c.teacherMaxConsecutive ?? rules.maxConsecutive));
+    if (n > cap) { seen.add(tid + d); out.push({ kind: "consecutive", cardId: first?.card_id ?? "", day: Number(d), period: Number(p), message: `معلم لديه ${n} حصص متتالية فوق الحد ${cap} في اليوم ${Number(d) + 1}` }); }
   });
   const byTeacherDay = new Map<string, BuilderSlot[]>();
-  slots.forEach((sl) => { const c = map.get(sl.card_id); if (!c?.teacher) return; const k = key(c.teacher, sl.day); byTeacherDay.set(k, [...(byTeacherDay.get(k) ?? []), sl]); });
+  slots.forEach((sl) => { const c = map.get(sl.card_id); if (!c?.teacher) return; const k = key(sl.tt_teacher_id ?? c.teacher, sl.day); byTeacherDay.set(k, [...(byTeacherDay.get(k) ?? []), sl]); });
   byTeacherDay.forEach((rows, k) => {
-    const c = map.get(rows[0]?.card_id ?? ""); if (!c || c.teacherMaxGaps == null) return;
+    const row = rows[0], c = map.get(row?.card_id ?? ""); if (!c || !row) return;
+    const maxGaps = rules.teachers?.[row.tt_teacher_id ?? c.teacher ?? ""]?.maxGaps ?? c.teacherMaxGaps; if (maxGaps == null) return;
     const nums = rows.map((r) => r.period).sort((a, b) => a - b), first = nums[0], last = nums[nums.length - 1];
     if (first === undefined || last === undefined) return;
     const gaps = rules.periods.filter((p) => p > first && p < last && !nums.includes(p)).length;
-    if (gaps > c.teacherMaxGaps) out.push({ kind: "gaps", cardId: rows[0]?.card_id, day: rows[0]?.day, message: `${names.card(c.id)}: ${gaps} حصص فارغة للمعلم فوق الحد ${c.teacherMaxGaps}` });
+    if (gaps > maxGaps) out.push({ kind: "gaps", cardId: row.card_id, day: row.day, period: first, message: `${names.card(c.id)}: ${gaps} حصص فارغة للمعلم فوق الحد ${maxGaps}` });
   });
   cards.forEach((c) => {
     const n = count.get(c.id) ?? 0;
@@ -292,7 +295,7 @@ export function testTimetable(cards: BuilderCard[], slots: BuilderSlot[], rules:
     }
     const first = slots.find((s) => s.card_id === c.id);
     const remainder = c.weekly % size;
-    if (runs.length !== (remainder ? 1 : 0) || (remainder && runs[0] !== remainder)) out.push({ kind: "consecutive", cardId: c.id, day: first?.day, period: first?.period, message: `${names.card(c.id)}: يلزم تجميع الحصص في مجموعات من ${size} حصص متتالية` });
+    if (runs.length !== (remainder ? 1 : 0) || (remainder && runs[0] !== remainder)) out.push({ kind: "consecutive", cardId: c.id, ...(first ? { day: first.day, period: first.period } : {}), message: `${names.card(c.id)}: يلزم تجميع الحصص في مجموعات من ${size} حصص متتالية` });
   });
   out.push(...relationIssues(cards, slots, relations, names));
   return out;

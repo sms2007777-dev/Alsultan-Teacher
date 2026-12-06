@@ -17,11 +17,12 @@ export function newConflicts(before: Conflict[], after: Conflict[]) {
 }
 
 /** ينقل حصة، ويبدلها مع الحصة الموجودة عند السحب فوقها، أو يضيف بطاقة غير موزعة. */
-export function applyPlacement(slots: BuilderSlot[], cardId: string, from: number | undefined, day: number, period: number): BuilderSlot[] {
+export function applyPlacement(slots: BuilderSlot[], cardId: string, from: number | undefined, day: number, period: number, targetIndex?: number): BuilderSlot[] {
   const next = slots.map((s) => ({ ...s }));
   if (from === undefined) { next.push({ card_id: cardId, day, period }); return next; }
   const moving = next[from]; if (!moving || moving.card_id !== cardId) return next;
-  const target = next.findIndex((s, i) => i !== from && s.day === day && s.period === period);
+  const target = targetIndex ?? -1;
+  if (moving.locked || (target >= 0 && next[target]?.locked)) return next;
   if (target >= 0) {
     const other = next[target];
     if (other) next[target] = { ...other, day: moving.day, period: moving.period };
@@ -33,9 +34,9 @@ export function applyPlacement(slots: BuilderSlot[], cardId: string, from: numbe
 export function evaluatePlacement(
   cards: BuilderCard[], slots: BuilderSlot[], rules: BuilderRules, unavailable: Unavailable, relations: BuilderRelation[],
   cardId: string, from: number | undefined, day: number, period: number,
-  names: { card: (id: string) => string } = { card: (id) => id },
+  names: { card: (id: string) => string } = { card: (id) => id }, targetIndex?: number,
 ): PlacementEvaluation {
-  const next = applyPlacement(slots, cardId, from, day, period);
+  const next = applyPlacement(slots, cardId, from, day, period, targetIndex);
   const issues = newConflicts(
     testTimetable(cards, slots, rules, unavailable, names, relations),
     testTimetable(cards, next, rules, unavailable, names, relations),
@@ -50,7 +51,8 @@ export function suggestPlacements(
   cardId: string, from: number | undefined,
   options: { preferred?: Unavailable; restDay?: number | null; names?: { card: (id: string) => string } } = {},
 ): MoveSuggestion[] {
-  const card = cards.find((c) => c.id === cardId); if (!card) return [];
+  const originalCard = cards.find((c) => c.id === cardId); if (!originalCard) return [];
+  const card = { ...originalCard, teacher: from === undefined ? originalCard.teacher : slots[from]?.tt_teacher_id ?? originalCard.teacher };
   const out: MoveSuggestion[] = [];
   for (const day of rules.days) for (const period of rules.periods) {
     const original = from === undefined ? undefined : slots[from];
@@ -58,9 +60,9 @@ export function suggestPlacements(
     const evaluated = evaluatePlacement(cards, slots, rules, unavailable, relations, cardId, from, day, period, options.names);
     const criticalCount = evaluated.issues.filter(critical).length, warningCount = evaluated.issues.filter(warning).length;
     const preferred = card.teacher && options.preferred?.has(`${card.teacher}|${day}|${period}`);
-    const rest = card.teacher && card.restDay === day;
+    const rest = card.teacher && (options.restDay ?? card.restDay) === day;
     const score = criticalCount * 1000 + warningCount * 25 + (rest ? 8 : 0) - (preferred ? 4 : 0);
-    out.push({ day, period, status: evaluated.status, issues: evaluated.issues, slots: evaluated.slots, score });
+    out.push({ day, period, status: evaluated.status === "suitable" && (rest || (options.preferred?.size && !preferred)) ? "warning" : evaluated.status, issues: evaluated.issues, slots: evaluated.slots, score });
   }
   return out.sort((a, b) => a.score - b.score || a.day - b.day || a.period - b.period).slice(0, 5);
 }
