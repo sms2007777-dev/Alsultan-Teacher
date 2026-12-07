@@ -69,7 +69,7 @@ export function OmrGrading({ teachers }: { teachers: Teacher[] }) {
     if (mode === "students" && !rosterOf(exam).length) { toast.error("لا يوجد طلاب مسجلون لهذا الصف والفصل في مركز التواصل."); return; }
     setPrint({ exam, mode });
   }
-  const rosterOf = (e: Exam) => students.filter((s) => s.grade === e.grade && (!e.section || s.section === e.section));
+  const rosterOf = (e: Exam) => students.filter((s) => s.grade === e.grade && (!e.section || s.section === e.section)).sort((a, b) => a.section.localeCompare(b.section, "ar") || a.name.localeCompare(b.name, "ar"));
 
   if (edit) return <ExamEditor value={edit} onChange={setEdit} onSave={save} onCancel={() => setEdit(null)} teachers={teachers} grades={grades} sections={sections} />;
 
