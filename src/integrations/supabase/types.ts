@@ -3689,6 +3689,7 @@ export type Database = {
           option_count: number
           parts: NonNullable<Json>
           question_count: number
+          restart_numbering: boolean
           section: string
           subject: string
           teacher_id: string | null
@@ -3708,6 +3709,7 @@ export type Database = {
           option_count?: number
           parts?: NonNullable<Json>
           question_count: number
+          restart_numbering?: boolean
           section?: string
           subject: string
           teacher_id?: string | null
@@ -3726,6 +3728,7 @@ export type Database = {
           option_count?: number
           parts?: NonNullable<Json>
           question_count?: number
+          restart_numbering?: boolean
           section?: string
           subject?: string
           teacher_id?: string | null

@@ -36,6 +36,29 @@ describe("ورقة التظليل", () => {
       expect(balanced.every((part) => part.answer_key.length === part.question_count && keyTotal(part.answer_key) === 15)).toBe(true);
     }
   });
+  it("نافس اختياري: ثلاث مواد في ورقة واحدة بترقيم ١–١٥ و١٥ درجة لكل مادة", () => {
+    const parts: ExamPart[] = ["الرياضيات", "العلوم", "القراءة"].map((subject, i) => ({ id: String(i), subject, question_count: 15, answer_key: blankKey(15).map((k, j) => ({ ...k, answer: (i + j) % 4 })) }));
+    const pages = paginateParts(parts, 4, true);
+    expect(pages).toHaveLength(1);
+    expect(pages[0]!.items).toHaveLength(45);
+    expect(partRanges(parts, true).map((p) => [p.start, p.end, p.total])).toEqual([[1, 15, 15], [1, 15, 15], [1, 15, 15]]);
+    for (let i = 0; i < 3; i++) {
+      const items = pages[0]!.items.filter((q) => q.partIndex === i);
+      expect(items.map((q) => q.number)).toEqual(Array.from({ length: 15 }, (_, j) => j + 1));
+      expect(new Set(items.map((q) => q.layout.numX)).size).toBe(1);
+      for (const q of items) expect(q.key).toBe(parts[i]!.answer_key[q.localIndex]);
+    }
+    expect(new Set(pages[0]!.items.map((q) => q.layout.numX)).size).toBe(3);
+    expect(paginateParts(parts, 4)[0]!.items.map((q) => q.number)).toEqual(Array.from({ length: 45 }, (_, j) => j + 1));
+  });
+  it("ترقيم المادة الطويلة يستمر داخل مادتها عبر الأعمدة والصفحات دون فقد الإجابات", () => {
+    const parts: ExamPart[] = [{ id: "long", subject: "مادة", question_count: 60, answer_key: blankKey(60) }, { id: "next", subject: "أخرى", question_count: 1, answer_key: blankKey(1) }];
+    const pages = paginateParts(parts, 4, true);
+    expect(pages).toHaveLength(2);
+    expect(pages[0]!.items.map((q) => q.number)).toEqual(Array.from({ length: 60 }, (_, i) => i + 1));
+    expect(pages[1]!.items[0]!.number).toBe(1);
+    expect(pages[1]!.items[0]!.partIndex).toBe(1);
+  });
   it("ترقيم المواد متصل وينتقل إلى صفحة ثانية بعد ٦٠ سؤالًا", () => {
     const parts: ExamPart[] = [
       { id: "math", subject: "الرياضيات", question_count: 50, answer_key: distributePoints(blankKey(50), 15) },

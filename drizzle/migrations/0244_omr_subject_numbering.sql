@@ -1,0 +1,2 @@
+ALTER TABLE public.omr_exams ADD COLUMN restart_numbering boolean NOT NULL DEFAULT false;
+COMMENT ON COLUMN public.omr_exams.restart_numbering IS 'Optional per-exam subject-local numbering and subject-separated print columns; default retains continuous numbering.';

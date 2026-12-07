@@ -77,17 +77,34 @@ export function partsMissing(parts: ExamPart[], options: number) {
   });
 }
 
-export function partRanges(parts: ExamPart[]) {
+export function partRanges(parts: ExamPart[], restartNumbering = false) {
   let offset = 0;
   return parts.map((part) => {
-    const start = offset + 1;
+    const start = restartNumbering ? 1 : offset + 1;
     offset += part.question_count;
-    return { ...part, start, end: offset, total: keyTotal(part.answer_key) };
+    return { ...part, start, end: restartNumbering ? part.question_count : offset, total: keyTotal(part.answer_key) };
   });
 }
 
-/** كل صفحة تستوعب حتى ٦٠ سؤالًا، مع ترقيم متصل عبر المواد والصفحات. */
-export function paginateParts(parts: ExamPart[], options: number) {
+/** الترقيم المتصل افتراضي؛ الاختبار المدمج الاختياري يخصص عمودًا لكل ٢٠ سؤالًا من المادة. */
+export function paginateParts(parts: ExamPart[], options: number, restartNumbering = false) {
+  if (restartNumbering) {
+    const columns = parts.flatMap((part, partIndex) => {
+      const chunks = [];
+      for (let start = 0; start < part.answer_key.length; start += 20) {
+        chunks.push(part.answer_key.slice(start, start + 20).map((key, i) => ({ partIndex, localIndex: start + i, key })));
+      }
+      return chunks;
+    });
+    const pages = [];
+    for (let start = 0; start < columns.length; start += 3) {
+      const group = columns.slice(start, start + 3);
+      pages.push({ pageIndex: pages.length, items: group.flatMap((column, col) => column.map((item, row) => ({
+        ...item, number: item.localIndex + 1, layout: questionLayout(col * 20 + row, group.length * 20, options),
+      }))) });
+    }
+    return pages;
+  }
   const all = parts.flatMap((part, partIndex) => part.answer_key.map((key, localIndex) => ({ partIndex, localIndex, key })));
   const pages: typeof all[] = [];
   for (let i = 0; i < all.length; i += 60) pages.push(all.slice(i, i + 60));

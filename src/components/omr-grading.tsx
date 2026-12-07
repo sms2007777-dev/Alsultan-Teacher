@@ -17,7 +17,7 @@ type Exam = {
   id: string; title: string; subject: string; grade: string; section: string;
   teacher_id: string | null; teacher_name: string; academic_year: string;
   question_count: number; option_count: number; answer_key: KeyItem[]; locked: boolean;
-  parts?: ExamPart[] | null;
+  parts?: ExamPart[] | null; restart_numbering?: boolean;
 };
 type ExamDraft = Omit<Exam, "id" | "parts"> & { id?: string; parts: ExamPart[] };
 type Student = { id: string; name: string; grade: string; section: string };
@@ -37,7 +37,7 @@ function normalizeExam(e: Exam): ExamDraft {
     question_count: Math.max(0, Number(p.question_count) || p.answer_key?.length || 0),
     answer_key: Array.isArray(p.answer_key) ? p.answer_key : blankKey(Number(p.question_count) || 0),
   })) : [{ id: `legacy-${e.id}`, subject: e.subject, question_count: e.question_count, answer_key: e.answer_key }];
-  return { ...e, parts, subject: parts.map((p) => p.subject).filter(Boolean).join("، "), answer_key: parts.flatMap((p) => p.answer_key) };
+  return { ...e, restart_numbering: e.restart_numbering === true, parts, subject: parts.map((p) => p.subject).filter(Boolean).join("، "), answer_key: parts.flatMap((p) => p.answer_key) };
 }
 function withParts(v: ExamDraft, parts: ExamPart[], questionCount = v.question_count): ExamDraft {
   return { ...v, parts, question_count: questionCount, subject: parts.map((p) => p.subject).filter(Boolean).join("، "), answer_key: parts.flatMap((p) => p.answer_key) };
@@ -162,6 +162,10 @@ function ExamEditor({ value: v, onChange, onSave, onCancel, teachers, grades, se
         <div className={`rounded-lg border px-3 py-2 text-sm ${distributed === v.question_count ? "border-primary/40 bg-primary/5" : "border-destructive bg-destructive/5"}`}>الموزع بين المواد: <strong>{distributed}</strong> من <strong>{v.question_count}</strong>{distributed !== v.question_count && <span className="block text-xs text-destructive">عدّل أعداد المواد حتى يتطابق المجموع.</span>}</div>
       </div>
 
+      <div className={card}>
+        <label className="flex items-center gap-3 text-sm font-bold"><input type="checkbox" checked={v.restart_numbering === true} onChange={(e) => set({ restart_numbering: e.target.checked })} />اختبار مدمج: ابدأ ترقيم كل مادة من ١</label>
+        <p className="mt-2 text-xs text-muted-foreground">اختياري لهذا الاختبار فقط. مثال نافس: إجمالي ٤٥ سؤالًا، ثلاث مواد، لكل مادة ١٥ سؤالًا و١٥ درجة. تظهر المواد في أعمدة مستقلة في ورقة واحدة؛ عند إلغاء الخيار يكون الترقيم متصلًا.</p>
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card p-3">
         <div><h3 className="font-bold">مواد الاختبار ودرجاتها</h3><p className="text-xs text-muted-foreground">مثال: الرياضيات والعلوم والقراءة، ودرجة كل مادة ١٥.</p></div>
         <Button variant="outline" size="sm" onClick={() => onChange(withParts(v, rebalanceParts([...v.parts, makePart("", 20)], v.question_count)))}><Plus className="h-4 w-4" /> إضافة مادة</Button>
@@ -180,11 +184,11 @@ function ExamEditor({ value: v, onChange, onSave, onCancel, teachers, grades, se
           <div className="space-y-2">
             {part.answer_key.map((k, itemIndex) => {
               const previous = v.parts.slice(0, partIndex).reduce((sum, p) => sum + p.question_count, 0);
-              const number = previous + itemIndex + 1;
+              const number = (v.restart_numbering ? 0 : previous) + itemIndex + 1;
               return <div key={itemIndex} className="grid gap-2 rounded-xl border border-border p-2 sm:grid-cols-[2.5rem_auto_5rem_minmax(0,1fr)_minmax(0,1fr)] sm:items-center">
                 <span className="font-bold text-primary">{number}</span>
                 <div className="flex gap-1" dir="ltr">{OPTION_LABELS.slice(0, v.option_count).map((l, o) => <button key={l} type="button" aria-label={`${part.subject} السؤال ${itemIndex + 1} الخيار ${l}`} onClick={() => setItem(partIndex, itemIndex, { answer: o })} className={`h-9 w-9 rounded-full border text-sm font-bold ${k.answer === o ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{l}</button>)}</div>
-                <input type="number" min={0.001} step={0.001} className={inp} aria-label={`درجة السؤال ${number}`} value={k.points} onChange={(e) => setItem(partIndex, itemIndex, { points: Number(e.target.value) })} />
+                <input type="number" min={0.001} step={0.001} className={inp} aria-label={`${part.subject} درجة السؤال ${number}`} value={k.points} onChange={(e) => setItem(partIndex, itemIndex, { points: Number(e.target.value) })} />
                 <input className={inp} placeholder="المهارة" value={k.skill} onChange={(e) => setItem(partIndex, itemIndex, { skill: e.target.value })} />
                 <input className={inp} placeholder="ناتج التعلم" value={k.outcome} onChange={(e) => setItem(partIndex, itemIndex, { outcome: e.target.value })} />
               </div>;
@@ -200,8 +204,8 @@ function ExamEditor({ value: v, onChange, onSave, onCancel, teachers, grades, se
 const mm = (n: number) => `${n}mm`;
 function SheetsPrint({ exam, mode, students, onDone }: { exam: Exam; mode: "key" | "students"; students: Student[]; onDone: () => void }) {
   const normalized = useMemo(() => normalizeExam(exam), [exam]);
-  const pages = useMemo(() => paginateParts(normalized.parts, exam.option_count), [normalized, exam.option_count]);
-  const ranges = useMemo(() => partRanges(normalized.parts), [normalized]);
+  const pages = useMemo(() => paginateParts(normalized.parts, exam.option_count, normalized.restart_numbering), [normalized, exam.option_count]);
+  const ranges = useMemo(() => partRanges(normalized.parts, normalized.restart_numbering), [normalized]);
   const sheets = useMemo(() => (mode === "key" ? [{ id: "KEY" as const, name: "نموذج إجابة المعلم", grade: exam.grade, section: exam.section }] : students), [mode, students, exam]);
   const [qrs, setQrs] = useState<Record<string, string> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -242,10 +246,11 @@ function SheetsPrint({ exam, mode, students, onDone }: { exam: Exam; mode: "key"
           </div>
           <div className="omr-abs" style={{ right: mm(22), left: mm(22), top: mm(59), fontSize: "7.5pt", lineHeight: 1.6 }}>{ranges.map((p) => `${p.subject}: الأسئلة ${p.start}–${p.end}، ${p.total} درجة`).join(" · ")}</div>
           <div className="omr-abs" style={{ right: mm(22), left: mm(22), top: mm(80), fontSize: "8pt", borderTop: "0.2mm solid #000", paddingTop: "1.5mm" }}>ظلّل دائرة واحدة فقط لكل سؤال تظليلًا كاملًا بقلم رصاص أو أزرق داكن، ولا تكتب أو تطوِ الورقة قرب المربعات السوداء أو الرمز.</div>
-          <div className="omr-abs" style={{ left: mm(22), top: mm(88), fontSize: "7pt" }}>صفحة {page.pageIndex + 1} من {pages.length}</div>
+          <div className="omr-abs" style={{ left: mm(22), top: mm(76), fontSize: "7pt" }}>صفحة {page.pageIndex + 1} من {pages.length}</div>
           {page.items.map((item) => {
             const L = item.layout;
-            return <div key={item.number}>
+            return <div key={`${item.partIndex}-${item.localIndex}`}>
+              {normalized.restart_numbering && item.localIndex % 20 === 0 && <div className="omr-abs" style={{ left: mm(L.numX - 42), top: mm(90), width: mm(48), textAlign: "center", fontSize: "8pt", fontWeight: 700 }}>{normalized.parts[item.partIndex]?.subject}{item.localIndex > 0 ? " (تابع)" : ""}</div>}
               <div className="omr-abs" style={{ left: mm(L.numX - GRID.numW / 2), top: mm(L.y - 2.5), width: mm(GRID.numW), textAlign: "center", fontSize: "8.5pt", fontWeight: 700 }}>{item.number}</div>
               {L.bubbles.map((b, o) => {
                 const filled = s.id === "KEY" && item.key.answer === o;
