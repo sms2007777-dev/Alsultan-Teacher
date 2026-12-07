@@ -11,6 +11,7 @@ import { hijri, dayName, todayIso } from "@/lib/accountability";
 import { arDigits } from "@/lib/schedule-utils";
 import { ExamCommitteeDecisions, CommitteePrintView, fitCommitteeDecisions } from "@/components/exam-committee-decisions";
 import { readDecision } from "@/lib/exam-committees";
+import { OmrGrading } from "@/components/omr-grading";
 
 export const Route = createFileRoute("/_authenticated/exams")({
   beforeLoad: ({ context }) => { if (!context.isAdmin) throw redirect({ to: "/dashboard" }); },
@@ -37,6 +38,7 @@ const TABS = [
   { k: "committee", l: "قرارات تشكيل اللجان" },
   { k: "proctor", l: "ملاحظو اللجان" },
   { k: "form", l: "النماذج" },
+  { k: "omr", l: "التصحيح الآلي" },
 ] as const;
 type Tab = (typeof TABS)[number]["k"];
 
@@ -186,6 +188,7 @@ function ExamsPage() {
         {tab === "committee" && <ExamCommitteeDecisions rows={of("committee")} reload={load} onPrint={(records) => doPrint({ mode: "decision", kind: "committee_decision", rows: records })} legacy={<RecordsTab kind="committee" rows={of("committee").filter((r) => !r.data["record_type"])} allRows={rows} people={people} asg={asg} reload={load} onPrint={doPrint} />} />}
         {tab === "proctor" && <Proctors rows={of("proctor")} people={people} reload={load} onPrint={doPrint} />}
         {tab === "form" && <Forms rows={of("form")} reload={load} />}
+        {tab === "omr" && <OmrGrading teachers={people.filter((p) => p.teacher).map((p) => ({ id: p.id, name: p.name }))} />}
       </main>
       {print && <PrintView p={print} />}
     </div>
