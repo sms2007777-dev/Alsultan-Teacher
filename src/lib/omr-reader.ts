@@ -73,8 +73,8 @@ export function readBubbles(im:Raster,parts:ExamPart[],options:number,restart:bo
       const cx=b.x*READER_SCALE,cy=b.y*READER_SCALE,r=GRID.bubble/2*READER_SCALE;
       let paper=0;for(let j=0;j<16;j++){const angle=j*Math.PI/8;paper+=gray(im,cx+Math.cos(angle)*r*1.5,cy+Math.sin(angle)*r*1.5);}
       paper/=16;if(paper<110)throw new Error('إضاءة الورقة غير كافية. أعد التصوير في إضاءة أوضح.');
-      const threshold=Math.min(180,paper*.65);let black=0,total=0;
-      for(let dy=-r*.7;dy<=r*.7;dy++)for(let dx=-r*.7;dx<=r*.7;dx++)if(dx*dx+dy*dy<r*r*.49){total++;if(gray(im,cx+dx,cy+dy)<threshold)black++;}
+      let black=0,total=0;
+      for(let dy=-r*.7;dy<=r*.7;dy++)for(let dx=-r*.7;dx<=r*.7;dx++)if(dx*dx+dy*dy<r*r*.49){total++;black+=Math.max(0,(paper-gray(im,cx+dx,cy+dy))/paper);}
       return Math.round(black/total*1000)/1000;
     });
     return {partIndex:item.partIndex,localIndex:item.localIndex,number:item.number,fills,...classifyFills(fills)};
