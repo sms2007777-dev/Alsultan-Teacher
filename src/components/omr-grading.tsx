@@ -233,7 +233,7 @@ function SheetsPrint({ exam, mode, students, onDone }: { exam: Exam; mode: "key"
     <div className="omr-print" aria-hidden>
       <style>{`.omr-print{position:fixed;left:-10000px;top:0}
 @page omr{size:A4 portrait;margin:0}
-@media print{.no-print{display:none!important}body *{visibility:hidden!important}.omr-print,.omr-print *{visibility:visible!important}.omr-print{position:absolute;left:0;top:0}.omr-sheet{page:omr;break-after:page}.omr-sheet:last-child{break-after:auto}}
+@media print{html,body{height:auto!important;overflow:visible!important;background:#fff!important}body>*:not(.omr-print){display:none!important}.omr-print{position:static!important;left:auto!important;display:block!important}.omr-sheet{page:omr;break-after:page}.omr-sheet:last-child{break-after:auto}}
 .omr-sheet{position:relative;width:${PAGE.w}mm;height:${PAGE.h}mm;background:#fff;color:#000;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-family:inherit}
 .omr-abs{position:absolute}.omr-b{position:absolute;border:0.35mm solid #000;border-radius:50%;display:grid;place-items:center;font-size:6.5pt;font-weight:600;line-height:1}`}</style>
       {qrs && sheets.flatMap((s) => pages.map((page) => (
