@@ -59,6 +59,7 @@
     "html-to-image": "^1.11.13",
     "input-otp": "^1.4.2",
     "jspdf": "^4.2.1",
+    "jsqr": "^1.4.0",
     "lucide-react": "^0.575.0",
     "munkres-js": "^1.2.2",
     "pdf-lib": "^1.17.1",

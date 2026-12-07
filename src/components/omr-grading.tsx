@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { Link } from "@tanstack/react-router";
 import QRCode from "qrcode";
 import { FileText, Lock, Pencil, Plus, Printer, Save, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -9,7 +10,7 @@ import { printPage } from "@/lib/print";
 import {
   FIDUCIAL, GRID, OPTION_LABELS, PAGE, QR, blankKey, distributePoints,
   fiducialCenters, keyTotal, paginateParts, partRanges, partsMissing, partsTotal,
-  rebalanceParts, resizePartQuestions, sheetCode, type ExamPart, type KeyItem,
+  rebalanceParts, resizePartQuestions, pageSheetCode, type ExamPart, type KeyItem,
 } from "@/lib/omr-layout";
 import type { Json } from "@/integrations/supabase/types";
 
@@ -112,6 +113,7 @@ export function OmrGrading({ teachers }: { teachers: Teacher[] }) {
         <div className="min-w-0"><h2 className="font-display text-lg font-bold">التصحيح الآلي</h2><p className="text-sm text-muted-foreground">اختبار واحد بعدة مواد: اختر من ١ إلى ٦٠ سؤالًا إجمالًا، ووزعها بين المواد وحدد درجة كل مادة.</p></div>
         <Button onClick={() => setEdit(empty())}><Plus className="h-4 w-4" /> اختبار جديد</Button>
       </div>
+      <Link to="/exams/scan" className={`${card} block font-bold text-primary`}>قراءة وتصحيح الأوراق — الجوال والسكانر</Link>
       {!exams.length && <p className={`${card} text-center text-sm text-muted-foreground`}>لا توجد اختبارات بعد.</p>}
       <div className="grid gap-3 md:grid-cols-2">
         {exams.map((e) => {
@@ -212,9 +214,9 @@ function SheetsPrint({ exam, mode, students, onDone }: { exam: Exam; mode: "key"
   useEffect(() => {
     let active = true;
     setQrs(null);
-    void Promise.all(sheets.map(async (s) => [s.id, await QRCode.toDataURL(sheetCode(exam.id, s.id), { margin: 0, width: 300, errorCorrectionLevel: "M" })] as const)).then((pairs) => { if (active) setQrs(Object.fromEntries(pairs)); });
+    void Promise.all(sheets.flatMap((s) => pages.map(async (page) => [`${s.id}-${page.pageIndex}`, await QRCode.toDataURL(pageSheetCode(exam.id, s.id, page.pageIndex), { margin: 0, width: 300, errorCorrectionLevel: "M" })] as const))).then((pairs) => { if (active) setQrs(Object.fromEntries(pairs)); });
     return () => { active = false; };
-  }, [sheets, exam.id]);
+  }, [sheets, exam.id, pages]);
   async function doPrint() {
     setBusy(true);
     try { await document.fonts.ready; await printPage(); onDone(); } finally { setBusy(false); }
@@ -237,7 +239,7 @@ function SheetsPrint({ exam, mode, students, onDone }: { exam: Exam; mode: "key"
       {qrs && sheets.flatMap((s) => pages.map((page) => (
         <div key={`${s.id}-${page.pageIndex}`} className="omr-sheet" dir="rtl">
           {fiducialCenters().map((c, i) => <div key={i} className="omr-abs" style={{ left: mm(c.x - FIDUCIAL.size / 2), top: mm(c.y - FIDUCIAL.size / 2), width: mm(FIDUCIAL.size), height: mm(FIDUCIAL.size), background: "#000" }} />)}
-          <img className="omr-abs" src={qrs[s.id]} alt="" style={{ left: mm(QR.x), top: mm(QR.y), width: mm(QR.size), height: mm(QR.size) }} />
+          <img className="omr-abs" src={qrs[`${s.id}-${page.pageIndex}`]} alt="" style={{ left: mm(QR.x), top: mm(QR.y), width: mm(QR.size), height: mm(QR.size) }} />
           <div className="omr-abs" style={{ right: mm(22), top: mm(20), width: mm(130), fontSize: "9pt", lineHeight: 1.55 }}>
             <div style={{ fontSize: "12pt", fontWeight: 700 }}>{exam.title}{s.id === "KEY" ? " — نموذج الإجابة" : ""}</div>
             <div>العام الدراسي {exam.academic_year}هـ · الصف: {s.grade}{s.section ? ` / ${s.section}` : ""}</div>

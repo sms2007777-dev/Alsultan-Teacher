@@ -38,9 +38,16 @@ export function questionLayout(q: number, count: number, options: number) {
 }
 
 export function sheetCode(examId: string, contactId: string | "KEY") { return `SLTN|${examId}|${contactId}`; }
+export function pageSheetCode(examId: string, contactId: string | "KEY", pageIndex: number) { return `${sheetCode(examId, contactId)}|${pageIndex}|2`; }
 export function parseSheetCode(text: string) {
-  const m = /^SLTN\|([0-9a-f-]{36})\|([0-9a-f-]{36}|KEY)$/i.exec(text.trim());
+  const m = /^SLTN\|([0-9a-f-]{36})\|([0-9a-f-]{36}|KEY)(?:\|\d+\|2)?$/i.exec(text.trim());
   return m ? { examId: m[1]!, contactId: m[2]! } : null;
+}
+export function parsePageSheetCode(text: string) {
+  const identity = parseSheetCode(text);
+  if (!identity) return null;
+  const fields = text.trim().split("|");
+  return { ...identity, pageIndex: fields.length === 5 ? Number(fields[3]) : 0, version: fields.length === 5 ? 2 : 1 };
 }
 
 export function blankKey(count: number): KeyItem[] { return Array.from({ length: Math.max(0, count) }, () => ({ answer: null, points: 1, skill: "", outcome: "" })); }

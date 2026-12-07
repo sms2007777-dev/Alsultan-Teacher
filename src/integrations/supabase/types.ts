@@ -3738,6 +3738,64 @@ export type Database = {
         }
         Relationships: []
       }
+      omr_scans: {
+        Row: {
+          answers: NonNullable<Json>
+          created_at: string
+          created_by: string
+          engine_version: string
+          exam_id: string
+          id: string
+          image_path: string
+          page_index: number
+          scores: NonNullable<Json>
+          status: string
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          answers: NonNullable<Json>
+          created_at?: string
+          created_by?: string
+          engine_version?: string
+          exam_id: string
+          id?: string
+          image_path: string
+          page_index: number
+          scores: NonNullable<Json>
+          status: string
+          student_id: string
+        }
+        Update: {
+          answers?: NonNullable<Json>
+          created_at?: string
+          created_by?: string
+          engine_version?: string
+          exam_id?: string
+          id?: string
+          image_path?: string
+          page_index?: number
+          scores?: NonNullable<Json>
+          status?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "omr_scans_exam_id_fkey"
+            columns: ["exam_id"]
+            isOneToOne: false
+            referencedRelation: "omr_exams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "omr_scans_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "communication_contacts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       parent_card_approvals: {
         Row: {
           analysis_id: string
@@ -8042,6 +8100,7 @@ export type Database = {
         Returns: boolean
       }
       can_read_committee_cycle: { Args: { _cycle: string }; Returns: boolean }
+      can_use_omr: { Args: Record<PropertyKey, never>; Returns: boolean }
       can_view_daily_followup: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -8251,6 +8310,24 @@ export type Database = {
       my_teacher_id: { Args: Record<PropertyKey, never>; Returns: string }
       my_teacher_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
       my_visit_plan_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
+      omr_roster: {
+        Args: { _exam: string }
+        Returns: {
+          grade: string
+          id: string
+          name: string
+        }[]
+      }
+      omr_save_scan: {
+        Args: {
+          _answers: Json
+          _exam: string
+          _page: number
+          _path: string
+          _student: string
+        }
+        Returns: string
+      }
       parent_partnership_info: { Args: { _hash: string }; Returns: Json }
       parent_partnership_submit: {
         Args: { _answers: Json; _hash: string; _submission: string }
