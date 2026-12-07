@@ -25,13 +25,13 @@ export function detectMarkers(im: Raster): Point[] {
       for(const next of [x>0?at-1:-1,x<w-1?at+1:-1,y>0?at-w:-1,y<h-1?at+w:-1]) if(next>=0 && mask[next]===1){mask[next]=0;queue[tail++]=next;}
     }
     const bw=maxX-minX+1,bh=maxY-minY+1;
-    if(bw>w*.015 && bh>h*.01 && bw<w*.09 && bh<h*.09 && bw/bh>.5 && bw/bh<2 && tail/(bw*bh)>.64) candidates.push({x:sumX/tail,y:sumY/tail,size:tail});
+    if(bw>w*.005 && bh>h*.004 && bw<w*.09 && bh<h*.09 && bw/bh>.5 && bw/bh<2 && tail/(bw*bh)>.64) candidates.push({x:sumX/tail,y:sumY/tail,size:tail});
   }
   const corners=[{x:0,y:0},{x:w,y:0},{x:w,y:h},{x:0,y:h}];
   return corners.map((c,i)=>{
     const choices=candidates.filter(p=> (i===0||i===3?p.x<w/2:p.x>w/2) && (i<2?p.y<h/2:p.y>h/2));
     choices.sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y));
-    const p=choices[0];if(!p)throw new Error('لم تظهر العلامات السوداء الأربع بوضوح. أعد تصوير الورقة كاملة.');
+    const p=choices[0];if(!p)throw new Error('لم تظهر المربعات السوداء الأربعة في زوايا الورقة. صوّر الورقة كاملة من الأعلى مع ظهور الزوايا الأربع.');
     return {x:p.x/scale,y:p.y/scale};
   });
 }
@@ -59,12 +59,20 @@ export function rectify(im: Raster, corners: Point[]): Raster {
   }
   return {width,height,data};
 }
+/**
+ * Pencil marks are judged relative to the other bubbles of the same question, so printed
+ * outlines, paper tone and lighting do not hide them; ambiguous gaps go to review, never guessed.
+ */
 export function classifyFills(fills:number[]):Pick<ReadAnswer,'answer'|'state'|'confidence'> {
-  const marked=fills.flatMap((v,i)=>v>=.58?[i]:[]), light=fills.some(v=>v>=.28&&v<.58);
-  if(marked.length>1)return {answer:null,state:'multiple',confidence:0};
-  if(light)return {answer:null,state:'uncertain',confidence:0};
-  if(marked.length===1)return {answer:marked[0]!,state:'marked',confidence:Math.min(1,fills[marked[0]!]!)};
-  return {answer:null,state:'blank',confidence:Math.max(0,1-Math.max(...fills))};
+  const order=fills.map((v,i)=>({v,i})).sort((a,b)=>b.v-a.v);
+  const top=order[0],second=order[1],third=order[2];
+  if(!top)return {answer:null,state:'blank',confidence:0};
+  const rest=second?.v??0,base=third?.v??rest;
+  const clear=(hi:number,lo:number)=>hi-lo>=.07&&hi>=lo*1.5;
+  if(second&&second.v>=.2&&clear(second.v,base))return {answer:null,state:'multiple',confidence:0};
+  if(top.v>=.2&&clear(top.v,rest))return {answer:top.i,state:'marked',confidence:Math.min(1,Math.round((top.v-rest)/top.v*1000)/1000)};
+  if(top.v>=.08)return {answer:null,state:'uncertain',confidence:0};
+  return {answer:null,state:'blank',confidence:Math.max(0,1-top.v)};
 }
 export function readBubbles(im:Raster,parts:ExamPart[],options:number,restart:boolean,pageIndex:number):ReadAnswer[] {
   const page=paginateParts(parts,options,restart)[pageIndex];if(!page)throw new Error('رقم الصفحة غير مطابق للاختبار.');
