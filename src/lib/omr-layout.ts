@@ -86,21 +86,23 @@ export function partRanges(parts: ExamPart[], restartNumbering = false) {
   });
 }
 
-/** الترقيم المتصل افتراضي؛ الاختبار المدمج الاختياري يخصص عمودًا لكل ٢٠ سؤالًا من المادة. */
+/** فصل المواد بصريًا مستقل عن الترقيم؛ إعادة الترقيم خيار خاص بالاختبار. */
 export function paginateParts(parts: ExamPart[], options: number, restartNumbering = false) {
-  if (restartNumbering) {
+  if (restartNumbering || parts.length > 1) {
+    let offset = 0;
     const columns = parts.flatMap((part, partIndex) => {
       const chunks = [];
       for (let start = 0; start < part.answer_key.length; start += 20) {
-        chunks.push(part.answer_key.slice(start, start + 20).map((key, i) => ({ partIndex, localIndex: start + i, key })));
+        chunks.push(part.answer_key.slice(start, start + 20).map((key, i) => ({ partIndex, localIndex: start + i, number: (restartNumbering ? 0 : offset) + start + i + 1, key })));
       }
+      offset += part.question_count;
       return chunks;
     });
     const pages = [];
     for (let start = 0; start < columns.length; start += 3) {
       const group = columns.slice(start, start + 3);
       pages.push({ pageIndex: pages.length, items: group.flatMap((column, col) => column.map((item, row) => ({
-        ...item, number: item.localIndex + 1, layout: questionLayout(col * 20 + row, group.length * 20, options),
+        ...item, layout: questionLayout(col * 20 + row, group.length * 20, options),
       }))) });
     }
     return pages;

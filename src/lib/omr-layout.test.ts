@@ -51,6 +51,20 @@ describe("ورقة التظليل", () => {
     expect(new Set(pages[0]!.items.map((q) => q.layout.numX)).size).toBe(3);
     expect(paginateParts(parts, 4)[0]!.items.map((q) => q.number)).toEqual(Array.from({ length: 45 }, (_, j) => j + 1));
   });
+  it("المواد الثلاث تبقى في أقسام مستقلة حتى دون إعادة الترقيم", () => {
+    const parts: ExamPart[] = ["الرياضيات", "العلوم", "القراءة"].map((subject, i) => ({ id: String(i), subject, question_count: 15, answer_key: blankKey(15) }));
+    const pages = paginateParts(parts, 4, false);
+    expect(pages).toHaveLength(1);
+    const items = pages[0]!.items;
+    expect(items.map((item) => item.number)).toEqual(Array.from({ length: 45 }, (_, i) => i + 1));
+    for (let i = 0; i < 3; i++) {
+      const section = items.filter((item) => item.partIndex === i);
+      expect(section).toHaveLength(15);
+      expect(new Set(section.map((item) => item.layout.numX)).size).toBe(1);
+      expect(section[0]!.layout.y).toBe(items[0]!.layout.y);
+    }
+    expect(new Set(items.map((item) => item.layout.numX)).size).toBe(3);
+  });
   it("ترقيم المادة الطويلة يستمر داخل مادتها عبر الأعمدة والصفحات دون فقد الإجابات", () => {
     const parts: ExamPart[] = [{ id: "long", subject: "مادة", question_count: 60, answer_key: blankKey(60) }, { id: "next", subject: "أخرى", question_count: 1, answer_key: blankKey(1) }];
     const pages = paginateParts(parts, 4, true);
@@ -59,7 +73,7 @@ describe("ورقة التظليل", () => {
     expect(pages[1]!.items[0]!.number).toBe(1);
     expect(pages[1]!.items[0]!.partIndex).toBe(1);
   });
-  it("ترقيم المواد متصل وينتقل إلى صفحة ثانية بعد ٦٠ سؤالًا", () => {
+  it("ترقيم المواد يبقى متصلًا عند انتقال القسم التالي إلى صفحة مستقلة", () => {
     const parts: ExamPart[] = [
       { id: "math", subject: "الرياضيات", question_count: 50, answer_key: distributePoints(blankKey(50), 15) },
       { id: "science", subject: "العلوم", question_count: 10, answer_key: distributePoints(blankKey(10), 15) },
@@ -67,8 +81,9 @@ describe("ورقة التظليل", () => {
     const ranges = partRanges(parts);
     expect(ranges.map((r) => [r.start, r.end])).toEqual([[1, 50], [51, 60]]);
     const pages = paginateParts(parts, 4);
-    expect(pages).toHaveLength(1);
-    expect(pages[0]!.items.map((q) => q.number)).toEqual(Array.from({ length: 60 }, (_, i) => i + 1));
-    expect(pages[0]!.items[50]!.partIndex).toBe(1);
+    expect(pages).toHaveLength(2);
+    expect(pages.flatMap((page) => page.items.map((q) => q.number))).toEqual(Array.from({ length: 60 }, (_, i) => i + 1));
+    expect(pages[1]!.items[0]!.partIndex).toBe(1);
+    expect(pages[1]!.items[0]!.number).toBe(51);
   });
 });

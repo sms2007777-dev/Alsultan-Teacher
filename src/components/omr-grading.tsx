@@ -164,7 +164,7 @@ function ExamEditor({ value: v, onChange, onSave, onCancel, teachers, grades, se
 
       <div className={card}>
         <label className="flex items-center gap-3 text-sm font-bold"><input type="checkbox" checked={v.restart_numbering === true} onChange={(e) => set({ restart_numbering: e.target.checked })} />اختبار مدمج: ابدأ ترقيم كل مادة من ١</label>
-        <p className="mt-2 text-xs text-muted-foreground">اختياري لهذا الاختبار فقط. مثال نافس: إجمالي ٤٥ سؤالًا، ثلاث مواد، لكل مادة ١٥ سؤالًا و١٥ درجة. تظهر المواد في أعمدة مستقلة في ورقة واحدة؛ عند إلغاء الخيار يكون الترقيم متصلًا.</p>
+        <p className="mt-2 text-xs text-muted-foreground">اختياري لهذا الاختبار فقط. مثال نافس: إجمالي ٤٥ سؤالًا، ثلاث مواد، لكل مادة ١٥ سؤالًا و١٥ درجة. تُفصل المواد دائمًا في أقسام معنونة في نموذج المعلم وأوراق الطلاب؛ هذا الخيار يغيّر الترقيم فقط من المتصل إلى البدء من ١ لكل مادة.</p>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card p-3">
         <div><h3 className="font-bold">مواد الاختبار ودرجاتها</h3><p className="text-xs text-muted-foreground">مثال: الرياضيات والعلوم والقراءة، ودرجة كل مادة ١٥.</p></div>
@@ -250,7 +250,7 @@ function SheetsPrint({ exam, mode, students, onDone }: { exam: Exam; mode: "key"
           {page.items.map((item) => {
             const L = item.layout;
             return <div key={`${item.partIndex}-${item.localIndex}`}>
-              {normalized.restart_numbering && item.localIndex % 20 === 0 && <div className="omr-abs" style={{ left: mm(L.numX - 42), top: mm(90), width: mm(48), textAlign: "center", fontSize: "8pt", fontWeight: 700 }}>{normalized.parts[item.partIndex]?.subject}{item.localIndex > 0 ? " (تابع)" : ""}</div>}
+              {(normalized.parts.length > 1 || normalized.restart_numbering) && item.localIndex % 20 === 0 && <div className="omr-abs" style={{ left: mm(L.numX - 42), top: mm(89), width: mm(48), textAlign: "center", fontSize: "8pt", fontWeight: 700, borderBottom: "0.2mm solid #000", paddingBottom: "1mm" }}>{normalized.parts[item.partIndex]?.subject}{item.localIndex > 0 ? " (تابع)" : ""} · {ranges[item.partIndex]?.total} درجة</div>}
               <div className="omr-abs" style={{ left: mm(L.numX - GRID.numW / 2), top: mm(L.y - 2.5), width: mm(GRID.numW), textAlign: "center", fontSize: "8.5pt", fontWeight: 700 }}>{item.number}</div>
               {L.bubbles.map((b, o) => {
                 const filled = s.id === "KEY" && item.key.answer === o;
