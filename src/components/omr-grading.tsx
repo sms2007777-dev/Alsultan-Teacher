@@ -7,9 +7,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { printPage } from "@/lib/print";
 import {
-  FIDUCIAL, GRID, OPTION_LABELS, PAGE, QR, QUESTION_COUNTS, blankKey, distributePoints,
+  FIDUCIAL, GRID, OPTION_LABELS, PAGE, QR, blankKey, distributePoints,
   fiducialCenters, keyTotal, paginateParts, partRanges, partsMissing, partsTotal,
-  rebalanceParts, resizePartQuestions, sheetCode, type ExamPart, type KeyItem, type QuestionCount,
+  rebalanceParts, resizePartQuestions, sheetCode, type ExamPart, type KeyItem,
 } from "@/lib/omr-layout";
 import type { Json } from "@/integrations/supabase/types";
 
@@ -109,7 +109,7 @@ export function OmrGrading({ teachers }: { teachers: Teacher[] }) {
   return (
     <section className="space-y-4">
       <div className={`${card} grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3`}>
-        <div className="min-w-0"><h2 className="font-display text-lg font-bold">التصحيح الآلي</h2><p className="text-sm text-muted-foreground">اختبار واحد بعدة مواد: ٢٠ أو ٥٠ أو ٦٠ سؤالًا إجمالًا، توزعها بين المواد وتحدد درجة كل مادة.</p></div>
+        <div className="min-w-0"><h2 className="font-display text-lg font-bold">التصحيح الآلي</h2><p className="text-sm text-muted-foreground">اختبار واحد بعدة مواد: اختر من ١ إلى ٦٠ سؤالًا إجمالًا، ووزعها بين المواد وحدد درجة كل مادة.</p></div>
         <Button onClick={() => setEdit(empty())}><Plus className="h-4 w-4" /> اختبار جديد</Button>
       </div>
       {!exams.length && <p className={`${card} text-center text-sm text-muted-foreground`}>لا توجد اختبارات بعد.</p>}
@@ -157,7 +157,7 @@ function ExamEditor({ value: v, onChange, onSave, onCancel, teachers, grades, se
         <label className="text-sm">الصف<select aria-label="الصف" className={inp} value={v.grade} onChange={(e) => set({ grade: e.target.value, section: "" })}><option value="">اختر</option>{grades.map((g) => <option key={g}>{g}</option>)}</select></label>
         <label className="text-sm">الفصل<select aria-label="الفصل" className={inp} value={v.section} onChange={(e) => set({ section: e.target.value })}><option value="">كل الفصول</option>{sections(v.grade).map((s) => <option key={s}>{s}</option>)}</select></label>
         <label className="text-sm">العام الدراسي<input className={inp} value={v.academic_year} onChange={(e) => set({ academic_year: e.target.value })} /></label>
-        <label className="text-sm">إجمالي أسئلة الاختبار<select className={inp} value={v.question_count} onChange={(e) => { const n = Number(e.target.value) as QuestionCount; onChange(withParts(v, rebalanceParts(v.parts, n), n)); }}>{v.question_count === 40 && <option value={40}>40 (اختبار سابق)</option>}{QUESTION_COUNTS.map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+        <label className="text-sm">إجمالي أسئلة الاختبار (من ١ إلى ٦٠)<input aria-label="إجمالي أسئلة الاختبار" type="number" min={1} max={60} className={inp} value={v.question_count} onChange={(e) => { const n = Math.min(60, Math.max(1, Number(e.target.value) || 1)); onChange(withParts(v, rebalanceParts(v.parts, n), n)); }} /></label>
         <label className="text-sm">عدد الخيارات<select className={inp} value={v.option_count} onChange={(e) => { const n = Number(e.target.value); onChange(withParts({ ...v, option_count: n }, v.parts.map((p) => ({ ...p, answer_key: p.answer_key.map((k) => k.answer !== null && k.answer >= n ? { ...k, answer: null } : k) })))); }}>{[2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} ({OPTION_LABELS.slice(0, n).join(" ")})</option>)}</select></label>
         <div className={`rounded-lg border px-3 py-2 text-sm ${distributed === v.question_count ? "border-primary/40 bg-primary/5" : "border-destructive bg-destructive/5"}`}>الموزع بين المواد: <strong>{distributed}</strong> من <strong>{v.question_count}</strong>{distributed !== v.question_count && <span className="block text-xs text-destructive">عدّل أعداد المواد حتى يتطابق المجموع.</span>}</div>
       </div>

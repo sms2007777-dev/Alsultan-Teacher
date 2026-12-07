@@ -7,9 +7,6 @@ export const FIDUCIAL = { size: 8, margin: 10 } as const;
 export const QR = { x: 20, y: 24, size: 26 } as const;
 export const GRID = { left: 18, right: 192, top: 96, rowH: 8.8, bubble: 5.2, gap: 7.4, numW: 9 } as const;
 export const OPTION_LABELS = ["A", "B", "C", "D", "E"] as const;
-export const QUESTION_COUNTS = [20, 50, 60] as const;
-/** 40 محفوظ لدعم الاختبارات المنشأة قبل اعتماد الخيارات الجديدة. */
-export type QuestionCount = 20 | 40 | 50 | 60;
 
 export type KeyItem = { answer: number | null; points: number; skill: string; outcome: string };
 export type ExamPart = { id: string; subject: string; question_count: number; answer_key: KeyItem[] };
