@@ -4,22 +4,34 @@
  */
 export const PAGE = { w: 210, h: 297 } as const;
 export const FIDUCIAL = { size: 8, margin: 10 } as const;
-export const QR = { x: 20, y: 24, size: 26 } as const;
+/** QR الحالي أكبر وبترميز مضغوط ليُقرأ من تصوير الجوال؛ LEGACY_QR لأوراق طُبعت قبل ذلك. */
+export const QR = { x: 20, y: 24, size: 30 } as const;
+export const LEGACY_QR = { x: 20, y: 24, size: 26 } as const;
 export const GRID = { left: 18, right: 192, top: 96, rowH: 8.8, bubble: 5.2, gap: 7.4, numW: 9 } as const;
 export const OPTION_LABELS = ["A", "B", "C", "D", "E"] as const;
 
 export type KeyItem = { answer: number | null; points: number; skill: string; outcome: string };
 export type ExamPart = { id: string; subject: string; question_count: number; answer_key: KeyItem[] };
 
-/** مراكز العلامات المرجعية الأربع بالترتيب: أعلى يسار، أعلى يمين، أسفل يمين، أسفل يسار */
-export function fiducialCenters() {
+/**
+ * مراكز العلامات المرجعية الأربع بالترتيب: أعلى يسار، أعلى يمين، أسفل يمين، أسفل يسار.
+ * عند تمرير عدد صفوف الصفحة (أوراق v3) ترتفع العلامتان السفليتان إلى ما بعد آخر صف،
+ * فتصغر المساحة المطلوب تصويرها بالجوال. دون تمريره تبقى مواضع الأوراق القديمة.
+ */
+export function fiducialCenters(rows?: number) {
   const { size, margin } = FIDUCIAL; const c = size / 2;
+  const bottom = rows && rows > 0 ? Math.min(PAGE.h - margin - c, GRID.top + rows * GRID.rowH + 5 + c) : PAGE.h - margin - c;
   return [
     { x: margin + c, y: margin + c },
     { x: PAGE.w - margin - c, y: margin + c },
-    { x: PAGE.w - margin - c, y: PAGE.h - margin - c },
-    { x: margin + c, y: PAGE.h - margin - c },
+    { x: PAGE.w - margin - c, y: bottom },
+    { x: margin + c, y: bottom },
   ];
+}
+/** أكبر عدد صفوف أسئلة في الصفحة (لتحديد موضع العلامتين السفليتين). */
+export function pageRows(page: { items: { layout: { y: number } }[] } | undefined) {
+  if (!page?.items.length) return 20;
+  return Math.max(...page.items.map((i) => Math.round((i.layout.y - GRID.top - GRID.rowH / 2) / GRID.rowH) + 1));
 }
 
 export function columnsFor(count: number) { return Math.max(1, Math.ceil(count / 20)); }
@@ -38,16 +50,22 @@ export function questionLayout(q: number, count: number, options: number) {
 }
 
 export function sheetCode(examId: string, contactId: string | "KEY") { return `SLTN|${examId}|${contactId}`; }
-export function pageSheetCode(examId: string, contactId: string | "KEY", pageIndex: number) { return `${sheetCode(examId, contactId)}|${pageIndex}|2`; }
+const compact = (id: string) => (id === "KEY" ? "KEY" : id.replace(/-/g, "").toUpperCase());
+const dashed = (hex: string) => (hex.toUpperCase() === "KEY" ? "KEY" : hex.toLowerCase().replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5"));
+/** صيغة v3 بأحرف كبيرة وأرقام فقط (ترميز QR الأبجدي الرقمي) فتقل كثافة الرمز وتكبر مربعاته. */
+export function pageSheetCode(examId: string, contactId: string | "KEY", pageIndex: number) { return `SLTN:${compact(examId)}:${compact(contactId)}:${pageIndex}:3`; }
 export function parseSheetCode(text: string) {
-  const m = /^SLTN\|([0-9a-f-]{36})\|([0-9a-f-]{36}|KEY)(?:\|\d+\|2)?$/i.exec(text.trim());
+  const t = text.trim();
+  const v3 = /^SLTN:([0-9A-F]{32}):([0-9A-F]{32}|KEY):\d+:3$/i.exec(t);
+  if (v3) return { examId: dashed(v3[1]!), contactId: dashed(v3[2]!) };
+  const m = /^SLTN\|([0-9a-f-]{36})\|([0-9a-f-]{36}|KEY)(?:\|\d+\|2)?$/i.exec(t);
   return m ? { examId: m[1]!, contactId: m[2]! } : null;
 }
 export function parsePageSheetCode(text: string) {
   const identity = parseSheetCode(text);
   if (!identity) return null;
-  const fields = text.trim().split("|");
-  return { ...identity, pageIndex: fields.length === 5 ? Number(fields[3]) : 0, version: fields.length === 5 ? 2 : 1 };
+  const fields = text.trim().split(/[|:]/);
+  return { ...identity, pageIndex: fields.length === 5 ? Number(fields[3]) : 0, version: fields.length === 5 ? Number(fields[4]) : 1 };
 }
 
 export function blankKey(count: number): KeyItem[] { return Array.from({ length: Math.max(0, count) }, () => ({ answer: null, points: 1, skill: "", outcome: "" })); }

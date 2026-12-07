@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { questionLayout, fiducialCenters, FIDUCIAL, QR, GRID, PAGE, parseSheetCode, sheetCode, keyMissing, blankKey, distributePoints, keyTotal, paginateParts, partRanges, rebalanceParts, type ExamPart } from "./omr-layout";
+import { questionLayout, fiducialCenters, pageRows, pageSheetCode, parsePageSheetCode, FIDUCIAL, QR, GRID, PAGE, parseSheetCode, sheetCode, keyMissing, blankKey, distributePoints, keyTotal, paginateParts, partRanges, rebalanceParts, type ExamPart } from "./omr-layout";
 
 describe("ورقة التظليل", () => {
   for (const count of [1, 20, 33, 40, 50, 60] as const) for (const opts of [2, 4, 5]) it(`${count} سؤالًا و${opts} خيارات داخل الإطار بلا تداخل`, () => {
@@ -12,6 +12,24 @@ describe("ورقة التظليل", () => {
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) expect(Math.hypot(all[i]!.x - all[j]!.x, all[i]!.y - all[j]!.y)).toBeGreaterThan(GRID.bubble);
   });
   it("العلامات المرجعية في الزوايا الأربع", () => { expect(fiducialCenters()).toHaveLength(4); });
+  it("ترتفع المربعات السفلية إلى ما بعد آخر سؤال في الورقة الجديدة فقط", () => {
+    const parts: ExamPart[] = ["الرياضيات", "العلوم", "القراءة"].map((subject, i) => ({ id: String(i), subject, question_count: 15, answer_key: blankKey(15) }));
+    const page = paginateParts(parts, 4, true)[0]!, rows = pageRows(page), fid = fiducialCenters(rows);
+    expect(rows).toBe(15);
+    const lastBubble = Math.max(...page.items.flatMap((i) => i.layout.bubbles.map((b) => b.y))) + GRID.bubble / 2;
+    expect(fid[2]!.y - FIDUCIAL.size / 2).toBeGreaterThan(lastBubble);
+    expect(fid[2]!.y).toBeLessThan(fiducialCenters()[2]!.y - 40);
+    expect(fiducialCenters(20)[2]!.y).toBeLessThanOrEqual(PAGE.h - FIDUCIAL.margin - FIDUCIAL.size / 2);
+  });
+  it("الرمز الجديد المضغوط يعرّف الطالب والصفحة، والقديم يبقى مقروءًا", () => {
+    const exam = "51dd9d07-b1ef-4e2b-9d37-6978c55732de", student = "e2f304d1-7f66-44d8-af63-872065e0b48f";
+    const code = pageSheetCode(exam, student, 2);
+    expect(code).toMatch(/^[0-9A-Z:]+$/);
+    expect(parsePageSheetCode(code)).toEqual({ examId: exam, contactId: student, pageIndex: 2, version: 3 });
+    expect(parsePageSheetCode(pageSheetCode(exam, "KEY", 0))).toMatchObject({ contactId: "KEY" });
+    expect(parsePageSheetCode(`SLTN|${exam}|${student}|1|2`)).toEqual({ examId: exam, contactId: student, pageIndex: 1, version: 2 });
+    expect(parsePageSheetCode(`SLTN|${exam}|${student}`)).toMatchObject({ pageIndex: 0, version: 1 });
+  });
   it("رمز QR يعرّف الاختبار والطالب ويرفض غيره", () => {
     const id = "11111111-2222-3333-4444-555555555555";
     expect(parseSheetCode(sheetCode(id, id))).toEqual({ examId: id, contactId: id });

@@ -10,7 +10,7 @@ import { printPage } from "@/lib/print";
 import {
   FIDUCIAL, GRID, OPTION_LABELS, PAGE, QR, blankKey, distributePoints,
   fiducialCenters, keyTotal, paginateParts, partRanges, partsMissing, partsTotal,
-  rebalanceParts, resizePartQuestions, pageSheetCode, type ExamPart, type KeyItem,
+  rebalanceParts, resizePartQuestions, pageSheetCode, pageRows, type ExamPart, type KeyItem,
 } from "@/lib/omr-layout";
 import type { Json } from "@/integrations/supabase/types";
 
@@ -238,7 +238,7 @@ function SheetsPrint({ exam, mode, students, onDone }: { exam: Exam; mode: "key"
 .omr-abs{position:absolute}.omr-b{position:absolute;border:0.35mm solid #000;border-radius:50%;display:grid;place-items:center;font-size:6.5pt;font-weight:600;line-height:1}`}</style>
       {qrs && sheets.flatMap((s) => pages.map((page) => (
         <div key={`${s.id}-${page.pageIndex}`} className="omr-sheet" dir="rtl">
-          {fiducialCenters().map((c, i) => <div key={i} className="omr-abs" style={{ left: mm(c.x - FIDUCIAL.size / 2), top: mm(c.y - FIDUCIAL.size / 2), width: mm(FIDUCIAL.size), height: mm(FIDUCIAL.size), background: "#000" }} />)}
+          {fiducialCenters(pageRows(page)).map((c, i) => <div key={i} className="omr-abs" style={{ left: mm(c.x - FIDUCIAL.size / 2), top: mm(c.y - FIDUCIAL.size / 2), width: mm(FIDUCIAL.size), height: mm(FIDUCIAL.size), background: "#000" }} />)}
           <img className="omr-abs" src={qrs[`${s.id}-${page.pageIndex}`]} alt="" style={{ left: mm(QR.x), top: mm(QR.y), width: mm(QR.size), height: mm(QR.size) }} />
           <div className="omr-abs" style={{ right: mm(22), top: mm(20), width: mm(130), fontSize: "9pt", lineHeight: 1.55 }}>
             <div style={{ fontSize: "12pt", fontWeight: 700 }}>{exam.title}{s.id === "KEY" ? " — نموذج الإجابة" : ""}</div>
