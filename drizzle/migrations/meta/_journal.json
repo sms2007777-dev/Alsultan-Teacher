@@ -1681,6 +1681,13 @@
       "when": 1796564698676,
       "tag": "0239_training_counts_as_attendance",
       "breakpoints": true
+    },
+    {
+      "idx": 240,
+      "version": "7",
+      "when": 1796613863827,
+      "tag": "0240_omr_exams",
+      "breakpoints": true
     }
   ]
 }

@@ -3677,6 +3677,61 @@ export type Database = {
           },
         ]
       }
+      omr_exams: {
+        Row: {
+          academic_year: string
+          answer_key: NonNullable<Json>
+          created_at: string
+          created_by: string
+          grade: string
+          id: string
+          locked: boolean
+          option_count: number
+          question_count: number
+          section: string
+          subject: string
+          teacher_id: string | null
+          teacher_name: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          academic_year?: string
+          answer_key?: NonNullable<Json>
+          created_at?: string
+          created_by?: string
+          grade: string
+          id?: string
+          locked?: boolean
+          option_count?: number
+          question_count: number
+          section?: string
+          subject: string
+          teacher_id?: string | null
+          teacher_name?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          academic_year?: string
+          answer_key?: NonNullable<Json>
+          created_at?: string
+          created_by?: string
+          grade?: string
+          id?: string
+          locked?: boolean
+          option_count?: number
+          question_count?: number
+          section?: string
+          subject?: string
+          teacher_id?: string | null
+          teacher_name?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       parent_card_approvals: {
         Row: {
           analysis_id: string
