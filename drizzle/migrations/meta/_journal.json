@@ -1688,6 +1688,20 @@
       "when": 1796613863827,
       "tag": "0240_omr_exams",
       "breakpoints": true
+    },
+    {
+      "idx": 241,
+      "version": "7",
+      "when": 1796615054164,
+      "tag": "0241_omr_multi_subject_sections",
+      "breakpoints": true
+    },
+    {
+      "idx": 242,
+      "version": "7",
+      "when": 1796615098020,
+      "tag": "0242_omr_total_question_counts",
+      "breakpoints": true
     }
   ]
 }

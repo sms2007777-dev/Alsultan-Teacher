@@ -3687,6 +3687,7 @@ export type Database = {
           id: string
           locked: boolean
           option_count: number
+          parts: NonNullable<Json>
           question_count: number
           section: string
           subject: string
@@ -3705,6 +3706,7 @@ export type Database = {
           id?: string
           locked?: boolean
           option_count?: number
+          parts?: NonNullable<Json>
           question_count: number
           section?: string
           subject: string
@@ -3722,6 +3724,7 @@ export type Database = {
           id?: string
           locked?: boolean
           option_count?: number
+          parts?: NonNullable<Json>
           question_count?: number
           section?: string
           subject?: string

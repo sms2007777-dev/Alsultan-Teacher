@@ -7,9 +7,12 @@ export const FIDUCIAL = { size: 8, margin: 10 } as const;
 export const QR = { x: 20, y: 24, size: 26 } as const;
 export const GRID = { left: 18, right: 192, top: 96, rowH: 8.8, bubble: 5.2, gap: 7.4, numW: 9 } as const;
 export const OPTION_LABELS = ["A", "B", "C", "D", "E"] as const;
-export type QuestionCount = 20 | 40 | 60;
+export const QUESTION_COUNTS = [20, 50, 60] as const;
+/** 40 محفوظ لدعم الاختبارات المنشأة قبل اعتماد الخيارات الجديدة. */
+export type QuestionCount = 20 | 40 | 50 | 60;
 
 export type KeyItem = { answer: number | null; points: number; skill: string; outcome: string };
+export type ExamPart = { id: string; subject: string; question_count: number; answer_key: KeyItem[] };
 
 /** مراكز العلامات المرجعية الأربع بالترتيب: أعلى يسار، أعلى يمين، أسفل يمين، أسفل يسار */
 export function fiducialCenters() {
@@ -22,10 +25,10 @@ export function fiducialCenters() {
   ];
 }
 
-export function columnsFor(count: QuestionCount) { return count / 20; }
+export function columnsFor(count: number) { return Math.max(1, Math.ceil(count / 20)); }
 
 /** موضع رقم السؤال ومركز كل فقاعة. الأعمدة من اليمين لليسار، والخيارات A→ من يمين الرقم نحو اليسار */
-export function questionLayout(q: number, count: QuestionCount, options: number) {
+export function questionLayout(q: number, count: number, options: number) {
   const cols = columnsFor(count);
   const col = Math.floor(q / 20); const row = q % 20;
   const colW = (GRID.right - GRID.left) / cols;
@@ -43,7 +46,56 @@ export function parseSheetCode(text: string) {
   return m ? { examId: m[1]!, contactId: m[2]! } : null;
 }
 
-export function blankKey(count: number): KeyItem[] { return Array.from({ length: count }, () => ({ answer: null, points: 1, skill: "", outcome: "" })); }
+export function blankKey(count: number): KeyItem[] { return Array.from({ length: Math.max(0, count) }, () => ({ answer: null, points: 1, skill: "", outcome: "" })); }
 export function resizeKey(key: KeyItem[], count: number): KeyItem[] { return blankKey(count).map((b, i) => key[i] ?? b); }
-export function keyTotal(key: KeyItem[]) { return key.reduce((s, k) => s + (Number(k.points) || 0), 0); }
+export function keyTotal(key: KeyItem[]) { return Math.round(key.reduce((s, k) => s + (Number(k.points) || 0), 0) * 1000) / 1000; }
 export function keyMissing(key: KeyItem[], options: number) { return key.flatMap((k, i) => (k.answer === null || k.answer >= options || !(k.points > 0) ? [i + 1] : [])); }
+
+/** توزيع درجة المادة بالتساوي مع بقاء مجموع الدرجات مطابقًا تمامًا للدرجة المطلوبة. */
+export function distributePoints(key: KeyItem[], total: number): KeyItem[] {
+  if (!key.length || !(total > 0)) return key.map((k) => ({ ...k, points: 0 }));
+  const each = Math.floor((total / key.length) * 1000) / 1000;
+  return key.map((k, i) => ({ ...k, points: i === key.length - 1 ? Math.round((total - each * (key.length - 1)) * 1000) / 1000 : each }));
+}
+
+export function resizePartQuestions(part: ExamPart, count: number): ExamPart {
+  const safe = Math.max(0, Math.floor(count));
+  return { ...part, question_count: safe, answer_key: distributePoints(resizeKey(part.answer_key, safe), keyTotal(part.answer_key)) };
+}
+
+/** توزيع الإجمالي بالتساوي عند تغييره أو إضافة مادة، ثم يمكن للمستخدم ضبط كل مادة يدويًا. */
+export function rebalanceParts(parts: ExamPart[], total: number): ExamPart[] {
+  if (!parts.length) return parts;
+  const base = Math.floor(total / parts.length);
+  return parts.map((part, i) => resizePartQuestions(part, base + (i < total % parts.length ? 1 : 0)));
+}
+
+export function partsTotal(parts: ExamPart[]) { return Math.round(parts.reduce((sum, p) => sum + keyTotal(p.answer_key), 0) * 1000) / 1000; }
+export function partsMissing(parts: ExamPart[], options: number) {
+  let offset = 0;
+  return parts.flatMap((part) => {
+    const missing = keyMissing(part.answer_key, options).map((n) => n + offset);
+    offset += part.question_count;
+    return missing;
+  });
+}
+
+export function partRanges(parts: ExamPart[]) {
+  let offset = 0;
+  return parts.map((part) => {
+    const start = offset + 1;
+    offset += part.question_count;
+    return { ...part, start, end: offset, total: keyTotal(part.answer_key) };
+  });
+}
+
+/** كل صفحة تستوعب حتى ٦٠ سؤالًا، مع ترقيم متصل عبر المواد والصفحات. */
+export function paginateParts(parts: ExamPart[], options: number) {
+  const all = parts.flatMap((part, partIndex) => part.answer_key.map((key, localIndex) => ({ partIndex, localIndex, key })));
+  const pages: typeof all[] = [];
+  for (let i = 0; i < all.length; i += 60) pages.push(all.slice(i, i + 60));
+  return pages.map((items, pageIndex) => ({
+    pageIndex,
+    items: items.map((item, localIndex) => ({ ...item, number: pageIndex * 60 + localIndex + 1, layout: questionLayout(localIndex, items.length, options) })),
+  }));
+}
