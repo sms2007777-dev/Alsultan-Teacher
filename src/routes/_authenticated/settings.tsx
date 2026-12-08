@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import stampAsset from "@/assets/school-stamp-clear.png.asset.json";
 import stampOriginal from "@/assets/school-stamp-original.pdf.asset.json";
 import { Stamp, Download, CheckCircle2 } from "lucide-react";
+import { PrincipalSignatureSettings } from "@/components/principal-signature-settings";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   beforeLoad: ({ context }) => {
@@ -114,6 +115,7 @@ function SettingsPage() {
             </div>
           </div>
         </section>
+        <PrincipalSignatureSettings />
         {loading ? <div className="flex h-40 items-center justify-center"><Loader2 className="h-5 w-5 animate-spin" /></div> : (
           <>
             <section className="mb-6 rounded-xl border border-border bg-card shadow-sm p-5">

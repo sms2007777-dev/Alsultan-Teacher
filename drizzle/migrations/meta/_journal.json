@@ -1730,6 +1730,13 @@
       "when": 1796730862696,
       "tag": "0246_omr_review_results",
       "breakpoints": true
+    },
+    {
+      "idx": 247,
+      "version": "7",
+      "when": 1796732363583,
+      "tag": "0247_school_signature_storage",
+      "breakpoints": true
     }
   ]
 }

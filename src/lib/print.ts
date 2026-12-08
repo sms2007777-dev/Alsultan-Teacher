@@ -4,6 +4,7 @@
  * اسم المنصة لا يظهر أعلى الورقة (عنوان الصفحة يُفرَّغ قبل الطباعة) بل يُطبع تذييلًا صغيرًا أسفل كل ورقة.
  */
 import { addSchoolStamp, chooseSchoolStamp } from './school-stamp';
+import { loadSignatureUrl } from './school-signature';
 import { leafStampTargets, SCHOOL_STAMP_TARGETS } from './school-stamp-targets';
 
 function isEmbedded() {
@@ -32,8 +33,9 @@ export async function printPage() {
   if (targets.length) {
     const choice = await chooseSchoolStamp();
     if (choice === null) return;
-    if (choice) {
-      const cleanups = targets.map(target => addSchoolStamp(target));
+    const signatureUrl = choice.signature ? await loadSignatureUrl() : null;
+    if (choice.stamp || signatureUrl) {
+      const cleanups = targets.map(target => addSchoolStamp(target, { stamp: choice.stamp, signatureUrl }));
       cleanup = () => cleanups.forEach(clear => clear());
       await Promise.all(targets.flatMap(target => Array.from(target.querySelectorAll('img'))).map(img => img.decode().catch(() => undefined)));
       window.dispatchEvent(new Event('school-stamp-ready'));
