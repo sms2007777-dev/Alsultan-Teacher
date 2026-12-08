@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
-import { ArrowRight, BrainCircuit, Check, ClipboardList, FileUp, GraduationCap, Loader2, Plus, Printer, Save, Search, Settings2, Trash2, X } from "lucide-react";
+import { ArrowRight, BrainCircuit, Check, CalendarRange, ClipboardList, FileUp, GraduationCap, Loader2, Plus, Printer, Save, Search, Settings2, Trash2, Users, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
