@@ -3748,6 +3748,8 @@ export type Database = {
           id: string
           image_path: string
           page_index: number
+          reviewed_at: string | null
+          reviewed_by: string | null
           scores: NonNullable<Json>
           status: string
           student_id: string
@@ -3762,6 +3764,8 @@ export type Database = {
           id?: string
           image_path: string
           page_index: number
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           scores: NonNullable<Json>
           status: string
           student_id: string
@@ -3775,6 +3779,8 @@ export type Database = {
           id?: string
           image_path?: string
           page_index?: number
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           scores?: NonNullable<Json>
           status?: string
           student_id?: string
@@ -8310,6 +8316,11 @@ export type Database = {
       my_teacher_id: { Args: Record<PropertyKey, never>; Returns: string }
       my_teacher_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
       my_visit_plan_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
+      omr_delete_scan: { Args: { _scan: string }; Returns: string }
+      omr_review_scan: {
+        Args: { _answers: Json; _expected: string; _scan: string }
+        Returns: string
+      }
       omr_roster: {
         Args: { _exam: string }
         Returns: {

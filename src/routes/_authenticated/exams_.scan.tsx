@@ -4,6 +4,7 @@ import { ArrowRight, Camera, FileUp } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { OmrResults } from "@/components/omr-results";
 import { fiducialCenters, pageRows, paginateParts, type ExamPart, type KeyItem } from "@/lib/omr-layout";
 import { readBubbles, scanRaster, ScanError, type Raster, type ReadAnswer } from "@/lib/omr-reader";
 
@@ -39,7 +40,7 @@ function previewOf(raster: Raster, marks: { x: number; y: number; ok: boolean }[
 function ScanPage() {
   const [exams, setExams] = useState<Exam[]>([]); const [examId, setExamId] = useState("");
   const [roster, setRoster] = useState<Map<string, string>>(new Map()); const [results, setResults] = useState<Result[]>([]);
-  const [saved, setSaved] = useState<Set<string>>(new Set()); const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState<Set<string>>(new Set()); const [busy, setBusy] = useState(false); const [refresh, setRefresh] = useState(0);
   const exam = useMemo(() => exams.find((x) => x.id === examId), [exams, examId]);
   useEffect(() => { void supabase.from("omr_exams").select("id,title,grade,section,option_count,locked,parts,subject,question_count,answer_key,restart_numbering").eq("locked", true).order("created_at", { ascending: false }).then(({ data, error }) => { if (error) toast.error("تعذر تحميل الاختبارات المقفلة."); setExams((data ?? []) as unknown as Exam[]); }); }, []);
   useEffect(() => { setResults([]); setRoster(new Map()); setSaved(new Set()); if (!examId) return; setBusy(true); void Promise.all([supabase.rpc("omr_roster", { _exam: examId }), supabase.from("omr_scans").select("student_id,page_index").eq("exam_id", examId)]).then(([r, s]) => { setRoster(new Map((r.data ?? []).map((x) => [x.id, x.name]))); setSaved(new Set((s.data ?? []).map((x) => `${x.student_id}:${x.page_index}`))); }).finally(() => setBusy(false)); }, [examId]);
@@ -54,7 +55,7 @@ function ScanPage() {
       if (identity.version < 2 && paginateParts(partsOf(exam), exam.option_count, exam.restart_numbering).length > 1) return { key: crypto.randomUUID(), source, status: "error", student, message: "اطبع الأوراق من جديد: هذه نسخة قديمة لا تحدد رقم الصفحة." };
       const pageKey = `${identity.contactId}:${identity.pageIndex}`;
       const answers = readBubbles(aligned, partsOf(exam), exam.option_count, exam.restart_numbering, identity.pageIndex);
-      if (done.has(pageKey)) return { key: crypto.randomUUID(), source, status: "duplicate", student, page: identity.pageIndex + 1, answers, message: "معاينة قراءة جديدة فقط؛ الورقة محفوظة سابقًا ولم تتغير إجاباتها أو درجاتها." };
+      if (done.has(pageKey)) return { key: crypto.randomUUID(), source, status: "duplicate", student, page: identity.pageIndex + 1, answers, message: "هذه الورقة محفوظة سابقًا؛ درجتها في «النتائج وكشف الدرجات» أدناه، ولإعادة قراءتها احذفها من هناك ثم صوّرها مجددًا." };
       const { jpegBlob } = await import("@/lib/omr-files"); const user = (await supabase.auth.getUser()).data.user;
       if (!user) throw new Error("انتهت الجلسة");
       const path = `${user.id}/${exam.id}/${identity.contactId}/${identity.pageIndex}-${crypto.randomUUID()}.jpg`;
@@ -68,7 +69,7 @@ function ScanPage() {
   async function files(list: FileList | null) {
     if (!list?.length || !exam) return; const selectedFiles = Array.from(list); setBusy(true); const done = new Set(saved); const out: Result[] = [];
     try { const { fileRasters } = await import("@/lib/omr-files"); for (const file of selectedFiles) { let n = 0; try { for await (const raster of fileRasters(file)) { n++; out.push(await processRaster(raster, `${file.name}${n > 1 || file.type === "application/pdf" ? ` — صفحة ${n}` : ""}`, done)); setResults([...out]); } } catch (e) { out.push({ key: crypto.randomUUID(), source: file.name, status: "error", message: e instanceof Error ? e.message : "تعذر فتح الملف." }); setResults([...out]); } } setSaved(done); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setRefresh((n) => n + 1); }
   }
   const expected = exam ? roster.size : 0, students = new Set([...saved].map((x) => x.split(":")[0]));
   return <div className="min-h-screen bg-background text-foreground" dir="rtl">
@@ -80,5 +81,6 @@ function ScanPage() {
       {exam && <section className="grid gap-3 sm:grid-cols-2"><label className={`${card} cursor-pointer`}><FileUp className="mb-2 h-6 w-6 text-primary" /><strong>رفع السكانر أو الصور</strong><span className="block text-sm text-muted-foreground">PDF متعدد الصفحات أو صور JPG/PNG، والأفضل 300 DPI.</span><input aria-label="ملفات الأوراق" disabled={busy} className="mt-3 block w-full text-sm" type="file" multiple accept="application/pdf,image/*" onChange={(e) => { void files(e.target.files); e.currentTarget.value = ""; }} /></label><label className={`${card} cursor-pointer`}><Camera className="mb-2 h-6 w-6 text-primary" /><strong>التصوير بالجوال</strong><span className="block text-sm text-muted-foreground">تفتح كاميرا الجوال بدقتها الكاملة. صوّر من الأعلى بحيث تظهر المربعات السوداء الأربعة والرمز، ولا يلزم ظهور أسفل الورقة.</span><span className="mt-3 inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground">تصوير ورقة</span><input aria-label="تصوير ورقة بالجوال" disabled={busy} className="sr-only" type="file" accept="image/*" capture="environment" onChange={(e) => { void files(e.target.files); e.currentTarget.value = ""; }} /></label></section>}
       {busy && <p className={card}>جارٍ قراءة الأوراق…</p>}
       {results.map((r) => <article key={r.key} className={card}><div className="flex flex-wrap justify-between gap-2"><strong>{r.student ?? r.source}{r.page ? ` · صفحة ${r.page}` : ""}</strong><span className={r.status === "saved" ? "text-success" : r.status === "review" ? "text-warning" : "text-destructive"}>{r.message}</span></div><p className="text-xs text-muted-foreground">{r.source}</p>{r.preview && <figure className="mt-3"><img src={r.preview} alt="الصورة الملتقطة مع مواضع المربعات" className="max-h-80 rounded-lg border border-border" /><figcaption className="mt-1 text-xs text-muted-foreground">الدوائر الخضراء مربعات قُرئت، والحمراء مربعات لم تظهر في موضعها المتوقع.</figcaption></figure>}{r.answers && <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">{r.answers.map((a) => <span key={`${a.partIndex}-${a.localIndex}`} className="rounded-lg border border-border p-2">{partsOf(exam!)[a.partIndex]?.subject} {a.number}: {a.answer === null ? "—" : "ABCDE"[a.answer]} · {label[a.state]}</span>)}</div>}</article>)}
+      {exam && roster.size > 0 && <OmrResults exam={exam} parts={partsOf(exam)} roster={roster} refreshKey={refresh} onChanged={() => void supabase.from("omr_scans").select("student_id,page_index").eq("exam_id", exam.id).then(({ data }) => setSaved(new Set((data ?? []).map((x) => `${x.student_id}:${x.page_index}`))))} />}
     </main></div>;
 }
