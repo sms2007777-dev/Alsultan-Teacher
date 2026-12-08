@@ -1,6 +1,6 @@
 import { ServiceTile } from "@/components/record-presentation";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { ArrowRight, CalendarClock, ClipboardCheck, Flag, ShieldCheck, Moon, LogOut, MessageCircle, Gavel, Timer, UserCheck } from "lucide-react";
+import { ArrowRight, CalendarClock, ClipboardCheck, Flag, ShieldCheck, Moon, LogOut, MessageCircle, CalendarClock, Gavel, Timer, UserCheck } from "lucide-react";
 import { MyDiscipline } from "@/components/self-views";
 import { IconDiscipline } from "@/components/sultan-icons";
 
@@ -75,6 +75,13 @@ function DisciplinePage() {
             <div>
               <h2 className="font-display text-xl font-extrabold">تذكير المكلفين</h2>
               <p className="mt-1.5 text-sm leading-6 text-muted-foreground">رسائل واتساب جاهزة للمناوبة والإشراف والانتظار</p>
+            </div>
+          </Link></ServiceTile>}
+          {isAdmin && <ServiceTile asChild legacy><Link to="/discipline/emergency-leave" className="section-nav-card ds-rise group" style={{ animationDelay: "460ms" }}>
+            <div className="section-nav-glyph"><CalendarClock className="h-8 w-8" /></div>
+            <div>
+              <h2 className="font-display text-xl font-extrabold">رصيد الإجازات الاضطرارية</h2>
+              <p className="mt-1.5 text-sm leading-6 text-muted-foreground">٥ أيام للعام الميلادي وتقرير لكل منسوب</p>
             </div>
           </Link></ServiceTile>}
           <ServiceTile asChild legacy><Link to="/discipline/duty" className="section-nav-card ds-rise group" style={{ animationDelay: "480ms" }}>
