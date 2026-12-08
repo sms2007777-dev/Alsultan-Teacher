@@ -37,7 +37,7 @@ export function collectStrugglers(rows: Row[], withNear: boolean, nearPct = 10) 
   return [...map.values()].sort((a, b) => b.hits.length - a.hits.length || a.cls.localeCompare(b.cls, "ar", { numeric: true }) || a.name.localeCompare(b.name, "ar"));
 }
 
-export function StrugglersReport({ list, onBack }: { list: Row[]; onBack: () => void }) {
+export function StrugglersReport({ list, onBack, onStudentReport }: { list: Row[]; onBack: () => void; onStudentReport?: () => void }) {
   const grades = useMemo(() => [...new Set(list.map((r) => baseGrade(r.grade)).filter(Boolean))].sort((a, b) => gradeRank(a) - gradeRank(b)), [list]);
   const [grade, setGrade] = useState(grades[0] ?? "");
   const types = useMemo(() => [...new Set(list.filter((r) => baseGrade(r.grade) === grade).map((r) => r.exam_type).filter(Boolean))], [list, grade]);
@@ -58,6 +58,7 @@ export function StrugglersReport({ list, onBack }: { list: Row[]; onBack: () => 
         <label className="text-xs font-bold">الصف<select className={`${inp} block w-48`} value={grade} onChange={(e) => { setGrade(e.target.value); setType(""); }}>{grades.map((g) => <option key={g}>{g}</option>)}</select></label>
         <label className="text-xs font-bold">نوع الاختبار<select className={`${inp} block w-44`} value={type} onChange={(e) => setType(e.target.value)}><option value="">الكل (الأحدث لكل مادة)</option>{types.map((t) => <option key={t}>{t}</option>)}</select></label>
         <label className="flex h-10 items-center gap-2 text-sm"><input type="checkbox" checked={withNear} onChange={(e) => setWithNear(e.target.checked)} /> إضافة القريبين من النجاح (يحتاجون دعمًا)</label>
+        {onStudentReport && <button onClick={onStudentReport} className="ms-auto inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary">تقرير الطالب المتعثر</button>}
         <button onClick={() => printPage()} className="ms-auto inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground"><Printer className="h-4 w-4" /> طباعة</button>
       </div>
       <section className="rounded-2xl border border-border bg-card p-4">

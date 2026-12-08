@@ -161,6 +161,9 @@ function ResultsPage() {
   const [prog, setProg] = useState(false);
   const [success, setSuccess] = useState(false);
   const [sessionNeeds, setSessionNeeds] = useState(false);
+  const [board, setBoard] = useState(false);
+  const [periods, setPeriods] = useState(false);
+  const [insightFromStrug, setInsightFromStrug] = useState(false);
   const [pp, setPp] = useState<{ kind: "analysis"; a: Analysis } | { kind: "plan"; a: Analysis; p: Plan } | null>(null);
   const doPrint = (t: NonNullable<typeof pp>) => {
     setPp(t);
@@ -295,11 +298,15 @@ function ResultsPage() {
             setParent({ a, p, whole });
           }} />
         ) : insight ? (
-          <ResultsInsights list={list as any} initial={insight} isAdmin={isAdmin} onBack={() => setInsight(null)} />
+          <ResultsInsights list={list as any} initial={insight} isAdmin={isAdmin} onBack={() => { setInsight(null); if (insightFromStrug) { setInsightFromStrug(false); setStrug(true); } }} />
         ) : prog ? (
           <ResultsProgress list={list as any} onBack={() => setProg(false)} />
         ) : strug ? (
-          <StrugglersReport list={list as any} onBack={() => setStrug(false)} />
+          <StrugglersReport list={list as any} onBack={() => setStrug(false)} onStudentReport={() => { setStrug(false); setInsightFromStrug(true); setInsight("student"); }} />
+        ) : board ? (
+          <div><button className={`${navBtn} mb-2`} onClick={() => setBoard(false)} aria-label="رجوع"><ArrowRight className="h-5 w-5" /></button><TeacherFollowup ownOnly={!isAdmin} /></div>
+        ) : periods ? (
+          <div><button className={`${navBtn} mb-2`} onClick={() => setPeriods(false)} aria-label="رجوع"><ArrowRight className="h-5 w-5" /></button><ResultsPeriodSummary list={list} /></div>
         ) : enrDoc ? (
           <EnrichmentDocs isAdmin={!!isAdmin} onBack={() => setEnrDoc(false)} />
         ) : showPlans ? (
@@ -310,18 +317,17 @@ function ResultsPage() {
               <div><h1 className="text-2xl font-extrabold text-primary">تحليل النتائج</h1><p className="text-sm text-muted-foreground">حوّل نتائج الطلاب إلى تشخيص وخطط علاجية وإثرائية قابلة للمتابعة.</p></div>
             </div>
             <FunctionGrid label="وظائف تحليل النتائج" className="my-5">
+              <FunctionCard axis="التعليم" icon={Users} onClick={() => setBoard(true)}>لوحة المتابعة</FunctionCard>
+              <FunctionCard axis="التعليم" icon={Plus} onClick={() => setCur(blank())}>تحليل جديد</FunctionCard>
               {isAdmin && <FunctionCard axis="الجودة" icon={GraduationCap} onClick={() => void navigate({ to: "/teacher-work/student-levels" })}>بطاقة مستوى الطالب</FunctionCard>}
               <FunctionCard axis="الجودة" onClick={() => setSuccess(true)}>تميّز الطلاب ومتابعة التقدم</FunctionCard>
               {isAdmin && <FunctionCard axis="التعليم" icon={ClipboardList} onClick={() => setSessionNeeds(true)}>احتياج الحصص العلاجية والإثرائية</FunctionCard>}
               <FunctionCard axis="الجودة" onClick={() => setProg(true)}>التحليل الشامل والمتابعة</FunctionCard>
-              <FunctionCard axis="التعليم" onClick={() => setInsight("student")}>تقرير الطالب المتعثر</FunctionCard>
               <FunctionCard axis="التعليم" onClick={() => setInsight("teacher")}>تقرير المعلم</FunctionCard>
               <FunctionCard axis="التعليم" onClick={() => setStrug(true)}>الطلاب المتعثرون حسب الصف</FunctionCard>
               <FunctionCard axis="التعليم" icon={ClipboardList} onClick={() => setShowPlans(true)}>الخطط العلاجية والدعم{planTotal ? ` (${ar(planTotal)})` : ""}</FunctionCard>
-              <FunctionCard axis="التعليم" icon={Plus} onClick={() => setCur(blank())}>تحليل جديد</FunctionCard>
+              <FunctionCard axis="الجودة" icon={CalendarRange} onClick={() => setPeriods(true)}>احتساب الفترات واحتياج الطلاب</FunctionCard>
             </FunctionGrid>
-            <TeacherFollowup ownOnly={!isAdmin} />
-            <ResultsPeriodSummary list={list} />
             <div className="mt-4"><SearchBox q={q} setQ={setQ} ph="ابحث عن تحليل بالعنوان أو المادة أو الصف أو المعلم أو نوع الاختبار" /></div>
             {list.length && !shown.length ? <p className={`${card} mt-3 text-center text-sm text-muted-foreground`}>لا توجد نتائج مطابقة للبحث.</p> : null}
             {!list.length ? <p className={`${card} text-center text-sm text-muted-foreground`}>لا توجد تحليلات محفوظة بعد.</p> : (
