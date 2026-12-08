@@ -1,6 +1,6 @@
 import { ServiceTile } from "@/components/record-presentation";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { ArrowRight, CalendarClock, ClipboardCheck, Flag, ShieldCheck, Moon, LogOut, MessageCircle, CalendarClock, Gavel, Timer, UserCheck } from "lucide-react";
+import { ArrowRight, CalendarClock, ClipboardCheck, Flag, ShieldCheck, Moon, LogOut, MessageCircle, Gavel, Timer, UserCheck } from "lucide-react";
 import { MyDiscipline } from "@/components/self-views";
 import { IconDiscipline } from "@/components/sultan-icons";
 
