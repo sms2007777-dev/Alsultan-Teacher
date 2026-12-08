@@ -12,3 +12,4 @@
 - PersonRow, StatusSegment, RecordRow, StatCard and ServiceTile are controlled presentation primitives; callers retain records, supported statuses, actions and access checks to prevent visual refactors from changing behavior.
 - Tab-style FunctionGrid (cards with active) acts as an entry screen: content after it is hidden by CSS until a card is opened, then a back bar replaces the grid; state is presentation-only so callers keep their tab logic.
 - Attendance-only exclusions share attendance-roster predicates across daily imports and attendance lists; preserve directory identities/history, and fit the full daily print at A4 dimensions before printing so no rows or notes are clipped.
+- OMR phase 3: saved scans are edited only via omr_review_scan (server rescoring from the locked key, optimistic reviewed_at) and deleted via omr_delete_scan; grade sheets derive from omr_scans scores so screen, Excel and print agree.
