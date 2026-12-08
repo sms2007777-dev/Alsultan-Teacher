@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import QRCode from "qrcode";
@@ -8,9 +8,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { printPage } from "@/lib/print";
 import {
-  FIDUCIAL, GRID, OPTION_LABELS, PAGE, QR, blankKey, distributePoints,
-  fiducialCenters, keyTotal, paginateParts, partRanges, partsMissing, partsTotal,
-  rebalanceParts, resizePartQuestions, pageSheetCode, pageRows, type ExamPart, type KeyItem,
+  ESSAY, FIDUCIAL, GRADE, GRID, OPTION_LABELS, PAGE, QR, blankKey, distributePoints,
+  essayIssues, essayLines, essayTextLines, essayTotal, fiducialCenters, keyTotal, paginateEssays, paginateParts, partRanges, partsMissing, partsTotal,
+  rebalanceParts, resizePartQuestions, pageSheetCode, pageRows, type EssayItem, type EssayPage, type ExamPart, type KeyItem,
 } from "@/lib/omr-layout";
 import type { Json } from "@/integrations/supabase/types";
 
@@ -18,18 +18,20 @@ type Exam = {
   id: string; title: string; subject: string; grade: string; section: string;
   teacher_id: string | null; teacher_name: string; academic_year: string;
   question_count: number; option_count: number; answer_key: KeyItem[]; locked: boolean;
-  parts?: ExamPart[] | null; restart_numbering?: boolean;
+  parts?: ExamPart[] | null; restart_numbering?: boolean; essay_questions?: EssayItem[] | null;
 };
-type ExamDraft = Omit<Exam, "id" | "parts"> & { id?: string; parts: ExamPart[] };
+type ExamDraft = Omit<Exam, "id" | "parts" | "essay_questions"> & { id?: string; parts: ExamPart[]; essay_questions: EssayItem[] };
 type Student = { id: string; name: string; grade: string; section: string };
 type Teacher = { id: string; name: string };
 const card = "rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5";
 const inp = "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-primary";
 let partSequence = 0;
 const makePart = (subject = "", count = 20): ExamPart => ({ id: `part-${Date.now()}-${++partSequence}`, subject, question_count: count, answer_key: blankKey(count) });
+let essaySequence = 0;
+const makeEssay = (number = 1, subject = ""): EssayItem => ({ id: `essay-${Date.now()}-${++essaySequence}`, number, text: "", points: 5, subject, lines: 5 });
 const empty = (): ExamDraft => {
   const part = makePart();
-  return { title: "", subject: "", grade: "", section: "", teacher_id: null, teacher_name: "", academic_year: "1448", question_count: 20, option_count: 4, answer_key: part.answer_key, locked: false, parts: [part] };
+  return { title: "", subject: "", grade: "", section: "", teacher_id: null, teacher_name: "", academic_year: "1448", question_count: 20, option_count: 4, answer_key: part.answer_key, locked: false, parts: [part], essay_questions: [] };
 };
 function normalizeExam(e: Exam): ExamDraft {
   const stored = Array.isArray(e.parts) ? e.parts.filter((p) => p && typeof p === "object") : [];
@@ -38,7 +40,12 @@ function normalizeExam(e: Exam): ExamDraft {
     question_count: Math.max(0, Number(p.question_count) || p.answer_key?.length || 0),
     answer_key: Array.isArray(p.answer_key) ? p.answer_key : blankKey(Number(p.question_count) || 0),
   })) : [{ id: `legacy-${e.id}`, subject: e.subject, question_count: e.question_count, answer_key: e.answer_key }];
-  return { ...e, restart_numbering: e.restart_numbering === true, parts, subject: parts.map((p) => p.subject).filter(Boolean).join("، "), answer_key: parts.flatMap((p) => p.answer_key) };
+  const essays = (Array.isArray(e.essay_questions) ? e.essay_questions : []).filter((q) => q && typeof q === "object")
+    .map((q, i) => ({
+      id: q.id || `essay-${e.id}-${i}`, number: Number(q.number) || i + 1, text: q.text ?? "",
+      points: Number(q.points) || 0, subject: q.subject ?? "", lines: Math.max(1, Math.floor(Number(q.lines) || 5)),
+    }));
+  return { ...e, restart_numbering: e.restart_numbering === true, parts, essay_questions: essays, subject: parts.map((p) => p.subject).filter(Boolean).join("، "), answer_key: parts.flatMap((p) => p.answer_key) };
 }
 function withParts(v: ExamDraft, parts: ExamPart[], questionCount = v.question_count): ExamDraft {
   return { ...v, parts, question_count: questionCount, subject: parts.map((p) => p.subject).filter(Boolean).join("، "), answer_key: parts.flatMap((p) => p.answer_key) };
@@ -78,6 +85,8 @@ export function OmrGrading({ teachers }: { teachers: Teacher[] }) {
     const distributed = edit.parts.reduce((sum, p) => sum + p.question_count, 0);
     if (distributed !== edit.question_count || edit.parts.some((p) => p.question_count < 1)) { toast.error(`وزّع جميع الأسئلة بين المواد: الموزع الآن ${distributed} من ${edit.question_count}.`); return; }
     if (edit.parts.some((p) => !(keyTotal(p.answer_key) > 0))) { toast.error("حدد درجة أكبر من صفر لكل مادة."); return; }
+    const essayErrors = essayIssues(edit.essay_questions);
+    if (essayErrors.length) { toast.error(essayErrors.slice(0, 3).join(" · ")); return; }
     const missing = partsMissing(edit.parts, edit.option_count);
     const { id, ...row } = edit;
     const payload = { ...row, parts: edit.parts as unknown as NonNullable<Json>, answer_key: edit.answer_key as unknown as NonNullable<Json>, updated_at: new Date().toISOString() };
@@ -94,6 +103,8 @@ export function OmrGrading({ teachers }: { teachers: Teacher[] }) {
   async function lock(e: Exam) {
     const parts = normalizeExam(e).parts;
     if (partsMissing(parts, e.option_count).length) { toast.error("أكمل نموذج الإجابة قبل قفله."); return; }
+    const essayErrors = essayIssues(normalizeExam(e).essay_questions);
+    if (essayErrors.length) { toast.error(`أكمل الأسئلة المقالية قبل القفل: ${essayErrors.slice(0, 3).join(" · ")}`); return; }
     if (!confirm("قفل نموذج الإجابة لبدء التصحيح؟ لن يمكن تعديله بعد ذلك.")) return;
     const { error } = await supabase.from("omr_exams").update({ locked: true }).eq("id", e.id);
     if (error) toast.error("تعذر القفل."); else void load();
@@ -125,7 +136,7 @@ export function OmrGrading({ teachers }: { teachers: Teacher[] }) {
                 <div className="min-w-0"><h3 className="truncate font-bold">{e.title}</h3><p className="text-sm text-muted-foreground">{normalized.parts.map((p) => p.subject).join("، ")} · {e.grade}{e.section ? ` / ${e.section}` : " (كل الفصول)"}{e.teacher_name ? ` · ${e.teacher_name}` : ""}</p></div>
                 {e.locked ? <span className="h-fit rounded-full bg-primary/10 px-2 py-1 text-xs text-primary"><Lock className="inline h-3 w-3" /> مقفل للتصحيح</span> : missing ? <span className="h-fit rounded-full bg-destructive/10 px-2 py-1 text-xs text-destructive">ناقص {missing}</span> : <span className="h-fit rounded-full bg-emerald-500/10 px-2 py-1 text-xs text-emerald-700">مكتمل</span>}
               </div>
-              <p className="mt-2 text-xs text-muted-foreground">{e.question_count} سؤالًا إجمالًا · {normalized.parts.map((p) => `${p.subject}: ${p.question_count} أسئلة / ${keyTotal(p.answer_key)} درجة`).join(" · ")} · الدرجة الكلية {partsTotal(normalized.parts)} · طلاب الورق {rosterOf(e).length}</p>
+              <p className="mt-2 text-xs text-muted-foreground">{e.question_count} سؤالًا إجمالًا · {normalized.parts.map((p) => `${p.subject}: ${p.question_count} أسئلة / ${keyTotal(p.answer_key)} درجة`).join(" · ")} · الدرجة الكلية {partsTotal(normalized.parts)} · طلاب الورق {rosterOf(e).length}{normalized.essay_questions.length ? ` · مقالي ${normalized.essay_questions.length} أسئلة / ${essayTotal(normalized.essay_questions)} درجة` : ""}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {!e.locked && <Button size="sm" variant="outline" onClick={() => setEdit(normalizeExam(e))}><Pencil className="h-4 w-4" /> تعديل</Button>}
                 <Button size="sm" variant="outline" onClick={() => startPrint(e, "key")}><FileText className="h-4 w-4" /> نموذج المعلم</Button>
@@ -145,6 +156,7 @@ export function OmrGrading({ teachers }: { teachers: Teacher[] }) {
 function ExamEditor({ value: v, onChange, onSave, onCancel, teachers, grades, sections }: { value: ExamDraft; onChange: (v: ExamDraft) => void; onSave: () => void; onCancel: () => void; teachers: Teacher[]; grades: string[]; sections: (g: string) => string[] }) {
   const set = (p: Partial<ExamDraft>) => onChange({ ...v, ...p });
   const setPart = (i: number, part: ExamPart) => onChange(withParts(v, v.parts.map((p, j) => j === i ? part : p)));
+  const setEssay = (i: number, p: Partial<EssayItem>) => onChange({ ...v, essay_questions: v.essay_questions.map((q, j) => j === i ? { ...q, ...p } : q) });
   const setItem = (partIndex: number, itemIndex: number, p: Partial<KeyItem>) => {
     const part = v.parts[partIndex];
     if (part) setPart(partIndex, { ...part, answer_key: part.answer_key.map((k, j) => j === itemIndex ? { ...k, ...p } : k) });
@@ -198,36 +210,68 @@ function ExamEditor({ value: v, onChange, onSave, onCancel, teachers, grades, se
           </div>
         </div>;
       })}
-      <div className="sticky bottom-3 z-10 flex gap-2 rounded-xl bg-background/90 p-2 backdrop-blur"><Button onClick={onSave}><Save className="h-4 w-4" /> حفظ</Button><Button variant="outline" onClick={onCancel}><X className="h-4 w-4" /> إلغاء</Button><span className="self-center text-xs text-muted-foreground">الدرجة الكلية {partsTotal(v.parts)} · الأسئلة الناقصة {missing.length}</span></div>
+      <div className={`${card} space-y-3`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><h3 className="font-bold">الأسئلة المقالية</h3><p className="text-xs text-muted-foreground">رقم مستقل تكتبه أنت، ونص يظهر في نموذج المعلم وورقة الطالب مع أسطر للكتابة. المرصد يظلل خانات الدرجة: عشرات ثم آحاد ثم نصف درجة.</p></div>
+          <Button variant="outline" size="sm" onClick={() => set({ essay_questions: [...v.essay_questions, makeEssay(v.essay_questions.length + 1, v.parts[0]?.subject ?? "")] })}><Plus className="h-4 w-4" /> إضافة سؤال مقالي</Button>
+        </div>
+        {!v.essay_questions.length && <p className="text-sm text-muted-foreground">لا توجد أسئلة مقالية في هذا الاختبار.</p>}
+        {v.essay_questions.map((q, i) => (
+          <div key={q.id} className="space-y-2 rounded-xl border border-border p-3">
+            <div className="grid gap-2 sm:grid-cols-[5.5rem_minmax(0,1fr)_6rem_6.5rem_auto] sm:items-end">
+              <label className="text-sm">رقم السؤال<input aria-label={`رقم السؤال المقالي ${i + 1}`} type="number" min={1} className={inp} value={q.number} onChange={(e) => setEssay(i, { number: Number(e.target.value) })} /></label>
+              <label className="text-sm">المادة<select className={inp} value={q.subject} onChange={(e) => setEssay(i, { subject: e.target.value })}><option value="">بدون مادة</option>{v.parts.map((p) => <option key={p.id} value={p.subject}>{p.subject}</option>)}</select></label>
+              <label className="text-sm">الدرجة<input aria-label={`درجة السؤال المقالي ${i + 1}`} type="number" min={0.5} step={0.5} className={inp} value={q.points} onChange={(e) => setEssay(i, { points: Number(e.target.value) })} /></label>
+              <label className="text-sm">أسطر الإجابة<input aria-label={`أسطر السؤال المقالي ${i + 1}`} type="number" min={1} max={20} className={inp} value={q.lines} onChange={(e) => setEssay(i, { lines: Number(e.target.value) })} /></label>
+              <Button type="button" variant="ghost" className="text-destructive" onClick={() => set({ essay_questions: v.essay_questions.filter((_, j) => j !== i) })}><Trash2 className="h-4 w-4" /> حذف</Button>
+            </div>
+            <label className="block text-sm">نص السؤال<textarea aria-label={`نص السؤال المقالي ${i + 1}`} className={`${inp} min-h-20`} value={q.text} onChange={(e) => setEssay(i, { text: e.target.value })} placeholder="اكتب نص السؤال كما يظهر للطالب" /></label>
+          </div>
+        ))}
+        {essayIssues(v.essay_questions).length > 0 && <p className="text-xs text-destructive">{essayIssues(v.essay_questions).slice(0, 3).join(" · ")}</p>}
+      </div>
+
+      <div className="sticky bottom-3 z-10 flex gap-2 rounded-xl bg-background/90 p-2 backdrop-blur"><Button onClick={onSave}><Save className="h-4 w-4" /> حفظ</Button><Button variant="outline" onClick={onCancel}><X className="h-4 w-4" /> إلغاء</Button><span className="self-center text-xs text-muted-foreground">الدرجة الكلية {partsTotal(v.parts)} · الأسئلة الناقصة {missing.length}{v.essay_questions.length ? ` · مقالي ${essayTotal(v.essay_questions)} درجة` : ""}</span></div>
     </section>
   );
 }
 
 const mm = (n: number) => `${n}mm`;
+type Sheet = { id: string; name: string; grade: string; section: string };
+type McqPage = ReturnType<typeof paginateParts>[number];
+type PrintPage = { kind: "mcq"; code: number; page: McqPage } | { kind: "essay"; code: number; page: EssayPage };
+
 function SheetsPrint({ exam, mode, students, onDone }: { exam: Exam; mode: "key" | "students"; students: Student[]; onDone: () => void }) {
   const normalized = useMemo(() => normalizeExam(exam), [exam]);
   const pages = useMemo(() => paginateParts(normalized.parts, exam.option_count, normalized.restart_numbering), [normalized, exam.option_count]);
+  const essayPages = useMemo(() => paginateEssays(normalized.essay_questions), [normalized.essay_questions]);
   const ranges = useMemo(() => partRanges(normalized.parts, normalized.restart_numbering), [normalized]);
   const sheets = useMemo(() => (mode === "key" ? [{ id: "KEY" as const, name: "نموذج إجابة المعلم", grade: exam.grade, section: exam.section }] : students), [mode, students, exam]);
+  // صفحات التظليل تحتفظ بأرقامها القديمة؛ الصفحات المقالية تُرقَّم بعدها فلا تصطدم بنفس الطالب والصفحة.
+  const printPages = useMemo<PrintPage[]>(() => [
+    ...pages.map((page) => ({ kind: "mcq" as const, code: page.pageIndex, page })),
+    ...essayPages.map((page) => ({ kind: "essay" as const, code: pages.length + page.pageIndex, page })),
+  ], [pages, essayPages]);
   const [qrs, setQrs] = useState<Record<string, string> | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let active = true;
     setQrs(null);
-    void Promise.all(sheets.flatMap((s) => pages.map(async (page) => [`${s.id}-${page.pageIndex}`, await QRCode.toDataURL(pageSheetCode(exam.id, s.id, page.pageIndex), { margin: 0, width: 300, errorCorrectionLevel: "M" })] as const))).then((pairs) => { if (active) setQrs(Object.fromEntries(pairs)); });
+    void Promise.all(sheets.flatMap((s) => printPages.map(async (p) => [`${s.id}-${p.kind}${p.code}`, await QRCode.toDataURL(pageSheetCode(exam.id, s.id, p.code, p.kind), { margin: 0, width: 300, errorCorrectionLevel: "M" })] as const))).then((pairs) => { if (active) setQrs(Object.fromEntries(pairs)); });
     return () => { active = false; };
-  }, [sheets, exam.id, pages]);
+  }, [sheets, exam.id, printPages]);
   async function doPrint() {
     setBusy(true);
     // Keep the sheets mounted after printing: some browsers (iPhone Safari) capture the page after window.print() returns.
     try { await document.fonts.ready; await printPage(); } finally { setBusy(false); }
   }
-  const sheetCount = sheets.length * pages.length;
+  const sheetCount = sheets.length * printPages.length;
+  const essayPoints = essayTotal(normalized.essay_questions);
   return createPortal(<>
     <div className="omr-confirm no-print fixed inset-0 z-50 grid place-items-center bg-background/80 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="تجهيز الطباعة">
       <div className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-xl">
         <h3 className="text-lg font-bold">{mode === "key" ? "نموذج المعلم جاهز" : "أوراق الطلاب جاهزة"}</h3>
-        <p className="mt-2 text-sm text-muted-foreground">{qrs ? `تم تجهيز ${sheetCount} صفحة A4. اضغط «طباعة الآن» واختر المقاس 100٪ دون تصغير.` : "جارٍ تجهيز الرموز والأوراق…"}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{qrs ? `تم تجهيز ${sheetCount} صفحة A4${essayPages.length ? `، منها ${sheets.length * essayPages.length} صفحات أسئلة مقالية` : ""}. اضغط «طباعة الآن» واختر المقاس 100٪ دون تصغير.` : "جارٍ تجهيز الرموز والأوراق…"}</p>
         <div className="mt-5 flex gap-2"><Button disabled={!qrs || busy} onClick={() => void doPrint()}><Printer className="h-4 w-4" />{busy ? "جارٍ فتح الطباعة…" : "طباعة الآن"}</Button><Button variant="outline" onClick={onDone}><X className="h-4 w-4" /> إغلاق</Button></div>
       </div>
     </div>
@@ -238,32 +282,65 @@ function SheetsPrint({ exam, mode, students, onDone }: { exam: Exam; mode: "key"
 .omr-sheet{position:relative;width:${PAGE.w}mm;height:${PAGE.h}mm;background:#fff;color:#000;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-family:inherit}
 ${qrs ? "@page{size:A4 portrait;margin:0}" : ""}
 .omr-abs{position:absolute}.omr-b{position:absolute;border:0.35mm solid #000;border-radius:50%;display:grid;place-items:center;font-size:6.5pt;font-weight:600;line-height:1}`}</style>
-      {qrs && sheets.flatMap((s) => pages.map((page) => (
-        <div key={`${s.id}-${page.pageIndex}`} className="omr-sheet" dir="rtl">
-          {fiducialCenters(pageRows(page)).map((c, i) => <div key={i} className="omr-abs" style={{ left: mm(c.x - FIDUCIAL.size / 2), top: mm(c.y - FIDUCIAL.size / 2), width: mm(FIDUCIAL.size), height: mm(FIDUCIAL.size), background: "#000" }} />)}
-          <img className="omr-abs" src={qrs[`${s.id}-${page.pageIndex}`]} alt="" style={{ left: mm(QR.x), top: mm(QR.y), width: mm(QR.size), height: mm(QR.size) }} />
-          <div className="omr-abs" style={{ right: mm(22), top: mm(20), width: mm(130), fontSize: "9pt", lineHeight: 1.55 }}>
-            <div style={{ fontSize: "12pt", fontWeight: 700 }}>{exam.title}{s.id === "KEY" ? " — نموذج الإجابة" : ""}</div>
-            <div>العام الدراسي {exam.academic_year}هـ · الصف: {s.grade}{s.section ? ` / ${s.section}` : ""}</div>
-            {exam.teacher_name && <div>المعلم: {exam.teacher_name}</div>}
-            <div style={{ fontWeight: 700 }}>{s.id === "KEY" ? `الدرجة الكلية: ${partsTotal(normalized.parts)}` : `اسم الطالب: ${s.name}`}</div>
-          </div>
-          <div className="omr-abs" style={{ right: mm(22), left: mm(22), top: mm(59), fontSize: "7.5pt", lineHeight: 1.6 }}>{ranges.map((p) => `${p.subject}: الأسئلة ${p.start}–${p.end}، ${p.total} درجة`).join(" · ")}</div>
-          <div className="omr-abs" style={{ right: mm(22), left: mm(22), top: mm(80), fontSize: "8pt", borderTop: "0.2mm solid #000", paddingTop: "1.5mm" }}>ظلّل دائرة واحدة فقط لكل سؤال تظليلًا كاملًا بقلم رصاص أو أزرق داكن، ولا تكتب أو تطوِ الورقة قرب المربعات السوداء أو الرمز.</div>
-          <div className="omr-abs" style={{ left: mm(22), top: mm(76), fontSize: "7pt" }}>صفحة {page.pageIndex + 1} من {pages.length}</div>
-          {page.items.map((item) => {
-            const L = item.layout;
-            return <div key={`${item.partIndex}-${item.localIndex}`}>
-              {(normalized.parts.length > 1 || normalized.restart_numbering) && item.localIndex % 20 === 0 && <div className="omr-abs" style={{ left: mm(L.numX - 42), top: mm(89), width: mm(48), textAlign: "center", fontSize: "8pt", fontWeight: 700, borderBottom: "0.2mm solid #000", paddingBottom: "1mm" }}>{normalized.parts[item.partIndex]?.subject}{item.localIndex > 0 ? " (تابع)" : ""} · {ranges[item.partIndex]?.total} درجة</div>}
-              <div className="omr-abs" style={{ left: mm(L.numX - GRID.numW / 2), top: mm(L.y - 2.5), width: mm(GRID.numW), textAlign: "center", fontSize: "8.5pt", fontWeight: 700 }}>{item.number}</div>
-              {L.bubbles.map((b, o) => {
-                const filled = s.id === "KEY" && item.key.answer === o;
-                return <div key={o} className="omr-b" style={{ left: mm(b.x - GRID.bubble / 2), top: mm(b.y - GRID.bubble / 2), width: mm(GRID.bubble), height: mm(GRID.bubble), background: filled ? "#000" : "#fff", color: filled ? "#fff" : "#555" }}>{OPTION_LABELS[o]}</div>;
-              })}
-            </div>;
-          })}
-        </div>
-      )))}
+      {qrs && sheets.flatMap((s) => printPages.flatMap((p) => {
+        const qr = qrs[`${s.id}-${p.kind}${p.code}`];
+        if (!qr) return [];
+        return p.kind === "mcq"
+          ? [<McqSheet key={`${s.id}-m${p.code}`} exam={exam} parts={normalized.parts} restart={normalized.restart_numbering === true} ranges={ranges} sheet={s} qr={qr} page={p.page} pageCount={pages.length} />]
+          : [<EssaySheet key={`${s.id}-e${p.code}`} exam={exam} sheet={s} qr={qr} page={p.page} pageCount={essayPages.length} essayPoints={essayPoints} />];
+      }))}
     </div>
   </>, document.body);
+}
+
+/** الإطار المشترك: المربعات السوداء في الزوايا، رمز الورقة، وترويسة الاختبار والطالب. */
+function SheetFrame({ qr, fiducials, sheet, exam, kind, keyLine, children }: { qr: string; fiducials: { x: number; y: number }[]; sheet: Sheet; exam: Exam; kind: "mcq" | "essay"; keyLine: string; children: ReactNode }) {
+  return <div className="omr-sheet" dir="rtl">
+    {fiducials.map((c, i) => <div key={i} className="omr-abs" style={{ left: mm(c.x - FIDUCIAL.size / 2), top: mm(c.y - FIDUCIAL.size / 2), width: mm(FIDUCIAL.size), height: mm(FIDUCIAL.size), background: "#000" }} />)}
+    <img className="omr-abs" src={qr} alt="" style={{ left: mm(QR.x), top: mm(QR.y), width: mm(QR.size), height: mm(QR.size) }} />
+    <div className="omr-abs" style={{ right: mm(22), top: mm(20), width: mm(130), fontSize: "9pt", lineHeight: 1.55 }}>
+      <div style={{ fontSize: "12pt", fontWeight: 700 }}>{exam.title}{sheet.id === "KEY" ? (kind === "essay" ? " — نموذج الأسئلة المقالية" : " — نموذج الإجابة") : ""}</div>
+      <div>العام الدراسي {exam.academic_year}هـ · الصف: {sheet.grade}{sheet.section ? ` / ${sheet.section}` : ""}</div>
+      {exam.teacher_name && <div>المعلم: {exam.teacher_name}</div>}
+      <div style={{ fontWeight: 700 }}>{sheet.id === "KEY" ? keyLine : `اسم الطالب: ${sheet.name}`}</div>
+    </div>
+    {children}
+  </div>;
+}
+
+function McqSheet({ exam, parts, restart, ranges, sheet, qr, page, pageCount }: { exam: Exam; parts: ExamPart[]; restart: boolean; ranges: ReturnType<typeof partRanges>; sheet: Sheet; qr: string; page: McqPage; pageCount: number }) {
+  return <SheetFrame qr={qr} fiducials={fiducialCenters(pageRows(page))} sheet={sheet} exam={exam} kind="mcq" keyLine={`الدرجة الكلية: ${partsTotal(parts)}`}>
+    <div className="omr-abs" style={{ right: mm(22), left: mm(22), top: mm(59), fontSize: "7.5pt", lineHeight: 1.6 }}>{ranges.map((p) => `${p.subject}: الأسئلة ${p.start}–${p.end}، ${p.total} درجة`).join(" · ")}</div>
+    <div className="omr-abs" style={{ right: mm(22), left: mm(22), top: mm(80), fontSize: "8pt", borderTop: "0.2mm solid #000", paddingTop: "1.5mm" }}>ظلّل دائرة واحدة فقط لكل سؤال تظليلًا كاملًا بقلم رصاص أو أزرق داكن، ولا تكتب أو تطوِ الورقة قرب المربعات السوداء أو الرمز.</div>
+    <div className="omr-abs" style={{ left: mm(22), top: mm(76), fontSize: "7pt" }}>صفحة {page.pageIndex + 1} من {pageCount}</div>
+    {page.items.map((item) => {
+      const L = item.layout;
+      return <div key={`${item.partIndex}-${item.localIndex}`}>
+        {(parts.length > 1 || restart) && item.localIndex % 20 === 0 && <div className="omr-abs" style={{ left: mm(L.numX - 42), top: mm(89), width: mm(48), textAlign: "center", fontSize: "8pt", fontWeight: 700, borderBottom: "0.2mm solid #000", paddingBottom: "1mm" }}>{parts[item.partIndex]?.subject}{item.localIndex > 0 ? " (تابع)" : ""} · {ranges[item.partIndex]?.total} درجة</div>}
+        <div className="omr-abs" style={{ left: mm(L.numX - GRID.numW / 2), top: mm(L.y - 2.5), width: mm(GRID.numW), textAlign: "center", fontSize: "8.5pt", fontWeight: 700 }}>{item.number}</div>
+        {L.bubbles.map((b, o) => {
+          const filled = sheet.id === "KEY" && item.key.answer === o;
+          return <div key={o} className="omr-b" style={{ left: mm(b.x - GRID.bubble / 2), top: mm(b.y - GRID.bubble / 2), width: mm(GRID.bubble), height: mm(GRID.bubble), background: filled ? "#000" : "#fff", color: filled ? "#fff" : "#555" }}>{OPTION_LABELS[o]}</div>;
+        })}
+      </div>;
+    })}
+  </SheetFrame>;
+}
+
+/** صفحة الأسئلة المقالية: نص السؤال، أسطر الكتابة، ثم خانات الدرجة (عشرات، آحاد، نصف). */
+function EssaySheet({ exam, sheet, qr, page, pageCount, essayPoints }: { exam: Exam; sheet: Sheet; qr: string; page: EssayPage; pageCount: number; essayPoints: number }) {
+  return <SheetFrame qr={qr} fiducials={fiducialCenters()} sheet={sheet} exam={exam} kind="essay" keyLine={`درجة المقالي: ${essayPoints}`}>
+    <div className="omr-abs" style={{ left: mm(22), top: mm(56), fontSize: "7pt" }}>صفحة {page.pageIndex + 1} من {pageCount}</div>
+    <div className="omr-abs" style={{ right: mm(22), left: mm(62), top: mm(56), fontSize: "7.5pt", lineHeight: 1.5 }}>اكتب إجابتك في الأسطر المخصصة. ويضع المصحح درجته بتظليل خانة العشرات ثم الآحاد، وخانة ½ للنصف.</div>
+    {page.items.map((block) => (
+      <div key={block.essay.id}>
+        <div className="omr-abs" style={{ right: mm(22), left: mm(22), top: mm(block.textTop), height: mm(essayTextLines(block.essay) * ESSAY.textH), overflow: "hidden", fontSize: "10pt", lineHeight: `${ESSAY.textH}mm`, fontWeight: 700 }}>
+          {`س${block.essay.number}. ${block.essay.text}`}<span style={{ fontWeight: 400, fontSize: "8pt" }}> ({block.essay.subject || "بدون مادة"} · {block.essay.points} درجة)</span>
+        </div>
+        {Array.from({ length: essayLines(block.essay) }, (_, i) => <div key={i} className="omr-abs" style={{ right: mm(22), left: mm(22), top: mm(block.linesTop + i * ESSAY.lineH), height: 0, borderTop: "0.2mm solid #888" }} />)}
+        <div className="omr-abs" style={{ right: mm(22), top: mm(block.gradeTop + 1), width: mm(GRADE.label), fontSize: "7.5pt", fontWeight: 700 }}>الدرجة</div>
+        {block.bubbles.map((b, i) => <div key={i} className="omr-b" style={{ left: mm(b.x - GRADE.bubble / 2), top: mm(b.y - GRADE.bubble / 2), width: mm(GRADE.bubble), height: mm(GRADE.bubble), fontSize: "5.5pt", color: "#333" }}>{b.group === "half" ? "½" : b.digit}</div>)}
+      </div>
+    ))}
+  </SheetFrame>;
 }

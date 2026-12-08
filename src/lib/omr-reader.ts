@@ -1,4 +1,4 @@
-import { FIDUCIAL, fiducialCenters, GRID, LEGACY_QR, PAGE, QR, paginateParts, parsePageSheetCode, type ExamPart } from './omr-layout';
+import { FIDUCIAL, fiducialCenters, GRADE, GRID, LEGACY_QR, PAGE, QR, paginateEssays, paginateParts, parsePageSheetCode, type EssayItem, type ExamPart } from './omr-layout';
 export type Raster = { width: number; height: number; data: Uint8ClampedArray };
 export type Point = { x: number; y: number };
 export type ReadAnswer = { partIndex: number; localIndex: number; number: number; answer: number | null; state: 'marked' | 'blank' | 'multiple' | 'uncertain'; confidence: number; fills: number[] };
@@ -74,17 +74,19 @@ export function classifyFills(fills:number[]):Pick<ReadAnswer,'answer'|'state'|'
   if(top.v>=.08)return {answer:null,state:'uncertain',confidence:0};
   return {answer:null,state:'blank',confidence:Math.max(0,1-top.v)};
 }
+/** نسبة سوادفقاعة واحدة (بالمليمتر على الورقة) مقارنة بورقتها نفسها. */
+export function bubbleFill(im: Raster, x: number, y: number, diameter: number) {
+  const cx = x * READER_SCALE, cy = y * READER_SCALE, r = diameter / 2 * READER_SCALE;
+  let paper = 0; for (let j = 0; j < 16; j++) { const angle = j * Math.PI / 8; paper += gray(im, cx + Math.cos(angle) * r * 1.5, cy + Math.sin(angle) * r * 1.5); }
+  paper /= 16; if (paper < 110) throw new Error('إضاءة الورقة غير كافية. أعد التصوير في إضاءة أوضح.');
+  let black = 0, total = 0;
+  for (let dy = -r * .7; dy <= r * .7; dy++) for (let dx = -r * .7; dx <= r * .7; dx++) if (dx * dx + dy * dy < r * r * .49) { total++; black += Math.max(0, (paper - gray(im, cx + dx, cy + dy)) / paper); }
+  return Math.round(black / total * 1000) / 1000;
+}
 export function readBubbles(im:Raster,parts:ExamPart[],options:number,restart:boolean,pageIndex:number):ReadAnswer[] {
   const page=paginateParts(parts,options,restart)[pageIndex];if(!page)throw new Error('رقم الصفحة غير مطابق للاختبار.');
   const read=page.items.map(item=>{
-    const fills=item.layout.bubbles.map(b=>{
-      const cx=b.x*READER_SCALE,cy=b.y*READER_SCALE,r=GRID.bubble/2*READER_SCALE;
-      let paper=0;for(let j=0;j<16;j++){const angle=j*Math.PI/8;paper+=gray(im,cx+Math.cos(angle)*r*1.5,cy+Math.sin(angle)*r*1.5);}
-      paper/=16;if(paper<110)throw new Error('إضاءة الورقة غير كافية. أعد التصوير في إضاءة أوضح.');
-      let black=0,total=0;
-      for(let dy=-r*.7;dy<=r*.7;dy++)for(let dx=-r*.7;dx<=r*.7;dx++)if(dx*dx+dy*dy<r*r*.49){total++;black+=Math.max(0,(paper-gray(im,cx+dx,cy+dy))/paper);}
-      return Math.round(black/total*1000)/1000;
-    });
+    const fills=item.layout.bubbles.map(b=>bubbleFill(im,b.x,b.y,GRID.bubble));
     return {partIndex:item.partIndex,localIndex:item.localIndex,number:item.number,fills,...classifyFills(fills)};
   });
   return settleBlanks(read);
@@ -100,6 +102,31 @@ export function settleBlanks(read:ReadAnswer[]):ReadAnswer[] {
   const empty=quantile(read.flatMap(r=>r.fills),.5)*1.3;
   const base=read[0]!.fills.map((_,o)=>Math.min(empty,quantile(read.map(r=>r.fills[o]??0),.3)));
   return read.map(r=>r.state!=='uncertain'||r.fills.some((f,o)=>f-(base[o]??0)>=.03)?r:{...r,answer:null,state:'blank',confidence:1});
+}
+export type EssayMark = { index: number; tens: number | null; units: number | null; half: boolean; state: ReadAnswer["state"]; confidence: number };
+/**
+ * خانات الدرجة المقالية: الرقم المطبوع يجعل الفراغ رماديًا، فتُقارن كل خانة ببقية
+ * خانات الصفحة نفسها قبل الحكم، وما ليس واضحًا يُحال للمراجعة بدل أن يُخمَّن.
+ */
+export function readEssayGrades(im: Raster, essays: EssayItem[], pageIndex: number): EssayMark[] {
+  const page = paginateEssays(essays)[pageIndex];
+  if (!page) throw new Error('رقم صفحة الأسئلة المقالية غير مطابق للاختبار.');
+  const groups = page.items.map((block) => ({
+    block,
+    tens: block.bubbles.filter((b) => b.group === "tens").map((b) => bubbleFill(im, b.x, b.y, GRADE.bubble)),
+    units: block.bubbles.filter((b) => b.group === "units").map((b) => bubbleFill(im, b.x, b.y, GRADE.bubble)),
+    half: block.bubbles.filter((b) => b.group === "half").map((b) => bubbleFill(im, b.x, b.y, GRADE.bubble)),
+  }));
+  const empty = quantile(groups.flatMap((g) => [...g.tens, ...g.units, ...g.half]), .5) * 1.3;
+  const calm = (fills: number[]) => fills.map((f) => Math.max(0, f - empty));
+  return groups.map(({ block, tens, units, half }) => {
+    const t = classifyFills(calm(tens)), u = classifyFills(calm(units)), h = classifyFills(calm(half));
+    const state: ReadAnswer["state"] = t.state === "multiple" || t.state === "uncertain" ? t.state
+      : u.state === "multiple" || u.state === "uncertain" ? u.state
+      : h.state === "multiple" || h.state === "uncertain" ? "uncertain"
+      : t.state === "blank" && u.state === "blank" ? "blank" : "marked";
+    return { index: block.index, tens: t.answer, units: u.answer, half: h.state === "marked", state, confidence: Math.min(t.confidence, u.confidence) };
+  });
 }
 /** Raised when a sheet cannot be aligned; carries what was found so the page can show the user where. */
 export class ScanError extends Error {

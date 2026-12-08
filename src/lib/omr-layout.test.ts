@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { questionLayout, fiducialCenters, pageRows, pageSheetCode, parsePageSheetCode, FIDUCIAL, QR, GRID, PAGE, parseSheetCode, sheetCode, keyMissing, blankKey, distributePoints, keyTotal, paginateParts, partRanges, rebalanceParts, type ExamPart } from "./omr-layout";
+import { questionLayout, fiducialCenters, pageRows, pageSheetCode, parsePageSheetCode, FIDUCIAL, QR, GRID, PAGE, parseSheetCode, sheetCode, keyMissing, blankKey, distributePoints, keyTotal, paginateParts, partRanges, rebalanceParts, ESSAY, GRADE, essayGradeBubbles, essayIssues, paginateEssays, type EssayItem, type ExamPart } from "./omr-layout";
 
 describe("ورقة التظليل", () => {
   for (const count of [1, 20, 33, 40, 50, 60] as const) for (const opts of [2, 4, 5]) it(`${count} سؤالًا و${opts} خيارات داخل الإطار بلا تداخل`, () => {

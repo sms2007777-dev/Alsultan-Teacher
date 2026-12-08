@@ -118,10 +118,12 @@ export function partRanges(parts: ExamPart[], restartNumbering = false) {
  * وbox درجة لكل سؤال. لا يقرأها المحرك آليًا (رمزها v4)، فتُصحح يدويًا.
  */
 export type EssayItem = { id: string; number: number; text: string; points: number; subject: string; lines: number };
-export const ESSAY = { top: 58, bottom: 276, lineH: 8, textH: 5, scoreH: 9, gap: 5, charsPerLine: 56 } as const;
+export const ESSAY = { top: 66, bottom: 276, lineH: 8, textH: 5, scoreH: 9, gap: 5, charsPerLine: 46 } as const;
 export const essayLines = (q: EssayItem) => Math.max(1, Math.floor(Number(q.lines) || 1));
-export const essayTextLines = (text: string) => Math.max(1, Math.ceil((text || "").trim().length / ESSAY.charsPerLine));
-export const essayHeight = (q: EssayItem) => essayTextLines(q.text) * ESSAY.textH + ESSAY.scoreH + essayLines(q) * ESSAY.lineH + ESSAY.gap;
+/** السطر كما يُطبع فعليًا: رقم السؤال ونصه ودرجته، وهو ما يُقاس عليه عدد الأسطر. */
+export const essayCaption = (q: EssayItem) => `س${q.number}. ${q.text} (${q.subject || "بدون مادة"} · ${q.points} درجة)`;
+export const essayTextLines = (q: EssayItem) => Math.max(1, Math.ceil(essayCaption(q).trim().length / ESSAY.charsPerLine));
+export const essayHeight = (q: EssayItem) => essayTextLines(q) * ESSAY.textH + ESSAY.scoreH + essayLines(q) * ESSAY.lineH + ESSAY.gap;
 export const essayTotal = (essays: EssayItem[]) => Math.round(essays.reduce((s, q) => s + (Number(q.points) || 0), 0) * 1000) / 1000;
 
 /**
@@ -142,13 +144,13 @@ export function essayGradeBubbles(top: number): GradeBubble[] {
   ];
 }
 
-export type EssayBlock = { essay: EssayItem; y: number; height: number; textTop: number; linesTop: number; gradeTop: number; bubbles: GradeBubble[] };
+export type EssayBlock = { essay: EssayItem; index: number; y: number; height: number; textTop: number; linesTop: number; gradeTop: number; bubbles: GradeBubble[] };
 /** موضع نص السؤال وأسطر الكتابة وخانات الدرجة داخل الصفحة، من نفس حساب الارتفاع. */
-export function essayBlock(essay: EssayItem, y: number): EssayBlock {
+export function essayBlock(essay: EssayItem, y: number, index: number): EssayBlock {
   const textTop = y;
-  const linesTop = textTop + essayTextLines(essay.text) * ESSAY.textH;
+  const linesTop = textTop + essayTextLines(essay) * ESSAY.textH;
   const gradeTop = linesTop + essayLines(essay) * ESSAY.lineH + 1;
-  return { essay, y, height: essayHeight(essay), textTop, linesTop, gradeTop, bubbles: essayGradeBubbles(gradeTop) };
+  return { essay, index, y, height: essayHeight(essay), textTop, linesTop, gradeTop, bubbles: essayGradeBubbles(gradeTop) };
 }
 
 export type EssayPage = { pageIndex: number; items: EssayBlock[] };
@@ -156,11 +158,11 @@ export type EssayPage = { pageIndex: number; items: EssayBlock[] };
 export function paginateEssays(essays: EssayItem[]): EssayPage[] {
   const pages: EssayPage[] = [];
   let items: EssayBlock[] = [], y = ESSAY.top;
-  for (const essay of essays) {
-    const block = essayBlock(essay, y);
+  essays.forEach((essay, index) => {
+    const block = essayBlock(essay, y, index);
     if (items.length && y + block.height > ESSAY.bottom) { pages.push({ pageIndex: pages.length, items }); items = []; y = ESSAY.top; }
     items.push(block); y += block.height;
-  }
+  });
   if (items.length) pages.push({ pageIndex: pages.length, items });
   return pages;
 }
