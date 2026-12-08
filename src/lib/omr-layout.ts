@@ -52,11 +52,12 @@ export function questionLayout(q: number, count: number, options: number) {
 export function sheetCode(examId: string, contactId: string | "KEY") { return `SLTN|${examId}|${contactId}`; }
 const compact = (id: string) => (id === "KEY" ? "KEY" : id.replace(/-/g, "").toUpperCase());
 const dashed = (hex: string) => (hex.toUpperCase() === "KEY" ? "KEY" : hex.toLowerCase().replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5"));
-/** صيغة v3 بأحرف كبيرة وأرقام فقط (ترميز QR الأبجدي الرقمي) فتقل كثافة الرمز وتكبر مربعاته. */
-export function pageSheetCode(examId: string, contactId: string | "KEY", pageIndex: number) { return `SLTN:${compact(examId)}:${compact(contactId)}:${pageIndex}:3`; }
+/** صيغة v3 بأحرف كبيرة وأرقام فقط (ترميز QR الأبجدي الرقمي) فتقل كثافة الرمز وتكبر مربعاته. v4 = صفحة الأسئلة المقالية. */
+export type SheetKind = "mcq" | "essay";
+export function pageSheetCode(examId: string, contactId: string | "KEY", pageIndex: number, kind: SheetKind = "mcq") { return `SLTN:${compact(examId)}:${compact(contactId)}:${pageIndex}:${kind === "essay" ? 4 : 3}`; }
 export function parseSheetCode(text: string) {
   const t = text.trim();
-  const v3 = /^SLTN:([0-9A-F]{32}):([0-9A-F]{32}|KEY):\d+:3$/i.exec(t);
+  const v3 = /^SLTN:([0-9A-F]{32}):([0-9A-F]{32}|KEY):\d+:[34]$/i.exec(t);
   if (v3) return { examId: dashed(v3[1]!), contactId: dashed(v3[2]!) };
   const m = /^SLTN\|([0-9a-f-]{36})\|([0-9a-f-]{36}|KEY)(?:\|\d+\|2)?$/i.exec(t);
   return m ? { examId: m[1]!, contactId: m[2]! } : null;
@@ -112,6 +113,72 @@ export function partRanges(parts: ExamPart[], restartNumbering = false) {
 }
 
 /** فصل المواد بصريًا مستقل عن الترقيم؛ إعادة الترقيم خيار خاص بالاختبار. */
+/**
+ * الأسئلة المقالية: تُطبع في صفحات مستقلة بعد صفحات التظليل، بمساحة أسطر للكتابة
+ * وbox درجة لكل سؤال. لا يقرأها المحرك آليًا (رمزها v4)، فتُصحح يدويًا.
+ */
+export type EssayItem = { id: string; number: number; text: string; points: number; subject: string; lines: number };
+export const ESSAY = { top: 58, bottom: 276, lineH: 8, textH: 5, scoreH: 9, gap: 5, charsPerLine: 56 } as const;
+export const essayLines = (q: EssayItem) => Math.max(1, Math.floor(Number(q.lines) || 1));
+export const essayTextLines = (text: string) => Math.max(1, Math.ceil((text || "").trim().length / ESSAY.charsPerLine));
+export const essayHeight = (q: EssayItem) => essayTextLines(q.text) * ESSAY.textH + ESSAY.scoreH + essayLines(q) * ESSAY.lineH + ESSAY.gap;
+export const essayTotal = (essays: EssayItem[]) => Math.round(essays.reduce((s, q) => s + (Number(q.points) || 0), 0) * 1000) / 1000;
+
+/**
+ * خانات الدرجة: عشرات ثم آحاد (كل منها ٠–٩) ثم خانة النصف، من اليمين إلى اليسار.
+ * الطابعة ترسمها ومحرك القراءة يقرأها من نفس هذه الإحداثيات.
+ */
+export const GRADE = { bubble: 4.6, gap: 6.8, label: 12 } as const;
+export type GradeGroup = "tens" | "units" | "half";
+export type GradeBubble = { x: number; y: number; digit: number | null; group: GradeGroup };
+export function essayGradeBubbles(top: number): GradeBubble[] {
+  const cy = top + 1.2 + GRADE.bubble / 2;
+  const x0 = PAGE.w - 22 - GRADE.label - GRADE.bubble / 2;
+  const at = (i: number) => x0 - i * GRADE.gap;
+  return [
+    ...Array.from({ length: 10 }, (_, i) => ({ x: at(i), y: cy, digit: i, group: "tens" as const })),
+    ...Array.from({ length: 10 }, (_, i) => ({ x: at(11 + i), y: cy, digit: i, group: "units" as const })),
+    { x: at(22), y: cy, digit: null, group: "half" as const },
+  ];
+}
+
+export type EssayBlock = { essay: EssayItem; y: number; height: number; textTop: number; linesTop: number; gradeTop: number; bubbles: GradeBubble[] };
+/** موضع نص السؤال وأسطر الكتابة وخانات الدرجة داخل الصفحة، من نفس حساب الارتفاع. */
+export function essayBlock(essay: EssayItem, y: number): EssayBlock {
+  const textTop = y;
+  const linesTop = textTop + essayTextLines(essay.text) * ESSAY.textH;
+  const gradeTop = linesTop + essayLines(essay) * ESSAY.lineH + 1;
+  return { essay, y, height: essayHeight(essay), textTop, linesTop, gradeTop, bubbles: essayGradeBubbles(gradeTop) };
+}
+
+export type EssayPage = { pageIndex: number; items: EssayBlock[] };
+/** توزيع الأسئلة على صفحات A4: لا يبدأ سؤال في صفحة وهو لا يسعها، وسؤال واحد أطول من صفحة يبقى في صفحته. */
+export function paginateEssays(essays: EssayItem[]): EssayPage[] {
+  const pages: EssayPage[] = [];
+  let items: EssayBlock[] = [], y = ESSAY.top;
+  for (const essay of essays) {
+    const block = essayBlock(essay, y);
+    if (items.length && y + block.height > ESSAY.bottom) { pages.push({ pageIndex: pages.length, items }); items = []; y = ESSAY.top; }
+    items.push(block); y += block.height;
+  }
+  if (items.length) pages.push({ pageIndex: pages.length, items });
+  return pages;
+}
+
+/** أخطاء تمنع الحفظ أو القفل: نص فارغ، درجة غير محددة، رقم ناقص أو مكرر. */
+export function essayIssues(essays: EssayItem[]) {
+  const seen = new Set<number>();
+  return essays.flatMap((q, i) => {
+    const n = Math.floor(Number(q.number) || 0), bad: string[] = [];
+    if (!q.text.trim()) bad.push(`السؤال ${n || i + 1}: النص فارغ`);
+    if (!(Number(q.points) > 0)) bad.push(`السؤال ${n || i + 1}: الدرجة غير محددة`);
+    if (n < 1) bad.push(`السؤال ${i + 1}: رقم السؤال غير صحيح`);
+    else if (seen.has(n)) bad.push(`السؤال ${n}: رقم مكرر`);
+    else seen.add(n);
+    return bad;
+  });
+}
+
 export function paginateParts(parts: ExamPart[], options: number, restartNumbering = false) {
   if (restartNumbering || parts.length > 1) {
     let offset = 0;

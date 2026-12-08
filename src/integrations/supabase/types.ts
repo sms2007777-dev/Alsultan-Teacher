@@ -3683,6 +3683,7 @@ export type Database = {
           answer_key: NonNullable<Json>
           created_at: string
           created_by: string
+          essay_questions: NonNullable<Json>
           grade: string
           id: string
           locked: boolean
@@ -3703,6 +3704,7 @@ export type Database = {
           answer_key?: NonNullable<Json>
           created_at?: string
           created_by?: string
+          essay_questions?: NonNullable<Json>
           grade: string
           id?: string
           locked?: boolean
@@ -3722,6 +3724,7 @@ export type Database = {
           answer_key?: NonNullable<Json>
           created_at?: string
           created_by?: string
+          essay_questions?: NonNullable<Json>
           grade?: string
           id?: string
           locked?: boolean
@@ -3747,6 +3750,7 @@ export type Database = {
           exam_id: string
           id: string
           image_path: string
+          kind: string
           page_index: number
           reviewed_at: string | null
           reviewed_by: string | null
@@ -3763,6 +3767,7 @@ export type Database = {
           exam_id: string
           id?: string
           image_path: string
+          kind?: string
           page_index: number
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -3778,6 +3783,7 @@ export type Database = {
           exam_id?: string
           id?: string
           image_path?: string
+          kind?: string
           page_index?: number
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -8317,6 +8323,11 @@ export type Database = {
       my_teacher_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
       my_visit_plan_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
       omr_delete_scan: { Args: { _scan: string }; Returns: string }
+      omr_essay_scores: { Args: { _essays: Json; _marks: Json }; Returns: Json }
+      omr_review_essay_scan: {
+        Args: { _expected: string; _marks: Json; _scan: string }
+        Returns: string
+      }
       omr_review_scan: {
         Args: { _answers: Json; _expected: string; _scan: string }
         Returns: string
@@ -8328,6 +8339,16 @@ export type Database = {
           id: string
           name: string
         }[]
+      }
+      omr_save_essay_scan: {
+        Args: {
+          _exam: string
+          _marks: Json
+          _page: number
+          _path: string
+          _student: string
+        }
+        Returns: string
       }
       omr_save_scan: {
         Args: {
