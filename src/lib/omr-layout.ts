@@ -117,13 +117,15 @@ export function partRanges(parts: ExamPart[], restartNumbering = false) {
  * الأسئلة المقالية: تُطبع في صفحات مستقلة بعد صفحات التظليل، بمساحة أسطر للكتابة
  * وbox درجة لكل سؤال. لا يقرأها المحرك آليًا (رمزها v4)، فتُصحح يدويًا.
  */
-export type EssayItem = { id: string; number: number; text: string; points: number; subject: string; lines: number };
+export type EssayImage = { path: string; width: number; height: number };
+export type EssayItem = { id: string; number: number; text: string; points: number; subject: string; lines: number; image?: EssayImage };
 export const ESSAY = { top: 66, bottom: 276, lineH: 8, textH: 5, scoreH: 9, gap: 5, charsPerLine: 46 } as const;
 export const essayLines = (q: EssayItem) => Math.max(1, Math.floor(Number(q.lines) || 1));
 /** السطر كما يُطبع فعليًا: رقم السؤال ونصه ودرجته، وهو ما يُقاس عليه عدد الأسطر. */
 export const essayCaption = (q: EssayItem) => `س${q.number}. ${q.text} (${q.subject || "بدون مادة"} · ${q.points} درجة)`;
 export const essayTextLines = (q: EssayItem) => Math.max(1, Math.ceil(essayCaption(q).trim().length / ESSAY.charsPerLine));
-export const essayHeight = (q: EssayItem) => essayTextLines(q) * ESSAY.textH + ESSAY.scoreH + essayLines(q) * ESSAY.lineH + ESSAY.gap;
+export const essayImageHeight = (q: EssayItem) => q.image ? Math.min(65, 166 * q.image.height / Math.max(1, q.image.width)) : 0;
+export const essayHeight = (q: EssayItem) => essayTextLines(q) * ESSAY.textH + (q.image ? essayImageHeight(q) + 4 : 0) + ESSAY.scoreH + essayLines(q) * ESSAY.lineH + ESSAY.gap;
 export const essayTotal = (essays: EssayItem[]) => Math.round(essays.reduce((s, q) => s + (Number(q.points) || 0), 0) * 1000) / 1000;
 
 /**
@@ -144,13 +146,14 @@ export function essayGradeBubbles(top: number): GradeBubble[] {
   ];
 }
 
-export type EssayBlock = { essay: EssayItem; index: number; y: number; height: number; textTop: number; linesTop: number; gradeTop: number; bubbles: GradeBubble[] };
+export type EssayBlock = { essay: EssayItem; index: number; y: number; height: number; textTop: number; imageTop: number; linesTop: number; gradeTop: number; bubbles: GradeBubble[] };
 /** موضع نص السؤال وأسطر الكتابة وخانات الدرجة داخل الصفحة، من نفس حساب الارتفاع. */
 export function essayBlock(essay: EssayItem, y: number, index: number): EssayBlock {
   const textTop = y;
-  const linesTop = textTop + essayTextLines(essay) * ESSAY.textH;
+  const imageTop = textTop + essayTextLines(essay) * ESSAY.textH;
+  const linesTop = imageTop + (essay.image ? essayImageHeight(essay) + 4 : 0);
   const gradeTop = linesTop + essayLines(essay) * ESSAY.lineH + 1;
-  return { essay, index, y, height: essayHeight(essay), textTop, linesTop, gradeTop, bubbles: essayGradeBubbles(gradeTop) };
+  return { essay, index, y, height: essayHeight(essay), textTop, imageTop, linesTop, gradeTop, bubbles: essayGradeBubbles(gradeTop) };
 }
 
 export type EssayPage = { pageIndex: number; items: EssayBlock[] };
@@ -159,8 +162,9 @@ export function paginateEssays(essays: EssayItem[]): EssayPage[] {
   const pages: EssayPage[] = [];
   let items: EssayBlock[] = [], y = ESSAY.top;
   essays.forEach((essay, index) => {
-    const block = essayBlock(essay, y, index);
+    let block = essayBlock(essay, y, index);
     if (items.length && y + block.height > ESSAY.bottom) { pages.push({ pageIndex: pages.length, items }); items = []; y = ESSAY.top; }
+    block = essayBlock(essay, y, index);
     items.push(block); y += block.height;
   });
   if (items.length) pages.push({ pageIndex: pages.length, items });
@@ -172,7 +176,9 @@ export function essayIssues(essays: EssayItem[]) {
   const seen = new Set<number>();
   return essays.flatMap((q, i) => {
     const n = Math.floor(Number(q.number) || 0), bad: string[] = [];
-    if (!q.text.trim()) bad.push(`السؤال ${n || i + 1}: النص فارغ`);
+    if (!q.text.trim() && !q.image?.path) bad.push(`السؤال ${n || i + 1}: النص فارغ`);
+    if (q.image && (!(q.image.width > 0) || !(q.image.height > 0))) bad.push(`السؤال ${n || i + 1}: أبعاد الصورة غير صالحة`);
+    if (q.image && essayHeight(q) > ESSAY.bottom - ESSAY.top) bad.push(`السؤال ${n || i + 1}: قلّل أسطر الإجابة أو طول النص ليكتمل في صفحة واحدة`);
     if (!(Number(q.points) > 0)) bad.push(`السؤال ${n || i + 1}: الدرجة غير محددة`);
     if (n < 1) bad.push(`السؤال ${i + 1}: رقم السؤال غير صحيح`);
     else if (seen.has(n)) bad.push(`السؤال ${n}: رقم مكرر`);
