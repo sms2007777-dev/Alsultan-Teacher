@@ -69,3 +69,5 @@
 - Exam committee decisions and shared settings use tagged committee JSON records; snapshot phrases, jobs, members and tasks per decision, keep legacy rows separate, and use one document for preview and fitted A4 print to prevent drift.
 
 
+
+- Hadouri departure uses nullable time/date on attendance_import_entries, header-scoped PDF/Excel extraction and the existing locked import RPC; enrich missing values only, reject conflicting or ambiguous dates, and show next-day departures on the original attendance-day screen/print without changing absence or lateness.
