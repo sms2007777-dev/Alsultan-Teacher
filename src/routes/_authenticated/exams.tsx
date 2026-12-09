@@ -11,6 +11,7 @@ import { hijri, dayName, todayIso } from "@/lib/accountability";
 import { arDigits } from "@/lib/schedule-utils";
 import { ExamCommitteeDecisions, CommitteePrintView, fitCommitteeDecisions } from "@/components/exam-committee-decisions";
 import { readDecision } from "@/lib/exam-committees";
+import { QUESTION_TYPES, readQuestionDecision, writeQuestionDecision, questionDecisionIssue, type QuestionDecisionItem } from "@/lib/question-decision";
 import { OmrGrading } from "@/components/omr-grading";
 
 export const Route = createFileRoute("/_authenticated/exams")({
@@ -107,7 +108,8 @@ function ExamsPage() {
   const [print, setPrint] = useState<{ mode: "table" | "decision" | "decl" | "form"; kind: string; rows: R[] } | null>(null);
 
   async function load() {
-    const { data } = await supabase.from("exam_records").select("id,kind,data,created_at").order("created_at", { ascending: false });
+    const { data, error } = await supabase.from("exam_records").select("id,kind,data,created_at").order("created_at", { ascending: false });
+    if (error) { toast.error("تعذّر تحميل السجلات؛ أعد المحاولة"); return; }
     setRows((data ?? []) as unknown as R[]);
   }
   useEffect(() => {
@@ -148,7 +150,7 @@ function ExamsPage() {
         .ex-committee-compact .ph-title{font-size:12pt}
         .ex-print.ex-question-print{display:block;position:fixed;left:-10000px;top:0;width:190mm;visibility:hidden;pointer-events:none}
         .ex-question-sheet{box-sizing:border-box;height:274mm;width:190mm;padding-top:2mm}
-        .ex-question-content{box-sizing:border-box;min-height:270mm;display:flex;flex-direction:column;gap:3mm;font-size:12pt;line-height:1.65;overflow-wrap:anywhere}
+        .ex-question-content{box-sizing:border-box;min-height:270mm;display:flex;flex-direction:column;gap:3mm;font-size:13pt;line-height:1.65;overflow-wrap:anywhere}
         .ex-question-content p{margin:0}
         .ex-question-content table{width:100%;border-collapse:collapse;flex-shrink:0}
         .ex-question-content th,.ex-question-content td{border:1px solid var(--print-rule);padding:2.5mm 3mm;text-align:center;word-break:break-word}
@@ -229,7 +231,7 @@ function Stat({ label, value, tone }: { label: string; value: number | string; t
 function Board({ rows }: { rows: R[] }) {
   const k = (x: string) => rows.filter((r) => r.kind === x);
   const cnt = (x: string, s: string) => k(x).filter((r) => r.data["status"] === s).length;
-  const comp = k("completion"), q = k("questions"), pr = k("proctor");
+  const comp = k("completion"), q = k("questions").filter(r => r.data["record_type"] !== "question_decision"), pr = k("proctor");
   const pct = (a: number, b: number) => (b ? `${arDigits(String(Math.round((a / b) * 100)))}٪` : "—");
   const late = comp.filter((r) => LATE(r.data["status"]));
   const done = comp.filter((r) => DONE(r.data["status"])).length;
@@ -279,7 +281,7 @@ function RecordsTab({ kind, rows, allRows, people, asg, reload, onPrint }: { kin
     toast.success("حُفظ نص الإقرار وسيُطبق على جميع الاستمارات"); await reload();
   }
   const statusOpts = fields.find((x) => x.key === "status")?.options;
-  const shown = rows.filter((r) => (!q || Object.values(r.data).join(" ").includes(q)) && (!st || r.data["status"] === st || r.data["committee"] === st));
+  const shown = rows.filter((r) => r.data["record_type"] !== "question_decision" && (!q || Object.values(r.data).join(" ").includes(q)) && (!st || r.data["status"] === st || r.data["committee"] === st));
 
   async function submit() {
     const miss = fields.find((x) => x.req && !f[x.key]?.trim());
@@ -582,12 +584,16 @@ function Forms({ rows, reload }: { rows: R[]; reload: () => Promise<void> }) {
   );
 }
 
-const ROUNDS = ["الدور الأول", "الدور الثاني", "البديل"];
+const ROUNDS = [...QUESTION_TYPES];
 const YEARS = Array.from({ length: 10 }, (_, i) => `${arDigits(String(1448 + i))}هـ`);
 function QForm({ teachers, asg, onPrint, allRows, reload }: { teachers: Person[]; asg: Asg[]; onPrint: (p: { mode: "form"; kind: string; rows: R[] }) => void; allRows: R[]; reload: () => Promise<void> | void }) {
   const [t, setT] = useState(""); const [sem, setSem] = useState("الأول"); const [yr, setYr] = useState(YEARS[0]!);
-  const [rounds, setRounds] = useState<string[]>(["الدور الأول"]);
-  const [items, setItems] = useState<{ subject: string; grade: string }[]>([]);
+  const [rounds, setRounds] = useState<string[]>(["نهاية فصل"]);
+  const [items, setItems] = useState<QuestionDecisionItem[]>([]);
+  const [decisionId, setDecisionId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [search, setSearch] = useState("");
+  const saved = allRows.filter(r => r.kind === "questions" && r.data["record_type"] === "question_decision");
   const critRow = allRows.find((r) => r.kind === "crit_tpl");
   const [crit, setCrit] = useState<string>(critRow?.data["text"] || "");
   const [critDirty, setCritDirty] = useState(false);
@@ -610,10 +616,37 @@ function QForm({ teachers, asg, onPrint, allRows, reload }: { teachers: Person[]
     finally { setSavingCrit(false); }
   }
   const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))];
-  const pick = (n: string) => { setT(n); const id = teachers.find((x) => x.name === n)?.id; const seen = new Set<string>(); setItems(asg.filter((a) => a.teacher_id === id).map((a) => ({ subject: a.subject, grade: a.grade })).filter((a) => { const k = a.subject + "|" + a.grade; if (seen.has(k)) return false; seen.add(k); return true; })); };
+  const pick = (n: string) => { setT(n); const id = teachers.find((x) => x.name === n)?.id; const seen = new Set<string>(); setItems(asg.filter((a) => a.teacher_id === id).map((a) => ({ subject: a.subject, grade: a.grade, examTypes: [...rounds] })).filter((a) => { const k = a.subject + "|" + a.grade; if (seen.has(k)) return false; seen.add(k); return true; })); };
   const subj = uniq(asg.map((a) => a.subject)), grades = uniq(asg.map((a) => a.grade));
-  const sel = (v: string, list: string[], on: (v: string) => void) => <select className={inp} value={v} onChange={(e) => on(e.target.value)}><option value="">— اختر —</option>{v && !list.includes(v) && <option>{v}</option>}{list.map((o) => <option key={o}>{o}</option>)}</select>;
-  const go = () => onPrint({ mode: "form", kind: "questions", rows: [{ id: "q", kind: "qform", created_at: "", data: { teacher: t, sem, yr, rounds: rounds.join(" + "), crit, items: JSON.stringify(items.filter((x) => x.subject || x.grade)) } }] });
+  const sel = (v: string, list: string[], on: (v: string) => void, name?: string) => <select aria-label={name} className={inp} value={v} onChange={(e) => on(e.target.value)}><option value="">— اختر —</option>{v && !list.includes(v) && <option>{v}</option>}{list.map((o) => <option key={o}>{o}</option>)}</select>;
+  const snapshot = () => ({ teacher: t, sem, yr, crit, items });
+  async function saveDecision(printAfter: boolean) {
+    if (busy) return;
+    const issue = questionDecisionIssue(snapshot());
+    if (issue) { toast.error(issue); return; }
+    setBusy(true);
+    try {
+      const data = writeQuestionDecision(snapshot());
+      const { data: user, error: authError } = await supabase.auth.getUser();
+      if (authError || !user.user) throw new Error("تعذّر التحقق من الحساب؛ أعد تسجيل الدخول");
+      const result = decisionId
+        ? await supabase.from("exam_records").update({ data }).eq("id", decisionId).eq("kind", "questions").select("id,kind,data,created_at").single()
+        : await supabase.from("exam_records").insert({ kind: "questions", data, created_by: user.user.id }).select("id,kind,data,created_at").single();
+      if (result.error || !result.data) throw new Error("تعذّر حفظ القرار؛ بياناتك باقية، حاول مرة أخرى");
+      const record = result.data as unknown as R;
+      setDecisionId(record.id);
+      toast.success("حُفظ القرار كاملًا في سجلات قرارات الأسئلة");
+      await reload();
+      if (printAfter) onPrint({ mode: "form", kind: "questions", rows: [record] });
+    } catch (error) { toast.error(error instanceof Error ? error.message : "تعذّر حفظ القرار"); }
+    finally { setBusy(false); }
+  }
+  function openDecision(r: R) {
+    const data = readQuestionDecision(r.data);
+    setDecisionId(r.id); setT(data.teacher); setSem(data.sem); setYr(data.yr); setItems(data.items); setCrit(data.crit); setCritDirty(true);
+    setRounds([...new Set(data.items.flatMap(x => x.examTypes))]);
+  }
+  const setAllTypes = (next: string[]) => { setRounds(next); setItems(items.map(x => ({ ...x, examTypes: [...next] }))); };
   return (
     <div className={card}>
       <h2 className="mb-3 font-bold">قرار تكليف معلم بإعداد أسئلة اختبار مادة ونماذج الإجابة وتصويرها وتغليفها</h2>
@@ -622,14 +655,30 @@ function QForm({ teachers, asg, onPrint, allRows, reload }: { teachers: Person[]
         <label className="text-sm"><span className="mb-1 block font-medium">الفصل الدراسي</span>{sel(sem, ["الأول", "الثاني", "الثالث"], setSem)}</label>
         <label className="text-sm"><span className="mb-1 block font-medium">العام الدراسي</span>{sel(yr, YEARS, setYr)}</label>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2 text-sm"><span className="font-medium">الأسئلة:</span>{ROUNDS.map((o) => { const on = rounds.includes(o); return <label key={o} className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-xs ${on ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}><input type="checkbox" className="hidden" checked={on} onChange={() => setRounds(on ? rounds.filter((r) => r !== o) : ROUNDS.filter((r) => r === o || rounds.includes(r)))} />{o}</label>; })}<button className="text-xs text-primary underline" onClick={() => setRounds(ROUNDS)}>الكل</button></div>
-      <table className="mt-3 w-full text-sm"><thead><tr className="border-b border-border text-muted-foreground"><th className="p-2 text-right">م</th><th className="p-2 text-right">المادة</th><th className="p-2 text-right">الصف</th><th /></tr></thead>
-        <tbody>{items.map((x, i) => <tr key={i} className="border-b border-border/60"><td className="p-2">{arDigits(String(i + 1))}</td><td className="p-1">{sel(x.subject, subj, (v) => setItems(items.map((y, j) => (j === i ? { ...y, subject: v } : y))))}</td><td className="p-1">{sel(x.grade, grades, (v) => setItems(items.map((y, j) => (j === i ? { ...y, grade: v } : y))))}</td><td><button className="p-1 text-destructive" aria-label="حذف الصف" onClick={() => setItems(items.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></button></td></tr>)}</tbody></table>
-      <Button size="sm" variant="outline" className="mt-2" onClick={() => setItems([...items, { subject: "", grade: "" }])}>+ إضافة صف</Button>
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-sm"><span className="font-medium">تطبيق نوع الأسئلة على جميع المواد:</span>{ROUNDS.map((o) => { const on = rounds.includes(o); return <label key={o} className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-xs ${on ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}><input type="checkbox" checked={on} onChange={() => setAllTypes(on ? rounds.filter((r) => r !== o) : ROUNDS.filter((r) => r === o || rounds.includes(r)))} />{o}</label>; })}<button className="text-xs text-primary underline" onClick={() => setAllTypes(ROUNDS)}>الكل</button></div>
+      <p className="mt-2 text-xs text-muted-foreground">تظهر مواد المعلم تلقائيًا؛ يمكنك إضافة أكثر من مادة وتحديد نوع الأسئلة لكل مادة بصورة مستقلة.</p>
+      <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[600px] text-sm"><thead><tr className="border-b border-border text-muted-foreground"><th className="p-2 text-right">م</th><th className="p-2 text-right">المادة</th><th className="p-2 text-right">نوع الأسئلة</th><th className="p-2 text-right">الصف</th><th /></tr></thead>
+        <tbody>{items.map((x, i) => <tr key={i} className="border-b border-border/60"><td className="p-2">{arDigits(String(i + 1))}</td><td className="p-1"><label aria-label={`المادة ${i + 1}`}>{sel(x.subject, subj, (v) => setItems(items.map((y, j) => (j === i ? { ...y, subject: v } : y))), `المادة ${i + 1}`)}</label></td><td className="p-2"><div className="flex flex-wrap gap-2">{ROUNDS.map(type => <label key={type} className="inline-flex items-center gap-1 text-xs"><input type="checkbox" aria-label={`${type} للمادة ${i + 1}`} checked={x.examTypes.includes(type)} onChange={e => setItems(items.map((y, j) => j === i ? { ...y, examTypes: e.target.checked ? [...y.examTypes, type] : y.examTypes.filter(v => v !== type) } : y))} />{type}</label>)}</div></td><td className="p-1"><label aria-label={`الصف ${i + 1}`}>{sel(x.grade, grades, (v) => setItems(items.map((y, j) => (j === i ? { ...y, grade: v } : y))), `الصف ${i + 1}`)}</label></td><td><button className="p-1 text-destructive" aria-label="حذف الصف" onClick={() => setItems(items.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></button></td></tr>)}</tbody></table></div>
+      <Button size="sm" variant="outline" className="mt-2" onClick={() => setItems([...items, { subject: "", grade: "", examTypes: [...rounds] }])}>+ إضافة مادة</Button>
       <label className="mt-3 block text-sm"><span className="mb-1 block font-medium">ويراعى عند بناء وإعداد الأسئلة ونماذج الإجابة المعايير والشروط التالية:</span>
         <textarea rows={8} className={inp} value={crit} onChange={(e) => { setCrit(e.target.value); setCritDirty(true); }} placeholder="الصق المعايير والشروط هنا ثم اضغط «حفظ النص»" /></label>
       <div className="mt-1 flex items-center gap-2"><Button size="sm" variant="outline" disabled={savingCrit} onClick={saveCrit}><Save className="h-3.5 w-3.5" /> {savingCrit ? "جارٍ الحفظ…" : "حفظ النص لجميع الأجهزة"}</Button>{critDirty && <span className="text-xs text-muted-foreground">تعديلات غير محفوظة</span>}</div>
-      <Button className="mt-3" disabled={!t || !rounds.length} onClick={go}><Printer className="h-4 w-4" /> طباعة القرار</Button>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button disabled={busy || !t} onClick={() => saveDecision(false)}><Save className="h-4 w-4" /> {busy ? "جارٍ الحفظ…" : decisionId ? "حفظ تعديلات القرار" : "حفظ القرار"}</Button>
+        <Button variant="outline" disabled={busy || !t} onClick={() => saveDecision(true)}><Printer className="h-4 w-4" /> حفظ وطباعة القرار</Button>
+        {decisionId && <Button variant="outline" disabled={busy} onClick={() => { setDecisionId(null); setT(""); setItems([]); setRounds(["نهاية فصل"]); setCritDirty(false); setCrit(critRow?.data["text"] || ""); }}>قرار جديد</Button>}
+      </div>
+      <section className="mt-6 border-t border-border pt-4" aria-label="سجلات قرارات الأسئلة">
+        <h3 className="mb-3 font-bold">سجلات قرارات الأسئلة</h3>
+        <input className={inp} aria-label="بحث في قرارات الأسئلة" placeholder="بحث باسم المعلم أو المادة أو العام" value={search} onChange={e => setSearch(e.target.value)} />
+        <div className="mt-3 space-y-3">{saved.filter(r => Object.values(r.data).join(" ").includes(search)).map(r => {
+          const data = readQuestionDecision(r.data);
+          return <div key={r.id} className="rounded-lg border border-border p-3" data-testid={`question-decision-${r.id}`}>
+            <p className="font-bold">{data.teacher}</p><p className="mt-1 text-sm text-muted-foreground">{data.yr} · الفصل {data.sem} · {data.items.map(x => `${x.subject} (${x.examTypes.join(" - ")}) — ${x.grade}`).join("، ")}</p>
+            <div className="mt-2 flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => onPrint({ mode: "form", kind: "questions", rows: [r] })}><Printer className="h-4 w-4" /> إعادة طباعة القرار</Button><Button size="sm" variant="outline" onClick={() => openDecision(r)}><Pencil className="h-4 w-4" /> فتح وتعديل القرار</Button></div>
+          </div>;
+        })}{!saved.length && <p className="text-sm text-muted-foreground">لم تُحفظ قرارات بعد؛ احفظ القرار لتجده هنا من أي جهاز.</p>}</div>
+      </section>
     </div>
   );
 }
@@ -675,12 +724,12 @@ function PrintView({ p }: { p: { mode: "table" | "decision" | "decl" | "form"; k
   if (p.kind === "committee_decision") return <CommitteePrintView rows={p.rows} />;
   if (p.mode === "form" && p.kind === "questions") return (
     <div className="ex-print ex-question-print" dir="rtl">
-      {p.rows.map((r) => { const its = JSON.parse(r.data["items"] || "[]") as { subject: string; grade: string }[]; return (
+      {p.rows.map((r) => { const its = readQuestionDecision(r.data).items; return (
         <div key={r.id} className="ex-question-sheet"><div className="ex-question-content">
           <PrintHeader title="قرار تكليف معلم بإعداد أسئلة اختبار مادة ونماذج الإجابة وتصويرها وتغليفها" />
           <p>الأستاذ / <b>{r.data["teacher"]}</b> &nbsp;&nbsp; حفظه الله</p>
           <p>نظرًا لقرب اختبارات الفصل الدراسي ( <b>{r.data["sem"]}</b> ) للعام الدراسي ( <b>{r.data["yr"]}</b> ) فقد تقرر تكليفكم بوضع الأسئلة ( <b>{r.data["rounds"]}</b> ) مع نماذج الإجابة وجدول المواصفات.</p>
-          <table style={{ margin: "3mm 0" }}><thead><tr><th style={{ width: "8mm" }}>م</th><th>المادة</th><th>الصف</th></tr></thead><tbody>{(its.length ? its : [{ subject: "", grade: "" }]).map((x, i) => <tr key={i}><td>{arDigits(String(i + 1))}</td><td>{x.subject}</td><td>{x.grade}</td></tr>)}</tbody></table>
+          <table style={{ margin: "3mm 0" }}><thead><tr><th style={{ width: "8mm" }}>م</th><th>المادة</th><th>نوع الأسئلة</th><th>الصف</th></tr></thead><tbody>{(its.length ? its : [{ subject: "", grade: "", examTypes: [] }]).map((x, i) => <tr key={i}><td>{arDigits(String(i + 1))}</td><td>{x.subject}</td><td>{x.examTypes.join(" - ")}</td><td>{x.grade}</td></tr>)}</tbody></table>
           <p style={{ fontWeight: 700 }}>ويراعى عند بناء وإعداد الأسئلة ونماذج الإجابة المعايير والشروط التالية:</p>
           <div className="ex-question-criteria">{(r.data["crit"] || "").split(/\n+/).filter(line => line.trim()).map((line, i) => <p key={i}>{line}</p>)}</div>
           <table className="ex-question-signature"><tbody><tr><td style={{ border: "none", width: "50%" }}>اسم المعلم: {r.data["teacher"]}</td><td style={{ border: "none" }}>التوقيع: ...................</td></tr></tbody></table>
