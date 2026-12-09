@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { readQuestionDecision, writeQuestionDecision, questionDecisionIssue, type QuestionDecisionData } from "./question-decision";
+import { readQuestionDecision, writeQuestionDecision, questionDecisionIssue, questionDecisionUpdateId, type QuestionDecisionData } from "./question-decision";
 const decision: QuestionDecisionData = { teacher: "معلم", sem: "الأول", yr: "١٤٤٨هـ", crit: "معيار أول\nمعيار ثان", items: [{ subject: "رياضيات", grade: "الرابع", examTypes: ["نهاية فصل", "دور ثاني"] }, { subject: "علوم", grade: "الخامس", examTypes: ["بديل"] }] };
 describe("قرارات تكليف الأسئلة", () => {
+  it("يحفظ قرار المعلم التالي مستقلاً ولا يستبدل القرار السابق", () => {
+    expect(questionDecisionUpdateId("first-id", "المعلم الأول", "المعلم الثاني")).toBeNull();
+    expect(questionDecisionUpdateId("first-id", undefined, "المعلم الثاني")).toBeNull();
+  });
+  it("يبقي التعديل في السجل المفتوح للمعلم نفسه", () => {
+    expect(questionDecisionUpdateId("first-id", "المعلم  الأول", "المعلم الأول")).toBe("first-id");
+    expect(questionDecisionUpdateId(null, "المعلم الأول", "المعلم الأول")).toBeNull();
+  });
   it("يحفظ عدة مواد وأنواع كل مادة وكل حقول القرار لإعادة الطباعة", () => {
     expect(readQuestionDecision(writeQuestionDecision(decision))).toEqual(decision);
     expect(questionDecisionIssue(decision)).toBeNull();

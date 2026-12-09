@@ -11,7 +11,7 @@ import { hijri, dayName, todayIso } from "@/lib/accountability";
 import { arDigits } from "@/lib/schedule-utils";
 import { ExamCommitteeDecisions, CommitteePrintView, fitCommitteeDecisions } from "@/components/exam-committee-decisions";
 import { readDecision } from "@/lib/exam-committees";
-import { QUESTION_TYPES, readQuestionDecision, writeQuestionDecision, questionDecisionIssue, type QuestionDecisionItem } from "@/lib/question-decision";
+import { QUESTION_TYPES, readQuestionDecision, writeQuestionDecision, questionDecisionIssue, questionDecisionUpdateId, type QuestionDecisionItem } from "@/lib/question-decision";
 import { OmrGrading } from "@/components/omr-grading";
 
 export const Route = createFileRoute("/_authenticated/exams")({
@@ -630,7 +630,7 @@ function QForm({ teachers, asg, onPrint, allRows, reload }: { teachers: Person[]
     finally { setSavingCrit(false); }
   }
   const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))];
-  const pick = (n: string) => { setT(n); const id = teachers.find((x) => x.name === n)?.id; const seen = new Set<string>(); setItems(asg.filter((a) => a.teacher_id === id).map((a) => ({ subject: a.subject, grade: a.grade, examTypes: [...rounds] })).filter((a) => { const k = a.subject + "|" + a.grade; if (seen.has(k)) return false; seen.add(k); return true; })); };
+  const pick = (n: string) => { setDecisionId(null); setT(n); const id = teachers.find((x) => x.name === n)?.id; const seen = new Set<string>(); setItems(asg.filter((a) => a.teacher_id === id).map((a) => ({ subject: a.subject, grade: a.grade, examTypes: [...rounds] })).filter((a) => { const k = a.subject + "|" + a.grade; if (seen.has(k)) return false; seen.add(k); return true; })); };
   const subj = uniq(asg.map((a) => a.subject)), grades = uniq(asg.map((a) => a.grade));
   const sel = (v: string, list: string[], on: (v: string) => void, name?: string) => <select aria-label={name} className={inp} value={v} onChange={(e) => on(e.target.value)}><option value="">— اختر —</option>{v && !list.includes(v) && <option>{v}</option>}{list.map((o) => <option key={o}>{o}</option>)}</select>;
   const snapshot = () => ({ teacher: t, sem, yr, crit, items });
@@ -641,10 +641,11 @@ function QForm({ teachers, asg, onPrint, allRows, reload }: { teachers: Person[]
     setBusy(true);
     try {
       const data = writeQuestionDecision(snapshot());
+      const updateId = questionDecisionUpdateId(decisionId, saved.find(r => r.id === decisionId)?.data["teacher"], t);
       const { data: user, error: authError } = await supabase.auth.getUser();
       if (authError || !user.user) throw new Error("تعذّر التحقق من الحساب؛ أعد تسجيل الدخول");
-      const result = decisionId
-        ? await supabase.from("exam_records").update({ data }).eq("id", decisionId).eq("kind", "questions").select("id,kind,data,created_at").single()
+      const result = updateId
+        ? await supabase.from("exam_records").update({ data }).eq("id", updateId).eq("kind", "questions").select("id,kind,data,created_at").single()
         : await supabase.from("exam_records").insert({ kind: "questions", data, created_by: user.user.id }).select("id,kind,data,created_at").single();
       if (result.error || !result.data) throw new Error("تعذّر حفظ القرار؛ بياناتك باقية، حاول مرة أخرى");
       const record = result.data as unknown as R;
@@ -665,7 +666,7 @@ function QForm({ teachers, asg, onPrint, allRows, reload }: { teachers: Person[]
     <div className={card}>
       <h2 className="mb-3 font-bold">قرار تكليف معلم بإعداد أسئلة اختبار مادة ونماذج الإجابة وتصويرها وتغليفها</h2>
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="text-sm"><span className="mb-1 block font-medium">الأستاذ</span><select className={inp} value={t} onChange={(e) => pick(e.target.value)}><option value="">— اختر —</option>{teachers.map((x) => <option key={x.id} value={x.name}>{x.name}</option>)}</select></label>
+        <label className="text-sm"><span className="mb-1 block font-medium">الأستاذ</span><select disabled={busy} className={inp} value={t} onChange={(e) => pick(e.target.value)}><option value="">— اختر —</option>{teachers.map((x) => <option key={x.id} value={x.name}>{x.name}</option>)}</select></label>
         <label className="text-sm"><span className="mb-1 block font-medium">الفصل الدراسي</span>{sel(sem, ["الأول", "الثاني", "الثالث"], setSem)}</label>
         <label className="text-sm"><span className="mb-1 block font-medium">العام الدراسي</span>{sel(yr, YEARS, setYr)}</label>
       </div>

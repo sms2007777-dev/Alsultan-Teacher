@@ -2,6 +2,12 @@ export const QUESTION_TYPES = ["فتري", "نهاية فصل", "دور ثاني
 export type QuestionDecisionItem = { subject: string; grade: string; examTypes: string[] };
 export type QuestionDecisionData = { teacher: string; sem: string; yr: string; crit: string; items: QuestionDecisionItem[] };
 
+// An opened record belongs to its saved teacher, never to the next selection.
+export function questionDecisionUpdateId(id: string | null, savedTeacher: string | undefined, selectedTeacher: string): string | null {
+  const identity = (name: string) => name.trim().replace(/\s+/g, " ");
+  return id && savedTeacher && identity(savedTeacher) === identity(selectedTeacher) ? id : null;
+}
+
 const normalizeType = (v: string) => v === "الدور الأول" ? "نهاية فصل" : v === "الدور الثاني" ? "دور ثاني" : v === "البديل" ? "بديل" : v;
 export function readQuestionDecision(data: Record<string, string>): QuestionDecisionData {
   const fallback = (data["rounds"] || "").split(/\s*\+\s*|،\s*/).filter(Boolean).map(normalizeType);
