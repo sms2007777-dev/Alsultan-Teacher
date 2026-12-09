@@ -72,4 +72,4 @@
 
 - Hadouri departure uses nullable time/date on attendance_import_entries, header-scoped PDF/Excel extraction and the existing locked import RPC; enrich missing values only, reject conflicting or ambiguous dates, and show next-day departures on the original attendance-day screen/print without changing absence or lateness.
 
-- Question-decision print measures the same table/text styles before and during printing, distributes criteria and signatures across one A4 sheet, and scales only actual overflow; teacher options retain explicit identity values so whitespace cannot break assignment lookup.
+- Question decisions use tagged exam_records JSON snapshots of teacher, term, year, criteria and per-subject exam types; shared question-decision.ts serialization preserves saved reprints independently of template edits. Their print uses matching measured styles across preview/print and scales actual overflow to one A4 sheet; explicit teacher values preserve assignment lookup.
