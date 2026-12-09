@@ -102,7 +102,7 @@ export function OmrGrading({ teachers }: { teachers: Teacher[] }) {
         if (!q.image?.path.startsWith('data:image/png;base64,')) { essays.push(q); continue; }
         const path = `${auth.user.id}/questions/${crypto.randomUUID()}.png`;
         const blob = await (await fetch(q.image.path)).blob();
-        const { error } = await supabase.storage.from('omr-sheets').upload(path, blob, { contentType: 'image/png' });
+        const { error } = await supabase.storage.from('omr-questions').upload(path, blob, { contentType: 'image/png' });
         if (error) throw new Error("تعذر حفظ صورة السؤال. لم يُحفظ الاختبار؛ حاول مجددًا.");
         uploaded.push(path); essays.push({ ...q, image: { ...q.image, path } });
       }
@@ -111,7 +111,7 @@ export function OmrGrading({ teachers }: { teachers: Teacher[] }) {
       const res = id ? await supabase.from("omr_exams").update(payload).eq("id", id).eq("locked", false).select('id').single() : await supabase.from("omr_exams").insert(payload).select('id').single();
       if (res.error) throw new Error("تعذر حفظ الاختبار؛ بقيت التعديلات والصورة في المحرر.");
     } catch (e) {
-      if (uploaded.length) await supabase.storage.from('omr-sheets').remove(uploaded);
+      if (uploaded.length) await supabase.storage.from('omr-questions').remove(uploaded);
       toast.error(e instanceof Error ? e.message : "تعذر حفظ الاختبار."); return;
     } finally { setSaving(false); }
     toast.success(missing.length ? `حُفظ الاختبار، وبقيت أسئلة بلا إجابة: ${missing.slice(0, 8).join("، ")}${missing.length > 8 ? "…" : ""}` : "حُفظ الاختبار ونموذج الإجابة.");

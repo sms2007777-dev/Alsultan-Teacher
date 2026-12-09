@@ -7,7 +7,7 @@ import type { EssayImage } from '@/lib/omr-layout';
 
 export async function questionImageUrl(path: string) {
   if (path.startsWith('data:image/png;base64,')) return path;
-  const { data, error } = await supabase.storage.from('omr-sheets').createSignedUrl(path, 3600);
+  const { data, error } = await supabase.storage.from('omr-questions').createSignedUrl(path, 3600);
   if (error || !data?.signedUrl) throw new Error('تعذر تحميل صورة السؤال؛ أعد المحاولة قبل الطباعة.');
   return data.signedUrl;
 }

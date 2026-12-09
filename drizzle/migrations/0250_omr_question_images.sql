@@ -1,0 +1,3 @@
+CREATE POLICY "OMR question images read" ON storage.objects FOR SELECT TO authenticated USING (bucket_id='omr-questions' AND (select public.can_use_omr()));
+CREATE POLICY "OMR question images upload" ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id='omr-questions' AND (select public.can_use_omr()) AND (storage.foldername(name))[1]=(select auth.uid())::text AND owner_id=(select auth.uid())::text);
+CREATE POLICY "OMR question images unused cleanup" ON storage.objects FOR DELETE TO authenticated USING (bucket_id='omr-questions' AND (select public.can_use_omr()) AND owner_id=(select auth.uid())::text AND NOT EXISTS (SELECT 1 FROM public.omr_exams e, jsonb_array_elements(e.essay_questions) q WHERE q->'image'->>'path'=name));
