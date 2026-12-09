@@ -90,13 +90,23 @@ async function fitQuestionDecisions() {
     const content = sheet.querySelector<HTMLElement>(".ex-question-content");
     if (!content) continue;
     content.style.removeProperty("zoom");
-    sheet.classList.remove("ex-question-compact");
-    content.style.removeProperty("min-height");
-    const available = sheet.clientHeight - 4;
-    const height = Math.max(content.scrollHeight, content.getBoundingClientRect().height);
-    const scale = Math.min(1, (available - 2) / height);
-    if (scale < 1) content.style.setProperty("zoom", String(scale));
-    content.style.setProperty("min-height", `${(available - 2) / scale}px`);
+    content.style.setProperty("min-height", "0");
+    content.style.setProperty("height", "auto");
+    const padding = parseFloat(getComputedStyle(sheet).paddingTop) + parseFloat(getComputedStyle(sheet).paddingBottom);
+    const available = sheet.clientHeight - padding - 3;
+    // Fit text, not the document: zoom also narrows the table and leaves a blank side.
+    const fits = () => Math.max(content.scrollHeight, content.getBoundingClientRect().height) <= available;
+    content.style.setProperty("font-size", "14pt");
+    if (!fits()) {
+      let low = 1, high = 14;
+      for (let i = 0; i < 12; i++) {
+        const size = (low + high) / 2;
+        content.style.setProperty("font-size", `${size}pt`);
+        if (fits()) low = size; else high = size;
+      }
+      content.style.setProperty("font-size", `${low}pt`);
+    }
+    content.style.setProperty("height", `${available}px`);
   }
 }
 
@@ -150,14 +160,18 @@ function ExamsPage() {
         .ex-committee-compact .ph-title{font-size:12pt}
         .ex-print.ex-question-print{display:block;position:fixed;left:-10000px;top:0;width:190mm;visibility:hidden;pointer-events:none}
         .ex-question-sheet{box-sizing:border-box;height:274mm;width:190mm;padding-top:2mm}
-        .ex-question-content{box-sizing:border-box;min-height:270mm;display:flex;flex-direction:column;gap:3mm;font-size:13pt;line-height:1.65;overflow-wrap:anywhere}
+        .ex-question-content{box-sizing:border-box;width:100%;min-height:0;display:flex;flex-direction:column;gap:1mm;font-size:14pt;line-height:1.3;overflow-wrap:anywhere}
+        .ex-question-content>*{flex-shrink:0}
         .ex-question-content p{margin:0}
         .ex-question-content table{width:100%;border-collapse:collapse;flex-shrink:0}
-        .ex-question-content th,.ex-question-content td{border:1px solid var(--print-rule);padding:2.5mm 3mm;text-align:center;word-break:break-word}
-        .ex-question-content .ex-question-criteria{flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:1mm;white-space:pre-wrap}
-        .ex-question-content .ph-title{font-size:15pt;line-height:1.5}
+        .ex-question-content th,.ex-question-content td{border:1px solid var(--print-rule);padding:1mm 2mm;text-align:center;word-break:break-word}
+        .ex-question-content .ex-question-criteria{flex:1 0 auto;display:flex;flex-direction:column;justify-content:space-between;gap:.65mm;white-space:pre-wrap}
+        .ex-question-content .ph-title{font-size:1.08em;line-height:1.4}
+        .ex-question-content .ph-side{font-size:10pt}
+        .ex-question-content .ph-logo{height:20mm;max-width:42mm}
+        .ex-question-content .ph-row{padding:0;min-height:0}
         .ex-question-content .ph-hint{display:none}
-        .ex-question-content .ex-question-signature{margin-top:auto;padding-top:4mm}
+        .ex-question-content .ex-question-signature{margin-top:auto;padding-top:2mm}
 
         @media print{
         @page{size:A4 portrait;margin:10mm}
@@ -172,7 +186,7 @@ function ExamsPage() {
         .ex-decision:last-child{break-after:auto}
         .ex-print.ex-question-print{position:absolute;inset:0;width:190mm;visibility:visible;pointer-events:auto}
         .ex-question-sheet{break-inside:avoid;break-after:page}
-        .ex-question-print .ex-question-content th,.ex-question-print .ex-question-content td{padding:2.5mm 3mm}
+        .ex-question-print .ex-question-content th,.ex-question-print .ex-question-content td{padding:1mm 2mm}
         .ex-question-sheet:last-child{break-after:auto}
         .ex-print.ex-committee-print{position:absolute;inset:0;width:190mm;visibility:visible;pointer-events:auto}
         .ex-committee-sheet{break-inside:avoid;break-after:page}
@@ -729,7 +743,7 @@ function PrintView({ p }: { p: { mode: "table" | "decision" | "decl" | "form"; k
           <PrintHeader title="قرار تكليف معلم بإعداد أسئلة اختبار مادة ونماذج الإجابة وتصويرها وتغليفها" />
           <p>الأستاذ / <b>{r.data["teacher"]}</b> &nbsp;&nbsp; حفظه الله</p>
           <p>نظرًا لقرب اختبارات الفصل الدراسي ( <b>{r.data["sem"]}</b> ) للعام الدراسي ( <b>{r.data["yr"]}</b> ) فقد تقرر تكليفكم بوضع الأسئلة ( <b>{r.data["rounds"]}</b> ) مع نماذج الإجابة وجدول المواصفات.</p>
-          <table style={{ margin: "3mm 0" }}><thead><tr><th style={{ width: "8mm" }}>م</th><th>المادة</th><th>نوع الأسئلة</th><th>الصف</th></tr></thead><tbody>{(its.length ? its : [{ subject: "", grade: "", examTypes: [] }]).map((x, i) => <tr key={i}><td>{arDigits(String(i + 1))}</td><td>{x.subject}</td><td>{x.examTypes.join(" - ")}</td><td>{x.grade}</td></tr>)}</tbody></table>
+          <table style={{ margin: "1mm 0" }}><thead><tr><th style={{ width: "8mm" }}>م</th><th>المادة</th><th>نوع الأسئلة</th><th>الصف</th></tr></thead><tbody>{(its.length ? its : [{ subject: "", grade: "", examTypes: [] }]).map((x, i) => <tr key={i}><td>{arDigits(String(i + 1))}</td><td>{x.subject}</td><td>{x.examTypes.join(" - ")}</td><td>{x.grade}</td></tr>)}</tbody></table>
           <p style={{ fontWeight: 700 }}>ويراعى عند بناء وإعداد الأسئلة ونماذج الإجابة المعايير والشروط التالية:</p>
           <div className="ex-question-criteria">{(r.data["crit"] || "").split(/\n+/).filter(line => line.trim()).map((line, i) => <p key={i}>{line}</p>)}</div>
           <table className="ex-question-signature"><tbody><tr><td style={{ border: "none", width: "50%" }}>اسم المعلم: {r.data["teacher"]}</td><td style={{ border: "none" }}>التوقيع: ...................</td></tr></tbody></table>
