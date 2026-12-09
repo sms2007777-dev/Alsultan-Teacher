@@ -2,7 +2,7 @@ import { latinDigits, normalizeHadouriName, parseArrival } from './hadouri';
 
 export type HadouriPdfCell = { x: number; y: number; width: number; text: string };
 // absent: the row sits under a «غير المسجلين» (no fingerprint) section of the daily report.
-export type HadouriPdfLine = { source: string; page: number; arrival?: string; absent?: boolean };
+export type HadouriPdfLine = { source: string; page: number; arrival?: string; departure?: string; absent?: boolean };
 type CellGroup = { x: number; end: number; text: string };
 type Line = { y: number; groups: CellGroup[] };
 
@@ -22,6 +22,7 @@ const textOf = (groups: CellGroup[]) => [...groups].sort((a, b) => b.x - a.x).ma
 const norm = (g: CellGroup) => normalizeHadouriName(g.text);
 const isIdHeader = (g: CellGroup) => /^(?:رقم الهوية|السجل المدني)$/.test(norm(g));
 const isArrivalHeader = (g: CellGroup) => /^(?:(?:توقيت|وقت) )?(?:ال)?حضور$/.test(norm(g));
+const isDepartureHeader = (g: CellGroup) => /^(?:(?:توقيت|وقت) )?(?:ال)?انصراف$/.test(norm(g));
 const hasId = (l: Line) => l.groups.some(g => /^\d{10}$/.test(latinDigits(g.text)));
 const isAbsentTitle = (l: Line) => /غير (?:ال)?مسجلين|لم يبصم|الغائبين/.test(normalizeHadouriName(textOf(l.groups)));
 
@@ -61,6 +62,18 @@ export function hadouriPageLines(cells: HadouriPdfCell[], page: number): Hadouri
     if (!header) { out.push({ source, page }); continue; }
     const titleAbove = lines.filter(l => l.y > header.y && l.y - header.y < 60).sort((a, b) => a.y - b.y)[0];
     if (titleAbove && isAbsentTitle(titleAbove) || isAbsentTitle(header)) { out.push({ source, page, arrival: '', absent: true }); continue; }
+    const departureHeader = header.groups.find(isDepartureHeader);
+    const columnGroups = (target: CellGroup) => {
+      const center = (target.x + target.end) / 2;
+      const others = header.groups.filter(g => g !== target).map(g => (g.x + g.end) / 2);
+      const left = Math.max(...others.filter(x => x < center));
+      const right = Math.min(...others.filter(x => x > center));
+      const lo = Number.isFinite(left) ? (left + center) / 2 : center - 30;
+      const hi = Number.isFinite(right) ? (right + center) / 2 : center + 30;
+      return [...row.groups, ...extra.flatMap(l => l.groups)].filter(g => { const x = (g.x + g.end) / 2; return x > lo && x < hi; });
+    };
+    const departureDateHeader = header.groups.find(g => /^تاريخ (?:ال)?انصراف$/.test(norm(g)));
+    const departure = departureHeader ? [textOf(columnGroups(departureHeader)), departureDateHeader ? textOf(columnGroups(departureDateHeader)) : ''].filter(Boolean).join(' ') : undefined;
     const attendance = header.groups.find(isArrivalHeader);
     if (!attendance) { out.push({ source, page }); continue; }
     const center = (attendance.x + attendance.end) / 2;
@@ -71,7 +84,7 @@ export function hadouriPageLines(cells: HadouriPdfCell[], page: number): Hadouri
     const hi = Number.isFinite(right) ? (right + center) / 2 : center + 30;
     const stamps = groups.filter(g => { const x = (g.x + g.end) / 2; return x > lo && x < hi; })
       .map(g => parseArrival(g.text)).filter((t): t is string => t !== null);
-    out.push({ source, page, arrival: stamps.length === 1 ? stamps[0] ?? '' : '' });
+    out.push({ source, page, arrival: stamps.length === 1 ? stamps[0] ?? '' : '', ...(departure !== undefined ? { departure } : {}) });
   }
   return out;
 }

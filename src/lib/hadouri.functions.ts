@@ -53,7 +53,7 @@ export const correctHadouriRecord = createServerFn({ method: 'POST' }).middlewar
 });
 export const saveHadouriDay = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({
   date: dateSchema,
-  rows: z.array(z.object({ person_id: z.string().uuid(), is_staff: z.boolean(), status: z.enum(['present', 'absent']), arrival_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable() })).min(1).max(1000),
+  rows: z.array(z.object({ person_id: z.string().uuid(), is_staff: z.boolean(), status: z.enum(['present', 'absent']), arrival_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(), departure_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(), departure_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional() })).min(1).max(1000),
   expected: z.unknown(), sourceName: z.string().min(1).max(250), sourceHash: z.string().regex(/^[a-f0-9]{64}$/),
 })).handler(async ({ data, context }) => {
   if (data.rows.some(row => !isAttendanceIncluded({ id: row.person_id, staff: row.is_staff }))) throw new Error('استبعد المنسوب غير المشمول بسجل الدوام قبل الحفظ');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dailyHadouriRows, draftFromLine, mergeHadouriPeople, morningMinutes, parseArrival, personKey, rowProblem, shiftForDate, validHadouriDate, type HadouriState } from './hadouri';
+import { dailyHadouriRows, parseDeparture, draftFromLine, mergeHadouriPeople, morningMinutes, parseArrival, personKey, rowProblem, shiftForDate, validHadouriDate, type HadouriState } from './hadouri';
 import { automaticAbsenceRecords, absenceRecordStatus } from './attendance-links';
 import { matchesFollowup } from './absence-followup';
 import { pendingLatenessStage } from './lateness-followup';
@@ -107,5 +107,38 @@ describe('Hadouri reviewed daily import', () => {
     expect(validHadouriDate('2026-11-23', '2026-11-23')).toBe(true);
     expect(validHadouriDate('2026-11-24', '2026-11-23')).toBe(false);
     expect(validHadouriDate('2026-02-30', '2026-11-23')).toBe(false);
+  });
+});
+describe('Hadouri departure dates', () => {
+  it('shows missing departure explicitly without treating it as absence', () => {
+    const entry = { person_id: 't', is_staff: false, status: 'present', arrival_time: '07:00', minutes: 0 };
+    const row = dailyHadouriRows([teacher], { ...state, entries: [entry] }, '2026-12-08')[0];
+    expect(row?.departure).toBe('لم يتم تسجيل الانصراف');
+    expect(row?.status).toBe('حاضر');
+  });
+  it('keeps next-day departure on the attendance day', () => {
+    const entry = { person_id: 't', is_staff: false, status: 'present', arrival_time: '07:00', departure_time: '00:15', departure_date: '2026-12-09', minutes: 0 };
+    expect(dailyHadouriRows([teacher], { ...state, entries: [entry] }, '2026-12-08')[0]?.departure).toBe('00:15 — اليوم التالي 2026-12-09');
+  });
+  it('does not guess next day from an earlier clock', () => {
+    const row = { ...draftFromLine('أحمد علي محمد 07:00', 1, 0, [teacher]), ...parseDeparture('00:15', '2026-12-08') };
+    expect(rowProblem(row, teacher, state, '2026-12-08')).toContain('الانصراف قبل الحضور');
+    expect(rowProblem({ ...row, departureDate: '2026-12-09' }, teacher, state, '2026-12-08')).toBe('');
+  });
+  it('reads explicit Arabic next-day and dated departure without changing arrival', () => {
+    expect(parseDeparture('٠٠:١٥ اليوم التالي', '2026-12-31')).toMatchObject({ departure: '00:15', departureDate: '2027-01-01' });
+    expect(parseDeparture('09/12/2026 12:15 AM', '2026-12-08')).toMatchObject({ departure: '00:15', departureDate: '2026-12-09' });
+  });
+  it('blocks invalid dates and ambiguous stamps', () => {
+    const row = draftFromLine('أحمد علي محمد 07:00', 1, 0, [teacher]);
+    for (const value of ['2026-12-07 12:50', '2026-12-10 12:50', '2026-02-30 12:50', '12:50 13:00']) {
+      expect(rowProblem({ ...row, ...parseDeparture(value, '2026-12-08') }, teacher, state, '2026-12-08')).not.toBe('');
+    }
+  });
+  it('allows enriching an older import but blocks overwriting a saved departure', () => {
+    const row = { ...draftFromLine('أحمد علي محمد 07:00', 1, 0, [teacher]), ...parseDeparture('12:50', '2026-12-08') };
+    const entry = { person_id: 't', is_staff: false, status: 'present', arrival_time: '07:00', minutes: 0 };
+    expect(rowProblem(row, teacher, { ...state, entries: [entry] }, '2026-12-08')).toBe('');
+    expect(rowProblem(row, teacher, { ...state, entries: [{ ...entry, departure_time: '13:00', departure_date: '2026-12-08' }] }, '2026-12-08')).toContain('تعارض مع انصراف محفوظ');
   });
 });

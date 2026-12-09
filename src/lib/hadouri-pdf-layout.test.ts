@@ -11,6 +11,7 @@ describe('Hadouri PDF columns', () => {
     const lines = hadouriPageLines([...header, cell('1234567890', 300, 480), cell('7:00', 240, 480), cell('00:15', 190, 480), cell('12:50', 90, 480)], 1);
     expect(lines).toHaveLength(1);
     expect(lines[0]?.arrival).toBe('07:00');
+    expect(lines[0]?.departure).toBe('12:50');
     const line = lines[0];
     if (!line) throw new Error('missing employee');
     const draft = draftFromLine(line.source, line.page, 0, [person], line.arrival);
@@ -53,4 +54,15 @@ describe('Hadouri PDF columns', () => {
     const drafts = lines.map((l, i) => draftFromLine(l.source, 1, i, [person, absentee], l.arrival, l.absent));
     expect(drafts.map(d => [d.personKey, d.status, d.arrival])).toEqual([['teacher:teacher-test', 'present', '07:09'], ['teacher:absent', 'absent', '']]);
   });
+});
+
+it('extracts dated next-day departure from its own column', () => {
+  const lines = hadouriPageLines([...header, cell('1234567890', 300, 480), cell('07:00', 240, 480), cell('2026-12-09 00:15', 65, 480, 55)], 1);
+  expect(lines[0]?.arrival).toBe('07:00');
+  expect(lines[0]?.departure).toBe('2026-12-09 00:15');
+});
+
+it('extracts a separate departure date column', () => {
+  const lines = hadouriPageLines([...header, cell('تاريخ الانصراف', 20, 500), cell('1234567890', 300, 480), cell('07:00', 240, 480), cell('00:15', 90, 480), cell('2026-12-09', 15, 480, 35)], 1);
+  expect(lines[0]?.departure).toBe('00:15 2026-12-09');
 });

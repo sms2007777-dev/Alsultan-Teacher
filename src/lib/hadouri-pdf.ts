@@ -1,3 +1,4 @@
+import { normalizeHadouriName } from './hadouri';
 import { loadPdfjs } from './schedule-utils';
 import { hadouriPageLines, type HadouriPdfCell, type HadouriPdfLine } from './hadouri-pdf-layout';
 export async function readHadouriLines(file: File): Promise<HadouriPdfLine[]> {
@@ -34,13 +35,13 @@ export async function readHadouriExcel(file: File): Promise<HadouriPdfLine[]> {
     const sheet = wb.Sheets[name];
     if (!sheet) return;
     const grid = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: false, defval: '' });
-    let arrivalCol = -1;
+    let arrivalCol = -1, departureCol = -1, departureDateCol = -1;
     for (const row of grid) {
       const cells = row.map(c => String(c ?? '').trim());
       if (!cells.some(Boolean)) continue;
-      const header = cells.findIndex(c => /^(?:وقت\s*)?(?:ال)?حضور$/.test(c));
-      if (header >= 0) { arrivalCol = header; continue; }
-      out.push({ source: cells.filter(Boolean).join(' '), page: si + 1, ...(arrivalCol >= 0 ? { arrival: cells[arrivalCol] ?? '' } : {}) });
+      const header = cells.findIndex(c => /^(?:(?:وقت|توقيت)\s*)?(?:ال)?حضور$/.test(normalizeHadouriName(c)));
+      if (header >= 0) { arrivalCol = header; departureCol = cells.findIndex(c => /^(?:(?:وقت|توقيت)\s*)?(?:ال)?انصراف$/.test(normalizeHadouriName(c))); departureDateCol = cells.findIndex(c => /^تاريخ (?:ال)?انصراف$/.test(normalizeHadouriName(c))); continue; }
+      out.push({ source: cells.filter(Boolean).join(' '), page: si + 1, ...(arrivalCol >= 0 ? { arrival: cells[arrivalCol] ?? '' } : {}), ...(departureCol >= 0 ? { departure: [cells[departureCol], departureDateCol >= 0 ? cells[departureDateCol] : ''].filter(Boolean).join(' ') } : {}) });
     }
   });
   if (!out.length) throw new Error('لم أجد أسطرًا في ملف Excel');

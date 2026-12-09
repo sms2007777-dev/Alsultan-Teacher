@@ -520,6 +520,8 @@ export type Database = {
           arrival_time: string | null
           attendance_date: string
           created_at: string
+          departure_date: string | null
+          departure_time: string | null
           id: string
           imported_by: string
           is_staff: boolean
@@ -537,6 +539,8 @@ export type Database = {
           arrival_time?: string | null
           attendance_date: string
           created_at?: string
+          departure_date?: string | null
+          departure_time?: string | null
           id?: string
           imported_by: string
           is_staff: boolean
@@ -553,6 +557,8 @@ export type Database = {
           arrival_time?: string | null
           attendance_date?: string
           created_at?: string
+          departure_date?: string | null
+          departure_time?: string | null
           id?: string
           imported_by?: string
           is_staff?: boolean
