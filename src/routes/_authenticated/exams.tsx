@@ -90,10 +90,12 @@ async function fitQuestionDecisions() {
     if (!content) continue;
     content.style.removeProperty("zoom");
     sheet.classList.remove("ex-question-compact");
+    content.style.removeProperty("min-height");
     const available = sheet.clientHeight - 4;
-    if (content.getBoundingClientRect().height > available) sheet.classList.add("ex-question-compact");
-    const height = content.getBoundingClientRect().height;
-    if (height > available) content.style.setProperty("zoom", String((available - 2) / height));
+    const height = Math.max(content.scrollHeight, content.getBoundingClientRect().height);
+    const scale = Math.min(1, (available - 2) / height);
+    if (scale < 1) content.style.setProperty("zoom", String(scale));
+    content.style.setProperty("min-height", `${(available - 2) / scale}px`);
   }
 }
 
@@ -146,11 +148,15 @@ function ExamsPage() {
         .ex-committee-compact .ph-title{font-size:12pt}
         .ex-print.ex-question-print{display:block;position:fixed;left:-10000px;top:0;width:190mm;visibility:hidden;pointer-events:none}
         .ex-question-sheet{box-sizing:border-box;height:274mm;width:190mm;padding-top:2mm}
-        .ex-question-content{font-size:11pt;line-height:1.55;overflow-wrap:anywhere}
-        .ex-question-content .ex-question-signature{margin-top:6mm}
-        .ex-question-compact .ex-question-content{font-size:9pt;line-height:1.3}
-        .ex-question-compact .ex-question-signature{margin-top:3mm}
-        .ex-question-compact .ph-title{font-size:12pt}
+        .ex-question-content{box-sizing:border-box;min-height:270mm;display:flex;flex-direction:column;gap:3mm;font-size:12pt;line-height:1.65;overflow-wrap:anywhere}
+        .ex-question-content p{margin:0}
+        .ex-question-content table{width:100%;border-collapse:collapse;flex-shrink:0}
+        .ex-question-content th,.ex-question-content td{border:1px solid var(--print-rule);padding:2.5mm 3mm;text-align:center;word-break:break-word}
+        .ex-question-content .ex-question-criteria{flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:1mm;white-space:pre-wrap}
+        .ex-question-content .ph-title{font-size:15pt;line-height:1.5}
+        .ex-question-content .ph-hint{display:none}
+        .ex-question-content .ex-question-signature{margin-top:auto;padding-top:4mm}
+
         @media print{
         @page{size:A4 portrait;margin:10mm}
         body *{visibility:hidden!important}
@@ -164,6 +170,7 @@ function ExamsPage() {
         .ex-decision:last-child{break-after:auto}
         .ex-print.ex-question-print{position:absolute;inset:0;width:190mm;visibility:visible;pointer-events:auto}
         .ex-question-sheet{break-inside:avoid;break-after:page}
+        .ex-question-print .ex-question-content th,.ex-question-print .ex-question-content td{padding:2.5mm 3mm}
         .ex-question-sheet:last-child{break-after:auto}
         .ex-print.ex-committee-print{position:absolute;inset:0;width:190mm;visibility:visible;pointer-events:auto}
         .ex-committee-sheet{break-inside:avoid;break-after:page}
@@ -611,7 +618,7 @@ function QForm({ teachers, asg, onPrint, allRows, reload }: { teachers: Person[]
     <div className={card}>
       <h2 className="mb-3 font-bold">قرار تكليف معلم بإعداد أسئلة اختبار مادة ونماذج الإجابة وتصويرها وتغليفها</h2>
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="text-sm"><span className="mb-1 block font-medium">الأستاذ</span><select className={inp} value={t} onChange={(e) => pick(e.target.value)}><option value="">— اختر —</option>{teachers.map((x) => <option key={x.id}>{x.name}</option>)}</select></label>
+        <label className="text-sm"><span className="mb-1 block font-medium">الأستاذ</span><select className={inp} value={t} onChange={(e) => pick(e.target.value)}><option value="">— اختر —</option>{teachers.map((x) => <option key={x.id} value={x.name}>{x.name}</option>)}</select></label>
         <label className="text-sm"><span className="mb-1 block font-medium">الفصل الدراسي</span>{sel(sem, ["الأول", "الثاني", "الثالث"], setSem)}</label>
         <label className="text-sm"><span className="mb-1 block font-medium">العام الدراسي</span>{sel(yr, YEARS, setYr)}</label>
       </div>
@@ -647,7 +654,7 @@ function AckForm({ teachers, asg, onPrint }: { teachers: Person[]; asg: Asg[]; o
       <h2 className="mb-3 font-bold">استمارة إقرار إنهاء المقررات الدراسية في الموعد المحدد</h2>
       <div className="flex flex-wrap items-end gap-2">
         <label className="min-w-[14rem] flex-1 text-sm"><span className="mb-1 block font-medium">المعلم</span>
-          <select className={inp} value={t} onChange={(e) => pick(e.target.value)}><option value="">— اختر —</option><option value="__all">جميع المعلمين (نسخة لكل معلم)</option>{teachers.map((x) => <option key={x.id}>{x.name}</option>)}</select>
+          <select className={inp} value={t} onChange={(e) => pick(e.target.value)}><option value="">— اختر —</option><option value="__all">جميع المعلمين (نسخة لكل معلم)</option>{teachers.map((x) => <option key={x.id} value={x.name}>{x.name}</option>)}</select>
         </label>
         <Button disabled={!t} onClick={go}><Printer className="h-4 w-4" /> طباعة الاستمارة</Button>
       </div>
@@ -675,7 +682,7 @@ function PrintView({ p }: { p: { mode: "table" | "decision" | "decl" | "form"; k
           <p>نظرًا لقرب اختبارات الفصل الدراسي ( <b>{r.data["sem"]}</b> ) للعام الدراسي ( <b>{r.data["yr"]}</b> ) فقد تقرر تكليفكم بوضع الأسئلة ( <b>{r.data["rounds"]}</b> ) مع نماذج الإجابة وجدول المواصفات.</p>
           <table style={{ margin: "3mm 0" }}><thead><tr><th style={{ width: "8mm" }}>م</th><th>المادة</th><th>الصف</th></tr></thead><tbody>{(its.length ? its : [{ subject: "", grade: "" }]).map((x, i) => <tr key={i}><td>{arDigits(String(i + 1))}</td><td>{x.subject}</td><td>{x.grade}</td></tr>)}</tbody></table>
           <p style={{ fontWeight: 700 }}>ويراعى عند بناء وإعداد الأسئلة ونماذج الإجابة المعايير والشروط التالية:</p>
-          <p style={{ whiteSpace: "pre-wrap" }}>{r.data["crit"]}</p>
+          <div className="ex-question-criteria">{(r.data["crit"] || "").split(/\n+/).filter(line => line.trim()).map((line, i) => <p key={i}>{line}</p>)}</div>
           <table className="ex-question-signature"><tbody><tr><td style={{ border: "none", width: "50%" }}>اسم المعلم: {r.data["teacher"]}</td><td style={{ border: "none" }}>التوقيع: ...................</td></tr></tbody></table>
         </div></div>); })}
     </div>

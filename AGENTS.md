@@ -71,3 +71,5 @@
 
 
 - Hadouri departure uses nullable time/date on attendance_import_entries, header-scoped PDF/Excel extraction and the existing locked import RPC; enrich missing values only, reject conflicting or ambiguous dates, and show next-day departures on the original attendance-day screen/print without changing absence or lateness.
+
+- Question-decision print measures the same table/text styles before and during printing, distributes criteria and signatures across one A4 sheet, and scales only actual overflow; teacher options retain explicit identity values so whitespace cannot break assignment lookup.
