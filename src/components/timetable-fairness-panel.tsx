@@ -1,3 +1,4 @@
+import { subjectConcurrencyRules } from "@/lib/subject-concurrency";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowDownUp, CheckCircle2, LoaderCircle, Move, Save, Scale, WandSparkles } from "lucide-react";
@@ -82,7 +83,7 @@ export function TimetableFairnessPanel({ y, d, run }: Props) {
     periods: d.periods.map((period) => period.period_no),
     maxDaily: fair?.max_daily ?? 6, maxConsecutive: fair?.max_consecutive ?? 4, spreadSubjects: fair?.spread_subjects ?? true,
     afterBreak: d.allPeriods.filter((period) => !period.stage_id).sort((a, b) => a.sort - b.sort).filter((period, index, all) => period.kind === "teaching" && all[index - 1]?.kind === "break").map((period) => period.period_no),
-    rooms: Object.fromEntries(d.rooms.map((room) => [room.id, Math.max(1, room.capacity ?? 1)])),
+    subjectConcurrency: subjectConcurrencyRules(d.subjects), rooms: Object.fromEntries(d.rooms.map((room) => [room.id, Math.max(1, room.capacity ?? 1)])),
     teachers: Object.fromEntries(d.teachers.map((teacher) => [teacher.id, { maxDaily: teacher.max_daily ?? fair?.max_daily ?? 6, maxConsecutive: teacher.max_consecutive ?? fair?.max_consecutive ?? 4, maxGaps: teacher.max_gaps }])),
   }), [d, fair]);
   const unavailable = useMemo(() => new Set(d.avail.filter((item) => item.status === "unavailable").map((item) => `${item.tt_teacher_id}|${item.day}|${item.period}`)), [d.avail]);

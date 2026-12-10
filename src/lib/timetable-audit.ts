@@ -19,7 +19,7 @@ export type TimetableAudit = {
   totalChecks: number;
 };
 
-const criticalKinds = new Set(["teacher", "section", "unavailable", "room", "unplaced", "quota", "daily"]);
+const criticalKinds = new Set(["teacher", "section", "unavailable", "room", "subject_capacity", "subject_shared", "unplaced", "quota", "daily"]);
 const rank: Record<AuditSeverity, number> = { critical: 0, warning: 1, fairness: 2 };
 
 export function auditSeverity(issue: Conflict): AuditSeverity {
@@ -32,6 +32,8 @@ export function auditTitle(issue: Conflict, severity = auditSeverity(issue), sha
   if (severity === "fairness") return "ملاحظة عدالة";
   if (issue.kind === "teacher") return "خطأ حرج · تعارض معلم";
   if (issue.kind === "section") return "خطأ حرج · تعارض فصل";
+  if (issue.kind === "subject_capacity") return "خطأ حرج · سعة المادة";
+  if (issue.kind === "subject_shared") return "خطأ حرج · الحصص المشتركة";
   if (issue.kind === "room") return "خطأ حرج · تعارض قاعة";
   if (issue.kind === "unavailable") return "خطأ حرج · وقت غير متاح";
   if (issue.kind === "unplaced") return "خطأ حرج · حصص ناقصة";
@@ -84,6 +86,7 @@ export function buildTimetableAudit(options: {
   const warnings = mapped.filter((issue) => issue.severity === "warning");
   const fairness = mapped.filter((issue) => issue.severity === "fairness");
   const checks: { label: string; ok: boolean }[] = [
+    ...(Object.values(rules.subjectConcurrency ?? {}).some(r => r.capacity != null || r.sharedDaily != null || Object.keys(r.days).length) ? [{ label: "سعة المواد والحصص المشتركة ضمن الحدود", ok: !mapped.some(issue => ["subject_capacity", "subject_shared"].includes(issue.kind)) }] : []),
     { label: "لا تعارض بين المعلمين", ok: !mapped.some((issue) => issue.kind === "teacher") },
     { label: "لا تعارض بين الفصول والمجموعات", ok: !mapped.some((issue) => issue.kind === "section") },
     { label: "القاعات ضمن السعة", ok: !mapped.some((issue) => issue.kind === "room") },

@@ -1,3 +1,4 @@
+import { addSubjectCell, subjectPlacementIssue, subjectConcurrencyIssues, type SubjectCell, type SubjectConcurrency } from "./subject-concurrency";
 /** محرك توزيع بطاقات الحصص على الجدول — منطق خالص قابل للاختبار. */
 export type BuilderCard = {
   id: string; teacher: string | null; section: string; subject: string; weekly: number;
@@ -5,7 +6,7 @@ export type BuilderCard = {
   teacherMaxDaily?: number | null; teacherMaxConsecutive?: number | null; teacherMaxGaps?: number | null; restDay?: number | null;
 };
 export type BuilderSlot = { card_id: string; day: number; period: number; locked?: boolean; room_id?: string | null; tt_teacher_id?: string | null };
-export type BuilderRules = { days: number[]; periods: number[]; maxDaily: number; maxConsecutive: number; spreadSubjects: boolean; afterBreak?: number[]; rooms?: Record<string, number>; teachers?: Record<string, { maxDaily: number; maxConsecutive: number; maxGaps: number | null }> };
+export type BuilderRules = { days: number[]; periods: number[]; maxDaily: number; maxConsecutive: number; spreadSubjects: boolean; afterBreak?: number[]; subjectConcurrency?: Record<string, SubjectConcurrency>; rooms?: Record<string, number>; teachers?: Record<string, { maxDaily: number; maxConsecutive: number; maxGaps: number | null }> };
 export type Unavailable = Set<string>; // `${teacher}|${day}|${period}`
 export type GeneratorWeights = { spread: number; heavy: number; gaps: number; doubles: number; preferences: number; relations: number; fairness: number };
 export const DEFAULT_GENERATOR_WEIGHTS: GeneratorWeights = { spread: 8, heavy: 6, gaps: 7, doubles: 7, preferences: 6, relations: 8, fairness: 5 };
@@ -24,7 +25,7 @@ export type BuilderRelation = {
   capacity?: number | null;
 };
 export type Conflict = {
-  kind: "teacher" | "section" | "unavailable" | "daily" | "consecutive" | "unplaced" | "relation" | "room" | "subject_daily" | "gaps" | "quota" | "undesirable";
+  kind: "teacher" | "section" | "unavailable" | "daily" | "consecutive" | "unplaced" | "relation" | "room" | "subject_daily" | "gaps" | "quota" | "undesirable" | "subject_capacity" | "subject_shared";
   message: string;
   cardId?: string;
   relatedCardId?: string;
@@ -61,12 +62,14 @@ function seeded(seed: number) {
 }
 
 class Grid {
+  subjectCells = new Map<string, SubjectCell>();
   teacher = new Map<string, string>(); section = new Map<string, { id: string; group: string | null }[]>();
   tDay = new Map<string, number>(); subDay = new Map<string, number>(); tCells = new Set<string>(); rooms = new Map<string, number>();
   constructor(private cards: Map<string, BuilderCard>) {}
   add(s: BuilderSlot) {
     const original = this.cards.get(s.card_id); if (!original) return;
     const c = { ...original, teacher: s.tt_teacher_id ?? original.teacher };
+    addSubjectCell(this.subjectCells, c.subject, c.section, c.id, s.day, s.period);
     if (c.teacher) { this.teacher.set(key(c.teacher, s.day, s.period), c.id); this.tCells.add(key(c.teacher, s.day, s.period)); this.tDay.set(key(c.teacher, s.day), (this.tDay.get(key(c.teacher, s.day)) ?? 0) + 1); }
     const sk = key(c.section, s.day, s.period); this.section.set(sk, [...(this.section.get(sk) ?? []), { id: c.id, group: c.group ?? null }]);
     this.subDay.set(key(c.section, c.subject, s.day), (this.subDay.get(key(c.section, c.subject, s.day)) ?? 0) + 1);
@@ -81,6 +84,7 @@ class Grid {
 }
 
 export function canPlace(g: Grid, c: BuilderCard, day: number, period: number, rules: BuilderRules, unavailable: Unavailable, subjectCap: number, roomId?: string | null) {
+  if (subjectPlacementIssue(g.subjectCells, c.subject, c.section, day, period, rules.subjectConcurrency?.[c.subject])) return false;
   if (groupsClash((g.section.get(key(c.section, day, period)) ?? []).map((x) => x.group), c.group ?? null)) return false;
   if ((g.subDay.get(key(c.section, c.subject, day)) ?? 0) >= subjectCap) return false;
   const room = roomId === undefined ? c.room : roomId;
@@ -326,6 +330,8 @@ export function explainUnplaced(cards: BuilderCard[], rules: BuilderRules, unava
     const reasons = new Set<string>();
     for (const day of rules.days) for (const period of rules.periods) {
       const candidate = { card_id: cardId, day, period };
+      const subjectIssue = subjectPlacementIssue(g.subjectCells, c.subject, c.section, day, period, rules.subjectConcurrency?.[c.subject]);
+      if (subjectIssue) reasons.add(subjectIssue);
       if (canPlace(g, c, day, period, rules, unavailable, Math.max(1, c.maxDaily ?? rules.periods.length)) && canPlaceRelation(relations, cardId, candidate, otherSlots)) continue;
       if (groupsClash((g.section.get(key(c.section, day, period)) ?? []).map((x) => x.group), c.group ?? null)) reasons.add("الفصل أو المجموعة مشغول في كل الخانات الممكنة");
       const room = c.room;
@@ -345,6 +351,7 @@ export function explainUnplaced(cards: BuilderCard[], rules: BuilderRules, unava
 export function testTimetable(cards: BuilderCard[], slots: BuilderSlot[], rules: BuilderRules, unavailable: Unavailable, names: { card: (id: string) => string } = { card: (id) => id }, relations: BuilderRelation[] = []) {
   const map = new Map(cards.map((c) => [c.id, c]));
   const out: Conflict[] = [];
+  const subjectCells = new Map<string, SubjectCell>();
   const t = new Map<string, string>(), s = new Map<string, { id: string; group: string | null }[]>(), count = new Map<string, number>();
   const daily = new Map<string, { n: number; cap: number; cardId: string; day: number }>();
   const subjectDaily = new Map<string, { n: number; cap: number; cardId: string; day: number }>();
@@ -352,6 +359,7 @@ export function testTimetable(cards: BuilderCard[], slots: BuilderSlot[], rules:
   for (const sl of slots) {
     const original = map.get(sl.card_id); if (!original) continue;
     const c = { ...original, teacher: sl.tt_teacher_id ?? original.teacher };
+    addSubjectCell(subjectCells, c.subject, c.section, c.id, sl.day, sl.period);
     count.set(c.id, (count.get(c.id) ?? 0) + 1);
     if ((c.avoidFirst && sl.period === rules.periods[0]) || (c.avoidAfterBreak && rules.afterBreak?.includes(sl.period))) out.push({ kind: "undesirable", cardId: c.id, day: sl.day, period: sl.period, message: `${names.card(c.id)}: موقع غير مفضل ${sl.period === rules.periods[0] ? "في الحصة الأولى" : "بعد الفسحة مباشرة"}` });
     const sk = key(c.section, sl.day, sl.period);
@@ -416,6 +424,7 @@ export function testTimetable(cards: BuilderCard[], slots: BuilderSlot[], rules:
     const remainder = c.weekly % size;
     if (runs.length !== (remainder ? 1 : 0) || (remainder && runs[0] !== remainder)) out.push({ kind: "consecutive", cardId: c.id, ...(first ? { day: first.day, period: first.period } : {}), message: `${names.card(c.id)}: يلزم تجميع الحصص في مجموعات من ${size} حصص متتالية` });
   });
+  out.push(...subjectConcurrencyIssues(subjectCells, rules.subjectConcurrency));
   out.push(...relationIssues(cards, slots, relations, names));
   return out;
 }

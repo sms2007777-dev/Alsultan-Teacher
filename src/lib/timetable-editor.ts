@@ -3,7 +3,7 @@ import { testTimetable, type BuilderCard, type BuilderRelation, type BuilderRule
 export type PlacementStatus = "suitable" | "warning" | "blocked";
 export type PlacementEvaluation = { slots: BuilderSlot[]; status: PlacementStatus; issues: Conflict[] };
 
-const critical = (c: Conflict) => ["teacher", "section", "unavailable", "room"].includes(c.kind) || (c.kind === "relation" && c.strength === "required");
+const critical = (c: Conflict) => ["teacher", "section", "unavailable", "room", "subject_capacity", "subject_shared"].includes(c.kind) || (c.kind === "relation" && c.strength === "required");
 const warning = (c: Conflict) => ["daily", "consecutive", "subject_daily", "gaps", "undesirable"].includes(c.kind) || (c.kind === "relation" && c.strength === "preferred");
 const signature = (c: Conflict) => [c.kind, c.cardId, c.relatedCardId, c.day, c.period, c.relationId, c.message].join("|");
 

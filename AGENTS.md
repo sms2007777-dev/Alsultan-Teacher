@@ -73,3 +73,5 @@
 - Hadouri departure uses nullable time/date on attendance_import_entries, header-scoped PDF/Excel extraction and the existing locked import RPC; enrich missing values only, reject conflicting or ambiguous dates, and show next-day departures on the original attendance-day screen/print without changing absence or lateness.
 
 - Question decisions use tagged exam_records JSON snapshots of teacher, term, year, criteria and per-subject exam types; shared question-decision.ts serialization preserves saved reprints independently of template edits. Their print fits font size after fonts/seals load without zooming the full-width document, keeping balanced A4 margins and one page; explicit teacher values preserve assignment lookup. Changing teacher starts an independent decision, and the shared update-ID guard permits edits only to the opened teacher’s record.
+
+- Subject concurrency limits live on tt_subjects; subject-concurrency.ts counts distinct sections per cell and shared cells per day for generator, editor, fairness and audit, so room overrides cannot bypass playground limits. Copy-year preserves them; shared-limit approval cannot be overridden.

@@ -1,3 +1,5 @@
+import { SubjectConcurrencySettings } from "@/components/subject-concurrency-settings";
+import { subjectConcurrencyRules } from "@/lib/subject-concurrency";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -52,7 +54,7 @@ type RelationRow = { id: string; name: string; kind: string; card_a: string; car
 type Data = {
   days: { id: string; day_index: number; name: string; active: boolean }[]; periods: Period[]; allPeriods: Period[]; special: { id: string; day_date: string; note: string; periods: unknown }[];
   holidays: { id: string; name: string; start_date: string; end_date: string; kind: string }[]; stages: { id: string; name: string }[]; rooms: { id: string; name: string; capacity: number | null; kind: string }[]; classGroups: { id: string; section_id: string; name: string }[];
-  subjects: { id: string; name: string; short_name: string; color: string; kind: string; room_id: string | null; max_daily: number; allow_double: boolean; heavy: boolean; needs_room: boolean; avoid_first?: boolean; avoid_after_break?: boolean }[]; quotas: { id: string; subject_id: string; grade_id: string; weekly: number }[];
+  subjects: { id: string; name: string; short_name: string; color: string; kind: string; room_id: string | null; max_daily: number; allow_double: boolean; heavy: boolean; needs_room: boolean; avoid_first?: boolean; avoid_after_break?: boolean; concurrent_capacity?: number | null; shared_daily_limit?: number | null; shared_day_limits?: unknown }[]; quotas: { id: string; subject_id: string; grade_id: string; weekly: number }[];
   teachers: { id: string; teacher_id: string | null; full_name: string; specialization: string; max_load: number; short_name: string; phone: string; color: string; stage_ids: string[]; subject_ids: string[]; is_vacant: boolean; max_daily: number | null; max_consecutive: number | null; max_gaps: number | null; rest_day: number | null }[];
   avail: { id: string; tt_teacher_id: string; day: number; period: number; status: string }[]; roles: { id: string; tt_teacher_id: string; role: string; reduction: number }[];
   grades: { id: string; name: string; sort: number; stage_id: string | null }[]; sections: { id: string; grade_id: string; name: string; homeroom_teacher_id: string | null; room_id: string | null; students: number | null }[];
@@ -484,6 +486,7 @@ function SubjectsSec({ y, d, run }: SecProps) {
           <label className="block text-sm text-muted-foreground">القاعة المطلوبة<select className={`${inp} mt-1 text-foreground`} value={subj.room_id ?? ""} onChange={(e) => updS({ room_id: e.target.value || null })}><option value="">الفصل الدراسي</option>{d.rooms.map((r) => <option key={r.id} value={r.id}>{r.name}{r.capacity ? ` · يتسع لـ ${ar(r.capacity)} فصول` : ""}</option>)}</select></label>
           {subj.room_id && <label className="block text-sm text-muted-foreground">سعة القاعة (عدد الفصول في الوقت نفسه)<input type="number" min={1} max={10} className={`${inp} mt-1 text-foreground`} defaultValue={d.rooms.find((r) => r.id === subj.room_id)?.capacity ?? 1} key={subj.room_id} onBlur={(e) => run(() => must(tb("tt_rooms").update({ capacity: Number(e.target.value) || 1 }).eq("id", subj.room_id)))} /></label>}
           <label className="block text-sm text-muted-foreground">أقصى حصص يومية للفصل<select className={`${inp} mt-1 text-foreground`} value={subj.max_daily} onChange={(e) => updS({ max_daily: Number(e.target.value) })}>{[1, 2, 3].map((n) => <option key={n} value={n}>{ar(n)} حصة</option>)}</select></label>
+          <SubjectConcurrencySettings key={`${subj.id}:${subj.concurrent_capacity}:${subj.shared_daily_limit}:${JSON.stringify(subj.shared_day_limits)}`} yearId={y.id} subject={subj} days={d.days} cards={d.cards} slots={d.slots} run={run} />
           {tog("حصتان متتاليتان", "allow_double")}{tog("مادة ثقيلة", "heavy")}{tog("تتطلب قاعة خاصة", "needs_room")}
           {!d.rooms.length && <p className="text-xs text-muted-foreground">أضف القاعات والمعامل من الإعدادات لاختيارها هنا.</p>}
         </div>
@@ -762,7 +765,7 @@ function useEngine(d: Data) {
   return useMemo(() => {
     const cards: BuilderCard[] = d.cards.map((c) => ({ id: c.id, teacher: c.tt_teacher_id, section: c.section_id, subject: c.subject_id, weekly: c.weekly, group: c.class_group_id, consecutive: c.consecutive, avoidFirst: d.subjects.find((x) => x.id === c.subject_id)?.avoid_first ?? false, avoidAfterBreak: d.subjects.find((x) => x.id === c.subject_id)?.avoid_after_break ?? false, room: c.room_id ?? d.subjects.find((x) => x.id === c.subject_id)?.room_id ?? null, teacherMaxDaily: d.teachers.find((t) => t.id === c.tt_teacher_id)?.max_daily ?? null, teacherMaxConsecutive: d.teachers.find((t) => t.id === c.tt_teacher_id)?.max_consecutive ?? null, teacherMaxGaps: d.teachers.find((t) => t.id === c.tt_teacher_id)?.max_gaps ?? null, maxDaily: d.subjects.find((x) => x.id === c.subject_id)?.max_daily ?? 1, heavy: d.subjects.find((x) => x.id === c.subject_id)?.heavy ?? false }));
     const f = d.fair ?? { max_daily: 6, max_consecutive: 4, spread_subjects: true };
-    const rules = { days: d.days.filter((x) => x.active).map((x) => x.day_index), periods: d.periods.map((p) => p.period_no), maxDaily: f.max_daily, maxConsecutive: f.max_consecutive, spreadSubjects: f.spread_subjects, afterBreak: d.allPeriods.filter((p) => !p.stage_id).sort((a,b) => a.sort-b.sort).filter((p,i,all) => p.kind === "teaching" && all[i-1]?.kind === "break").map((p) => p.period_no), rooms: Object.fromEntries(d.rooms.map((r) => [r.id, r.capacity ?? 1])), teachers: Object.fromEntries(d.teachers.map((t) => [t.id, { maxDaily: t.max_daily ?? f.max_daily, maxConsecutive: t.max_consecutive ?? f.max_consecutive, maxGaps: t.max_gaps }])) };
+    const rules = { days: d.days.filter((x) => x.active).map((x) => x.day_index), periods: d.periods.map((p) => p.period_no), maxDaily: f.max_daily, maxConsecutive: f.max_consecutive, spreadSubjects: f.spread_subjects, afterBreak: d.allPeriods.filter((p) => !p.stage_id).sort((a,b) => a.sort-b.sort).filter((p,i,all) => p.kind === "teaching" && all[i-1]?.kind === "break").map((p) => p.period_no), subjectConcurrency: subjectConcurrencyRules(d.subjects), rooms: Object.fromEntries(d.rooms.map((r) => [r.id, r.capacity ?? 1])), teachers: Object.fromEntries(d.teachers.map((t) => [t.id, { maxDaily: t.max_daily ?? f.max_daily, maxConsecutive: t.max_consecutive ?? f.max_consecutive, maxGaps: t.max_gaps }])) };
     const un = new Set(d.avail.filter((a) => a.status === "unavailable").map((a) => `${a.tt_teacher_id}|${a.day}|${a.period}`));
     return { cards, rules, un, relations: d.relations };
   }, [d]);
@@ -792,6 +795,7 @@ function useAudit(d: Data) {
 function TestSec({ y, d, run }: SecProps) {
   const n = useNames(d), eng = useEngine(d), audit = useAudit(d);
   async function approve(override: boolean) {
+    if (audit.critical.some(issue => ["subject_capacity", "subject_shared"].includes(issue.kind))) { toast.error("أصلح حدود سعة المادة والحصص المشتركة قبل الاعتماد"); return; }
     await run(async () => {
       const ex = await must(supabase.from("teacher_schedule").select("id, teacher_id, day, period, subject, grade, section"));
       const rows = d.slots.flatMap((s) => {

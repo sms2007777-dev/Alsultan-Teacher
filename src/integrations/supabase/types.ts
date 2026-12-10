@@ -7575,6 +7575,7 @@ export type Database = {
           avoid_after_break: boolean
           avoid_first: boolean
           color: string
+          concurrent_capacity: number | null
           created_at: string
           heavy: boolean
           id: string
@@ -7583,6 +7584,8 @@ export type Database = {
           name: string
           needs_room: boolean
           room_id: string | null
+          shared_daily_limit: number | null
+          shared_day_limits: NonNullable<Json>
           short_name: string
           sort: number
           year_id: string
@@ -7593,6 +7596,7 @@ export type Database = {
           avoid_after_break?: boolean
           avoid_first?: boolean
           color?: string
+          concurrent_capacity?: number | null
           created_at?: string
           heavy?: boolean
           id?: string
@@ -7601,6 +7605,8 @@ export type Database = {
           name: string
           needs_room?: boolean
           room_id?: string | null
+          shared_daily_limit?: number | null
+          shared_day_limits?: NonNullable<Json>
           short_name?: string
           sort?: number
           year_id: string
@@ -7610,6 +7616,7 @@ export type Database = {
           avoid_after_break?: boolean
           avoid_first?: boolean
           color?: string
+          concurrent_capacity?: number | null
           created_at?: string
           heavy?: boolean
           id?: string
@@ -7618,6 +7625,8 @@ export type Database = {
           name?: string
           needs_room?: boolean
           room_id?: string | null
+          shared_daily_limit?: number | null
+          shared_day_limits?: NonNullable<Json>
           short_name?: string
           sort?: number
           year_id?: string

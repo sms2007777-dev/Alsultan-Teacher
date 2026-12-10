@@ -1,3 +1,4 @@
+import { subjectConcurrencyRules } from "@/lib/subject-concurrency";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, ArrowDownUp, CheckCircle2, ChevronLeft, ClipboardCopy, Copy, FileClock, Info, Lightbulb, Lock, LockOpen, Plus, Redo2, Save, Search, Shuffle, Trash2, Undo2, UserRound, WandSparkles, X } from "lucide-react";
@@ -23,7 +24,7 @@ export type TimetableData = {
   stages: { id: string; name: string }[];
   periods: Period[]; allPeriods: Period[];
   rooms: { id: string; name: string; capacity: number | null; kind: string }[];
-  subjects: { id: string; name: string; short_name: string; color: string; kind: string; room_id: string | null; max_daily: number; allow_double: boolean; heavy: boolean; needs_room: boolean; avoid_first?: boolean; avoid_after_break?: boolean }[];
+  subjects: { id: string; name: string; short_name: string; color: string; kind: string; room_id: string | null; max_daily: number; allow_double: boolean; heavy: boolean; needs_room: boolean; avoid_first?: boolean; avoid_after_break?: boolean; concurrent_capacity?: number | null; shared_daily_limit?: number | null; shared_day_limits?: unknown }[];
   teachers: { id: string; teacher_id: string | null; full_name: string; specialization: string; max_load: number; short_name: string; phone: string; color: string; stage_ids: string[]; subject_ids: string[]; is_vacant: boolean; max_daily: number | null; max_consecutive: number | null; max_gaps: number | null; rest_day: number | null }[];
   avail: { id: string; tt_teacher_id: string; day: number; period: number; status: string }[];
   roles: { id: string; tt_teacher_id: string; role: string; reduction: number }[];
@@ -49,7 +50,7 @@ const statusClass: Record<PlacementStatus, string> = {
   blocked: "border-destructive bg-destructive/10 ring-2 ring-destructive/30",
 };
 const conflictGroup = (c: Conflict): Filter => {
-  if (["teacher", "section", "unavailable", "room"].includes(c.kind) || (c.kind === "relation" && c.strength === "required")) return "critical";
+  if (["teacher", "section", "unavailable", "room", "subject_capacity", "subject_shared"].includes(c.kind) || (c.kind === "relation" && c.strength === "required")) return "critical";
   if (["unplaced", "quota"].includes(c.kind)) return "quota";
   return "warning";
 };
@@ -105,7 +106,7 @@ export function TimetableWorkspace({ y, d: saved, run, focus: focusRequest }: Pr
     return { id: c.id, teacher: c.tt_teacher_id, section: c.section_id, subject: c.subject_id, weekly: c.weekly, group: c.class_group_id, consecutive: c.consecutive, avoidFirst: subject?.avoid_first ?? false, avoidAfterBreak: subject?.avoid_after_break ?? false, maxDaily: subject?.max_daily ?? 1, room: c.room_id ?? subject?.room_id ?? null, heavy: subject?.heavy ?? false, teacherMaxDaily: teacher?.max_daily ?? null, teacherMaxConsecutive: teacher?.max_consecutive ?? null, teacherMaxGaps: teacher?.max_gaps ?? null, restDay: teacher?.rest_day ?? null };
   }), [d]);
   const fair = d.fair ?? { max_daily: 6, max_consecutive: 4, spread_subjects: true };
-  const rules = useMemo(() => ({ days: d.days.filter((x) => x.active).map((x) => x.day_index), periods: d.periods.map((p) => p.period_no), maxDaily: fair.max_daily, maxConsecutive: fair.max_consecutive, spreadSubjects: fair.spread_subjects, afterBreak: d.allPeriods.filter((p) => !p.stage_id).sort((a,b) => a.sort-b.sort).filter((p,i,all) => p.kind === "teaching" && all[i-1]?.kind === "break").map((p) => p.period_no), rooms: Object.fromEntries(d.rooms.map((r) => [r.id, Math.max(1, r.capacity ?? 1)])), teachers: Object.fromEntries(d.teachers.map((t) => [t.id, { maxDaily: t.max_daily ?? fair.max_daily, maxConsecutive: t.max_consecutive ?? fair.max_consecutive, maxGaps: t.max_gaps }])) }), [d, fair.max_daily, fair.max_consecutive, fair.spread_subjects]);
+  const rules = useMemo(() => ({ days: d.days.filter((x) => x.active).map((x) => x.day_index), periods: d.periods.map((p) => p.period_no), maxDaily: fair.max_daily, maxConsecutive: fair.max_consecutive, spreadSubjects: fair.spread_subjects, afterBreak: d.allPeriods.filter((p) => !p.stage_id).sort((a,b) => a.sort-b.sort).filter((p,i,all) => p.kind === "teaching" && all[i-1]?.kind === "break").map((p) => p.period_no), subjectConcurrency: subjectConcurrencyRules(d.subjects), rooms: Object.fromEntries(d.rooms.map((r) => [r.id, Math.max(1, r.capacity ?? 1)])), teachers: Object.fromEntries(d.teachers.map((t) => [t.id, { maxDaily: t.max_daily ?? fair.max_daily, maxConsecutive: t.max_consecutive ?? fair.max_consecutive, maxGaps: t.max_gaps }])) }), [d, fair.max_daily, fair.max_consecutive, fair.spread_subjects]);
   const unavailable = useMemo(() => new Set(d.avail.filter((a) => a.status === "unavailable").map((a) => `${a.tt_teacher_id}|${a.day}|${a.period}`)), [d.avail]);
   const preferred = useMemo(() => new Set(d.avail.filter((a) => a.status === "preferred").map((a) => `${a.tt_teacher_id}|${a.day}|${a.period}`)), [d.avail]);
   const conflicts = useMemo(() => testTimetable(engineCards, slots, rules, unavailable, { card: names.card }, d.relations), [engineCards, slots, rules, unavailable, names, d.relations]);
