@@ -1,3 +1,4 @@
+import { fitHadouriPrint } from "@/lib/hadouri-print";
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DayOffBanner, useSchoolDayOff } from "@/hooks/use-school-day-off";
 import { createPortal } from 'react-dom';
@@ -66,16 +67,16 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
       const sheet = printRef.current;
       const content = sheet?.querySelector<HTMLElement>('.hadouri-print-content');
       if (!sheet || !content) { clear(); return; }
-      content.style.removeProperty('transform');
-      const scale = Math.min(1, (sheet.clientHeight - 2) / Math.max(content.scrollHeight, 1));
-      content.style.setProperty('transform', `scale(${scale})`);
+      fitHadouriPrint(sheet);
       document.body.classList.add('printing-hadouri');
       await printPage();
     };
+    const fit = () => { if (printRef.current) fitHadouriPrint(printRef.current); };
+    window.addEventListener('school-stamp-ready', fit);
     window.addEventListener('afterprint', clear, { once: true });
     const timeout = setTimeout(clear, 15000);
     void ready();
-    return () => { active = false; clearTimeout(timeout); document.body.classList.remove('printing-hadouri'); window.removeEventListener('afterprint', clear); };
+    return () => { active = false; clearTimeout(timeout); document.body.classList.remove('printing-hadouri'); window.removeEventListener('afterprint', clear); window.removeEventListener('school-stamp-ready', fit); };
   }, [printing]);
   const byKey = useMemo(() => new Map(day?.people.map(p => [personKey(p), p]) ?? []), [day]);
   const selected = rows.filter(r => !r.excluded);
