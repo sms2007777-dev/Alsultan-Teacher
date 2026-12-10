@@ -32,4 +32,20 @@ describe("احتساب الفترات المستقلة", () => {
   it("يحافظ على مسار مستقل لكل فصل", () => {
     expect(buildTracks(buildResults([result("a", "p1", 30, 60), result("b", "p1", 50, 60, "الثاني")]))).toHaveLength(2);
   });
+  it("يربط الفترة الأولى المرصودة للكل بالفترة الثانية المرصودة لكل فصل على حدة دون خلط طالبين متشابهي الاسم", () => {
+    const p1All = { ...result("p1-all", "p1", 54, 60), grade: "السادس ابتدائي الكل", section: "السادس / الكل" };
+    const p2A = { ...result("p2-a", "p2", 48, 60), grade: "السادس", section: "السادس / أ" };
+    const rows = weightedResults([p1All, p2A]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.score).toBe(51);
+    expect(rows[0]?.cls).toBe("السادس / أ");
+    const tracks = buildTracks(buildResults([p1All, p2A]));
+    expect(tracks).toHaveLength(1);
+    expect(tracks[0]?.by.p1?.score).toBe(54);
+    expect(tracks[0]?.by.p2?.score).toBe(48);
+    // نفس الاسم في فصلين مختلفين يبقى مستقلًا
+    const p2B = { ...result("p2-b", "p2", 30, 60), grade: "السادس", section: "السادس / ب" };
+    const separated = weightedResults([p2A, p2B]);
+    expect(separated).toHaveLength(2);
+  });
 });

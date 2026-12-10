@@ -49,7 +49,7 @@ export function maskStudentNumber(sourceKey: string | null): string {
 function sectionCode(value: string): string {
   const arabicDigits = "٠١٢٣٤٥٦٧٨٩";
   const normalized = value.replace(/[٠-٩]/g, d => String(arabicDigits.indexOf(d))).replace(/[أإآ]/g, "ا").trim();
-  const part = normalized.includes("/") ? normalized.split("/").at(-1)!.trim() : normalized.split(/\s+/).at(-1) ?? "";
+  const part = /[\/\-]/.test(normalized) ? normalized.split(/[\/\-]/).at(-1)!.trim() : normalized.split(/\s+/).at(-1) ?? "";
   if (part === "الكل") return "all";
   const letters: Record<string, string> = { ا: "1", ب: "2", ج: "3", د: "4", ه: "5", هـ: "5", و: "6" };
   return letters[part] ?? part.replace(/^الفصل\s*/, "");
@@ -88,8 +88,13 @@ function entriesForAnalysis(a: StudentLevelAnalysis, inferredPeriod?: string): E
   const period = String(w?.info?.period ?? "") || explicitPeriod(`${a.exam_type} ${a.title}`) || inferredPeriod || "other";
   const mode = w?.set?.mode === "compare" ? "compare" : "single";
   const periodic = mode === "single" && (period === "p1" || period === "p2");
-  const rows = w?.classes?.length
-    ? w.classes.slice(0, Math.max(0, Number(w.set?.count ?? w.classes.length))).flatMap(c => c.st.map(s => ({ name: s.n, section: c.name, a: s.a, b: s.b, unclear: false })))
+  const activeClasses = w?.classes?.slice(0, Math.max(0, Number(w.set?.count ?? w.classes.length))) ?? [];
+  const rows = activeClasses.length
+    ? activeClasses.flatMap(c => {
+        // إذا كان التحليل لفصل واحد محدد في الصف وبقي اسم التبويب الافتراضي «الفصل 1»، نعتمد فصل الصف الفعلي.
+        const effectiveSection = activeClasses.length === 1 && c.name.trim() === "الفصل 1" && specificSection(a.grade) ? a.grade : c.name;
+        return c.st.map(s => ({ name: s.n, section: effectiveSection, a: s.a, b: s.b, unclear: false }));
+      })
     : a.students.map(s => ({ name: s.name, section: a.section, a: s.score, b: null as number | null, unclear: s.unclear ?? false }));
   const plans = (w?.plans ?? []).filter(p => p.type === "rem" && p.status !== "done");
   const order = a.updated_at || a.created_at || a.exam_date || "";

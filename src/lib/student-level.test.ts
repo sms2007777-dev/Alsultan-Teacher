@@ -83,6 +83,31 @@ describe("بطاقة مستوى الطالب", () => {
     expect(scope.subjects[0]?.periodAverage).toBe(70);
   });
 
+  it("تربط الفترة الأولى (الكل) بالفترة الثانية المدخلة لكل فصل على حدة دون خلط الفصول", () => {
+    const p1All = analysis("طالب فصل أ", 54, "الرياضيات", 60);
+    p1All.id = "p1-all"; p1All.grade = "السادس ابتدائي الكل"; p1All.section = "السادس / الكل";
+    p1All.wizard!.classes = [{ name: "السادس / الكل", st: [{ n: "طالب فصل أ", a: 54, b: null }, { n: "طالب فصل ب", a: 36, b: null }] }];
+    const p2A = analysis("طالب فصل أ", 48, "الرياضيات", 60);
+    p2A.id = "p2-a"; p2A.grade = "السادس / أ"; p2A.section = "السادس / أ"; p2A.wizard!.info!.period = "p2";
+    p2A.wizard!.classes = [{ name: "السادس / أ", st: [{ n: "طالب فصل أ", a: 48, b: null }] }];
+    const p2B = analysis("طالب فصل ب", 48, "الرياضيات", 60);
+    p2B.id = "p2-b"; p2B.grade = "السادس / ب"; p2B.section = "الفصل 1"; p2B.wizard!.info!.period = "p2";
+    p2B.wizard!.classes = [{ name: "الفصل 1", st: [{ n: "طالب فصل ب", a: 48, b: null }] }];
+    const contacts: StudentLevelContact[] = [
+      { ...contact("طالب فصل أ", "import-student:1001"), grade: "السادس / أ" },
+      { ...contact("طالب فصل ب", "import-student:1002"), grade: "السادس / ب" },
+    ];
+    const payload = buildStudentLevelPayload(contacts, [p1All, p2A, p2B], [], null);
+    const cardA = payload.cards.find(c => c.name === "طالب فصل أ")!.scopes[0]!;
+    const cardB = payload.cards.find(c => c.name === "طالب فصل ب")!.scopes[0]!;
+    expect(cardA.subjects[0]?.p1).toEqual({ score: 54, max: 60 });
+    expect(cardA.subjects[0]?.p2).toEqual({ score: 48, max: 60 });
+    expect(cardA.subjects[0]?.periodAverage).toBe(85);
+    expect(cardB.subjects[0]?.p1).toEqual({ score: 36, max: 60 });
+    expect(cardB.subjects[0]?.p2).toEqual({ score: 48, max: 60 });
+    expect(cardB.subjects[0]?.periodAverage).toBe(70);
+  });
+
   it("تبقي اختباري المقارنة والعامين الدراسيين مستقلين", () => {
     const a = analysis("طالب مقارنة", 40);
     a.wizard!.set!.mode = "compare";

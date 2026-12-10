@@ -1,6 +1,6 @@
 /** التحليل الترابطي: يربط نتائج الطالب نفسه في المادة نفسها عبر الفترات من التحليلات المحفوظة فقط */
 import { normName } from "@/lib/schedule-utils";
-import { baseGrade } from "@/lib/grade-order";
+import { baseGrade, gradeRank } from "@/lib/grade-order";
 
 export type PeriodKey = "p1" | "p2" | "final" | "other";
 export const PERIODS: { key: PeriodKey; label: string }[] = [
@@ -17,6 +17,46 @@ export type PlanLink = { aid: string; id: string; title: string; type: "rem" | "
 
 const split = (s: unknown) => String(s ?? "").split(/[،,]/).map((x) => x.trim()).filter(Boolean);
 const isG = (v: unknown): v is number => typeof v === "number" && !isNaN(v);
+
+function gradeKey(value: string): string {
+  const rank = gradeRank(value);
+  return rank !== 99 ? String(rank) : baseGrade(value);
+}
+
+export function specificSectionKey(value: string): string {
+  const arabicDigits = "٠١٢٣٤٥٦٧٨٩";
+  const normalized = String(value ?? "").replace(/[٠-٩]/g, (d) => String(arabicDigits.indexOf(d))).replace(/[أإآ]/g, "ا").trim();
+  const part = /[\/\-]/.test(normalized) ? normalized.split(/[\/\-]/).at(-1)!.trim() : normalized.split(/\s+/).at(-1) ?? "";
+  if (!part || part === "الكل") return "";
+  const letters: Record<string, string> = { ا: "1", ب: "2", ج: "3", د: "4", ه: "5", هـ: "5", و: "6" };
+  const code = letters[part] ?? part.replace(/^الفصل\s*/, "");
+  return /^[1-9]\d*$/.test(code) ? code : "";
+}
+
+/** يجمع سجلات الطالب نفسه عبر الفترتين حتى لو رُصدت الأولى «الكل» والثانية لكل فصل على حدة، دون خلط طالبين بنفس الاسم في فصلين مختلفين */
+export function groupStudentPeriods<T extends { key: string; subject: string; grade: string; cls: string; year?: string; term?: string }>(rows: T[]): [string, T[]][] {
+  const byStudent = new Map<string, T[]>();
+  for (const r of rows) {
+    const base = [r.key, r.subject, gradeKey(r.grade), r.year ?? "", r.term ?? ""].join("|");
+    byStudent.set(base, [...(byStudent.get(base) ?? []), r]);
+  }
+  const out: [string, T[]][] = [];
+  for (const [base, list] of byStudent) {
+    const sections = new Set(list.map((r) => specificSectionKey(r.cls)).filter(Boolean));
+    if (sections.size <= 1) {
+      const sec = [...sections][0] ?? "";
+      out.push([`${base}|${sec}`, list]);
+    } else {
+      const splitBySec = new Map<string, T[]>();
+      for (const r of list) {
+        const sec = specificSectionKey(r.cls);
+        splitBySec.set(sec, [...(splitBySec.get(sec) ?? []), r]);
+      }
+      for (const [sec, sub] of splitBySec) out.push([`${base}|${sec}`, sub]);
+    }
+  }
+  return out;
+}
 
 /** يحدد الفترة من نص نوع الاختبار/العنوان؛ وإلا يرتّب الاختبارات الفترية زمنيًا (الأول = الفترة الأولى) */
 export function explicitPeriod(text: string): PeriodKey | null {
@@ -36,7 +76,7 @@ export function inferredPeriodicPeriods(list: AnalysisLike[]): Map<string, Perio
   for (const a of list) {
     const txt = `${a.exam_type} ${a.title ?? ""}`;
     const w = a.wizard?.info ?? {};
-    const g = [a.subject, baseGrade(a.grade), w.term ?? "", w.year ?? ""].join("|");
+    const g = [a.subject, gradeKey(a.grade), w.term ?? "", w.year ?? ""].join("|");
     const explicit: PeriodKey | null = w.period || explicitPeriod(txt);
     if (explicit === "p1" || explicit === "p2") {
       const seen = explicitSeen.get(g) ?? new Set<string>();
@@ -92,19 +132,18 @@ export type Track = { key: string; name: string; subject: string; grade: string;
 
 /** مسار الطالب في المادة: آخر نتيجة لكل فترة، والتغير بين أول وآخر فترة متاحة */
 export function buildTracks(rs: PRes[]): Track[] {
-  const m = new Map<string, PRes[]>();
-  rs.forEach((r) => { const k = [r.key, r.subject, r.grade, r.cls, r.year ?? "", r.term ?? ""].join("|"); m.set(k, [...(m.get(k) ?? []), r]); });
   const rank: Record<PeriodKey, number> = { p1: 1, p2: 2, other: 3, final: 4 };
-  return [...m.values()].flatMap((arr) => {
+  return groupStudentPeriods(rs).flatMap(([, arr]) => {
     const by: Partial<Record<PeriodKey, PRes>> = {};
     [...arr].sort((a, b) => a.date.localeCompare(b.date)).forEach((r) => (by[r.period] = r));
     const seq = (Object.keys(by) as PeriodKey[]).sort((a, b) => rank[a] - rank[b]).flatMap((k) => by[k] ? [by[k]] : []);
     const first = seq[0], last = seq[seq.length - 1];
     if (!first || !last) return [];
+    const cls = [...seq].reverse().find((r) => specificSectionKey(r.cls))?.cls || last.cls;
     const change = seq.length > 1 ? last.pct - first.pct : null;
     const failCount = seq.filter((x) => x.fail).length;
     const trend: Track["trend"] = change == null ? "single" : change > 2 ? "up" : change < -2 ? "down" : "flat";
-    return [{ key: first.key, name: last.name, subject: last.subject, grade: last.grade, cls: last.cls, teachers: [...new Set(arr.flatMap((x) => x.teachers))], by, first, last, change, trend, failCount, repeatedFail: failCount >= 2 }];
+    return [{ key: first.key, name: last.name, subject: last.subject, grade: last.grade, cls, teachers: [...new Set(arr.flatMap((x) => x.teachers))], by, first, last, change, trend, failCount, repeatedFail: failCount >= 2 }];
   });
 }
 
