@@ -1,4 +1,4 @@
-import { gradeRank } from "./grade-order";
+import { gradeRank, unifiedClassName } from "./grade-order";
 import { explicitPeriod, inferredPeriodicPeriods } from "./results-progress";
 
 export const STUDENT_LEVEL_REMEDIAL_NOTE = "عزيزي ولي الأمر، يحتاج ابنكم إلى متابعة تعليمية ودعم إضافي، ونأمل منكم متابعة تنفيذ الخطة العلاجية بالتنسيق مع معلم المادة؛ للإسهام في تحسين مستواه الدراسي ورفع نواتج تعلمه";
@@ -274,7 +274,7 @@ export function buildStudentLevelPayload(
       };
     }).filter(s => s.subjects.length > 0 || s.warnings.length > 0)
       .sort((a, b) => (scopeGroups.get(b.key)?.order ?? "").localeCompare(scopeGroups.get(a.key)?.order ?? "") || b.label.localeCompare(a.label, "ar"));
-    return { key: `name:${normalized}|${contact.grade}`, name: contact.student_name, studentNumber: maskStudentNumber(contact.source_key), grade: contact.grade || "غير محدد", scopes };
+    return { key: `name:${normalized}|${contact.grade}`, name: contact.student_name, studentNumber: maskStudentNumber(contact.source_key), grade: unifiedClassName(contact.grade) || contact.grade || "غير محدد", scopes };
   });
   const withResults = cards.filter(c => c.scopes.some(s => s.subjects.length > 0)).length;
   return {

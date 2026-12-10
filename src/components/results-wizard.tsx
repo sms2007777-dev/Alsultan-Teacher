@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { PlanDoc, ResultsPlans, type Plan } from "@/components/results-plans";
-import { gradeDisplay } from "@/lib/grade-order";
+import { gradeDisplay, gradeRank, shortGradeName, toArabicDigits } from "@/lib/grade-order";
 import type { SuccessAnalysis } from "@/lib/student-success";
 import { weightedForAnalysis, type AssessmentKind } from "@/lib/results-periods";
 import { PERIODS, type PeriodKey } from "@/lib/results-progress";
@@ -126,13 +126,9 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId, analyse
         return { ...next, set: { ...w.set, max, pass: max === 60 ? 35 : 20 } };
       }
       if (k !== "grade" || w.classes.some((c) => c.st.length)) return next;
-      // Selecting "<grade> الكل" creates one class per section; a single section creates one class.
-      const all = v.match(/^(.*) الكل$/);
-      let names: string[] = [];
-      if (all) names = [...new Set(opts.filter((o) => o.grade === all[1] && o.section).map((o) => o.section))].map((s) => `${all[1]} / ${s}`);
-      else if (v.includes(" / ")) names = [v];
-      if (!names.length) return next;
-      return { ...next, classes: names.map((name) => ({ name, st: [] })), set: { ...w.set, count: Math.min(names.length, 12) } };
+      const label = v.trim();
+      if (!label) return next;
+      return { ...next, classes: [{ name: label, st: [] }], set: { ...w.set, count: 1 } };
     });
     if (SHARED.includes(k) && sharedReady.current) {
       if (timer.current) clearTimeout(timer.current);
@@ -156,19 +152,35 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId, analyse
   const selT = splitT(W.info.teacher);
   const byT = (o: Opt) => !selT.length || selT.includes(o.teacher);
   const subjects = [...new Set(opts.filter(byT).map((o) => o.subject).filter(Boolean))];
-  const grades = [...new Set([...opts.filter((o) => byT(o) && (!W.info.subject || o.subject === W.info.subject)).map((o) => o.grade), ...GRADES].filter(Boolean))];
   const gradeOptions = (() => {
+    const filtered = opts.filter((o) => byT(o) && (!W.info.subject || o.subject === W.info.subject));
+    const byRank = new Map<number, Set<number>>();
+    for (const o of filtered.length ? filtered : opts) {
+      const r = gradeRank(o.grade);
+      if (r < 1 || r > 6 || /متوسط|ثانوي/.test(o.grade)) continue;
+      const set = byRank.get(r) ?? new Set<number>();
+      const sec = Number(String(o.section ?? "").replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^\d]/g, ""));
+      if (sec > 0) set.add(sec);
+      byRank.set(r, set);
+    }
+    if (!byRank.size) for (const [r, cnt] of [[1, 2], [2, 2], [3, 2], [4, 3], [5, 4], [6, 2]] as const) byRank.set(r, new Set(Array.from({ length: cnt }, (_, i) => i + 1)));
     const out: string[] = [];
-    for (const g of grades) {
-      out.push(`${g} الكل`);
-      for (const s of [...new Set(opts.filter((o) => o.grade === g && o.section).map((o) => o.section))]) out.push(`${g} / ${s}`);
+    for (const r of [...byRank.keys()].sort((a, b) => a - b)) {
+      const name = shortGradeName(String(r));
+      for (const sec of [...(byRank.get(r) ?? [])].sort((a, b) => a - b)) out.push(`${name} ${toArabicDigits(sec)}`);
+      out.push(`${name} الكل`);
     }
     return [...new Set([...out, W.info.grade].filter(Boolean))];
   })();
 
   const setCount = (n: number) => {
     if (n < W.classes.length && W.classes.slice(n).some((c) => c.st.length) && !confirm("الفصول المحذوفة تحتوي على درجات، هل تريد حذفها؟")) return;
-    setW((w) => { const cl = w.classes.slice(0, n); while (cl.length < n) cl.push({ name: "الفصل " + (cl.length + 1), st: [] }); return { ...w, classes: cl, set: { ...w.set, count: n } }; });
+    setW((w) => {
+      const short = shortGradeName(w.info.grade);
+      const cl = w.classes.slice(0, n);
+      while (cl.length < n) cl.push({ name: short ? `${short} ${toArabicDigits(cl.length + 1)}` : `الفصل ${cl.length + 1}`, st: [] });
+      return { ...w, classes: cl, set: { ...w.set, count: n } };
+    });
     if (cur >= n) setCur(0); if (view !== "all" && view >= n) setView("all");
   };
   const applyParsed = (list: WStudent[]) => {

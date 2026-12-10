@@ -108,6 +108,21 @@ describe("بطاقة مستوى الطالب", () => {
     expect(cardB.subjects[0]?.periodAverage).toBe(70);
   });
 
+  it("تطابق الصيغة الموحدة للفصول (أول ١، خامس ٣، خامس الكل) مع سجلات التواصل", () => {
+    const p1All = analysis("طالب خامس", 80, "العلوم", 100);
+    p1All.id = "p1-5all"; p1All.grade = "خامس الكل"; p1All.section = "خامس الكل";
+    p1All.wizard!.classes = [{ name: "خامس الكل", st: [{ n: "طالب خامس", a: 80, b: null }] }];
+    const p2Three = analysis("طالب خامس", 90, "العلوم", 100);
+    p2Three.id = "p2-53"; p2Three.grade = "خامس ٣"; p2Three.section = "خامس ٣"; p2Three.wizard!.info!.period = "p2";
+    p2Three.wizard!.classes = [{ name: "خامس ٣", st: [{ n: "طالب خامس", a: 90, b: null }] }];
+    const payload = buildStudentLevelPayload([{ ...contact("طالب خامس", "import-student:5555"), grade: "خامس ج" }], [p1All, p2Three], [], null);
+    const card = payload.cards[0]!;
+    expect(card.grade).toBe("خامس ٣");
+    expect(card.scopes[0]?.subjects[0]?.p1?.score).toBe(80);
+    expect(card.scopes[0]?.subjects[0]?.p2?.score).toBe(90);
+    expect(card.scopes[0]?.subjects[0]?.periodAverage).toBe(85);
+  });
+
   it("تبقي اختباري المقارنة والعامين الدراسيين مستقلين", () => {
     const a = analysis("طالب مقارنة", 40);
     a.wizard!.set!.mode = "compare";
@@ -149,8 +164,8 @@ describe("بطاقة مستوى الطالب", () => {
     b.wizard!.classes![0]!.name = "الرابع / ب";
     const contacts = [contact("طالب نفس الاسم"),{...contact("طالب نفس الاسم", "another"),grade:"السادس / أ"}];
     const payload = buildStudentLevelPayload(contacts,[a,b],[],null);
-    expect(payload.cards.find(c=>c.grade==="الرابع / أ")?.scopes[0]?.subjects.map(s=>s.subject)).toEqual(["العلوم"]);
-    expect(payload.cards.find(c=>c.grade==="السادس / أ")?.scopes).toHaveLength(0);
+    expect(payload.cards.find(c=>c.grade==="رابع ١")?.scopes[0]?.subjects.map(s=>s.subject)).toEqual(["العلوم"]);
+    expect(payload.cards.find(c=>c.grade==="سادس ١")?.scopes).toHaveLength(0);
   });
 
   it("يمنع ربط تهجئة بديلة عند اشتراك حسابي طالبين في الهوية نفسها", () => {
