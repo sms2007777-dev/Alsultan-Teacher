@@ -24,7 +24,7 @@ describe("بطاقة مستوى الطالب", () => {
     expect(payload.cards[0]?.scopes[0]?.totalMax).toBe(800);
   });
 
-  it("لا تدمج الفترتين الأولى والثانية أو النهائي", () => {
+  it("تعرض الفترة الأولى والثانية جنبًا إلى جنب في البطاقة نفسها مع معدل الفترات من ١٠٠ دون تقدير وتبقي النهائي مستقلًا", () => {
     const first = analysis("طالب فترات", 40);
     const second = analysis("طالب فترات", 70);
     first.id = "first"; second.id = "second";
@@ -34,8 +34,53 @@ describe("بطاقة مستوى الطالب", () => {
     const final = analysis("طالب فترات", 90);
     final.id = "final"; final.wizard!.info!.period = "final";
     const scopes = buildStudentLevelPayload([contact("طالب فترات")], [first, second, final], [], null).cards[0]!.scopes;
-    expect(scopes).toHaveLength(3);
-    expect(scopes.map(s => s.total).sort((a,b) => a-b)).toEqual([40,70,90]);
+    expect(scopes).toHaveLength(2);
+    const periodic = scopes.find(s => s.kind === "periodic")!;
+    const finalScope = scopes.find(s => s.kind === "exam")!;
+    expect(periodic.subjects[0]?.p1).toEqual({ score: 40, max: 100 });
+    expect(periodic.subjects[0]?.p2).toEqual({ score: 70, max: 100 });
+    expect(periodic.subjects[0]?.periodAverage).toBe(55);
+    expect(periodic.periodAverage).toBe(55);
+    expect(periodic.level).toBe("");
+    expect(finalScope.total).toBe(90);
+    expect(finalScope.level).toBe("ممتاز");
+  });
+
+  it("تحسب معدل الفترات من ١٠٠ للمواد من ٦٠ ومن ١٠٠ وتدمج الفترتين رغم اختلاف نص نوع الاختبار", () => {
+    const math1 = analysis("طالب معدل", 54, "الرياضيات", 60);
+    const math2 = analysis("طالب معدل", 48, "الرياضيات", 60);
+    math2.id = "math2"; math2.exam_type = "اختبار الفترة الثانية"; math2.wizard!.info!.period = "p2";
+    const islamic1 = analysis("طالب معدل", 90, "الدراسات الإسلامية", 100);
+    const islamic2 = analysis("طالب معدل", 80, "الدراسات الإسلامية", 100);
+    islamic2.id = "islamic2"; islamic2.exam_type = "اختبار الفترة الثانية"; islamic2.wizard!.info!.period = "p2";
+    const scope = buildStudentLevelPayload([contact("طالب معدل")], [math1, math2, islamic1, islamic2], [], null).cards[0]!.scopes[0]!;
+    expect(scope.kind).toBe("periodic");
+    expect(scope.subjects.find(s => s.subject === "الرياضيات")?.periodAverage).toBe(85);
+    expect(scope.subjects.find(s => s.subject === "الدراسات الإسلامية")?.periodAverage).toBe(85);
+    expect(scope.periodAverage).toBe(85);
+    expect(scope.level).toBe("");
+  });
+
+  it("لا تحسب معدل الفترات عند غياب الفترة الثانية ولا تقسم الأولى على ٢", () => {
+    const onlyP1 = analysis("طالب فترة أولى", 80, "العلوم", 100);
+    const scope = buildStudentLevelPayload([contact("طالب فترة أولى")], [onlyP1], [], null).cards[0]!.scopes[0]!;
+    expect(scope.kind).toBe("periodic");
+    expect(scope.subjects[0]?.p1).toEqual({ score: 80, max: 100 });
+    expect(scope.subjects[0]?.p2).toBeNull();
+    expect(scope.subjects[0]?.periodAverage).toBeNull();
+    expect(scope.periodAverage).toBeNull();
+    expect(scope.level).toBe("");
+  });
+
+  it("تستنتج الفترة الثانية تلقائيًا لتحليل فتري لاحق غير محدد الفترة عند وجود فترة أولى محددة", () => {
+    const p1 = analysis("طالب استنتاج", 50, "العلوم", 100);
+    p1.id = "p1-explicit"; p1.wizard!.info!.period = "p1"; p1.created_at = "2026-11-01";
+    const p2 = analysis("طالب استنتاج", 90, "العلوم", 100);
+    p2.id = "p2-undated"; p2.title = "اختبار فتري"; delete p2.wizard!.info!.period; p2.created_at = "2026-12-01";
+    const scope = buildStudentLevelPayload([contact("طالب استنتاج")], [p1, p2], [], null).cards[0]!.scopes[0]!;
+    expect(scope.subjects[0]?.p1?.score).toBe(50);
+    expect(scope.subjects[0]?.p2?.score).toBe(90);
+    expect(scope.subjects[0]?.periodAverage).toBe(70);
   });
 
   it("تبقي اختباري المقارنة والعامين الدراسيين مستقلين", () => {
@@ -149,7 +194,8 @@ describe("بطاقة مستوى الطالب", () => {
   it("لا تحول الدرجة غير المرصودة إلى صفر وتُظهر النتيجة غير مكتملة", () => {
     const payload = buildStudentLevelPayload([contact("طالب غائب")], [analysis("طالب غائب", null)], [], null);
     expect(payload.cards[0]?.scopes[0]?.percentage).toBeNull();
-    expect(payload.cards[0]?.scopes[0]?.level).toBe("غير مكتمل");
+    expect(payload.cards[0]?.scopes[0]?.periodAverage).toBeNull();
+    expect(payload.cards[0]?.scopes[0]?.level).toBe("");
   });
 
   it("تستخدم مستويات التحصيل المعتمدة بصريًا", () => {

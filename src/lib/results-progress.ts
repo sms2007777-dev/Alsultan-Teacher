@@ -32,17 +32,25 @@ export function inferredPeriodicPeriods(list: AnalysisLike[]): Map<string, Perio
   // ترتيب زمني للفترية غير المحددة داخل (مادة + صف + فصل دراسي + عام)
   const order = new Map<string, PeriodKey>();
   const groups = new Map<string, AnalysisLike[]>();
+  const explicitSeen = new Map<string, Set<string>>();
   for (const a of list) {
     const txt = `${a.exam_type} ${a.title ?? ""}`;
-    if (a.wizard?.info?.period || explicitPeriod(txt) || !isPeriodic(txt)) continue;
     const w = a.wizard?.info ?? {};
     const g = [a.subject, baseGrade(a.grade), w.term ?? "", w.year ?? ""].join("|");
+    const explicit: PeriodKey | null = w.period || explicitPeriod(txt);
+    if (explicit === "p1" || explicit === "p2") {
+      const seen = explicitSeen.get(g) ?? new Set<string>();
+      rowsOf(a).map((r) => normName(r.n)).forEach((n) => seen.add(explicit === "p1" ? n : "2|" + n));
+      explicitSeen.set(g, seen);
+      continue;
+    }
+    if (explicit || !isPeriodic(txt)) continue;
     groups.set(g, [...(groups.get(g) ?? []), a]);
   }
-  for (const arr of groups.values()) {
+  for (const [g, arr] of groups.entries()) {
     // التحليلات المتعددة لنفس المادة والصف بتاريخ متقارب (فصول مختلفة) تعد فترة واحدة؛ نفصل عند وجود الطالب نفسه مرتين
     const sorted = [...arr].sort((x, y) => String(x.created_at).localeCompare(String(y.created_at)));
-    const seen = new Set<string>();
+    const seen = new Set<string>(explicitSeen.get(g));
     let p: PeriodKey = "p1";
     for (const a of sorted) {
       const names = rowsOf(a).map((r) => normName(r.n));

@@ -17,10 +17,16 @@ export type StudentLevelAnalysis = {
     plans?: { type: string; status?: string; students: string[] }[];
   };
 };
-export type StudentLevelSubject = { subject: string; score: number | null; max: number; remedial: boolean };
+export type StudentLevelPeriodScore = { score: number | null; max: number };
+export type StudentLevelPeriodSummary = { total: number; totalMax: number; percentage: number | null };
+export type StudentLevelSubject = {
+  subject: string; score: number | null; max: number; remedial: boolean;
+  p1?: StudentLevelPeriodScore | null; p2?: StudentLevelPeriodScore | null; periodAverage?: number | null;
+};
 export type StudentLevelScope = {
-  key: string; label: string; subjects: StudentLevelSubject[]; total: number; totalMax: number;
+  key: string; label: string; kind: "periodic" | "exam"; subjects: StudentLevelSubject[]; total: number; totalMax: number;
   percentage: number | null; level: string; remedialSubjects: string[]; warnings: string[];
+  p1Summary: StudentLevelPeriodSummary | null; p2Summary: StudentLevelPeriodSummary | null; periodAverage: number | null;
 };
 export type StudentLevelCard = {
   key: string; name: string; studentNumber: string; grade: string; scopes: StudentLevelScope[];
@@ -70,7 +76,7 @@ function specificSection(value: string): string | null {
 
 type Entry = {
   analysisId: string; name: string; grade: string; section: string; subject: string; score: number | null; max: number;
-  scopeKey: string; scopeLabel: string; order: string; remedial: boolean;
+  period: string; periodic: boolean; scopeKey: string; scopeLabel: string; order: string; remedial: boolean;
 };
 
 function entriesForAnalysis(a: StudentLevelAnalysis, inferredPeriod?: string): Entry[] {
@@ -81,6 +87,7 @@ function entriesForAnalysis(a: StudentLevelAnalysis, inferredPeriod?: string): E
   const term = String(w?.info?.term ?? "").trim();
   const period = String(w?.info?.period ?? "") || explicitPeriod(`${a.exam_type} ${a.title}`) || inferredPeriod || "other";
   const mode = w?.set?.mode === "compare" ? "compare" : "single";
+  const periodic = mode === "single" && (period === "p1" || period === "p2");
   const rows = w?.classes?.length
     ? w.classes.slice(0, Math.max(0, Number(w.set?.count ?? w.classes.length))).flatMap(c => c.st.map(s => ({ name: s.n, section: c.name, a: s.a, b: s.b, unclear: false })))
     : a.students.map(s => ({ name: s.name, section: a.section, a: s.score, b: null as number | null, unclear: s.unclear ?? false }));
@@ -92,11 +99,14 @@ function entriesForAnalysis(a: StudentLevelAnalysis, inferredPeriod?: string): E
       : [{ score: row.a, test: a.exam_type || a.title || "الاختبار" }];
     return tests.map(t => {
       const pName = periodName(period);
-      const label = [...new Set([year, term, pName, t.test].filter(Boolean))].join(" · ");
+      const label = periodic
+        ? [...new Set([year, term, "نتائج الفترات (الفترة الأولى والثانية)"].filter(Boolean))].join(" · ")
+        : [...new Set([year, term, pName, t.test].filter(Boolean))].join(" · ");
       const valid = !row.unclear && typeof t.score === "number" && Number.isFinite(t.score) && t.score >= 0 && t.score <= max;
       return {
         analysisId: a.id, name: row.name, grade: a.grade, section: row.section, subject: a.subject || "المادة غير محددة",
-        score: valid ? t.score : null, max, scopeKey: JSON.stringify([year, term, period, t.test]),
+        score: valid ? t.score : null, max, period, periodic,
+        scopeKey: periodic ? JSON.stringify(["periodic", year, term]) : JSON.stringify([year, term, period, t.test]),
         scopeLabel: label || "النتائج المرصودة", order,
         remedial: plans.some(p => p.students.some(name => normalizeStudentName(name) === normalizeStudentName(row.name))),
       };
@@ -111,6 +121,22 @@ export function achievementLevel(percentage: number | null): string {
   if (percentage >= 70) return "جيد";
   if (percentage >= 50) return "مقبول";
   return "دون حد النجاح";
+}
+
+function periodSummary(items: StudentLevelPeriodScore[]): StudentLevelPeriodSummary | null {
+  if (!items.length) return null;
+  const total = Math.round(items.reduce((sum, x) => sum + (x.score ?? 0), 0) * 100) / 100;
+  const totalMax = Math.round(items.reduce((sum, x) => sum + x.max, 0) * 100) / 100;
+  const complete = items.every(x => x.score !== null);
+  const percentage = complete && totalMax > 0 ? Math.round(total / totalMax * 1000) / 10 : null;
+  return { total, totalMax, percentage };
+}
+
+function averageOutOf100(p1: StudentLevelPeriodScore | null, p2: StudentLevelPeriodScore | null): number | null {
+  if (!p1 || !p2 || p1.score === null || p2.score === null || p1.max <= 0 || p2.max <= 0) return null;
+  const pct1 = (p1.score / p1.max) * 100;
+  const pct2 = (p2.score / p2.max) * 100;
+  return Math.round(((pct1 + pct2) / 2) * 10) / 10;
 }
 
 export function buildStudentLevelPayload(
@@ -161,7 +187,7 @@ export function buildStudentLevelPayload(
     const selected = new Map<string, { entry: Entry | null; ambiguous: boolean }>();
     const groups = new Map<string, Entry[]>();
     for (const entry of candidates) {
-      const key = JSON.stringify([entry.analysisId, entry.scopeKey, entry.subject]);
+      const key = JSON.stringify([entry.analysisId, entry.scopeKey, entry.periodic ? entry.period : "", entry.subject]);
       groups.set(key, [...(groups.get(key) ?? []), entry]);
     }
     for (const group of groups.values()) {
@@ -172,20 +198,59 @@ export function buildStudentLevelPayload(
         const sectionMatches = group.filter(e => sectionCode(e.section) === code && code !== "all");
         if (sectionMatches.length === 1) matches = sectionMatches;
       }
-      const key = JSON.stringify([first.scopeKey, first.scopeLabel, first.subject]);
+      const key = JSON.stringify([first.scopeKey, first.scopeLabel, first.periodic ? first.period : "", first.subject, first.periodic]);
       const previous = selected.get(key);
       if (!previous || first.order > (previous.entry?.order ?? "")) selected.set(key, { entry: matches.length === 1 ? matches[0]! : null, ambiguous: matches.length !== 1 });
     }
-    const scopeGroups = new Map<string, { label: string; order: string; values: { subject: string; entry: Entry | null; ambiguous: boolean }[] }>();
+    const scopeGroups = new Map<string, { label: string; periodic: boolean; order: string; values: { subject: string; period: string; entry: Entry | null; ambiguous: boolean }[] }>();
     for (const [compound, value] of selected) {
-      const [scopeKey, label, subject] = JSON.parse(compound) as [string, string, string];
-      const old = scopeGroups.get(scopeKey) ?? { label, order: "", values: [] };
-      old.values.push({ subject, ...value });
+      const [scopeKey, label, period, subject, periodic] = JSON.parse(compound) as [string, string, string, string, boolean];
+      const old = scopeGroups.get(scopeKey) ?? { label, periodic, order: "", values: [] };
+      old.values.push({ subject, period, ...value });
       old.order = (value.entry?.order ?? "") > old.order ? value.entry?.order ?? old.order : old.order;
       scopeGroups.set(scopeKey, old);
     }
     const standalone = plans.filter(p => nameCounts.get(normalized) === 1 && normalizeStudentName(p.student_name) === normalized);
-    const scopes: StudentLevelScope[] = [...scopeGroups.entries()].map(([key, group]) => {
+    const scopes: StudentLevelScope[] = [...scopeGroups.entries()].map(([key, group]): StudentLevelScope => {
+      const warnings = [...new Set(group.values.filter(v => v.ambiguous).map(v => `تعذر تأكيد نتيجة مادة ${v.subject} بسبب تكرار الاسم أو اختلاف الفصل؛ راجع البيانات قبل عرضها.`))];
+      if (group.periodic) {
+        const bySubject = new Map<string, { p1: Entry | null; p2: Entry | null }>();
+        for (const v of group.values) {
+          if (!v.entry || v.ambiguous) continue;
+          const row = bySubject.get(v.subject) ?? { p1: null, p2: null };
+          if (v.period === "p1") row.p1 = v.entry;
+          else if (v.period === "p2") row.p2 = v.entry;
+          bySubject.set(v.subject, row);
+        }
+        const subjects: StudentLevelSubject[] = [...bySubject.entries()].map(([subject, pair]) => {
+          const p1 = pair.p1 ? { score: pair.p1.score, max: pair.p1.max } : null;
+          const p2 = pair.p2 ? { score: pair.p2.score, max: pair.p2.max } : null;
+          return {
+            subject,
+            score: p2 ? p2.score : p1 ? p1.score : null,
+            max: p2 ? p2.max : p1 ? p1.max : 100,
+            remedial: Boolean(pair.p1?.remedial || pair.p2?.remedial),
+            p1, p2, periodAverage: averageOutOf100(p1, p2),
+          };
+        }).sort((a, b) => a.subject.localeCompare(b.subject, "ar"));
+        const p1Summary = periodSummary(subjects.flatMap(s => s.p1 ? [s.p1] : []));
+        const p2Summary = periodSummary(subjects.flatMap(s => s.p2 ? [s.p2] : []));
+        const allAveraged = subjects.length > 0 && subjects.every(s => s.periodAverage !== null && s.periodAverage !== undefined);
+        const periodAverage = allAveraged
+          ? Math.round((subjects.reduce((sum, s) => sum + (s.periodAverage ?? 0), 0) / subjects.length) * 10) / 10
+          : null;
+        const primary = p1Summary ?? p2Summary;
+        const remedialSubjects = [...new Set([
+          ...subjects.filter(s => s.remedial).map(s => s.subject),
+          ...standalone.map(p => p.subject.trim() || "المادة غير محددة في الخطة"),
+        ])].sort((a, b) => a.localeCompare(b, "ar"));
+        return {
+          key, label: group.label, kind: "periodic", subjects,
+          total: primary?.total ?? 0, totalMax: primary?.totalMax ?? 0,
+          percentage: periodAverage ?? primary?.percentage ?? null, level: "",
+          remedialSubjects, warnings, p1Summary, p2Summary, periodAverage,
+        };
+      }
       const subjects: StudentLevelSubject[] = group.values.filter(v => v.entry && !v.ambiguous).map(v => ({
         subject: v.subject, score: v.entry!.score, max: v.entry!.max, remedial: v.entry!.remedial,
       })).sort((a, b) => a.subject.localeCompare(b.subject, "ar"));
@@ -197,8 +262,11 @@ export function buildStudentLevelPayload(
         ...subjects.filter(s => s.remedial).map(s => s.subject),
         ...standalone.map(p => p.subject.trim() || "المادة غير محددة في الخطة"),
       ])].sort((a, b) => a.localeCompare(b, "ar"));
-      const warnings = group.values.filter(v => v.ambiguous).map(v => `تعذر تأكيد نتيجة مادة ${v.subject} بسبب تكرار الاسم أو اختلاف الفصل؛ راجع البيانات قبل عرضها.`);
-      return { key, label: group.label, subjects, total, totalMax, percentage, level: achievementLevel(percentage), remedialSubjects, warnings };
+      return {
+        key, label: group.label, kind: "exam", subjects, total, totalMax, percentage,
+        level: achievementLevel(percentage), remedialSubjects, warnings,
+        p1Summary: null, p2Summary: null, periodAverage: null,
+      };
     }).filter(s => s.subjects.length > 0 || s.warnings.length > 0)
       .sort((a, b) => (scopeGroups.get(b.key)?.order ?? "").localeCompare(scopeGroups.get(a.key)?.order ?? "") || b.label.localeCompare(a.label, "ar"));
     return { key: `name:${normalized}|${contact.grade}`, name: contact.student_name, studentNumber: maskStudentNumber(contact.source_key), grade: contact.grade || "غير محدد", scopes };

@@ -2,6 +2,10 @@ import moeLogo from "@/assets/moe-official-logo.png";
 import { STUDENT_LEVEL_OFFICIAL_NOTE, STUDENT_LEVEL_REMEDIAL_NOTE, type StudentLevelCard, type StudentLevelScope } from "@/lib/student-level";
 
 const number = new Intl.NumberFormat("ar-SA", { maximumFractionDigits: 2 });
+function periodCell(item: { score: number | null; max: number } | null | undefined, emptyLabel: string) {
+  if (!item) return emptyLabel;
+  return item.score === null ? "غير مرصودة" : `${number.format(item.score)} / ${number.format(item.max)}`;
+}
 function levelClass(level: string) {
   if (level === "ممتاز") return "bg-success/10 text-success border-success/30";
   if (level === "جيد جدًا") return "bg-primary/10 text-primary border-primary/30";
@@ -38,18 +42,39 @@ export function StudentLevelDocument({ card, scope, schoolName, dept }: { card: 
       <section>
         <h3 className="mb-2 text-sm font-extrabold text-primary">المواد والدرجات المرصودة</h3>
         <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="student-level-table w-full border-collapse text-center text-sm">
-            <thead><tr className="bg-primary text-primary-foreground"><th className="p-2.5 text-start">المادة</th><th className="p-2.5">درجة الطالب</th><th className="p-2.5">النهاية الكبرى</th><th className="p-2.5">النسبة</th></tr></thead>
-            <tbody>{scope.subjects.map(s => <tr key={s.subject} className="border-t border-border"><td className="p-2.5 text-start font-bold">{s.subject}</td><td className="p-2.5">{s.score === null ? "غير مرصودة" : number.format(s.score)}</td><td className="p-2.5">{number.format(s.max)}</td><td className="p-2.5">{s.score === null ? "—" : `${number.format(Math.round(s.score / s.max * 1000) / 10)}٪`}</td></tr>)}</tbody>
-            <tfoot><tr className="border-t-2 border-primary bg-primary/5 font-extrabold text-primary"><td className="p-2.5 text-start">المجموع الكلي</td><td className="p-2.5">{number.format(scope.total)}</td><td className="p-2.5">{number.format(scope.totalMax)}</td><td className="p-2.5">{scope.percentage === null ? "غير مكتمل" : `${number.format(scope.percentage)}٪`}</td></tr></tfoot>
-          </table>
+          {scope.kind === "periodic" ? (
+            <table className="student-level-table w-full border-collapse text-center text-sm">
+              <thead><tr className="bg-primary text-primary-foreground"><th className="p-2.5 text-start">المادة</th><th className="p-2.5">الفترة الأولى</th><th className="p-2.5">الفترة الثانية</th><th className="p-2.5">معدل الفترات (من ١٠٠)</th></tr></thead>
+              <tbody>{scope.subjects.map(s => <tr key={s.subject} className="border-t border-border"><td className="p-2.5 text-start font-bold">{s.subject}</td><td className="p-2.5">{periodCell(s.p1, "—")}</td><td className="p-2.5">{periodCell(s.p2, "بانتظار الرصد")}</td><td className="p-2.5 font-bold text-primary">{s.periodAverage == null ? "—" : number.format(s.periodAverage)}</td></tr>)}</tbody>
+              <tfoot><tr className="border-t-2 border-primary bg-primary/5 font-extrabold text-primary"><td className="p-2.5 text-start">المجموع / المعدل</td><td className="p-2.5">{scope.p1Summary && scope.p1Summary.totalMax > 0 ? `${number.format(scope.p1Summary.total)} / ${number.format(scope.p1Summary.totalMax)}` : "—"}</td><td className="p-2.5">{scope.p2Summary && scope.p2Summary.totalMax > 0 ? `${number.format(scope.p2Summary.total)} / ${number.format(scope.p2Summary.totalMax)}` : "—"}</td><td className="p-2.5">{scope.periodAverage === null ? "—" : `${number.format(scope.periodAverage)} / ١٠٠`}</td></tr></tfoot>
+            </table>
+          ) : (
+            <table className="student-level-table w-full border-collapse text-center text-sm">
+              <thead><tr className="bg-primary text-primary-foreground"><th className="p-2.5 text-start">المادة</th><th className="p-2.5">درجة الطالب</th><th className="p-2.5">النهاية الكبرى</th><th className="p-2.5">النسبة</th></tr></thead>
+              <tbody>{scope.subjects.map(s => <tr key={s.subject} className="border-t border-border"><td className="p-2.5 text-start font-bold">{s.subject}</td><td className="p-2.5">{s.score === null ? "غير مرصودة" : number.format(s.score)}</td><td className="p-2.5">{number.format(s.max)}</td><td className="p-2.5">{s.score === null ? "—" : `${number.format(Math.round(s.score / s.max * 1000) / 10)}٪`}</td></tr>)}</tbody>
+              <tfoot><tr className="border-t-2 border-primary bg-primary/5 font-extrabold text-primary"><td className="p-2.5 text-start">المجموع الكلي</td><td className="p-2.5">{number.format(scope.total)}</td><td className="p-2.5">{number.format(scope.totalMax)}</td><td className="p-2.5">{scope.percentage === null ? "غير مكتمل" : `${number.format(scope.percentage)}٪`}</td></tr></tfoot>
+            </table>
+          )}
         </div>
       </section>
-      <section className={`rounded-xl border p-4 ${levelClass(scope.level)}`}>
-        <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-bold">مستوى التحصيل الدراسي</span><strong className="text-lg">{scope.level}</strong></div>
-        <div className="mt-3 h-3 overflow-hidden rounded-full bg-background/70" role="meter" aria-label="النسبة الإجمالية" aria-valuemin={0} aria-valuemax={100} aria-valuenow={scope.percentage ?? 0}><div className="h-full rounded-full bg-current transition-all" style={{ width: `${Math.max(0, Math.min(100, scope.percentage ?? 0))}%` }} /></div>
-        <p className="mt-2 text-xs">النسبة الإجمالية = مجموع درجات الطالب ÷ مجموع النهايات الكبرى × ١٠٠.</p>
-      </section>
+      {scope.kind === "periodic" ? (
+        <section className="rounded-xl border border-primary/25 bg-primary/5 p-4 text-primary">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-bold">معدل الفترات (من ١٠٠)</span>
+            <strong className="text-lg">{scope.periodAverage === null ? "بانتظار استكمال الفترة الثانية" : `${number.format(scope.periodAverage)} من ١٠٠`}</strong>
+          </div>
+          {scope.periodAverage !== null && (
+            <div className="mt-3 h-3 overflow-hidden rounded-full bg-background/70" role="meter" aria-label="معدل الفترات من ١٠٠" aria-valuemin={0} aria-valuemax={100} aria-valuenow={scope.periodAverage}><div className="h-full rounded-full bg-current transition-all" style={{ width: `${Math.max(0, Math.min(100, scope.periodAverage))}%` }} /></div>
+          )}
+          <p className="mt-2 text-xs text-muted-foreground">معدل الفترات لكل مادة = (الفترة الأولى + الفترة الثانية) ÷ ٢ من ١٠٠، ويظهر دون تقدير لبقاء الاختبار النهائي في نهاية الفصل الدراسي.</p>
+        </section>
+      ) : (
+        <section className={`rounded-xl border p-4 ${levelClass(scope.level)}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-bold">مستوى التحصيل الدراسي</span><strong className="text-lg">{scope.level}</strong></div>
+          <div className="mt-3 h-3 overflow-hidden rounded-full bg-background/70" role="meter" aria-label="النسبة الإجمالية" aria-valuemin={0} aria-valuemax={100} aria-valuenow={scope.percentage ?? 0}><div className="h-full rounded-full bg-current transition-all" style={{ width: `${Math.max(0, Math.min(100, scope.percentage ?? 0))}%` }} /></div>
+          <p className="mt-2 text-xs">النسبة الإجمالية = مجموع درجات الطالب ÷ مجموع النهايات الكبرى × ١٠٠.</p>
+        </section>
+      )}
       {scope.remedialSubjects.length > 0 && <section className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-warning">
         <h3 className="font-extrabold">متابعة الخطة العلاجية — {scope.remedialSubjects.join("، ")}</h3>
         <p className="mt-2 text-sm leading-7 text-foreground">{STUDENT_LEVEL_REMEDIAL_NOTE}</p>
