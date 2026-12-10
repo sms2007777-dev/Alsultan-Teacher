@@ -38,6 +38,26 @@ describe("بطاقة مستوى الطالب", () => {
     expect(scopes.map(s => s.total).sort((a,b) => a-b)).toEqual([40,70,90]);
   });
 
+  it("تبقي اختباري المقارنة والعامين الدراسيين مستقلين", () => {
+    const a = analysis("طالب مقارنة", 40);
+    a.wizard!.set!.mode = "compare";
+    a.wizard!.classes![0]!.st[0]!.b = 70;
+    const b = analysis("طالب مقارنة", 90);
+    b.id = "another-year"; b.wizard!.info!.year = "1449هـ";
+    const scopes = buildStudentLevelPayload([contact("طالب مقارنة")],[a,b],[],null).cards[0]!.scopes;
+    expect(scopes).toHaveLength(3);
+    expect(scopes.map(s=>s.total).sort((a,b)=>a-b)).toEqual([40,70,90]);
+  });
+
+  it("تعرض المادة الفترية غير المحددة ذات الدرجة المفقودة دون اختراع صفر", () => {
+    const a = analysis("طالب درجة مفقودة", null);
+    a.title = "اختبار فتري"; delete a.wizard!.info!.period;
+    const scope = buildStudentLevelPayload([contact("طالب درجة مفقودة")],[a],[],null).cards[0]!.scopes[0];
+    expect(scope?.subjects[0]?.score).toBeNull();
+    expect(scope?.percentage).toBeNull();
+    expect(scope?.label).toContain("الفترة الأولى");
+  });
+
   it("يربط اختلاف بن والمسافات فقط عندما تكون الهوية فريدة داخل الصف", () => {
     const a = analysis("حمود بن علي بن حمود السعوي", 87);
     const b = analysis("حمود علي حمود السعوي", 75, "الرياضيات");

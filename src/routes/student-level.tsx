@@ -65,6 +65,6 @@ function StudentLevelParentPage() {
       {card && card.scopes.length > 0 && <label className="mt-4 block space-y-2 text-sm font-bold">الاختبار أو الفترة الدراسية<select aria-label="اختيار الاختبار أو الفترة" className="h-11 w-full rounded-lg border border-input bg-background px-3" value={scope?.key ?? ""} onChange={e => setScopeKey(e.target.value)}>{card.scopes.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}</select></label>}
       {card && scope && <Button className="mt-4" variant="outline" onClick={() => void printPage()}><Printer />طباعة / حفظ PDF</Button>}
     </div>
-    {card && scope ? <StudentLevelDocument card={card} scope={scope} schoolName={data.schoolName} dept={data.dept} /> : <p className="rounded-xl border border-border bg-card p-8 text-center text-muted-foreground">{card ? "لا توجد درجات مطابقة لهذا الطالب بعد. تواصل مع المدرسة لمراجعة الاسم والفصل." : "لا توجد بطاقات أبناء مرتبطة بهذا الرقم."}</p>}
+    {card && scope ? <StudentLevelDocument card={card} scope={scope} schoolName={data.schoolName} dept={data.dept} /> : <p className="rounded-xl border border-border bg-card p-8 text-center text-muted-foreground">{card ? "لم تُربط نتائج هذا الطالب ببطاقته بعد. قد تختلف كتابة اسمه في النتائج؛ تواصل مع المدرسة لمراجعة الاسم الكامل والصف والفصل، ولا يعني ذلك عدم رصد درجاته." : "لا توجد بطاقات أبناء مرتبطة بهذا الرقم."}</p>}
   </main>;
 }

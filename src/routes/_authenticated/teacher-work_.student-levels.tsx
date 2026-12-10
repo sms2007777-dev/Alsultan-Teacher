@@ -59,7 +59,7 @@ function StudentLevelsAdmin() {
       {card && scope && <div className="flex justify-end"><Button variant="outline" onClick={() => void printPage()}><Printer />طباعة / حفظ PDF</Button></div>}
     </div>
     <div className="mx-auto max-w-4xl px-3 pb-10 sm:px-6">
-      {card && scope ? <StudentLevelDocument card={card} scope={scope} schoolName={data.schoolName} dept={data.dept} /> : <p className="rounded-xl border border-border bg-card p-8 text-center text-muted-foreground">{card ? "لا توجد درجات مطابقة لهذا الطالب بعد؛ راجع الاسم والفصل في تحليل النتائج." : "لا توجد بيانات طلاب في مركز التواصل."}</p>}
+      {card && scope ? <StudentLevelDocument card={card} scope={scope} schoolName={data.schoolName} dept={data.dept} /> : <p className="rounded-xl border border-border bg-card p-8 text-center text-muted-foreground">{card ? "لم تُربط نتائج هذا الطالب ببطاقته بعد؛ راجع تطابق الاسم الكامل والصف والفصل بين مركز التواصل وتحليل النتائج. لا يعني ذلك عدم رصد درجاته." : "لا توجد بيانات طلاب في مركز التواصل."}</p>}
     </div>
   </main>;
 }
