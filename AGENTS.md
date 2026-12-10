@@ -77,3 +77,4 @@
 - Subject concurrency limits live on tt_subjects; subject-concurrency.ts counts distinct sections per cell and shared cells per day for generator, editor, fairness and audit, so room overrides cannot bypass playground limits. Copy-year preserves them; shared-limit approval cannot be overridden.
 
 - Hadouri print fits font size and cell padding at full A4 content width, remeasuring after school-stamp-ready so signatures and seals fit without transform/zoom; unusually long notes paginate rather than becoming unreadable.
+- Performance evidence navigation precedes personal review content in the shared performance hub; embed self-visits without a second page shell so the entry cards remain discoverable without changing data access.

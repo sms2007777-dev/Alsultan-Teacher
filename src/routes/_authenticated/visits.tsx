@@ -1,9 +1,11 @@
 import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
+import { ServiceTile, ServiceTileContent } from "@/components/record-presentation";
+import { AxisIcon } from "@/components/axis-icon";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
-import { Sparkles, ArrowRight, FileDown, FileUp, Loader2, Pencil, Plus, Printer, Save, Search, Trash2, X } from "lucide-react";
+import { Sparkles, ArrowRight, FileCheck, ClipboardCheck, Eye, FileDown, FileUp, Loader2, Pencil, Plus, Printer, Save, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { IconVisits } from "@/components/sultan-icons";
@@ -34,16 +36,38 @@ export const Route = createFileRoute("/_authenticated/visits")({
   component: () => (Route.useRouteContext().isAdmin ? <VisitsPage /> : <TeacherHub />),
 });
 
+function PerformanceEvidenceCard() {
+  return <ServiceTile asChild><Link to="/performance" aria-label="شواهد الأداء الوظيفي"><ServiceTileContent icon={<AxisIcon icon={FileCheck} axis="الجودة" />} title="شواهد الأداء الوظيفي" description="تنظيم الشواهد وملف الإنجاز" /></Link></ServiceTile>;
+}
+
 function TeacherHub() {
   const { user, isTeacher } = Route.useRouteContext();
   const [view, setView] = useState<"perf" | "visits">("perf");
-  return <>
-    {view === "visits" ? <MyVisits /> : <div className="min-h-screen bg-background text-foreground" dir="rtl"><header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md"><div className="mx-auto flex h-16 max-w-4xl items-center gap-3 px-5"><Link to="/dashboard" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary" aria-label="العودة إلى الرئيسية"><ArrowRight className="h-5 w-5" /></Link><h1 className="font-display text-xl">أدائي الوظيفي</h1></div></header><main className="mx-auto max-w-4xl px-5 pb-24 pt-6"><SchoolPerformanceHub userId={user.id} isTeacher={isTeacher} /></main></div>}
-    <div className="mx-auto max-w-4xl px-5 py-4"><FunctionGrid label="شواهد الأداء"><FunctionCard asChild><Link to="/performance">شواهد الأداء الوظيفي</Link></FunctionCard></FunctionGrid></div>
-    {isTeacher && <div className="fixed inset-x-0 bottom-3 z-30 mx-auto flex w-fit gap-1 rounded-full border border-border bg-card p-1 shadow-lg">
-      {([["perf", "أدائي الوظيفي"], ["visits", "زياراتي الصفية"]] as const).map(([k, l]) => <button key={k} onClick={() => setView(k)} className={`rounded-full px-4 py-2 text-xs font-bold ${view === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{l}</button>)}
-    </div>}
-  </>;
+  return <div className="min-h-screen bg-background text-foreground" dir="rtl">
+    <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-8">
+        <Link to="/dashboard" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary" aria-label="العودة إلى الرئيسية"><ArrowRight className="h-5 w-5" /></Link>
+        <div className="text-sm text-muted-foreground">الرئيسية <span className="mx-1">/</span> <span className="font-medium text-foreground">إدارة الأداء الوظيفي</span></div>
+      </div>
+    </header>
+    <main className="mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-8">
+      <div className="mb-6 flex items-center gap-4">
+        <div className="ds-glyph"><IconVisits className="h-6 w-6" /></div>
+        <div className="min-w-0">
+          <h1 className="font-display text-3xl sm:text-4xl">إدارة الأداء الوظيفي</h1>
+          <p className="mt-1 text-sm text-muted-foreground">شواهدك وتقييمك الوظيفي{isTeacher ? " وزياراتك الصفية" : ""} في مكان واحد</p>
+        </div>
+      </div>
+      <FunctionGrid label="وظائف الأداء والزيارات" className="mb-6">
+        <PerformanceEvidenceCard />
+        <FunctionCard axis="الجودة" icon={ClipboardCheck} onClick={() => setView("perf")} active={view === "perf"}>أدائي الوظيفي</FunctionCard>
+        {isTeacher && <FunctionCard axis="الجودة" icon={Eye} onClick={() => setView("visits")} active={view === "visits"}>زياراتي الصفية</FunctionCard>}
+      </FunctionGrid>
+      <section aria-label={view === "visits" ? "زياراتي الصفية" : "أدائي الوظيفي"}>
+        {view === "visits" ? <MyVisits embedded /> : <SchoolPerformanceHub userId={user.id} isTeacher={isTeacher} />}
+      </section>
+    </main>
+  </div>;
 }
 
 type Tpl = VisitTemplate & { id: string; file_name: string; is_active: boolean };
@@ -258,8 +282,8 @@ function VisitsPage() {
         </div>
 
         <FunctionGrid label="وظائف الأداء والزيارات" className="mb-4">
-          <FunctionCard asChild axis="الجودة"><Link to="/performance">شواهد الأداء الوظيفي</Link></FunctionCard>
-          {([["perf", "الأداء الوظيفي"], ["visits", "الزيارات الصفية"]] as const).map(([k, l]) => <FunctionCard key={k} onClick={() => setSection(k)} active={section === k}>{l}</FunctionCard>)}
+          <PerformanceEvidenceCard />
+          {([["perf", "الأداء الوظيفي"], ["visits", "الزيارات الصفية"]] as const).map(([k, l]) => <FunctionCard key={k} axis="الجودة" icon={k === "perf" ? ClipboardCheck : Eye} onClick={() => setSection(k)} active={section === k}>{l}</FunctionCard>)}
         </FunctionGrid>
         {section === "perf" ? <SchoolPerformanceHub userId={user.id} isTeacher={isTeacher} teachers={teachers} /> : <>
         <FunctionGrid label="وظائف الأداء والزيارات" className="mb-6">

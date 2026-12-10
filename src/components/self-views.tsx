@@ -16,7 +16,8 @@ import { useAttendanceRefresh } from "@/hooks/use-attendance-refresh";
 const hij = (d: string | null) => { if (!d) return "—"; try { return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d.slice(0, 10) + "T12:00:00")); } catch { return d; } };
 const ar = (n: number) => n.toLocaleString("ar-SA", { useGrouping: false });
 
-export function SelfShell({ title, children }: { title: string; children: ReactNode }) {
+export function SelfShell({ title, children, embedded = false }: { title: string; children: ReactNode; embedded?: boolean }) {
+  if (embedded) return <div className="space-y-6" dir="rtl"><div className="flex items-center justify-between gap-3"><h2 className="font-display text-xl">{title}</h2><span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Eye className="h-3.5 w-3.5" />عرض فقط</span></div>{children}</div>;
   return (
     <div className="min-h-screen bg-background font-sans text-foreground" dir="rtl">
       <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
@@ -202,7 +203,7 @@ type MyVisit = { id: string; visit_date: string; grade: string; section: string;
 type MyEntry = { id: string; plan_id: string; visit_no: number; day_name: string; visit_date: string | null };
 type MyPlan = { id: string; academic_year: string; semester: number; visit_round: number };
 
-export function MyVisits() {
+export function MyVisits({ embedded = false }: { embedded?: boolean } = {}) {
   const me = useMe();
   const [plans, setPlans] = useState<MyPlan[]>([]);
   const [entries, setEntries] = useState<MyEntry[]>([]);
@@ -221,7 +222,7 @@ export function MyVisits() {
   }, [me]);
   const today = new Date().toISOString().slice(0, 10);
   return (
-    <SelfShell title="زياراتي الصفية">
+    <SelfShell title="زياراتي الصفية" embedded={embedded}>
       {me === undefined || (me && !visits) ? <p className="text-sm text-muted-foreground">جارٍ التحميل…</p> : !me || !visits ? <Empty>لم يُربط حسابك بسجل معلم بعد.</Empty> : <>
         <Card title="خطة زياراتي">
           {!entries.length ? <p className="text-sm text-muted-foreground">لا توجد خطة زيارات معتمدة باسمك بعد.</p> : <ul>{entries.map((en) => {
