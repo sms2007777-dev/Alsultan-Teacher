@@ -1,3 +1,6 @@
+import { gradeRank } from "./grade-order";
+import { explicitPeriod, inferredPeriodicPeriods } from "./results-progress";
+
 export const STUDENT_LEVEL_REMEDIAL_NOTE = "عزيزي ولي الأمر، يحتاج ابنكم إلى متابعة تعليمية ودعم إضافي، ونأمل منكم متابعة تنفيذ الخطة العلاجية بالتنسيق مع معلم المادة؛ للإسهام في تحسين مستواه الدراسي ورفع نواتج تعلمه";
 export const STUDENT_LEVEL_OFFICIAL_NOTE = "هذه البطاقة مخصصة للاطلاع على مستوى الطالب ونتائجه في الاختبارات المرصودة بالمنصة، ولا تُغني عن الرجوع إلى نظام نور؛ حيث يُعد نظام نور المصدر الرسمي والمعتمد للنتائج والدرجات النهائية";
 
@@ -50,25 +53,33 @@ function periodName(period: string): string {
   return period === "p1" ? "الفترة الأولى" : period === "p2" ? "الفترة الثانية" : period === "final" ? "الاختبار النهائي" : "";
 }
 
-function explicitPeriod(value: string): string {
-  if (/نهاية الفصل|نهائي/.test(value)) return "final";
-  if (/الفترة الثانية/.test(value)) return "p2";
-  if (/الفترة الأولى/.test(value)) return "p1";
-  return "other";
+function identityName(value: string): string {
+  // Only orthographic differences, never a shortened or approximate name.
+  return normalizeStudentName(value).split(" ").filter(word => word !== "بن" && word !== "ابن").join("");
+}
+
+function sameGrade(left: string, right: string): boolean {
+  const l = gradeRank(left), r = gradeRank(right);
+  return l !== 99 && r !== 99 ? l === r : normalizeStudentName(left) === normalizeStudentName(right);
+}
+
+function specificSection(value: string): string | null {
+  const code = sectionCode(value);
+  return /^[1-9]\d*$/.test(code) ? code : null;
 }
 
 type Entry = {
-  analysisId: string; name: string; section: string; subject: string; score: number | null; max: number;
+  analysisId: string; name: string; grade: string; section: string; subject: string; score: number | null; max: number;
   scopeKey: string; scopeLabel: string; order: string; remedial: boolean;
 };
 
-function entriesForAnalysis(a: StudentLevelAnalysis): Entry[] {
+function entriesForAnalysis(a: StudentLevelAnalysis, inferredPeriod?: string): Entry[] {
   const w = a.wizard;
   const max = Number(w?.set?.max ?? a.max_score);
   if (!Number.isFinite(max) || max <= 0) return [];
   const year = String(w?.info?.year ?? "").trim();
   const term = String(w?.info?.term ?? "").trim();
-  const period = String(w?.info?.period ?? "") || explicitPeriod(`${a.exam_type} ${a.title}`);
+  const period = String(w?.info?.period ?? "") || explicitPeriod(`${a.exam_type} ${a.title}`) || inferredPeriod || "other";
   const mode = w?.set?.mode === "compare" ? "compare" : "single";
   const rows = w?.classes?.length
     ? w.classes.slice(0, Math.max(0, Number(w.set?.count ?? w.classes.length))).flatMap(c => c.st.map(s => ({ name: s.n, section: c.name, a: s.a, b: s.b, unclear: false })))
@@ -84,7 +95,7 @@ function entriesForAnalysis(a: StudentLevelAnalysis): Entry[] {
       const label = [...new Set([year, term, pName, t.test].filter(Boolean))].join(" · ");
       const valid = !row.unclear && typeof t.score === "number" && Number.isFinite(t.score) && t.score >= 0 && t.score <= max;
       return {
-        analysisId: a.id, name: row.name, section: row.section, subject: a.subject || "المادة غير محددة",
+        analysisId: a.id, name: row.name, grade: a.grade, section: row.section, subject: a.subject || "المادة غير محددة",
         score: valid ? t.score : null, max, scopeKey: JSON.stringify([year, term, period, t.test]),
         scopeLabel: label || "النتائج المرصودة", order,
         remedial: plans.some(p => p.students.some(name => normalizeStudentName(name) === normalizeStudentName(row.name))),
@@ -119,17 +130,34 @@ export function buildStudentLevelPayload(
   const directoryIdentities = new Map<string, StudentLevelContact>();
   identityContacts.forEach(c => directoryIdentities.set(c.source_key || `${normalizeStudentName(c.student_name)}|${c.grade}`, c));
   directoryIdentities.forEach(c => nameCounts.set(normalizeStudentName(c.student_name), (nameCounts.get(normalizeStudentName(c.student_name)) ?? 0) + 1));
-  const entries = analyses.flatMap(entriesForAnalysis);
+  const inferred = inferredPeriodicPeriods(analyses);
+  const entries = analyses.flatMap(a => entriesForAnalysis(a, inferred.get(a.id)));
   const byName = new Map<string, Entry[]>();
+  const byIdentity = new Map<string, Entry[]>();
   for (const entry of entries) {
     const name = normalizeStudentName(entry.name);
     if (!name) continue;
     byName.set(name, [...(byName.get(name) ?? []), entry]);
+    const identity = identityName(entry.name);
+    byIdentity.set(identity, [...(byIdentity.get(identity) ?? []), entry]);
   }
   const fallbackAnalysis = analyses.find(a => a.wizard?.info?.school || a.wizard?.info?.region);
   const cards = sortedContacts.map((contact): StudentLevelCard => {
     const normalized = normalizeStudentName(contact.student_name);
-    const candidates = byName.get(normalized) ?? [];
+    const compatible = (e: Entry) => sameGrade(contact.grade, e.grade)
+      && !(specificSection(contact.grade) && specificSection(e.section) && specificSection(contact.grade) !== specificSection(e.section));
+    let candidates = (byName.get(normalized) ?? []).filter(compatible);
+    const identity = identityName(contact.student_name);
+    const owners = [...directoryIdentities.values()].filter(c => identityName(c.student_name) === identity && sameGrade(c.grade, contact.grade));
+    const alternatives = (byIdentity.get(identity) ?? []).filter(compatible);
+    const sourceNames = new Map<string, Set<string>>();
+    for (const e of alternatives) {
+      const names = sourceNames.get(e.analysisId) ?? new Set<string>();
+      names.add(normalizeStudentName(e.name));
+      sourceNames.set(e.analysisId, names);
+    }
+    // Aliases may vary across subjects, but never merge competing students in one analysis.
+    if (owners.length === 1) candidates = [...new Set([...candidates, ...alternatives.filter(e => sourceNames.get(e.analysisId)?.size === 1)])];
     const selected = new Map<string, { entry: Entry | null; ambiguous: boolean }>();
     const groups = new Map<string, Entry[]>();
     for (const entry of candidates) {

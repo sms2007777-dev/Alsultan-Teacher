@@ -28,7 +28,7 @@ export function explicitPeriod(text: string): PeriodKey | null {
 }
 const isPeriodic = (t: string) => /(فتر|فتري)/.test(t);
 
-export function buildResults(list: AnalysisLike[]): PRes[] {
+export function inferredPeriodicPeriods(list: AnalysisLike[]): Map<string, PeriodKey> {
   // ترتيب زمني للفترية غير المحددة داخل (مادة + صف + فصل دراسي + عام)
   const order = new Map<string, PeriodKey>();
   const groups = new Map<string, AnalysisLike[]>();
@@ -52,6 +52,11 @@ export function buildResults(list: AnalysisLike[]): PRes[] {
       order.set(a.id ?? "", p);
     }
   }
+  return order;
+}
+
+export function buildResults(list: AnalysisLike[]): PRes[] {
+  const order = inferredPeriodicPeriods(list);
   const out: PRes[] = [];
   for (const a of list) {
     const w = a.wizard;

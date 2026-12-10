@@ -7,6 +7,76 @@ function analysis(name: string, score: number | null, subject = "العلوم", 
 }
 
 describe("بطاقة مستوى الطالب", () => {
+  it("تجمع مواد السادس الثماني عند غياب الفترة في بعض التحليلات الفترية القديمة", () => {
+    const subjects = ["العلوم", "المهارات الحياتية", "الرياضيات", "اللغة العربية", "اللغة الإنجليزية", "المهارات الرقمية", "الدراسات الإسلامية", "الدراسات الاجتماعية"];
+    const list = subjects.map((subject, i) => {
+      const a = analysis("سعود عبدالسلام بن محمد السماعيل", 80, subject);
+      a.grade = "السادس ابتدائي الكل";
+      a.title = `تحليل نتائج ${subject} - السادس - اختبار فتري`;
+      a.wizard!.classes![0]!.name = "السادس / الكل";
+      if (i > 1) delete a.wizard!.info!.period;
+      return a;
+    });
+    const payload = buildStudentLevelPayload([{ ...contact("سعود عبدالسلام بن محمد السماعيل"), grade: "السادس / أ" }], list, [], null);
+    expect(payload.cards[0]?.scopes).toHaveLength(1);
+    expect(payload.cards[0]?.scopes[0]?.subjects).toHaveLength(8);
+    expect(payload.cards[0]?.scopes[0]?.total).toBe(640);
+    expect(payload.cards[0]?.scopes[0]?.totalMax).toBe(800);
+  });
+
+  it("لا تدمج الفترتين الأولى والثانية أو النهائي", () => {
+    const first = analysis("طالب فترات", 40);
+    const second = analysis("طالب فترات", 70);
+    first.id = "first"; second.id = "second";
+    first.title = second.title = "اختبار فتري";
+    delete first.wizard!.info!.period; delete second.wizard!.info!.period;
+    second.created_at = "2026-12-01";
+    const final = analysis("طالب فترات", 90);
+    final.id = "final"; final.wizard!.info!.period = "final";
+    const scopes = buildStudentLevelPayload([contact("طالب فترات")], [first, second, final], [], null).cards[0]!.scopes;
+    expect(scopes).toHaveLength(3);
+    expect(scopes.map(s => s.total).sort((a,b) => a-b)).toEqual([40,70,90]);
+  });
+
+  it("يربط اختلاف بن والمسافات فقط عندما تكون الهوية فريدة داخل الصف", () => {
+    const a = analysis("حمود بن علي بن حمود السعوي", 87);
+    const b = analysis("حمود علي حمود السعوي", 75, "الرياضيات");
+    const scopes = buildStudentLevelPayload([contact("حمود علي حمود السعوي")], [a,b], [], null).cards[0]!.scopes;
+    expect(scopes[0]?.subjects).toHaveLength(2);
+    expect(scopes[0]?.total).toBe(162);
+    const spaces = buildStudentLevelPayload([contact("عبدالرحمن أحمد سالم")], [analysis("عبد الرحمن احمد سالم", 60)], [], null);
+    expect(spaces.cards[0]?.scopes[0]?.total).toBe(60);
+  });
+
+  it("لا يربط الاسم المختصر أو اسم العائلة المختلف تخمينًا", () => {
+    const payload = buildStudentLevelPayload([contact("عمر مرعي ناصر سعيد"),contact("سعود عبدالسلام")], [analysis("عمر مرعي ناصر باجحاو", 95),analysis("سعود عبدالسلام بن محمد السماعيل", 80)], [], null);
+    expect(payload.stats.withResults).toBe(0);
+  });
+
+  it("لا يعرض درجة من صف أو فصل مختلف حتى عند تطابق الاسم", () => {
+    const a = analysis("طالب نفس الاسم", 80);
+    const b = analysis("طالب نفس الاسم", 90, "الرياضيات");
+    b.wizard!.classes![0]!.name = "الرابع / ب";
+    const contacts = [contact("طالب نفس الاسم"),{...contact("طالب نفس الاسم", "another"),grade:"السادس / أ"}];
+    const payload = buildStudentLevelPayload(contacts,[a,b],[],null);
+    expect(payload.cards.find(c=>c.grade==="الرابع / أ")?.scopes[0]?.subjects.map(s=>s.subject)).toEqual(["العلوم"]);
+    expect(payload.cards.find(c=>c.grade==="السادس / أ")?.scopes).toHaveLength(0);
+  });
+
+  it("يمنع ربط تهجئة بديلة عند اشتراك حسابي طالبين في الهوية نفسها", () => {
+    const selected = [contact("حمود علي حمود السعوي", "one")];
+    const directory = [...selected,contact("حمود بن علي حمود السعوي", "two")];
+    const payload = buildStudentLevelPayload(selected,[analysis("حمود بن علي بن حمود السعوي",87)],[],null,directory);
+    expect(payload.stats.withResults).toBe(0);
+  });
+
+  it("لا يدمج اسمين مصدرين مختلفين داخل تحليل واحد بعد إزالة بن", () => {
+    const a = analysis("حمود بن علي حمود السعوي", 87);
+    a.wizard!.classes![0]!.st.push({n:"حمود علي بن حمود السعوي",a:50,b:null});
+    const payload = buildStudentLevelPayload([contact("حمود علي حمود السعوي")],[a],[],null);
+    expect(payload.stats.withResults).toBe(0);
+  });
+
   it("تحسب النسبة من مجموع الدرجات والنهايات الكبرى المختلفة ٤٠ و١٠٠", () => {
     const payload = buildStudentLevelPayload([contact("طالب تجريبي", "import-student:1234567890")], [analysis("طالب تجريبي", 30, "العلوم", 40), analysis("طالب تجريبي", 80, "اللغة العربية", 100)], [], null);
     const scope = payload.cards[0]?.scopes[0];
