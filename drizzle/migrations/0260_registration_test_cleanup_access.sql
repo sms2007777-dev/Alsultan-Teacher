@@ -1,0 +1,1 @@
+CREATE POLICY registration_disposable_test_cleanup ON storage.objects FOR DELETE TO authenticated USING (bucket_id='student-registration' AND (select public.has_role((select auth.uid()),'admin')) AND split_part(name,'/',1) IN ('f1051eca-6a78-4248-aded-ffa87e26a170','02c774ad-389b-4bc8-8813-2c3623c1d4d3','b33a6786-3a09-41c4-9ef2-6b09da08bac2'))

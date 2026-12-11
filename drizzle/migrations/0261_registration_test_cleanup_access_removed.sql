@@ -1,0 +1,1 @@
+DROP POLICY registration_disposable_test_cleanup ON storage.objects

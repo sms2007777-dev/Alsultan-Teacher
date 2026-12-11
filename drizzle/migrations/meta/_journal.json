@@ -1821,6 +1821,20 @@
       "when": 1796975727986,
       "tag": "0259_registration_completion_guard_fix",
       "breakpoints": true
+    },
+    {
+      "idx": 260,
+      "version": "7",
+      "when": 1796976509542,
+      "tag": "0260_registration_test_cleanup_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 261,
+      "version": "7",
+      "when": 1796976569640,
+      "tag": "0261_registration_test_cleanup_access_removed",
+      "breakpoints": true
     }
   ]
 }
