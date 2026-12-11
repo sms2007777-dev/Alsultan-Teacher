@@ -87,6 +87,7 @@ import { Route as AuthenticatedTeacherWorkResultsRouteImport } from './routes/_a
 import { Route as AuthenticatedTeacherWorkStudentLevelsRouteImport } from './routes/_authenticated/teacher-work_.student-levels'
 import { Route as AuthenticatedUsersClassesRouteImport } from './routes/_authenticated/users_.classes'
 import { Route as AuthenticatedUsersStaffRouteImport } from './routes/_authenticated/users_.staff'
+import { Route as AuthenticatedUsersStudentsRouteImport } from './routes/_authenticated/users_.students'
 import { Route as AuthenticatedUsersTeachersRouteImport } from './routes/_authenticated/users_.teachers'
 import { Route as ApiPublicStudentLevelRouteImport } from './routes/api/public/student-level'
 import { Route as AuthenticatedDisciplineConductLegacyRouteImport } from './routes/_authenticated/discipline_.conduct_.legacy'
@@ -528,6 +529,12 @@ const AuthenticatedUsersStaffRoute = AuthenticatedUsersStaffRouteImport.update({
   path: '/users/staff',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedUsersStudentsRoute =
+  AuthenticatedUsersStudentsRouteImport.update({
+    id: '/users_/students',
+    path: '/users/students',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedUsersTeachersRoute =
   AuthenticatedUsersTeachersRouteImport.update({
     id: '/users_/teachers',
@@ -629,6 +636,7 @@ export interface FileRoutesByFullPath {
   '/teacher-work/student-levels': typeof AuthenticatedTeacherWorkStudentLevelsRoute
   '/users/classes': typeof AuthenticatedUsersClassesRoute
   '/users/staff': typeof AuthenticatedUsersStaffRoute
+  '/users/students': typeof AuthenticatedUsersStudentsRoute
   '/users/teachers': typeof AuthenticatedUsersTeachersRoute
   '/api/public/student-level': typeof ApiPublicStudentLevelRoute
   '/community-partnership/': typeof AuthenticatedCommunityPartnershipIndexRoute
@@ -711,6 +719,7 @@ export interface FileRoutesByTo {
   '/teacher-work/student-levels': typeof AuthenticatedTeacherWorkStudentLevelsRoute
   '/users/classes': typeof AuthenticatedUsersClassesRoute
   '/users/staff': typeof AuthenticatedUsersStaffRoute
+  '/users/students': typeof AuthenticatedUsersStudentsRoute
   '/users/teachers': typeof AuthenticatedUsersTeachersRoute
   '/api/public/student-level': typeof ApiPublicStudentLevelRoute
   '/community-partnership': typeof AuthenticatedCommunityPartnershipIndexRoute
@@ -796,6 +805,7 @@ export interface FileRoutesById {
   '/_authenticated/teacher-work_/student-levels': typeof AuthenticatedTeacherWorkStudentLevelsRoute
   '/_authenticated/users_/classes': typeof AuthenticatedUsersClassesRoute
   '/_authenticated/users_/staff': typeof AuthenticatedUsersStaffRoute
+  '/_authenticated/users_/students': typeof AuthenticatedUsersStudentsRoute
   '/_authenticated/users_/teachers': typeof AuthenticatedUsersTeachersRoute
   '/api/public/student-level': typeof ApiPublicStudentLevelRoute
   '/_authenticated/community-partnership/': typeof AuthenticatedCommunityPartnershipIndexRoute
@@ -881,6 +891,7 @@ export interface FileRouteTypes {
     | '/teacher-work/student-levels'
     | '/users/classes'
     | '/users/staff'
+    | '/users/students'
     | '/users/teachers'
     | '/api/public/student-level'
     | '/community-partnership/'
@@ -963,6 +974,7 @@ export interface FileRouteTypes {
     | '/teacher-work/student-levels'
     | '/users/classes'
     | '/users/staff'
+    | '/users/students'
     | '/users/teachers'
     | '/api/public/student-level'
     | '/community-partnership'
@@ -1047,6 +1059,7 @@ export interface FileRouteTypes {
     | '/_authenticated/teacher-work_/student-levels'
     | '/_authenticated/users_/classes'
     | '/_authenticated/users_/staff'
+    | '/_authenticated/users_/students'
     | '/_authenticated/users_/teachers'
     | '/api/public/student-level'
     | '/_authenticated/community-partnership/'
@@ -1623,6 +1636,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedUsersStaffRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/users_/students': {
+      id: '/_authenticated/users_/students'
+      path: '/users/students'
+      fullPath: '/users/students'
+      preLoaderRoute: typeof AuthenticatedUsersStudentsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/users_/teachers': {
       id: '/_authenticated/users_/teachers'
       path: '/users/teachers'
@@ -1732,6 +1752,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTeacherWorkStudentLevelsRoute: typeof AuthenticatedTeacherWorkStudentLevelsRoute
   AuthenticatedUsersClassesRoute: typeof AuthenticatedUsersClassesRoute
   AuthenticatedUsersStaffRoute: typeof AuthenticatedUsersStaffRoute
+  AuthenticatedUsersStudentsRoute: typeof AuthenticatedUsersStudentsRoute
   AuthenticatedUsersTeachersRoute: typeof AuthenticatedUsersTeachersRoute
   AuthenticatedDisciplineConductLegacyRoute: typeof AuthenticatedDisciplineConductLegacyRoute
   AuthenticatedUsersClassesClassIdRoute: typeof AuthenticatedUsersClassesClassIdRoute
@@ -1809,6 +1830,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedTeacherWorkStudentLevelsRoute,
   AuthenticatedUsersClassesRoute: AuthenticatedUsersClassesRoute,
   AuthenticatedUsersStaffRoute: AuthenticatedUsersStaffRoute,
+  AuthenticatedUsersStudentsRoute: AuthenticatedUsersStudentsRoute,
   AuthenticatedUsersTeachersRoute: AuthenticatedUsersTeachersRoute,
   AuthenticatedDisciplineConductLegacyRoute:
     AuthenticatedDisciplineConductLegacyRoute,

@@ -1,5 +1,5 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, GraduationCap } from "lucide-react";
 import { IconClasses, IconStaff, IconTeachers, IconUsers } from "@/components/sultan-icons";
 import { ServiceTile, ServiceTileContent } from "@/components/record-presentation";
 
@@ -10,9 +10,9 @@ export const Route = createFileRoute("/_authenticated/users")({
   head: () => ({
     meta: [
       { title: "إدارة المستخدمين | منصة السلطان المدرسية" },
-      { name: "description", content: "إدارة المستخدمين في منصة السلطان المدرسية: المعلمون والهيئة الإدارية والفصول." },
+      { name: "description", content: "إدارة المستخدمين في منصة السلطان المدرسية: المعلمون والهيئة الإدارية والطلاب والفصول." },
       { property: "og:title", content: "إدارة المستخدمين | منصة السلطان المدرسية" },
-      { property: "og:description", content: "المعلمون والهيئة الإدارية والفصول في مكان واحد." },
+      { property: "og:description", content: "المعلمون والهيئة الإدارية والطلاب والفصول في مكان واحد." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -23,6 +23,7 @@ export const Route = createFileRoute("/_authenticated/users")({
 const items = [
   { title: "المعلمون", description: "أعضاء الهيئة التعليمية", icon: IconTeachers },
   { title: "الهيئة الإدارية", description: "الكادر الإداري بالمدرسة", icon: IconStaff },
+  { title: "الطلاب", description: "أسماء الطلاب حسب الصف والفصل", icon: GraduationCap },
   { title: "الفصول", description: "الفصول والشعب الدراسية", icon: IconClasses },
 ] as const;
 
@@ -53,7 +54,7 @@ function UsersPage() {
             const cls = "ds-rise group";
             const st = { animationDelay: `${120 + i * 70}ms` };
             const body = <ServiceTileContent icon={<div className="section-nav-glyph"><Icon className="h-8 w-8" /></div>} title={<h2>{it.title}</h2>} description={it.description} />;
-            const to = it.title === "المعلمون" ? "/users/teachers" : it.title === "الهيئة الإدارية" ? "/users/staff" : "/users/classes";
+            const to = it.title === "المعلمون" ? "/users/teachers" : it.title === "الهيئة الإدارية" ? "/users/staff" : it.title === "الطلاب" ? "/users/students" : "/users/classes";
             return <ServiceTile key={it.title} asChild><Link to={to} className={cls} style={st}>{body}</Link></ServiceTile>;
           })}
         </div>

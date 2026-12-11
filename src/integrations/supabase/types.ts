@@ -8669,6 +8669,16 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      save_student_directory: {
+        Args: {
+          _expected: string
+          _grade: string
+          _id: string
+          _name: string
+          _phone: string
+        }
+        Returns: Json
+      }
       schedule_class_key: {
         Args: { _grade: string; _section: string }
         Returns: string
@@ -8688,6 +8698,12 @@ export type Database = {
       staff_performance_eligible: { Args: { _staff: string }; Returns: boolean }
       staff_school_schedule: {
         Args: { _date: string; _day: number }
+        Returns: Json
+      }
+      student_directory_class: { Args: { _label: string }; Returns: string }
+      student_directory_norm: { Args: { _name: string }; Returns: string }
+      student_directory_replace_names: {
+        Args: { _key?: string; _new: string; _old: string; _value: Json }
         Returns: Json
       }
       student_level_access: {
