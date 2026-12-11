@@ -10,8 +10,8 @@ import { QuestionImageEditor, questionImageUrl } from "@/components/omr-question
 import { printPage } from "@/lib/print";
 import {
   ESSAY, FIDUCIAL, GRADE, GRID, OPTION_LABELS, PAGE, QR, blankKey, distributePoints,
-  essayImageHeight, essayIssues, essayLines, essayTextLines, essayTotal, fiducialCenters, keyTotal, paginateEssays, paginateParts, partRanges, partsMissing, partsTotal,
-  rebalanceParts, resizePartQuestions, pageSheetCode, pageRows, type EssayItem, type EssayPage, type ExamPart, type KeyItem,
+  essayImageHeight, essayIssues, essayLines, essayTextLines, essayTotal, fiducialCenters, keyTotal, paginateParts, partRanges, partsMissing, partsTotal,
+  rebalanceParts, resizePartQuestions, pageSheetCode, pageRows, buildEssayPageMap, resolveEssayPages, type EssayPageMap, type EssayItem, type EssayPage, type ExamPart, type KeyItem,
 } from "@/lib/omr-layout";
 import type { Json } from "@/integrations/supabase/types";
 
@@ -19,7 +19,7 @@ type Exam = {
   id: string; title: string; subject: string; grade: string; section: string;
   teacher_id: string | null; teacher_name: string; academic_year: string;
   question_count: number; option_count: number; answer_key: KeyItem[]; locked: boolean;
-  parts?: ExamPart[] | null; restart_numbering?: boolean; essay_questions?: EssayItem[] | null;
+  parts?: ExamPart[] | null; restart_numbering?: boolean; essay_questions?: EssayItem[] | null; essay_page_map?: EssayPageMap;
 };
 type ExamDraft = Omit<Exam, "id" | "parts" | "essay_questions"> & { id?: string; parts: ExamPart[]; essay_questions: EssayItem[] };
 type Student = { id: string; name: string; grade: string; section: string };
@@ -268,14 +268,15 @@ type PrintPage = { kind: "mcq"; code: number; page: McqPage } | { kind: "essay";
 function SheetsPrint({ exam, mode, students, onDone }: { exam: Exam; mode: "key" | "students"; students: Student[]; onDone: () => void }) {
   const normalized = useMemo(() => normalizeExam(exam), [exam]);
   const pages = useMemo(() => paginateParts(normalized.parts, exam.option_count, normalized.restart_numbering), [normalized, exam.option_count]);
-  const essayPages = useMemo(() => paginateEssays(normalized.essay_questions), [normalized.essay_questions]);
+  const pageMap = useMemo(() => exam.essay_page_map?.version ? exam.essay_page_map : buildEssayPageMap(normalized.parts, exam.option_count, normalized.restart_numbering === true, normalized.essay_questions), [exam, normalized]);
+  const essayPages = useMemo(() => resolveEssayPages(normalized.essay_questions, pageMap), [normalized.essay_questions, pageMap]);
   const ranges = useMemo(() => partRanges(normalized.parts, normalized.restart_numbering), [normalized]);
   const sheets = useMemo(() => (mode === "key" ? [{ id: "KEY" as const, name: "نموذج إجابة المعلم", grade: exam.grade, section: exam.section }] : students), [mode, students, exam]);
   // صفحات التظليل تحتفظ بأرقامها القديمة؛ الصفحات المقالية تُرقَّم بعدها فلا تصطدم بنفس الطالب والصفحة.
   const printPages = useMemo<PrintPage[]>(() => [
     ...pages.map((page) => ({ kind: "mcq" as const, code: page.pageIndex, page })),
-    ...essayPages.map((page) => ({ kind: "essay" as const, code: pages.length + page.pageIndex, page })),
-  ], [pages, essayPages]);
+    ...essayPages.map((page) => ({ kind: "essay" as const, code: pageMap.mcqPageCount + page.pageIndex, page })),
+  ], [pages, essayPages, pageMap]);
   const [qrs, setQrs] = useState<Record<string, string> | null>(null);
   const [imageUrls, setImageUrls] = useState<Record<string, string> | null>(null);
   const [imageError, setImageError] = useState('');

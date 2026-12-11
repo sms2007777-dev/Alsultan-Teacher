@@ -108,8 +108,8 @@ export type EssayMark = { index: number; tens: number | null; units: number | nu
  * خانات الدرجة المقالية: الرقم المطبوع يجعل الفراغ رماديًا، فتُقارن كل خانة ببقية
  * خانات الصفحة نفسها قبل الحكم، وما ليس واضحًا يُحال للمراجعة بدل أن يُخمَّن.
  */
-export function readEssayGrades(im: Raster, essays: EssayItem[], pageIndex: number): EssayMark[] {
-  const page = paginateEssays(essays)[pageIndex];
+export function readEssayGrades(im: Raster, essays: EssayItem[], pageIndex: number, resolvedPages?: ReturnType<typeof paginateEssays>): EssayMark[] {
+  const page = (resolvedPages ?? paginateEssays(essays))[pageIndex];
   if (!page) throw new Error('رقم صفحة الأسئلة المقالية غير مطابق للاختبار.');
   const groups = page.items.map((block) => ({
     block,

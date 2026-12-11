@@ -171,6 +171,27 @@ export function paginateEssays(essays: EssayItem[]): EssayPage[] {
   return pages;
 }
 
+/** v1 is the existing printed geometry; keep its coordinates stable for locked exams. */
+export type EssayPageMap = { version: 1; mcqPageCount: number; essayPages: { pageIndex: number; blocks: { index: number; y: number }[] }[] };
+export function buildEssayPageMap(parts: ExamPart[], options: number, restart: boolean, essays: EssayItem[]): EssayPageMap {
+  const mcqPageCount = paginateParts(parts, options, restart).length;
+  return { version: 1, mcqPageCount, essayPages: paginateEssays(essays).map((p) => ({ pageIndex: mcqPageCount + p.pageIndex, blocks: p.items.map((b) => ({ index: b.index, y: b.y })) })) };
+}
+export function resolveEssayPages(essays: EssayItem[], map: EssayPageMap): EssayPage[] {
+  if (map.version !== 1) throw new Error("إصدار توزيع صفحات المقالي غير مدعوم؛ لا تُعد طباعة الاختبار بتوزيع مختلف.");
+  const seen = new Set<number>();
+  const pages = map.essayPages.map((p, local) => {
+    if (p.pageIndex !== map.mcqPageCount + local || !p.blocks.length) throw new Error("توزيع صفحات المقالي غير صالح.");
+    return { pageIndex: local, items: p.blocks.map((b) => {
+      const q = essays[b.index];
+      if (!q || seen.has(b.index) || b.index !== seen.size || !Number.isFinite(b.y)) throw new Error("أسئلة صفحة المقالي غير مطابقة للاختبار.");
+      seen.add(b.index); return essayBlock(q, b.y, b.index);
+    }) };
+  });
+  if (seen.size !== essays.length) throw new Error("توزيع صفحات المقالي غير مكتمل.");
+  return pages;
+}
+
 /** أخطاء تمنع الحفظ أو القفل: نص فارغ، درجة غير محددة، رقم ناقص أو مكرر. */
 export function essayIssues(essays: EssayItem[]) {
   const seen = new Set<number>();

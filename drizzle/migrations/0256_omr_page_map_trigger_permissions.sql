@@ -1,0 +1,1 @@
+ALTER FUNCTION public.omr_set_essay_page_map() SECURITY DEFINER;

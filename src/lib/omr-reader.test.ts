@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fiducialCenters, FIDUCIAL, ESSAY, GRADE, GRID, PAGE, paginateEssays, paginateParts, type EssayItem, type ExamPart } from './omr-layout';
+import { fiducialCenters, FIDUCIAL, ESSAY, GRADE, GRID, PAGE, paginateEssays, paginateParts, buildEssayPageMap, resolveEssayPages, type EssayItem, type ExamPart } from './omr-layout';
 import { classifyFills, settleBlanks, detectMarkers, readBubbles, readEssayGrades, rectify, READER_SCALE, type Raster } from './omr-reader';
 const parts:ExamPart[]=['الرياضيات','العلوم','القراءة'].map((subject,i)=>({id:String(i),subject,question_count:15,answer_key:Array.from({length:15},(_,j)=>({answer:(i+j)%4,points:1,skill:'',outcome:''}))}));
 function sheet(marks:Map<string,number[]>,scale=READER_SCALE,light=false):Raster{const width=PAGE.w*scale,height=PAGE.h*scale,data=new Uint8ClampedArray(width*height*4).fill(235);for(let i=3;i<data.length;i+=4)data[i]=255;const dot=(x:number,y:number,r:number,value:number)=>{for(let yy=Math.floor((y-r)*scale);yy<(y+r)*scale;yy++)for(let xx=Math.floor((x-r)*scale);xx<(x+r)*scale;xx++)if((xx/scale-x)**2+(yy/scale-y)**2<=r*r){const p=(yy*width+xx)*4;data[p]=data[p+1]=data[p+2]=value;}};for(const c of fiducialCenters())for(let y=(c.y-FIDUCIAL.size/2)*scale;y<(c.y+FIDUCIAL.size/2)*scale;y++)for(let x=(c.x-FIDUCIAL.size/2)*scale;x<(c.x+FIDUCIAL.size/2)*scale;x++){const p=(Math.round(y)*width+Math.round(x))*4;data[p]=data[p+1]=data[p+2]=0;}for(const item of paginateParts(parts,4,true)[0]!.items)for(const option of marks.get(`${item.partIndex}-${item.localIndex}`)??[]){const b=item.layout.bubbles[option]!;dot(b.x,b.y,GRID.bubble*.38,light?200:15);}return {width,height,data};}
@@ -16,13 +16,13 @@ const essays: EssayItem[] = [
   { id: 'b', number: 22, text: 'ما الفرق بين المد اللازم والعارض لفظًا واحدًا؟', points: 10, subject: 'القراءة', lines: 6 },
 ];
 /** ورقة مقالي مصطنعة: المربعات السوداء ثم تظليل خانة الرقم المطلوب في كل سؤال. */
-function essaySheet(grades: Map<number, { tens?: number | number[]; units?: number | number[]; half?: boolean }>, scale = READER_SCALE): Raster {
+function essaySheet(grades: Map<number, { tens?: number | number[]; units?: number | number[]; half?: boolean }>, scale = READER_SCALE, questions = essays, page = 0): Raster {
   const width = PAGE.w * scale, height = PAGE.h * scale, data = new Uint8ClampedArray(width * height * 4).fill(235);
   for (let i = 3; i < data.length; i += 4) data[i] = 255;
   const dot = (x: number, y: number, r: number) => { for (let yy = Math.floor((y - r) * scale); yy < (y + r) * scale; yy++) for (let xx = Math.floor((x - r) * scale); xx < (x + r) * scale; xx++) if ((xx / scale - x) ** 2 + (yy / scale - y) ** 2 <= r * r) { const p = (yy * width + xx) * 4; data[p] = data[p + 1] = data[p + 2] = 15; } };
   const want = (v: number | number[] | undefined) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
   for (const c of fiducialCenters()) for (let y = (c.y - FIDUCIAL.size / 2) * scale; y < (c.y + FIDUCIAL.size / 2) * scale; y++) for (let x = (c.x - FIDUCIAL.size / 2) * scale; x < (c.x + FIDUCIAL.size / 2) * scale; x++) { const p = (Math.round(y) * width + Math.round(x)) * 4; data[p] = data[p + 1] = data[p + 2] = 0; }
-  for (const block of paginateEssays(essays)[0]!.items) {
+  for (const block of paginateEssays(questions)[page]!.items) {
     const g = grades.get(block.index); if (!g) continue;
     for (const b of block.bubbles) {
       const hit = b.group === 'tens' ? want(g.tens).includes(b.digit ?? -1)
@@ -36,6 +36,16 @@ function essaySheet(grades: Map<number, { tens?: number | number[]; units?: numb
 const gradeOf = (m: { tens: number | null; units: number | null; half: boolean }) => (m.tens ?? 0) * 10 + (m.units ?? 0) + (m.half ? .5 : 0);
 
 describe('قراءة خانات الدرجة المقالية', () => {
+  it('يقرأ صفحتي المقالي من الخريطة المقفلة دون إضافة درجات لأسئلة الصفحة الأخرى', () => {
+    const questions = essays.map((q) => ({ ...q, lines: 15 }));
+    const pages = resolveEssayPages(questions, buildEssayPageMap(parts, 4, true, questions));
+    expect(pages).toHaveLength(2);
+    const first = readEssayGrades(essaySheet(new Map([[0, { units: 4 }]]), READER_SCALE, questions, 0), questions, 0, pages);
+    const second = readEssayGrades(essaySheet(new Map([[1, { units: 7, half: true }]]), READER_SCALE, questions, 1), questions, 1, pages);
+    expect(first).toHaveLength(1); expect(first[0]).toMatchObject({ index: 0, units: 4, state: 'marked' });
+    expect(second).toHaveLength(1); expect(second[0]).toMatchObject({ index: 1, units: 7, half: true, state: 'marked' });
+    expect(() => readEssayGrades(essaySheet(new Map()), questions, 2, pages)).toThrow();
+  });
   it('يقرأ الدرجة من عشرات وآحاد ونصف', () => {
     const out = readEssayGrades(essaySheet(new Map([[0, { tens: 1, units: 2 }], [1, { units: 5, half: true }]])), essays, 0);
     expect(out[0]).toMatchObject({ index: 0, tens: 1, units: 2, half: false, state: 'marked' });

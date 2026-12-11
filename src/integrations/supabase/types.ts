@@ -3689,6 +3689,7 @@ export type Database = {
           answer_key: NonNullable<Json>
           created_at: string
           created_by: string
+          essay_page_map: NonNullable<Json>
           essay_questions: NonNullable<Json>
           grade: string
           id: string
@@ -3710,6 +3711,7 @@ export type Database = {
           answer_key?: NonNullable<Json>
           created_at?: string
           created_by?: string
+          essay_page_map?: NonNullable<Json>
           essay_questions?: NonNullable<Json>
           grade: string
           id?: string
@@ -3730,6 +3732,7 @@ export type Database = {
           answer_key?: NonNullable<Json>
           created_at?: string
           created_by?: string
+          essay_page_map?: NonNullable<Json>
           essay_questions?: NonNullable<Json>
           grade?: string
           id?: string
@@ -8337,7 +8340,21 @@ export type Database = {
       my_teacher_id: { Args: Record<PropertyKey, never>; Returns: string }
       my_teacher_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
       my_visit_plan_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
+      omr_build_essay_page_map: {
+        Args: {
+          _essays: Json
+          _key: Json
+          _parts: Json
+          _restart: boolean
+          _subject: string
+        }
+        Returns: Json
+      }
       omr_delete_scan: { Args: { _scan: string }; Returns: string }
+      omr_essay_page_scores: {
+        Args: { _blocks: Json; _essays: Json; _marks: Json }
+        Returns: Json
+      }
       omr_essay_scores: { Args: { _essays: Json; _marks: Json }; Returns: Json }
       omr_review_essay_scan: {
         Args: { _expected: string; _marks: Json; _scan: string }
