@@ -6118,6 +6118,143 @@ export type Database = {
         }
         Relationships: []
       }
+      student_registration_links: {
+        Row: {
+          academic_year: string
+          active: boolean
+          created_at: string
+          created_by: string
+          expires_at: string
+          id: string
+          max_uses: number
+          token: string | null
+          token_hash: string
+          uses: number
+        }
+        ComputedFields: never
+        Insert: {
+          academic_year?: string
+          active?: boolean
+          created_at?: string
+          created_by: string
+          expires_at: string
+          id?: string
+          max_uses?: number
+          token?: string | null
+          token_hash: string
+          uses?: number
+        }
+        Update: {
+          academic_year?: string
+          active?: boolean
+          created_at?: string
+          created_by?: string
+          expires_at?: string
+          id?: string
+          max_uses?: number
+          token?: string | null
+          token_hash?: string
+          uses?: number
+        }
+        Relationships: []
+      }
+      student_registration_managers: {
+        Row: {
+          created_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      student_registrations: {
+        Row: {
+          academic_year: string
+          admission_type: string
+          attachments: NonNullable<Json>
+          contact_id: string | null
+          created_at: string
+          created_by: string | null
+          details: NonNullable<Json>
+          due_date: string | null
+          grade: string
+          guardian_name: string
+          id: string
+          identity_number: string
+          identity_type: string
+          noor_reference: string
+          phone: string
+          registered_at: string | null
+          status: string
+          student_name: string
+          submission_hash: string | null
+          submission_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          academic_year?: string
+          admission_type: string
+          attachments?: NonNullable<Json>
+          contact_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          details?: NonNullable<Json>
+          due_date?: string | null
+          grade: string
+          guardian_name: string
+          id?: string
+          identity_number: string
+          identity_type: string
+          noor_reference?: string
+          phone: string
+          registered_at?: string | null
+          status?: string
+          student_name: string
+          submission_hash?: string | null
+          submission_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          academic_year?: string
+          admission_type?: string
+          attachments?: NonNullable<Json>
+          contact_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          details?: NonNullable<Json>
+          due_date?: string | null
+          grade?: string
+          guardian_name?: string
+          id?: string
+          identity_number?: string
+          identity_type?: string
+          noor_reference?: string
+          phone?: string
+          registered_at?: string | null
+          status?: string
+          student_name?: string
+          submission_hash?: string | null
+          submission_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_registrations_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "communication_contacts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       substitution_exclusions: {
         Row: {
           absent_teacher_id: string
@@ -8129,6 +8266,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      can_manage_registration: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       can_read_committee_cycle: { Args: { _cycle: string }; Returns: boolean }
       can_use_omr: { Args: Record<PropertyKey, never>; Returns: boolean }
       can_view_daily_followup: {
@@ -8441,6 +8582,33 @@ export type Database = {
           _remove?: boolean
         }
         Returns: undefined
+      }
+      registration_mark_noor: {
+        Args: {
+          _class: string
+          _expected: string
+          _id: string
+          _reference: string
+        }
+        Returns: string
+      }
+      registration_public_create: {
+        Args: {
+          _data: Json
+          _hash: string
+          _secret: string
+          _submission: string
+        }
+        Returns: string
+      }
+      registration_required_files: {
+        Args: {
+          _details: Json
+          _grade: string
+          _identity: string
+          _type: string
+        }
+        Returns: string[]
       }
       remedial_plan_snapshot: { Args: { p: Json }; Returns: Json }
       save_attendance_daily_note: {

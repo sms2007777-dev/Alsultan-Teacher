@@ -1,11 +1,12 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { ArrowRight, GraduationCap } from "lucide-react";
+import { ArrowRight, GraduationCap, UserRoundPlus } from "lucide-react";
 import { IconClasses, IconStaff, IconTeachers, IconUsers } from "@/components/sultan-icons";
+import {getRegistrationAccess} from "@/lib/student-registration.functions";
 import { ServiceTile, ServiceTileContent } from "@/components/record-presentation";
 
 export const Route = createFileRoute("/_authenticated/users")({
-  beforeLoad: ({ context }) => {
-    if (!context.isAdmin) throw redirect({ to: "/dashboard" });
+  beforeLoad: async ({ context }) => {
+    if (!context.isAdmin && !(await getRegistrationAccess()).allowed) throw redirect({ to: "/dashboard" });
   },
   head: () => ({
     meta: [
@@ -24,10 +25,12 @@ const items = [
   { title: "المعلمون", description: "أعضاء الهيئة التعليمية", icon: IconTeachers },
   { title: "الهيئة الإدارية", description: "الكادر الإداري بالمدرسة", icon: IconStaff },
   { title: "الطلاب", description: "أسماء الطلاب حسب الصف والفصل", icon: GraduationCap },
+  { title: "تسجيل الطلاب", description: "ملفات التسجيل والمرفقات والمتابعة حتى نور", icon: UserRoundPlus },
   { title: "الفصول", description: "الفصول والشعب الدراسية", icon: IconClasses },
 ] as const;
 
 function UsersPage() {
+  const {isAdmin}=Route.useRouteContext();
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
       <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
@@ -49,12 +52,12 @@ function UsersPage() {
         </div>
 
         <div className="function-grid">
-          {items.map((it, i) => {
+          {items.filter(it=>isAdmin||it.title==="تسجيل الطلاب").map((it, i) => {
             const Icon = it.icon;
             const cls = "ds-rise group";
             const st = { animationDelay: `${120 + i * 70}ms` };
             const body = <ServiceTileContent icon={<div className="section-nav-glyph"><Icon className="h-8 w-8" /></div>} title={<h2>{it.title}</h2>} description={it.description} />;
-            const to = it.title === "المعلمون" ? "/users/teachers" : it.title === "الهيئة الإدارية" ? "/users/staff" : it.title === "الطلاب" ? "/users/students" : "/users/classes";
+            const to = it.title === "المعلمون" ? "/users/teachers" : it.title === "الهيئة الإدارية" ? "/users/staff" : it.title === "الطلاب" ? "/users/students" : it.title === "تسجيل الطلاب" ? "/users/registration" : "/users/classes";
             return <ServiceTile key={it.title} asChild><Link to={to} className={cls} style={st}>{body}</Link></ServiceTile>;
           })}
         </div>

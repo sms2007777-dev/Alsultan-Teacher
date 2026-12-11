@@ -16,6 +16,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ReturnRouteImport } from './routes/return'
 import { Route as StudentLevelRouteImport } from './routes/student-level'
+import { Route as StudentRegistrationRouteImport } from './routes/student-registration'
 import { Route as TimetableViewRouteImport } from './routes/timetable-view'
 import { Route as AuthenticatedAdminFollowupRouteImport } from './routes/_authenticated/admin-followup'
 import { Route as AuthenticatedAgendaRouteImport } from './routes/_authenticated/agenda'
@@ -86,6 +87,7 @@ import { Route as AuthenticatedTeacherWorkGradingRouteImport } from './routes/_a
 import { Route as AuthenticatedTeacherWorkResultsRouteImport } from './routes/_authenticated/teacher-work_.results'
 import { Route as AuthenticatedTeacherWorkStudentLevelsRouteImport } from './routes/_authenticated/teacher-work_.student-levels'
 import { Route as AuthenticatedUsersClassesRouteImport } from './routes/_authenticated/users_.classes'
+import { Route as AuthenticatedUsersRegistrationRouteImport } from './routes/_authenticated/users_.registration'
 import { Route as AuthenticatedUsersStaffRouteImport } from './routes/_authenticated/users_.staff'
 import { Route as AuthenticatedUsersStudentsRouteImport } from './routes/_authenticated/users_.students'
 import { Route as AuthenticatedUsersTeachersRouteImport } from './routes/_authenticated/users_.teachers'
@@ -125,6 +127,11 @@ const ReturnRoute = ReturnRouteImport.update({
 const StudentLevelRoute = StudentLevelRouteImport.update({
   id: '/student-level',
   path: '/student-level',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StudentRegistrationRoute = StudentRegistrationRouteImport.update({
+  id: '/student-registration',
+  path: '/student-registration',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TimetableViewRoute = TimetableViewRouteImport.update({
@@ -524,6 +531,12 @@ const AuthenticatedUsersClassesRoute =
     path: '/users/classes',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedUsersRegistrationRoute =
+  AuthenticatedUsersRegistrationRouteImport.update({
+    id: '/users_/registration',
+    path: '/users/registration',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedUsersStaffRoute = AuthenticatedUsersStaffRouteImport.update({
   id: '/users_/staff',
   path: '/users/staff',
@@ -566,6 +579,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/return': typeof ReturnRoute
   '/student-level': typeof StudentLevelRoute
+  '/student-registration': typeof StudentRegistrationRoute
   '/timetable-view': typeof TimetableViewRoute
   '/admin-followup': typeof AuthenticatedAdminFollowupRoute
   '/agenda': typeof AuthenticatedAgendaRoute
@@ -635,6 +649,7 @@ export interface FileRoutesByFullPath {
   '/teacher-work/results': typeof AuthenticatedTeacherWorkResultsRoute
   '/teacher-work/student-levels': typeof AuthenticatedTeacherWorkStudentLevelsRoute
   '/users/classes': typeof AuthenticatedUsersClassesRoute
+  '/users/registration': typeof AuthenticatedUsersRegistrationRoute
   '/users/staff': typeof AuthenticatedUsersStaffRoute
   '/users/students': typeof AuthenticatedUsersStudentsRoute
   '/users/teachers': typeof AuthenticatedUsersTeachersRoute
@@ -650,6 +665,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/return': typeof ReturnRoute
   '/student-level': typeof StudentLevelRoute
+  '/student-registration': typeof StudentRegistrationRoute
   '/timetable-view': typeof TimetableViewRoute
   '/admin-followup': typeof AuthenticatedAdminFollowupRoute
   '/agenda': typeof AuthenticatedAgendaRoute
@@ -718,6 +734,7 @@ export interface FileRoutesByTo {
   '/teacher-work/results': typeof AuthenticatedTeacherWorkResultsRoute
   '/teacher-work/student-levels': typeof AuthenticatedTeacherWorkStudentLevelsRoute
   '/users/classes': typeof AuthenticatedUsersClassesRoute
+  '/users/registration': typeof AuthenticatedUsersRegistrationRoute
   '/users/staff': typeof AuthenticatedUsersStaffRoute
   '/users/students': typeof AuthenticatedUsersStudentsRoute
   '/users/teachers': typeof AuthenticatedUsersTeachersRoute
@@ -735,6 +752,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/return': typeof ReturnRoute
   '/student-level': typeof StudentLevelRoute
+  '/student-registration': typeof StudentRegistrationRoute
   '/timetable-view': typeof TimetableViewRoute
   '/_authenticated/admin-followup': typeof AuthenticatedAdminFollowupRoute
   '/_authenticated/agenda': typeof AuthenticatedAgendaRoute
@@ -804,6 +822,7 @@ export interface FileRoutesById {
   '/_authenticated/teacher-work_/results': typeof AuthenticatedTeacherWorkResultsRoute
   '/_authenticated/teacher-work_/student-levels': typeof AuthenticatedTeacherWorkStudentLevelsRoute
   '/_authenticated/users_/classes': typeof AuthenticatedUsersClassesRoute
+  '/_authenticated/users_/registration': typeof AuthenticatedUsersRegistrationRoute
   '/_authenticated/users_/staff': typeof AuthenticatedUsersStaffRoute
   '/_authenticated/users_/students': typeof AuthenticatedUsersStudentsRoute
   '/_authenticated/users_/teachers': typeof AuthenticatedUsersTeachersRoute
@@ -821,6 +840,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/return'
     | '/student-level'
+    | '/student-registration'
     | '/timetable-view'
     | '/admin-followup'
     | '/agenda'
@@ -890,6 +910,7 @@ export interface FileRouteTypes {
     | '/teacher-work/results'
     | '/teacher-work/student-levels'
     | '/users/classes'
+    | '/users/registration'
     | '/users/staff'
     | '/users/students'
     | '/users/teachers'
@@ -905,6 +926,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/return'
     | '/student-level'
+    | '/student-registration'
     | '/timetable-view'
     | '/admin-followup'
     | '/agenda'
@@ -973,6 +995,7 @@ export interface FileRouteTypes {
     | '/teacher-work/results'
     | '/teacher-work/student-levels'
     | '/users/classes'
+    | '/users/registration'
     | '/users/staff'
     | '/users/students'
     | '/users/teachers'
@@ -989,6 +1012,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/return'
     | '/student-level'
+    | '/student-registration'
     | '/timetable-view'
     | '/_authenticated/admin-followup'
     | '/_authenticated/agenda'
@@ -1058,6 +1082,7 @@ export interface FileRouteTypes {
     | '/_authenticated/teacher-work_/results'
     | '/_authenticated/teacher-work_/student-levels'
     | '/_authenticated/users_/classes'
+    | '/_authenticated/users_/registration'
     | '/_authenticated/users_/staff'
     | '/_authenticated/users_/students'
     | '/_authenticated/users_/teachers'
@@ -1075,6 +1100,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   ReturnRoute: typeof ReturnRoute
   StudentLevelRoute: typeof StudentLevelRoute
+  StudentRegistrationRoute: typeof StudentRegistrationRoute
   TimetableViewRoute: typeof TimetableViewRoute
   CIdRoute: typeof CIdRoute
   CommunitySurveyTokenRoute: typeof CommunitySurveyTokenRoute
@@ -1137,6 +1163,13 @@ declare module '@tanstack/react-router' {
       path: '/student-level'
       fullPath: '/student-level'
       preLoaderRoute: typeof StudentLevelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/student-registration': {
+      id: '/student-registration'
+      path: '/student-registration'
+      fullPath: '/student-registration'
+      preLoaderRoute: typeof StudentRegistrationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/timetable-view': {
@@ -1629,6 +1662,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedUsersClassesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/users_/registration': {
+      id: '/_authenticated/users_/registration'
+      path: '/users/registration'
+      fullPath: '/users/registration'
+      preLoaderRoute: typeof AuthenticatedUsersRegistrationRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/users_/staff': {
       id: '/_authenticated/users_/staff'
       path: '/users/staff'
@@ -1751,6 +1791,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTeacherWorkResultsRoute: typeof AuthenticatedTeacherWorkResultsRoute
   AuthenticatedTeacherWorkStudentLevelsRoute: typeof AuthenticatedTeacherWorkStudentLevelsRoute
   AuthenticatedUsersClassesRoute: typeof AuthenticatedUsersClassesRoute
+  AuthenticatedUsersRegistrationRoute: typeof AuthenticatedUsersRegistrationRoute
   AuthenticatedUsersStaffRoute: typeof AuthenticatedUsersStaffRoute
   AuthenticatedUsersStudentsRoute: typeof AuthenticatedUsersStudentsRoute
   AuthenticatedUsersTeachersRoute: typeof AuthenticatedUsersTeachersRoute
@@ -1829,6 +1870,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedTeacherWorkStudentLevelsRoute:
     AuthenticatedTeacherWorkStudentLevelsRoute,
   AuthenticatedUsersClassesRoute: AuthenticatedUsersClassesRoute,
+  AuthenticatedUsersRegistrationRoute: AuthenticatedUsersRegistrationRoute,
   AuthenticatedUsersStaffRoute: AuthenticatedUsersStaffRoute,
   AuthenticatedUsersStudentsRoute: AuthenticatedUsersStudentsRoute,
   AuthenticatedUsersTeachersRoute: AuthenticatedUsersTeachersRoute,
@@ -1848,6 +1890,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   ReturnRoute: ReturnRoute,
   StudentLevelRoute: StudentLevelRoute,
+  StudentRegistrationRoute: StudentRegistrationRoute,
   TimetableViewRoute: TimetableViewRoute,
   CIdRoute: CIdRoute,
   CommunitySurveyTokenRoute: CommunitySurveyTokenRoute,
