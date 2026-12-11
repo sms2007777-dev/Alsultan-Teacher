@@ -12,6 +12,14 @@ export const registrationInput=z.object({student_name:text().refine(v=>v.split(/
 export type RegistrationInput=z.infer<typeof registrationInput>;
 export type RegistrationAttachment={kind:FileKind;path:string;name:string;mime:'application/pdf'|'image/jpeg'|'image/png';size:number};
 export const attachmentSchema=z.object({kind:z.enum(['identity','birth','vaccination','photo','academic','transfer','residency','other']),path:z.string().max(200),name:text(200).min(1),mime:z.enum(['application/pdf','image/jpeg','image/png']),size:z.number().int().positive().max(5*1024*1024)});
+export function publicRegistrationAttachmentsValid(id:string,files:RegistrationAttachment[]):boolean {
+ const kinds=new Set<string>(),paths=new Set<string>();
+ return files.every(file=>{
+  const ext=file.mime==='application/pdf'?'pdf':file.mime==='image/png'?'png':'jpg';
+  if(file.path!==`${id}/${file.kind}.${ext}`||kinds.has(file.kind)||paths.has(file.path))return false;
+  kinds.add(file.kind);paths.add(file.path);return true;
+ });
+}
 export function registrationAttachments(row:Pick<Registration,'attachments'>):RegistrationAttachment[]{const parsed=z.array(attachmentSchema).safeParse(row.attachments);return parsed.success?parsed.data:[];}
 export function requiredRegistrationFiles(v:{admission_type:string;identity_type:string;grade:string;details:unknown}):FileKind[]{const d=v.details as Partial<RegistrationInput['details']>;const keys:FileKind[]=['identity'];if(v.admission_type==='new'&&gradeRank(v.grade)===1)keys.push('birth','vaccination','photo');if(v.admission_type==='transfer')keys.push('academic','transfer');if(!['سعودي','سعودية','السعودية'].includes(d?.nationality??''))keys.push('residency');return keys;}
 export function registrationMissing(row:Registration){const present=new Set(registrationAttachments(row).map(f=>f.kind));return requiredRegistrationFiles(row).filter(k=>!present.has(k));}

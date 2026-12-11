@@ -27,4 +27,4 @@
 - Principal signature is one private storage image (school-signature/principal/signature.png, admin writes, members read); the print chooser asks for stamp and signature separately on each print.
 - Emergency leave balance (src/lib/emergency-leave.ts) derives from absence records: only emergency-noted and uploaded days count against the yearly Gregorian quota; nothing is stored separately.
 
-- Student registration uses annual student_registrations snapshots with private student-registration files and admin-selected student_registration_managers; capability links are submit-only and expire, while a locked Noor-confirmation RPC adds one contact atomically without accessing Noor.
+- Student registration uses annual student_registrations snapshots with private student-registration files and admin-selected student_registration_managers resolved from the account-only platform directory; capability links are submit-only and expire, public attachments bind each distinct kind to its own path, and a locked Noor-confirmation RPC adds one contact atomically without accessing Noor.
