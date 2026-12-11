@@ -79,3 +79,5 @@
 - Hadouri print fits font size and cell padding at full A4 content width, remeasuring after school-stamp-ready so signatures and seals fit without transform/zoom; unusually long notes paginate rather than becoming unreadable.
 - Performance evidence navigation precedes personal review content in the shared performance hub; embed self-visits without a second page shell so the entry cards remain discoverable without changing data access.
 - Student cards share periodic inference with results-progress; match full identities within grade/section, permit only unique orthographic aliases, and never mutate saved analyses to repair projections.
+
+- Students reuse parent contacts; save_student_directory atomically renames unique class-matched results with admin/version checks, preserving grades/IDs. Confirmed deletion removes contacts only; exam references block it.
