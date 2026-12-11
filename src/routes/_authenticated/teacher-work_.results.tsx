@@ -23,6 +23,8 @@ import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { ResultsInsights } from "@/components/results-insights";
 import { ResultsProgress } from "@/components/results-progress";
 import { ResultsPeriodSummary } from "@/components/results-period-summary";
+import { ResultsAnalysisFolders } from "@/components/results-analysis-folders";
+import { resultsFolderRows, resultsScopeChanged, type ResultsFolderScope, type ResultsFolderSearch } from "@/lib/results-folders";
 import { weightedForAnalysis } from "@/lib/results-periods";
 import { explicitPeriod, periodLabel, type PeriodKey } from "@/lib/results-progress";
 import { StudentSuccess } from "@/components/student-success";
@@ -32,6 +34,13 @@ import { ResultsWizard, blankWizard, type WState } from "@/components/results-wi
 import { analyzeResults, extractResults, type EnrichRow, type PlanRow, type ResultsAI } from "@/lib/results-ai.functions";
 
 export const Route = createFileRoute("/_authenticated/teacher-work_/results")({
+  validateSearch: (raw: Record<string, unknown>): ResultsFolderSearch => ({
+    ...(typeof raw["resultGrade"] === "number" ? { resultGrade: raw["resultGrade"] } : {}),
+    ...(typeof raw["resultYear"] === "string" ? { resultYear: raw["resultYear"] } : {}),
+    ...(typeof raw["resultTerm"] === "string" ? { resultTerm: raw["resultTerm"] } : {}),
+    ...(typeof raw["resultPeriod"] === "string" ? { resultPeriod: raw["resultPeriod"] } : {}),
+    ...(typeof raw["q"] === "string" ? { q: raw["q"] } : {}),
+  }),
   beforeLoad: ({ context }) => {
     if (!context.isAdmin && !context.isTeacher) throw redirect({ to: "/dashboard" });
   },
@@ -140,15 +149,25 @@ async function readFile(file: File, extract: (p: { data: { images: string[]; tex
   throw new Error("الصيغة غير مدعومة: ارفع Excel أو PDF");
 }
 
-function toWizard(a: Analysis): WState {
+function toWizard(a: Analysis, inferredPeriod?: PeriodKey): WState {
   const w = (a as any).wizard as WState | null;
-  if (w?.classes) return { ...blankWizard(), ...w, info: { ...blankWizard().info, ...w.info, period: w.info.period ?? explicitPeriod(`${a.exam_type} ${a.title}`) ?? undefined } };
+  if (w?.classes) return { ...blankWizard(), ...w, info: { ...blankWizard().info, ...w.info, period: w.info.period ?? explicitPeriod(`${a.exam_type} ${a.title}`) ?? inferredPeriod } };
   const b = blankWizard();
-  return { ...b, info: { ...b.info, subject: a.subject, grade: a.grade, testType: a.exam_type, period: explicitPeriod(`${a.exam_type} ${a.title}`) ?? undefined }, set: { ...b.set, max: a.max_score || 100, pass: a.max_score === 60 ? 35 : Math.round(((a.thresholds?.struggling ?? 50) / 100) * (a.max_score || 100)) }, classes: [{ name: a.section || "الفصل 1", st: a.students.map((s) => ({ n: s.name, a: s.score, b: null })) }] };
+  return { ...b, info: { ...b.info, subject: a.subject, grade: a.grade, testType: a.exam_type, period: explicitPeriod(`${a.exam_type} ${a.title}`) ?? inferredPeriod }, set: { ...b.set, max: a.max_score || 100, pass: a.max_score === 60 ? 35 : Math.round(((a.thresholds?.struggling ?? 50) / 100) * (a.max_score || 100)) }, classes: [{ name: a.section || "الفصل 1", st: a.students.map((s) => ({ n: s.name, a: s.score, b: null })) }] };
 }
 
 function ResultsPage() {
   const navigate = useNavigate();
+  const folderNavigate = Route.useNavigate();
+  const folderSearch = Route.useSearch();
+  const changeFolders = (next: ResultsFolderSearch) => { void folderNavigate({ search: next }); };
+  const newInFolder = (scope: ResultsFolderScope) => {
+    const w = blankWizard();
+    const grade = ["", "أول", "ثاني", "ثالث", "رابع", "خامس", "سادس"][scope.grade];
+    w.info = { ...w.info, year: scope.year, term: scope.term, period: scope.period, testType: scope.period === "final" ? "اختبار نهاية الفصل" : "اختبار فتري", grade: grade ? `${grade} الكل` : "" };
+    w.classes = [{ name: w.info.grade || "الفصل 1", st: [] }];
+    setCur({ ...blank(), wizard: w } as Analysis);
+  };
   const [list, setList] = useState<Analysis[]>([]);
   const [cur, setCur] = useState<Analysis | null>(null);
   const [busy, setBusy] = useState("");
@@ -184,10 +203,10 @@ function ResultsPage() {
   const st = useMemo(() => (cur ? stats(cur) : null), [cur]);
   const base = useMemo(() => (cur?.baseline_id ? list.find((x) => x.id === cur.baseline_id) ?? null : null), [cur, list]);
   const planGroups = useMemo(() => list.map((a) => ({ a, plans: (wizOf(a).plans ?? []) as Plan[] })).filter((g) => g.plans.length), [list]);
-  const [q, setQ] = useState("");
+  const q = folderSearch.q ?? "";
+  const setQ = (value: string) => { void folderNavigate({ search: (prev) => ({ ...prev, q: value || undefined }), replace: true }); };
   const [pq, setPq] = useState("");
   const [insight, setInsight] = useState<null | "student" | "teacher">(null);
-  const shown = useMemo(() => list.filter((a) => match(a, q)), [list, q]);
   const planTotal = planGroups.reduce((n, g) => n + g.plans.length, 0);
   const cmp = useMemo(() => {
     if (!cur || !base || !st) return null;
@@ -267,7 +286,7 @@ function ResultsPage() {
 
       <main className="ra-print mx-auto max-w-6xl space-y-5 px-4 pb-16 pt-6 sm:px-8">
         {cur ? (
-          <ResultsWizard analysisId={cur.id} analyses={list} key={cur.id ?? "new"} initial={toWizard(cur)} importFile={async (f) => (await readFile(f, extract as any)).students} onSave={async (w0) => {
+          <ResultsWizard analysisId={cur.id} analyses={list} key={cur.id ?? "new"} initial={toWizard(cur, resultsFolderRows(list).find((r) => r.analysis.id === cur.id)?.scope.period)} importFile={async (f) => (await readFile(f, extract as any)).students} onSave={async (w0) => {
             if (!w0.info.year.trim() || !w0.info.term || !w0.info.period) { toast.error("حدد العام والفصل الدراسي والفترة قبل الحفظ"); return false; }
             const weighted = weightedForAnalysis(list, { ...cur, wizard: w0 } as any);
             const sc = new Map<string, number | null>();
@@ -279,14 +298,17 @@ function ResultsPage() {
             const w = pr.removed.length ? { ...w0, plans: pr.kept } : w0;
             const flat = w.classes.slice(0, w.set.count).flatMap((c) => c.st.map((s) => ({ name: s.n, score: w.set.mode === "compare" ? s.b : s.a })));
             const row = { title: ("تحليل نتائج " + [w.info.subject, w.info.grade, w.info.testType].filter(Boolean).join(" - ")).trim(), subject: w.info.subject, grade: w.info.grade, section: w.classes.slice(0, w.set.count).map((c) => c.name).join("، "), exam_type: w.info.testType, max_score: w.set.max, thresholds: { struggling: w.set.max ? (w.set.pass / w.set.max) * 100 : 50, low: 70, mid: 90 }, students: flat, wizard: w };
-            const oldInfo = wizOf(cur).info;
-            const moved = cur.id && oldInfo && (oldInfo.year !== w.info.year || oldInfo.term !== w.info.term || (oldInfo.period && oldInfo.period !== w.info.period));
+            const oldScope = resultsFolderRows(list).find((r) => r.analysis.id === cur.id)?.scope;
+            const moved = cur.id && oldScope && resultsScopeChanged(oldScope, w.info);
             if (moved && !confirm("تغيّر العام أو الفصل أو الفترة. سيُحفظ تحليل جديد ويبقى السابق كما هو؛ هل تريد المتابعة؟")) return false;
             const q = cur.id && !moved ? supabase.from("result_analyses").update(row as never).eq("id", cur.id).select().single() : supabase.from("result_analyses").insert(row as never).select().single();
             const { data, error } = await q;
             if (error) { toast.error("تعذّر الحفظ"); return false; }
             if (pr.removed.length) toast.success(`حُذفت ${ar(pr.removed.length)} خطة لطلاب تحسّنت درجاتهم: ${pr.removed.map((p) => p.students[0]).join("، ")}`);
-            setCur((c) => (c ? { ...c, id: (data as any).id, wizard: w } as Analysis : c)); void load(); return true;
+            setCur((c) => (c ? { ...c, ...row, id: (data as any).id } as Analysis : c));
+            const savedScope = resultsFolderRows([{ ...cur, ...row, id: (data as any).id }]).at(0)?.scope;
+            if (savedScope) changeFolders({ resultGrade: savedScope.grade, resultYear: savedScope.year, resultTerm: savedScope.term, resultPeriod: savedScope.period });
+            void load(); return true;
           }} />
         ) : sessionNeeds && isAdmin ? (
           <SessionNeeds list={list} onBack={() => setSessionNeeds(false)} />
@@ -329,9 +351,7 @@ function ResultsPage() {
               <FunctionCard axis="الجودة" icon={CalendarRange} onClick={() => setPeriods(true)}>احتساب الفترات واحتياج الطلاب</FunctionCard>
             </FunctionGrid>
             <div className="mt-4"><SearchBox q={q} setQ={setQ} ph="ابحث عن تحليل بالعنوان أو المادة أو الصف أو المعلم أو نوع الاختبار" /></div>
-            {list.length && !shown.length ? <p className={`${card} mt-3 text-center text-sm text-muted-foreground`}>لا توجد نتائج مطابقة للبحث.</p> : null}
-            {!list.length ? <p className={`${card} text-center text-sm text-muted-foreground`}>لا توجد تحليلات محفوظة بعد.</p> : (
-              <GradeFolders items={shown} grade={gradeOfAnalysis} prefix="تحليلات" searching={!!q.trim()} render={(sl) => <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <ResultsAnalysisFolders list={list} search={folderSearch} onChange={changeFolders} onNew={newInFolder} matches={(a) => match(a, q)} render={(sl) => <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {sl.map((a) => { const s = stats(a); return (
                   <div key={a.id} className={`${card} cursor-pointer transition hover:border-gold`} onClick={() => setCur(a)}>
                     <div className="flex items-start justify-between gap-2">
@@ -346,7 +366,6 @@ function ResultsPage() {
                   </div>
                 ); })}
               </div>} />
-            )}
           </div>
         )}
       </main>
@@ -493,7 +512,6 @@ function PlansHub({ onEnrich, groups: allGroups, onBack, onPrint, onOpen, onPare
   );
 }
 const gradeOfA = (g: { a: Analysis }) => g.a.grade;
-const gradeOfAnalysis = (a: Analysis) => a.grade;
 
 function ListEdit({ title, items, onChange, card }: { title: string; items: string[]; onChange: (v: string[]) => void; card: string }) {
   return (
