@@ -32,3 +32,5 @@
 - Question-decision edits scroll/focus the editor; decision/register preview reserves a print window on seal confirmation before async fitting to retain mobile activation. Registers project filtered saved snapshots without writes.
 
 - Student-directory grade/class navigation uses URL scope; student-register.ts projects the same directory rows and chunks at forty, with full-width isolated print fitting after seals so names and pagination cannot drift.
+
+- Grade-entry registers project current wizard classes and single/comparison grades via results-grade-entry.ts into the shared isolated register printer; new students are class-local drafts saved through the existing analysis path, never implicitly added to contacts.

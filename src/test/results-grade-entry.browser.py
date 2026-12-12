@@ -1,0 +1,75 @@
+import asyncio
+from pathlib import Path
+from playwright.async_api import async_playwright,expect
+from lovable_playwright_defaults import signed_in_context
+from pypdf import PdfReader
+OUT=Path(__file__).parent
+async def main():
+ async with async_playwright() as p:
+  browser=await p.chromium.launch(headless=True)
+  context=await signed_in_context(browser,viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
+  page=await context.new_page()
+  page.on('pageerror',lambda e: print('PAGEERROR',e))
+  page.on('console',lambda m:print('CONSOLE',m.text) if m.type=='error' else None)
+  try:
+   await page.goto('http://localhost:8080/teacher-work/results',wait_until='domcontentloaded')
+   await expect(page.get_by_role('button',name='تحليل جديد',exact=True)).to_be_visible()
+   await page.get_by_role('button',name='تحليل جديد',exact=True).click()
+   await page.get_by_role('button',name='3 إدخال الدرجات',exact=True).click()
+   await page.get_by_role('button',name='إضافة طالب',exact=True).click()
+   new=page.get_by_role('dialog',name='إضافة طالب ودرجته',exact=True)
+   await expect(new).to_be_visible()
+   await new.get_by_role('textbox',name='اسم الطالب الجديد',exact=True).fill('طالب اختبار الطباعة المحلي')
+   await new.get_by_role('textbox',name='درجة الطالب الجديد',exact=True).fill('٨٨')
+   await new.get_by_role('button',name='إضافة إلى كشف الدرجات',exact=True).click()
+   await expect(new).to_have_count(0)
+   await page.get_by_role('button',name='طباعة كشف درجات الفصل',exact=True).click()
+   options=page.get_by_role('dialog',name='طباعة سجل الطلاب',exact=True)
+   await expect(options.get_by_role('textbox',name='عنوان السجل',exact=True)).to_have_value('كشف درجات الطلاب')
+   await options.get_by_role('button',name='معاينة السجل',exact=True).click()
+   preview=page.get_by_role('dialog',name='معاينة سجل الطلاب',exact=True)
+   await expect(preview.get_by_role('cell',name='طالب اختبار الطباعة المحلي',exact=True)).to_be_visible()
+   await expect(preview.get_by_role('cell',name='88',exact=True)).to_be_visible()
+   await preview.get_by_role('button',name='طباعة المستند',exact=True).click()
+   chooser=page.get_by_role('dialog',name='الختم والتوقيع',exact=True)
+   async with context.expect_page() as pi:
+    await chooser.get_by_role('button',name='متابعة بدون ختم أو توقيع',exact=True).click()
+   popup=await pi.value
+   await expect(popup.get_by_role('dialog',name='معاينة سجل الطلاب',exact=True).get_by_role('cell',name='88',exact=True)).to_be_visible()
+   await popup.emulate_media(media='print')
+   await popup.pdf(path=str(OUT/'grades.pdf'),format='A4')
+   assert len(PdfReader(OUT/'grades.pdf').pages)==1
+   await popup.screenshot(path=str(OUT/'grades.png'))
+   await popup.close()
+   print('check 1 ok: Arabic score, student name and grade PDF on mobile; no save')
+   await preview.get_by_role('button',name='إغلاق المعاينة',exact=True).click()
+   await page.get_by_role('button',name='إضافة طالب',exact=True).click()
+   await new.get_by_role('textbox',name='اسم الطالب الجديد',exact=True).fill('طالب اختبار الطباعة المحلي')
+   await new.get_by_role('button',name='إضافة إلى كشف الدرجات',exact=True).click()
+   await expect(new).to_be_visible()
+   await expect(page.get_by_text('الطالب موجود في هذا الفصل؛ عدّل درجته من الجدول.',exact=True)).to_be_visible()
+   await new.get_by_role('button',name='إلغاء',exact=True).click()
+   await page.get_by_role('button',name='2 الإعدادات',exact=True).click()
+   await page.get_by_role('button',name='مقارنة اختبارين',exact=False).click()
+   await page.get_by_role('button',name='3 إدخال الدرجات',exact=True).click()
+   await page.get_by_role('button',name='إضافة طالب',exact=True).click()
+   await new.get_by_role('textbox',name='اسم الطالب الجديد',exact=True).fill('طالب مقارنة محلي')
+   await new.get_by_role('textbox',name='درجة الطالب الجديد',exact=True).fill('0')
+   await new.get_by_role('textbox',name='الدرجة الثانية للطالب الجديد',exact=True).fill('100')
+   await new.get_by_role('button',name='إضافة إلى كشف الدرجات',exact=True).click()
+   await page.set_viewport_size({'width':1280,'height':1800})
+   await page.get_by_role('button',name='طباعة كشف درجات الفصل',exact=True).click()
+   await options.get_by_role('button',name='معاينة السجل',exact=True).click()
+   await expect(preview.get_by_role('columnheader',name='الاختبار الأول (من 100)',exact=True)).to_be_visible()
+   await expect(preview.get_by_role('columnheader',name='الاختبار الثاني (من 100)',exact=True)).to_be_visible()
+   await expect(preview.get_by_role('cell',name='لم تُرصد',exact=True)).to_be_visible()
+   await expect(preview.get_by_role('cell',name='100',exact=True)).to_be_visible()
+   print('check 2 ok: duplicate rejected; comparison grades zero, 100 and missing remain distinct; no data saved')
+   await page.reload(wait_until='domcontentloaded')
+   await expect(page.get_by_role('button',name='تحليل جديد',exact=True)).to_be_visible()
+  except Exception:
+   print(await page.locator('body').aria_snapshot())
+   await page.screenshot(path=str(OUT/'failure.png'))
+   raise
+  await browser.close()
+asyncio.run(main())

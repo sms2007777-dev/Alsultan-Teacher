@@ -8,6 +8,9 @@ import { PlanDoc, ResultsPlans, type Plan } from "@/components/results-plans";
 import { gradeDisplay, gradeRank, shortGradeName, toArabicDigits } from "@/lib/grade-order";
 import type { SuccessAnalysis } from "@/lib/student-success";
 import { weightedForAnalysis, type AssessmentKind } from "@/lib/results-periods";
+import { StudentRegisterPrint } from '@/components/student-register-print';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { addResultsStudent, resultsGradeRegister } from '@/lib/results-grade-entry';
 import { PERIODS, type PeriodKey } from "@/lib/results-progress";
 
 /* ======== النموذج ======== */
@@ -80,6 +83,8 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId, analyse
   importFile: (f: File) => Promise<{ name: string; score: number | null }[]>;
 }) {
   const [W, setW] = useState<WState>(initial);
+  const [gradePrint, setGradePrint] = useState<number | 'all' | null>(null);
+  const [newStudent, setNewStudent] = useState<{ name: string; a: string; b: string } | null>(null);
   const [step, setStep] = useState(0);
   const [cur, setCur] = useState(0);
   const [view, setView] = useState<"all" | number>("all");
@@ -316,6 +321,7 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId, analyse
 
   const k0 = W.classes[cur] ?? W.classes[0]!;
   const I = W.info;
+  const register = resultsGradeRegister(W, gradePrint === 'all' ? null : gradePrint);
 
   return (
     <div className="space-y-4">
@@ -402,10 +408,11 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId, analyse
             <div className="mt-3 flex flex-wrap gap-2">
               <button onClick={fromPaste} className={`${btn} bg-primary text-primary-foreground`}>⚡ استخراج الأسماء والدرجات</button>
               <label className={`${btn} cursor-pointer border border-primary text-primary`}>{busy === "file" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />} استيراد ملف (Excel / PDF)<input type="file" hidden accept=".xlsx,.xls,.csv,.pdf" onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
-              <button onClick={() => setClass(cur, { st: [...k0.st, { n: "", a: null, b: null }] })} className={`${btn} border border-border`}><Plus className="h-4 w-4" /> إضافة طالب</button>
+              <button onClick={() => setNewStudent({name:"",a:"",b:""})} className={`${btn} border border-border`}><Plus className="h-4 w-4" /> إضافة طالب</button>
               <button onClick={() => setClass(cur, { st: [...k0.st].sort((x, y) => (isG(y[k]) ? y[k]! : -1) - (isG(x[k]) ? x[k]! : -1)) })} className={`${btn} border border-border`}>↕️ ترتيب حسب الدرجة</button>
               <button onClick={() => { if (k0.st.length && confirm("تفريغ جميع بيانات هذا الفصل؟")) setClass(cur, { st: [] }); }} className={`${btn} border border-destructive/40 text-destructive`}><Trash2 className="h-4 w-4" /> تفريغ الفصل</button>
             </div>
+            <div className="mt-3 flex flex-wrap gap-2"><button className={`${btn} border border-primary text-primary`} disabled={!k0.st.length} onClick={() => setGradePrint(cur)}><Printer className="h-4 w-4"/>طباعة كشف درجات الفصل</button>{W.set.count>1&&<button className={`${btn} border border-primary text-primary`} disabled={!all.length} onClick={() => setGradePrint('all')}><Printer className="h-4 w-4"/>طباعة كشف جميع الفصول</button>}</div>
             <div className="mt-4 max-h-[480px] overflow-auto">
               {!k0.st.length ? <p className="py-6 text-center text-sm text-muted-foreground">لا توجد بيانات في هذا الفصل بعد.</p> : (
                 <table className={tbl}><thead className="sticky top-0"><tr><th>م</th><th>اسم الطالب</th>{C.CMP ? <><th>{W.set.t1}</th><th>{W.set.t2}</th><th>الفرق</th></> : <th>الدرجة</th>}<th>التقدير</th><th /></tr></thead>
@@ -459,6 +466,13 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId, analyse
         </div>
       </div>
 
+      {newStudent&&<Dialog open onOpenChange={open=>{if(!open)setNewStudent(null);}}><DialogContent dir="rtl"><DialogTitle>إضافة طالب ودرجته</DialogTitle><DialogDescription>يُضاف إلى {k0.name} في هذا التحليل فقط. اضغط «حفظ» بعد الإضافة لحفظه مع النتائج؛ دليل الطلاب لا يتغير.</DialogDescription><form className="space-y-4" onSubmit={e=>{e.preventDefault();try{const parse=(value:string)=>{if(!value.trim()||/^غ/.test(value.trim()))return null;const number=Number(nd(value));if(!Number.isFinite(number))throw new Error('أدخل درجة صحيحة.');return number;};const st=addResultsStudent(k0.st,newStudent.name,parse(newStudent.a),C.CMP?parse(newStudent.b):null,C.M);setClass(cur,{st});setNewStudent(null);toast.success('أُضيف الطالب؛ احفظ التحليل للاحتفاظ بالاسم والدرجة.');}catch(e){toast.error(e instanceof Error?e.message:'تعذرت الإضافة');}}}>
+        <label className="block space-y-2"><span>اسم الطالب الجديد</span><input className={inp} aria-label="اسم الطالب الجديد" value={newStudent.name} onChange={e=>setNewStudent({...newStudent,name:e.target.value})} maxLength={200} required/></label>
+        <label className="block space-y-2"><span>{C.CMP?W.set.t1:'درجة الطالب'} (من {C.M})</span><input className={inp} aria-label="درجة الطالب الجديد" inputMode="decimal" value={newStudent.a} onChange={e=>setNewStudent({...newStudent,a:e.target.value})} placeholder="غ أو فارغ: لم تُرصد"/></label>
+        {C.CMP&&<label className="block space-y-2"><span>{W.set.t2} (من {C.M})</span><input className={inp} aria-label="الدرجة الثانية للطالب الجديد" inputMode="decimal" value={newStudent.b} onChange={e=>setNewStudent({...newStudent,b:e.target.value})}/></label>}
+        <div className="flex gap-2"><button type="submit" className={`${btn} bg-primary text-primary-foreground`}>إضافة إلى كشف الدرجات</button><button type="button" className={`${btn} border border-border`} onClick={()=>setNewStudent(null)}>إلغاء</button></div>
+      </form></DialogContent></Dialog>}
+      {gradePrint!==null&&<StudentRegisterPrint rows={register.rows} valueColumns={register.labels} initialTitle="كشف درجات الطلاب" scope={[I.subject,gradePrint==='all'?`${I.grade} — جميع الفصول`:W.classes[gradePrint]?.name,I.testType,I.period?PERIODS.find(p=>p.key===I.period)?.label:'',`الفصل الدراسي ${I.term}`,I.year].filter(Boolean).join(' · ')} onClose={()=>setGradePrint(null)}/>}
       {/* التقرير المطبوع */}
       {pp ? <div className="rw-print text-[12px]"><PrintHeader title={`${pp.type === "rem" ? "خطة علاجية" : "خطة إثرائية"}`} sub={[I.subject, gradeDisplay(I.grade)].filter(Boolean).join(" — ")} />
         <PlanDoc analysisId={analysisId} p={pp} max={planMax} info={{ teacher: I.teacher, principal: I.principal, subject: I.subject, grade: gradeDisplay(I.grade) }} students={planStudents} /></div> : <div className="rw-print text-[12px]">
