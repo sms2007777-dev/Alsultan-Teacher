@@ -47,9 +47,8 @@ async def main():
    await chooser.get_by_role('button',name='إلغاء',exact=True).click()
    await expect(chooser).to_have_count(0)
    await preview.get_by_role('button',name='طباعة المستند',exact=True).click()
-   async with context.expect_page() as pi:
-    await chooser.get_by_role('button',name='متابعة بدون ختم أو توقيع',exact=True).click()
-   popup=await pi.value
+   await chooser.get_by_role('button',name='متابعة بدون ختم أو توقيع',exact=True).click()
+   popup=page
    await expect(popup.get_by_role('columnheader',name='الأسبوع الأول',exact=True)).to_be_visible()
    await expect(popup.get_by_role('button',name='طباعة الآن',exact=True)).to_be_visible()
    await popup.evaluate("() => { window.__nativePrintCalls=[]; window.print=()=>{window.__nativePrintCalls.push(navigator.userActivation.isActive)}; }")
@@ -61,7 +60,8 @@ async def main():
    n=len(PdfReader(OUT/'class.pdf').pages)
    assert n==(count+39)//40,(n,count)
    print('check 2 ok: selected title/columns, cancel, class PDF',count,'students',n,'pages')
-   await popup.close()
+   await popup.emulate_media(media='screen')
+   if await popup.get_by_role('button',name='إغلاق الطباعة',exact=True).count(): await popup.get_by_role('button',name='إغلاق الطباعة',exact=True).click()
    # Read-only DOM fixture: exercise exactly forty rows without saving any student.
    await preview.get_by_role('table').evaluate('table => { const body=table.tBodies[0]; while(body.rows.length<40) body.append(body.rows[0].cloneNode(true)); }')
    await expect(preview.get_by_role('row')).to_have_count(41)
@@ -69,9 +69,8 @@ async def main():
    await expect(chooser).to_be_visible()
    await chooser.get_by_role('button',name='ختم المدرسة المعتمد ختم المدرسة',exact=True).click()
    await chooser.get_by_role('button',name='توقيع مدير المدرسة توقيع المدير',exact=True).click()
-   async with context.expect_page() as pi:
-    await chooser.get_by_role('button',name='متابعة مع المحدد',exact=True).click()
-   popup=await pi.value
+   await chooser.get_by_role('button',name='متابعة مع المحدد',exact=True).click()
+   popup=page
    await expect(popup.get_by_role('img',name='ختم المدرسة',exact=True)).to_be_visible()
    await expect(popup.get_by_role('button',name='طباعة الآن',exact=True)).to_be_visible()
    await popup.evaluate("() => { window.__nativePrintCalls=[]; window.print=()=>{window.__nativePrintCalls.push(navigator.userActivation.isActive)}; }")
@@ -82,7 +81,8 @@ async def main():
    await popup.pdf(path=str(OUT/'forty-sealed.pdf'),format='A4')
    assert len(PdfReader(OUT/'forty-sealed.pdf').pages)==1
    print('check 4 ok: forty rows with seal and signature fit one full-width A4 page')
-   await popup.close()
+   await popup.emulate_media(media='screen')
+   if await popup.get_by_role('button',name='إغلاق الطباعة',exact=True).count(): await popup.get_by_role('button',name='إغلاق الطباعة',exact=True).click()
    await preview.get_by_role('button',name='إغلاق المعاينة',exact=True).click()
    await page.get_by_role('link',name='العودة إلى الفصول',exact=True).click()
    await expect(classes).to_be_visible()
@@ -93,9 +93,8 @@ async def main():
    await expect(preview).to_be_visible()
    count=await preview.get_by_role('row').count()-await preview.get_by_role('table').count()
    await preview.get_by_role('button',name='طباعة المستند',exact=True).click()
-   async with context.expect_page() as pi:
-    await chooser.get_by_role('button',name='متابعة بدون ختم أو توقيع',exact=True).click()
-   popup=await pi.value
+   await chooser.get_by_role('button',name='متابعة بدون ختم أو توقيع',exact=True).click()
+   popup=page
    await expect(popup.get_by_role('table').first).to_be_visible()
    await expect(popup.get_by_role('button',name='طباعة الآن',exact=True)).to_be_visible()
    await popup.evaluate("() => { window.__nativePrintCalls=[]; window.print=()=>{window.__nativePrintCalls.push(navigator.userActivation.isActive)}; }")
@@ -108,7 +107,8 @@ async def main():
    assert n==(count+39)//40,(n,count)
    print('check 3 ok: all grade students, desktop PDF',count,'students',n,'pages')
    await popup.screenshot(path=str(OUT/'print.png'))
-   await popup.close()
+   await popup.emulate_media(media='screen')
+   if await popup.get_by_role('button',name='إغلاق الطباعة',exact=True).count(): await popup.get_by_role('button',name='إغلاق الطباعة',exact=True).click()
   except Exception:
    print(await page.locator('body').aria_snapshot())
    await page.screenshot(path=str(OUT/'failure.png'))

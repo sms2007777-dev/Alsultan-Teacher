@@ -14,6 +14,17 @@ function setup(targets: unknown[] = []) {
 }
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 describe('mobile print delivery', () => {
+  it('on a phone (not the preview frame) never opens a new tab, even when a section asks for one', async () => {
+    const { open } = setup([{ contains: () => false, closest: () => null }]);
+    const same = {};
+    (window as unknown as { self: unknown; top: unknown }).self = same; (window as unknown as { top: unknown }).top = same;
+    stamp.choose.mockResolvedValue(null);
+    await printPageWithOptions({ separateWindow: true });
+    expect(open).not.toHaveBeenCalled();
+    expect(stamp.choose).toHaveBeenCalledOnce();
+    const confirm = stamp.choose.mock.calls[0]?.[0] as () => void; confirm();
+    expect(open).not.toHaveBeenCalled();
+  });
   it('reports a blocked popup rather than silently printing inside an iframe', async () => {
     const { print, open } = setup();
     await expect(printPageWithOptions()).rejects.toThrow('حجب المتصفح');

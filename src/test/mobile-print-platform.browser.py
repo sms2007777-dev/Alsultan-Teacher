@@ -7,7 +7,9 @@ from pypdf import PdfReader
 OUT=Path(__file__).parent
 expect.set_options(timeout=15000)
 async def print_check(page,context,button,slug,sealed=True):
+ # Phones print in the same page (no new tab); custom HTML reports may still open their own tab.
  await expect(button).to_be_enabled()
+ before=len(context.pages)
  if sealed:
   await button.click()
   chooser=page.get_by_role('dialog',name='الختم والتوقيع',exact=True)
@@ -17,28 +19,32 @@ async def print_check(page,context,button,slug,sealed=True):
    await page.clock.fast_forward(16000)
    assert await page.evaluate("document.body.classList.contains('printing-hadouri')")
    await expect(chooser).to_be_visible()
-  async with context.expect_page() as info:
-   await chooser.get_by_role('button',name='متابعة بدون ختم أو توقيع',exact=True).click()
+  await chooser.get_by_role('button',name='متابعة بدون ختم أو توقيع',exact=True).click()
  else:
-  async with context.expect_page() as info: await button.click()
- popup=await info.value
+  await button.click()
+ await page.wait_for_function('() => !!document.getElementById("sultan-print-controls")', timeout=8000) if len(context.pages)==before else None
+ target=page if len(context.pages)==before else context.pages[-1]
  try:
-  ready=popup.get_by_role('button',name='طباعة الآن',exact=True)
+  ready=target.get_by_role('button',name='طباعة الآن',exact=True)
   await expect(ready).to_be_visible()
-  await popup.evaluate('() => {window.__calls=[];window.print=()=>{window.__calls.push(navigator.userActivation.isActive)};}')
+  await target.evaluate('() => {window.__calls=[];window.print=()=>{window.__calls.push(navigator.userActivation.isActive)};}')
   await ready.click()
-  assert await popup.evaluate('window.__calls.length===1 && window.__calls[0]===true')
-  await popup.screenshot(path=str(OUT/f'{slug}-ready.png'))
-  await popup.emulate_media(media='print')
-  await popup.pdf(path=str(OUT/f'{slug}.pdf'),prefer_css_page_size=True)
+  assert await target.evaluate('window.__calls.length===1 && window.__calls[0]===true')
+  await target.screenshot(path=str(OUT/f'{slug}-ready.png'))
+  await target.emulate_media(media='print')
+  await target.pdf(path=str(OUT/f'{slug}.pdf'),prefer_css_page_size=True)
   pdf=PdfReader(OUT/f'{slug}.pdf')
   assert len(pdf.pages)>0
   assert sum(len(p.extract_text()) for p in pdf.pages)>30
-  await popup.screenshot(path=str(OUT/f'{slug}.png'))
-  print(slug,'OK: active native print, populated PDF',len(pdf.pages),'pages')
+  print(slug,'OK: active native print, populated PDF',len(pdf.pages),'pages', 'same page' if target is page else 'own tab')
  except Exception:
-  print('POPUP',await popup.locator('body').aria_snapshot());raise
- finally: await popup.close()
+  print('TARGET',await target.locator('body').aria_snapshot());raise
+ finally:
+  if target is page:
+   await page.emulate_media(media='screen')
+   close=page.get_by_role('button',name='إغلاق الطباعة',exact=True)
+   if await close.count(): await close.click()
+  else: await target.close()
 async def main():
  async with async_playwright() as p:
   browser=await p.chromium.launch(headless=True)

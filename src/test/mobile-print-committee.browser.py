@@ -21,8 +21,8 @@ async def main():
    choice=page.get_by_role('dialog',name='الختم والتوقيع',exact=True)
    await expect(choice).to_be_visible()
    await choice.get_by_role('button',name='ختم المدرسة المعتمد ختم المدرسة',exact=True).click()
-   async with context.expect_page() as info: await choice.get_by_role('button',name='متابعة مع المحدد',exact=True).click()
-   popup=await info.value
+   await choice.get_by_role('button',name='متابعة مع المحدد',exact=True).click()
+   popup=page
    await expect(popup.get_by_role('button',name='طباعة الآن',exact=True)).to_be_visible()
    await expect(popup.get_by_role('img',name='ختم المدرسة',exact=True)).to_be_visible()
    await popup.evaluate('() => {window.__calls=[];window.print=()=>{window.__calls.push(navigator.userActivation.isActive)};}')
@@ -32,7 +32,7 @@ async def main():
    await popup.pdf(path=str(OUT/'committee.pdf'),prefer_css_page_size=True)
    pdf=PdfReader(OUT/'committee.pdf');assert len(pdf.pages)>0 and sum(len(p.extract_text()) for p in pdf.pages)>30
    print('committee standalone report: seal, active print and populated PDF OK')
-   await popup.close()
+   await popup.emulate_media(media='screen')
   except Exception:
    print(await page.locator('body').aria_snapshot());await page.screenshot(path=str(OUT/'failure.png'));raise
   finally: await browser.close()

@@ -11,6 +11,14 @@ function isMobilePrint() {
   return window.matchMedia('(pointer: coarse)').matches || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 }
 const BRAND = 'منصة السلطان المدرسية';
+const ROOT_ID = 'sultan-print-root';
+/** Never let a paused promise (hidden tab, broken image) hold the document back. */
+function settle(promise: Promise<unknown>, ms = 1500) {
+  return Promise.race([promise.catch(() => undefined), new Promise(resolve => setTimeout(resolve, ms))]);
+}
+function nextFrames() {
+  return settle(new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))), 120);
+}
 const FOOTER_ID = 'sultan-print-footer';
 function footerHtml() {
   return `<div id="${FOOTER_ID}">${BRAND}</div><style>#${FOOTER_ID}{display:block!important;position:fixed;bottom:2mm;left:0;right:0;text-align:center;font-size:7.5pt;font-weight:500;color:var(--print-rule,#555);direction:rtl;line-height:1.2;pointer-events:none}@media print{@page{@top-left{content:""}@top-center{content:""}@top-right{content:""}@bottom-left{content:""}@bottom-center{content:""}@bottom-right{content:""}}}</style>`;
@@ -19,8 +27,8 @@ function footerHtml() {
 /** A visible retry button is necessary: Safari can silently ignore an async print(). */
 export async function readyPrintDocument(target: Window, automatic = !isMobilePrint(), onClose?: () => void) {
   if (target.document.readyState !== 'complete') await new Promise<void>(resolve => target.addEventListener('load', () => resolve(), { once: true }));
-  await target.document.fonts.ready;
-  await Promise.all(Array.from(target.document.images).map(img => img.decode().catch(() => undefined)));
+  await settle(target.document.fonts.ready, 3000);
+  await Promise.all(Array.from(target.document.images).map(img => settle(img.decode(), 3000)));
   target.document.getElementById('sultan-print-controls')?.remove();
   const bar = target.document.createElement('div');
   bar.id = 'sultan-print-controls';
@@ -56,7 +64,9 @@ export function printPage() {
 }
 export async function printPageWithOptions(options?: { separateWindow?: boolean; beforePrint?: () => Promise<void>; source?: HTMLElement; printCss?: string }) {
   let printWindow: Window | null = null;
-  const separate = options?.separateWindow || isEmbedded() || isMobilePrint();
+  // Phones print in this same, visible page: a new tab hides this one, and Safari then pauses the
+  // preparation (frames, image decoding), leaving the new tab blank. Only the preview iframe needs a tab.
+  const separate = isEmbedded() || (!!options?.separateWindow && !isMobilePrint());
   const reserveWindow = () => { if (separate) printWindow = window.open('', '_blank'); };
   const targets = leafStampTargets(Array.from((options?.source ?? document).querySelectorAll<HTMLElement>(SCHOOL_STAMP_TARGETS)).filter(target => !target.closest('.no-print')));
   if (options?.source?.matches(SCHOOL_STAMP_TARGETS) && !targets.length) targets.push(options.source);
@@ -69,9 +79,9 @@ export async function printPageWithOptions(options?: { separateWindow?: boolean;
       if (choice.stamp || signatureUrl) {
         const cleanups = targets.map(target => addSchoolStamp(target, { stamp: choice.stamp, signatureUrl }));
         cleanup = () => cleanups.forEach(clear => clear());
-        await Promise.all(targets.flatMap(target => Array.from(target.querySelectorAll('img'))).map(img => img.decode().catch(() => undefined)));
+        await Promise.all(targets.flatMap(target => Array.from(target.querySelectorAll('img'))).map(img => settle(img.decode())));
         window.dispatchEvent(new Event('school-stamp-ready'));
-        await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        await nextFrames();
         for (const target of targets) {
           if (!target.matches('.cf-content')) continue;
           const sheet = target.closest<HTMLElement>('.cf-print');
@@ -112,13 +122,22 @@ export async function printPageWithOptions(options?: { separateWindow?: boolean;
     } else {
       const oldTitle = document.title;
       document.title = '\u200b';
+      // A chosen section prints alone: a copy sits directly under <body> and everything else is hidden.
+      let isolated: HTMLElement | null = null;
+      if (options?.source) {
+        isolated = document.createElement('div');
+        isolated.id = ROOT_ID;
+        isolated.setAttribute('dir', document.documentElement.dir || 'rtl');
+        isolated.innerHTML = `<style>@media screen{#${ROOT_ID}{display:none!important}}@media print{body>*:not(#${ROOT_ID}):not(#${FOOTER_ID}){display:none!important}#${ROOT_ID}{display:block!important}${options.printCss ?? ''}}</style>${options.source.outerHTML}`;
+        document.body.append(isolated);
+      }
       if (!document.getElementById(FOOTER_ID)) document.body.insertAdjacentHTML('beforeend', footerHtml());
       let done = false;
       let resolvePrint = () => {};
       const finished = new Promise<void>(resolve => { resolvePrint = resolve; });
-      const finish = () => { if (done) return; done = true; document.title = oldTitle; document.getElementById(FOOTER_ID)?.remove(); document.getElementById("sultan-print-controls")?.remove(); cleanup(); resolvePrint(); };
+      const finish = () => { if (done) return; done = true; document.title = oldTitle; document.getElementById(FOOTER_ID)?.remove(); document.getElementById("sultan-print-controls")?.remove(); isolated?.remove(); cleanup(); resolvePrint(); };
       window.addEventListener('afterprint', finish, { once: true });
-      await readyPrintDocument(window, true, finish);
+      await readyPrintDocument(window, !isMobilePrint(), finish);
       await finished;
       // Do not remove seals on return: mobile/desktop browsers may capture later.
     }

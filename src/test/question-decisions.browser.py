@@ -45,9 +45,8 @@ async def main():
    await expect(preview.get_by_role('row')).to_have_count(count+1)
    await preview.get_by_role('button',name='طباعة المستند',exact=True).click()
    await expect(chooser).to_be_visible()
-   async with context.expect_page() as popup_info:
-    await chooser.get_by_role('button',name='متابعة بدون ختم أو توقيع',exact=True).click()
-   popup=await popup_info.value
+   await chooser.get_by_role('button',name='متابعة بدون ختم أو توقيع',exact=True).click()
+   popup=page
    await expect(popup.get_by_role('columnheader',name='الأسئلة المطلوبة',exact=True)).to_be_visible()
    await expect(popup.get_by_role('button',name='طباعة الآن',exact=True)).to_be_visible()
    await popup.evaluate("() => { window.__nativePrintCalls=[]; window.print=()=>{window.__nativePrintCalls.push(navigator.userActivation.isActive)}; }")
@@ -57,7 +56,8 @@ async def main():
    await popup.emulate_media(media='print')
    await popup.pdf(path=str(OUT/'register.pdf'),format='A4')
    print('check 3 ok: register rows match, separate print window and PDF')
-   await popup.close()
+   await popup.emulate_media(media='screen')
+   if await popup.get_by_role('button',name='إغلاق الطباعة',exact=True).count(): await popup.get_by_role('button',name='إغلاق الطباعة',exact=True).click()
    await page.screenshot(path=str(OUT/'register-after.png'))
    await preview.get_by_role('button',name='إغلاق المعاينة',exact=True).click()
    await region.get_by_role('textbox',name='بحث في قرارات الأسئلة',exact=True).fill('عبدالسلام السماعيل')
@@ -71,9 +71,8 @@ async def main():
    await expect(preview).to_be_visible()
    await preview.get_by_role('button',name='طباعة المستند',exact=True).click()
    await expect(chooser).to_be_visible()
-   async with context.expect_page() as popup_info:
-    await chooser.get_by_role('button',name='متابعة بدون ختم أو توقيع',exact=True).click()
-   popup=await popup_info.value
+   await chooser.get_by_role('button',name='متابعة بدون ختم أو توقيع',exact=True).click()
+   popup=page
    await expect(popup.get_by_role('dialog',name='معاينة الطباعة',exact=True).get_by_role('columnheader',name='نوع الأسئلة',exact=True)).to_be_visible()
    await expect(popup.get_by_role('button',name='طباعة الآن',exact=True)).to_be_visible()
    await popup.evaluate("() => { window.__nativePrintCalls=[]; window.print=()=>{window.__nativePrintCalls.push(navigator.userActivation.isActive)}; }")
