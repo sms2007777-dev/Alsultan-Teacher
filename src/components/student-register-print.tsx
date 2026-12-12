@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useHydrated } from '@tanstack/react-router';
 import { Printer } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -27,6 +29,7 @@ async function fitStudentRegister() {
   }
 }
 export function StudentRegisterPrint({ rows, scope, onClose }: { rows: (DirectoryStudent & { className: string })[]; scope: string; onClose: () => void }) {
+  const hydrated = useHydrated();
   const [title, setTitle] = useState('سجل متابعة الطلاب');
   const [selected, setSelected] = useState(['م', 'اسم الطالب', 'المتابعة', 'الملاحظات', 'التوقيع']);
   const [custom, setCustom] = useState('');
@@ -40,8 +43,9 @@ export function StudentRegisterPrint({ rows, scope, onClose }: { rows: (Director
     <label className="space-y-2"><span>أعمدة متابعة إضافية</span><Input aria-label="أعمدة متابعة إضافية" placeholder="مثل: الأسبوع الأول، الأسبوع الثاني" maxLength={180} value={custom} onChange={e => setCustom(e.target.value)}/><p className="text-xs text-muted-foreground">حتى ٦ أعمدة، افصل بينها بفاصلة. تُترك خانات المتابعة فارغة للرصد.</p></label>
     <div className="flex gap-2"><Button disabled={!title.trim() || !rows.length} onClick={() => setPreview(true)}>معاينة السجل</Button><Button variant="outline" onClick={onClose}>إلغاء</Button></div>
   </DialogContent></Dialog>;
+  if (!hydrated) return null;
   const pages = studentRegisterPages(rows);
-  return <div role="dialog" aria-modal="true" aria-label="معاينة سجل الطلاب" dir="rtl" className="student-register-preview fixed inset-0 z-50 overflow-auto bg-background">
+  return createPortal(<div role="dialog" aria-modal="true" aria-label="معاينة سجل الطلاب" dir="rtl" className="student-register-preview fixed inset-0 z-50 overflow-auto bg-background">
     <style>{`
       .student-register-sheet{box-sizing:border-box;width:186mm;height:269mm;margin:16px auto;background:var(--print-paper);color:var(--print-ink)}
       .student-register-content{font-size:11pt;line-height:1.25;overflow-wrap:anywhere;--student-cell-pad:2mm}
@@ -59,6 +63,7 @@ export function StudentRegisterPrint({ rows, scope, onClose }: { rows: (Director
       .student-register-meta{display:flex;justify-content:space-between;font-size:.85em;margin:2mm 0}
       @media print{
         @page{size:A4 portrait;margin:12mm}
+        body > *:not(.student-register-preview):not(#sultan-print-footer){display:none!important}
         body *{visibility:hidden!important}
         .student-register-sheets,.student-register-sheets *{visibility:visible!important}
         .student-register-preview{position:static!important;overflow:visible!important}
@@ -71,5 +76,5 @@ export function StudentRegisterPrint({ rows, scope, onClose }: { rows: (Director
     `}</style>
     <div className="student-register-toolbar sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-border bg-background p-3"><h2 className="min-w-0 flex-1 font-bold">معاينة سجل الطلاب</h2><Button disabled={printing} onClick={() => { setPrinting(true); void printPageWithOptions({ separateWindow: true, beforePrint: fitStudentRegister }).catch(() => toast.error('تعذرت الطباعة؛ قلّل الأعمدة أو طول العنوان ثم حاول مجددًا.')).finally(() => setPrinting(false)); }}><Printer/>طباعة المستند</Button><Button variant="outline" onClick={() => setPreview(false)}>تغيير الخيارات</Button><Button variant="outline" onClick={onClose}>إغلاق المعاينة</Button></div>
     <div className="student-register-sheets">{pages.map((page, index) => <section className="student-register-sheet" key={index}><div data-school-stamp-target className="student-register-content"><PrintHeader title={title.trim()}/><div className="student-register-meta"><span>{scope} · {rows.length.toLocaleString('ar-SA')} طالب</span><span>صفحة {(index + 1).toLocaleString('ar-SA')} من {pages.length.toLocaleString('ar-SA')}</span></div><table><colgroup>{active.map((c, i) => <col key={i} style={{ width: c === 'اسم الطالب' ? '34%' : c === 'م' ? '6%' : undefined }}/>)}</colgroup><thead><tr>{active.map((c, i) => <th key={i}>{c}</th>)}</tr></thead><tbody>{page.map((s, i) => <tr key={s.id}>{active.map((c, j) => <td key={j}>{c === 'م' ? (index * 40 + i + 1).toLocaleString('ar-SA') : c === 'اسم الطالب' ? s.student_name : c === 'الصف والفصل' ? s.className : c === 'جوال ولي الأمر' ? <span dir="ltr">{displayPhone(s.phone)}</span> : '\u00a0'}</td>)}</tr>)}</tbody></table></div></section>)}</div>
-  </div>;
+  </div>, document.body);
 }
