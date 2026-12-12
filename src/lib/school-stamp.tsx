@@ -10,7 +10,7 @@ import { sealDecision, type SealOptions } from './school-stamp-choice';
 
 const STYLE = `.school-stamp-dialog{z-index:301!important;width:calc(100% - 32px)!important;max-width:448px!important;background:var(--surface)!important;opacity:1!important;visibility:visible!important;color:var(--foreground)!important}.school-stamp-dialog *{visibility:visible!important}.school-stamp-dialog~*{pointer-events:auto}[data-state=open][class*="bg-overlay"]:has(+.school-stamp-dialog){z-index:300!important}@media print{.school-stamp-dialog{display:none!important}}`;
 
-export function chooseSchoolStamp(): Promise<SealOptions | null> {
+export function chooseSchoolStamp(onConfirm?: () => void): Promise<SealOptions | null> {
   return loadSignatureUrl().then(signatureUrl => new Promise(resolve => {
     const host = document.createElement('div');
     host.className = 'school-stamp-dialog-host';
@@ -19,6 +19,7 @@ export function chooseSchoolStamp(): Promise<SealOptions | null> {
     let settled = false;
     const finish = (choice: SealOptions | 'cancel') => {
       if (settled) return;
+      if (choice !== 'cancel') onConfirm?.();
       settled = true;
       flushSync(() => root.unmount());
       host.remove();

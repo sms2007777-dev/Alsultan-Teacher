@@ -1,12 +1,12 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Download, Eye, FileText, Pencil, Plus, Printer, RefreshCw, Save, Search, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { PrintHeader } from "@/components/print-header";
-import { printPage } from "@/lib/print";
+import { printPageWithOptions } from "@/lib/print";
 import { hijri, dayName, todayIso } from "@/lib/accountability";
 import { arDigits } from "@/lib/schedule-utils";
 import { ExamCommitteeDecisions, CommitteePrintView, fitCommitteeDecisions } from "@/components/exam-committee-decisions";
@@ -144,7 +144,7 @@ function ExamsPage() {
 
   function doPrint(p: NonNullable<typeof print>) {
     setPrint(p);
-    setTimeout(async () => { await fitQuestionDecisions(); await fitCommitteeDecisions(); printPage(); }, 200);
+
   }
   const of = (k: string) => rows.filter((r) => r.kind === k);
 
@@ -173,7 +173,15 @@ function ExamsPage() {
         .ex-question-content .ph-hint{display:none}
         .ex-question-content .ex-question-signature{margin-top:auto;padding-top:2mm}
 
+        .ex-preview-document{width:190mm;margin:12px auto;color:var(--print-ink);background:var(--print-paper)}
+        .ex-preview-document .ex-print{display:block!important;position:static!important;visibility:visible!important;pointer-events:auto!important;width:190mm}
+        .ex-preview-document table{width:100%;border-collapse:collapse}
+        .ex-preview-document th,.ex-preview-document td{border:1px solid var(--print-rule);padding:2mm;text-align:center;white-space:pre-line}
         @media print{
+        .ex-preview{position:static!important;overflow:visible!important;background:none!important}
+        .ex-preview-document{margin:0!important}
+        .ex-preview-document .ex-print{position:absolute!important;inset:0!important}
+
         @page{size:A4 portrait;margin:10mm}
         body *{visibility:hidden!important}
         .ex-print,.ex-print *{visibility:visible!important}
@@ -213,7 +221,14 @@ function ExamsPage() {
         {tab === "form" && <Forms rows={of("form")} reload={load} />}
         {tab === "omr" && <OmrGrading teachers={people.filter((p) => p.teacher).map((p) => ({ id: p.id, name: p.name }))} />}
       </main>
-      {print && <PrintView p={print} />}
+      {print && <div role="dialog" aria-modal="true" aria-label="معاينة الطباعة" className="ex-preview fixed inset-0 z-50 overflow-auto bg-background" dir="rtl">
+        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-border bg-background p-3 print:hidden">
+          <h2 className="min-w-0 flex-1 font-bold">معاينة الطباعة</h2>
+          <Button onClick={() => { void printPageWithOptions({ separateWindow: true, beforePrint: async () => { await fitQuestionDecisions(); await fitCommitteeDecisions(); } }).catch(() => toast.error("تعذّرت الطباعة؛ حاول مرة أخرى")); }}><Printer className="h-4 w-4" /> طباعة المستند</Button>
+          <Button variant="outline" onClick={() => setPrint(null)}>إغلاق المعاينة</Button>
+        </div>
+        <div className="ex-preview-document"><PrintView p={print} /></div>
+      </div>}
     </div>
   );
 }
@@ -601,6 +616,7 @@ function Forms({ rows, reload }: { rows: R[]; reload: () => Promise<void> }) {
 const ROUNDS = [...QUESTION_TYPES];
 const YEARS = Array.from({ length: 10 }, (_, i) => `${arDigits(String(1448 + i))}هـ`);
 function QForm({ teachers, asg, onPrint, allRows, reload }: { teachers: Person[]; asg: Asg[]; onPrint: (p: { mode: "form"; kind: string; rows: R[] }) => void; allRows: R[]; reload: () => Promise<void> | void }) {
+  const editor = useRef<HTMLHeadingElement>(null);
   const [t, setT] = useState(""); const [sem, setSem] = useState("الأول"); const [yr, setYr] = useState(YEARS[0]!);
   const [rounds, setRounds] = useState<string[]>(["نهاية فصل"]);
   const [items, setItems] = useState<QuestionDecisionItem[]>([]);
@@ -608,6 +624,7 @@ function QForm({ teachers, asg, onPrint, allRows, reload }: { teachers: Person[]
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState("");
   const saved = allRows.filter(r => r.kind === "questions" && r.data["record_type"] === "question_decision");
+  const shownDecisions = saved.filter(r => Object.values(r.data).join(" ").includes(search));
   const critRow = allRows.find((r) => r.kind === "crit_tpl");
   const [crit, setCrit] = useState<string>(critRow?.data["text"] || "");
   const [critDirty, setCritDirty] = useState(false);
@@ -660,11 +677,13 @@ function QForm({ teachers, asg, onPrint, allRows, reload }: { teachers: Person[]
     const data = readQuestionDecision(r.data);
     setDecisionId(r.id); setT(data.teacher); setSem(data.sem); setYr(data.yr); setItems(data.items); setCrit(data.crit); setCritDirty(true);
     setRounds([...new Set(data.items.flatMap(x => x.examTypes))]);
+    editor.current?.scrollIntoView({ block: "start" });
+    editor.current?.focus({ preventScroll: true });
   }
   const setAllTypes = (next: string[]) => { setRounds(next); setItems(items.map(x => ({ ...x, examTypes: [...next] }))); };
   return (
     <div className={card}>
-      <h2 className="mb-3 font-bold">قرار تكليف معلم بإعداد أسئلة اختبار مادة ونماذج الإجابة وتصويرها وتغليفها</h2>
+      <h2 ref={editor} tabIndex={-1} className="mb-3 scroll-mt-20 font-bold">{decisionId ? "تعديل قرار تكليف معلم" : "قرار تكليف معلم بإعداد أسئلة اختبار مادة ونماذج الإجابة وتصويرها وتغليفها"}</h2>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="text-sm"><span className="mb-1 block font-medium">الأستاذ</span><select disabled={busy} className={inp} value={t} onChange={(e) => pick(e.target.value)}><option value="">— اختر —</option>{teachers.map((x) => <option key={x.id} value={x.name}>{x.name}</option>)}</select></label>
         <label className="text-sm"><span className="mb-1 block font-medium">الفصل الدراسي</span>{sel(sem, ["الأول", "الثاني", "الثالث"], setSem)}</label>
@@ -684,9 +703,10 @@ function QForm({ teachers, asg, onPrint, allRows, reload }: { teachers: Person[]
         {decisionId && <Button variant="outline" disabled={busy} onClick={() => { setDecisionId(null); setT(""); setItems([]); setRounds(["نهاية فصل"]); setCritDirty(false); setCrit(critRow?.data["text"] || ""); }}>قرار جديد</Button>}
       </div>
       <section className="mt-6 border-t border-border pt-4" aria-label="سجلات قرارات الأسئلة">
-        <h3 className="mb-3 font-bold">سجلات قرارات الأسئلة</h3>
+        <div className="mb-3 flex flex-wrap items-center gap-2"><h3 className="flex-1 font-bold">سجلات قرارات الأسئلة</h3><Button size="sm" variant="outline" disabled={!shownDecisions.length} onClick={() => onPrint({ mode: "form", kind: "question_register", rows: shownDecisions })}><Printer className="h-4 w-4" /> طباعة السجل</Button></div>
+        <p className="mb-2 text-xs text-muted-foreground">طباعة السجل تشمل القرارات الظاهرة حسب البحث، بالأسئلة المطلوبة وخانة التوقيع.</p>
         <input className={inp} aria-label="بحث في قرارات الأسئلة" placeholder="بحث باسم المعلم أو المادة أو العام" value={search} onChange={e => setSearch(e.target.value)} />
-        <div className="mt-3 space-y-3">{saved.filter(r => Object.values(r.data).join(" ").includes(search)).map(r => {
+        <div className="mt-3 space-y-3">{shownDecisions.map(r => {
           const data = readQuestionDecision(r.data);
           return <div key={r.id} className="rounded-lg border border-border p-3" data-testid={`question-decision-${r.id}`}>
             <p className="font-bold">{data.teacher}</p><p className="mt-1 text-sm text-muted-foreground">{data.yr} · الفصل {data.sem} · {data.items.map(x => `${x.subject} (${x.examTypes.join(" - ")}) — ${x.grade}`).join("، ")}</p>
@@ -736,6 +756,12 @@ function AckForm({ teachers, asg, onPrint }: { teachers: Person[]; asg: Asg[]; o
 /* ===================== الطباعة ===================== */
 const TITLES: Record<string, string> = { completion: "كشف متابعة إنهاء المنهج", questions: "كشف تكليف أسئلة الاختبارات", committee: "كشف تكليفات لجان الاختبارات", proctor: "جدول ملاحظي لجان الاختبارات" };
 function PrintView({ p }: { p: { mode: "table" | "decision" | "decl" | "form"; kind: string; rows: R[] } }) {
+  if (p.kind === "question_register") return <div className="ex-print" dir="rtl">
+    <PrintHeader title="سجل المعلمين المكلفين بإعداد أسئلة الاختبارات" />
+    <table><thead><tr><th style={{ width: "8mm" }}>م</th><th style={{ width: "45mm" }}>المعلم المكلف</th><th>الأسئلة المطلوبة</th><th style={{ width: "30mm" }}>التوقيع</th></tr></thead>
+      <tbody>{p.rows.map((r, i) => { const data = readQuestionDecision(r.data); return <tr key={r.id}><td>{arDigits(String(i + 1))}</td><td>{data.teacher}<div>{data.yr} · الفصل {data.sem}</div></td><td>{data.items.map((x, j) => <div key={j}>{x.subject} — {x.grade} — {x.examTypes.join(" - ")}</div>)}</td><td /></tr>; })}</tbody>
+    </table>
+  </div>;
   if (p.kind === "committee_decision") return <CommitteePrintView rows={p.rows} />;
   if (p.mode === "form" && p.kind === "questions") return (
     <div className="ex-print ex-question-print" dir="rtl">

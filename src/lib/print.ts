@@ -27,11 +27,16 @@ function clearPrintFooter() {
   document.getElementById(FOOTER_ID)?.remove();
 }
 
-export async function printPage() {
+export async function printPage() { return printPageWithOptions(); }
+
+export async function printPageWithOptions(options?: { separateWindow?: boolean; beforePrint?: () => Promise<void> }) {
+  let printWindow: Window | null = null;
+  // Reserve only on the confirmation tap, before any asynchronous fitting/loading.
+  const reserveWindow = () => { if (options?.separateWindow) printWindow = window.open("", "_blank"); };
   const targets = leafStampTargets(Array.from(document.querySelectorAll<HTMLElement>(SCHOOL_STAMP_TARGETS)).filter(target => !target.closest('.no-print')));
   let cleanup = () => {};
   if (targets.length) {
-    const choice = await chooseSchoolStamp();
+    const choice = await chooseSchoolStamp(reserveWindow);
     if (choice === null) return;
     const signatureUrl = choice.signature ? await loadSignatureUrl() : null;
     if (choice.stamp || signatureUrl) {
@@ -55,11 +60,12 @@ export async function printPage() {
       }
     }
   }
-  try { await printCurrentPage(); } finally { cleanup(); }
+  if (!targets.length) reserveWindow();
+  try { await options?.beforePrint?.(); await printCurrentPage(printWindow); } finally { cleanup(); }
 }
 
-async function printCurrentPage() {
-  if (!isEmbedded()) {
+async function printCurrentPage(reservedWindow: Window | null = null) {
+  if (!reservedWindow && !isEmbedded()) {
     const oldTitle = document.title;
     // A blank title can make browsers substitute the current URL; retain an invisible title instead.
     try { document.title = "\u200b"; withPrintFooter(); } catch { /* ignore */ }
@@ -71,7 +77,7 @@ async function printCurrentPage() {
     setTimeout(done, 5000);
     return;
   }
-  const w = window.open("", "_blank");
+  const w = reservedWindow || window.open("", "_blank");
   if (!w) { try { window.print(); } catch { /* ignore */ } return; }
   // حفظ قيم الحقول قبل النسخ
   document.querySelectorAll("input,textarea,select").forEach((el) => {
