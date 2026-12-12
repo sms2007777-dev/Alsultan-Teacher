@@ -49,6 +49,11 @@ async def main():
     await chooser.get_by_role('button',name='متابعة بدون ختم أو توقيع',exact=True).click()
    popup=await popup_info.value
    await expect(popup.get_by_role('columnheader',name='الأسئلة المطلوبة',exact=True)).to_be_visible()
+   await expect(popup.get_by_role('button',name='طباعة الآن',exact=True)).to_be_visible()
+   await popup.evaluate("() => { window.__nativePrintCalls=[]; window.print=()=>{window.__nativePrintCalls.push(navigator.userActivation.isActive)}; }")
+   await popup.get_by_role('button',name='طباعة الآن',exact=True).click()
+   assert await popup.evaluate('window.__nativePrintCalls.length===1 && window.__nativePrintCalls[0]===true')
+   print('native print requested once from an active mobile user gesture')
    await popup.emulate_media(media='print')
    await popup.pdf(path=str(OUT/'register.pdf'),format='A4')
    print('check 3 ok: register rows match, separate print window and PDF')
@@ -70,6 +75,11 @@ async def main():
     await chooser.get_by_role('button',name='متابعة بدون ختم أو توقيع',exact=True).click()
    popup=await popup_info.value
    await expect(popup.get_by_role('dialog',name='معاينة الطباعة',exact=True).get_by_role('columnheader',name='نوع الأسئلة',exact=True)).to_be_visible()
+   await expect(popup.get_by_role('button',name='طباعة الآن',exact=True)).to_be_visible()
+   await popup.evaluate("() => { window.__nativePrintCalls=[]; window.print=()=>{window.__nativePrintCalls.push(navigator.userActivation.isActive)}; }")
+   await popup.get_by_role('button',name='طباعة الآن',exact=True).click()
+   assert await popup.evaluate('window.__nativePrintCalls.length===1 && window.__nativePrintCalls[0]===true')
+   print('native print requested once from an active mobile user gesture')
    await popup.emulate_media(media='print')
    await popup.pdf(path=str(OUT/'decision.pdf'),format='A4')
    print('check 5 ok: individual saved decision desktop PDF')

@@ -36,6 +36,11 @@ async def main():
     await chooser.get_by_role('button',name='متابعة بدون ختم أو توقيع',exact=True).click()
    popup=await pi.value
    await expect(popup.get_by_role('dialog',name='معاينة سجل الطلاب',exact=True).get_by_role('cell',name='88',exact=True)).to_be_visible()
+   await expect(popup.get_by_role('button',name='طباعة الآن',exact=True)).to_be_visible()
+   await popup.evaluate("() => { window.__nativePrintCalls=[]; window.print=()=>{window.__nativePrintCalls.push(navigator.userActivation.isActive)}; }")
+   await popup.get_by_role('button',name='طباعة الآن',exact=True).click()
+   assert await popup.evaluate('window.__nativePrintCalls.length===1 && window.__nativePrintCalls[0]===true')
+   print('native print requested once from an active mobile user gesture')
    await popup.emulate_media(media='print')
    await popup.pdf(path=str(OUT/'grades.pdf'),format='A4')
    assert len(PdfReader(OUT/'grades.pdf').pages)==1

@@ -6,6 +6,7 @@ import { ArrowRight, BellRing, CalendarPlus, Check, Copy, Download, FileSpreadsh
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { printHtmlDocument } from "@/lib/print";
 import { safeSpreadsheetRows } from '@/lib/spreadsheet-security';
 import { supabase } from "@/integrations/supabase/client";
 import { docRequestDirectory, docRequestLink, type DocPerson } from "@/lib/doc-requests.functions";
@@ -201,11 +202,10 @@ function RequestBoard({ req, subs, people, onBack, reload }: { req: DocRequest; 
   const reportRows = () => rows.map((r, i) => ({ "م": i + 1, "الاسم": r.name, "البيانات": r.extra, "الحالة": STATUS_LABEL[r.sub?.status ?? "none"], "وقت الرفع": r.sub ? fmt(r.sub.submitted_at) : "", "عدد الملفات": r.sub?.files.length ?? 0, "الملاحظة": r.sub?.review_note ?? "" }));
   async function excel() { const XLSX = await import("xlsx"); const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(safeSpreadsheetRows(reportRows())), "الاستجابات"); book.Workbook = { Views: [{ RTL: true }] }; XLSX.writeFile(book, `${req.title}.xlsx`); }
   function pdf() {
-    const w = window.open("", "_blank"); if (!w) return;
+    const w = window.open("", "_blank"); if (!w) { toast.error("اسمح بفتح نافذة الطباعة لهذا الموقع ثم أعد المحاولة."); return; }
     const esc = (s: unknown) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
     const data = reportRows(); const heads = Object.keys(data[0] ?? { "الاسم": "" });
-    w.document.write(`<html dir="rtl"><head><title>${esc(req.title)}</title><style>@page{size:A4 portrait;margin:12mm}body{font-family:Tahoma,sans-serif;font-size:11px}h1{font-size:16px;text-align:center}.s{display:flex;gap:8px;justify-content:center;margin:8px 0}.s b{border:1px solid #999;padding:4px 10px;border-radius:6px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #666;padding:4px;text-align:center}th{background:#eee}</style></head><body><h1>تقرير طلب: ${esc(req.title)}</h1><div class="s"><b>المستهدفون ${st.total}</b><b>أتموا الرفع ${st.done}</b><b>لم يستجيبوا ${st.pending}</b><b>معتمد ${st.approved}</b><b>نسبة الإنجاز ${st.rate}%</b></div><table><tr>${heads.map((h) => `<th>${h}</th>`).join("")}</tr>${data.map((r) => `<tr>${heads.map((h) => `<td>${esc((r as Record<string, unknown>)[h])}</td>`).join("")}</tr>`).join("")}</table></body></html>`);
-    w.document.close(); w.onload = () => w.print(); setTimeout(() => w.print(), 600);
+    void printHtmlDocument(`<html dir="rtl"><head><title>${esc(req.title)}</title><style>@page{size:A4 portrait;margin:12mm}body{font-family:Tahoma,sans-serif;font-size:11px}h1{font-size:16px;text-align:center}.s{display:flex;gap:8px;justify-content:center;margin:8px 0}.s b{border:1px solid #999;padding:4px 10px;border-radius:6px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #666;padding:4px;text-align:center}th{background:#eee}</style></head><body><h1>تقرير طلب: ${esc(req.title)}</h1><div class="s"><b>المستهدفون ${st.total}</b><b>أتموا الرفع ${st.done}</b><b>لم يستجيبوا ${st.pending}</b><b>معتمد ${st.approved}</b><b>نسبة الإنجاز ${st.rate}%</b></div><table><tr>${heads.map((h) => `<th>${h}</th>`).join("")}</tr>${data.map((r) => `<tr>${heads.map((h) => `<td>${esc((r as Record<string, unknown>)[h])}</td>`).join("")}</tr>`).join("")}</table></body></html>`, w).catch(() => toast.error("تعذر تجهيز الطباعة؛ أعد المحاولة."));
   }
   async function remind() { const late = rows.filter((r) => !r.sub).map((r) => r.key); if (!late.length) { toast("لا يوجد متأخرون"); return; } await patch({ reminder_at: new Date().toISOString(), reminder_targets: late }, `أُرسل التذكير إلى ${late.length}`); }
   const cards = [{ l: "إجمالي المستهدفين", v: st.total || "—", i: Users }, { l: "أتموا الرفع", v: st.done, i: Upload }, { l: "لم يستجيبوا", v: pub && !req.expected_count ? "—" : st.pending, i: BellRing }, { l: "معتمد", v: st.approved, i: Check }];

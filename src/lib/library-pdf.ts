@@ -1,4 +1,5 @@
 import "@/lib/pdf-stream-polyfill";
+import { readyPrintDocument } from "./print";
 import { digest, type Region } from "./educational-library";
 
 export async function openLibraryPdf(file: File) {
@@ -76,6 +77,6 @@ export async function printLibraryPdf(blob: Blob, target: Window) {
       await image.decode();
       (await doc.getPage(i)).cleanup();
     }
-    target.focus(); target.print();
+    await readyPrintDocument(target);
   } finally { await doc.loadingTask.destroy(); }
 }

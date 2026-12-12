@@ -51,6 +51,11 @@ async def main():
     await chooser.get_by_role('button',name='متابعة بدون ختم أو توقيع',exact=True).click()
    popup=await pi.value
    await expect(popup.get_by_role('columnheader',name='الأسبوع الأول',exact=True)).to_be_visible()
+   await expect(popup.get_by_role('button',name='طباعة الآن',exact=True)).to_be_visible()
+   await popup.evaluate("() => { window.__nativePrintCalls=[]; window.print=()=>{window.__nativePrintCalls.push(navigator.userActivation.isActive)}; }")
+   await popup.get_by_role('button',name='طباعة الآن',exact=True).click()
+   assert await popup.evaluate('window.__nativePrintCalls.length===1 && window.__nativePrintCalls[0]===true')
+   print('native print requested once from an active mobile user gesture')
    await popup.emulate_media(media='print')
    await popup.pdf(path=str(OUT/'class.pdf'),format='A4')
    n=len(PdfReader(OUT/'class.pdf').pages)
@@ -68,6 +73,11 @@ async def main():
     await chooser.get_by_role('button',name='متابعة مع المحدد',exact=True).click()
    popup=await pi.value
    await expect(popup.get_by_role('img',name='ختم المدرسة',exact=True)).to_be_visible()
+   await expect(popup.get_by_role('button',name='طباعة الآن',exact=True)).to_be_visible()
+   await popup.evaluate("() => { window.__nativePrintCalls=[]; window.print=()=>{window.__nativePrintCalls.push(navigator.userActivation.isActive)}; }")
+   await popup.get_by_role('button',name='طباعة الآن',exact=True).click()
+   assert await popup.evaluate('window.__nativePrintCalls.length===1 && window.__nativePrintCalls[0]===true')
+   print('native print requested once from an active mobile user gesture')
    await popup.emulate_media(media='print')
    await popup.pdf(path=str(OUT/'forty-sealed.pdf'),format='A4')
    assert len(PdfReader(OUT/'forty-sealed.pdf').pages)==1
@@ -87,6 +97,11 @@ async def main():
     await chooser.get_by_role('button',name='متابعة بدون ختم أو توقيع',exact=True).click()
    popup=await pi.value
    await expect(popup.get_by_role('table').first).to_be_visible()
+   await expect(popup.get_by_role('button',name='طباعة الآن',exact=True)).to_be_visible()
+   await popup.evaluate("() => { window.__nativePrintCalls=[]; window.print=()=>{window.__nativePrintCalls.push(navigator.userActivation.isActive)}; }")
+   await popup.get_by_role('button',name='طباعة الآن',exact=True).click()
+   assert await popup.evaluate('window.__nativePrintCalls.length===1 && window.__nativePrintCalls[0]===true')
+   print('native print requested once from an active mobile user gesture')
    await popup.emulate_media(media='print')
    await popup.pdf(path=str(OUT/'all.pdf'),format='A4')
    n=len(PdfReader(OUT/'all.pdf').pages)

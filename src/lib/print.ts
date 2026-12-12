@@ -1,113 +1,125 @@
-/**
- * طباعة آمنة: داخل نافذة المعاينة المضمّنة (خاصة على الجوال) يتجاهل المتصفح window.print،
- * لذا ننسخ الصفحة الحالية بحالتها إلى نافذة مستقلة ونطبع منها.
- * اسم المنصة لا يظهر أعلى الورقة (عنوان الصفحة يُفرَّغ قبل الطباعة) بل يُطبع تذييلًا صغيرًا أسفل كل ورقة.
- */
+/** Shared print delivery: prepare first, then print from a fresh user tap on mobile. */
 import { addSchoolStamp, chooseSchoolStamp } from './school-stamp';
 import { loadSignatureUrl } from './school-signature';
 import { leafStampTargets, SCHOOL_STAMP_TARGETS } from './school-stamp-targets';
+import { toast } from 'sonner';
 
 function isEmbedded() {
   try { return window.self !== window.top; } catch { return true; }
 }
-
-const BRAND = "منصة السلطان المدرسية";
-const FOOTER_ID = "sultan-print-footer";
-
+function isMobilePrint() {
+  return window.matchMedia('(pointer: coarse)').matches || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+}
+const BRAND = 'منصة السلطان المدرسية';
+const FOOTER_ID = 'sultan-print-footer';
 function footerHtml() {
-  return `<div id="${FOOTER_ID}">${BRAND}</div><style>#${FOOTER_ID}{display:block!important;position:fixed;bottom:2mm;left:0;right:0;text-align:center;font-size:7.5pt;font-weight:500;color:var(--print-rule);direction:rtl;line-height:1.2;pointer-events:none}@media print{@page{@top-left{content:""}@top-center{content:""}@top-right{content:""}@bottom-left{content:""}@bottom-center{content:""}@bottom-right{content:""}}}</style>`;
+  return `<div id="${FOOTER_ID}">${BRAND}</div><style>#${FOOTER_ID}{display:block!important;position:fixed;bottom:2mm;left:0;right:0;text-align:center;font-size:7.5pt;font-weight:500;color:var(--print-rule,#555);direction:rtl;line-height:1.2;pointer-events:none}@media print{@page{@top-left{content:""}@top-center{content:""}@top-right{content:""}@bottom-left{content:""}@bottom-center{content:""}@bottom-right{content:""}}}</style>`;
 }
 
-function withPrintFooter() {
-  if (document.getElementById(FOOTER_ID)) return;
-  document.body.insertAdjacentHTML("beforeend", footerHtml());
+/** A visible retry button is necessary: Safari can silently ignore an async print(). */
+export async function readyPrintDocument(target: Window, automatic = !isMobilePrint(), onClose?: () => void) {
+  if (target.document.readyState !== 'complete') await new Promise<void>(resolve => target.addEventListener('load', () => resolve(), { once: true }));
+  await target.document.fonts.ready;
+  await Promise.all(Array.from(target.document.images).map(img => img.decode().catch(() => undefined)));
+  target.document.getElementById('sultan-print-controls')?.remove();
+  const bar = target.document.createElement('div');
+  bar.id = 'sultan-print-controls';
+  bar.className = 'no-print';
+  bar.setAttribute('dir', 'rtl');
+  bar.setAttribute('role', 'region');
+  bar.setAttribute('aria-label', 'الطباعة الجاهزة');
+  const style = target.document.createElement('style');
+  style.textContent = '#sultan-print-controls{display:flex!important;visibility:visible!important;position:fixed!important;inset:0 0 auto!important;z-index:2147483647!important;align-items:center;gap:12px;flex-wrap:wrap;padding:12px;background:#fff;color:#14254a;font:16px sans-serif;box-shadow:0 2px 10px #0003;pointer-events:auto!important}#sultan-print-controls *{visibility:visible!important;pointer-events:auto!important}#sultan-print-controls button{padding:12px 20px;border:1px solid #14254a;border-radius:8px;background:#14254a;color:#fff;font:700 16px sans-serif} @media print{#sultan-print-controls{display:none!important}}';
+  const hint = target.document.createElement('span');
+  hint.textContent = 'المستند جاهز. اضغط «طباعة الآن»، ثم اختر الطابعة أو حفظ PDF. إذا لم تفتح النافذة استخدم مشاركة المتصفح ← طباعة.';
+  const button = target.document.createElement('button');
+  button.type = 'button'; button.textContent = 'طباعة الآن';
+  // Deliberately synchronous: no promises, timers or fetching between tap and print.
+  button.onclick = () => { try { target.focus(); target.print(); } catch { hint.textContent = 'تعذرت الطباعة المباشرة؛ استخدم مشاركة المتصفح ثم طباعة.'; } };
+  const close = target.document.createElement('button');
+  close.type = 'button'; close.textContent = 'إغلاق الطباعة';
+  close.onclick = () => { bar.remove(); style.remove(); onClose?.(); if (target !== window) target.close(); };
+  bar.append(button, close, hint); target.document.head.append(style); target.document.body.append(bar);
+  if (automatic) button.click();
 }
 
-function clearPrintFooter() {
-  document.getElementById(FOOTER_ID)?.remove();
+/** Custom HTML reports use the same ready/retry controls as page printing. */
+export async function printHtmlDocument(html: string, reservedWindow?: Window | null) {
+  const target = reservedWindow ?? window.open('', '_blank');
+  if (!target) throw new Error('اسمح بفتح نافذة الطباعة في المتصفح ثم أعد المحاولة.');
+  target.document.open(); target.document.write(html); target.document.close();
+  await readyPrintDocument(target);
 }
 
-export async function printPage() { return printPageWithOptions(); }
-
-export async function printPageWithOptions(options?: { separateWindow?: boolean; beforePrint?: () => Promise<void> }) {
+export function printPage() {
+  return printPageWithOptions().catch(error => { toast.error(error instanceof Error ? error.message : 'تعذرت الطباعة؛ أعد المحاولة.'); });
+}
+export async function printPageWithOptions(options?: { separateWindow?: boolean; beforePrint?: () => Promise<void>; source?: HTMLElement; printCss?: string }) {
   let printWindow: Window | null = null;
-  // Reserve only on the confirmation tap, before any asynchronous fitting/loading.
-  const reserveWindow = () => { if (options?.separateWindow) printWindow = window.open("", "_blank"); };
-  const targets = leafStampTargets(Array.from(document.querySelectorAll<HTMLElement>(SCHOOL_STAMP_TARGETS)).filter(target => !target.closest('.no-print')));
+  const separate = options?.separateWindow || isEmbedded() || isMobilePrint();
+  const reserveWindow = () => { if (separate) printWindow = window.open('', '_blank'); };
+  const targets = leafStampTargets(Array.from((options?.source ?? document).querySelectorAll<HTMLElement>(SCHOOL_STAMP_TARGETS)).filter(target => !target.closest('.no-print')));
+  if (options?.source?.matches(SCHOOL_STAMP_TARGETS) && !targets.length) targets.push(options.source);
   let cleanup = () => {};
-  if (targets.length) {
-    const choice = await chooseSchoolStamp(reserveWindow);
-    if (choice === null) return;
-    const signatureUrl = choice.signature ? await loadSignatureUrl() : null;
-    if (choice.stamp || signatureUrl) {
-      const cleanups = targets.map(target => addSchoolStamp(target, { stamp: choice.stamp, signatureUrl }));
-      cleanup = () => cleanups.forEach(clear => clear());
-      await Promise.all(targets.flatMap(target => Array.from(target.querySelectorAll('img'))).map(img => img.decode().catch(() => undefined)));
-      window.dispatchEvent(new Event('school-stamp-ready'));
-      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-      for (const target of targets) {
-        if (!target.matches('.cf-content')) continue;
-        const sheet = target.closest<HTMLElement>('.cf-print');
-        if (!sheet) continue;
-        const height = target.getBoundingClientRect().height;
-        const available = sheet.clientHeight - 2;
-        if (height > available && available > 0) {
-          const oldZoom = target.style.getPropertyValue('zoom');
-          target.style.setProperty('zoom', String((Number(oldZoom) || 1) * available / height));
-          const clearSeal = cleanup;
-          cleanup = () => { clearSeal(); if (oldZoom) target.style.setProperty('zoom', oldZoom); else target.style.removeProperty('zoom'); };
+  try {
+    if (targets.length) {
+      const choice = await chooseSchoolStamp(reserveWindow);
+      if (choice === null) return;
+      const signatureUrl = choice.signature ? await loadSignatureUrl() : null;
+      if (choice.stamp || signatureUrl) {
+        const cleanups = targets.map(target => addSchoolStamp(target, { stamp: choice.stamp, signatureUrl }));
+        cleanup = () => cleanups.forEach(clear => clear());
+        await Promise.all(targets.flatMap(target => Array.from(target.querySelectorAll('img'))).map(img => img.decode().catch(() => undefined)));
+        window.dispatchEvent(new Event('school-stamp-ready'));
+        await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        for (const target of targets) {
+          if (!target.matches('.cf-content')) continue;
+          const sheet = target.closest<HTMLElement>('.cf-print');
+          if (!sheet) continue;
+          const height = target.getBoundingClientRect().height, available = sheet.clientHeight - 2;
+          if (height > available && available > 0) {
+            const oldZoom = target.style.getPropertyValue('zoom');
+            target.style.setProperty('zoom', String((Number(oldZoom) || 1) * available / height));
+            const previous = cleanup;
+            cleanup = () => { previous(); if (oldZoom) target.style.setProperty('zoom', oldZoom); else target.style.removeProperty('zoom'); };
+          }
         }
       }
+    } else reserveWindow();
+    if (separate && !printWindow) throw new Error('حجب المتصفح نافذة الطباعة. اسمح بالنوافذ المنبثقة لهذا الموقع ثم أعد الطباعة.');
+    await options?.beforePrint?.();
+    if (printWindow) {
+      const clone = (options?.source ?? document.body).cloneNode(true) as HTMLElement;
+      clone.querySelectorAll('script,.school-stamp-dialog-host,#sultan-print-controls').forEach(node => node.remove());
+      const original = options?.source ?? document.body;
+      const sourceFields = original.querySelectorAll('input,textarea,select');
+      clone.querySelectorAll('input,textarea,select').forEach((el, index) => {
+        const source = sourceFields[index];
+        if (el instanceof HTMLInputElement && source instanceof HTMLInputElement) {
+          if (el.type === 'checkbox' || el.type === 'radio') el.toggleAttribute('checked', source.checked); else el.setAttribute('value', source.value);
+        } else if (el instanceof HTMLTextAreaElement && source instanceof HTMLTextAreaElement) el.textContent = source.value;
+        else if (el instanceof HTMLSelectElement && source instanceof HTMLSelectElement) Array.from(el.options).forEach((o, i) => o.toggleAttribute('selected', source.options[i]?.selected ?? false));
+      });
+      const canvases = original.querySelectorAll('canvas');
+      clone.querySelectorAll('canvas').forEach((canvas, index) => {
+        const source = canvases[index]; if (!source) return;
+        const img = document.createElement('img'); img.src = source.toDataURL(); img.className = canvas.className; img.style.cssText = canvas.style.cssText; img.width = source.width; img.height = source.height; canvas.replaceWith(img);
+      });
+      const head = Array.from(document.querySelectorAll('link[rel="stylesheet"],style')).map(n => n.outerHTML).join('');
+      const html = document.documentElement;
+      await printHtmlDocument(`<!doctype html><html lang="${html.lang || 'ar'}" dir="${html.dir || 'rtl'}" class="${html.className}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="${location.origin}/"><title>\u200b</title>${head}<style>${options?.printCss ?? ''}</style></head><body class="${document.body.className}" style="pointer-events:auto">${options?.source ? clone.outerHTML : clone.innerHTML}${footerHtml()}</body></html>`, printWindow);
+      cleanup();
+    } else {
+      const oldTitle = document.title;
+      document.title = '\u200b';
+      if (!document.getElementById(FOOTER_ID)) document.body.insertAdjacentHTML('beforeend', footerHtml());
+      let done = false;
+      const finish = () => { if (done) return; done = true; document.title = oldTitle; document.getElementById(FOOTER_ID)?.remove(); cleanup(); };
+      window.addEventListener('afterprint', finish, { once: true });
+      await readyPrintDocument(window, true, finish);
+      // Do not remove seals on return: mobile/desktop browsers may capture later.
     }
-  }
-  if (!targets.length) reserveWindow();
-  try { await options?.beforePrint?.(); await printCurrentPage(printWindow); } finally { cleanup(); }
+  } catch (error) { cleanup(); (printWindow as Window | null)?.close(); throw error; }
 }
 
-async function printCurrentPage(reservedWindow: Window | null = null) {
-  if (!reservedWindow && !isEmbedded()) {
-    const oldTitle = document.title;
-    // A blank title can make browsers substitute the current URL; retain an invisible title instead.
-    try { document.title = "\u200b"; withPrintFooter(); } catch { /* ignore */ }
-    const done = () => { try { document.title = oldTitle; clearPrintFooter(); } catch { /* ignore */ } };
-    window.addEventListener("afterprint", done, { once: true });
-    await document.fonts.ready;
-    await Promise.all(Array.from(document.images).map(img => img.decode().catch(() => undefined)));
-    try { window.print(); } catch { /* ignore */ }
-    setTimeout(done, 5000);
-    return;
-  }
-  const w = reservedWindow || window.open("", "_blank");
-  if (!w) { try { window.print(); } catch { /* ignore */ } return; }
-  // حفظ قيم الحقول قبل النسخ
-  document.querySelectorAll("input,textarea,select").forEach((el) => {
-    if (el instanceof HTMLInputElement) {
-      if (el.type === "checkbox" || el.type === "radio") el.toggleAttribute("checked", el.checked);
-      else el.setAttribute("value", el.value);
-    } else if (el instanceof HTMLTextAreaElement) el.textContent = el.value;
-    else if (el instanceof HTMLSelectElement) Array.from(el.options).forEach((o) => o.toggleAttribute("selected", o.selected));
-  });
-  const head = Array.from(document.querySelectorAll('link[rel="stylesheet"],style')).map((n) => n.outerHTML).join("");
-  const html = document.documentElement;
-  w.document.open();
-  w.document.write(`<!doctype html><html lang="${html.lang || "ar"}" dir="${html.dir || "rtl"}" class="${html.className}"><head><meta charset="utf-8"><base href="${location.origin}/"><title>\u200b</title>${head}</head><body class="${document.body.className}">${document.body.innerHTML}${footerHtml()}</body></html>`);
-  w.document.close();
-  await new Promise<void>(resolve => {
-    const go = async () => {
-      await w.document.fonts.ready;
-      await Promise.all(Array.from(w.document.images).map(img => img.decode().catch(() => undefined)));
-      setTimeout(() => { try { w.focus(); w.print(); } catch { /* ignore */ } resolve(); }, 600);
-    };
-    if (w.document.readyState === "complete") void go(); else w.addEventListener("load", () => void go(), { once: true });
-  });
-}
-
-export function safePrint(autoprint?: string) {
-  if (isEmbedded() && autoprint) {
-    const u = new URL(window.location.href);
-    u.searchParams.set("autoprint", autoprint);
-    const w = window.open(u.toString(), "_blank");
-    if (w) return;
-  }
-  printPage();
-}
+export function safePrint(_autoprint?: string) { void printPage(); }

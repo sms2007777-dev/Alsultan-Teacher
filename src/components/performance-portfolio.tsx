@@ -172,38 +172,25 @@ export function PerformancePortfolio({ uid, name, role, cat, hidden }: { uid: st
     return pdf;
   };
   const printPortfolio = async () => {
-    let embedded = false;
-    try { embedded = window.self !== window.top; } catch { embedded = true; }
-    // داخل نافذة المعاينة المضمّنة يحجب المتصفح الطباعة؛ نفتح الصفحة نفسها في تبويب مستقل فتطبع هناك تلقائيًا
-    if (embedded) {
-      const url = new URL(window.location.href);
-      url.searchParams.set("autoprint", "portfolio");
-      url.searchParams.set("portfolioCat", cat);
-      url.searchParams.set("portfolioUid", uid);
-      url.searchParams.set("portfolioName", name);
-      url.searchParams.set("portfolioRole", role);
-      if (window.open(url.toString(), "_blank")) { toast.success("فُتحت نسخة الطباعة في تبويب مستقل"); return; }
-    }
+    // Reserve on the tap, not after PDF generation; never replace the school app.
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) { toast.error('اسمح بفتح نافذة الطباعة لهذا الموقع ثم أعد المحاولة.'); return; }
     setBusy("pdf"); const tid = toast.loading("جارٍ تجهيز الطباعة…");
     try {
       if (!preview) { setPreview(true); await waitFrames(); }
       await waitFrames();
       const pdf = await renderPdf();
-      const mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
-      if (mobile) {
-        // على الجوال يُعرض الملف مباشرة، ومنه: مشاركة ← طباعة
-        toast.success("اضغط زر المشاركة ثم «طباعة»", { id: tid });
-        window.location.href = String(pdf.output("bloburl"));
-        return;
-      }
-      pdf.autoPrint();
       const url = String(pdf.output("bloburl"));
-      const frame = document.createElement("iframe");
-      frame.style.cssText = "position:fixed;width:0;height:0;border:0;left:-9999px";
-      frame.src = url; document.body.appendChild(frame);
-      frame.onload = () => { try { frame.contentWindow?.focus(); frame.contentWindow?.print(); } catch { window.location.href = url; } };
-      toast.success("ملف الطباعة جاهز — كل صفحة على ورقة A4 واحدة", { id: tid });
+      printWindow.document.open();
+      printWindow.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>طباعة ملف الإنجاز</title></head><body><h1>ملف الإنجاز جاهز</h1><p>افتح الملف ثم استخدم مشاركة المتصفح ← طباعة أو حفظ في الملفات.</p></body></html>');
+      printWindow.document.close();
+      const link = printWindow.document.createElement('a');
+      link.href = url; link.textContent = 'فتح ملف PDF للطباعة';
+      link.style.cssText = 'display:block;padding:20px;font:700 20px sans-serif';
+      printWindow.document.body.append(link);
+      toast.success('ملف الطباعة جاهز في النافذة الجديدة', { id: tid });
     } catch (error) {
+      printWindow.close();
       console.error("portfolio print failed", error);
       toast.error("تعذّر تجهيز الطباعة", { id: tid });
     } finally { setBusy(null); }

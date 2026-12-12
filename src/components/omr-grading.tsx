@@ -304,7 +304,7 @@ function SheetsPrint({ exam, mode, students, onDone }: { exam: Exam; mode: "key"
   async function doPrint() {
     setBusy(true);
     // Keep the sheets mounted after printing: some browsers (iPhone Safari) capture the page after window.print() returns.
-    try { await document.fonts.ready; await printPage(); } finally { setBusy(false); }
+    try { await printPage(); } finally { setBusy(false); }
   }
   const sheetCount = sheets.length * printPages.length;
   const essayPoints = essayTotal(normalized.essay_questions);
