@@ -39,6 +39,22 @@ async def main():
    await expect(frame.get_by_text('حجب المتصفح نافذة الطباعة. اسمح بالنوافذ المنبثقة لهذا الموقع ثم أعد الطباعة.',exact=True)).to_be_visible()
    assert not await inner.evaluate('window.__printed')
    print('embedded mobile print, cancellation, one-page PDF and blocked-popup explanation OK')
+   await inner.goto('http://localhost:8080/recognition',wait_until='domcontentloaded')
+   await frame.get_by_role('button',name='سجل التكريم',exact=True).click()
+   await frame.get_by_role('button',name='طباعة',exact=True).click()
+   await expect(choice).to_be_visible()
+   async with context.expect_page() as info: await choice.get_by_role('button',name='متابعة بدون ختم أو توقيع',exact=True).click()
+   popup=await info.value
+   await expect(popup.get_by_role('button',name='طباعة الآن',exact=True)).to_be_visible()
+   await expect(popup.get_by_role('heading',name='سجل التحفيز والتكريم',exact=True)).to_be_visible()
+   await popup.evaluate('() => {window.__calls=[];window.print=()=>{window.__calls.push(navigator.userActivation.isActive)};}')
+   await popup.get_by_role('button',name='طباعة الآن',exact=True).click()
+   assert await popup.evaluate('window.__calls.length===1 && window.__calls[0]===true')
+   await popup.emulate_media(media='print')
+   await popup.pdf(path=str(OUT/'recognition.pdf'),prefer_css_page_size=True)
+   assert sum(len(p.extract_text()) for p in PdfReader(OUT/'recognition.pdf').pages)>30
+   await popup.close()
+   print('recognition inside mobile iframe mounts the actual register before printing OK')
   except Exception:
    print(await page.locator('body').aria_snapshot())
    for f in page.frames[1:]: print(await f.locator('body').aria_snapshot())

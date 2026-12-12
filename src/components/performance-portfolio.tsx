@@ -200,7 +200,8 @@ export function PerformancePortfolio({ uid, name, role, cat, hidden }: { uid: st
     if (busy || autoPrinted.current || new URLSearchParams(window.location.search).get("autoprint") !== "portfolio") return;
     autoPrinted.current = true;
     const url = new URL(window.location.href); url.searchParams.delete("autoprint"); window.history.replaceState(null, "", url.toString());
-    window.setTimeout(() => void printPortfolio(), 600);
+    setPreview(true);
+    toast.info("المستند جاهز للمعاينة؛ اضغط زر طباعة لفتح ملف PDF.");
   }, [busy]);
   const exportPdf = async () => {
     if (busy) return; setBusy("pdf"); const tid = toast.loading("جارٍ إعداد ملف PDF…");

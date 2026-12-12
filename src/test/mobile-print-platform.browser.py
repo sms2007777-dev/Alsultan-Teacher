@@ -12,6 +12,11 @@ async def print_check(page,context,button,slug,sealed=True):
   await button.click()
   chooser=page.get_by_role('dialog',name='الختم والتوقيع',exact=True)
   await expect(chooser).to_be_visible()
+  if slug == 'hadouri':
+   await page.clock.install()
+   await page.clock.fast_forward(16000)
+   assert await page.evaluate("document.body.classList.contains('printing-hadouri')")
+   await expect(chooser).to_be_visible()
   async with context.expect_page() as info:
    await chooser.get_by_role('button',name='متابعة بدون ختم أو توقيع',exact=True).click()
  else:

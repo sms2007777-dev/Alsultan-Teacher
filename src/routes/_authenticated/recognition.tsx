@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { MyRecognition } from "@/components/self-views";
 import { PrintHeader } from "@/components/print-header";
-import { safePrint, printPage } from "@/lib/print";
+import { printPage } from "@/lib/print";
 import { DEFAULT_SETTINGS, evaluate, INDICATORS, iso, loadData, range, type Period, type Result, type Settings } from "@/lib/recognition";
 
 export const Route = createFileRoute("/_authenticated/recognition")({
@@ -99,7 +99,7 @@ function RecognitionPage() {
     ws["!views"] = [{ RTL: true }] as never;
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "سجل التكريم"); XLSX.writeFile(wb, "سجل-التحفيز-والتكريم.xlsx");
   }
-  function doPrint() { if (window.self !== window.top) return safePrint("recognition"); setPrinting(true); setTimeout(() => printPage(), 300); }
+  function doPrint() { setPrinting(true); setTimeout(() => printPage(), 300); }
   useEffect(() => { const f = () => { setPrinting(false); setBoardPrint(false); }; window.addEventListener("afterprint", f); return () => window.removeEventListener("afterprint", f); }, []);
 
   if (boardPrint) return (

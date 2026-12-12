@@ -69,14 +69,13 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
       if (!sheet || !content) { clear(); return; }
       fitHadouriPrint(sheet);
       document.body.classList.add('printing-hadouri');
-      await printPage();
+      try { await printPage(); } finally { clear(); }
     };
     const fit = () => { if (printRef.current) fitHadouriPrint(printRef.current); };
     window.addEventListener('school-stamp-ready', fit);
     window.addEventListener('afterprint', clear, { once: true });
-    const timeout = setTimeout(clear, 15000);
     void ready();
-    return () => { active = false; clearTimeout(timeout); document.body.classList.remove('printing-hadouri'); window.removeEventListener('afterprint', clear); window.removeEventListener('school-stamp-ready', fit); };
+    return () => { active = false; document.body.classList.remove('printing-hadouri'); window.removeEventListener('afterprint', clear); window.removeEventListener('school-stamp-ready', fit); };
   }, [printing]);
   const byKey = useMemo(() => new Map(day?.people.map(p => [personKey(p), p]) ?? []), [day]);
   const selected = rows.filter(r => !r.excluded);

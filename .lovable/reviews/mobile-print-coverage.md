@@ -1,7 +1,10 @@
 # مراجعة الطباعة من الجوال
 
+## القاعدة
+يبقى المستند كاملًا حتى تنتهي تهيئته، وتصدر الطباعة من ضغطة مباشرة بعد الجاهزية في كل شاشة، دون خروج فارغ أو إغلاق مبكر.
+
 ## الإصلاح
-حجز النافذة من ضغطة المستخدم قبل التجهيز، زر «طباعة الآن» بعد جاهزية الخطوط والصور، عدم العودة الصامتة إلى طباعة الإطار المضمن، إبقاء الشواهد حتى نسخها، مزامنة الحقول ونسخ الرسوم وإزالة السكربتات من النسخة. أزيلت مؤقتات إغلاق مبكر في الاستئذان والتعويض والرخص والتسليم والخطط العلاجية والتنبيهات والحسم.
+حجز النافذة من ضغطة المستخدم قبل التجهيز، زر «طباعة الآن» بعد جاهزية الخطوط والصور، عدم العودة الصامتة إلى طباعة الإطار المضمن، إبقاء الشواهد حتى نسخها، مزامنة الحقول ونسخ الرسوم وإزالة السكربتات من النسخة. أزيلت مؤقتات إغلاق مبكر في الاستئذان والتعويض والرخص والتسليم والخطط العلاجية والتنبيهات والحسم وحضوري. سُوِّي مسار سجل التحفيز داخل المعاينة، وأصبح رابط الطباعة التلقائي القديم لملف الإنجاز يفتح المعاينة لينتظر ضغطة المستخدم.
 
 ## تحقق المتصفح
 - سجلات الطلاب: ٣٢ و٤٠ طالبًا في صفحة واحدة، وخامس الكل ١٢٧ في أربع صفحات؛ الختم والتوقيع والإلغاء.
@@ -9,6 +12,8 @@
 - القرار المحفوظ وسجل قرارات الأسئلة: المعاينة والبحث والطباعة المباشرة.
 - حضوري (صفحة)، تقرير الغياب (٣)، الطابور (صفحة)، الإشراف (٢)، مدرستي (صفحة)، المناوبة (صفحة)، خريطة الأنصبة (٣)، التطوع (٢)، الإداريون (١٨)، الإجازة (صفحة).
 - تقرير اللجان المستقل: الختم، زر مباشر، PDF بمحتوى.
+- حضوري: جرى تقديم ساعة المتصفح محليًا ١٦ ثانية أثناء نافذة الختم، وبقي المستند جاهزًا ثم طُبع صفحة واحدة.
+- سجل التحفيز داخل إطار الجوال: ظهر السجل نفسه بدل الشاشة الرئيسية ونجح الطلب المباشر وPDF غير فارغ.
 - الإطار المضمن على الجوال: الإلغاء، ضغطة نشطة تطلب الطباعة مرة واحدة، PDF صفحة واحدة، تنبيه الحجب دون طلب طباعة صامت.
 - نجحت ٢٢ حالة اختبار، وفحص التطبيق. لا تعديل لسجلات المدرسة في هذه الاختبارات.
 
@@ -16,86 +21,91 @@
 المتصفح المتاح Chromium يحاكي مقاس الجوال واللمس، لا هاتف iPhone أو Safari فعلي ولا طابعة فعلية. لم تُجرب كل استمارة محفوظة منفردة؛ روجعت المسارات التالية، وتوحيد الطريقة لا يضمن مقاسات كل محتوى غير مختبر. مسارا PDF للمكتبة وملف الإنجاز راجعهما الكود وفحص التطبيق فقط.
 
 ## الملفات المتصلة بالطريقة المشتركة
-- `src/routes/_authenticated/admin-followup.tsx`
-- `src/routes/_authenticated/assignments.tsx`
-- `src/routes/_authenticated/circulars_.$id.tsx`
-- `src/routes/_authenticated/discipline_.assembly.tsx`
-- `src/routes/_authenticated/discipline_.attendance.tsx`
-- `src/routes/_authenticated/discipline_.conduct_.legacy.tsx`
-- `src/routes/_authenticated/discipline_.duty.tsx`
-- `src/routes/_authenticated/discipline_.emergency-leave.tsx`
-- `src/routes/_authenticated/discipline_.periods.tsx`
-- `src/routes/_authenticated/discipline_.permissions.tsx`
-- `src/routes/_authenticated/discipline_.supervision.tsx`
-- `src/routes/_authenticated/discipline_.today.tsx`
-- `src/routes/_authenticated/doc-requests.tsx`
-- `src/routes/_authenticated/exams.tsx`
-- `src/routes/_authenticated/growth.tsx`
-- `src/routes/_authenticated/growth_.volunteering.tsx`
-- `src/routes/_authenticated/growth_.workshops.tsx`
-- `src/routes/_authenticated/madrasati.tsx`
-- `src/routes/_authenticated/madrasati_.analysis.tsx`
-- `src/routes/_authenticated/performance.tsx`
-- `src/routes/_authenticated/performance_.impact.tsx`
-- `src/routes/_authenticated/plans.tsx`
-- `src/routes/_authenticated/plans_.delivery.tsx`
-- `src/routes/_authenticated/plans_.mentor-programs.tsx`
-- `src/routes/_authenticated/recognition.tsx`
-- `src/routes/_authenticated/recognition_.certificates.tsx`
-- `src/routes/_authenticated/reports-center.tsx`
-- `src/routes/_authenticated/reports-center_.execution.tsx`
-- `src/routes/_authenticated/reports-center_.rebrand.tsx`
-- `src/routes/_authenticated/schedule.tsx`
-- `src/routes/_authenticated/surveys.tsx`
-- `src/routes/_authenticated/teacher-work.tsx`
-- `src/routes/_authenticated/teacher-work_.curriculum.tsx`
-- `src/routes/_authenticated/teacher-work_.grading.tsx`
-- `src/routes/_authenticated/teacher-work_.results.tsx`
-- `src/routes/_authenticated/teacher-work_.student-levels.tsx`
-- `src/routes/_authenticated/users_.classes_.$classId.tsx`
-- `src/routes/_authenticated/visits.tsx`
-- `src/routes/parent-followup.$token.tsx`
-- `src/routes/student-level.tsx`
-- `src/components/absence-deductions.tsx`
-- `src/components/academic-weekly-plan.tsx`
-- `src/components/attendance-rates.tsx`
-- `src/components/circular-letters.tsx`
-- `src/components/class-timetables.tsx`
-- `src/components/committee-reports.tsx`
-- `src/components/community-registry.tsx`
-- `src/components/curriculum-weekly.tsx`
-- `src/components/delivery-teacher-report.tsx`
-- `src/components/duty-semester.tsx`
-- `src/components/enrichment-docs.tsx`
-- `src/components/external-eval.tsx`
-- `src/components/hadouri-import.tsx`
-- `src/components/late-register.tsx`
-- `src/components/lateness-deductions.tsx`
-- `src/components/mandatory-courses.tsx`
-- `src/components/merged-class-rotation.tsx`
-- `src/components/omr-grading.tsx`
-- `src/components/omr-results.tsx`
-- `src/components/pd-annual-report.tsx`
-- `src/components/pd-programs.tsx`
-- `src/components/permission-compensation.tsx`
-- `src/components/plc-report.tsx`
-- `src/components/plc.tsx`
-- `src/components/principal-weekly.tsx`
-- `src/components/professional-licenses.tsx`
-- `src/components/report-document.tsx`
-- `src/components/result-improvement-plan.tsx`
-- `src/components/results-insights.tsx`
-- `src/components/results-progress.tsx`
-- `src/components/results-wizard.tsx`
-- `src/components/school-agenda.tsx`
-- `src/components/school-participation-manager.tsx`
-- `src/components/self-evaluation.tsx`
-- `src/components/session-needs.tsx`
-- `src/components/staff-performance.tsx`
-- `src/components/strugglers-report.tsx`
-- `src/components/student-register-print.tsx`
-- `src/components/teacher-performance.tsx`
-- `src/components/timetable-reports.tsx`
-- `src/components/visit-exchange.tsx`
-- `src/components/visit-plan.tsx`
-- `src/lib/library-pdf.ts`
+- `src/routes/_authenticated/admin-followup.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/assignments.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/circulars_.$id.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/discipline_.assembly.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/discipline_.attendance.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/discipline_.conduct_.legacy.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/discipline_.duty.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/discipline_.emergency-leave.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/discipline_.periods.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/discipline_.permissions.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/discipline_.supervision.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/discipline_.today.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/doc-requests.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/exams.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/growth.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/growth_.volunteering.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/growth_.workshops.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/madrasati.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/madrasati_.analysis.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/performance.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/performance_.impact.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/plans.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/plans_.delivery.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/plans_.mentor-programs.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/recognition.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/recognition_.certificates.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/reports-center.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/reports-center_.execution.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/reports-center_.rebrand.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/schedule.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/surveys.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/teacher-work.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/teacher-work_.curriculum.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/teacher-work_.grading.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/teacher-work_.results.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/teacher-work_.student-levels.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/users_.classes_.$classId.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/_authenticated/visits.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/parent-followup.$token.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/routes/student-level.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/absence-deductions.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/academic-weekly-plan.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/attendance-rates.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/circular-letters.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/class-timetables.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/committee-reports.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/community-registry.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/curriculum-weekly.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/delivery-teacher-report.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/duty-semester.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/enrichment-docs.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/external-eval.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/hadouri-import.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/late-register.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/lateness-deductions.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/mandatory-courses.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/merged-class-rotation.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/omr-grading.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/omr-results.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/pd-annual-report.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/pd-programs.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/permission-compensation.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/plc-report.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/plc.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/principal-weekly.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/professional-licenses.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/report-document.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/result-improvement-plan.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/results-insights.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/results-progress.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/results-wizard.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/school-agenda.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/school-participation-manager.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/self-evaluation.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/session-needs.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/staff-performance.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/strugglers-report.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/student-register-print.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/teacher-performance.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/timetable-reports.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/visit-exchange.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/components/visit-plan.tsx` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+- `src/lib/library-pdf.ts` — متصل بالطريقة المشتركة بحسب قراءة الكود؛ تحقق النموذج منفردًا مذكور أعلاه فقط.
+
+## مسارات مختلفة
+- `src/components/performance-portfolio.tsx` — قراءة الكود: يحجز نافذة من ضغطة الطباعة قبل تجهيز PDF ويعرض رابط الملف الجاهز، ولا يطبع من إطار مخفي أو مؤقت. الاختبار الفردي للملف غير منفذ.
+- `src/lib/print.ts` — اختبارات القواعد والمتصفح: تأكيد جديد للحجز، زر مباشر بعد الجاهزية، عزل النسخة والحجب والإلغاء.
+- البحث في المهام الخلفية والملفات الخادمية وملفات التغييرات لم يُظهر طلبًا لطباعة المتصفح خارج الطريقة المشتركة؛ لم تتغير أي سجلات محفوظة أو صلاحيات أو إعدادات.
