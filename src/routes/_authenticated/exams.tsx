@@ -224,7 +224,7 @@ function ExamsPage() {
       {print && <div role="dialog" aria-modal="true" aria-label="معاينة الطباعة" className="ex-preview fixed inset-0 z-50 overflow-auto bg-background" dir="rtl">
         <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-border bg-background p-3 print:hidden">
           <h2 className="min-w-0 flex-1 font-bold">معاينة الطباعة</h2>
-          <Button onClick={() => { void printPageWithOptions({ separateWindow: true, beforePrint: async () => { await fitQuestionDecisions(); await fitCommitteeDecisions(); } }).catch(() => toast.error("تعذّرت الطباعة؛ حاول مرة أخرى")); }}><Printer className="h-4 w-4" /> طباعة المستند</Button>
+          <Button onClick={() => { void printPageWithOptions({ separateWindow: true, beforePrint: async () => { await fitQuestionDecisions(); await fitCommitteeDecisions(); } }).catch(error => toast.error(error instanceof Error ? error.message : "تعذّرت الطباعة؛ حاول مرة أخرى")); }}><Printer className="h-4 w-4" /> طباعة المستند</Button>
           <Button variant="outline" onClick={() => setPrint(null)}>إغلاق المعاينة</Button>
         </div>
         <div className="ex-preview-document"><PrintView p={print} /></div>

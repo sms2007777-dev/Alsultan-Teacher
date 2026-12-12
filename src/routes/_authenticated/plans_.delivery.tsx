@@ -231,7 +231,7 @@ function DeliveryPage() {
     setList((l) => l.filter((x) => x.id !== r.id));
     if (cur?.id === r.id) setCur(null);
   };
-  const doPrint = () => { setPrinting(true); setTimeout(() => { printPage(); setTimeout(() => setPrinting(false), 800); }, 300); };
+  const doPrint = () => { setPrinting(true); setTimeout(() => { void printPage().finally(() => setPrinting(false)); }, 300); };
 
   const stats = useMemo(() => deliveryStats(cur ? cellsOf(cur) : []), [cur]);
   const shown = useMemo(() => (cur?.entries ?? []).filter((e) => !q.trim() || e.name.includes(q.trim()) || e.role.includes(q.trim())), [cur, q]);

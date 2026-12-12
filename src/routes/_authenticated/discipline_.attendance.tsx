@@ -357,8 +357,7 @@ function LateAlerts({ names, refresh }: { names: Record<string, string>; refresh
   }, [all]);
   function openAlertPrint(a: { tid: string; step: number; date: string; idx: number }) {
     setPrintAlert(a);
-    setTimeout(() => printPage(), 200);
-    setTimeout(() => setPrintAlert(null), 8000);
+    setTimeout(() => { void printPage().finally(() => setPrintAlert(null)); }, 200);
   }
   return (
     <div>

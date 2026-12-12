@@ -92,7 +92,7 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId, analyse
   const [impMode, setImpMode] = useState<"add" | "rep">("add");
   const [busy, setBusy] = useState("");
   const [pp, setPp] = useState<Plan | null>(null);
-  const printPlan = (p: Plan) => { setPp(p); setTimeout(() => { printPage(); window.addEventListener("afterprint", () => setPp(null), { once: true }); setTimeout(() => setPp(null), 8000); }, 80); };
+  const printPlan = (p: Plan) => { setPp(p); setTimeout(() => { void printPage().finally(() => setPp(null)); }, 80); };
   const [teachers, setTeachers] = useState<string[]>([]);
   const [opts, setOpts] = useState<Opt[]>([]);
   const sharedReady = useRef(false);

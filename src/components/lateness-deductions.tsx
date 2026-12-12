@@ -102,7 +102,7 @@ export function LatenessDeductions() {
     await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
     await document.fonts.ready;
     await Promise.all(Array.from(document.querySelectorAll<HTMLImageElement>('.deduction-print img')).map(i=>i.decode()));
-    document.body.classList.add('printing-deduction');window.addEventListener('afterprint',()=>document.body.classList.remove('printing-deduction'),{once:true});printPage();setTimeout(()=>document.body.classList.remove('printing-deduction'),8000);
+    document.body.classList.add('printing-deduction');window.addEventListener('afterprint',()=>document.body.classList.remove('printing-deduction'),{once:true});void printPage().finally(()=>document.body.classList.remove('printing-deduction'));
   }
   const set=(key:keyof Decision,value:string)=>setForm(prev=>prev?{...prev,[key]:value}:prev);
   const unchanged=!!form?.id&&records.some(r=>r.id===form.id&&JSON.stringify(r)===JSON.stringify(form));

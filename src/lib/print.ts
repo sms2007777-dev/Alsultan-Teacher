@@ -114,9 +114,12 @@ export async function printPageWithOptions(options?: { separateWindow?: boolean;
       document.title = '\u200b';
       if (!document.getElementById(FOOTER_ID)) document.body.insertAdjacentHTML('beforeend', footerHtml());
       let done = false;
-      const finish = () => { if (done) return; done = true; document.title = oldTitle; document.getElementById(FOOTER_ID)?.remove(); cleanup(); };
+      let resolvePrint = () => {};
+      const finished = new Promise<void>(resolve => { resolvePrint = resolve; });
+      const finish = () => { if (done) return; done = true; document.title = oldTitle; document.getElementById(FOOTER_ID)?.remove(); document.getElementById("sultan-print-controls")?.remove(); cleanup(); resolvePrint(); };
       window.addEventListener('afterprint', finish, { once: true });
       await readyPrintDocument(window, true, finish);
+      await finished;
       // Do not remove seals on return: mobile/desktop browsers may capture later.
     }
   } catch (error) { cleanup(); (printWindow as Window | null)?.close(); throw error; }

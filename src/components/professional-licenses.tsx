@@ -81,7 +81,7 @@ export function ProfessionalLicenses() {
   }
   function doPrint() {
     setPrinting(true);
-    setTimeout(() => { printPage(); setTimeout(() => setPrinting(false), 1500); }, 150);
+    setTimeout(() => { void printPage().finally(() => setPrinting(false)); }, 150);
   }
 
   return (

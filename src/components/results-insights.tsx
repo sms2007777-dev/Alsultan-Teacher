@@ -206,9 +206,7 @@ function StudentReport({ all, inp, isAdmin }: { all: Res[]; inp: string; isAdmin
     setBatch(targets);
     document.body.classList.add("ri-batching");
     setTimeout(() => {
-      printPage();
-      window.addEventListener("afterprint", cleanup, { once: true });
-      setTimeout(cleanup, 12000);
+      void printPage().finally(cleanup);
     }, 150);
   };
 

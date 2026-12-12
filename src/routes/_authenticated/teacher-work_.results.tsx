@@ -186,7 +186,7 @@ function ResultsPage() {
   const [pp, setPp] = useState<{ kind: "analysis"; a: Analysis } | { kind: "plan"; a: Analysis; p: Plan } | null>(null);
   const doPrint = (t: NonNullable<typeof pp>) => {
     setPp(t);
-    setTimeout(() => { printPage(); window.addEventListener("afterprint", () => setPp(null), { once: true }); setTimeout(() => setPp(null), 8000); }, 80);
+    setTimeout(() => { void printPage().finally(() => setPp(null)); }, 80);
   };
   const extract = useServerFn(extractResults);
   const analyze = useServerFn(analyzeResults);

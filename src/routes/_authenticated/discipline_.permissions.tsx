@@ -118,7 +118,7 @@ function PermissionsPage() {
     setMsg("وضع التعديل: عدّل البيانات ثم اضغط حفظ التعديل."); window.scrollTo({ top: 0, behavior: "smooth" });
   }
   function cancelEdit() { setEditingId(null); setReason(""); setPeriods([blankPeriod()]); setMsg(""); }
-  function print(r: Permission) { flushSync(() => setPrinting(r)); printPage(); setTimeout(() => setPrinting(null), 1500); }
+  function print(r: Permission) { flushSync(() => setPrinting(r)); void printPage().finally(() => setPrinting(null)); }
 
   return <div dir="rtl" className="min-h-screen bg-background pb-24 text-foreground">
     <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md"><div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-8"><Link to="/discipline" className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card text-primary hover:border-gold" aria-label="رجوع"><ArrowRight className="h-5 w-5" /></Link><div className="ds-glyph h-10 w-10"><LogOut className="h-5 w-5" /></div><div><h1 className="font-display text-xl">الاستئذان</h1><p className="text-xs text-muted-foreground">طلب واضح · تأمين الحصص · اعتماد مباشر</p></div></div></header>
