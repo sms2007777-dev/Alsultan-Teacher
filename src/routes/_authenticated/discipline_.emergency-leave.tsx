@@ -4,7 +4,8 @@ import { ArrowRight, Loader2, Printer } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { PrintHeader } from "@/components/print-header";
-import { printPage } from "@/lib/print";
+import { printPageWithOptions } from "@/lib/print";
+import { toast } from "sonner";
 import { EMERGENCY_LEAVE_DAYS, emergencySummary, isEmergency, type AbsenceRow } from "@/lib/emergency-leave";
 
 export const Route = createFileRoute("/_authenticated/discipline_/emergency-leave")({
@@ -55,7 +56,7 @@ function EmergencyLeavePage() {
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <label className="text-sm">العام الميلادي<select value={year} onChange={e => setYear(Number(e.target.value))} className="mt-1 block rounded-lg border border-border bg-background p-2">{[0, 1, 2].map(k => new Date().getFullYear() - k).map(y => <option key={y} value={y}>{y}م</option>)}</select></label>
         <label className="min-w-0 flex-1 text-sm">المنسوب<select value={selected} onChange={e => setSelected(e.target.value)} className="mt-1 block w-full rounded-lg border border-border bg-background p-2"><option value="">اختر لعرض التقرير وطباعته</option>{people.map(p => <option key={p.id} value={p.id}>{p.full_name} — {p.kind}</option>)}</select></label>
-        <Button disabled={!current} onClick={() => void printPage()}><Printer />طباعة التقرير</Button>
+        <Button disabled={!current} onClick={() => { const source = document.querySelector<HTMLElement>('.print-doc'); if (source) void printPageWithOptions({ separateWindow: true, source, printCss: '@page{size:A4 portrait;margin:12mm}.print-doc{display:block!important;max-width:none!important;margin:0!important;border:0!important;padding:0!important}' }).catch(error => toast.error(error instanceof Error ? error.message : 'تعذرت الطباعة')); }}><Printer />طباعة التقرير</Button>
       </div>
       {loading ? <div className="grid h-40 place-items-center"><Loader2 className="h-5 w-5 animate-spin" /></div> :
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
