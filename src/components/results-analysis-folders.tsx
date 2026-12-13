@@ -4,6 +4,7 @@ import { FunctionCard, FunctionGrid } from "@/components/function-navigation";
 import { Button } from "@/components/ui/button";
 import { RESULTS_DEFAULT_YEAR, matchesResultsFolder, resultsFolderRows, type ResultsFolderScope, type ResultsFolderSearch } from "@/lib/results-folders";
 import type { AnalysisLike, PeriodKey } from "@/lib/results-progress";
+import { resultsSubjectFollowup } from "@/lib/results-subject-followup";
 
 const GRADES = ["", "الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
 const gradeLabel = (grade: number) => GRADES[grade] ? `تحليلات الصف ${GRADES[grade]}` : "تحليلات صفوف أخرى";
@@ -35,6 +36,22 @@ export function ResultsAnalysisFolders<T extends AnalysisLike>({ list, search, o
       </label>
       {search.resultGrade !== undefined && <Button variant="outline" onClick={() => change({})}><ArrowRight className="h-4 w-4" />كل الصفوف</Button>}
     </div>
+    {search.resultGrade !== undefined && <section aria-label="لوحة متابعة المواد غير المحللة" className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-4">
+      <div><h2 className="text-lg font-extrabold text-primary">متابعة المواد غير المحللة</h2><p className="text-sm text-muted-foreground">{gradeLabel(search.resultGrade)} · {year} — {search.resultGrade <= 2 ? "الرياضيات والعلوم فقط" : "مواد الفترة الأولى للفصل الأول، إضافة إلى التربية البدنية والتربية الفنية"}</p><p className="text-xs text-muted-foreground mt-1">تُعد المادة محللة عند وجود تحليل محفوظ لها في الفترة المحددة؛ العدد للمواد وليس للفصول أو الطلاب.</p></div>
+      {(search.resultTerm !== undefined ? [search.resultTerm] : terms.filter(Boolean)).map((term) => <div key={term} className="space-y-2">
+        <h3 className="font-bold">الفصل الدراسي {term || "غير محدد"}</h3>
+        <div className="grid gap-3 lg:grid-cols-3">{(search.resultPeriod !== undefined ? periods.filter((p) => p === search.resultPeriod) : periods.filter((p) => p !== "other")).map((period) => {
+          const progress = resultsSubjectFollowup(list, { grade: search.resultGrade!, year, term, period });
+          return <div key={period} role="group" aria-label={`${periodLabel(period, term)} — الفصل ${term}`} className="min-w-0 rounded-xl border border-border bg-background p-4 space-y-3">
+            <h4 className="font-bold text-primary">{periodLabel(period, term)}</h4>
+            <div className="flex flex-wrap gap-2 text-sm"><span className="rounded-lg bg-success/10 text-success px-2 py-1">محللة: {progress.completed.length.toLocaleString("ar-SA")}</span><span className="rounded-lg bg-warning/10 text-warning px-2 py-1">متبقية: {progress.remaining.length.toLocaleString("ar-SA")}</span><span className="rounded-lg bg-muted px-2 py-1">الإجمالي: {progress.total.toLocaleString("ar-SA")}</span></div>
+            {progress.referenceMissing && <p className="text-sm text-warning">لم تُحفظ مواد الفترة الأولى لهذا الصف والعام؛ تظهر البدنية والفنية فقط حتى تتوفر القائمة المرجعية.</p>}
+            {progress.remaining.length ? <div><p className="text-sm font-bold mb-2">المواد المتبقية</p><ul className="flex flex-wrap gap-2">{progress.remaining.map((subject) => <li key={subject} className="rounded-lg border border-warning/30 bg-warning/10 text-warning px-2 py-1 text-sm">{subject}</li>)}</ul></div> : !progress.referenceMissing && <p className="text-sm font-bold text-success">اكتمل تحليل جميع المواد المطلوبة.</p>}
+            {progress.completed.length > 0 && <p className="text-xs text-muted-foreground">المواد المحللة: {progress.completed.join("، ")}</p>}
+          </div>;
+        })}</div>
+      </div>)}
+    </section>}
     {search.q?.trim() ? <>{selected.length ? render(selected) : <p className="rounded-xl border border-border bg-card p-5 text-center text-muted-foreground">لا توجد نتائج مطابقة للبحث في النطاق المحدد.</p>}</>
       : search.resultGrade === undefined ? <FunctionGrid label="تحليلات الصفوف">
         {grades.map((g) => <FunctionCard key={g} axis="التعليم" icon={FolderOpen} onClick={() => change({ resultGrade: g })}>{gradeLabel(g)}<span className="block text-xs text-muted-foreground">{count(inYear.filter((r) => r.scope.grade === g).length)}</span></FunctionCard>)}
