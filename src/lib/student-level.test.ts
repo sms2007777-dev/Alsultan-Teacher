@@ -7,6 +7,27 @@ function analysis(name: string, score: number | null, subject = "العلوم", 
 }
 
 describe("بطاقة مستوى الطالب", () => {
+  it("تبقي النتائج السابقة بعد نقل الطالب دون نقل درجات التحليل أو توسيع المطابقة", () => {
+    const old = analysis("طالب منقول", 82);
+    const unrelated = analysis("طالب منقول", 11, "الرياضيات");
+    const moved = { ...contact("طالب منقول"), grade: "رابع ٢", result_links: [{ analysis_id: old.id, name: "طالب منقول", grade: "رابع ١" }] };
+    const before = JSON.stringify([old, unrelated]);
+    const payload = buildStudentLevelPayload([moved], [old, unrelated], [], null);
+    expect(payload.cards[0]?.grade).toBe("رابع ٢");
+    expect(payload.cards[0]?.scopes[0]?.subjects.map(s => s.subject)).toEqual(["العلوم"]);
+    expect(payload.cards[0]?.scopes[0]?.total).toBe(82);
+    expect(JSON.stringify([old, unrelated])).toBe(before);
+  });
+  it("لا تنقل رابط نتائج الطالب إلى طالب آخر يحمل اسمًا مختلفًا", () => {
+    const old = analysis("طالب آخر", 82);
+    const moved = { ...contact("طالب منقول"), grade: "رابع ٢", result_links: [{ analysis_id: old.id, name: "طالب منقول", grade: "رابع ١" }] };
+    expect(buildStudentLevelPayload([moved], [old], [], null).stats.withResults).toBe(0);
+  });
+  it("تحتفظ بروابط عدة نقلات وبالاسم الأصلي لنتائج الطالب السابقة", () => {
+    const old = analysis("اسم الطالب السابق", 82);
+    const moved = { ...contact("اسم الطالب المصحح"), grade: "رابع ٣", result_links: [{ analysis_id: old.id, name: "اسم الطالب السابق", grade: "رابع ١" }] };
+    expect(buildStudentLevelPayload([moved], [old], [], null).cards[0]?.scopes[0]?.total).toBe(82);
+  });
   it("تجمع مواد السادس الثماني عند غياب الفترة في بعض التحليلات الفترية القديمة", () => {
     const subjects = ["العلوم", "المهارات الحياتية", "الرياضيات", "اللغة العربية", "اللغة الإنجليزية", "المهارات الرقمية", "الدراسات الإسلامية", "الدراسات الاجتماعية"];
     const list = subjects.map((subject, i) => {
