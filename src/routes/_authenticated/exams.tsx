@@ -11,7 +11,7 @@ import { hijri, dayName, todayIso } from "@/lib/accountability";
 import { arDigits } from "@/lib/schedule-utils";
 import { ExamCommitteeDecisions, CommitteePrintView, fitCommitteeDecisions } from "@/components/exam-committee-decisions";
 import { readDecision } from "@/lib/exam-committees";
-import { MIRROR_COLUMNS, MIRROR_STATUSES, isPrimaryGrade, mirrorCellKey, mirrorRows, mirrorStatus, mirrorTitle, type MirrorRow } from "@/lib/question-mirror";
+import { MIRROR_COLUMNS, MIRROR_STATUSES, isPrimaryGrade, mirrorCellKey, mirrorRowKey, mirrorRows, editedMirrorRows, readMirrorEdits, mirrorStatus, mirrorTitle, type MirrorEdits, type MirrorRow } from "@/lib/question-mirror";
 import { QUESTION_TYPES, readQuestionDecision, writeQuestionDecision, questionDecisionIssue, questionDecisionUpdateId, type QuestionDecisionItem } from "@/lib/question-decision";
 import { OmrGrading } from "@/components/omr-grading";
 
@@ -357,7 +357,7 @@ function RecordsTab({ kind, rows, allRows, people, asg, reload, onPrint }: { kin
         </div>
       </div>
       {kind === "questions" && <QForm teachers={teachers} asg={asg} onPrint={onPrint} allRows={allRows} reload={reload} />}
-      {kind === "questions" && <QuestionMirror onPrint={onPrint} allRows={allRows} reload={reload} />}
+      {kind === "questions" && <QuestionMirror onPrint={onPrint} allRows={allRows} reload={reload} teachers={teachers} />}
       {kind === "completion" && <AckForm teachers={teachers} asg={asg} onPrint={onPrint} />}
       <div className={card}>
         <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -721,40 +721,61 @@ function QForm({ teachers, asg, onPrint, allRows, reload }: { teachers: Person[]
 }
 
 const statusTone = (v: string) => v === "تم التسليم" ? "border-emerald-500 bg-emerald-50 text-emerald-800" : v === "اختبار مركزي" ? "border-sky-500 bg-sky-50 text-sky-800" : v === "لا يوجد" ? "border-border bg-muted text-muted-foreground" : "border-amber-500 bg-amber-50 text-amber-900";
-function QuestionMirror({ onPrint, allRows, reload }: { onPrint: (p: { mode: "form"; kind: string; rows: R[] }) => void; allRows: R[]; reload: () => Promise<void> | void }) {
+function QuestionMirror({ onPrint, allRows, reload, teachers }: { onPrint: (p: { mode: "form"; kind: string; rows: R[] }) => void; allRows: R[]; reload: () => Promise<void> | void; teachers: Person[] }) {
   const [sem, setSem] = useState("الأول"); const [yr, setYr] = useState(YEARS[0]!);
   const record = allRows.find(r => r.kind === "question_mirror" && r.data["sem"] === sem && r.data["yr"] === yr);
   const savedStatuses = (): Record<string, string> => { try { const v: unknown = JSON.parse(record?.data["statuses"] || "{}"); return v && typeof v === "object" ? v as Record<string, string> : {}; } catch { return {}; } };
   const [statuses, setStatuses] = useState<Record<string, string>>({});
   const [dirty, setDirty] = useState(false); const [busy, setBusy] = useState(false);
-  useEffect(() => { setStatuses(savedStatuses()); setDirty(false); }, [record?.id, record?.data["statuses"], sem, yr]); // eslint-disable-line react-hooks/exhaustive-deps
-  const rows = mirrorRows(allRows.filter(r => r.kind === "questions"), sem, yr);
+  const [edits, setEdits] = useState<MirrorEdits>({ additions: [], excluded: [] });
+  const [subject, setSubject] = useState(""); const [grade, setGrade] = useState(""); const [teacher, setTeacher] = useState("");
+  const [pendingRemoval, setPendingRemoval] = useState<MirrorRow | null>(null);
+  useEffect(() => { setStatuses(savedStatuses()); setEdits(readMirrorEdits(record?.data)); setDirty(false); setSubject(""); setGrade(""); setTeacher(""); setPendingRemoval(null); }, [record?.id, record?.data["statuses"], record?.data["additions"], record?.data["excluded"], sem, yr]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rows = editedMirrorRows(mirrorRows(allRows.filter(r => r.kind === "questions"), sem, yr), edits);
+  function addSubject() {
+    if (!subject.trim() || !grade || !teacher) { toast.error("أدخل المادة واختر الصف والمعلم المكلف"); return; }
+    const key = mirrorRowKey(subject, grade);
+    if (rows.some(row => row.key === key)) { toast.error("المادة موجودة لهذا الصف في المرآة"); return; }
+    setEdits({ additions: [...edits.additions.filter(row => row.key !== key), { key, subject: subject.trim(), grade, teachers: [teacher] }], excluded: edits.excluded.filter(value => value !== key) });
+    setDirty(true); setSubject(""); setGrade(""); setTeacher("");
+  }
+  function removeSubject(row: MirrorRow) {
+    setEdits({ additions: edits.additions.filter(value => value.key !== row.key), excluded: [...new Set([...edits.excluded, row.key])] });
+    setDirty(true); setPendingRemoval(null);
+  }
   async function save() {
     if (busy) return; setBusy(true);
     try {
-      const data = { sem, yr, statuses: JSON.stringify(statuses) };
+      const data = { ...record?.data, sem, yr, statuses: JSON.stringify(statuses), additions: JSON.stringify(edits.additions), excluded: JSON.stringify(edits.excluded) };
       const { data: u } = await supabase.auth.getUser();
       const res = record ? await supabase.from("exam_records").update({ data }).eq("id", record.id) : await supabase.from("exam_records").insert({ kind: "question_mirror", data, created_by: u.user?.id ?? null });
       if (res.error) { toast.error("تعذّر حفظ المرآة؛ اختياراتك باقية، حاول مرة أخرى"); return; }
-      setDirty(false); toast.success("حُفظت حالة التسليم"); await reload();
+      setDirty(false); toast.success("حُفظت مواد المرآة وحالات التسليم"); await reload();
     } finally { setBusy(false); }
   }
   const print = () => onPrint({ mode: "form", kind: "question_mirror", rows: [{ id: "mirror", kind: "question_mirror", created_at: "", data: { sem, yr, statuses: JSON.stringify(statuses), rows: JSON.stringify(rows) } }] });
   return (
     <section className={card} aria-label="مرآة تسليم الأسئلة">
       <div className="mb-3 flex flex-wrap items-center gap-2"><h2 className="flex-1 font-bold">مرآة تسليم الأسئلة</h2>
-        <Button size="sm" disabled={busy || !dirty} onClick={save}><Save className="h-4 w-4" /> {busy ? "جارٍ الحفظ…" : "حفظ الحالات"}</Button>
+        <Button size="sm" disabled={busy || !dirty} onClick={save}><Save className="h-4 w-4" /> {busy ? "جارٍ الحفظ…" : "حفظ المرآة"}</Button>
         <Button size="sm" variant="outline" disabled={!rows.length} onClick={print}><Printer className="h-4 w-4" /> طباعة المرآة</Button></div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm"><span className="mb-1 block font-medium">الفصل الدراسي</span><select aria-label="فصل المرآة" className={inp} value={sem} onChange={e => setSem(e.target.value)}>{["الأول", "الثاني", "الثالث"].map(o => <option key={o}>{o}</option>)}</select></label>
         <label className="text-sm"><span className="mb-1 block font-medium">العام الدراسي</span><select aria-label="عام المرآة" className={inp} value={yr} onChange={e => setYr(e.target.value)}>{YEARS.map(o => <option key={o}>{o}</option>)}</select></label>
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">المواد تظهر من سجلات قرارات تكليف الأسئلة لهذا الفصل والعام. الحالة الافتراضية «لم يتم التسليم».</p>
+      <p className="mt-2 text-xs text-muted-foreground">المواد تظهر من سجلات قرارات تكليف الأسئلة لهذا الفصل والعام، ويمكن إضافتها أو حذفها هنا دون تغيير قرارات التكليف. احفظ المرآة لتثبيت التعديلات. الحالة الافتراضية «لم يتم التسليم».</p>
+      <div className="mt-3 grid items-end gap-3 rounded-lg border border-border p-3 sm:grid-cols-2 lg:grid-cols-4">
+        <label className="text-sm"><span className="mb-1 block font-medium">المادة</span><input aria-label="مادة المرآة الجديدة" className={inp} value={subject} onChange={e => setSubject(e.target.value)} /></label>
+        <label className="text-sm"><span className="mb-1 block font-medium">الصف</span><select aria-label="صف المادة الجديدة" className={inp} value={grade} onChange={e => setGrade(e.target.value)}><option value="">— اختر —</option>{["أول", "ثاني", "ثالث", "رابع", "خامس", "سادس"].map(o => <option key={o}>{o}</option>)}</select></label>
+        <label className="min-w-0 text-sm"><span className="mb-1 block font-medium">المعلم المكلف</span><select aria-label="معلم المادة الجديدة" className={`${inp} min-w-0`} value={teacher} onChange={e => setTeacher(e.target.value)}><option value="">— اختر —</option>{teachers.map(t => <option key={t.id} value={t.name}>{t.name}</option>)}</select></label>
+        <Button variant="outline" disabled={busy} onClick={addSubject}><Plus className="h-4 w-4" /> إضافة مادة للمرآة</Button>
+      </div>
+      {pendingRemoval && <div role="alert" className="mt-3 rounded-lg border border-destructive/40 p-3 text-sm"><p>حذف «{pendingRemoval.subject} — {pendingRemoval.grade}» من المرآة فقط؟ يبقى قرار التكليف كما هو.</p><div className="mt-2 flex gap-2"><Button size="sm" variant="destructive" onClick={() => removeSubject(pendingRemoval)}>تأكيد حذف المادة</Button><Button size="sm" variant="outline" onClick={() => setPendingRemoval(null)}>إلغاء الحذف</Button></div></div>}
       {dirty && <p className="mt-1 text-xs text-amber-700">تعديلات غير محفوظة</p>}
-      <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[820px] text-sm"><thead><tr className="border-b border-border text-muted-foreground"><th className="p-2 text-right">م</th><th className="p-2 text-right">المادة</th><th className="p-2 text-right">الصف</th>{MIRROR_COLUMNS.map(c => <th key={c} className="p-2 text-right">{c}</th>)}</tr></thead>
-        <tbody>{rows.map((r, i) => <tr key={r.key} className="border-b border-border/60"><td className="p-2">{arDigits(String(i + 1))}</td><td className="p-2"><b>{r.subject}</b><div className="text-xs text-muted-foreground">{r.teachers.join("، ")}</div></td><td className="p-2">{r.grade}</td>
-          {MIRROR_COLUMNS.map(c => { const v = mirrorStatus(statuses, r.key, c); return <td key={c} className="p-1"><select aria-label={`${c} — ${r.subject} ${r.grade}`} className={`w-full rounded-md border px-1 py-1 text-xs ${statusTone(v)}`} value={v} onChange={e => { setStatuses({ ...statuses, [mirrorCellKey(r.key, c)]: e.target.value }); setDirty(true); }}>{MIRROR_STATUSES.map(o => <option key={o}>{o}</option>)}</select></td>; })}</tr>)}</tbody></table>
-        {!rows.length && <p className="p-4 text-center text-sm text-muted-foreground">لا توجد قرارات تكليف أسئلة محفوظة لهذا الفصل والعام.</p>}</div>
+      <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[820px] text-sm"><thead><tr className="border-b border-border text-muted-foreground"><th className="p-2 text-right">م</th><th className="p-2 text-right">المادة</th><th className="p-2 text-right">الصف</th>{MIRROR_COLUMNS.map(c => <th key={c} className="p-2 text-right">{c}</th>)}<th className="p-2">الإجراءات</th></tr></thead>
+        <tbody>{rows.map((r, i) => <tr key={r.key} data-testid={`mirror-row-${r.key}`} className="border-b border-border/60"><td className="p-2">{arDigits(String(i + 1))}</td><td className="p-2"><b>{r.subject}</b><div className="text-xs text-muted-foreground">{r.teachers.join("، ")}</div></td><td className="p-2">{r.grade}</td>
+          {MIRROR_COLUMNS.map(c => { const v = mirrorStatus(statuses, r.key, c); return <td key={c} className="p-1"><select aria-label={`${c} — ${r.subject} ${r.grade}`} className={`w-full rounded-md border px-1 py-1 text-xs ${statusTone(v)}`} value={v} onChange={e => { setStatuses({ ...statuses, [mirrorCellKey(r.key, c)]: e.target.value }); setDirty(true); }}>{MIRROR_STATUSES.map(o => <option key={o}>{o}</option>)}</select></td>; })}<td className="p-1"><Button size="icon" variant="ghost" disabled={busy} aria-label={`حذف ${r.subject} ${r.grade} من المرآة`} onClick={() => setPendingRemoval(r)}><Trash2 className="h-4 w-4 text-destructive" /></Button></td></tr>)}</tbody></table>
+        {!rows.length && <p className="p-4 text-center text-sm text-muted-foreground">لا توجد مواد في المرآة لهذا الفصل والعام؛ أضف مادة يدويًا أو احفظ قرار تكليف أسئلة.</p>}</div>
     </section>
   );
 }
@@ -767,7 +788,7 @@ function MirrorPrintView({ r }: { r: R }) {
     <PrintHeader title={mirrorTitle(r.data["sem"] || "", r.data["yr"] || "")} />
     <h3 style={{ textAlign: "center", margin: "2mm 0" }}>{g.label}</h3>
     <table><thead><tr><th style={{ width: "8mm" }}>م</th><th>المادة</th><th>الصف</th>{MIRROR_COLUMNS.map(c => <th key={c}>{c}</th>)}</tr></thead>
-      <tbody>{g.list.map((x, i) => <tr key={x.key}><td>{arDigits(String(i + 1))}</td><td>{x.subject}</td><td>{x.grade}</td>{MIRROR_COLUMNS.map(c => <td key={c}>{mirrorStatus(st, x.key, c)}</td>)}</tr>)}</tbody></table>
+      <tbody>{g.list.map((x, i) => <tr key={x.key}><td>{arDigits(String(i + 1))}</td><td>{x.subject}<div style={{ fontSize: "9pt" }}>{x.teachers.join("، ")}</div></td><td>{x.grade}</td>{MIRROR_COLUMNS.map(c => <td key={c}>{mirrorStatus(st, x.key, c)}</td>)}</tr>)}</tbody></table>
   </div>)}</div>;
 }
 

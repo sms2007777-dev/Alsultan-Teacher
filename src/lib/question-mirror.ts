@@ -3,6 +3,32 @@ import { readQuestionDecision } from "./question-decision";
 export const MIRROR_COLUMNS = ["الدور الأول", "الدور الثاني", "البديل", "نماذج الإجابة", "جدول المواصفات"] as const;
 export const MIRROR_STATUSES = ["لم يتم التسليم", "تم التسليم", "اختبار مركزي", "لا يوجد"] as const;
 export type MirrorRow = { key: string; subject: string; grade: string; teachers: string[] };
+export type MirrorEdits = { additions: MirrorRow[]; excluded: string[] };
+
+export function readMirrorEdits(data?: Record<string, string>): MirrorEdits {
+  try {
+    const additions: unknown = JSON.parse(data?.["additions"] || "[]");
+    const excluded: unknown = JSON.parse(data?.["excluded"] || "[]");
+    return {
+      additions: Array.isArray(additions) ? additions.flatMap((v: unknown) => {
+        if (!v || typeof v !== "object") return [];
+        const row = v as Record<string, unknown>;
+        if (typeof row["subject"] !== "string" || typeof row["grade"] !== "string" || !row["subject"].trim() || !row["grade"].trim() || !Array.isArray(row["teachers"])) return [];
+        return [{ key: mirrorRowKey(row["subject"], row["grade"]), subject: clean(row["subject"]), grade: clean(row["grade"]), teachers: row["teachers"].filter((t: unknown): t is string => typeof t === "string" && !!t.trim()).map(clean) }];
+      }) : [],
+      excluded: Array.isArray(excluded) ? excluded.filter((v: unknown): v is string => typeof v === "string") : [],
+    };
+  } catch { return { additions: [], excluded: [] }; }
+}
+
+export function editedMirrorRows(source: MirrorRow[], edits: MirrorEdits): MirrorRow[] {
+  const map = new Map(source.map(row => [row.key, { ...row, teachers: [...row.teachers] }]));
+  for (const row of edits.additions) {
+    const previous = map.get(row.key);
+    map.set(row.key, { ...row, teachers: [...new Set([...(previous?.teachers ?? []), ...row.teachers])] });
+  }
+  return [...map.values()].filter(row => !edits.excluded.includes(row.key)).sort((a, b) => a.grade.localeCompare(b.grade, "ar") || a.subject.localeCompare(b.subject, "ar"));
+}
 
 const clean = (v: string) => v.trim().replace(/\s+/g, " ");
 export const mirrorRowKey = (subject: string, grade: string) => `${clean(subject)}|${clean(grade)}`;
