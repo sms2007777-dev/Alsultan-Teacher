@@ -51,12 +51,85 @@ export async function readyPrintDocument(target: Window, automatic = !isMobilePr
   if (automatic) button.click();
 }
 
+/** Phones (outside the preview frame) prepare and print in this visible page, never a hidden one. */
+export function printsInSamePage() { return !isEmbedded() && isMobilePrint(); }
+/** Call on the tap: a tab off phones, undefined on phones (print in this page), null when blocked. */
+export function reservePrintWindow(): Window | null | undefined {
+  return printsInSamePage() ? undefined : window.open('', '_blank');
+}
+
 /** Custom HTML reports use the same ready/retry controls as page printing. */
 export async function printHtmlDocument(html: string, reservedWindow?: Window | null) {
+  if (!reservedWindow && printsInSamePage()) {
+    const parsed = new DOMParser().parseFromString(html, 'text/html');
+    const css = Array.from(parsed.querySelectorAll('style')).map(node => node.textContent ?? '').join('\n');
+    parsed.querySelectorAll('script,style').forEach(node => node.remove());
+    await printHere(`<div dir="${parsed.documentElement.getAttribute('dir') || 'rtl'}">${parsed.body.innerHTML}</div>`, css);
+    return;
+  }
   const target = reservedWindow ?? window.open('', '_blank');
   if (!target) throw new Error('اسمح بفتح نافذة الطباعة في المتصفح ثم أعد المحاولة.');
   target.document.open(); target.document.write(html); target.document.close();
   await readyPrintDocument(target);
+}
+
+/** Print markup (or the whole page) from this page, isolated from the app, after a visible tap. */
+async function printHere(markup?: string, css = '', cleanup = () => {}) {
+  const oldTitle = document.title;
+  document.title = '\u200b';
+  // A chosen section prints alone: a copy sits directly under <body> and everything else is hidden.
+  let isolated: HTMLElement | null = null;
+  if (markup !== undefined) {
+    isolated = document.createElement('div');
+    isolated.id = ROOT_ID;
+    isolated.setAttribute('dir', document.documentElement.dir || 'rtl');
+    isolated.innerHTML = `<style>@media screen{#${ROOT_ID}{display:none!important}}@media print{body>*:not(#${ROOT_ID}):not(#${FOOTER_ID}){display:none!important}#${ROOT_ID}{display:block!important}${css}}</style>${markup}`;
+    document.body.append(isolated);
+  }
+  if (!document.getElementById(FOOTER_ID)) document.body.insertAdjacentHTML('beforeend', footerHtml());
+  let done = false;
+  let resolvePrint = () => {};
+  const finished = new Promise<void>(resolve => { resolvePrint = resolve; });
+  const finish = () => { if (done) return; done = true; document.title = oldTitle; document.getElementById(FOOTER_ID)?.remove(); document.getElementById('sultan-print-controls')?.remove(); isolated?.remove(); cleanup(); resolvePrint(); };
+  window.addEventListener('afterprint', finish, { once: true });
+  await readyPrintDocument(window, !isMobilePrint(), finish);
+  await finished;
+}
+
+/**
+ * Open a file that must be fetched or generated first (signed link, generated PDF).
+ * Off phones a tab is reserved on the tap. On phones the work runs in this visible page and a
+ * "open" button then gives the fresh tap Safari needs, so the file never opens blank or blocked.
+ */
+export async function openPreparedUrl(prepare: () => Promise<string | null>, label = 'فتح الملف') {
+  if (!printsInSamePage()) {
+    const tab = window.open('', '_blank');
+    try {
+      const url = await prepare();
+      if (!url) { tab?.close(); return; }
+      if (tab) tab.location.href = url; else window.location.href = url;
+    } catch (error) { tab?.close(); throw error; }
+    return;
+  }
+  const url = await prepare();
+  if (url) showOpenFileBar(url, label);
+}
+function showOpenFileBar(url: string, label: string) {
+  document.getElementById('sultan-open-file')?.remove();
+  const bar = document.createElement('div');
+  bar.id = 'sultan-open-file'; bar.className = 'no-print'; bar.setAttribute('dir', 'rtl'); bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'الملف الجاهز');
+  bar.style.cssText = 'position:fixed;inset:0 0 auto;z-index:2147483647;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px;background:#fff;color:#14254a;font:16px sans-serif;box-shadow:0 2px 10px #0003';
+  const css = 'padding:12px 20px;border:1px solid #14254a;border-radius:8px;font:700 16px sans-serif';
+  const open = document.createElement('button');
+  open.type = 'button'; open.textContent = label; open.style.cssText = `${css};background:#14254a;color:#fff`;
+  // Deliberately synchronous so the tap still counts as the user's own action.
+  open.onclick = () => { bar.remove(); if (!window.open(url, '_blank')) window.location.href = url; };
+  const close = document.createElement('button');
+  close.type = 'button'; close.textContent = 'إغلاق'; close.style.cssText = `${css};background:#fff;color:#14254a`;
+  close.onclick = () => bar.remove();
+  const hint = document.createElement('span');
+  hint.textContent = 'الملف جاهز. افتحه ثم استخدم مشاركة المتصفح ← طباعة أو حفظ.';
+  bar.append(open, close, hint); document.body.append(bar);
 }
 
 export function printPage() {
@@ -120,25 +193,7 @@ export async function printPageWithOptions(options?: { separateWindow?: boolean;
       await printHtmlDocument(`<!doctype html><html lang="${html.lang || 'ar'}" dir="${html.dir || 'rtl'}" class="${html.className}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="${location.origin}/"><title>\u200b</title>${head}<style>${options?.printCss ?? ''}</style></head><body class="${document.body.className}" style="pointer-events:auto">${options?.source ? clone.outerHTML : clone.innerHTML}${footerHtml()}</body></html>`, printWindow);
       cleanup();
     } else {
-      const oldTitle = document.title;
-      document.title = '\u200b';
-      // A chosen section prints alone: a copy sits directly under <body> and everything else is hidden.
-      let isolated: HTMLElement | null = null;
-      if (options?.source) {
-        isolated = document.createElement('div');
-        isolated.id = ROOT_ID;
-        isolated.setAttribute('dir', document.documentElement.dir || 'rtl');
-        isolated.innerHTML = `<style>@media screen{#${ROOT_ID}{display:none!important}}@media print{body>*:not(#${ROOT_ID}):not(#${FOOTER_ID}){display:none!important}#${ROOT_ID}{display:block!important}${options.printCss ?? ''}}</style>${options.source.outerHTML}`;
-        document.body.append(isolated);
-      }
-      if (!document.getElementById(FOOTER_ID)) document.body.insertAdjacentHTML('beforeend', footerHtml());
-      let done = false;
-      let resolvePrint = () => {};
-      const finished = new Promise<void>(resolve => { resolvePrint = resolve; });
-      const finish = () => { if (done) return; done = true; document.title = oldTitle; document.getElementById(FOOTER_ID)?.remove(); document.getElementById("sultan-print-controls")?.remove(); isolated?.remove(); cleanup(); resolvePrint(); };
-      window.addEventListener('afterprint', finish, { once: true });
-      await readyPrintDocument(window, !isMobilePrint(), finish);
-      await finished;
+      await printHere(options?.source?.outerHTML, options?.printCss ?? '', cleanup);
       // Do not remove seals on return: mobile/desktop browsers may capture later.
     }
   } catch (error) { cleanup(); (printWindow as Window | null)?.close(); throw error; }
