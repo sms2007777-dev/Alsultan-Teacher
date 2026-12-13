@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { PrintHeader } from '@/components/print-header';
-import { printPage } from '@/lib/print';
+import { printPage, openPreparedUrl } from '@/lib/print';
 import { buildSelfItems, SELF_ACTION_STATUS, SELF_RATINGS, selfSummary, type EvalNode, type EvalRequirement, type SelfData, type SelfEvidence, type SelfItem } from '@/lib/self-evaluation';
 import './self-evaluation.css';
 
@@ -50,7 +50,7 @@ export function SelfEvaluation({ nodes, requirements, evidence }: { nodes: EvalN
   const visible = data.items.filter(i => `${i.title} ${i.path} ${i.strengths} ${i.opportunities}`.includes(q) && (filter === 'all' || (filter === 'unrated' && i.rating === null) || (filter === 'improve' && i.rating !== null && i.rating <= 2) || (filter === 'overdue' && i.action && i.status !== 'completed' && i.due && i.due < date)));
   const current = visible.find(i => i.id === selected) ?? visible[0];
   const available = current ? evidence.filter(e => !e.superseded && current.requirementIds.includes(e.req_id)) : [];
-  const viewEvidence = async (e: SelfEvidence) => { const result = await supabase.storage.from('external-eval').createSignedUrl(e.path, 600); if (result.error || !result.data) { toast.error('تعذّر فتح الشاهد'); return; } window.open(result.data.signedUrl, '_blank', 'noopener'); };
+  const viewEvidence = (e: SelfEvidence) => openPreparedUrl(async () => { const result = await supabase.storage.from('external-eval').createSignedUrl(e.path, 600); if (result.error || !result.data) { toast.error('تعذّر فتح الشاهد'); return null; } return result.data.signedUrl; });
   const updateMeta = (setter: (v: string) => void, value: string) => { setter(value); setDirty(true); };
   return <div className="self-eval-root">
     <div className="self-eval-screen space-y-5">

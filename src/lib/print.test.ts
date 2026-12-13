@@ -3,7 +3,7 @@ const stamp = vi.hoisted(() => ({ choose: vi.fn(), add: vi.fn(), signature: vi.f
 vi.mock('./school-stamp', () => ({ chooseSchoolStamp: stamp.choose, addSchoolStamp: stamp.add }));
 vi.mock('./school-signature', () => ({ loadSignatureUrl: stamp.signature }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
-import { printPageWithOptions, readyPrintDocument } from './print';
+import { openPreparedUrl, printPageWithOptions, readyPrintDocument, reservePrintWindow } from './print';
 function setup(targets: unknown[] = []) {
   const print = vi.fn(), open = vi.fn(() => null);
   const w = { self: {}, top: {}, matchMedia: () => ({ matches: true }), open, print };
@@ -57,5 +57,28 @@ describe('mobile print delivery', () => {
     expect(button?.onclick).toBeTypeOf('function');
     button?.onclick?.();
     expect(print).toHaveBeenCalledOnce(); expect(focus).toHaveBeenCalledOnce();
+  });
+  it('on a phone a prepared file opens only from a fresh tap on the ready button, never a reserved blank tab', async () => {
+    const { open } = setup();
+    const same = {};
+    (window as unknown as { self: unknown; top: unknown }).self = same; (window as unknown as { top: unknown }).top = same;
+    expect(reservePrintWindow()).toBeUndefined();
+    const nodes: { textContent: string; onclick?: () => void; remove: () => void }[] = [];
+    vi.stubGlobal('document', { getElementById: () => null, body: { append: vi.fn() },
+      createElement: () => { const node = { textContent: '', style: {}, setAttribute: vi.fn(), append: vi.fn(), remove: vi.fn() }; nodes.push(node); return node; } });
+    await openPreparedUrl(async () => 'https://files.example/report.pdf', 'فتح الملف');
+    expect(open).not.toHaveBeenCalled();
+    open.mockReturnValue({} as never);
+    nodes.find(node => node.textContent === 'فتح الملف')?.onclick?.();
+    expect(open).toHaveBeenCalledExactlyOnceWith('https://files.example/report.pdf', '_blank');
+  });
+  it('off phones the tab is reserved on the tap and closed when nothing is prepared', async () => {
+    const close = vi.fn();
+    const { open } = setup();
+    (window as unknown as { matchMedia: () => { matches: boolean } }).matchMedia = () => ({ matches: false });
+    vi.stubGlobal('navigator', { userAgent: 'Windows' });
+    open.mockReturnValue({ close, location: {} } as never);
+    await openPreparedUrl(async () => null);
+    expect(open).toHaveBeenCalledOnce(); expect(close).toHaveBeenCalledOnce();
   });
 });

@@ -2,6 +2,7 @@ import "@/lib/pdf-stream-polyfill";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Eye, FileDown, Loader2, Palette, Printer, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
+import { openPreparedUrl } from "@/lib/print";
 import moeLogo from "@/assets/moe-official-logo-transparent.png";
 import geometricCover from "@/assets/portfolio-cover-geometric.jpeg.asset.json";
 import navyGoldCover from "@/assets/portfolio-cover-navy-gold.jpeg.asset.json";
@@ -172,25 +173,16 @@ export function PerformancePortfolio({ uid, name, role, cat, hidden }: { uid: st
     return pdf;
   };
   const printPortfolio = async () => {
-    // Reserve on the tap, not after PDF generation; never replace the school app.
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) { toast.error('اسمح بفتح نافذة الطباعة لهذا الموقع ثم أعد المحاولة.'); return; }
-    setBusy("pdf"); const tid = toast.loading("جارٍ تجهيز الطباعة…");
+    // Shared path: a tab reserved on the tap off phones; on phones the PDF is built here, then opened by a fresh tap.
+    if (busy) return; setBusy("pdf"); const tid = toast.loading("جارٍ تجهيز الطباعة…");
     try {
-      if (!preview) { setPreview(true); await waitFrames(); }
-      await waitFrames();
-      const pdf = await renderPdf();
-      const url = String(pdf.output("bloburl"));
-      printWindow.document.open();
-      printWindow.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>طباعة ملف الإنجاز</title></head><body><h1>ملف الإنجاز جاهز</h1><p>افتح الملف ثم استخدم مشاركة المتصفح ← طباعة أو حفظ في الملفات.</p></body></html>');
-      printWindow.document.close();
-      const link = printWindow.document.createElement('a');
-      link.href = url; link.textContent = 'فتح ملف PDF للطباعة';
-      link.style.cssText = 'display:block;padding:20px;font:700 20px sans-serif';
-      printWindow.document.body.append(link);
-      toast.success('ملف الطباعة جاهز في النافذة الجديدة', { id: tid });
+      await openPreparedUrl(async () => {
+        if (!preview) { setPreview(true); await waitFrames(); }
+        await waitFrames();
+        return String((await renderPdf()).output("bloburl"));
+      }, "فتح ملف PDF للطباعة");
+      toast.success("ملف الطباعة جاهز", { id: tid });
     } catch (error) {
-      printWindow.close();
       console.error("portfolio print failed", error);
       toast.error("تعذّر تجهيز الطباعة", { id: tid });
     } finally { setBusy(null); }

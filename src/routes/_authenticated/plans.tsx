@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { IconPlans } from "@/components/sultan-icons";
 import { PrintHeader } from "@/components/print-header";
-import { printPage } from "@/lib/print";
+import { printPage, openPreparedUrl } from "@/lib/print";
 import { AcademicWeeklyPlan, type WeeklyData } from "@/components/academic-weekly-plan";
 import { ResultImprovementPlan, blankResultData } from "@/components/result-improvement-plan";
 import { ReportsCenterPage } from "./reports-center";
@@ -366,9 +366,12 @@ function PlanEditor({ plan, multi, onBack, onSaved, onDeleted, initialFile, onIn
 
   const viewFile = async () => {
     if (!file.path) return;
-    const w = window.open("", "_blank");
-    const { data } = await supabase.storage.from("school-plans").createSignedUrl(file.path, 600);
-    if (data?.signedUrl) { if (w) w.location.href = data.signedUrl; else window.location.href = data.signedUrl; } else { w?.close(); toast.error("تعذّر فتح الملف"); }
+    const path = file.path;
+    await openPreparedUrl(async () => {
+      const { data } = await supabase.storage.from("school-plans").createSignedUrl(path, 600);
+      if (!data?.signedUrl) { toast.error("تعذّر فتح الملف"); return null; }
+      return data.signedUrl;
+    });
   };
 
   const remove = async () => {

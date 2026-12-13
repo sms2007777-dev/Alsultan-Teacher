@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { PrintHeader } from "@/components/print-header";
-import { printPageWithOptions } from "@/lib/print";
+import { printPageWithOptions, openPreparedUrl } from "@/lib/print";
 import { hijri, dayName, todayIso } from "@/lib/accountability";
 import { arDigits } from "@/lib/schedule-utils";
 import { ExamCommitteeDecisions, CommitteePrintView, fitCommitteeDecisions } from "@/components/exam-committee-decisions";
@@ -593,7 +593,7 @@ function Forms({ rows, reload }: { rows: R[]; reload: () => Promise<void> }) {
               <div className="flex items-start gap-3"><FileText className="mt-0.5 h-6 w-6 shrink-0 text-primary" /><div className="min-w-0"><div className="font-bold">{r.data["title"]}</div><div className="text-xs text-muted-foreground">{r.data["category"]} · {r.data["file_name"]}</div>{r.data["notes"] && <div className="mt-1 text-xs">{r.data["notes"]}</div>}</div></div>
               <div className="mt-3 flex flex-wrap gap-1">
                 <Button size="sm" variant="outline" onClick={async () => { const u = await url(r); if (u) setPreview({ url: u, title: r.data["title"]! }); }}><Eye className="h-4 w-4" /> معاينة</Button>
-                <Button size="sm" variant="outline" onClick={async () => { const u = await url(r); if (u) window.open(u, "_blank"); }}><Printer className="h-4 w-4" /> طباعة</Button>
+                <Button size="sm" variant="outline" onClick={() => void openPreparedUrl(() => url(r), "فتح النموذج للطباعة")}><Printer className="h-4 w-4" /> طباعة</Button>
                 <Button size="sm" variant="outline" onClick={async () => { const u = await url(r, true); if (u) window.location.href = u; }}><Download className="h-4 w-4" /> تنزيل</Button>
                 <button className="p-1.5 text-primary" aria-label="تعديل" onClick={() => { setEditId(r.id); setF(r.data); }}><Pencil className="h-4 w-4" /></button>
                 <button className="p-1.5 text-destructive" aria-label="حذف" onClick={() => remove(r)}><Trash2 className="h-4 w-4" /></button>

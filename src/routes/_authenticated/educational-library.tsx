@@ -14,6 +14,7 @@ import { LibraryImport } from "@/components/library-import";
 import { GRADES, SUBJECTS, validClassification, worksheetSelectionReady, type LibraryKind } from "@/lib/educational-library";
 import type { Database } from "@/integrations/supabase/types";
 import { printLibraryPdf } from "@/lib/library-pdf";
+import { openPreparedUrl, reservePrintWindow } from "@/lib/print";
 
 type Resource = Database["public"]["Tables"]["educational_resources"]["Row"];
 const resourcesQuery = queryOptions({queryKey:["educational-library"],queryFn:async()=>{
@@ -46,12 +47,13 @@ function EducationalLibrary(){
   const filtered=selectionReady?resources.filter(r=>r.kind===kind&&(kind!=="worksheet"||r.subject===subject&&r.grade===grade&&r.semester===semester)&&`${r.title} ${r.subject??""} ${r.grade?GRADES[r.grade-1]:""} ${r.grade??""} ${r.semester===1?"الأول":"الثاني"}`.includes(search.trim())):[];
   async function url(r:Resource){const {data,error}=await supabase.storage.from("educational-library").createSignedUrl(r.file_path,3600);if(error||!data)throw new Error("تعذر فتح المصدر");return data.signedUrl;}
   async function open(r:Resource,action:"preview"|"open"|"download"|"print"){
-    const tab=action==="open"||action==="print"?window.open("about:blank","_blank"):null;
+    if(action==="open"){try{await openPreparedUrl(()=>url(r),"فتح المصدر");}catch(e){toast.error(e instanceof Error?e.message:"تعذر فتح المصدر");}return;}
+    const tab=action==="print"?reservePrintWindow():null;
     try{
       const signed=await url(r);
       if(action==="preview")setView({item:r,url:signed});
       else if(action==="download") {const response=await fetch(signed);if(!response.ok)throw new Error("تعذر التحميل");const object=URL.createObjectURL(await response.blob());const a=document.createElement("a");a.href=object;a.download=`${r.title}.pdf`;a.click();setTimeout(()=>URL.revokeObjectURL(object),10000);}
-      else if(tab){tab.opener=null;if(action==="print"){const response=await fetch(signed);if(!response.ok)throw new Error("تعذر تجهيز الطباعة");await printLibraryPdf(await response.blob(),tab);}else tab.location.href=signed;}
+      else if(tab!==null){const response=await fetch(signed);if(!response.ok)throw new Error("تعذر تجهيز الطباعة");await printLibraryPdf(await response.blob(),tab);}
       else toast.error("اسمح بفتح نافذة المصدر لعرضه وطباعته");
     }catch(e){tab?.close();toast.error(e instanceof Error?e.message:"تعذر فتح المصدر");}
   }
@@ -59,12 +61,12 @@ function EducationalLibrary(){
   const shown=kind==="worksheet"?(folder?filtered.filter(r=>folderOf(r)===folder).sort((a,b)=>a.title.localeCompare(b.title,"ar",{numeric:true})):[]):filtered;
   async function printPicked(){
     const list=shown.filter(r=>picked.has(r.id)); if(!list.length){toast.error("اختر الأوراق المطلوبة للطباعة");return;}
-    const tab=window.open("about:blank","_blank"); if(!tab){toast.error("اسمح بفتح نافذة الطباعة");return;}
+    const tab=reservePrintWindow(); if(tab===null){toast.error("اسمح بفتح نافذة الطباعة");return;}
     setWorking(true);
     try{const {PDFDocument}=await import("pdf-lib");const out=await PDFDocument.create();
       for(const r of list){const res=await fetch(await url(r));if(!res.ok)throw new Error("تعذر تجهيز الطباعة");const src=await PDFDocument.load(await res.arrayBuffer());for(const pg of await out.copyPages(src,src.getPageIndices()))out.addPage(pg);}
-      tab.opener=null;await printLibraryPdf(new Blob([new Uint8Array(await out.save())],{type:"application/pdf"}),tab);
-    }catch(e){tab.close();toast.error(e instanceof Error?e.message:"تعذرت الطباعة");}finally{setWorking(false);}
+      await printLibraryPdf(new Blob([new Uint8Array(await out.save())],{type:"application/pdf"}),tab);
+    }catch(e){tab?.close();toast.error(e instanceof Error?e.message:"تعذرت الطباعة");}finally{setWorking(false);}
   }
   async function saveEdit(){if(!edit)return;if(!edit.title.trim()||!validClassification(edit.kind as LibraryKind,edit.subject,edit.grade,edit.semester)){toast.error("أكمل العنوان والتصنيف");return;}setWorking(true);try{const {data,error}=await supabase.from("educational_resources").update({title:edit.title.trim(),subject:edit.kind==="worksheet"?edit.subject:null,grade:edit.kind==="worksheet"?edit.grade:null,semester:edit.kind==="worksheet"?edit.semester:null}).eq("id",edit.id).eq("updated_at",edit.updated_at).select("id");if(error)throw error;if(!data?.length)throw new Error("تغير المصدر أثناء التعديل؛ افتحه مجددًا");setEdit(null);await refetch();toast.success("حُفظ العنوان والتصنيف");}catch(e){toast.error(e instanceof Error?e.message:"تعذر التعديل");}finally{setWorking(false);}}
   async function remove(r:Resource){if(!confirm(`حذف «${r.title}» من المكتبة؟`))return;try{const {error}=await supabase.storage.from("educational-library").remove([r.file_path]);if(error)throw error;const {error:rowError}=await supabase.from("educational_resources").delete().eq("id",r.id);if(rowError)throw rowError;await refetch();toast.success("حُذف المصدر");}catch{toast.error("تعذر إكمال الحذف؛ أعد المحاولة");}}

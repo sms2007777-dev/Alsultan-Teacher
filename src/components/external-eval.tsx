@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Archive, Bell, Check, ChevronLeft, ChevronRight, Layers3, Users, CheckCircle2, ChevronDown, Eye, FileUp, History, Pencil, Plus, Printer, RefreshCw, Search, Trash2, Upload, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
-import { printPage } from "@/lib/print";
+import { printPage, openPreparedUrl } from "@/lib/print";
 import { reportPdfPages } from "@/lib/performance-reports";
 import { compressImage } from "@/lib/compress-image";
 import { Button } from "@/components/ui/button";
@@ -403,11 +403,11 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
       setDesc(""); toast.success("رُفع الشاهد"); await after();
     } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   };
-  const view = async (e: Ev, download = false) => {
+  const view = (e: Ev, download = false) => openPreparedUrl(async () => {
     const { data, error } = await supabase.storage.from("external-eval").createSignedUrl(e.path, 600, download ? { download: e.file_name } : undefined);
-    if (error || !data) { toast.error("تعذّر فتح الملف"); return; }
-    window.open(data.signedUrl, "_blank", "noopener");
-  };
+    if (error || !data) { toast.error("تعذّر فتح الملف"); return null; }
+    return data.signedUrl;
+  });
   const setStatus = async (s: string) => {
     setBusy(true);
     const { error } = await supabase.rpc("eval_set_status", { _id: r.id, _status: s, _note: note });

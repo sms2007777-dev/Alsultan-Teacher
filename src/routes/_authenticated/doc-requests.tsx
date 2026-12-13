@@ -6,7 +6,7 @@ import { ArrowRight, BellRing, CalendarPlus, Check, Copy, Download, FileSpreadsh
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { printHtmlDocument } from "@/lib/print";
+import { printHtmlDocument, reservePrintWindow, openPreparedUrl } from "@/lib/print";
 import { safeSpreadsheetRows } from '@/lib/spreadsheet-security';
 import { supabase } from "@/integrations/supabase/client";
 import { docRequestDirectory, docRequestLink, type DocPerson } from "@/lib/doc-requests.functions";
@@ -198,11 +198,16 @@ function RequestBoard({ req, subs, people, onBack, reload }: { req: DocRequest; 
     const { data, error } = await supabase.storage.from("doc-requests").createSignedUrl(f.path, 600, download ? { download: f.name } : undefined);
     if (error || !data) { toast.error("تعذر فتح الملف"); return; } window.open(data.signedUrl, "_blank");
   }
+  const viewFile = (f: DocFile) => void openPreparedUrl(async () => {
+    const { data, error } = await supabase.storage.from("doc-requests").createSignedUrl(f.path, 600);
+    if (error || !data) { toast.error("تعذر فتح الملف"); return null; }
+    return data.signedUrl;
+  });
   async function downloadAll() { const all = subs.flatMap((s) => s.files); if (!all.length) { toast.error("لا توجد ملفات"); return; } for (const f of all) { await openFile(f, true); await new Promise((r) => setTimeout(r, 400)); } }
   const reportRows = () => rows.map((r, i) => ({ "م": i + 1, "الاسم": r.name, "البيانات": r.extra, "الحالة": STATUS_LABEL[r.sub?.status ?? "none"], "وقت الرفع": r.sub ? fmt(r.sub.submitted_at) : "", "عدد الملفات": r.sub?.files.length ?? 0, "الملاحظة": r.sub?.review_note ?? "" }));
   async function excel() { const XLSX = await import("xlsx"); const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(safeSpreadsheetRows(reportRows())), "الاستجابات"); book.Workbook = { Views: [{ RTL: true }] }; XLSX.writeFile(book, `${req.title}.xlsx`); }
   function pdf() {
-    const w = window.open("", "_blank"); if (!w) { toast.error("اسمح بفتح نافذة الطباعة لهذا الموقع ثم أعد المحاولة."); return; }
+    const w = reservePrintWindow(); if (w === null) { toast.error("اسمح بفتح نافذة الطباعة لهذا الموقع ثم أعد المحاولة."); return; }
     const esc = (s: unknown) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
     const data = reportRows(); const heads = Object.keys(data[0] ?? { "الاسم": "" });
     void printHtmlDocument(`<html dir="rtl"><head><title>${esc(req.title)}</title><style>@page{size:A4 portrait;margin:12mm}body{font-family:Tahoma,sans-serif;font-size:11px}h1{font-size:16px;text-align:center}.s{display:flex;gap:8px;justify-content:center;margin:8px 0}.s b{border:1px solid #999;padding:4px 10px;border-radius:6px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #666;padding:4px;text-align:center}th{background:#eee}</style></head><body><h1>تقرير طلب: ${esc(req.title)}</h1><div class="s"><b>المستهدفون ${st.total}</b><b>أتموا الرفع ${st.done}</b><b>لم يستجيبوا ${st.pending}</b><b>معتمد ${st.approved}</b><b>نسبة الإنجاز ${st.rate}%</b></div><table><tr>${heads.map((h) => `<th>${h}</th>`).join("")}</tr>${data.map((r) => `<tr>${heads.map((h) => `<td>${esc((r as Record<string, unknown>)[h])}</td>`).join("")}</tr>`).join("")}</table></body></html>`, w).catch(() => toast.error("تعذر تجهيز الطباعة؛ أعد المحاولة."));
@@ -247,7 +252,7 @@ function RequestBoard({ req, subs, people, onBack, reload }: { req: DocRequest; 
     <div className="mb-3 flex flex-wrap gap-2">{(["all", "none", "submitted", "approved", "returned"] as const).filter((k) => !(pub && k === "none")).map((k) => <button key={k} onClick={() => setFilter(k)} className={`rounded-full px-3 py-1 text-sm ${filter === k ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{k === "all" ? "الكل" : STATUS_LABEL[k]} ({k === "all" ? rows.length : rows.filter((r) => (r.sub?.status ?? "none") === k).length})</button>)}</div>
     <div className="space-y-3">{shown.map((r) => { const status = r.sub?.status ?? "none"; return <article key={r.key} className="rounded-2xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">{r.name}</h3>{r.extra && <p className="text-xs text-muted-foreground">{r.extra}</p>}{r.sub && <p className="text-xs text-muted-foreground">رُفع {fmt(r.sub.submitted_at)}</p>}</div><span className={`rounded-full px-3 py-1 text-xs font-bold ${statusTone[status]}`}>{STATUS_LABEL[status]}</span></div>
-      {r.sub && <><div className="mt-3 flex flex-wrap gap-2">{r.sub.files.map((f) => <span key={f.path} className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs"><FileText className="size-3.5" /><button className="hover:underline" onClick={() => openFile(f)}>{f.name}</button><button aria-label="تنزيل" onClick={() => openFile(f, true)}><Download className="size-3.5" /></button></span>)}</div>
+      {r.sub && <><div className="mt-3 flex flex-wrap gap-2">{r.sub.files.map((f) => <span key={f.path} className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs"><FileText className="size-3.5" /><button className="hover:underline" onClick={() => viewFile(f)}>{f.name}</button><button aria-label="تنزيل" onClick={() => openFile(f, true)}><Download className="size-3.5" /></button></span>)}</div>
         {r.sub.review_note && <p className="mt-2 text-xs text-destructive">ملاحظة: {r.sub.review_note}</p>}
         <div className="mt-3 flex gap-2"><Button size="sm" disabled={status === "approved"} onClick={() => review(r.sub!, "approved")}><Check className="size-4" />اعتماد</Button><Button size="sm" variant="outline" onClick={() => review(r.sub!, "returned")}><RotateCcw className="size-4" />إعادة للاستكمال</Button></div></>}
     </article>; })}{!shown.length && <p className="p-6 text-center text-sm text-muted-foreground">لا توجد سجلات</p>}</div>

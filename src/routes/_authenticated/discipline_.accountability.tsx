@@ -1,4 +1,5 @@
 import { mergeDual } from "@/lib/people";
+import { openPreparedUrl } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -146,11 +147,14 @@ function AccountabilityPage() {
   const doPreview = async (r: Rec) => { const b = await build(r); if (b) setPreview(b.images); };
   const downloadStatement = async (r: Rec) => { const b = await build(r); if (b) (await toPdf(b.images, b.pages)).save(`${r.kind === "minutes" ? "محضر " + ar(r.minutes_no ?? "") : "إفادة"} - ${r.person_name}.pdf`); };
   const doPrint = async (r: Rec) => {
-    const b = await build(r); if (!b) return;
-    const pdf = await toPdf(b.images, b.pages); pdf.autoPrint();
-    const url = String(pdf.output("bloburl"));
-    const w = window.open(url, "_blank");
-    if (!w) { const a = document.createElement("a"); a.href = url; a.download = `${KINDS.find((k) => k.key === r.kind)?.label} - ${r.person_name}.pdf`; a.click(); toast.message("تم تنزيل الملف — افتحه واطبعه"); }
+    // The PDF is built before the file opens; phones then get a fresh tap so it never opens blank.
+    try {
+      await openPreparedUrl(async () => {
+        const b = await build(r); if (!b) return null;
+        const pdf = await toPdf(b.images, b.pages); pdf.autoPrint();
+        return String(pdf.output("bloburl"));
+      }, "فتح المستند للطباعة");
+    } catch { toast.error("تعذّر تجهيز الطباعة؛ أعد المحاولة"); }
   };
 
   const automatic = useMemo(() => automaticAbsenceRecords(absences, recs, people), [absences, recs, people]);

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { openPreparedUrl } from "@/lib/print";
 import { CheckCircle2, FileUp, Loader2, Paperclip, Save, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "./ui/button";
@@ -30,11 +31,11 @@ export function PlanEvidence({ planId, item, onChange }: { planId: string; item:
     } finally { setBusy(false); }
   }
   async function open(a: PlanAttachment) {
-    const tab = window.open("", "_blank");
-    const { data, error } = await supabase.storage.from("school-plans").createSignedUrl(a.path, 600);
-    if (error || !data) { tab?.close(); toast.error("احفظ التنفيذ أولًا أو أعد فتح الخطة"); return; }
-    if (tab) tab.location.href = data.signedUrl;
-    else window.location.href = data.signedUrl;
+    await openPreparedUrl(async () => {
+      const { data, error } = await supabase.storage.from("school-plans").createSignedUrl(a.path, 600);
+      if (error || !data) { toast.error("احفظ التنفيذ أولًا أو أعد فتح الخطة"); return null; }
+      return data.signedUrl;
+    });
   }
   return <div className="space-y-2">
     <Button asChild variant="outline" size="sm" disabled={busy}><label className="cursor-pointer">{busy ? <Loader2 className="animate-spin" /> : <FileUp />}رفع شواهد التنفيذ<input type="file" hidden multiple accept="image/*,application/pdf" disabled={busy} onChange={(e) => { void upload(Array.from(e.target.files ?? [])); e.target.value = ""; }} /></label></Button>

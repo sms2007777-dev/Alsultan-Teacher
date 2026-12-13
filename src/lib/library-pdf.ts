@@ -1,5 +1,5 @@
 import "@/lib/pdf-stream-polyfill";
-import { readyPrintDocument } from "./print";
+import { printHtmlDocument } from "./print";
 import { digest, type Region } from "./educational-library";
 
 export async function openLibraryPdf(file: File) {
@@ -60,23 +60,17 @@ export async function exportLibrarySheet(file: File, regions: Region[]) {
   } finally { await visual.loadingTask.destroy(); }
 }
 
-export async function printLibraryPdf(blob: Blob, target: Window) {
+/** Render each page to an image here, then print through the shared path (same page on phones). */
+export async function printLibraryPdf(blob: Blob, target?: Window | null) {
   const doc = await openLibraryPdf(new File([blob], "source.pdf", { type: "application/pdf" }));
   try {
-    const style = target.document.createElement("style");
-    style.textContent = "@page{size:A4 portrait;margin:8mm}body{margin:0}.sheet{height:280mm;display:flex;align-items:center;justify-content:center;break-after:page}.sheet:last-child{break-after:auto}.sheet img{max-width:100%;max-height:100%;object-fit:contain}";
-    target.document.head.appendChild(style);
-    target.document.title = " ";
-    target.document.body.replaceChildren();
+    const sheets: string[] = [];
     for (let i=1;i<=doc.numPages;i++) {
       const { canvas } = await renderLibraryPage(doc,i);
-      const image = target.document.createElement("img");
-      image.src = canvas.toDataURL("image/png");
-      const sheet = target.document.createElement("div");
-      sheet.className = "sheet"; sheet.appendChild(image); target.document.body.appendChild(sheet);
-      await image.decode();
+      sheets.push(`<div class="sheet"><img alt="" src="${canvas.toDataURL("image/png")}"></div>`);
       (await doc.getPage(i)).cleanup();
     }
-    await readyPrintDocument(target);
+    const css = "@page{size:A4 portrait;margin:8mm}body{margin:0}.sheet{height:280mm;display:flex;align-items:center;justify-content:center;break-after:page}.sheet:last-child{break-after:auto}.sheet img{max-width:100%;max-height:100%;object-fit:contain}";
+    await printHtmlDocument(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title> </title><style>${css}</style></head><body>${sheets.join("")}</body></html>`, target);
   } finally { await doc.loadingTask.destroy(); }
 }
