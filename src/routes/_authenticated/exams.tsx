@@ -11,6 +11,7 @@ import { hijri, dayName, todayIso } from "@/lib/accountability";
 import { arDigits } from "@/lib/schedule-utils";
 import { ExamCommitteeDecisions, CommitteePrintView, fitCommitteeDecisions } from "@/components/exam-committee-decisions";
 import { readDecision } from "@/lib/exam-committees";
+import { MIRROR_COLUMNS, MIRROR_STATUSES, isPrimaryGrade, mirrorCellKey, mirrorRows, mirrorStatus, mirrorTitle, type MirrorRow } from "@/lib/question-mirror";
 import { QUESTION_TYPES, readQuestionDecision, writeQuestionDecision, questionDecisionIssue, questionDecisionUpdateId, type QuestionDecisionItem } from "@/lib/question-decision";
 import { OmrGrading } from "@/components/omr-grading";
 
@@ -356,6 +357,7 @@ function RecordsTab({ kind, rows, allRows, people, asg, reload, onPrint }: { kin
         </div>
       </div>
       {kind === "questions" && <QForm teachers={teachers} asg={asg} onPrint={onPrint} allRows={allRows} reload={reload} />}
+      {kind === "questions" && <QuestionMirror onPrint={onPrint} allRows={allRows} reload={reload} />}
       {kind === "completion" && <AckForm teachers={teachers} asg={asg} onPrint={onPrint} />}
       <div className={card}>
         <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -718,6 +720,57 @@ function QForm({ teachers, asg, onPrint, allRows, reload }: { teachers: Person[]
   );
 }
 
+const statusTone = (v: string) => v === "تم التسليم" ? "border-emerald-500 bg-emerald-50 text-emerald-800" : v === "اختبار مركزي" ? "border-sky-500 bg-sky-50 text-sky-800" : "border-amber-500 bg-amber-50 text-amber-900";
+function QuestionMirror({ onPrint, allRows, reload }: { onPrint: (p: { mode: "form"; kind: string; rows: R[] }) => void; allRows: R[]; reload: () => Promise<void> | void }) {
+  const [sem, setSem] = useState("الأول"); const [yr, setYr] = useState(YEARS[0]!);
+  const record = allRows.find(r => r.kind === "question_mirror" && r.data["sem"] === sem && r.data["yr"] === yr);
+  const savedStatuses = (): Record<string, string> => { try { const v: unknown = JSON.parse(record?.data["statuses"] || "{}"); return v && typeof v === "object" ? v as Record<string, string> : {}; } catch { return {}; } };
+  const [statuses, setStatuses] = useState<Record<string, string>>({});
+  const [dirty, setDirty] = useState(false); const [busy, setBusy] = useState(false);
+  useEffect(() => { setStatuses(savedStatuses()); setDirty(false); }, [record?.id, record?.data["statuses"], sem, yr]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rows = mirrorRows(allRows.filter(r => r.kind === "questions"), sem, yr);
+  async function save() {
+    if (busy) return; setBusy(true);
+    try {
+      const data = { sem, yr, statuses: JSON.stringify(statuses) };
+      const { data: u } = await supabase.auth.getUser();
+      const res = record ? await supabase.from("exam_records").update({ data }).eq("id", record.id) : await supabase.from("exam_records").insert({ kind: "question_mirror", data, created_by: u.user?.id ?? null });
+      if (res.error) { toast.error("تعذّر حفظ المرآة؛ اختياراتك باقية، حاول مرة أخرى"); return; }
+      setDirty(false); toast.success("حُفظت حالة التسليم"); await reload();
+    } finally { setBusy(false); }
+  }
+  const print = () => onPrint({ mode: "form", kind: "question_mirror", rows: [{ id: "mirror", kind: "question_mirror", created_at: "", data: { sem, yr, statuses: JSON.stringify(statuses), rows: JSON.stringify(rows) } }] });
+  return (
+    <section className={card} aria-label="مرآة تسليم الأسئلة">
+      <div className="mb-3 flex flex-wrap items-center gap-2"><h2 className="flex-1 font-bold">مرآة تسليم الأسئلة</h2>
+        <Button size="sm" disabled={busy || !dirty} onClick={save}><Save className="h-4 w-4" /> {busy ? "جارٍ الحفظ…" : "حفظ الحالات"}</Button>
+        <Button size="sm" variant="outline" disabled={!rows.length} onClick={print}><Printer className="h-4 w-4" /> طباعة المرآة</Button></div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="text-sm"><span className="mb-1 block font-medium">الفصل الدراسي</span><select aria-label="فصل المرآة" className={inp} value={sem} onChange={e => setSem(e.target.value)}>{["الأول", "الثاني", "الثالث"].map(o => <option key={o}>{o}</option>)}</select></label>
+        <label className="text-sm"><span className="mb-1 block font-medium">العام الدراسي</span><select aria-label="عام المرآة" className={inp} value={yr} onChange={e => setYr(e.target.value)}>{YEARS.map(o => <option key={o}>{o}</option>)}</select></label>
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">المواد تظهر من سجلات قرارات تكليف الأسئلة لهذا الفصل والعام. الحالة الافتراضية «لم يتم التسليم».</p>
+      {dirty && <p className="mt-1 text-xs text-amber-700">تعديلات غير محفوظة</p>}
+      <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[820px] text-sm"><thead><tr className="border-b border-border text-muted-foreground"><th className="p-2 text-right">م</th><th className="p-2 text-right">المادة</th><th className="p-2 text-right">الصف</th>{MIRROR_COLUMNS.map(c => <th key={c} className="p-2 text-right">{c}</th>)}</tr></thead>
+        <tbody>{rows.map((r, i) => <tr key={r.key} className="border-b border-border/60"><td className="p-2">{arDigits(String(i + 1))}</td><td className="p-2"><b>{r.subject}</b><div className="text-xs text-muted-foreground">{r.teachers.join("، ")}</div></td><td className="p-2">{r.grade}</td>
+          {MIRROR_COLUMNS.map(c => { const v = mirrorStatus(statuses, r.key, c); return <td key={c} className="p-1"><select aria-label={`${c} — ${r.subject} ${r.grade}`} className={`w-full rounded-md border px-1 py-1 text-xs ${statusTone(v)}`} value={v} onChange={e => { setStatuses({ ...statuses, [mirrorCellKey(r.key, c)]: e.target.value }); setDirty(true); }}>{MIRROR_STATUSES.map(o => <option key={o}>{o}</option>)}</select></td>; })}</tr>)}</tbody></table>
+        {!rows.length && <p className="p-4 text-center text-sm text-muted-foreground">لا توجد قرارات تكليف أسئلة محفوظة لهذا الفصل والعام.</p>}</div>
+    </section>
+  );
+}
+
+function MirrorPrintView({ r }: { r: R }) {
+  let rows: MirrorRow[] = []; let st: Record<string, string> = {};
+  try { rows = JSON.parse(r.data["rows"] || "[]") as MirrorRow[]; st = JSON.parse(r.data["statuses"] || "{}") as Record<string, string>; } catch { /* empty */ }
+  const groups = [{ label: "الصفوف الأولية", list: rows.filter(x => isPrimaryGrade(x.grade)) }, { label: "الصفوف العليا", list: rows.filter(x => !isPrimaryGrade(x.grade)) }].filter(g => g.list.length);
+  return <div className="ex-print" dir="rtl">{groups.map((g, gi) => <div key={g.label} style={gi ? { breakBefore: "page" } : undefined}>
+    <PrintHeader title={mirrorTitle(r.data["sem"] || "", r.data["yr"] || "")} />
+    <h3 style={{ textAlign: "center", margin: "2mm 0" }}>{g.label}</h3>
+    <table><thead><tr><th style={{ width: "8mm" }}>م</th><th>المادة</th><th>الصف</th>{MIRROR_COLUMNS.map(c => <th key={c}>{c}</th>)}</tr></thead>
+      <tbody>{g.list.map((x, i) => <tr key={x.key}><td>{arDigits(String(i + 1))}</td><td>{x.subject}</td><td>{x.grade}</td>{MIRROR_COLUMNS.map(c => <td key={c}>{mirrorStatus(st, x.key, c)}</td>)}</tr>)}</tbody></table>
+  </div>)}</div>;
+}
+
 type Item = { subject: string; grade: string; section: string };
 function AckForm({ teachers, asg, onPrint }: { teachers: Person[]; asg: Asg[]; onPrint: (p: { mode: "form"; kind: string; rows: R[] }) => void }) {
   const [t, setT] = useState("");
@@ -762,6 +815,7 @@ function PrintView({ p }: { p: { mode: "table" | "decision" | "decl" | "form"; k
       <tbody>{p.rows.map((r, i) => { const data = readQuestionDecision(r.data); return <tr key={r.id}><td>{arDigits(String(i + 1))}</td><td>{data.teacher}<div>{data.yr} · الفصل {data.sem}</div></td><td>{data.items.map((x, j) => <div key={j}>{x.subject} — {x.grade} — {x.examTypes.join(" - ")}</div>)}</td><td /></tr>; })}</tbody>
     </table>
   </div>;
+  if (p.kind === "question_mirror" && p.rows[0]) return <MirrorPrintView r={p.rows[0]} />;
   if (p.kind === "committee_decision") return <CommitteePrintView rows={p.rows} />;
   if (p.mode === "form" && p.kind === "questions") return (
     <div className="ex-print ex-question-print" dir="rtl">
