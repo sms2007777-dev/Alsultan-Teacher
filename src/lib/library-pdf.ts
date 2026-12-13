@@ -10,9 +10,10 @@ export async function openLibraryPdf(file: File) {
   return pdfjs.getDocument({ data: await file.arrayBuffer(), disableFontFace: true, useSystemFonts: false }).promise;
 }
 // iOS Safari workers lack ReadableStream async iteration; patch it inside the pdf.js worker too.
+// Messages sent while the worker module is still importing are held and replayed, or the document never opens.
 function polyfilledWorker(src: string) {
   const abs = new URL(src, location.href).href;
-  const code = `if(typeof ReadableStream!=="undefined"&&!(Symbol.asyncIterator in ReadableStream.prototype)){Object.defineProperty(ReadableStream.prototype,Symbol.asyncIterator,{configurable:true,writable:true,value:async function*(){const r=this.getReader();try{for(;;){const {done,value}=await r.read();if(done)return;yield value;}}finally{r.releaseLock();}}});}\nawait import(${JSON.stringify(abs)});`;
+  const code = `if(typeof ReadableStream!=="undefined"&&!(Symbol.asyncIterator in ReadableStream.prototype)){Object.defineProperty(ReadableStream.prototype,Symbol.asyncIterator,{configurable:true,writable:true,value:async function*(){const r=this.getReader();try{for(;;){const {done,value}=await r.read();if(done)return;yield value;}}finally{r.releaseLock();}}});}\nconst queued=[];const hold=e=>queued.push(e.data);self.addEventListener("message",hold);\nawait import(${JSON.stringify(abs)});\nself.removeEventListener("message",hold);for(const data of queued)self.dispatchEvent(new MessageEvent("message",{data}));`;
   return new Worker(URL.createObjectURL(new Blob([code], { type: "text/javascript" })), { type: "module" });
 }
 export async function renderLibraryPage(doc: Awaited<ReturnType<typeof openLibraryPdf>>, pageNo: number, withText = true) {
