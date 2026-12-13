@@ -1,7 +1,7 @@
 import { readQuestionDecision } from "./question-decision";
 
 export const MIRROR_COLUMNS = ["الدور الأول", "الدور الثاني", "البديل", "نماذج الإجابة", "جدول المواصفات"] as const;
-export const MIRROR_STATUSES = ["لم يتم التسليم", "تم التسليم", "اختبار مركزي"] as const;
+export const MIRROR_STATUSES = ["لم يتم التسليم", "تم التسليم", "اختبار مركزي", "لا يوجد"] as const;
 export type MirrorRow = { key: string; subject: string; grade: string; teachers: string[] };
 
 const clean = (v: string) => v.trim().replace(/\s+/g, " ");

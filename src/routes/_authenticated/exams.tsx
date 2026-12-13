@@ -720,7 +720,7 @@ function QForm({ teachers, asg, onPrint, allRows, reload }: { teachers: Person[]
   );
 }
 
-const statusTone = (v: string) => v === "تم التسليم" ? "border-emerald-500 bg-emerald-50 text-emerald-800" : v === "اختبار مركزي" ? "border-sky-500 bg-sky-50 text-sky-800" : "border-amber-500 bg-amber-50 text-amber-900";
+const statusTone = (v: string) => v === "تم التسليم" ? "border-emerald-500 bg-emerald-50 text-emerald-800" : v === "اختبار مركزي" ? "border-sky-500 bg-sky-50 text-sky-800" : v === "لا يوجد" ? "border-border bg-muted text-muted-foreground" : "border-amber-500 bg-amber-50 text-amber-900";
 function QuestionMirror({ onPrint, allRows, reload }: { onPrint: (p: { mode: "form"; kind: string; rows: R[] }) => void; allRows: R[]; reload: () => Promise<void> | void }) {
   const [sem, setSem] = useState("الأول"); const [yr, setYr] = useState(YEARS[0]!);
   const record = allRows.find(r => r.kind === "question_mirror" && r.data["sem"] === sem && r.data["yr"] === yr);
