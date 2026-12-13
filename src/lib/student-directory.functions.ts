@@ -17,9 +17,9 @@ export const getStudentDirectory = createServerFn({method:'GET'}).middleware([re
   return {rows,classes:classes.data??[]};
 });
 export const saveDirectoryStudent=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(studentDirectoryInput).handler(async({data,context})=>{
-  const result=await context.supabase.rpc('save_student_directory',{_id:data.id!,_expected:data.expected!,_name:data.name,_phone:data.phone?normalizeWhatsAppPhone(data.phone)!:'',_grade:data.grade});
+  const result=await context.supabase.rpc('save_student_directory_with_transfer',{_id:data.id!,_expected:data.expected!,_name:data.name,_phone:data.phone?normalizeWhatsAppPhone(data.phone)!:'',_grade:data.grade});
   if(result.error) throw new Error(result.error.code==='P0001'?result.error.message:'تعذر حفظ الطالب؛ لم يُحفظ أي تعديل.');
-  return result.data as {id:string;analyses:number};
+  return result.data as {id:string;analyses:number;moved?:boolean};
 });
 export const deleteDirectoryStudent=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(z.object({id:z.string().uuid(),expected:z.string()})).handler(async({data,context})=>{
   const access=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});

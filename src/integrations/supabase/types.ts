@@ -1413,6 +1413,7 @@ export type Database = {
           grade: string
           id: string
           phone: string
+          result_links: NonNullable<Json>
           source_key: string | null
           student_name: string
           updated_at: string
@@ -1424,6 +1425,7 @@ export type Database = {
           grade?: string
           id?: string
           phone?: string
+          result_links?: NonNullable<Json>
           source_key?: string | null
           student_name?: string
           updated_at?: string
@@ -1434,6 +1436,7 @@ export type Database = {
           grade?: string
           id?: string
           phone?: string
+          result_links?: NonNullable<Json>
           source_key?: string | null
           student_name?: string
           updated_at?: string
@@ -8855,6 +8858,16 @@ export type Database = {
         }
       }
       save_student_directory: {
+        Args: {
+          _expected: string
+          _grade: string
+          _id: string
+          _name: string
+          _phone: string
+        }
+        Returns: Json
+      }
+      save_student_directory_with_transfer: {
         Args: {
           _expected: string
           _grade: string

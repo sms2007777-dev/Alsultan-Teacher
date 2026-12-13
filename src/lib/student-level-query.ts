@@ -6,9 +6,9 @@ import { buildStudentLevelPayload, type StudentLevelAnalysis, type StudentLevelC
 export async function loadStudentLevelSource(client: SupabaseClient<Database>, parentPhone?: string): Promise<StudentLevelPayload> {
   const contacts: StudentLevelContact[] = [];
   for (let from = 0; ; from += 500) {
-    const result = await client.from("communication_contacts").select("source_key,student_name,grade,phone").eq("category", "parent").order("student_name").range(from, from + 499);
+    const result = await client.from("communication_contacts").select("source_key,student_name,grade,phone,result_links").eq("category", "parent").order("student_name").range(from, from + 499);
     if (result.error) throw new Error("تعذر تحميل بيانات الطلاب.");
-    contacts.push(...(result.data ?? []));
+    contacts.push(...(result.data ?? []).map(c => ({...c, result_links: Array.isArray(c.result_links) ? c.result_links.filter((link): link is { analysis_id: string; name: string; grade: string } => !!link && typeof link === "object" && !Array.isArray(link) && typeof link["analysis_id"] === "string" && typeof link["name"] === "string" && typeof link["grade"] === "string") : []})));
     if ((result.data ?? []).length < 500) break;
   }
   const analyses: StudentLevelAnalysis[] = [];

@@ -4,7 +4,7 @@ import { explicitPeriod, inferredPeriodicPeriods } from "./results-progress";
 export const STUDENT_LEVEL_REMEDIAL_NOTE = "عزيزي ولي الأمر، يحتاج ابنكم إلى متابعة تعليمية ودعم إضافي، ونأمل منكم متابعة تنفيذ الخطة العلاجية بالتنسيق مع معلم المادة؛ للإسهام في تحسين مستواه الدراسي ورفع نواتج تعلمه";
 export const STUDENT_LEVEL_OFFICIAL_NOTE = "هذه البطاقة مخصصة للاطلاع على مستوى الطالب ونتائجه في الاختبارات المرصودة بالمنصة، ولا تُغني عن الرجوع إلى نظام نور؛ حيث يُعد نظام نور المصدر الرسمي والمعتمد للنتائج والدرجات النهائية";
 
-export type StudentLevelContact = { source_key: string | null; student_name: string; grade: string; phone?: string };
+export type StudentLevelContact = { source_key: string | null; student_name: string; grade: string; phone?: string; result_links?: { analysis_id: string; name: string; grade: string }[] };
 export type StudentLevelPlan = { student_name: string; subject: string };
 export type StudentLevelAnalysis = {
   id: string; title: string; subject: string; grade: string; section: string; exam_type: string;
@@ -175,8 +175,10 @@ export function buildStudentLevelPayload(
   const fallbackAnalysis = analyses.find(a => a.wizard?.info?.school || a.wizard?.info?.region);
   const cards = sortedContacts.map((contact): StudentLevelCard => {
     const normalized = normalizeStudentName(contact.student_name);
-    const compatible = (e: Entry) => sameGrade(contact.grade, e.grade)
-      && !(specificSection(contact.grade) && specificSection(e.section) && specificSection(contact.grade) !== specificSection(e.section));
+    const classCompatible = (grade: string, e: Entry) => sameGrade(grade, e.grade)
+      && !(specificSection(grade) && specificSection(e.section) && specificSection(grade) !== specificSection(e.section));
+    const compatible = (e: Entry) => classCompatible(contact.grade, e);
+    const retained = entries.filter(e => (contact.result_links ?? []).some(link => link.analysis_id === e.analysisId && normalizeStudentName(link.name) === normalizeStudentName(e.name) && classCompatible(link.grade, e)));
     let candidates = (byName.get(normalized) ?? []).filter(compatible);
     const identity = identityName(contact.student_name);
     const owners = [...directoryIdentities.values()].filter(c => identityName(c.student_name) === identity && sameGrade(c.grade, contact.grade));
@@ -189,6 +191,7 @@ export function buildStudentLevelPayload(
     }
     // Aliases may vary across subjects, but never merge competing students in one analysis.
     if (owners.length === 1) candidates = [...new Set([...candidates, ...alternatives.filter(e => sourceNames.get(e.analysisId)?.size === 1)])];
+    candidates = [...new Set([...candidates, ...retained])];
     const selected = new Map<string, { entry: Entry | null; ambiguous: boolean }>();
     const groups = new Map<string, Entry[]>();
     for (const entry of candidates) {
