@@ -39,3 +39,5 @@
 - Files that must be fetched or generated before opening (signed links, built PDFs) go through openPreparedUrl in print.ts, and custom HTML prints through reservePrintWindow + printHtmlDocument: phones prepare in the visible page and open from a fresh tap, because a reserved tab hides the page and iOS then leaves it blank or blocks the late popup.
 - The library pdf.js module worker buffers messages until its import finishes; without that, getDocument never resolves and library printing hangs.
 - Question delivery mirror stores per term/year statuses as one exam_records kind question_mirror row keyed subject|grade#column; subjects derive live from question decisions so the mirror never duplicates them, and the status set includes لا يوجد for a column with no exam.
+
+- Result subject follow-up derives from resultsFolderRows by grade/year/term/period; the first-semester p1 baseline defines higher-grade subjects, and canonical subject display keys deduplicate counts without rewriting analyses.
