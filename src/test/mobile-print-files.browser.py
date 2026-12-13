@@ -1,5 +1,5 @@
 # Read-only checks of prepared-file printing on a phone. Copy to its own /tmp/browser folder and run after auth-session.
-import asyncio
+import asyncio,re
 from pathlib import Path
 from playwright.async_api import async_playwright,expect
 from lovable_playwright_defaults import signed_in_context
@@ -40,7 +40,7 @@ async def main():
     openb=page.get_by_role('button',name='فتح المصدر',exact=True)
     await expect(openb).to_be_visible()
     async with context.expect_page() as newp: await openb.click()
-    np=await newp.value; await expect(np).to_have_url(lambda u: 'educational-library' in u); print('library open OK'); await np.close()
+    np=await newp.value; await expect(np).to_have_url(re.compile('educational-library')); print('library open OK'); await np.close()
    # Accountability: the PDF is built in this page, then opened by a fresh tap.
    await page.goto('http://localhost:8080/discipline/accountability',wait_until='domcontentloaded')
    await page.get_by_role('button',name='السجلات',exact=False).click()
@@ -51,7 +51,7 @@ async def main():
    await expect(openb).to_be_visible()
    assert len(context.pages)==before
    async with context.expect_page() as newp: await openb.click()
-   np=await newp.value; await expect(np).to_have_url(lambda u: u.startswith('blob:')); print('accountability open OK'); await np.close()
+   np=await newp.value; await expect(np).to_have_url(re.compile('^blob:')); print('accountability open OK'); await np.close()
   except Exception:
    print(await page.locator('body').aria_snapshot()); raise
   await browser.close()
