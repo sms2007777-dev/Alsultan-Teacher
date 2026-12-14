@@ -4,6 +4,8 @@ import { pct, SOURCES, type Block, type SourceKey } from "./school-reports";
 import { loadGradingVisits } from "./grading-followup-data";
 import { gradingSummary, GRADING_RESULTS } from "./grading-followup";
 import { agrees, STATUS_LABELS } from "./curriculum-weekly";
+import { buildPlans, type AnalysisLike } from "./results-progress";
+import { combinedRemedialReportPlans } from "./remedial-report";
 
 export type Range = { from: string | null; to: string | null };
 type Q = { gte: (c: string, v: string) => Q; lte: (c: string, v: string) => Q; in: (c: string, v: string[]) => Q };
@@ -68,9 +70,15 @@ export async function fetchBlock(key: SourceKey, r: Range, teacherIds: string[])
         table: { head: ["المادة", "متوسط الأداء ٪", "عدد الدرجات"], rows: [...bySub].map(([s, g]) => [s, r1(g.s / g.n), g.n]) } };
     }
     case "remedial": {
-      const { data } = await rng(supabase.from("remedial_plans").select("subject, grade"), "plan_date", r);
-      const rows = data ?? [];
-      return { ...base, count: rows.length, metrics: [{ label: "خطط علاجية", value: rows.length }], chart: groupCount(rows.map((x) => x.subject)) };
+      const [legacyResult, analysesResult] = await Promise.all([
+        rng(supabase.from("remedial_plans").select("student_name, subject, grade, term"), "plan_date", r),
+        rng(supabase.from("result_analyses").select("id, title, subject, grade, section, exam_type, exam_date, max_score, thresholds, students, wizard, teacher_ids, created_at"), "exam_date", r),
+      ]);
+      let analyses = (analysesResult.data ?? []) as unknown as (AnalysisLike & { teacher_ids: string[] })[];
+      if (teacherIds.length) analyses = analyses.filter(a => (a.teacher_ids ?? []).some(id => teacherIds.includes(id)));
+      const actual = buildPlans(analyses).filter(p => p.type === "rem");
+      const rows = combinedRemedialReportPlans(actual, legacyResult.data ?? []);
+      return { ...base, count: rows.length, metrics: [{ label: "خطط علاجية ودعم", value: rows.length }, { label: "من تحليل النتائج", value: actual.length }, { label: "سجلات سابقة مستقلة", value: rows.length - actual.length }], chart: groupCount(rows.map(x => x.subject)) };
     }
     case "attendance": {
       const [{ data: ab }, { data: la }, tc] = await Promise.all([

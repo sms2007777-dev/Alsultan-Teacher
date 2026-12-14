@@ -1863,6 +1863,13 @@
       "when": 1797231400086,
       "tag": "0265_remedial_period_followups",
       "breakpoints": true
+    },
+    {
+      "idx": 266,
+      "version": "7",
+      "when": 1797231711133,
+      "tag": "0266_lock_legacy_remedial_step_saves",
+      "breakpoints": true
     }
   ]
 }

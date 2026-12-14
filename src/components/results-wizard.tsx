@@ -7,7 +7,7 @@ import { printPage } from "@/lib/print";
 import { PlanDoc, ResultsPlans, type Plan } from "@/components/results-plans";
 import { gradeDisplay, gradeRank, shortGradeName, toArabicDigits } from "@/lib/grade-order";
 import type { SuccessAnalysis } from "@/lib/student-success";
-import { weightedForAnalysis, type AssessmentKind } from "@/lib/results-periods";
+import type { AssessmentKind } from "@/lib/results-periods";
 import { StudentRegisterPrint } from '@/components/student-register-print';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { addResultsStudent, resultsGradeRegister } from '@/lib/results-grade-entry';
@@ -241,14 +241,10 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId, analyse
     if (!W.info.year.trim() || !W.info.term || !W.info.period) { toast.error("حدد العام والفصل الدراسي والفترة قبل الحفظ"); return; }
     setBusy("save"); const ok = await onSave(W); setBusy(""); if (ok) toast.success("تم الحفظ");
   };
-  const weighted = useMemo(() => weightedForAnalysis(analyses ?? [], {
-    id: analysisId, subject: W.info.subject, grade: W.info.grade, section: "", exam_type: W.info.testType,
-    max_score: W.set.max, thresholds: {}, students: [], wizard: W,
-  }), [analyses, analysisId, W]);
-  const weightedReady = weighted.length > 0 && weighted.every((r) => r.complete);
-  const planStudents = weightedReady ? weighted.map((r) => ({ n: r.name, c: r.cls, score: r.score })) : all.map((s) => { const value = s[C.CMP ? "b" : "a"]; return { n: s.n, c: s.c, score: isG(value) ? value : null }; });
-  const planMax = weightedReady ? weighted[0]?.max ?? C.M : C.M;
-  const planPass = weightedReady ? weighted[0]?.pass ?? C.P : C.P;
+  // Plans follow the displayed period's actual score; period averages remain in their own dashboards.
+  const planStudents = all.map((s) => { const value = s[C.CMP ? "b" : "a"]; return { n: s.n, c: s.c, score: isG(value) ? value : null }; });
+  const planMax = C.M;
+  const planPass = C.P;
 
   const inp = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm";
   const lab = "flex flex-col gap-1 text-xs font-bold text-muted-foreground";
@@ -454,7 +450,6 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId, analyse
         )}
 
         {step === 6 && (!all.length ? <p className={`${card} text-center text-sm text-muted-foreground`}>أدخل الدرجات أولًا حتى تُبنى الخطط على نتائج التحليل.</p>
-          : I.period && I.period !== "other" && !weightedReady ? <p className="border-y border-border py-4 text-center text-sm text-muted-foreground">بانتظار حفظ الفترة الأولى والثانية لجميع الطلاب لاحتساب الاحتياج؛ الدرجات الحالية تبقى مستقلة.</p>
           : <ResultsPlans analysisId={analysisId} analyses={analyses} plans={W.plans ?? []} onChange={(p) => setW((w) => ({ ...w, plans: p }))} students={planStudents} pass={planPass} near={+W.set.near || 10} max={planMax} subject={I.subject} info={{ grade: gradeDisplay(I.grade), school: I.school, teacher: I.teacher, year: I.year, term: I.term, period: I.period }} onPrint={printPlan} onSaveCards={(plans) => onSave({ ...W, plans })} />)}
 
         <div className="mt-4 flex items-center justify-between">

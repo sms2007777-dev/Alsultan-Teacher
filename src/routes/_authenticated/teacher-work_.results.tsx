@@ -26,7 +26,6 @@ import { ResultsProgress } from "@/components/results-progress";
 import { ResultsPeriodSummary } from "@/components/results-period-summary";
 import { ResultsAnalysisFolders } from "@/components/results-analysis-folders";
 import { resultsFolderRows, resultsScopeChanged, type ResultsFolderScope, type ResultsFolderSearch } from "@/lib/results-folders";
-import { weightedForAnalysis } from "@/lib/results-periods";
 import { explicitPeriod, periodLabel, type PeriodKey } from "@/lib/results-progress";
 import { StudentSuccess } from "@/components/student-success";
 import { excellenceCard } from "@/lib/parent-cards";
@@ -300,12 +299,10 @@ function ResultsPage() {
         {cur ? (
           <ResultsWizard analysisId={cur.id} analyses={list} key={cur.id ?? "new"} initial={toWizard(cur, resultsFolderRows(list).find((r) => r.analysis.id === cur.id)?.scope.period)} importFile={async (f) => (await readFile(f, extract as any)).students} onSave={async (w0) => {
             if (!w0.info.year.trim() || !w0.info.term || !w0.info.period) { toast.error("حدد العام والفصل الدراسي والفترة قبل الحفظ"); return false; }
-            const weighted = weightedForAnalysis(list, { ...cur, wizard: w0 } as any);
             const sc = new Map<string, number | null>();
-            if (w0.info.period === "other") w0.classes.slice(0, w0.set.count).forEach((c) => c.st.forEach((s) => { const v = w0.set.mode === "compare" ? s.b : s.a; sc.set(String(s.n).replace(/\s+/g, " ").trim(), typeof v === "number" ? v : null); }));
-            else weighted.forEach((r) => sc.set(r.name.replace(/\s+/g, " ").trim(), r.score));
-            const mx = weighted[0]?.max ?? w0.set.max;
-            const ps = weighted[0]?.pass ?? w0.set.pass;
+            w0.classes.slice(0, w0.set.count).forEach((c) => c.st.forEach((s) => { const v = w0.set.mode === "compare" ? s.b : s.a; sc.set(String(s.n).replace(/\s+/g, " ").trim(), typeof v === "number" ? v : null); }));
+            const mx = w0.set.max;
+            const ps = mx === 60 ? 35 : w0.set.pass;
             const pr = closeImprovedPlans((w0.plans ?? []) as Plan[], sc, ps, supportCeiling(mx, ps));
             const w = pr.closed.length ? { ...w0, plans: pr.plans } : w0;
             const flat = w.classes.slice(0, w.set.count).flatMap((c) => c.st.map((s) => ({ name: s.n, score: w.set.mode === "compare" ? s.b : s.a })));

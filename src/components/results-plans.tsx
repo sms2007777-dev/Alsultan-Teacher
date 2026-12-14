@@ -135,7 +135,7 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
       {!plans.length ? <p className={`${card} text-center text-sm text-muted-foreground`}>لا توجد خطط بعد — ولّدها تلقائيًا أو أنشئ خطة جديدة.</p> : (
         <div className="grid gap-3 md:grid-cols-2">
           {plans.map((p) => { const pr = Math.min(100, Math.round((p.sessions.length / (p.sessionsPlanned || 1)) * 100)); const g = planGain(p, scoreOf, max); return (
-            <div key={p.id} className={`${card} border-s-4 ${p.type === "rem" ? "border-s-destructive" : "border-s-emerald-600"} ${p.status === "done" ? "opacity-75" : ""}`}>
+            <div key={p.id} data-testid={`remedial-plan-${p.id}`} className={`${card} border-s-4 ${p.type === "rem" ? "border-s-destructive" : "border-s-emerald-600"} ${p.status === "done" ? "opacity-75" : ""}`}>
               <div className="flex flex-wrap gap-1 text-[11px] font-bold">
                 <span className={`rounded-full px-2 py-0.5 ${p.type === "rem" ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success"}`}>{p.type === "rem" ? "علاجية" : "إثرائية"}</span>
                 <span className="rounded-full bg-muted px-2 py-0.5">{p.status === "done" ? (p.closureDecision ?? "مكتملة") : "نشطة"}</span>
