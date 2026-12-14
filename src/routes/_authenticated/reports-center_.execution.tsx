@@ -9,6 +9,7 @@ import { hijri } from "@/lib/accountability";
 import { PdfPages } from "@/components/pdf-pages";
 import moeLogo from "@/assets/moe-official-logo.png";
 import { mergeTypes, toLines } from "@/lib/execution-reports";
+import { compareGradeLabels } from "@/lib/grade-order";
 import { draftExecution, type ExecDraft } from "@/lib/execution-ai.functions";
 
 export const Route = createFileRoute("/_authenticated/reports-center_/execution")({
@@ -74,7 +75,7 @@ function Page() {
       setList((reps.data ?? []) as unknown as Rep[]);
       setCustom((ty.data ?? []) as never);
       setTeachers([...new Set((ts.data ?? []).map((t) => t.full_name?.trim()).filter(Boolean) as string[])]);
-      setClasses([...new Set((cl.data ?? []).map((c) => [c.grade, c.name || c.section].filter(Boolean).join(" / ")))]);
+      setClasses([...new Set((cl.data ?? []).map((c) => [c.grade, c.name || c.section].filter(Boolean).join(" / ")))].sort(compareGradeLabels));
       const st = new Set<string>();
       for (const a of (ra.data ?? []) as { students: { name?: string }[] | null }[]) for (const s of a.students ?? []) if (s?.name?.trim()) st.add(s.name.trim());
       setStudents([...st].sort((a, b) => a.localeCompare(b, "ar")));

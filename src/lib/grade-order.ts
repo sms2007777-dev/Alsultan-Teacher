@@ -12,10 +12,17 @@ export function gradeRank(v: unknown): number {
   return m ? Number(m[0]) : 99;
 }
 
+const compareLabelText = (a: unknown, b: unknown) => toLatin(String(a ?? "")).localeCompare(toLatin(String(b ?? "")), "ar", { numeric: true });
+
+/** ترتيب عرضي موحد للصفوف والفصول؛ لا يغير أسماء السجلات المحفوظة. */
+export function compareGradeLabels(a: unknown, b: unknown): number {
+  return gradeRank(a) - gradeRank(b) || compareLabelText(a, b);
+}
+
 export function byGrade<T>(get: (x: T) => unknown, tie?: (x: T) => unknown) {
   return (a: T, b: T) =>
     gradeRank(get(a)) - gradeRank(get(b)) ||
-    (tie ? toLatin(String(tie(a) ?? "")).localeCompare(toLatin(String(tie(b) ?? "")), "ar", { numeric: true }) : 0);
+    (tie ? compareLabelText(tie(a), tie(b)) : 0);
 }
 
 const normWs = (s: string) => s.replace(/\s+/g, " ").trim();

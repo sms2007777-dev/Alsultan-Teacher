@@ -19,6 +19,11 @@ describe("قرارات تكليف الأسئلة", () => {
     expect(questionDecisionIssue({ ...decision, items: [{ subject: "", grade: "الرابع", examTypes: ["بديل"] }] })).toBe("حدد المادة والصف في كل سطر");
     expect(questionDecisionIssue({ ...decision, items: [] })).toBe("أضف مادة واحدة على الأقل");
   });
+  it("يرتب مواد القرار للعرض وإعادة الطباعة حسب الصف دون تغيير السجل", () => {
+    const data = writeQuestionDecision({ ...decision, items: [decision.items[1]!, decision.items[0]!] });
+    expect(readQuestionDecision(data).items.map(item => item.grade)).toEqual(["الرابع", "الخامس"]);
+    expect(JSON.parse(data["items"]!).map((item: { grade: string }) => item.grade)).toEqual(["الخامس", "الرابع"]);
+  });
   it("يعرض أنواع الأسئلة القديمة دون فقد المواد", () => {
     expect(readQuestionDecision({ items: '[{"subject":"رياضيات","grade":"الرابع"}]', rounds: "الدور الأول + الدور الثاني + البديل" }).items).toEqual([{ subject: "رياضيات", grade: "الرابع", examTypes: ["نهاية فصل", "دور ثاني", "بديل"] }]);
   });

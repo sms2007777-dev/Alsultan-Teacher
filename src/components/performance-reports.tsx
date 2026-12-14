@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { supabase } from '@/integrations/supabase/client';
 import { extractReportOutline, generateReportGoals } from '@/lib/report-outline.functions';
 import { mergeReportOutline, moveReportEntry, reportNumber, reportPdfPages, type Report, type ReportFile, type ReportItem } from '@/lib/performance-reports';
+import { compareGradeLabels } from '@/lib/grade-order';
 import { ReportDocument, REPORT_COVERS } from './report-document';
 
 const inputClass = 'w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm';
@@ -26,7 +27,7 @@ export function PerformanceReports({ uid, name, readOnly = false }: { uid: strin
   const [idea, setIdea] = useState(''), [grades, setGrades] = useState<{ grade: string; sections: string[] }[]>([]), [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [picker, setPicker] = useState(false), [sel, setSel] = useState<{ full: string[]; parts: string[] }>({ full: [], parts: [] });
   const imageInput = useRef<HTMLInputElement>(null);
-  useEffect(() => { void supabase.from('classes').select('grade,name,section').order('grade').then(({ data }) => { const map = new Map<string, string[]>(); for (const c of data ?? []) { const arr = map.get(c.grade) ?? []; arr.push(c.name ? `${c.name}` : `فصل ${c.section}`); map.set(c.grade, arr); } setGrades([...map].map(([grade, sections]) => ({ grade, sections }))); }); }, []);
+  useEffect(() => { void supabase.from('classes').select('grade,name,section').order('grade').then(({ data }) => { const map = new Map<string, string[]>(); for (const c of data ?? []) { const arr = map.get(c.grade) ?? []; arr.push(c.name ? `${c.name}` : `فصل ${c.section}`); map.set(c.grade, arr); } setGrades([...map].map(([grade, sections]) => ({ grade, sections: sections.sort(compareGradeLabels) })).sort((a, b) => compareGradeLabels(a.grade, b.grade))); }); }, []);
   useEffect(() => { let on = true; void (async () => { const next: Record<string, string> = {}; for (const f of files.filter(f => f.mime.startsWith('image/'))) { if (thumbs[f.id]) { next[f.id] = thumbs[f.id]!; continue; } const r = await supabase.storage.from('performance-reports').createSignedUrl(f.path, 3600); if (r.data) next[f.id] = r.data.signedUrl; } if (on) setThumbs(next); })(); return () => { on = false; }; }, [files]);
   const load = useCallback(async () => {
     const rows: Report[] = [];

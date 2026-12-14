@@ -10,6 +10,7 @@ import { ArrowRight, Check, Pencil, Clock3, FileCheck2, LogOut, Plus, Printer, S
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { classLabel, normName, schoolDay } from "@/lib/schedule-utils";
+import { compareGradeLabels } from "@/lib/grade-order";
 
 export const Route = createFileRoute("/_authenticated/discipline_/permissions")({
   beforeLoad: ({ context }) => {
@@ -59,7 +60,7 @@ function PermissionsPage() {
   }, [date]);
 
   async function load() {
-    supabase.rpc("permission_directory" as never).then(({ data }) => { const d = (data ?? {}) as { people?: string[]; classes?: string[] }; setDir({ people: [...new Set(d.people ?? [])].sort(coll.compare), classes: d.classes ?? [] }); });
+    supabase.rpc("permission_directory" as never).then(({ data }) => { const d = (data ?? {}) as { people?: string[]; classes?: string[] }; setDir({ people: [...new Set(d.people ?? [])].sort(coll.compare), classes: [...new Set(d.classes ?? [])].sort(compareGradeLabels) }); });
     const [t, s, r] = await Promise.all([
       supabase.from("teachers").select("id,full_name,user_id"),
       supabase.from("staff").select("id,full_name,position,user_id").eq("is_active", true),

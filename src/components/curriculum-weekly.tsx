@@ -8,6 +8,7 @@ import { PrintHeader } from "@/components/print-header";
 import { Button } from "@/components/ui/button";
 import { printPage } from "@/lib/print";
 import { ar, classLabel } from "@/lib/schedule-utils";
+import { compareGradeLabels } from "@/lib/grade-order";
 import { STATUS_OPTIONS, STATUS_LABELS, aheadDetail, credit, cumulative, groupClasses, groupTargets, isDone, teacherWeek, weekLessonNames, type Dated, type WExec, type WStatus } from "@/lib/curriculum-weekly";
 
 import { useAheadReview } from "@/components/curriculum-ahead-review";
@@ -216,7 +217,7 @@ export function CumulativePanel(p: Common) {
   const lateWeeks = rows.filter((r) => r.late).length;
   const perTeacher = S.teachers.map((t) => { const it = S.itemsOf(t.id, f); const r = cumulative(it, p.execMap, S.W.weeks, S.W.curWeek).at(-1); return { t, n: it.length, r }; }).filter((x) => x.n);
   const subjects = [...new Set(S.plans.map((x) => x.subject))];
-  const classes = [...new Set(S.plans.map((x) => classLabel(x.grade, x.section)))];
+  const classes = [...new Set(S.plans.map((x) => classLabel(x.grade, x.section)))].sort(compareGradeLabels);
   return (
     <div className="space-y-4">
       <div className="no-print print:hidden flex flex-wrap items-center gap-2">

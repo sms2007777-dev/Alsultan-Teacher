@@ -15,7 +15,8 @@ import { MyVisits } from "@/components/self-views";
 import { SchoolPerformanceHub } from "@/components/school-performance";
 import { schoolPerformanceQuery } from "@/lib/school-performance-data";
 import { safePrint, printPage } from "@/lib/print";
-import { ar, classLabel, gradeIndex, pdfToImages } from "@/lib/schedule-utils";
+import { ar, classLabel, pdfToImages } from "@/lib/schedule-utils";
+import { compareGradeLabels } from "@/lib/grade-order";
 import { analyzeVisit, extractVisitTemplate, generateVisitNotes, type VisitAnalysis, type VisitTemplate } from "@/lib/visits-ai.functions";
 
 export const Route = createFileRoute("/_authenticated/visits")({
@@ -190,8 +191,8 @@ function VisitsPage() {
   }, [visits, autoDone]);
 
   const tName = (id: string) => teachers.find((t) => t.id === id)?.full_name ?? "—";
-  const grades = useMemo(() => [...new Set(classes.map((c) => classLabel(c.grade, "").trim()))].sort((a, b) => gradeIndex(a) - gradeIndex(b)), [classes]);
-  const sectionsOf = (g: string) => [...new Set(classes.filter((c) => classLabel(c.grade, "").trim() === g).map((c) => classLabel(c.grade, c.section).replace(g, "").trim()))].sort();
+  const grades = useMemo(() => [...new Set(classes.map((c) => classLabel(c.grade, "").trim()))].sort(compareGradeLabels), [classes]);
+  const sectionsOf = (g: string) => [...new Set(classes.filter((c) => classLabel(c.grade, "").trim() === g).map((c) => classLabel(c.grade, c.section).replace(g, "").trim()))].sort(compareGradeLabels);
 
   function startNew() {
     if (!tpl) { setTab("form"); toast.info("ارفع استمارة الزيارة أولًا"); return; }

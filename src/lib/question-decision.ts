@@ -1,3 +1,5 @@
+import { compareGradeLabels } from "./grade-order";
+
 export const QUESTION_TYPES = ["فتري", "نهاية فصل", "دور ثاني", "بديل"] as const;
 export type QuestionDecisionItem = { subject: string; grade: string; examTypes: string[] };
 export type QuestionDecisionData = { teacher: string; sem: string; yr: string; crit: string; items: QuestionDecisionItem[] };
@@ -18,7 +20,7 @@ export function readQuestionDecision(data: Record<string, string>): QuestionDeci
     const x = v as Record<string, unknown>;
     return [{ subject: typeof x["subject"] === "string" ? x["subject"] : "", grade: typeof x["grade"] === "string" ? x["grade"] : "", examTypes: Array.isArray(x["examTypes"]) ? x["examTypes"].filter((t): t is string => typeof t === "string").map(normalizeType) : fallback }];
   }) : [];
-  return { teacher: data["teacher"] || "", sem: data["sem"] || "", yr: data["yr"] || "", crit: data["crit"] || "", items };
+  return { teacher: data["teacher"] || "", sem: data["sem"] || "", yr: data["yr"] || "", crit: data["crit"] || "", items: items.sort((a, b) => compareGradeLabels(a.grade, b.grade) || a.subject.localeCompare(b.subject, "ar")) };
 }
 export function questionDecisionIssue(data: QuestionDecisionData): string | null {
   if (!data.teacher.trim()) return "اختر المعلم";

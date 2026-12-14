@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { cleanSections, gradeDisplay, gradeSectionLabel } from "./grade-order";
+import { cleanSections, compareGradeLabels, gradeDisplay, gradeSectionLabel } from "./grade-order";
+
+describe("الترتيب الدراسي الموحد", () => {
+  it("يرتب الصفوف من الأول إلى السادس لا أبجديًا", () => {
+    expect(["السادس", "الثاني", "الأول", "الخامس", "الثالث", "الرابع"].sort(compareGradeLabels))
+      .toEqual(["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"]);
+  });
+  it("يرتب فصول الصف تصاعديًا مع الأرقام العربية والحروف", () => {
+    expect(["خامس ١٠", "خامس ٢", "خامس ١", "رابع ب", "رابع أ"].sort(compareGradeLabels))
+      .toEqual(["رابع أ", "رابع ب", "خامس ١", "خامس ٢", "خامس ١٠"]);
+  });
+});
 
 describe("عرض الصف والفصل دون تكرار «الكل»", () => {
   it("يحذف بند «الكل» المكرر مع صف «… الكل»", () => {

@@ -1,6 +1,7 @@
 import { buildPlans, buildResults, type AnalysisLike } from './results-progress';
 import { normName } from './schedule-utils';
 import { supportCeiling } from './individual-plans';
+import { compareGradeLabels } from './grade-order';
 
 export type NeedKind = 'remedial' | 'support' | 'enrichment';
 export type NeedStudent = { name: string; score: number | null; max: number; sourceId: string; included: boolean };
@@ -40,7 +41,7 @@ function buildLinkedNeedGroups(analyses: AnalysisLike[], kind: 'remedial' | 'sup
     const saved = previous.find(g => g.id === group.id && g.kind === kind);
     if (!saved) return group;
     return { ...group, teacher: saved.teacher ?? group.teacher, sessions: saved.sessions, weeks: saved.weeks, skills: saved.skills || group.skills, reason: saved.reason, decision: saved.decision, committeeNotes: saved.committeeNotes, students: group.students.map(s => ({ ...s, included: saved.students.find(old => normName(old.name) === normName(s.name))?.included ?? true })) };
-  }).sort((a, b) => a.grade.localeCompare(b.grade, 'ar') || a.subject.localeCompare(b.subject, 'ar') || a.section.localeCompare(b.section, 'ar'));
+  }).sort((a, b) => compareGradeLabels(a.grade, b.grade) || a.subject.localeCompare(b.subject, 'ar') || compareGradeLabels(a.section, b.section));
 }
 
 export function filterNeedGroups(groups: NeedGroup[], kind: NeedKind | 'all', search = ''): NeedGroup[] {
@@ -75,5 +76,5 @@ export function buildNeedGroups(analyses: AnalysisLike[], gap = 5): NeedGroup[] 
     group.students.push({ name: r.name, score: r.score, max: r.max, sourceId: r.aid, included: true });
     groups.set(id, group);
   }
-  return [...groups.values()].sort((a, b) => a.grade.localeCompare(b.grade, 'ar') || a.subject.localeCompare(b.subject, 'ar') || a.section.localeCompare(b.section, 'ar'));
+  return [...groups.values()].sort((a, b) => compareGradeLabels(a.grade, b.grade) || a.subject.localeCompare(b.subject, 'ar') || compareGradeLabels(a.section, b.section));
 }

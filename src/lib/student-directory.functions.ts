@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { normalizeWhatsAppPhone } from './communication';
 import { studentDirectoryInput, type DirectoryStudent } from './student-directory';
+import { compareGradeLabels } from './grade-order';
 export const getStudentDirectory = createServerFn({method:'GET'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
   const access=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});
   if(access.error || !access.data) throw new Error('إدارة الطلاب متاحة للمدير فقط.');
@@ -14,7 +15,7 @@ export const getStudentDirectory = createServerFn({method:'GET'}).middleware([re
   }
   const classes=await context.supabase.from('classes').select('grade,section').order('grade');
   if(classes.error) throw new Error('تعذر تحميل الفصول.');
-  return {rows,classes:classes.data??[]};
+  return {rows,classes:(classes.data??[]).sort((a,b)=>compareGradeLabels(a.grade,b.grade)||compareGradeLabels(a.section,b.section))};
 });
 export const saveDirectoryStudent=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(studentDirectoryInput).handler(async({data,context})=>{
   const result=await context.supabase.rpc('save_student_directory_with_transfer',{_id:data.id!,_expected:data.expected!,_name:data.name,_phone:data.phone?normalizeWhatsAppPhone(data.phone)!:'',_grade:data.grade});

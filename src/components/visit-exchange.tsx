@@ -6,6 +6,7 @@ import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { Button } from "@/components/ui/button";
 import { ar } from "@/lib/schedule-utils";
+import { compareGradeLabels } from "@/lib/grade-order";
 import {
   VISIT_ITEMS, VISIT_RATINGS, VISIT_TARGET_PER_SEMESTER, emptyVisitItems, semesterFromDate, visitFollowup,
   type VisitExchange, type VisitItem, type VisitRating,
@@ -274,12 +275,12 @@ export function VisitExchangePage({ mode }: { mode: "admin" | "self" }) {
             <div>
               <label className={label} htmlFor="vx-grade">الصف</label>
               <input id="vx-grade" list="vx-grades" value={form.grade} onChange={(e) => setForm({ ...form, grade: e.target.value })} className={input} />
-              <datalist id="vx-grades">{[...new Set(assignments.map((a) => a.grade).filter(Boolean))].map((s) => <option key={s} value={s} />)}</datalist>
+              <datalist id="vx-grades">{[...new Set(assignments.map((a) => a.grade).filter(Boolean))].sort(compareGradeLabels).map((s) => <option key={s} value={s} />)}</datalist>
             </div>
             <div>
               <label className={label} htmlFor="vx-section">الفصل</label>
               <input id="vx-section" list="vx-sections" value={form.section} onChange={(e) => setForm({ ...form, section: e.target.value })} className={input} />
-              <datalist id="vx-sections">{[...new Set(assignments.map((a) => a.section).filter(Boolean))].map((s) => <option key={s} value={s} />)}</datalist>
+              <datalist id="vx-sections">{[...new Set(assignments.map((a) => a.section).filter(Boolean))].sort(compareGradeLabels).map((s) => <option key={s} value={s} />)}</datalist>
             </div>
             <div>
               <label className={label} htmlFor="vx-period">الحصة</label>

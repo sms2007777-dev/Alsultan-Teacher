@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { QuestionImageEditor, questionImageUrl } from "@/components/omr-question-image";
 import { printPage } from "@/lib/print";
+import { compareGradeLabels } from "@/lib/grade-order";
 import {
   ESSAY, FIDUCIAL, GRADE, GRID, OPTION_LABELS, PAGE, QR, blankKey, distributePoints,
   essayImageHeight, essayIssues, essayLines, essayTextLines, essayTotal, fiducialCenters, keyTotal, paginateParts, partRanges, partsMissing, partsTotal,
@@ -78,9 +79,9 @@ export function OmrGrading({ teachers }: { teachers: Teacher[] }) {
     })();
   }, []);
 
-  const grades = useMemo(() => [...new Set(students.map((s) => s.grade).filter(Boolean))], [students]);
-  const sections = (g: string) => [...new Set(students.filter((s) => s.grade === g).map((s) => s.section).filter(Boolean))].sort();
-  const rosterOf = (e: Exam) => students.filter((s) => s.grade === e.grade && (!e.section || s.section === e.section)).sort((a, b) => a.section.localeCompare(b.section, "ar") || a.name.localeCompare(b.name, "ar"));
+  const grades = useMemo(() => [...new Set(students.map((s) => s.grade).filter(Boolean))].sort(compareGradeLabels), [students]);
+  const sections = (g: string) => [...new Set(students.filter((s) => s.grade === g).map((s) => s.section).filter(Boolean))].sort(compareGradeLabels);
+  const rosterOf = (e: Exam) => students.filter((s) => s.grade === e.grade && (!e.section || s.section === e.section)).sort((a, b) => compareGradeLabels(a.section, b.section) || a.name.localeCompare(b.name, "ar"));
 
   async function save() {
     if (!edit) return;

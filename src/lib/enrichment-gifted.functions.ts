@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { successTracks, wholeStudentExcellence, type SuccessAnalysis } from "@/lib/student-success";
+import { compareGradeLabels } from "@/lib/grade-order";
 
 /** المتميزون: نقص إجمالي ≤ ٥ درجات من مجموع جميع مواد الفصل (آخر اختبار لكل مادة).
  * يُحسب على التحليلات المسموح للمستخدم بقراءتها فقط؛ المدير يرى المدرسة كاملة. */
@@ -17,5 +18,5 @@ export const getGiftedStudents = createServerFn({ method: "POST" }).middleware([
     const cls = s.section && s.section !== "الكل" ? `${s.grade} / ${s.section}` : s.grade;
     const k = cls + "|" + s.name; const e = out.get(k) ?? { name: s.name, cls, subjects: new Set<string>() }; subs.forEach((x) => e.subjects.add(x)); out.set(k, e);
   }
-  return [...out.values()].map((e) => ({ name: e.name, cls: e.cls, subjects: [...e.subjects] })).sort((a, b) => a.cls.localeCompare(b.cls, "ar") || a.name.localeCompare(b.name, "ar"));
+  return [...out.values()].map((e) => ({ name: e.name, cls: e.cls, subjects: [...e.subjects] })).sort((a, b) => compareGradeLabels(a.cls, b.cls) || a.name.localeCompare(b.name, "ar"));
 });

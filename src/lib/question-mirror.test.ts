@@ -41,6 +41,13 @@ describe("question mirror", () => {
     expect(MIRROR_STATUSES).toContain("لا يوجد");
     expect(mirrorStatus({ [mirrorCellKey("x", "نماذج الإجابة")]: "لا يوجد" }, "x", "نماذج الإجابة")).toBe("لا يوجد");
   });
+  it("orders source and manual rows from first to sixth for screen and print", () => {
+    const grades = ["سادس", "ثاني", "أول", "خامس", "ثالث", "رابع"];
+    const rows = mirrorRows([rec("معلم", "الأول", "١٤٤٨هـ", grades.map(grade => ({ subject: "رياضيات", grade })))], "الأول", "١٤٤٨هـ");
+    expect(rows.map(row => row.grade)).toEqual(["أول", "ثاني", "ثالث", "رابع", "خامس", "سادس"]);
+    const edited = editedMirrorRows(rows, { additions: [{ key: "علوم|ثاني", subject: "علوم", grade: "ثاني", teachers: ["معلم العلوم"] }], excluded: [] });
+    expect(edited.map(row => row.grade)).toEqual(["أول", "ثاني", "ثاني", "ثالث", "رابع", "خامس", "سادس"]);
+  });
   it("uses the requested print title", () => {
     expect(mirrorTitle("الأول", "١٤٤٨هـ")).toBe("مرآة متابعة تسليم نماذج الأسئلة والإجابة لاختبارات الفصل الدراسي الأول ١٤٤٨هـ");
   });

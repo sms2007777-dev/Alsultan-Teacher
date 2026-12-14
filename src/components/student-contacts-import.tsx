@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dial
 import { communicationCenterOptions } from '@/lib/communication-queries';
 import { importStudentContacts } from '@/lib/communication.functions';
 import { parseStudentGrid, gradeLabel, type StudentImportPreview } from '@/lib/student-contacts-import';
+import { compareGradeLabels } from '@/lib/grade-order';
 
 export function StudentContactsImport({onClose}:{onClose:()=>void}) {
   const save=useServerFn(importStudentContacts); const qc=useQueryClient();
@@ -19,7 +20,7 @@ export function StudentContactsImport({onClose}:{onClose:()=>void}) {
   <label className="block"><span className="sr-only">ملف الطلاب</span><input aria-label="ملف الطلاب" type="file" accept=".xlsx,.xls" disabled={busy} onChange={e=>{const f=e.target.files?.[0]; if(f) void read(f);}} className="block w-full text-sm"/></label>
   {busy&&!preview&&<p className="flex items-center gap-2 text-sm"><Loader2 className="animate-spin"/>جارٍ قراءة الملف…</p>}
   {preview&&<div className="space-y-4"><p className="text-sm font-bold">{fileName}: {preview.valid.length} طالبًا جاهزًا للإضافة، {preview.problems.length} لن يُضاف.</p>
-  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{groups.sort(([a],[b])=>a.localeCompare(b,'ar')).map(([k,n])=><div key={k} className="rounded-[var(--radius-field)] border border-border p-2 text-sm"><b>{k}</b><span className="ms-2 text-muted-foreground">{n}</span></div>)}</div>
+  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{groups.sort(([a],[b])=>compareGradeLabels(a,b)).map(([k,n])=><div key={k} className="rounded-[var(--radius-field)] border border-border p-2 text-sm"><b>{k}</b><span className="ms-2 text-muted-foreground">{n}</span></div>)}</div>
   {preview.problems.length>0&&<div className="rounded-[var(--radius-field)] border border-destructive/40 p-3 text-sm"><h3 className="mb-2 font-bold text-destructive">لن يُضاف</h3><ul className="space-y-1">{preview.problems.map(p=><li key={p.row}>السطر {p.row}: {p.name} — {p.reason}</li>)}</ul></div>}
   <Button disabled={busy||!preview.valid.length} onClick={confirm}>{busy?<Loader2 className="animate-spin"/>:<Save/>}تأكيد إضافة {preview.valid.length} طالبًا</Button></div>}
   </DialogContent></Dialog>;

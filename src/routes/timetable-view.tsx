@@ -6,6 +6,7 @@ import { PrintHeader } from "@/components/print-header";
 import { TimetableNotifications } from "@/components/timetable-notifications";
 import { Button } from "@/components/ui/button";
 import { ar, classLabel, DAYS, PERIODS } from "@/lib/schedule-utils";
+import { compareGradeLabels } from "@/lib/grade-order";
 
 export const Route = createFileRoute("/timetable-view")({
   head: () => ({ meta: [
@@ -23,7 +24,7 @@ function ReadonlyTimetable() {
   const [kind, setKind] = useState<"class" | "teacher">("class");
   const [query, setQuery] = useState("");
   useEffect(() => { void (async () => { const { data: auth } = await supabase.auth.getUser(); if (!auth.user) { setState("anonymous"); return; } const { data, error } = await supabase.rpc("timetable_readonly_view"); if (!error) setRows((data ?? []) as Row[]); setState("ready"); })(); }, []);
-  const options = useMemo(() => [...new Set(rows.map((row) => kind === "class" ? classLabel(row.grade, row.section) : row.teacher_name))].sort((a, b) => a.localeCompare(b, "ar")), [rows, kind]);
+  const options = useMemo(() => [...new Set(rows.map((row) => kind === "class" ? classLabel(row.grade, row.section) : row.teacher_name))].sort(kind === "class" ? compareGradeLabels : (a, b) => a.localeCompare(b, "ar")), [rows, kind]);
   const selected = options.includes(query) ? query : options[0] ?? "";
   const visible = rows.filter((row) => (kind === "class" ? classLabel(row.grade, row.section) : row.teacher_name) === selected);
   if (state === "anonymous") return <main dir="rtl" className="flex min-h-screen items-center justify-center bg-background p-5"><div className="max-w-md rounded-xl border border-border bg-card p-8 text-center"><LockKeyhole className="mx-auto mb-4 h-10 w-10 text-primary" /><h1 className="font-display text-2xl">الجدول متاح بحساب مسجل</h1><p className="mt-3 text-sm leading-7 text-muted-foreground">سجّل الدخول بحساب المعلم أو الطالب لعرض الجدول. لا يحتوي هذا الرابط على صلاحية تعديل.</p><Link to="/"><Button className="mt-5">تسجيل الدخول</Button></Link></div></main>;

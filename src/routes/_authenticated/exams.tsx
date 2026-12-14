@@ -9,6 +9,7 @@ import { PrintHeader } from "@/components/print-header";
 import { printPageWithOptions, openPreparedUrl } from "@/lib/print";
 import { hijri, dayName, todayIso } from "@/lib/accountability";
 import { arDigits } from "@/lib/schedule-utils";
+import { compareGradeLabels } from "@/lib/grade-order";
 import { ExamCommitteeDecisions, CommitteePrintView, fitCommitteeDecisions } from "@/components/exam-committee-decisions";
 import { readDecision } from "@/lib/exam-committees";
 import { MIRROR_COLUMNS, MIRROR_STATUSES, isPrimaryGrade, mirrorCellKey, mirrorRowKey, mirrorRows, editedMirrorRows, readMirrorEdits, mirrorStatus, mirrorTitle, type MirrorEdits, type MirrorRow } from "@/lib/question-mirror";
@@ -649,8 +650,8 @@ function QForm({ teachers, asg, onPrint, allRows, reload }: { teachers: Person[]
     finally { setSavingCrit(false); }
   }
   const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))];
-  const pick = (n: string) => { setDecisionId(null); setT(n); const id = teachers.find((x) => x.name === n)?.id; const seen = new Set<string>(); setItems(asg.filter((a) => a.teacher_id === id).map((a) => ({ subject: a.subject, grade: a.grade, examTypes: [...rounds] })).filter((a) => { const k = a.subject + "|" + a.grade; if (seen.has(k)) return false; seen.add(k); return true; })); };
-  const subj = uniq(asg.map((a) => a.subject)), grades = uniq(asg.map((a) => a.grade));
+  const pick = (n: string) => { setDecisionId(null); setT(n); const id = teachers.find((x) => x.name === n)?.id; const seen = new Set<string>(); setItems(asg.filter((a) => a.teacher_id === id).map((a) => ({ subject: a.subject, grade: a.grade, examTypes: [...rounds] })).filter((a) => { const k = a.subject + "|" + a.grade; if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => compareGradeLabels(a.grade, b.grade) || a.subject.localeCompare(b.subject, "ar"))); };
+  const subj = uniq(asg.map((a) => a.subject)), grades = uniq(asg.map((a) => a.grade)).sort(compareGradeLabels);
   const sel = (v: string, list: string[], on: (v: string) => void, name?: string) => <select aria-label={name} className={inp} value={v} onChange={(e) => on(e.target.value)}><option value="">— اختر —</option>{v && !list.includes(v) && <option>{v}</option>}{list.map((o) => <option key={o}>{o}</option>)}</select>;
   const snapshot = () => ({ teacher: t, sem, yr, crit, items });
   async function saveDecision(printAfter: boolean) {
@@ -782,7 +783,7 @@ function QuestionMirror({ onPrint, allRows, reload, teachers }: { onPrint: (p: {
 
 function MirrorPrintView({ r }: { r: R }) {
   let rows: MirrorRow[] = []; let st: Record<string, string> = {};
-  try { rows = JSON.parse(r.data["rows"] || "[]") as MirrorRow[]; st = JSON.parse(r.data["statuses"] || "{}") as Record<string, string>; } catch { /* empty */ }
+  try { rows = (JSON.parse(r.data["rows"] || "[]") as MirrorRow[]).sort((a, b) => compareGradeLabels(a.grade, b.grade) || a.subject.localeCompare(b.subject, "ar")); st = JSON.parse(r.data["statuses"] || "{}") as Record<string, string>; } catch { /* empty */ }
   const groups = [{ label: "الصفوف الأولية", list: rows.filter(x => isPrimaryGrade(x.grade)) }, { label: "الصفوف العليا", list: rows.filter(x => !isPrimaryGrade(x.grade)) }].filter(g => g.list.length);
   return <div className="ex-print" dir="rtl">{groups.map((g, gi) => <div key={g.label} style={gi ? { breakBefore: "page" } : undefined}>
     <PrintHeader title={mirrorTitle(r.data["sem"] || "", r.data["yr"] || "")} />
@@ -797,9 +798,9 @@ function AckForm({ teachers, asg, onPrint }: { teachers: Person[]; asg: Asg[]; o
   const [t, setT] = useState("");
   const [items, setItems] = useState<Item[]>([]);
   const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))];
-  const forT = (name: string): Item[] => { const id = teachers.find((x) => x.name === name)?.id; const seen = new Set<string>(); return asg.filter((a) => a.teacher_id === id).map((a) => ({ subject: a.subject, grade: a.grade, section: a.section })).filter((a) => { const k = `${a.subject}|${a.grade}|${a.section}`; if (seen.has(k)) return false; seen.add(k); return true; }); };
+  const forT = (name: string): Item[] => { const id = teachers.find((x) => x.name === name)?.id; const seen = new Set<string>(); return asg.filter((a) => a.teacher_id === id).map((a) => ({ subject: a.subject, grade: a.grade, section: a.section })).filter((a) => { const k = `${a.subject}|${a.grade}|${a.section}`; if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => compareGradeLabels(a.grade, b.grade) || compareGradeLabels(a.section, b.section) || a.subject.localeCompare(b.subject, "ar")); };
   const pick = (name: string) => { setT(name); setItems(name && name !== "__all" ? forT(name) : []); };
-  const subj = uniq(asg.map((a) => a.subject)), grades = uniq(asg.map((a) => a.grade)), secs = uniq(asg.map((a) => a.section));
+  const subj = uniq(asg.map((a) => a.subject)), grades = uniq(asg.map((a) => a.grade)).sort(compareGradeLabels), secs = uniq(asg.map((a) => a.section)).sort(compareGradeLabels);
   const upd = (i: number, k: keyof Item, v: string) => setItems(items.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   const sel = (v: string, list: string[], on: (v: string) => void) => <select className={inp} value={v} onChange={(e) => on(e.target.value)}><option value="">— اختر —</option>{v && !list.includes(v) && <option>{v}</option>}{list.map((o) => <option key={o}>{o}</option>)}</select>;
   function go() {

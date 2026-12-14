@@ -1,3 +1,4 @@
+import { compareGradeLabels } from "./grade-order";
 import { readQuestionDecision } from "./question-decision";
 
 export const MIRROR_COLUMNS = ["الدور الأول", "الدور الثاني", "البديل", "نماذج الإجابة", "جدول المواصفات"] as const;
@@ -27,7 +28,7 @@ export function editedMirrorRows(source: MirrorRow[], edits: MirrorEdits): Mirro
     const previous = map.get(row.key);
     map.set(row.key, { ...row, teachers: [...new Set([...(previous?.teachers ?? []), ...row.teachers])] });
   }
-  return [...map.values()].filter(row => !edits.excluded.includes(row.key)).sort((a, b) => a.grade.localeCompare(b.grade, "ar") || a.subject.localeCompare(b.subject, "ar"));
+  return [...map.values()].filter(row => !edits.excluded.includes(row.key)).sort((a, b) => compareGradeLabels(a.grade, b.grade) || a.subject.localeCompare(b.subject, "ar"));
 }
 
 const clean = (v: string) => v.trim().replace(/\s+/g, " ");
@@ -54,7 +55,7 @@ export function mirrorRows(records: { data: Record<string, string> }[], sem: str
       map.set(key, row);
     }
   }
-  return [...map.values()].sort((a, b) => a.grade.localeCompare(b.grade, "ar") || a.subject.localeCompare(b.subject, "ar"));
+  return [...map.values()].sort((a, b) => compareGradeLabels(a.grade, b.grade) || a.subject.localeCompare(b.subject, "ar"));
 }
 
 export function mirrorStatus(statuses: Record<string, string>, row: string, column: string): string {

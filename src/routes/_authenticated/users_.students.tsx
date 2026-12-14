@@ -11,7 +11,7 @@ import { ServiceTile, ServiceTileContent, PersonIdentity } from '@/components/re
 import { saveDirectoryStudent, deleteDirectoryStudent } from '@/lib/student-directory.functions';
 import { studentDirectoryOptions } from '@/lib/student-directory-queries';
 import { studentDirectoryGroups, type DirectoryStudent } from '@/lib/student-directory';
-import { unifiedClassName, gradeRank } from '@/lib/grade-order';
+import { unifiedClassName, compareGradeLabels } from '@/lib/grade-order';
 import { StudentRegisterPrint } from '@/components/student-register-print';
 import { studentRegisterRows } from '@/lib/student-register';
 import { displayPhone } from '@/lib/communication';
@@ -36,7 +36,7 @@ function StudentsPage(){
   const saving=useMutation({mutationFn:save,onSuccess:r=>{setForm(null);toast.success(r.moved?'نُقل الطالب إلى الفصل الجديد، وبقيت نتائج تحليلاته السابقة مرتبطة ببطاقته.':r.analyses?`حُفظ الطالب وتحدث اسمه في ${r.analyses.toLocaleString('ar-SA')} تحليلًا دون تغيير الدرجات.`:'حُفظ الطالب في الطلاب والتواصل. لم توجد تحليلات مطابقة تحتاج تعديلًا.');void refresh();},onError:e=>toast.error(e.message)});
   const deleting=useMutation({mutationFn:remove,onSuccess:()=>{setRemoving(null);toast.success('حُذف الطالب من الطلاب والتواصل؛ بقيت درجاته السابقة محفوظة.');void refresh();},onError:e=>toast.error(e.message)});
   const groups=studentDirectoryGroups(data.rows); const grades=[...new Set(groups.map(g=>g.grade))];
-  const classes=[...new Set([...groups.map(g=>g.className),...data.classes.map(c=>unifiedClassName(c.grade,c.section))])].filter(c=>/ [١-٩٠-٩]+$/.test(c)).sort((a,b)=>gradeRank(a)-gradeRank(b)||a.localeCompare(b,'ar',{numeric:true}));
+  const classes=[...new Set([...groups.map(g=>g.className),...data.classes.map(c=>unifiedClassName(c.grade,c.section))])].filter(c=>/ [١-٩٠-٩]+$/.test(c)).sort(compareGradeLabels);
   const shown=groups.filter(g=>(!search.grade||g.grade===search.grade)&&(!search.className||search.className==='all'||g.className===search.className)).flatMap(g=>g.students.map(s=>({...s,className:g.className}))).filter(s=>!search.q||s.student_name.includes(search.q)||displayPhone(s.phone).includes(search.q));
   const filter=(patch:{grade?:string|undefined;className?:string|undefined;q?:string|undefined})=>void navigate({to:'.',search:prev=>{const next={...prev,...patch};return {...(next.grade?{grade:next.grade}:{}),...(next.className?{className:next.className}:{}),...(next.q?{q:next.q}:{})};}});
   const scope=search.className && search.className!=='all'?search.className:search.grade?`${search.grade} الكل`:'جميع الطلاب';

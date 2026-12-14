@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { ar, classLabel, normName, normSection, loadPdfjs, pdfToImages, shortGrade } from "@/lib/schedule-utils";
+import { compareGradeLabels } from "@/lib/grade-order";
 import { buildWeeks, dayOffMap, DEFAULT_CALENDAR, isoDate, parseDate, type Holiday, type SchoolCalendar } from "@/lib/school-weeks";
 import { WeeklyPanel, CumulativePanel, AlertsPanel, type Action } from "@/components/curriculum-weekly";
 import { agrees, aheadDetail, STATUS_OPTIONS } from "@/lib/curriculum-weekly";
@@ -390,7 +391,7 @@ function useFilters(plans: Plan[], tName: Map<string, string>) {
       <div className="relative"><Search className="absolute right-3 top-3 h-4 w-4 text-muted-foreground" /><input className={`${inp} pr-9`} placeholder="بحث" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       <select className={inp} value={teacher} onChange={(e) => setTeacher(e.target.value)}><option value="">كل المعلمين</option>{[...new Set(plans.map((p) => p.teacher_id))].map((id) => <option key={id} value={id}>{tName.get(id) ?? "—"}</option>)}</select>
       <select className={inp} value={subject} onChange={(e) => setSubject(e.target.value)}><option value="">كل المواد</option>{[...new Set(plans.map((p) => p.subject))].map((s) => <option key={s}>{s}</option>)}</select>
-      <select className={inp} value={cls} onChange={(e) => setCls(e.target.value)}><option value="">كل الفصول</option>{[...new Set(plans.map((p) => classLabel(p.grade, p.section)))].map((s) => <option key={s}>{s}</option>)}</select>
+      <select className={inp} value={cls} onChange={(e) => setCls(e.target.value)}><option value="">كل الفصول</option>{[...new Set(plans.map((p) => classLabel(p.grade, p.section)))].sort(compareGradeLabels).map((s) => <option key={s}>{s}</option>) }</select>
     </div>
   );
   return { list, ui };
