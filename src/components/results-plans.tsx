@@ -8,7 +8,9 @@ import type { SuccessAnalysis } from "@/lib/student-success";
 import type { RemedialOfficial } from "@/lib/remedial-official";
 import { RemedialOfficialEditor, PlanApprovalLabel } from "@/components/remedial-official-editor";
 import { RemedialOfficialDoc } from "@/components/remedial-official-doc";
-import { hasIndividualStudent, individualPlans } from "@/lib/individual-plans";
+import { hasIndividualStudent, individualPlans, supportCeiling } from "@/lib/individual-plans";
+import { reconcileRemedialPlans, type ContinuityAnalysis, type ContinuityPlan } from "@/lib/remedial-continuity";
+import { periodLabel, type PeriodKey } from "@/lib/results-progress";
 
 /* بنك الاستراتيجيات وأدوات التقويم */
 export const BANK = {
@@ -36,7 +38,7 @@ export const BANK = {
 export const TOOLS = ["اختبار قصير (إعادة قياس)", "ورقة عمل تقويمية", "الملاحظة المباشرة وبطاقة الملاحظة", "سلم تقدير لفظي", "الأسئلة الشفهية", "ملف الإنجاز", "قائمة رصد لتقويم المشروع", "اختبار إلكتروني"];
 
 export type Session = { id: string; date: string; topic: string; absent: string[] };
-export type Plan = {
+export type Plan = ContinuityPlan & {
   id: string; type: "rem" | "enr"; title: string; students: string[]; skills: string; strategy: string; activities: string; tool: string;
   weeks: number; sessionsPlanned: number; start: string; end: string; status: "active" | "done"; notes: string;
   sessions: Session[]; post: Record<string, number | null>;
@@ -67,7 +69,7 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
   plans: Plan[]; onChange: (p: Plan[]) => void; students: PStudent[]; pass: number; near: number; max: number; subject: string; onPrint: (p: Plan) => void;
   analysisId?: string | undefined;
   analyses?: SuccessAnalysis[] | undefined;
-  info?: { grade: string; school: string; teacher: string }; onSaveCards: (plans: Plan[]) => Promise<boolean>;
+  info?: { grade: string; school: string; teacher: string; year?: string; term?: string; period?: string }; onSaveCards: (plans: Plan[]) => Promise<boolean>;
 }) {
   const [edit, setEdit] = useState<Plan | null>(null);
   const [officialPlan, setOfficialPlan] = useState<Plan | null>(null);
@@ -84,11 +86,26 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
   const upd = (id: string, p: Partial<Plan>) => onChange(plans.map((x) => (x.id === id ? { ...x, ...p } : x)));
 
   const auto = () => {
+    const makeRemedial = (name: string) => newPlan("rem", [name], `خطة علاجية — ${name}${subject ? ` — ${subject}` : ""}`, subject);
+    const makeSupport = (name: string) => { const p = newPlan("rem", [name], `خطة دعم — ${name}${subject ? ` — ${subject}` : ""}`, subject); p.strategy = BANK.rem[6][0]; p.activities = BANK.rem[6][1]; p.sessionsPlanned = 6; p.weeks = 3; p.end = addDays(p.start, 21); return p; };
+    const period = info?.period;
+    if ((period === "p1" || period === "p2" || period === "final") && info?.year && info.term) {
+      const result = reconcileRemedialPlans<Plan>({
+        currentPlans: plans, analyses: (analyses ?? []) as unknown as ContinuityAnalysis[], currentAnalysisId: analysisId,
+        scope: { year: info.year, term: info.term, period, subject, grade: info.grade }, students: graded,
+        pass, supportCeiling: supportCeiling(max, pass), max, createRemedial: makeRemedial, createSupport: makeSupport,
+      });
+      if (JSON.stringify(result.plans) === JSON.stringify(plans)) { toast.error(result.ambiguous.length ? "تعذر ربط الاسم المكرر؛ راجع فصل الطالب أولًا" : "لا توجد خطط جديدة أو مستمرة أو متحسنة لهذا التحليل"); return; }
+      if (plans.length && !confirm("ستُحدّث متابعة الفترة وتُستكمل الخطط السابقة دون تكرارها، وتُغلق خطط المتحسنين دون حذفها. متابعة؟")) return;
+      onChange(result.plans);
+      toast.success(`خطط جديدة: ${result.created} · مستمرة: ${result.continued} · مغلقة بتحقق الأهداف: ${result.closed} — احفظ التحليل`);
+      if (result.ambiguous.length) toast.warning(`لم تُربط أسماء مكررة: ${result.ambiguous.join("، ")}`);
+      return;
+    }
     const out: Plan[] = [];
-    out.push(...individualPlans(low, names => newPlan("rem", names, `خطة علاجية — ${names[0]}${subject ? ` — ${subject}` : ""}`, subject)));
-    out.push(...individualPlans(nearL, names => { const p = newPlan("rem", names, `خطة دعم — ${names[0]}${subject ? ` — ${subject}` : ""}`, subject); p.strategy = BANK.rem[6][0]; p.activities = BANK.rem[6][1]; p.sessionsPlanned = 6; p.weeks = 3; p.end = addDays(p.start, 21); return p; }));
+    out.push(...individualPlans(low, names => [makeRemedial(names[0]!)]));
+    out.push(...individualPlans(nearL, names => [makeSupport(names[0]!)]));
     void top; // الخطط الإثرائية تُوثّق عبر «الخطط الإثرائية» السريعة
-    if (false) out.push(...individualPlans(top, names => newPlan("enr", names, `خطة إثرائية — ${names[0]}${subject ? ` — ${subject}` : ""}`, subject)));
     if (!out.length) { toast.error("لا يوجد طلاب متعثرون لتوليد خطط لهم"); return; }
     if (plans.length && !confirm("ستُضاف خطط جديدة إلى الخطط الحالية. متابعة؟")) return;
     onChange([...plans, ...out]); toast.success(`تم توليد ${out.length} خطط — راجعها وعدّلها ثم احفظ`);
@@ -121,7 +138,8 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
             <div key={p.id} className={`${card} border-s-4 ${p.type === "rem" ? "border-s-destructive" : "border-s-emerald-600"} ${p.status === "done" ? "opacity-75" : ""}`}>
               <div className="flex flex-wrap gap-1 text-[11px] font-bold">
                 <span className={`rounded-full px-2 py-0.5 ${p.type === "rem" ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success"}`}>{p.type === "rem" ? "علاجية" : "إثرائية"}</span>
-                <span className="rounded-full bg-muted px-2 py-0.5">{p.status === "done" ? "مكتملة" : "نشطة"}</span>
+                <span className="rounded-full bg-muted px-2 py-0.5">{p.status === "done" ? (p.closureDecision ?? "مكتملة") : "نشطة"}</span>
+                {p.continuedFromPeriod && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-primary">مستمرة من {periodLabel(p.continuedFromPeriod)}</span>}
                 <span className="rounded-full bg-muted px-2 py-0.5">{p.students.length === 1 ? "فردية" : "جماعية"}</span>
               </div>
               <h3 className="mt-2 font-extrabold text-primary">{p.title}</h3>
@@ -184,7 +202,7 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
         if (!await onSaveCards(next)) throw new Error("save failed");
         onChange(next); toast.success("حُفظت البطاقة والخطة");
       }} />}
-      {officialPlan && <RemedialOfficialEditor analysisId={analysisId} plan={officialPlan} onClose={() => setOfficialPlan(null)} onSaved={p => onChange(plans.map(x => x.id === p.id ? p : x))} />}
+      {officialPlan && <RemedialOfficialEditor analysisId={analysisId} plan={officialPlan} currentScore={scoreOf(officialPlan.students[0] ?? "")} currentMax={max} currentPeriod={info?.period} onClose={() => setOfficialPlan(null)} onSaved={p => onChange(plans.map(x => x.id === p.id ? p : x))} />}
       {edit && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-3" onClick={() => setEdit(null)}>
           <div className="max-h-[92vh] w-full max-w-2xl space-y-3 overflow-auto rounded-2xl bg-card p-4" onClick={(e) => e.stopPropagation()}>

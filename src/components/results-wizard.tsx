@@ -455,7 +455,7 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId, analyse
 
         {step === 6 && (!all.length ? <p className={`${card} text-center text-sm text-muted-foreground`}>أدخل الدرجات أولًا حتى تُبنى الخطط على نتائج التحليل.</p>
           : I.period && I.period !== "other" && !weightedReady ? <p className="border-y border-border py-4 text-center text-sm text-muted-foreground">بانتظار حفظ الفترة الأولى والثانية لجميع الطلاب لاحتساب الاحتياج؛ الدرجات الحالية تبقى مستقلة.</p>
-          : <ResultsPlans analysisId={analysisId} analyses={analyses} plans={W.plans ?? []} onChange={(p) => setW((w) => ({ ...w, plans: p }))} students={planStudents} pass={planPass} near={+W.set.near || 10} max={planMax} subject={I.subject} info={{ grade: gradeDisplay(I.grade), school: I.school, teacher: I.teacher }} onPrint={printPlan} onSaveCards={(plans) => onSave({ ...W, plans })} />)}
+          : <ResultsPlans analysisId={analysisId} analyses={analyses} plans={W.plans ?? []} onChange={(p) => setW((w) => ({ ...w, plans: p }))} students={planStudents} pass={planPass} near={+W.set.near || 10} max={planMax} subject={I.subject} info={{ grade: gradeDisplay(I.grade), school: I.school, teacher: I.teacher, year: I.year, term: I.term, period: I.period }} onPrint={printPlan} onSaveCards={(plans) => onSave({ ...W, plans })} />)}
 
         <div className="mt-4 flex items-center justify-between">
           {step > 0 ? <button onClick={() => setStep(step - 1)} className={`${btn} border border-border bg-card`}><ArrowRight className="h-4 w-4" /> السابق</button> : <span />}
@@ -475,7 +475,7 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId, analyse
       {gradePrint!==null&&<StudentRegisterPrint rows={register.rows} valueColumns={register.labels} initialTitle="كشف درجات الطلاب" scope={[I.subject,gradePrint==='all'?`${I.grade} — جميع الفصول`:W.classes[gradePrint]?.name,I.testType,I.period?PERIODS.find(p=>p.key===I.period)?.label:'',`الفصل الدراسي ${I.term}`,I.year].filter(Boolean).join(' · ')} onClose={()=>setGradePrint(null)}/>}
       {/* التقرير المطبوع */}
       {pp ? <div className="rw-print text-[12px]"><PrintHeader title={`${pp.type === "rem" ? "خطة علاجية" : "خطة إثرائية"}`} sub={[I.subject, gradeDisplay(I.grade)].filter(Boolean).join(" — ")} />
-        <PlanDoc analysisId={analysisId} p={pp} max={planMax} info={{ teacher: I.teacher, principal: I.principal, subject: I.subject, grade: gradeDisplay(I.grade) }} students={planStudents} /></div> : <div className="rw-print text-[12px]">
+        <PlanDoc analysisId={analysisId} p={pp} max={planMax} currentPeriod={I.period} info={{ teacher: I.teacher, principal: I.principal, subject: I.subject, grade: gradeDisplay(I.grade) }} students={planStudents} /></div> : <div className="rw-print text-[12px]">
         <PrintHeader title={`تقرير تحليل نتائج ${I.testType || "الاختبار"}`} sub={[I.subject, gradeDisplay(I.grade)].filter(Boolean).join(" — ")} />
         <table className={`${tbl} mb-3`}><tbody>
           <tr><td className="bg-muted font-bold">الإدارة التعليمية</td><td>{I.region}</td><td className="bg-muted font-bold">مكتب التعليم</td><td>{I.office}</td></tr>
