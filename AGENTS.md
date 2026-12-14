@@ -83,4 +83,3 @@
 - Students reuse parent contacts; save_student_directory_with_transfer atomically checks admin/version and saves names/classes. Exact source links retain card grades and names across transfers/renames. Deletion removes contacts only; exams block it.
 
 
-- Changed present/late arrival times in attendance notes use the atomic correction RPC present branch and verify the reloaded time; unchanged times keep sources, preventing ignored time edits.
