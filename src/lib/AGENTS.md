@@ -41,3 +41,4 @@
 - Question delivery mirror stores term/year statuses, manual additions and excluded subject|grade keys together in exam_records kind question_mirror; merge them with live question decisions for screen/print without changing source decisions. Keep لا يوجد as a no-exam cell status.
 
 - Result subject follow-up derives from resultsFolderRows by grade/year/term/period; the first-semester p1 baseline defines higher-grade subjects, and canonical subject display keys deduplicate counts without rewriting analyses.
+- Grade/class labels use compareGradeLabels (or compareClasses for structured timetable rows) in screens and prints, first through sixth then ascending sections; keep name/score/date rankings unchanged and never rewrite saved labels to sort them.
