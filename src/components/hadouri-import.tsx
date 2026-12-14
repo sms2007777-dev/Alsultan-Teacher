@@ -130,6 +130,7 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
     const fresh = await loadDay({ data: { date } });
     setDay(fresh);
     if (JSON.stringify(result) !== JSON.stringify(fresh.state) || attendanceNoteFor(p, fresh.notes) !== note.trim()) throw new Error('تغير السجل بعد الحفظ؛ راجع البيانات المحدثة');
+    if (status === 'present' && arrival && dailyHadouriRows(fresh.people, fresh.state, date).find(row => row.id === p.id && row.staff === p.staff)?.arrival.slice(0, 5) !== arrival) throw new Error('لم يثبت وقت الحضور المطلوب؛ راجع السجل وأعد المحاولة');
     setSuccess('تم حفظ الحالة والملاحظة والعذر والتحقق من السجلات');
   }
   async function editRow(p: typeof daily[number], status: 'keep' | 'present' | 'absent', excused: boolean) {
@@ -144,7 +145,8 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
       const p = daily.find(p => p.id === noteEditor.id && p.staff === noteEditor.staff);
       if (!p) throw new Error('حدّث السجل قبل التعديل');
       const note = noteChoice === 'manual' ? manualNote : noteChoice;
-      const status = noteAttendanceStatus(note, p.status, noteStatus);
+      const previousArrival = p.arrival === '—' ? '' : p.arrival.slice(0, 5);
+      const status = noteAttendanceStatus(note, p.status, noteStatus, noteArrival, p.training ? noteArrival : previousArrival);
       await persistCorrection(p, status, p.excused, note, noteArrival);
       setNoteEditor(null);
     } catch (e) { setNoteError(e instanceof Error ? e.message : 'تعذر حفظ الملاحظة'); }
@@ -210,7 +212,7 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
         {noteStatus !== 'absent' && <label className="space-y-2 text-sm">وقت الحضور الفعلي (لمن لديه مشكلة تقنية في حضوري أو نسي البصمة)<input aria-label="وقت الحضور مع الملاحظة" type="time" value={noteArrival} disabled={noteBusy} onChange={e => setNoteArrival(e.target.value)} className={field} /></label>}
         <label className="space-y-2 text-sm">الملاحظة<select aria-label="اختيار ملاحظة الدوام" className={field} value={noteChoice} disabled={noteBusy} onChange={e => setNoteChoice(e.target.value)}>{ATTENDANCE_NOTE_PRESETS.map(n => <option key={n} value={n}>{n}</option>)}<option value="manual">كتابة يدوية</option></select></label>
         {noteChoice === 'manual' && <label className="space-y-2 text-sm">نص الملاحظة<textarea aria-label="نص ملاحظة الدوام" value={manualNote} disabled={noteBusy} maxLength={2000} rows={4} onChange={e => setManualNote(e.target.value)} className="w-full resize-y rounded-lg border border-border bg-background p-3 text-sm" /></label>}
-        {noteStatus !== 'absent' && <p className="text-xs text-muted-foreground">يُحسب التأخر من هذا الوقت حسب إعدادات الدوام في المنصة، ويُحفظ في سجل التأخر. يظهر الوقت المسجل حاليًا، فعدّله فقط عند الحاجة.</p>}
+        {noteStatus !== 'absent' && <p className="text-xs text-muted-foreground">يُحفظ تعديل وقت الحاضر أو المتأخر مع أي ملاحظة، حتى مع الخيار التلقائي أو إبقاء الحالة الحالية. يُعاد حساب التأخر حسب إعدادات الدوام، ولا تعني الملاحظة وحدها قبول العذر.</p>}
         {noteError && <p role="alert" className="text-sm text-destructive">{noteError}</p>}
         <DialogFooter className="gap-2"><Button variant="outline" disabled={noteBusy} onClick={() => setNoteEditor(null)}>إلغاء</Button><Button disabled={noteBusy || !!dayOff} onClick={() => void persistNote()}><Check className="h-4 w-4" />{noteBusy ? 'جارٍ الحفظ…' : 'حفظ الملاحظة'}</Button></DialogFooter>
       </DialogContent>
