@@ -21,20 +21,21 @@ export function buildSupportNeedGroups(analyses: AnalysisLike[], previous: NeedG
 
 function buildLinkedNeedGroups(analyses: AnalysisLike[], kind: 'remedial' | 'support', previous: NeedGroup[]): NeedGroup[] {
   const groups = new Map<string, NeedGroup>();
-  for (const a of analyses) {
+  const plans = buildPlans(analyses).filter(p => p.type === 'rem' && p.status !== 'done' && p.title.trim().startsWith('خطة دعم') === (kind === 'support'));
+  for (const plan of plans) {
+    const a = analyses.find(source => source.id === plan.aid);
+    if (!a) continue;
     const results = buildResults([a]);
-    for (const plan of buildPlans([a]).filter(p => p.type === 'rem' && p.title.trim().startsWith('خطة دعم') === (kind === 'support'))) {
-      for (const name of plan.students.filter(n => n.trim())) {
-        const result = results.find(r => r.key === normName(name));
-        const classes = (a.wizard?.classes ?? []) as { name: string; st?: { n: string }[] }[];
-        const section = result?.cls ?? classes.find(c => c.st?.some(s => normName(s.n) === normName(name)))?.name ?? a.section;
-        const id = JSON.stringify([plan.subject, plan.grade, section, kind]);
-        const group = groups.get(id) ?? { id, subject: plan.subject, grade: plan.grade, section, kind, teacher: '', students: [], sessions: 0, weeks: 0, skills: '', reason: '', decision: 'pending' as const, committeeNotes: '' };
-        group.teacher = [...new Set([...group.teacher.split('، ').filter(Boolean), ...plan.teachers])].join('، ');
-        group.skills = [...new Set([...group.skills.split('\n').filter(Boolean), plan.skills].filter(Boolean))].join('\n');
-        if (!group.students.some(s => normName(s.name) === normName(name))) group.students.push({ name, score: result?.score ?? plan.base[name] ?? null, max: plan.max, sourceId: plan.aid, included: true });
-        groups.set(id, group);
-      }
+    for (const name of plan.students.filter(n => n.trim())) {
+      const result = results.find(r => r.key === normName(name));
+      const classes = (a.wizard?.classes ?? []) as { name: string; st?: { n: string }[] }[];
+      const section = result?.cls ?? classes.find(c => c.st?.some(s => normName(s.n) === normName(name)))?.name ?? a.section;
+      const id = JSON.stringify([plan.subject, plan.grade, section, kind]);
+      const group = groups.get(id) ?? { id, subject: plan.subject, grade: plan.grade, section, kind, teacher: '', students: [], sessions: 0, weeks: 0, skills: '', reason: '', decision: 'pending' as const, committeeNotes: '' };
+      group.teacher = [...new Set([...group.teacher.split('، ').filter(Boolean), ...plan.teachers])].join('، ');
+      group.skills = [...new Set([...group.skills.split('\n').filter(Boolean), plan.skills].filter(Boolean))].join('\n');
+      if (!group.students.some(s => normName(s.name) === normName(name))) group.students.push({ name, score: result?.score ?? plan.base[name] ?? null, max: plan.max, sourceId: plan.aid, included: true });
+      groups.set(id, group);
     }
   }
   return [...groups.values()].map(group => {

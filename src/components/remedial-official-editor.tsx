@@ -49,11 +49,17 @@ export function RemedialOfficialEditor({ analysisId, plan, currentScore = null, 
   const [subject, setSubject] = useState('');
   const [counselors, setCounselors] = useState<string[]>([]);
   const approval = usePlanApproval(analysisId, plan);
+  const [hasApproval, setHasApproval] = useState(false);
   const continued = Boolean(plan.continuedFromPeriod || (plan.originAnalysisId && plan.originAnalysisId !== analysisId));
-  const locked = continued || Boolean(approval);
+  const locked = continued || hasApproval;
   const review = subjectGoalReview(o, subject);
   const goalRows = officialGoalRows(o);
 
+  useEffect(() => {
+    const approvalAnalysisId = plan.originAnalysisId || analysisId;
+    if (!approvalAnalysisId) return;
+    void supabase.from('remedial_plan_approvals').select('plan_id').eq('analysis_id', approvalAnalysisId).eq('plan_id', plan.id).maybeSingle().then(({ data }) => setHasApproval(Boolean(data)));
+  }, [analysisId, plan.id, plan.originAnalysisId]);
   useEffect(() => {
     if (!analysisId) return;
     void supabase.from('result_analyses').select('subject').eq('id', analysisId).single().then(({ data }) => setSubject(data?.subject ?? ''));
@@ -80,7 +86,7 @@ export function RemedialOfficialEditor({ analysisId, plan, currentScore = null, 
     setBusy(true);
     const payload = followup ? JSON.parse(JSON.stringify({ ...followup, score: currentScore, max: currentMax })) : null;
     const { data, error } = await supabase.rpc('save_remedial_steps', {
-      _analysis_id: analysisId, _plan_id: plan.id, _official: JSON.parse(JSON.stringify(o)), _approve: approve,
+      _analysis_id: analysisId, _plan_id: plan.id, _official: JSON.parse(JSON.stringify(locked ? (plan.official ?? {}) : o)), _approve: approve,
       _signature: approve ? sig! : '', _period_followup: payload,
     });
     setBusy(false);
@@ -118,7 +124,7 @@ export function RemedialOfficialEditor({ analysisId, plan, currentScore = null, 
       </section>
 
       <section className="space-y-3"><h3 className="border-b border-gold pb-2 font-extrabold text-primary">ثالثًا: الإجراءات والمتابعة</h3>
-        <RemedialPeriodProgress plan={plan} current={period ? { period, analysisId: analysisId ?? '', score: currentScore, max: currentMax } : undefined} compact />
+        <RemedialPeriodProgress plan={plan} {...(period ? { current: { period, analysisId: analysisId ?? '', score: currentScore, max: currentMax } } : {})} compact />
         {followup && <div className="grid gap-3 rounded-lg bg-primary/5 p-3 sm:grid-cols-2"><label className="grid gap-1 text-xs font-bold">الإجراءات المنفذة في {period ? (period === 'p1' ? 'الفترة الأولى' : period === 'p2' ? 'الفترة الثانية' : 'الاختبار النهائي') : 'الفترة'}<textarea className={field} rows={2} value={followup.actions} onChange={e => setFollowup({ ...followup, actions: e.target.value })} /></label><label className="grid gap-1 text-xs font-bold">ملاحظات الفترة<textarea className={field} rows={2} value={followup.notes} onChange={e => setFollowup({ ...followup, notes: e.target.value })} /></label></div>}
         <div className="overflow-x-auto"><table className="w-full min-w-[800px] border-collapse text-sm [&_td]:border [&_td]:border-border [&_td]:p-2 [&_th]:border [&_th]:border-border [&_th]:bg-muted [&_th]:p-2"><thead><tr><th>الإجراء</th><th>المسؤول</th><th>التاريخ</th><th>الحالة</th><th>ملاحظة</th><th /></tr></thead><tbody>
           {actionRows.map(({ row, source, index, readOnly }) => {

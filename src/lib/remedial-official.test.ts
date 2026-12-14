@@ -14,5 +14,6 @@ describe('teacher remedial steps approval', () => {
     const p = { id: 'one', official: o, sessions: [], post: {}, status: 'active' };
     expect(planApprovalSnapshot({ ...p, sessions: ['جلسة'], post: { طالب: 8 } })).toEqual(planApprovalSnapshot(p));
     expect(planApprovalSnapshot({ ...p, official: { ...o, steps: [{ action: 'تدريب' }] } })).not.toEqual(planApprovalSnapshot(p));
+    expect(planApprovalSnapshot({ ...p, periodFollowups: [{ period: 'p2', score: 55 }], continuityKey: 'a:one', originAnalysisId: 'a', continuedFromPeriod: 'p1', closureDecision: 'تحققت الأهداف' })).toEqual(planApprovalSnapshot(p));
   });
 });

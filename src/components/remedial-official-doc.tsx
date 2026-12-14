@@ -37,7 +37,7 @@ export function RemedialOfficialDoc({ p, students, max, info, analysisId, curren
     {table(['المهارة', 'المستوى الحالي', 'المستوى المستهدف', 'المستوى بعد الخطة'], goals.map(g => [g.skill, g.current, g.target, g.after ?? '']))}
 
     {heading('ثالثًا', 'الإجراءات والمتابعة')}
-    <RemedialPeriodProgress plan={p} current={current} compact />
+    <RemedialPeriodProgress plan={p} {...(current ? { current } : {})} compact />
     <div className="mt-2">{table(['الإجراء', 'المسؤول', 'التاريخ', 'الحالة', 'ملاحظة'], actions.map(r => [r.action, r.owner, r.date, r.status || 'لم يُحدد', r.note]))}</div>
     {followups.map(f => <div key={f.period} className="mt-3 break-inside-avoid rounded border border-border p-2"><b className="text-primary">متابعة {periodLabel(f.period)}</b><p className="mt-1 whitespace-pre-wrap"><b>الإجراءات المنفذة: </b>{f.actions || '—'}</p><p className="mt-1 whitespace-pre-wrap"><b>الملاحظات: </b>{f.notes || '—'}</p>{f.entries.length > 0 && <div className="mt-2">{table(['الإجراء', 'المسؤول', 'التاريخ', 'الحالة', 'ملاحظة'], f.entries.map(r => [r.action, r.owner, r.date ?? '', r.status ?? 'لم يُحدد', r.note ?? '']))}</div>}{f.decision && <p className="mt-2 font-bold text-success">القرار: {f.decision}</p>}</div>)}
 

@@ -14,7 +14,7 @@ export function normalizeFollowupYear(value: unknown) {
 export function teacherFollowupRows(teachers: FollowupTeacher[], analyses: FollowupAnalysis[], absences: FollowupAbsence[], calendar: SchoolCalendar, year: string, from: string, to: string, asOf: string, approved: Set<string> = new Set()) {
   return teachers.map(teacher => {
     const sources = analyses.filter(a => a.teacher_ids.includes(teacher.id) && (year === 'all' || normalizeFollowupYear(a.wizard?.info?.year) === year));
-    const all = buildPlans(sources).map(p => ({ ...p, approved: approved.has(`${p.aid}:${p.id}`) }));
+    const all = buildPlans(sources).map(p => ({ ...p, approved: approved.has(`${p.originAnalysisId || p.aid}:${p.id}`) }));
     const plans = all.filter(p => p.type === 'rem');
     const enrichment = all.filter(p => p.type === 'enr' && p.approved);
     const subjects = [...new Set(sources.map(a => (a.subject ?? '').trim()).filter(Boolean))];

@@ -15,7 +15,8 @@ import { GradeFolders } from "@/components/grade-folders";
 import { byGrade, gradeDisplay, gradeSectionLabel, cleanSections } from "@/lib/grade-order";
 import { ar, normName, pdfToImages } from "@/lib/schedule-utils";
 import { PlanDoc, type Plan } from "@/components/results-plans";
-import { prunePlansByScores, supportCeiling } from "@/lib/individual-plans";
+import { supportCeiling } from "@/lib/individual-plans";
+import { closeImprovedPlans, remedialPlanFamily } from "@/lib/remedial-continuity";
 import { RemedialOfficialEditor, PlanApprovalLabel } from "@/components/remedial-official-editor";
 import { ParentCards } from "@/components/parent-card";
 import { Button } from "@/components/ui/button";
@@ -202,7 +203,18 @@ function ResultsPage() {
 
   const st = useMemo(() => (cur ? stats(cur) : null), [cur]);
   const base = useMemo(() => (cur?.baseline_id ? list.find((x) => x.id === cur.baseline_id) ?? null : null), [cur, list]);
-  const planGroups = useMemo(() => list.map((a) => ({ a, plans: (wizOf(a).plans ?? []) as Plan[] })).filter((g) => g.plans.length), [list]);
+  const planGroups = useMemo(() => {
+    const scopes = new Map(resultsFolderRows(list).map(r => [r.analysis.id ?? "", r.scope]));
+    const rank: Record<string, number> = { p1: 1, p2: 2, final: 3, other: 0 };
+    const latest = new Map<string, { a: Analysis; p: Plan; order: string }>();
+    for (const a of list) for (const p of (wizOf(a).plans ?? []) as Plan[]) {
+      const key = p.continuityKey ? remedialPlanFamily(a.id ?? "", p) : `${a.id ?? "draft"}:${p.id}`;
+      const period = scopes.get(a.id ?? "")?.period ?? "other";
+      const order = `${String(rank[period] ?? 0).padStart(2, "0")}:${a.created_at ?? ""}`;
+      if ((latest.get(key)?.order ?? "") < order) latest.set(key, { a, p, order });
+    }
+    return list.map(a => ({ a, plans: [...latest.values()].filter(x => x.a.id === a.id).map(x => x.p) })).filter(g => g.plans.length);
+  }, [list]);
   const q = folderSearch.q ?? "";
   const setQ = (value: string) => { void folderNavigate({ search: (prev) => ({ ...prev, q: value || undefined }), replace: true }); };
   const [pq, setPq] = useState("");
@@ -294,8 +306,8 @@ function ResultsPage() {
             else weighted.forEach((r) => sc.set(r.name.replace(/\s+/g, " ").trim(), r.score));
             const mx = weighted[0]?.max ?? w0.set.max;
             const ps = weighted[0]?.pass ?? w0.set.pass;
-            const pr = prunePlansByScores((w0.plans ?? []) as Plan[], sc, supportCeiling(mx, ps), 0, true);
-            const w = pr.removed.length ? { ...w0, plans: pr.kept } : w0;
+            const pr = closeImprovedPlans((w0.plans ?? []) as Plan[], sc, ps, supportCeiling(mx, ps));
+            const w = pr.closed.length ? { ...w0, plans: pr.plans } : w0;
             const flat = w.classes.slice(0, w.set.count).flatMap((c) => c.st.map((s) => ({ name: s.n, score: w.set.mode === "compare" ? s.b : s.a })));
             const row = { title: ("تحليل نتائج " + [w.info.subject, w.info.grade, w.info.testType].filter(Boolean).join(" - ")).trim(), subject: w.info.subject, grade: w.info.grade, section: w.classes.slice(0, w.set.count).map((c) => c.name).join("، "), exam_type: w.info.testType, max_score: w.set.max, thresholds: { struggling: w.set.max ? (w.set.pass / w.set.max) * 100 : 50, low: 70, mid: 90 }, students: flat, wizard: w };
             const oldScope = resultsFolderRows(list).find((r) => r.analysis.id === cur.id)?.scope;
@@ -304,7 +316,7 @@ function ResultsPage() {
             const q = cur.id && !moved ? supabase.from("result_analyses").update(row as never).eq("id", cur.id).select().single() : supabase.from("result_analyses").insert(row as never).select().single();
             const { data, error } = await q;
             if (error) { toast.error("تعذّر الحفظ"); return false; }
-            if (pr.removed.length) toast.success(`حُذفت ${ar(pr.removed.length)} خطة لطلاب تحسّنت درجاتهم: ${pr.removed.map((p) => p.students[0]).join("، ")}`);
+            if (pr.closed.length) toast.success(`أُغلقت ${ar(pr.closed.length)} خطة بقرار «تحققت الأهداف» مع بقاء سجلاتها: ${pr.closed.map((p) => p.students[0]).join("، ")}`);
             setCur((c) => (c ? { ...c, ...row, id: (data as any).id } as Analysis : c));
             const savedScope = resultsFolderRows([{ ...cur, ...row, id: (data as any).id }]).at(0)?.scope;
             if (savedScope) changeFolders({ resultGrade: savedScope.grade, resultYear: savedScope.year, resultTerm: savedScope.term, resultPeriod: savedScope.period });
@@ -370,7 +382,7 @@ function ResultsPage() {
         )}
       </main>
       <div className="ra-quick">{pp?.kind === "analysis" ? <AnalysisPrintDoc a={pp.a} /> : pp?.kind === "plan" ? <PlanQuickPrint a={pp.a} p={pp.p} /> : null}</div>
-      {steps && <RemedialOfficialEditor analysisId={steps.a.id} plan={steps.p} onClose={() => setSteps(null)} onSaved={() => { void load(); }} />}
+      {steps && <RemedialOfficialEditor analysisId={steps.a.id} plan={steps.p} currentScore={studentsOf(steps.a).find(s => s.n === steps.p.students[0])?.score ?? null} currentMax={Number(wizOf(steps.a).set?.max) || steps.a.max_score} currentPeriod={wizInfo(steps.a).period} onClose={() => setSteps(null)} onSaved={() => { void load(); }} />}
       {parent && <ParentCards analysisId={parent.a.id} analyses={list} key={`${parent.a.id}-${parent.p.id}`} plan={parent.p} students={studentsOf(parent.a)} max={Number(wizOf(parent.a).set?.max) || parent.a.max_score} info={{ subject: parent.a.subject, grade: gradeDisplay(parent.a.grade), school: wizInfo(parent.a).school, teacher: wizInfo(parent.a).teacher, whole: parent.whole }} onClose={() => setParent(null)} onSave={async (name, draft) => {
         if (!parent.a.id) throw new Error("missing analysis");
         const wizard = wizOf(parent.a);
@@ -449,7 +461,7 @@ function PlanQuickPrint({ a, p }: { a: Analysis; p: Plan }) {
   return (
     <div className="text-[12px]">
       <PrintHeader title={p.type === "rem" ? "خطة علاجية" : "خطة إثرائية"} sub={[I.subject || a.subject, gradeDisplay(I.grade || a.grade)].filter(Boolean).join(" — ")} />
-      <PlanDoc analysisId={a.id} p={p} max={mx} info={{ teacher: I.teacher, principal: I.principal, subject: I.subject || a.subject, grade: gradeDisplay(I.grade || a.grade) }} students={studentsOf(a)} />
+      <PlanDoc analysisId={a.id} p={p} max={mx} currentPeriod={I.period} info={{ teacher: I.teacher, principal: I.principal, subject: I.subject || a.subject, grade: gradeDisplay(I.grade || a.grade) }} students={studentsOf(a)} />
     </div>
   );
 }
@@ -495,6 +507,8 @@ function PlansHub({ onEnrich, groups: allGroups, onBack, onPrint, onOpen, onPare
                       <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${p.type === "rem" ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success"}`}>{p.type === "rem" ? (isSupportPlan(p) ? "دعم" : "علاجية") : "إثرائية"}{p.students.length === 1 ? " — فردية" : " — جماعية"}</span>
                       <b className="mt-2 block text-sm">{p.title}</b>
                       {p.students.length === 1 && <p className="mt-1 rounded-lg bg-primary/10 px-2 py-1 text-sm font-extrabold text-primary">👤 الطالب: {p.students[0]}</p>}
+                      {p.continuedFromPeriod && <span className="mt-2 inline-block rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">مستمرة من {periodLabel(p.continuedFromPeriod)}</span>}
+                      {p.closureDecision && <span className="ms-1 mt-2 inline-block rounded-full bg-success/10 px-2 py-0.5 text-[10px] font-bold text-success">{p.closureDecision}</span>}
                       {p.type === 'rem' && <PlanApprovalLabel analysisId={g.a.id} plan={p} />}
                       <p className="mt-1 text-xs text-muted-foreground">الطلاب {ar(p.students.length)} · الجلسات {ar(p.sessions?.length ?? 0)}/{ar(p.sessionsPlanned)} · {p.start} — {p.end}</p>
                     </div>

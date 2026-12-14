@@ -221,6 +221,8 @@ export function buildStudentLevelPayload(
     const standalone = plans.filter(p => nameCounts.get(normalized) === 1 && normalizeStudentName(p.student_name) === normalized);
     const scopes: StudentLevelScope[] = [...scopeGroups.entries()].map(([key, group]): StudentLevelScope => {
       const warnings = [...new Set(group.values.filter(v => v.ambiguous).map(v => `تعذر تأكيد نتيجة مادة ${v.subject} بسبب تكرار الاسم أو اختلاف الفصل؛ راجع البيانات قبل عرضها.`))];
+      const coveredSubjects = new Set(group.values.map(v => v.subject));
+      const visibleStandalone = standalone.filter(p => !coveredSubjects.has(p.subject.trim() || "المادة غير محددة في الخطة"));
       if (group.periodic) {
         const bySubject = new Map<string, { p1: Entry | null; p2: Entry | null }>();
         for (const v of group.values) {
@@ -237,7 +239,7 @@ export function buildStudentLevelPayload(
             subject,
             score: p2 ? p2.score : p1 ? p1.score : null,
             max: p2 ? p2.max : p1 ? p1.max : 100,
-            remedial: Boolean(pair.p1?.remedial || pair.p2?.remedial),
+            remedial: pair.p2 ? pair.p2.remedial : Boolean(pair.p1?.remedial),
             p1, p2, periodAverage: averageOutOf100(p1, p2),
           };
         }).sort((a, b) => a.subject.localeCompare(b.subject, "ar"));
@@ -250,7 +252,7 @@ export function buildStudentLevelPayload(
         const primary = p1Summary ?? p2Summary;
         const remedialSubjects = [...new Set([
           ...subjects.filter(s => s.remedial).map(s => s.subject),
-          ...standalone.map(p => p.subject.trim() || "المادة غير محددة في الخطة"),
+          ...visibleStandalone.map(p => p.subject.trim() || "المادة غير محددة في الخطة"),
         ])].sort((a, b) => a.localeCompare(b, "ar"));
         return {
           key, label: group.label, kind: "periodic", subjects,

@@ -167,7 +167,7 @@ export function reconcileRemedialPlans<P extends ContinuityPlan>({ currentPlans,
   for (const student of students) {
     const key = normName(student.n);
     if (!key || typeof student.score !== "number" || !Number.isFinite(student.score)) continue;
-    if ((names.get(key) ?? 0) !== 1) { ambiguous.push(student.n); continue; }
+    if ((names.get(key) ?? 0) !== 1) { if (!ambiguous.includes(student.n)) ambiguous.push(student.n); continue; }
     const need = student.score < pass ? "remedial" : student.score <= supportCeiling ? "support" : null;
     const existing = plans.filter(p => p.type === "rem" && p.students.length === 1 && normName(p.students[0] ?? "") === key);
     const matching = existing.find(p => remedialPlanKind(p) === need);

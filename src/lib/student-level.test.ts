@@ -229,6 +229,18 @@ describe("بطاقة مستوى الطالب", () => {
     expect(payload.cards[0]?.scopes[0]?.remedialSubjects).toEqual(["العلوم"]);
   });
 
+  it("تعتمد حالة أحدث فترة فتختفي المتابعة عند إغلاق الخطة دون حذف القديم", () => {
+    const first = analysis("طالب مستمر", 40);
+    first.wizard!.info!.period = "p1";
+    first.wizard!.plans = [{ type: "rem", status: "active", students: ["طالب مستمر"] }];
+    const second = analysis("طالب مستمر", 55);
+    second.id = "second";
+    second.wizard!.info!.period = "p2";
+    second.wizard!.plans = [{ type: "rem", status: "done", students: ["طالب مستمر"] }];
+    const payload = buildStudentLevelPayload([contact("طالب مستمر")], [first, second], [{ student_name: "طالب مستمر", subject: "العلوم" }], null);
+    expect(payload.cards[0]?.scopes[0]?.remedialSubjects).toEqual([]);
+  });
+
   it("لا تعرض نتيجة ملتبسة عند تكرار الاسم في فصلين", () => {
     const a = analysis("اسم مكرر", 90);
     a.wizard!.classes = [{ name: "الرابع / أ", st: [{ n: "اسم مكرر", a: 90, b: null }] }, { name: "الرابع / ب", st: [{ n: "اسم مكرر", a: 40, b: null }] }];

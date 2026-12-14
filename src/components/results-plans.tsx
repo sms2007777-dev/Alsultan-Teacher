@@ -69,7 +69,7 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
   plans: Plan[]; onChange: (p: Plan[]) => void; students: PStudent[]; pass: number; near: number; max: number; subject: string; onPrint: (p: Plan) => void;
   analysisId?: string | undefined;
   analyses?: SuccessAnalysis[] | undefined;
-  info?: { grade: string; school: string; teacher: string; year?: string; term?: string; period?: string }; onSaveCards: (plans: Plan[]) => Promise<boolean>;
+  info?: { grade: string; school: string; teacher: string; year?: string; term?: string; period?: string | undefined }; onSaveCards: (plans: Plan[]) => Promise<boolean>;
 }) {
   const [edit, setEdit] = useState<Plan | null>(null);
   const [officialPlan, setOfficialPlan] = useState<Plan | null>(null);
@@ -91,7 +91,7 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
     const period = info?.period;
     if ((period === "p1" || period === "p2" || period === "final") && info?.year && info.term) {
       const result = reconcileRemedialPlans<Plan>({
-        currentPlans: plans, analyses: (analyses ?? []) as unknown as ContinuityAnalysis[], currentAnalysisId: analysisId,
+        currentPlans: plans, analyses: (analyses ?? []) as unknown as ContinuityAnalysis[], currentAnalysisId: analysisId ?? "",
         scope: { year: info.year, term: info.term, period, subject, grade: info.grade }, students: graded,
         pass, supportCeiling: supportCeiling(max, pass), max, createRemedial: makeRemedial, createSupport: makeSupport,
       });
@@ -103,8 +103,8 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
       return;
     }
     const out: Plan[] = [];
-    out.push(...individualPlans(low, names => [makeRemedial(names[0]!)]));
-    out.push(...individualPlans(nearL, names => [makeSupport(names[0]!)]));
+    out.push(...individualPlans(low, names => makeRemedial(names[0]!)));
+    out.push(...individualPlans(nearL, names => makeSupport(names[0]!)));
     void top; // الخطط الإثرائية تُوثّق عبر «الخطط الإثرائية» السريعة
     if (!out.length) { toast.error("لا يوجد طلاب متعثرون لتوليد خطط لهم"); return; }
     if (plans.length && !confirm("ستُضاف خطط جديدة إلى الخطط الحالية. متابعة؟")) return;
@@ -245,11 +245,11 @@ export function ResultsPlans({ plans, onChange, students, pass, near, max, subje
 }
 
 /** نموذج طباعة خطة واحدة A4 */
-export function PlanDoc({ p, students, max, info, analysisId }: { p: Plan; students: PStudent[]; max: number; info: { teacher: string; principal: string; subject: string; grade: string }; analysisId?: string | undefined }) {
+export function PlanDoc({ p, students, max, info, analysisId, currentPeriod }: { p: Plan; students: PStudent[]; max: number; info: { teacher: string; principal: string; subject: string; grade: string }; analysisId?: string | undefined; currentPeriod?: string | undefined }) {
   const sc = (n: string) => students.find((s) => s.n === n);
   const tbl = "w-full border-collapse text-[11px] [&_td]:border [&_td]:border-border [&_td]:p-1.5 [&_th]:border [&_th]:border-border [&_th]:bg-primary [&_th]:p-1.5 [&_th]:text-primary-foreground";
   const g = planGain(p, (n) => sc(n)?.score ?? null, max);
-  if (p.type === 'rem') return <RemedialOfficialDoc p={p} students={students} max={max} info={info} analysisId={analysisId} />;
+  if (p.type === 'rem') return <RemedialOfficialDoc p={p} students={students} max={max} info={info} analysisId={analysisId} currentPeriod={currentPeriod} />;
   return (
     <div className="space-y-3">
       <table className={tbl}><tbody>

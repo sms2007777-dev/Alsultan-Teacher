@@ -69,6 +69,12 @@ describe('session need rules', () => {
     expect(linked[0]?.decision).toBe('approved');
     expect(buildRemedialNeedGroups([{ ...analysis, wizard: { plans: [] } }], previous)).toEqual([]);
   });
+  it('keeps one continued plan and excludes it when goals are achieved', () => {
+    const first = { ...analysis, wizard: { ...analysis.wizard, info: { year: '1448هـ', term: 'الفصل الأول', period: 'p1' }, plans: [{ id: 'r', title: 'خطة علاجية', type: 'rem', status: 'active', students: ['طالب بخطة'], continuityKey: 'old:r' }] } };
+    const second = { ...analysis, id: 'second', wizard: { ...analysis.wizard, info: { year: '1448هـ', term: 'الفصل الأول', period: 'p2' }, plans: [{ id: 'r', title: 'خطة علاجية', type: 'rem', status: 'done', students: ['طالب بخطة'], continuityKey: 'old:r', originAnalysisId: 'linked' }] } };
+    expect(buildRemedialNeedGroups([first, second])).toEqual([]);
+    expect(buildRemedialNeedGroups([first, { ...second, wizard: { ...second.wizard, plans: [{ ...second.wizard.plans[0], status: 'active' }] } }])).toHaveLength(1);
+  });
   it('deduplicates students with multiple plans in the same subject and class', () => {
     const duplicate = { ...analysis, wizard: { plans: [...analysis.wizard.plans, analysis.wizard.plans[0]] } };
     expect(buildRemedialNeedGroups([duplicate])[0]?.students).toHaveLength(1);

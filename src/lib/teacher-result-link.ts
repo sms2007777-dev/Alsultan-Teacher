@@ -1,4 +1,4 @@
-import { buildResults, type AnalysisLike } from './results-progress';
+import { buildPlans, buildResults, type AnalysisLike } from './results-progress';
 import { weightedAverage, overallRating, type PerfScores } from './teacher-performance';
 export type LinkAnalysis = AnalysisLike & { teacher_ids?: string[]; exam_date?: string | null };
 export type ResultGroup = { subject: string; grade: string; section: string; exam: string; date: string; count: number; missing: number; average: number | null; success: number | null; max: number; shared: boolean };
@@ -38,15 +38,13 @@ export function buildTeacherResultLink({ analyses, teacherId, year, term, visits
         if (paired.length) progress.push({ subject: a.subject, grade: a.grade, section: cls, before: 'القياس الأول', after: 'القياس الثاني', count: paired.length, change: paired.reduce((s: number, r: { a: number; b: number }) => s + (r.b - r.a) / first.max * 100, 0) / paired.length, improved: paired.filter((r: { a: number; b: number }) => r.b > r.a).length, declined: paired.filter((r: { a: number; b: number }) => r.b < r.a).length });
       }
     }
-    for (const p of a.wizard?.plans ?? []) {
-      if (!['rem', 'sup'].includes(p.type)) continue;
-      const sessions = Array.isArray(p.sessions) ? p.sessions.length : 0;
-      const names = Array.isArray(p.students) ? p.students : [];
-      const max = Number(a.wizard?.set?.max ?? a.max_score);
-      const beforeRows = a.wizard?.classes?.flatMap((c: { st: { n: string; a?: number; b?: number }[] }) => c.st ?? []) ?? a.students.map(s => ({ n: s.name, a: s.score }));
-      const pairs = names.flatMap((name: string) => { const candidates = beforeRows.filter((s: { n: string }) => s.n === name); const row = candidates.length === 1 ? candidates[0] : undefined; const before = a.wizard?.set?.mode === 'compare' ? row?.b : row?.a; const after = p.post?.[name]; return sessions > 0 && max > 0 && num(before) && num(after) && before >= 0 && before <= max && after >= 0 && after <= max ? [{ gain: (after - before) / max * 100 }] : []; });
-      impact.push({ title: p.title || 'خطة علاجية أو دعم', subject: a.subject, sessions, total: names.length, measured: pairs.length, improved: pairs.filter((r: { gain: number }) => r.gain > 0).length, gain: pairs.length ? pairs.reduce((s: number, r: { gain: number }) => s + r.gain, 0) / pairs.length : null });
-    }
+  }
+  for (const p of buildPlans(sources).filter(p => p.type === 'rem')) {
+    const a = sources.find(source => source.id === p.aid); if (!a) continue;
+    const sessions = p.done;
+    const names = p.students;
+    const pairs = names.flatMap(name => { const before = p.base[name]; const after = p.post[name]; return sessions > 0 && p.max > 0 && num(before) && num(after) && before >= 0 && before <= p.max && after >= 0 && after <= p.max ? [{ gain: (after - before) / p.max * 100 }] : []; });
+    impact.push({ title: p.title || 'خطة علاجية أو دعم', subject: p.subject, sessions, total: names.length, measured: pairs.length, improved: pairs.filter(r => r.gain > 0).length, gain: pairs.length ? pairs.reduce((s, r) => s + r.gain, 0) / pairs.length : null });
   }
   for (const seq of cohorts.values()) {
     seq.sort((a, b) => a.date.localeCompare(b.date)); const first = seq[0], last = seq[seq.length - 1];

@@ -13,7 +13,7 @@ export const periodLabel = (k: PeriodKey) => PERIODS.find((p) => p.key === k)?.l
 
 export type AnalysisLike = { id?: string | undefined; title?: string; subject: string; grade: string; section: string; exam_type: string; max_score: number; thresholds?: any; students: { name: string; score: number | null }[]; wizard?: any; created_at?: string };
 export type PRes = { aid: string; subject: string; grade: string; cls: string; year?: string; term?: string; period: PeriodKey; type: string; date: string; name: string; key: string; score: number; max: number; pass: number; pct: number; fail: boolean; teachers: string[] };
-export type PlanLink = { aid: string; id: string; title: string; type: "rem" | "enr"; subject: string; skills: string; status: string; done: number; planned: number; students: string[]; base: Record<string, number | null>; post: Record<string, number | null>; max: number; pass: number; teachers: string[]; grade: string };
+export type PlanLink = { aid: string; id: string; title: string; type: "rem" | "enr"; subject: string; skills: string; status: string; done: number; planned: number; students: string[]; base: Record<string, number | null>; post: Record<string, number | null>; max: number; pass: number; teachers: string[]; grade: string; continuityKey?: string; originAnalysisId?: string; period: PeriodKey; year: string; term: string };
 
 const split = (s: unknown) => String(s ?? "").split(/[،,]/).map((x) => x.trim()).filter(Boolean);
 const isG = (v: unknown): v is number => typeof v === "number" && !isNaN(v);
@@ -148,14 +148,25 @@ export function buildTracks(rs: PRes[]): Track[] {
 }
 
 export function buildPlans(list: AnalysisLike[]): PlanLink[] {
-  return list.flatMap((a) => {
+  const inferred = inferredPeriodicPeriods(list);
+  const all = list.flatMap((a) => {
     const w = a.wizard; if (!w?.plans?.length) return [];
     const max = Number(w?.set?.max ?? a.max_score) || 100;
     const pass = Number(w?.set?.pass ?? Math.round(((a.thresholds?.struggling ?? 50) / 100) * max));
     const base: Record<string, number | null> = {};
     rowsOf(a).forEach((r) => (base[r.n] = isG(r.s) ? r.s : null));
-    return (w.plans as any[]).map((p) => ({ aid: a.id ?? "", id: p.id, title: p.title, type: p.type, subject: a.subject, skills: p.skills ?? "", status: p.status, done: p.sessions?.length ?? 0, planned: p.sessionsPlanned ?? 0, students: p.students ?? [], base, post: p.post ?? {}, max, pass, teachers: split(w?.info?.teacher), grade: baseGrade(a.grade) }));
+    const candidate = w?.info?.period || explicitPeriod(`${a.exam_type} ${a.title ?? ""}`) || inferred.get(a.id ?? "") || "other";
+    const period: PeriodKey = ["p1", "p2", "final"].includes(candidate) ? candidate : "other";
+    return (w.plans as any[]).map((p): PlanLink => ({ aid: a.id ?? "", id: p.id, title: p.title, type: p.type, subject: a.subject, skills: p.skills ?? "", status: p.status, done: p.sessions?.length ?? 0, planned: p.sessionsPlanned ?? 0, students: p.students ?? [], base, post: p.post ?? {}, max, pass, teachers: split(w?.info?.teacher), grade: baseGrade(a.grade), continuityKey: p.continuityKey, originAnalysisId: p.originAnalysisId, period, year: String(w?.info?.year ?? ""), term: String(w?.info?.term ?? "") }));
   });
+  const latest = new Map<string, { plan: PlanLink; order: string }>();
+  const rank: Record<PeriodKey, number> = { p1: 1, p2: 2, final: 3, other: 0 };
+  for (const plan of all) {
+    const key = plan.continuityKey || `${plan.originAnalysisId || plan.aid}:${plan.id}`;
+    const order = `${String(rank[plan.period]).padStart(2, "0")}:${plan.aid}`;
+    if ((latest.get(key)?.order ?? "") < order) latest.set(key, { plan, order });
+  }
+  return [...latest.values()].map(v => v.plan);
 }
 
 export type Response = "improved" | "noresponse" | "pending";
