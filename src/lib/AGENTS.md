@@ -42,3 +42,4 @@
 
 - Result subject follow-up derives from resultsFolderRows by grade/year/term/period; the first-semester p1 baseline defines higher-grade subjects, and canonical subject display keys deduplicate counts without rewriting analyses.
 - Grade/class labels use compareGradeLabels (or compareClasses for structured timetable rows) in screens and prints, first through sixth then ascending sections; keep name/score/date rankings unchanged and never rewrite saved labels to sort them.
+- Missing-departure report derives from attendance_import_entries; a day counts only when that day's import has any departure, so pre-departure imports never inflate counts.
