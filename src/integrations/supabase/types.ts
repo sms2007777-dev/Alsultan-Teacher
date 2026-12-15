@@ -8751,7 +8751,7 @@ export type Database = {
               _analysis_id: string
               _approve: boolean
               _official: Json
-              _period_followup?: Json
+              _period_followup: Json
               _plan_id: string
               _signature: string
             }

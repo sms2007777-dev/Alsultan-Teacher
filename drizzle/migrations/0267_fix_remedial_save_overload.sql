@@ -1,3 +1,4 @@
+DROP FUNCTION public.save_remedial_steps(uuid,text,jsonb,boolean,text,jsonb);
 CREATE FUNCTION public.save_remedial_steps(_analysis_id uuid,_plan_id text,_official jsonb,_approve boolean,_signature text,_period_followup jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
 DECLARE
  r public.result_analyses;
@@ -80,3 +81,5 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.save_remedial_steps(uuid,text,jsonb,boolean,text,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.save_remedial_steps(uuid,text,jsonb,boolean,text,jsonb) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.save_remedial_steps(uuid,text,jsonb,boolean,text,jsonb) FROM PUBLIC, anon; GRANT EXECUTE ON FUNCTION public.save_remedial_steps(uuid,text,jsonb,boolean,text,jsonb) TO authenticated;
