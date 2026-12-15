@@ -17,6 +17,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { LateRegister } from "@/components/late-register";
 import { AttendanceRates } from "@/components/attendance-rates";
 import { AbsenceReportDetails } from "@/components/absence-report-details";
+import { MissingDepartureReport } from "@/components/missing-departure-report";
 import { LatenessReportDetails } from "@/components/lateness-report-details";
 import { filterLatenessReport } from "@/lib/lateness-report";
 import { Button } from "@/components/ui/button";
@@ -203,7 +204,7 @@ function AttendancePage() {
             <FunctionCard key={k} active={tab === k} onClick={() => { if (k !== 'hadouri') setRecordDate(''); setTab(k); }}>{l}</FunctionCard>
           ))}
         </FunctionGrid>
-        <div className="mt-6">{tab === "hadouri" ? <HadouriImport initialDate={recordDate} onOpenRecords={(next, date) => { setRecordDate(date); setTab(next); }} /> : tab === "absence" ? <Absence teachers={people} initialDate={recordDate} /> : tab === "deductions" ? <AttendanceDeductions /> : tab === "rates" ? <AttendanceRates /> : tab === "followup" ? <AbsenceFollowup teachers={people} initialDate={recordDate} /> : tab === "late" ? <Lateness teachers={people} initialDate={recordDate} /> : tab === "reports" ? <Reports teachers={people} /> : tab === "fairness" ? <FairnessReport /> : tab === "staffSubs" ? <StaffSubsLog /> : tab === "subsReport" ? <SubsReport /> : tab === "subsNotifs" ? <SubsNotifs /> : tab === "archive" ? <Archive teachers={people} /> : <Insights goToLate={() => setTab("late")} />}</div>
+        <div className="mt-6">{tab === "hadouri" ? <><HadouriImport initialDate={recordDate} onOpenRecords={(next, date) => { setRecordDate(date); setTab(next); }} /><MissingDepartureReport /></> : tab === "absence" ? <Absence teachers={people} initialDate={recordDate} /> : tab === "deductions" ? <AttendanceDeductions /> : tab === "rates" ? <AttendanceRates /> : tab === "followup" ? <AbsenceFollowup teachers={people} initialDate={recordDate} /> : tab === "late" ? <Lateness teachers={people} initialDate={recordDate} /> : tab === "reports" ? <Reports teachers={people} /> : tab === "fairness" ? <FairnessReport /> : tab === "staffSubs" ? <StaffSubsLog /> : tab === "subsReport" ? <SubsReport /> : tab === "subsNotifs" ? <SubsNotifs /> : tab === "archive" ? <Archive teachers={people} /> : <Insights goToLate={() => setTab("late")} />}</div>
       </main>
     </div>
   );
