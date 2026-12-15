@@ -15,6 +15,7 @@ import { readDecision } from "@/lib/exam-committees";
 import { MIRROR_COLUMNS, MIRROR_STATUSES, isPrimaryGrade, mirrorCellKey, mirrorRowKey, mirrorRows, editedMirrorRows, readMirrorEdits, mirrorStatus, mirrorTitle, type MirrorEdits, type MirrorRow } from "@/lib/question-mirror";
 import { QUESTION_TYPES, readQuestionDecision, writeQuestionDecision, questionDecisionIssue, questionDecisionUpdateId, type QuestionDecisionItem } from "@/lib/question-decision";
 import { OmrGrading } from "@/components/omr-grading";
+import { ExamFilledForms, ExamDocPrintView, EXAM_DOC_KIND } from "@/components/exam-filled-forms";
 
 export const Route = createFileRoute("/_authenticated/exams")({
   beforeLoad: ({ context }) => { if (!context.isAdmin) throw redirect({ to: "/dashboard" }); },
@@ -40,7 +41,8 @@ const TABS = [
   { k: "questions", l: "تكليف الأسئلة" },
   { k: "committee", l: "قرارات تشكيل اللجان" },
   { k: "proctor", l: "ملاحظو اللجان" },
-  { k: "form", l: "النماذج" },
+  { k: "docs", l: "المحاضر والنماذج" },
+  { k: "form", l: "النماذج المرفوعة" },
   { k: "omr", l: "التصحيح الآلي" },
 ] as const;
 type Tab = (typeof TABS)[number]["k"];
@@ -175,6 +177,15 @@ function ExamsPage() {
         .ex-question-content .ph-hint{display:none}
         .ex-question-content .ex-question-signature{margin-top:auto;padding-top:2mm}
 
+        .ex-decision.ex-doc{font-size:10.5pt!important;line-height:1.45!important;padding-top:0}
+        .ex-doc th,.ex-doc td{padding:1mm 1.5mm!important}
+        .ex-doc .ph-logo{height:18mm}
+        .ex-doc .ph-hint{display:none}
+        .ex-doc .ex-doc-block{margin-top:2mm;width:100%}
+        .ex-doc p{margin:0 0 1mm}
+        .ex-doc .ex-doc-title{font-weight:700}
+        .ex-doc .ex-doc-area{border:1px solid var(--print-rule);padding:1.5mm;min-height:12mm;white-space:pre-wrap;overflow-wrap:anywhere;text-align:right}
+        .ex-doc .ex-doc-notes{margin:2mm 0 0;padding-inline-start:5mm;font-size:9pt;line-height:1.4;list-style:disc}
         .ex-preview-document{width:190mm;margin:12px auto;color:var(--print-ink);background:var(--print-paper)}
         .ex-preview-document .ex-print{display:block!important;position:static!important;visibility:visible!important;pointer-events:auto!important;width:190mm}
         .ex-preview-document table{width:100%;border-collapse:collapse}
@@ -220,6 +231,7 @@ function ExamsPage() {
         )}
         {tab === "committee" && <ExamCommitteeDecisions rows={of("committee")} reload={load} onPrint={(records) => doPrint({ mode: "decision", kind: "committee_decision", rows: records })} legacy={<RecordsTab kind="committee" rows={of("committee").filter((r) => !r.data["record_type"])} allRows={rows} people={people} asg={asg} reload={load} onPrint={doPrint} />} />}
         {tab === "proctor" && <Proctors rows={of("proctor")} people={people} reload={load} onPrint={doPrint} />}
+        {tab === "docs" && <ExamFilledForms rows={of(EXAM_DOC_KIND)} people={people} reload={load} onPrint={(records) => doPrint({ mode: "form", kind: EXAM_DOC_KIND, rows: records })} />}
         {tab === "form" && <Forms rows={of("form")} reload={load} />}
         {tab === "omr" && <OmrGrading teachers={people.filter((p) => p.teacher).map((p) => ({ id: p.id, name: p.name }))} />}
       </main>
@@ -839,6 +851,7 @@ function PrintView({ p }: { p: { mode: "table" | "decision" | "decl" | "form"; k
   </div>;
   if (p.kind === "question_mirror" && p.rows[0]) return <MirrorPrintView r={p.rows[0]} />;
   if (p.kind === "committee_decision") return <CommitteePrintView rows={p.rows} />;
+  if (p.kind === EXAM_DOC_KIND) return <ExamDocPrintView rows={p.rows} />;
   if (p.mode === "form" && p.kind === "questions") return (
     <div className="ex-print ex-question-print" dir="rtl">
       {p.rows.map((r) => { const its = readQuestionDecision(r.data).items; return (

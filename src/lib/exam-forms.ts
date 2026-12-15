@@ -121,7 +121,7 @@ export const EXAM_FORMS: ExamFormDef[] = [
     fields: [{ ...STUDENT, label: "اسم الطالب رباعياً" }, { key: "seat", label: "رقم الجلوس" }, { key: "grade", label: "الصف" }, SUBJECT, PERIOD, { key: "term", label: "الفصل الدراسي", type: "choice", options: ["الأول", "الثاني"] }, DAY, { key: "method", label: "وسيلة الغش", type: "area", req: true }, { key: "supervisor", label: "مشرف اللجان", type: "person" }],
     blocks: [
       { t: "grid", keys: ["student", "seat"], cols: 2 },
-      { t: "grid", keys: ["grade", "subject", "period", "term", "date:day", "date"], cols: 6 },
+      { t: "grid", keys: ["grade", "subject", "period", "term", "date:day", "date"], cols: 3 },
       { t: "area", key: "method", title: "وسيلة الغش:" },
       { t: "grid", keys: ["student", "sign:التوقيع"], cols: 2 },
       { t: "signers", key: "proctors", rows: [{}, {}], firstLabel: "اسم الملاحظ", extra: "رقم اللجنة" },
@@ -193,4 +193,4 @@ export function examFormData(def: ExamFormDef, values: ExamFormValues, principal
 }
 
 export const examFormSummary = (def: ExamFormDef, values: ExamFormValues) =>
-  [values["student"] || values["reserve"] || values["subject"], values["grade"], values["period"] && `الفترة ${values["period"]}`].filter(Boolean).join(" · ");
+  [values["student"] || values["reserve"], values["subject"], values["grade"], values["period"] && `الفترة ${values["period"]}`].filter(Boolean).join(" · ");
