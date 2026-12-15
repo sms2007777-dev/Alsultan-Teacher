@@ -39,7 +39,7 @@ export const extractSchedule = createServerFn({ method: "POST" })
     const text: string = await cachedAi(["schedule", system, hint, data.images], async () => {
     const { generateChatCompletion } = await import("@lovable.dev/ai-gateway");
     const json = await generateChatCompletion({
-        model: "google/gemini-2.5-pro",
+        model: "google/gemini-3.1-pro-preview",
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: system },
