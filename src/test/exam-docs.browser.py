@@ -26,7 +26,7 @@ async def run(p,size,tag):
    await page.goto('http://localhost:8080/exams',wait_until='domcontentloaded')
    await page.get_by_role('button',name='المحاضر والنماذج',exact=True).click()
    form=page.get_by_label('النموذج',exact=True)
-   await expect(form.get_by_role('option')).to_have_count(9)
+   await expect(form.get_by_role('option')).to_have_count(24)
    await form.select_option(label='محضر غياب طالب عن الاختبار')
    await page.get_by_role('button',name='حفظ النموذج',exact=True).click()
    await expect(page.get_by_text('أدخل اسم الطالب',exact=True)).to_be_visible()

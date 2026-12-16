@@ -117,7 +117,7 @@ export function ExamFilledForms({ rows, people, reload, onPrint }: { rows: Rec[]
         <div className="mt-4 flex flex-wrap gap-2">
           <Button onClick={() => void save(false)} disabled={busy}><Save className="h-4 w-4" /> {editId ? "حفظ التعديلات" : "حفظ النموذج"}</Button>
           <Button variant="outline" onClick={() => void save(true)} disabled={busy}><Printer className="h-4 w-4" /> حفظ وطباعة</Button>
-          <Button variant="outline" onClick={() => onPrint([{ id: "blank", kind: EXAM_DOC_KIND, created_at: "", data: { form: def.id, principal } }])}><Printer className="h-4 w-4" /> طباعة فارغ</Button>
+          <Button variant="outline" onClick={() => onPrint([{ id: "blank", kind: EXAM_DOC_KIND, created_at: "", data: { form: def.id, principal, yr: "1448هـ", round: "الأول والثاني" } }])}><Printer className="h-4 w-4" /> طباعة فارغ</Button>
           {editId && <Button variant="outline" onClick={reset}>إلغاء التعديل</Button>}
         </div>
       </div>
@@ -145,7 +145,7 @@ function Sheet({ def, v, pageRows }: { def: ExamFormDef; v: ExamFormValues; page
   const name = (k: string) => v[k] || "";
   return (
     <div className={`ex-decision ex-doc${def.landscape ? " ex-doc-landscape" : ""}`} data-school-stamp-target>
-      <PrintHeader title={def.title} />
+      <PrintHeader title={def.title} sub={def.fields.some((f) => f.key === "yr") ? `العام الدراسي ${v["yr"] || "1448هـ"}` : undefined} />
       {def.blocks.map((b, bi) => {
         if (b.t === "text") return <div key={bi} className="ex-doc-block">{b.lines.map((l, i) => <p key={i}>{fillExamText(def, v, l, fmt)}</p>)}</div>;
         if (b.t === "grid") {
@@ -164,7 +164,7 @@ function Sheet({ def, v, pageRows }: { def: ExamFormDef; v: ExamFormValues; page
             {grouped && <tr>{b.index && <th rowSpan={2}>م</th>}{groups.map((g, i) => <th key={i} colSpan={g.count}>{fillExamText(def, v, g.label, fmt)}</th>)}</tr>}
             <tr>{b.index && !grouped && <th>م</th>}{b.cols.map((c) => <th key={c.key}>{fillExamText(def, v, c.label, fmt)}</th>)}</tr></thead>
             <tbody>{rows.map((r, i) => <tr key={i}>{b.index && <td>{arDigits(String(i + 1))}</td>}{b.cols.map((c) => <td key={c.key} style={{ height: c.type === "namesign" ? "11mm" : "6mm" }}>{c.type === "sign" ? "" : c.type === "namesign" ? <>الاسم: {r[c.key] ?? ""}<br />التوقيع:</> : c.type === "day" ? (r[c.of ?? ""] ? dayName(r[c.of ?? ""]!) : "") : c.type === "date" || c.type === "daydate" ? (r[c.key] ? `${c.type === "daydate" ? dayName(r[c.key]!) + " " : ""}${hijri(r[c.key]!)}` : "") : r[c.key] ?? ""}</td>)}</tr>)}
-            {b.sum && saved.length > 0 && <tr>{b.index && <th>المجموع</th>}{b.cols.map((c, i) => <th key={c.key}>{b.sum?.includes(c.key) ? arDigits(String(examRowsTotal(saved, c.key))) : i === 0 && !b.index ? "المجموع" : ""}</th>)}</tr>}
+            {b.sum && saved.some((r) => Object.values(r).some(Boolean)) && <tr>{b.index && <th>المجموع</th>}{b.cols.map((c, i) => <th key={c.key}>{b.sum?.includes(c.key) ? arDigits(String(examRowsTotal(saved, c.key))) : i === 0 && !b.index ? "المجموع" : ""}</th>)}</tr>}
             </tbody></table></div>;
         }
         if (b.t === "tally") {
@@ -192,7 +192,7 @@ export function ExamDocPrintView({ rows }: { rows: Rec[] }) {
     const def = examFormDef(r.data["form"]);
     if (!def) return [];
     const blocks = def.blocks.filter((b): b is RowsBlock => b.t === "rows");
-    const limit = def.id === "papers_flow" ? 6 : def.landscape ? 15 : 26;
+    const limit = def.id === "papers_flow" ? 5 : def.id === "call_sheet" ? 8 : def.landscape ? 8 : 18;
     const pages = Math.max(1, ...blocks.map((b) => Math.ceil((readExamRows(r.data, b.key).length || b.min) / limit)));
     return Array.from({ length: pages }, (_, i) => <Sheet key={`${r.id}-${i}`} def={def} v={r.data} pageRows={Object.fromEntries(blocks.map((b) => { const data = orderedExamRows(readExamRows(r.data, b.key)); const all = data.length ? data : Array.from({ length: b.min }, () => ({})); return [b.key, all.slice(i * limit, (i + 1) * limit)]; }))} />);
   })}</div>;
