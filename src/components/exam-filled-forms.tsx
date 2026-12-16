@@ -189,7 +189,7 @@ function Sheet({ def, v, pageRows }: { def: ExamFormDef; v: ExamFormValues; page
             {grouped && <tr>{leaves.map((l, i) => l.group ? <th key={i} style={narrow(l)}>{l.label}</th> : null)}</tr>}</thead>
             <tbody>{b.rows.flatMap((label, r) => pair.map((p, pi) => {
               const idx = r * pair.length + pi;
-              return <tr key={idx}>{pi === 0 && <td rowSpan={pair.length} style={b.pair ? { whiteSpace: "pre-line", fontWeight: 700 } : { textAlign: "right" }}>{filled(def, v, label)}</td>}{b.pair && <td>{p}</td>}{leaves.map((l, i) => {
+              return <tr key={idx}>{pi === 0 && <td rowSpan={pair.length} style={b.pair ? { whiteSpace: "pre-line", fontWeight: 700 } : b.rows.some((x) => x.length > 20) ? { textAlign: "right" } : undefined}>{filled(def, v, label)}</td>}{b.pair && <td>{p}</td>}{leaves.map((l, i) => {
                 const val = l.col.type === "blank" ? "" : v[matrixKey(b.key, idx, l.col.key)] ?? "";
                 return <td key={i} style={{ height: "6mm" }}>{l.option ? (val === l.option ? "✓" : "") : l.col.type === "tick" ? (val ? "✓" : "") : l.col.type === "time" ? arDigits(val) : val}</td>;
               })}</tr>;
