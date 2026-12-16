@@ -30,6 +30,7 @@ import { Route as AuthenticatedDocRequestsRouteImport } from './routes/_authenti
 import { Route as AuthenticatedEducationalLibraryRouteImport } from './routes/_authenticated/educational-library'
 import { Route as AuthenticatedExamsRouteImport } from './routes/_authenticated/exams'
 import { Route as AuthenticatedExternalEvalRouteImport } from './routes/_authenticated/external-eval'
+import { Route as AuthenticatedGamesRouteImport } from './routes/_authenticated/games'
 import { Route as AuthenticatedGrowthRouteImport } from './routes/_authenticated/growth'
 import { Route as AuthenticatedMadrasatiRouteImport } from './routes/_authenticated/madrasati'
 import { Route as AuthenticatedParticipationRouteImport } from './routes/_authenticated/participation'
@@ -50,6 +51,7 @@ import { Route as DocRequestTokenRouteImport } from './routes/doc-request.$token
 import { Route as ParentFollowupTokenRouteImport } from './routes/parent-followup.$token'
 import { Route as ParentPartnershipSurveyTokenRouteImport } from './routes/parent-partnership-survey.$token'
 import { Route as ParticipateTokenRouteImport } from './routes/participate.$token'
+import { Route as PlayDirectionsRouteImport } from './routes/play.directions'
 import { Route as QTokenRouteImport } from './routes/q.$token'
 import { Route as SurveyTokenRouteImport } from './routes/survey.$token'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
@@ -206,6 +208,11 @@ const AuthenticatedExternalEvalRoute =
     path: '/external-eval',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedGamesRoute = AuthenticatedGamesRouteImport.update({
+  id: '/games',
+  path: '/games',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedGrowthRoute = AuthenticatedGrowthRouteImport.update({
   id: '/growth',
   path: '/growth',
@@ -311,6 +318,11 @@ const ParentPartnershipSurveyTokenRoute =
 const ParticipateTokenRoute = ParticipateTokenRouteImport.update({
   id: '/participate/$token',
   path: '/participate/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlayDirectionsRoute = PlayDirectionsRouteImport.update({
+  id: '/play/directions',
+  path: '/play/directions',
   getParentRoute: () => rootRouteImport,
 } as any)
 const QTokenRoute = QTokenRouteImport.update({
@@ -593,6 +605,7 @@ export interface FileRoutesByFullPath {
   '/educational-library': typeof AuthenticatedEducationalLibraryRoute
   '/exams': typeof AuthenticatedExamsRoute
   '/external-eval': typeof AuthenticatedExternalEvalRoute
+  '/games': typeof AuthenticatedGamesRoute
   '/growth': typeof AuthenticatedGrowthRoute
   '/madrasati': typeof AuthenticatedMadrasatiRoute
   '/participation': typeof AuthenticatedParticipationRoute
@@ -613,6 +626,7 @@ export interface FileRoutesByFullPath {
   '/parent-followup/$token': typeof ParentFollowupTokenRoute
   '/parent-partnership-survey/$token': typeof ParentPartnershipSurveyTokenRoute
   '/participate/$token': typeof ParticipateTokenRoute
+  '/play/directions': typeof PlayDirectionsRoute
   '/q/$token': typeof QTokenRoute
   '/survey/$token': typeof SurveyTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -678,6 +692,7 @@ export interface FileRoutesByTo {
   '/educational-library': typeof AuthenticatedEducationalLibraryRoute
   '/exams': typeof AuthenticatedExamsRoute
   '/external-eval': typeof AuthenticatedExternalEvalRoute
+  '/games': typeof AuthenticatedGamesRoute
   '/growth': typeof AuthenticatedGrowthRoute
   '/madrasati': typeof AuthenticatedMadrasatiRoute
   '/participation': typeof AuthenticatedParticipationRoute
@@ -698,6 +713,7 @@ export interface FileRoutesByTo {
   '/parent-followup/$token': typeof ParentFollowupTokenRoute
   '/parent-partnership-survey/$token': typeof ParentPartnershipSurveyTokenRoute
   '/participate/$token': typeof ParticipateTokenRoute
+  '/play/directions': typeof PlayDirectionsRoute
   '/q/$token': typeof QTokenRoute
   '/survey/$token': typeof SurveyTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -766,6 +782,7 @@ export interface FileRoutesById {
   '/_authenticated/educational-library': typeof AuthenticatedEducationalLibraryRoute
   '/_authenticated/exams': typeof AuthenticatedExamsRoute
   '/_authenticated/external-eval': typeof AuthenticatedExternalEvalRoute
+  '/_authenticated/games': typeof AuthenticatedGamesRoute
   '/_authenticated/growth': typeof AuthenticatedGrowthRoute
   '/_authenticated/madrasati': typeof AuthenticatedMadrasatiRoute
   '/_authenticated/participation': typeof AuthenticatedParticipationRoute
@@ -786,6 +803,7 @@ export interface FileRoutesById {
   '/parent-followup/$token': typeof ParentFollowupTokenRoute
   '/parent-partnership-survey/$token': typeof ParentPartnershipSurveyTokenRoute
   '/participate/$token': typeof ParticipateTokenRoute
+  '/play/directions': typeof PlayDirectionsRoute
   '/q/$token': typeof QTokenRoute
   '/survey/$token': typeof SurveyTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -854,6 +872,7 @@ export interface FileRouteTypes {
     | '/educational-library'
     | '/exams'
     | '/external-eval'
+    | '/games'
     | '/growth'
     | '/madrasati'
     | '/participation'
@@ -874,6 +893,7 @@ export interface FileRouteTypes {
     | '/parent-followup/$token'
     | '/parent-partnership-survey/$token'
     | '/participate/$token'
+    | '/play/directions'
     | '/q/$token'
     | '/survey/$token'
     | '/.lovable/oauth/consent'
@@ -939,6 +959,7 @@ export interface FileRouteTypes {
     | '/educational-library'
     | '/exams'
     | '/external-eval'
+    | '/games'
     | '/growth'
     | '/madrasati'
     | '/participation'
@@ -959,6 +980,7 @@ export interface FileRouteTypes {
     | '/parent-followup/$token'
     | '/parent-partnership-survey/$token'
     | '/participate/$token'
+    | '/play/directions'
     | '/q/$token'
     | '/survey/$token'
     | '/.lovable/oauth/consent'
@@ -1026,6 +1048,7 @@ export interface FileRouteTypes {
     | '/_authenticated/educational-library'
     | '/_authenticated/exams'
     | '/_authenticated/external-eval'
+    | '/_authenticated/games'
     | '/_authenticated/growth'
     | '/_authenticated/madrasati'
     | '/_authenticated/participation'
@@ -1046,6 +1069,7 @@ export interface FileRouteTypes {
     | '/parent-followup/$token'
     | '/parent-partnership-survey/$token'
     | '/participate/$token'
+    | '/play/directions'
     | '/q/$token'
     | '/survey/$token'
     | '/.lovable/oauth/consent'
@@ -1108,6 +1132,7 @@ export interface RootRouteChildren {
   ParentFollowupTokenRoute: typeof ParentFollowupTokenRoute
   ParentPartnershipSurveyTokenRoute: typeof ParentPartnershipSurveyTokenRoute
   ParticipateTokenRoute: typeof ParticipateTokenRoute
+  PlayDirectionsRoute: typeof PlayDirectionsRoute
   QTokenRoute: typeof QTokenRoute
   SurveyTokenRoute: typeof SurveyTokenRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
@@ -1263,6 +1288,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedExternalEvalRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/games': {
+      id: '/_authenticated/games'
+      path: '/games'
+      fullPath: '/games'
+      preLoaderRoute: typeof AuthenticatedGamesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/growth': {
       id: '/_authenticated/growth'
       path: '/growth'
@@ -1401,6 +1433,13 @@ declare module '@tanstack/react-router' {
       path: '/participate/$token'
       fullPath: '/participate/$token'
       preLoaderRoute: typeof ParticipateTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/play/directions': {
+      id: '/play/directions'
+      path: '/play/directions'
+      fullPath: '/play/directions'
+      preLoaderRoute: typeof PlayDirectionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/q/$token': {
@@ -1745,6 +1784,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedEducationalLibraryRoute: typeof AuthenticatedEducationalLibraryRoute
   AuthenticatedExamsRoute: typeof AuthenticatedExamsRoute
   AuthenticatedExternalEvalRoute: typeof AuthenticatedExternalEvalRoute
+  AuthenticatedGamesRoute: typeof AuthenticatedGamesRoute
   AuthenticatedGrowthRoute: typeof AuthenticatedGrowthRoute
   AuthenticatedMadrasatiRoute: typeof AuthenticatedMadrasatiRoute
   AuthenticatedParticipationRoute: typeof AuthenticatedParticipationRoute
@@ -1813,6 +1853,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedEducationalLibraryRoute: AuthenticatedEducationalLibraryRoute,
   AuthenticatedExamsRoute: AuthenticatedExamsRoute,
   AuthenticatedExternalEvalRoute: AuthenticatedExternalEvalRoute,
+  AuthenticatedGamesRoute: AuthenticatedGamesRoute,
   AuthenticatedGrowthRoute: AuthenticatedGrowthRoute,
   AuthenticatedMadrasatiRoute: AuthenticatedMadrasatiRoute,
   AuthenticatedParticipationRoute: AuthenticatedParticipationRoute,
@@ -1898,6 +1939,7 @@ const rootRouteChildren: RootRouteChildren = {
   ParentFollowupTokenRoute: ParentFollowupTokenRoute,
   ParentPartnershipSurveyTokenRoute: ParentPartnershipSurveyTokenRoute,
   ParticipateTokenRoute: ParticipateTokenRoute,
+  PlayDirectionsRoute: PlayDirectionsRoute,
   QTokenRoute: QTokenRoute,
   SurveyTokenRoute: SurveyTokenRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
