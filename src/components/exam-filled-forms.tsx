@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { PrintHeader } from "@/components/print-header";
 import { hijri, dayName, todayIso } from "@/lib/accountability";
 import { arDigits } from "@/lib/schedule-utils";
-import { BLANK, EXAM_FORMS, examFieldText, examFormData, examFormDef, examFormIssue, examFormSummary, fillExamText, gridLabel, signerKey, type ExamField, type ExamFormDef, type ExamFormValues } from "@/lib/exam-forms";
+import { BLANK, EXAM_FORMS, EXAM_FORM_GROUPS, orderedExamRows, readExamRows, examRowsTotal, examRowsTally, examFieldText, examFormData, examFormDef, examFormIssue, examFormSummary, fillExamText, gridLabel, signerKey, type ExamBlock, type ExamRow, type ExamField, type ExamFormDef, type ExamFormValues } from "@/lib/exam-forms";
 
 type Rec = { id: string; kind: string; data: Record<string, string>; created_at: string };
 const card = "rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5";
@@ -25,9 +25,25 @@ function FieldInput({ field, value, onChange }: { field: ExamField; value: strin
   return <label className="text-sm"><span className="mb-1 block font-medium">{label}</span><input className={inp} type={field.type === "date" ? "date" : field.type === "time" ? "time" : "text"} list={field.type === "person" ? "exam-doc-people" : undefined} value={value} onChange={(e) => onChange(e.target.value)} /></label>;
 }
 
+type RowsBlock = Extract<ExamBlock, { t: "rows" }>;
+function RowsEditor({ block, values, set, def }: { def: ExamFormDef; block: RowsBlock; values: ExamFormValues; set: (k: string, v: string) => void }) {
+  const rows = readExamRows(values, block.key);
+  const update = (index: number, key: string, value: string) => set(block.key, JSON.stringify(rows.map((r, i) => i === index ? { ...r, [key]: value } : r)));
+  return <section className="mt-4 space-y-3 border-t border-border pt-3" aria-label={block.title || "صفوف الكشف"}>
+    <h3 className="font-bold">{block.title || "بيانات الكشف"} ({arDigits(String(rows.length))})</h3>
+    <p className="text-xs text-muted-foreground">أضف الصفوف وعبئ بياناتها. تُترك التوقيعات للتوقيع عند الطباعة.</p>
+    {rows.map((r, i) => <fieldset key={i} className="rounded-xl border border-border p-3">
+      <legend className="px-2 text-sm font-bold">الصف {arDigits(String(i + 1))}</legend>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{block.cols.filter((c) => !["sign", "day"].includes(c.type ?? "text")).map((c) => <FieldInput key={c.key} field={{ key: c.key, label: `${c.group ? fillExamText(def, values, c.group, fmt) + " — " : ""}${c.type === "namesign" ? c.label + " — الاسم" : c.label} (${i + 1})`, ...(c.type === "num" ? {} : { type: c.type === "daydate" ? "date" : c.type === "namesign" ? "person" : c.type === "choice" || c.type === "person" || c.type === "date" ? c.type : "text" }), ...(c.options ? { options: c.options } : {}) }} value={r[c.key] ?? ""} onChange={(v) => update(i, c.key, v)} />)}</div>
+      <Button variant="outline" size="sm" className="mt-3" onClick={() => set(block.key, JSON.stringify(rows.filter((_, n) => n !== i)))}>حذف الصف {arDigits(String(i + 1))}</Button>
+    </fieldset>)}
+    <Button variant="outline" onClick={() => set(block.key, JSON.stringify([...rows, {}]))}>إضافة صف{block.title ? ` — ${block.title}` : ""}</Button>
+  </section>;
+}
+
 export function ExamFilledForms({ rows, people, reload, onPrint }: { rows: Rec[]; people: { name: string; role: string }[]; reload: () => Promise<void>; onPrint: (rows: Rec[]) => void }) {
   const [formId, setFormId] = useState(EXAM_FORMS[0]!.id);
-  const [values, setValues] = useState<ExamFormValues>({ date: todayIso() });
+  const [values, setValues] = useState<ExamFormValues>({ date: todayIso(), yr: "1448هـ", round: "الأول والثاني" });
   const [editId, setEditId] = useState<string | null>(null);
   const [principal, setPrincipal] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,7 +52,7 @@ export function ExamFilledForms({ rows, people, reload, onPrint }: { rows: Rec[]
   const set = (key: string, v: string) => setValues((prev) => ({ ...prev, [key]: v }));
   const saved = useMemo(() => rows.filter((r) => examFormDef(r.data["form"])), [rows]);
   const shown = saved.filter((r) => r.data["form"] === formId);
-  const reset = () => { setEditId(null); setValues({ date: todayIso() }); };
+  const reset = () => { setEditId(null); setValues({ date: todayIso(), yr: "1448هـ", round: "الأول والثاني" }); };
 
   async function save(printAfter: boolean) {
     const issue = examFormIssue(def, values);
@@ -76,7 +92,7 @@ export function ExamFilledForms({ rows, people, reload, onPrint }: { rows: Rec[]
       <div className={card}>
         <h2 className="mb-3 font-bold">{editId ? "تعديل نموذج محفوظ" : "تعبئة محضر أو نموذج"}</h2>
         <label className="mb-4 block text-sm"><span className="mb-1 block font-medium">النموذج</span>
-          <select aria-label="النموذج" className={inp} value={formId} disabled={!!editId} onChange={(e) => { setFormId(e.target.value); reset(); }}>{EXAM_FORMS.map((f) => <option key={f.id} value={f.id}>{f.title}</option>)}</select>
+          <select aria-label="النموذج" className={inp} value={formId} disabled={!!editId} onChange={(e) => { setFormId(e.target.value); reset(); }}>{EXAM_FORM_GROUPS.map((g) => <optgroup key={g.label} label={g.label}>{g.forms.map((f) => <option key={f.id} value={f.id}>{f.title}</option>)}</optgroup>)}</select>
         </label>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {def.fields.map((f) => <FieldInput key={f.key} field={f} value={values[f.key] ?? ""} onChange={(v) => set(f.key, v)} />)}
@@ -95,7 +111,7 @@ export function ExamFilledForms({ rows, people, reload, onPrint }: { rows: Rec[]
         ) : b.t === "boxes" ? (
           <div key={bi} className="mt-4 grid gap-3 border-t border-border pt-3 sm:grid-cols-2">{b.items.map((label, i) => (
             <label key={i} className="text-sm"><span className="mb-1 block font-medium">{label}</span><input list="exam-doc-people" className={inp} value={values[signerKey(b.key, i, "name")] ?? ""} onChange={(e) => set(signerKey(b.key, i, "name"), e.target.value)} /></label>))}</div>
-        ) : b.t === "principal" ? (
+        ) : b.t === "rows" ? <RowsEditor key={bi} def={def} block={b} values={values} set={set} /> : b.t === "principal" ? (
           <label key={bi} className="mt-4 block border-t border-border pt-3 text-sm"><span className="mb-1 block font-medium">مدير المدرسة</span><input className={inp} value={values["principal"] ?? principal} onChange={(e) => set("principal", e.target.value)} /></label>
         ) : null)}
         <div className="mt-4 flex flex-wrap gap-2">
@@ -124,11 +140,11 @@ export function ExamFilledForms({ rows, people, reload, onPrint }: { rows: Rec[]
   );
 }
 
-function Sheet({ def, v }: { def: ExamFormDef; v: ExamFormValues }) {
+function Sheet({ def, v, pageRows }: { def: ExamFormDef; v: ExamFormValues; pageRows?: Record<string, ExamRow[]> }) {
   const cell = (token: string) => { const text = token.startsWith("sign:") ? "" : examFieldText(def, v, token, fmt); return text === BLANK ? "" : text; };
   const name = (k: string) => v[k] || "";
   return (
-    <div className="ex-decision ex-doc" data-school-stamp-target>
+    <div className={`ex-decision ex-doc${def.landscape ? " ex-doc-landscape" : ""}`} data-school-stamp-target>
       <PrintHeader title={def.title} />
       {def.blocks.map((b, bi) => {
         if (b.t === "text") return <div key={bi} className="ex-doc-block">{b.lines.map((l, i) => <p key={i}>{fillExamText(def, v, l, fmt)}</p>)}</div>;
@@ -137,6 +153,23 @@ function Sheet({ def, v }: { def: ExamFormDef; v: ExamFormValues }) {
           const lines: string[][] = [];
           for (let i = 0; i < b.keys.length; i += cols) lines.push(b.keys.slice(i, i + cols));
           return <div key={bi} className="ex-doc-block">{b.title && <p className="ex-doc-title">{b.title}</p>}<table><tbody>{lines.map((line, i) => <tr key={i}>{line.map((token) => [<th key={`${token}-l`} style={{ width: `${cols > 3 ? 0 : 28}mm` }}>{gridLabel(def, token)}</th>, <td key={`${token}-v`}>{cell(token)}</td>])}</tr>)}</tbody></table></div>;
+        }
+        if (b.t === "rows") {
+          const saved = pageRows?.[b.key] ?? readExamRows(v, b.key);
+          const rows = saved.length || pageRows ? saved : Array.from({ length: b.min }, () => ({} as ExamRow));
+          const groups: { label: string; count: number }[] = [];
+          b.cols.forEach((c) => { const label = c.group ?? ""; const prev = groups[groups.length - 1]; if (prev?.label === label) prev.count++; else groups.push({ label, count: 1 }); });
+          const grouped = b.cols.some((c) => c.group);
+          return <div key={bi} className="ex-doc-block">{b.title && <p className="ex-doc-title">{b.title}</p>}<table className="ex-doc-rows"><thead>
+            {grouped && <tr>{b.index && <th rowSpan={2}>م</th>}{groups.map((g, i) => <th key={i} colSpan={g.count}>{fillExamText(def, v, g.label, fmt)}</th>)}</tr>}
+            <tr>{b.index && !grouped && <th>م</th>}{b.cols.map((c) => <th key={c.key}>{fillExamText(def, v, c.label, fmt)}</th>)}</tr></thead>
+            <tbody>{rows.map((r, i) => <tr key={i}>{b.index && <td>{arDigits(String(i + 1))}</td>}{b.cols.map((c) => <td key={c.key} style={{ height: c.type === "namesign" ? "11mm" : "6mm" }}>{c.type === "sign" ? "" : c.type === "namesign" ? <>الاسم: {r[c.key] ?? ""}<br />التوقيع:</> : c.type === "day" ? (r[c.of ?? ""] ? dayName(r[c.of ?? ""]!) : "") : c.type === "date" || c.type === "daydate" ? (r[c.key] ? `${c.type === "daydate" ? dayName(r[c.key]!) + " " : ""}${hijri(r[c.key]!)}` : "") : r[c.key] ?? ""}</td>)}</tr>)}
+            {b.sum && saved.length > 0 && <tr>{b.index && <th>المجموع</th>}{b.cols.map((c, i) => <th key={c.key}>{b.sum?.includes(c.key) ? arDigits(String(examRowsTotal(saved, c.key))) : i === 0 && !b.index ? "المجموع" : ""}</th>)}</tr>}
+            </tbody></table></div>;
+        }
+        if (b.t === "tally") {
+          const tallies = examRowsTally(readExamRows(v, b.rows), b.by);
+          return <div key={bi} className="ex-doc-block"><b>{b.title}</b><table><tbody><tr><th>{b.label}</th>{tallies.map((x) => <td key={x.label}>{x.label}</td>)}</tr><tr><th>{b.count}</th>{tallies.map((x) => <td key={x.label}>{arDigits(String(x.count))}</td>)}</tr></tbody></table></div>;
         }
         if (b.t === "area") {
           const text = (v[b.key] ?? "").trim();
@@ -149,11 +182,18 @@ function Sheet({ def, v }: { def: ExamFormDef; v: ExamFormValues }) {
         if (b.t === "signline") return <table key={bi} className="ex-doc-block"><tbody><tr>{b.items.map((label) => [<th key={`${label}-l`}>{label}</th>, <td key={`${label}-v`} style={{ width: "25%", height: "8mm" }} />])}</tr></tbody></table>;
         return <table key={bi} className="ex-doc-block"><tbody><tr><th style={{ width: "34mm" }}>{b.approve ? "اعتماد مدير المدرسة" : "مدير المدرسة"}</th><td>{v["principal"] || ""}</td><th style={{ width: "20mm" }}>التوقيع</th><td style={{ width: "32mm", height: "8mm" }} />{b.approve && <><th style={{ width: "18mm" }}>التاريخ</th><td style={{ width: "30mm" }}>{v["date"] ? hijri(v["date"]) : ""}</td></>}</tr></tbody></table>;
       })}
-      <ul className="ex-doc-notes">{def.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+      {def.notesTitle && <b>{def.notesTitle}</b>}<ul className="ex-doc-notes">{def.notes.map((n) => <li key={n}>{n}</li>)}</ul>
     </div>
   );
 }
 
 export function ExamDocPrintView({ rows }: { rows: Rec[] }) {
-  return <div className="ex-print hidden" dir="rtl">{rows.map((r) => { const def = examFormDef(r.data["form"]); return def ? <Sheet key={r.id} def={def} v={r.data} /> : null; })}</div>;
+  return <div className="ex-print hidden" dir="rtl">{rows.flatMap((r) => {
+    const def = examFormDef(r.data["form"]);
+    if (!def) return [];
+    const blocks = def.blocks.filter((b): b is RowsBlock => b.t === "rows");
+    const limit = def.id === "papers_flow" ? 6 : def.landscape ? 15 : 26;
+    const pages = Math.max(1, ...blocks.map((b) => Math.ceil((readExamRows(r.data, b.key).length || b.min) / limit)));
+    return Array.from({ length: pages }, (_, i) => <Sheet key={`${r.id}-${i}`} def={def} v={r.data} pageRows={Object.fromEntries(blocks.map((b) => { const data = orderedExamRows(readExamRows(r.data, b.key)); const all = data.length ? data : Array.from({ length: b.min }, () => ({})); return [b.key, all.slice(i * limit, (i + 1) * limit)]; }))} />);
+  })}</div>;
 }

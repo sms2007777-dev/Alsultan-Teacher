@@ -178,6 +178,11 @@ function ExamsPage() {
         .ex-question-content .ex-question-signature{margin-top:auto;padding-top:2mm}
 
         .ex-decision.ex-doc{font-size:10.5pt!important;line-height:1.45!important;padding-top:0}
+        .ex-doc-landscape{page:exam-landscape;width:277mm!important;font-size:9pt!important}
+        .ex-preview-document:has(.ex-doc-landscape),.ex-preview-document:has(.ex-doc-landscape) .ex-print{width:277mm!important}
+        .ex-doc-rows{table-layout:fixed}
+        .ex-doc-rows th,.ex-doc-rows td{overflow-wrap:anywhere}
+        @page exam-landscape{size:A4 landscape;margin:10mm}
         .ex-doc th,.ex-doc td{padding:1mm 1.5mm!important}
         .ex-doc .ph-logo{height:18mm}
         .ex-doc .ph-hint{display:none}

@@ -1,3 +1,4 @@
+import { compareGradeLabels } from "@/lib/grade-order";
 // نماذج ومحاضر الاختبارات القابلة للتعبئة: نصوصها منقولة من ملف أعمال الاختبارات المعتمد.
 export type ExamFieldType = "text" | "date" | "time" | "area" | "choice" | "multi" | "person";
 export type ExamField = { key: string; label: string; type?: ExamFieldType; options?: string[]; req?: boolean };
@@ -331,9 +332,11 @@ export function addDays(iso: string, days: number): string {
 export function readExamRows(values: ExamFormValues, key: string): ExamRow[] {
   try {
     const parsed: unknown = JSON.parse(values[key] || "[]");
-    return Array.isArray(parsed) ? parsed.filter((r): r is ExamRow => !!r && typeof r === "object") : [];
+    return Array.isArray(parsed) ? parsed.filter((r) => !!r && typeof r === "object" && !Array.isArray(r)).map((r) => Object.fromEntries(Object.entries(r as Record<string, unknown>).map(([k, v]) => [k, typeof v === "string" || typeof v === "number" ? String(v) : ""]))) : [];
   } catch { return []; }
 }
+
+export const orderedExamRows = (rows: ExamRow[]) => [...rows].sort((a, b) => compareGradeLabels(a["grade"] ?? "", b["grade"] ?? ""));
 
 export const examRowsTotal = (rows: ExamRow[], key: string) => rows.reduce((sum, r) => sum + (Number(String(r[key] ?? "").trim()) || 0), 0);
 
@@ -378,7 +381,7 @@ export function examFormData(def: ExamFormDef, values: ExamFormValues, principal
       if (b.extra) out[signerKey(b.key, i, "extra")] = (values[signerKey(b.key, i, "extra")] ?? "").trim();
     });
     if (b.t === "rows") {
-      const keys = b.cols.filter((c) => !["sign", "namesign", "day"].includes(c.type ?? "text")).map((c) => c.key);
+      const keys = b.cols.filter((c) => !["sign", "day"].includes(c.type ?? "text")).map((c) => c.key);
       const rows = readExamRows(values, b.key).map((r) => Object.fromEntries(keys.map((k) => [k, String(r[k] ?? "").trim()]))).filter((r) => Object.values(r).some(Boolean));
       out[b.key] = JSON.stringify(rows);
     }

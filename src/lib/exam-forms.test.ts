@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EXAM_FORMS, addDays, examRowsTally, examRowsTotal, readExamRows, examFieldText, examFormData, examFormDef, examFormIssue, fillExamText, gridLabel, signerKey } from "./exam-forms";
+import { EXAM_FORMS, orderedExamRows, addDays, examRowsTally, examRowsTotal, readExamRows, examFieldText, examFormData, examFormDef, examFormIssue, fillExamText, gridLabel, signerKey } from "./exam-forms";
 
 const fmt = { date: (iso: string) => `H(${iso})`, day: () => "الأحد" };
 describe("exam forms", () => {
@@ -36,6 +36,14 @@ describe("exam forms", () => {
     expect(examRowsTotal(rows, "applicants")).toBe(38);
     expect(examRowsTotal(rows, "absent")).toBe(2);
     expect(readExamRows({ rows: "{bad" }, "rows")).toEqual([]);
+  });
+  it("keeps receiver names and orders printed grades without changing source rows", () => {
+    const def = examFormDef("papers_flow")!;
+    const values = examFormData(def, { rows: JSON.stringify([{ subject: "العلوم", r1: "مستلم تجريبي" }]) }, "");
+    expect(readExamRows(values, "rows")[0]?.["r1"]).toBe("مستلم تجريبي");
+    const source = [{ grade: "السادس" }, { grade: "الأول" }, { grade: "الثالث" }];
+    expect(orderedExamRows(source).map((r) => r["grade"])).toEqual(["الأول", "الثالث", "السادس"]);
+    expect(source[0]?.grade).toBe("السادس");
   });
   it("counts absent students per subject and shifts week dates", () => {
     expect(examRowsTally([{ subject: "العلوم" }, { subject: "الرياضيات" }, { subject: " العلوم " }, { subject: "" }], "subject")).toEqual([{ label: "العلوم", count: 2 }, { label: "الرياضيات", count: 1 }]);
