@@ -6,12 +6,13 @@ import { Button } from "@/components/ui/button";
 import { PrintHeader } from "@/components/print-header";
 import { hijri, dayName, todayIso } from "@/lib/accountability";
 import { arDigits } from "@/lib/schedule-utils";
-import { BLANK, EXAM_FORMS, EXAM_FORM_GROUPS, orderedExamRows, readExamRows, examRowsTotal, examRowsTally, examFieldText, examFormData, examFormDef, examFormIssue, examFormSummary, fillExamText, gridLabel, signerKey, type ExamBlock, type ExamRow, type ExamField, type ExamFormDef, type ExamFormValues } from "@/lib/exam-forms";
+import { BLANK, EXAM_FORMS, EXAM_FORM_GROUPS, orderedExamRows, readExamRows, examRowsTotal, examRowsTally, examFieldText, examFormData, examFormDef, examFormIssue, examFormSummary, fillExamText, gridLabel, matrixKey, signerKey, type ExamBlock, type ExamRow, type ExamField, type ExamFormDef, type ExamFormValues } from "@/lib/exam-forms";
 
 type Rec = { id: string; kind: string; data: Record<string, string>; created_at: string };
 const card = "rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5";
 const inp = "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-primary";
 const fmt = { date: (iso: string) => hijri(iso), day: (iso: string) => dayName(iso) };
+const filled = (def: ExamFormDef, v: ExamFormValues, text: string) => fillExamText(def, v, text, fmt).split(BLANK).join("").trim();
 export const EXAM_DOC_KIND = "exam_doc";
 
 function FieldInput({ field, value, onChange }: { field: ExamField; value: string; onChange: (v: string) => void }) {
@@ -30,14 +31,37 @@ function RowsEditor({ block, values, set, def }: { def: ExamFormDef; block: Rows
   const rows = readExamRows(values, block.key);
   const update = (index: number, key: string, value: string) => set(block.key, JSON.stringify(rows.map((r, i) => i === index ? { ...r, [key]: value } : r)));
   return <section className="mt-4 space-y-3 border-t border-border pt-3" aria-label={block.title || "صفوف الكشف"}>
-    <h3 className="font-bold">{block.title || "بيانات الكشف"} ({arDigits(String(rows.length))})</h3>
+    <h3 className="font-bold">{block.title ? filled(def, values, block.title) : "بيانات الكشف"} ({arDigits(String(rows.length))})</h3>
     <p className="text-xs text-muted-foreground">أضف الصفوف وعبئ بياناتها. تُترك التوقيعات للتوقيع عند الطباعة.</p>
     {rows.map((r, i) => <fieldset key={i} className="rounded-xl border border-border p-3">
       <legend className="px-2 text-sm font-bold">الصف {arDigits(String(i + 1))}</legend>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{block.cols.filter((c) => !["sign", "day"].includes(c.type ?? "text")).map((c) => <FieldInput key={c.key} field={{ key: c.key, label: `${c.group ? fillExamText(def, values, c.group, fmt) + " — " : ""}${c.type === "namesign" ? c.label + " — الاسم" : c.label} (${i + 1})`, ...(c.type === "num" ? {} : { type: c.type === "daydate" ? "date" : c.type === "namesign" ? "person" : c.type === "choice" || c.type === "person" || c.type === "date" ? c.type : "text" }), ...(c.options ? { options: c.options } : {}) }} value={r[c.key] ?? ""} onChange={(v) => update(i, c.key, v)} />)}</div>
       <Button variant="outline" size="sm" className="mt-3" onClick={() => set(block.key, JSON.stringify(rows.filter((_, n) => n !== i)))}>حذف الصف {arDigits(String(i + 1))}</Button>
     </fieldset>)}
-    <Button variant="outline" onClick={() => set(block.key, JSON.stringify([...rows, {}]))}>إضافة صف{block.title ? ` — ${block.title}` : ""}</Button>
+    <Button variant="outline" onClick={() => set(block.key, JSON.stringify([...rows, {}]))}>إضافة صف{block.title && !block.title.includes("{") ? ` — ${block.title}` : ""}</Button>
+  </section>;
+}
+
+type MatrixBlock = Extract<ExamBlock, { t: "matrix" }>;
+function MatrixEditor({ block, values, set, def }: { def: ExamFormDef; block: MatrixBlock; values: ExamFormValues; set: (k: string, v: string) => void }) {
+  const cols = block.cols.filter((c) => c.type !== "blank");
+  if (!cols.length) return null;
+  const pair = block.pair ?? [""];
+  return <section className="mt-4 space-y-2 border-t border-border pt-3" aria-label={block.title || block.head[0]}>
+    <h3 className="font-bold">{block.title || block.head[0]}</h3>
+    {block.rows.flatMap((label, r) => pair.map((p, pi) => {
+      const idx = r * pair.length + pi;
+      const name = filled(def, values, label).replace(/\s+/g, " ") || `${block.head[0]} ${r + 1}`;
+      return <div key={idx} role="group" aria-label={`البند ${idx + 1}`} className="min-w-0 rounded-xl border border-border p-3">
+        <p className="mb-2 break-words text-sm font-medium">{arDigits(String(idx + 1))}. {p ? `${name} — ${p}` : name}</p>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{cols.map((c) => {
+          const k = matrixKey(block.key, idx, c.key);
+          const label = `${c.group ? filled(def, values, c.group) + " — " : ""}${c.label} (${idx + 1})`;
+          if (c.type === "tick") return <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!values[k]} onChange={(e) => set(k, e.target.checked ? "✓" : "")} />{label}</label>;
+          return <FieldInput key={k} field={{ key: k, label, type: c.type === "status" ? "choice" : c.type === "time" ? "time" : "text", ...(c.options ? { options: c.options } : {}) }} value={values[k] ?? ""} onChange={(v) => set(k, v)} />;
+        })}</div>
+      </div>;
+    }))}
   </section>;
 }
 
@@ -111,7 +135,7 @@ export function ExamFilledForms({ rows, people, reload, onPrint }: { rows: Rec[]
         ) : b.t === "boxes" ? (
           <div key={bi} className="mt-4 grid gap-3 border-t border-border pt-3 sm:grid-cols-2">{b.items.map((label, i) => (
             <label key={i} className="text-sm"><span className="mb-1 block font-medium">{label}</span><input list="exam-doc-people" className={inp} value={values[signerKey(b.key, i, "name")] ?? ""} onChange={(e) => set(signerKey(b.key, i, "name"), e.target.value)} /></label>))}</div>
-        ) : b.t === "rows" ? <RowsEditor key={bi} def={def} block={b} values={values} set={set} /> : b.t === "principal" ? (
+        ) : b.t === "rows" ? <RowsEditor key={bi} def={def} block={b} values={values} set={set} /> : b.t === "matrix" ? <MatrixEditor key={bi} def={def} block={b} values={values} set={set} /> : b.t === "principal" ? (
           <label key={bi} className="mt-4 block border-t border-border pt-3 text-sm"><span className="mb-1 block font-medium">مدير المدرسة</span><input className={inp} value={values["principal"] ?? principal} onChange={(e) => set("principal", e.target.value)} /></label>
         ) : null)}
         <div className="mt-4 flex flex-wrap gap-2">
@@ -147,7 +171,30 @@ function Sheet({ def, v, pageRows }: { def: ExamFormDef; v: ExamFormValues; page
     <div className={`ex-decision ex-doc${def.landscape ? " ex-doc-landscape" : ""}`} data-school-stamp-target>
       <PrintHeader title={def.title} sub={def.fields.some((f) => f.key === "yr") ? `العام الدراسي ${v["yr"] || "1448هـ"}` : undefined} />
       {def.blocks.map((b, bi) => {
-        if (b.t === "text") return <div key={bi} className="ex-doc-block">{b.lines.map((l, i) => <p key={i}>{fillExamText(def, v, l, fmt)}</p>)}</div>;
+        if (b.t === "text") return <div key={bi} className="ex-doc-block">{b.lines.map((l, i) => {
+          const text = fillExamText(def, v, l.replace(/^(#{1,2}|-{1,2}) /, ""), fmt);
+          if (l.startsWith("# ")) return <p key={i} className="ex-doc-title ex-doc-head">{text}</p>;
+          if (l.startsWith("## ")) return <p key={i} className="ex-doc-title">{text}</p>;
+          if (l.startsWith("-- ")) return <p key={i} style={{ paddingInlineStart: "10mm" }}>◦ {text}</p>;
+          if (l.startsWith("- ")) return <p key={i} style={{ paddingInlineStart: "4mm" }}>• {text}</p>;
+          return <p key={i}>{text}</p>;
+        })}</div>;
+        if (b.t === "matrix") {
+          const leaves = b.cols.flatMap((c) => c.type === "status" ? (c.options ?? []).map((o) => ({ col: c, label: o, group: c.label, option: o as string | null })) : [{ col: c, label: c.label, group: c.group ?? "", option: null as string | null }]);
+          const grouped = leaves.some((l) => l.group);
+          const pair = b.pair ?? [""];
+          const narrow = (l: (typeof leaves)[number]) => l.option || l.col.type === "tick" ? { width: "12mm" } : undefined;
+          return <div key={bi} className="ex-doc-block">{b.title && <p className="ex-doc-title">{b.title}</p>}<table className="ex-doc-matrix"><thead>
+            <tr>{b.head.map((h) => <th key={h} rowSpan={grouped ? 2 : 1}>{h}</th>)}{leaves.map((l, i) => !l.group ? <th key={i} rowSpan={grouped ? 2 : 1} style={narrow(l)}>{l.label}</th> : leaves[i - 1]?.group === l.group ? null : <th key={i} colSpan={leaves.filter((x, n) => n >= i && x.group === l.group && leaves.slice(i, n).every((y) => y.group === l.group)).length}>{filled(def, v, l.group)}</th>)}</tr>
+            {grouped && <tr>{leaves.map((l, i) => l.group ? <th key={i} style={narrow(l)}>{l.label}</th> : null)}</tr>}</thead>
+            <tbody>{b.rows.flatMap((label, r) => pair.map((p, pi) => {
+              const idx = r * pair.length + pi;
+              return <tr key={idx}>{pi === 0 && <td rowSpan={pair.length} style={b.pair ? { whiteSpace: "pre-line", fontWeight: 700 } : { textAlign: "right" }}>{filled(def, v, label)}</td>}{b.pair && <td>{p}</td>}{leaves.map((l, i) => {
+                const val = l.col.type === "blank" ? "" : v[matrixKey(b.key, idx, l.col.key)] ?? "";
+                return <td key={i} style={{ height: "6mm" }}>{l.option ? (val === l.option ? "✓" : "") : l.col.type === "tick" ? (val ? "✓" : "") : l.col.type === "time" ? arDigits(val) : val}</td>;
+              })}</tr>;
+            }))}</tbody></table></div>;
+        }
         if (b.t === "grid") {
           const cols = b.cols ?? 2;
           const lines: string[][] = [];
@@ -160,7 +207,7 @@ function Sheet({ def, v, pageRows }: { def: ExamFormDef; v: ExamFormValues; page
           const groups: { label: string; count: number }[] = [];
           b.cols.forEach((c) => { const label = c.group ?? ""; const prev = groups[groups.length - 1]; if (prev?.label === label) prev.count++; else groups.push({ label, count: 1 }); });
           const grouped = b.cols.some((c) => c.group);
-          return <div key={bi} className="ex-doc-block">{b.title && <p className="ex-doc-title">{b.title}</p>}<table className="ex-doc-rows"><thead>
+          return <div key={bi} className="ex-doc-block">{b.title && <p className="ex-doc-title">{fillExamText(def, v, b.title, fmt)}</p>}<table className="ex-doc-rows"><thead>
             {grouped && <tr>{b.index && <th rowSpan={2}>م</th>}{groups.map((g, i) => <th key={i} colSpan={g.count}>{fillExamText(def, v, g.label, fmt)}</th>)}</tr>}
             <tr>{b.index && !grouped && <th>م</th>}{b.cols.map((c) => <th key={c.key}>{fillExamText(def, v, c.label, fmt)}</th>)}</tr></thead>
             <tbody>{rows.map((r, i) => <tr key={i}>{b.index && <td>{arDigits(String(i + 1))}</td>}{b.cols.map((c) => <td key={c.key} style={{ height: c.type === "namesign" ? "11mm" : "6mm" }}>{c.type === "sign" ? "" : c.type === "namesign" ? <>الاسم: {r[c.key] ?? ""}<br />التوقيع:</> : c.type === "day" ? (r[c.of ?? ""] ? dayName(r[c.of ?? ""]!) : "") : c.type === "date" || c.type === "daydate" ? (r[c.key] ? `${c.type === "daydate" ? dayName(r[c.key]!) + " " : ""}${hijri(r[c.key]!)}` : "") : r[c.key] ?? ""}</td>)}</tr>)}
@@ -180,7 +227,7 @@ function Sheet({ def, v, pageRows }: { def: ExamFormDef; v: ExamFormValues; page
           <tbody>{b.rows.map((row, i) => <tr key={i}><td>{arDigits(String(i + 1))}</td><td>{name(signerKey(b.key, i, "name"))}</td>{b.job && <td>{name(signerKey(b.key, i, "job"))}</td>}<td>{b.extra ? name(signerKey(b.key, i, "extra")) : (v[signerKey(b.key, i, "role")] ?? row.role ?? "")}</td><td style={{ height: "7mm" }} /></tr>)}</tbody></table></div>;
         if (b.t === "boxes") return <table key={bi} className="ex-doc-block"><tbody><tr>{b.items.map((label, i) => <td key={i} style={{ textAlign: "right", lineHeight: 1.7 }}><b>{label}</b><br />الاسم: {name(signerKey(b.key, i, "name")) || BLANK}<br />التوقيع: {BLANK}</td>)}</tr></tbody></table>;
         if (b.t === "signline") return <table key={bi} className="ex-doc-block"><tbody><tr>{b.items.map((label) => [<th key={`${label}-l`}>{label}</th>, <td key={`${label}-v`} style={{ width: "25%", height: "8mm" }} />])}</tr></tbody></table>;
-        return <table key={bi} className="ex-doc-block"><tbody><tr><th style={{ width: "34mm" }}>{b.approve ? "اعتماد مدير المدرسة" : "مدير المدرسة"}</th><td>{v["principal"] || ""}</td><th style={{ width: "20mm" }}>التوقيع</th><td style={{ width: "32mm", height: "8mm" }} />{b.approve && <><th style={{ width: "18mm" }}>التاريخ</th><td style={{ width: "30mm" }}>{v["date"] ? hijri(v["date"]) : ""}</td></>}</tr></tbody></table>;
+        return <table key={bi} className="ex-doc-block"><tbody><tr><th style={{ width: "34mm" }}>{b.approve ? "اعتماد مدير المدرسة" : "مدير المدرسة"}</th><td>{v["principal"] || ""}</td><th style={{ width: "20mm" }}>التوقيع</th><td style={{ width: "32mm", height: "8mm" }} />{(b.approve || b.dated) && <><th style={{ width: "18mm" }}>التاريخ</th><td style={{ width: "30mm" }}>{v["date"] ? hijri(v["date"]) : ""}</td></>}</tr></tbody></table>;
       })}
       {def.notesTitle && <b>{def.notesTitle}</b>}<ul className="ex-doc-notes">{def.notes.map((n) => <li key={n}>{n}</li>)}</ul>
     </div>
@@ -193,6 +240,7 @@ export function ExamDocPrintView({ rows }: { rows: Rec[] }) {
     if (!def) return [];
     const blocks = def.blocks.filter((b): b is RowsBlock => b.t === "rows");
     const limit = def.id === "papers_flow" ? 5 : def.id === "call_sheet" ? 8 : def.landscape ? 8 : 18;
+    if (def.flow) return [<Sheet key={r.id} def={def} v={r.data} />];
     const pages = Math.max(1, ...blocks.map((b) => Math.ceil((readExamRows(r.data, b.key).length || b.min) / limit)));
     return Array.from({ length: pages }, (_, i) => <Sheet key={`${r.id}-${i}`} def={def} v={r.data} pageRows={Object.fromEntries(blocks.map((b) => { const data = orderedExamRows(readExamRows(r.data, b.key)); const all = data.length ? data : Array.from({ length: b.min }, () => ({})); return [b.key, all.slice(i * limit, (i + 1) * limit)]; }))} />);
   })}</div>;

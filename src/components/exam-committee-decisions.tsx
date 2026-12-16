@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { PrintHeader } from "@/components/print-header";
 import { arDigits } from "@/lib/schedule-utils";
 import { todayIso } from "@/lib/accountability";
-import { assignmentWork, COMMITTEES, MEMBER_ROLES, committeeDirectory, decisionData, readDecision, validateDecision, type CommitteeDecision, type CommitteePerson, type ExamRecord } from "@/lib/exam-committees";
+import { assignmentWork, committeeFileText, COMMITTEES, MEMBER_ROLES, committeeDirectory, decisionData, readDecision, validateDecision, type CommitteeDecision, type CommitteePerson, type ExamRecord } from "@/lib/exam-committees";
 
 const input = "w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-primary";
 const blankMember = () => ({ name: "", work: "", capacity: "عضو" });
@@ -97,6 +97,13 @@ export function ExamCommitteeDecisions({ rows, reload, onPrint, legacy }: { rows
     const previous = decisions.find((r) => r.data["committee"] === name);
     setDraft((d) => ({ ...d, committee: name, tasks: previous?.data["tasks"] ?? "" }));
   }
+  function fillFromFile() {
+    const text = committeeFileText(draft.committee);
+    if (!text) return;
+    if ((draft.tasks.trim() && draft.tasks !== text.tasks) && !confirm("سيُستبدل نص العبارة والمهام المكتوب في هذا القرار بنص ملف الاختبارات. متابعة؟")) return;
+    setDraft((d) => ({ ...d, phrase: text.phrase, tasks: text.tasks }));
+    toast.success("تمت تعبئة العبارة والمهام من ملف الاختبارات؛ راجعها ثم احفظ القرار");
+  }
   const shown = decisions.filter((r) => (!filter || r.data["committee"] === filter) && (!query || [r.data["committee"], r.data["members"], r.data["tasks"]].join(" ").includes(query)));
   const committeeNames = [...new Set([...COMMITTEES, ...decisions.map((r) => r.data["committee"]).filter(Boolean)])];
   return <div className="space-y-6">
@@ -127,6 +134,7 @@ export function ExamCommitteeDecisions({ rows, reload, onPrint, legacy }: { rows
     </section>
     <section className="space-y-3 border-b border-border pb-6">
       <label className="block text-sm font-bold">مهام اللجنة<textarea aria-label="مهام اللجنة" rows={7} className={`${input} mt-2 font-normal`} placeholder="الصق مهام اللجنة" value={draft.tasks} onChange={(e) => setDraft({ ...draft, tasks: e.target.value })} /></label>
+      {committeeFileText(draft.committee) && <Button variant="outline" onClick={fillFromFile}><FileText className="h-4 w-4" />تعبئة العبارة والمهام من ملف الاختبارات</Button>}
       <div className="flex flex-wrap gap-2"><Button onClick={save} disabled={busy || !ready}><Save className="h-4 w-4" />{busy ? "جارٍ الحفظ…" : editId ? "حفظ التعديلات" : "حفظ القرار ومهام اللجنة"}</Button><Button variant="outline" onClick={() => setPreview({ ...draft, principal: editId ? draft.principal : principal })}><FileText className="h-4 w-4" />معاينة</Button></div>
     </section>
     {preview && <section className="space-y-3"><Button variant="outline" onClick={() => setPreview(null)}><X className="h-4 w-4" />إغلاق المعاينة</Button><div className="overflow-x-auto"><div className="min-w-[620px] border border-border bg-card p-5"><CommitteeDocument decision={preview} /></div></div></section>}

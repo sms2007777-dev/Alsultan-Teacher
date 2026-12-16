@@ -10,6 +10,7 @@ import { printPageWithOptions, openPreparedUrl } from "@/lib/print";
 import { hijri, dayName, todayIso } from "@/lib/accountability";
 import { arDigits } from "@/lib/schedule-utils";
 import { compareGradeLabels } from "@/lib/grade-order";
+import { QUESTION_FILE_CRITERIA } from "@/lib/exam-file-texts";
 import { ExamCommitteeDecisions, CommitteePrintView, fitCommitteeDecisions } from "@/components/exam-committee-decisions";
 import { readDecision } from "@/lib/exam-committees";
 import { MIRROR_COLUMNS, MIRROR_STATUSES, isPrimaryGrade, mirrorCellKey, mirrorRowKey, mirrorRows, editedMirrorRows, readMirrorEdits, mirrorStatus, mirrorTitle, type MirrorEdits, type MirrorRow } from "@/lib/question-mirror";
@@ -189,6 +190,8 @@ function ExamsPage() {
         .ex-doc .ex-doc-block{margin-top:2mm;width:100%}
         .ex-doc p{margin:0 0 1mm}
         .ex-doc .ex-doc-title{font-weight:700}
+        .ex-doc .ex-doc-head{margin-top:2mm;font-size:11.5pt}
+        .ex-doc-matrix td{overflow-wrap:anywhere}
         .ex-doc .ex-doc-area{border:1px solid var(--print-rule);padding:1.5mm;min-height:12mm;white-space:pre-wrap;overflow-wrap:anywhere;text-align:right}
         .ex-doc .ex-doc-notes{margin:2mm 0 0;padding-inline-start:5mm;font-size:9pt;line-height:1.4;list-style:disc}
         .ex-preview-document{width:190mm;margin:12px auto;color:var(--print-ink);background:var(--print-paper)}
@@ -716,7 +719,7 @@ function QForm({ teachers, asg, onPrint, allRows, reload }: { teachers: Person[]
       <Button size="sm" variant="outline" className="mt-2" onClick={() => setItems([...items, { subject: "", grade: "", examTypes: [...rounds] }])}>+ إضافة مادة</Button>
       <label className="mt-3 block text-sm"><span className="mb-1 block font-medium">ويراعى عند بناء وإعداد الأسئلة ونماذج الإجابة المعايير والشروط التالية:</span>
         <textarea rows={8} className={inp} value={crit} onChange={(e) => { setCrit(e.target.value); setCritDirty(true); }} placeholder="الصق المعايير والشروط هنا ثم اضغط «حفظ النص»" /></label>
-      <div className="mt-1 flex items-center gap-2"><Button size="sm" variant="outline" disabled={savingCrit} onClick={saveCrit}><Save className="h-3.5 w-3.5" /> {savingCrit ? "جارٍ الحفظ…" : "حفظ النص لجميع الأجهزة"}</Button>{critDirty && <span className="text-xs text-muted-foreground">تعديلات غير محفوظة</span>}</div>
+      <div className="mt-1 flex flex-wrap items-center gap-2"><Button size="sm" variant="outline" disabled={savingCrit} onClick={saveCrit}><Save className="h-3.5 w-3.5" /> {savingCrit ? "جارٍ الحفظ…" : "حفظ النص لجميع الأجهزة"}</Button><Button size="sm" variant="outline" onClick={() => { if (crit.trim() && crit !== QUESTION_FILE_CRITERIA && !confirm("سيُستبدل النص المكتوب بمعايير ملف الاختبارات، ولن يُحفظ حتى تضغط «حفظ النص». متابعة؟")) return; setCrit(QUESTION_FILE_CRITERIA); setCritDirty(true); }}><FileText className="h-3.5 w-3.5" /> تعبئة المعايير من ملف الاختبارات</Button>{critDirty && <span className="text-xs text-muted-foreground">تعديلات غير محفوظة</span>}</div>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button disabled={busy || !t} onClick={() => saveDecision(false)}><Save className="h-4 w-4" /> {busy ? "جارٍ الحفظ…" : decisionId ? "حفظ تعديلات القرار" : "حفظ القرار"}</Button>
         <Button variant="outline" disabled={busy || !t} onClick={() => saveDecision(true)}><Printer className="h-4 w-4" /> حفظ وطباعة القرار</Button>

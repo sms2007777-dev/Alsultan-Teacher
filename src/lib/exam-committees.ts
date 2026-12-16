@@ -1,4 +1,5 @@
-export const COMMITTEES = ["لجنة التحكم والضبط", "لجنة التصحيح والمراجعة", "لجنة الإشراف والملاحظة", "لجنة الرصد وإخراج النتائج", "لجان التصحيح والمراجعة وفقًا للتخصص"] as const;
+import { COMMITTEE_FILE_TEXTS } from "@/lib/exam-file-texts";
+export const COMMITTEES = ["لجنة التحصيل الدراسي", "لجنة التحكم والضبط", "لجنة التصحيح والمراجعة", "لجنة الإشراف والملاحظة", "لجنة الرصد وإخراج النتائج", "لجان التصحيح والمراجعة وفقًا للتخصص"] as const;
 export const MEMBER_ROLES = ["رئيس", "نائب الرئيس", "مقرر", "عضو"] as const;
 export type CommitteeMember = { name: string; work: string; capacity: string };
 export type CommitteeDecision = { committee: string; phrase: string; tasks: string; principal: string; members: CommitteeMember[] };
@@ -48,3 +49,5 @@ export function validateDecision(decision: CommitteeDecision): string | null {
   if (!decision.tasks.trim()) return "الصق مهام اللجنة";
   return null;
 }
+/** عبارة القرار ومهام اللجنة كما وردت في ملف أعمال الاختبارات، أو null للجنة غير واردة فيه. */
+export const committeeFileText = (name: string) => COMMITTEE_FILE_TEXTS[name.trim()] ?? null;
