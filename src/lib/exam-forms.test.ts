@@ -1,5 +1,7 @@
+import { COMMITTEES, committeeFileText } from "./exam-committees";
+import { QUESTION_FILE_CRITERIA } from "./exam-file-texts";
 import { describe, expect, it } from "vitest";
-import { EXAM_FORMS, orderedExamRows, addDays, examRowsTally, examRowsTotal, readExamRows, examFieldText, examFormData, examFormDef, examFormIssue, fillExamText, gridLabel, signerKey } from "./exam-forms";
+import { EXAM_FORMS, orderedExamRows, addDays, examRowsTally, examRowsTotal, readExamRows, examFieldText, examFormData, examFormDef, examFormIssue, fillExamText, gridLabel, matrixKey, signerKey } from "./exam-forms";
 
 const fmt = { date: (iso: string) => `H(${iso})`, day: () => "الأحد" };
 describe("exam forms", () => {
@@ -49,5 +51,33 @@ describe("exam forms", () => {
     expect(examRowsTally([{ subject: "العلوم" }, { subject: "الرياضيات" }, { subject: " العلوم " }, { subject: "" }], "subject")).toEqual([{ label: "العلوم", count: 2 }, { label: "الرياضيات", count: 1 }]);
     expect(addDays("2026-12-13", 4)).toBe("2026-12-17");
     expect(examFieldText(examFormDef("proctor_plan")!, { week: "2026-12-13" }, "week+2", fmt)).toBe("H(2026-12-15)");
+  });
+  it("keeps every file form reachable with the approved year and without the file author's name", () => {
+    expect(EXAM_FORMS).toHaveLength(46);
+    expect(new Set(EXAM_FORMS.map((f) => f.id)).size).toBe(46);
+    const text = JSON.stringify(EXAM_FORMS);
+    expect(text).not.toContain("1447");
+    expect(text).not.toContain("المطيري");
+  });
+  it("saves only the marks and notes of a follow-up card", () => {
+    const def = examFormDef("card_needs")!;
+    const data = examFormData(def, { [matrixKey("m", 0, "st")]: "تم", [matrixKey("m", 1, "note")]: " جاهز ", stray: "x" }, "المدير");
+    expect(data[matrixKey("m", 0, "st")]).toBe("تم");
+    expect(data[matrixKey("m", 1, "note")]).toBe("جاهز");
+    expect(data[matrixKey("m", 18, "st")]).toBe("");
+    expect(data["stray"]).toBeUndefined();
+  });
+  it("requires the meeting date and fills the curriculum deadline in the first meeting minutes", () => {
+    const def = examFormDef("meeting_first")!;
+    expect(examFormIssue(def, {})).toBe("أدخل تاريخ الاجتماع");
+    const line = def.blocks.flatMap((b) => b.t === "text" ? b.lines : []).find((l) => l.includes("{finish}"))!;
+    expect(fillExamText(def, { finish: "2026-12-10" }, line, { date: (iso) => `H(${iso})`, day: (iso) => `D(${iso})` })).toContain("يوم ( D(2026-12-10) ) الموافق H(2026-12-10)");
+  });
+  it("offers the file's phrase and tasks for its committees only", () => {
+    expect(committeeFileText("لجنة التحكم والضبط")?.tasks).toContain("1. تحديد عدد الطلبة في كل لجنة");
+    expect(committeeFileText("لجنة التحصيل الدراسي")?.phrase).toContain("يقرر تشكيل لجنة التحصيل الدراسي");
+    expect(COMMITTEES.every((c) => committeeFileText(c))).toBe(true);
+    expect(committeeFileText("لجنة يدوية")).toBeNull();
+    expect(QUESTION_FILE_CRITERIA).toContain("تطبيق جدول مواصفات كل مادة دراسية.");
   });
 });

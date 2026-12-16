@@ -239,7 +239,7 @@ export function ExamDocPrintView({ rows }: { rows: Rec[] }) {
     const def = examFormDef(r.data["form"]);
     if (!def) return [];
     const blocks = def.blocks.filter((b): b is RowsBlock => b.t === "rows");
-    const limit = def.id === "papers_flow" ? 5 : def.id === "call_sheet" ? 8 : def.landscape ? 8 : 18;
+    const limit = def.id === "papers_flow" ? 5 : def.id === "grade_edit_open" ? 6 : def.id === "call_sheet" ? 8 : def.landscape ? 8 : 18;
     if (def.flow) return [<Sheet key={r.id} def={def} v={r.data} />];
     const pages = Math.max(1, ...blocks.map((b) => Math.ceil((readExamRows(r.data, b.key).length || b.min) / limit)));
     return Array.from({ length: pages }, (_, i) => <Sheet key={`${r.id}-${i}`} def={def} v={r.data} pageRows={Object.fromEntries(blocks.map((b) => { const data = orderedExamRows(readExamRows(r.data, b.key)); const all = data.length ? data : Array.from({ length: b.min }, () => ({})); return [b.key, all.slice(i * limit, (i + 1) * limit)]; }))} />);

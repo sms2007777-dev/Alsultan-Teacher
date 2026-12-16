@@ -409,7 +409,7 @@ const EXAM_REQUESTS: ExamFormDef[] = [
     fields: [{ key: "requester", label: "اسم مقدم الطلب", type: "person" }, { ...DAY, label: "التاريخ", req: false }, { key: "opinion", label: "رأي مدير المدرسة", type: "choice", options: ["الموافقة", "عدم الموافقة"] }],
     blocks: [
       { t: "text", lines: ["المكرم / مدير المدرسة", "السلام عليكم ورحمة الله وبركاته", "آمل التكرم بالموافقة على تعديل الدرجة/ الدرجات للطلبة التالية أسماؤهم، مع جزيل الشكر."] },
-      { t: "rows", key: "rows", index: true, min: 8, cols: [C_SUBJECT, C_STUDENT, C_GRADE, C_TRACK, { key: "before", label: "قبل التعديل", group: "الدرجة" }, { key: "after", label: "بعد التعديل", group: "الدرجة" }, { key: "reason", label: "سبب التعديل" }, { key: "mdate", label: "تاريخ التعديل", group: "مسجل المعلومات", type: "date" }, { key: "msign", label: "التوقيع", group: "مسجل المعلومات", type: "sign" }] },
+      { t: "rows", key: "rows", index: true, min: 6, cols: [C_SUBJECT, C_STUDENT, C_GRADE, C_TRACK, { key: "before", label: "قبل التعديل", group: "الدرجة" }, { key: "after", label: "بعد التعديل", group: "الدرجة" }, { key: "reason", label: "سبب التعديل" }, { key: "mdate", label: "تاريخ التعديل", group: "مسجل المعلومات", type: "date" }, { key: "msign", label: "التوقيع", group: "مسجل المعلومات", type: "sign" }] },
       { t: "grid", keys: ["requester", "sign:التوقيع", "date"], cols: 3 },
       { t: "choice", key: "opinion", title: "رأي مدير المدرسة/" },
       { t: "principal", dated: true },

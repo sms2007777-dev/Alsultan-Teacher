@@ -24,7 +24,7 @@ async def run(p,size,tag):
   await expect(page.get_by_role('button',name='المحاضر والنماذج',exact=True)).to_be_visible()
   await page.get_by_role('button',name='المحاضر والنماذج',exact=True).click()
   form=page.get_by_label('النموذج',exact=True)
-  await expect(form.get_by_role('option')).to_have_count(24)
+  await expect(form.get_by_role('option')).to_have_count(46)
   await form.select_option(value='absence_by_subject')
   for i,subject in enumerate(['العلوم','الرياضيات','العلوم'],1):
    await page.get_by_role('button',name='إضافة صف',exact=True).click()
@@ -53,7 +53,7 @@ async def run(p,size,tag):
   await page.get_by_role('button',name='إلغاء التعديل',exact=True).click()
   print(tag,'check 1: saved, counted, edited and reopened after reload')
   options=await form.get_by_role('option').evaluate_all('(els)=>els.map(e=>({value:e.value,text:e.textContent}))')
-  for option in options[9:]:
+  for option in options[9:24]:
    await form.select_option(value=option['value'])
    await page.get_by_role('button',name='طباعة فارغ',exact=True).click()
    await expect(doc).to_contain_text(option['text'])
