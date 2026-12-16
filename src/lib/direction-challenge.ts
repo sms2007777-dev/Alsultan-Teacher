@@ -103,7 +103,7 @@ export const arrowCode = (path: PathChallenge) => path.moves.map((move) => `${mo
 export function normalizeCipher(value: string): string {
   return value.trim()
     .replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
-    .replace(/ؤ/g, "و").replace(/ئ/g, "ي")
+    .replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/[ً-ٰٟ]/g, "")
     .replace(/[٠-٩]/g, (digit) => String(ARABIC_DIGITS.indexOf(digit)))
     .replace(/\s+/g, " ");
 }

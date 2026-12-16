@@ -1,7 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Home, Grid2X2, Users, ShieldCheck, BriefcaseBusiness, CalendarDays, FileText, ClipboardList, School, GraduationCap, ChartNoAxesCombined, Eye as PerformanceEye, Award, FlaskConical, Crown, ArrowUpLeft, Bell, Check, ChevronLeft, Eye, FolderUp, EyeOff, HeartHandshake, Inbox, LibraryBig, LogOut, Menu, NotebookPen, Send, Settings, Type, UserCog, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Home, Grid2X2, Users, ShieldCheck, BriefcaseBusiness, CalendarDays, FileText, ClipboardList, School, GraduationCap, ChartNoAxesCombined, Eye as PerformanceEye, Award, FlaskConical, Crown, ArrowUpLeft, Bell, Check, ChevronLeft, Eye, FolderUp, EyeOff, Gamepad2, HeartHandshake, Inbox, LibraryBig, LogOut, Menu, NotebookPen, Send, Settings, Type, UserCog, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { getCommunicationAccess } from "@/lib/communication.functions";
+import { participationAccess } from "@/lib/school-participation.functions";
 import { AxisIcon } from "@/components/axis-icon";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -78,6 +79,7 @@ function Index() {
   const [zoom, setZoom] = useState(1);
   const { isAdmin, isTeacher, isStaff, user } = Route.useRouteContext();
   const { data: canCommunicate } = useQuery({ queryKey: ["communication-access", user.id], queryFn: () => getCommunicationAccess(), staleTime: 30000 });
+  const { data: canManageGames } = useQuery({ queryKey: ["games-owner-access", user.id], queryFn: () => participationAccess(), staleTime: 30000 });
   const [myTasks, setMyTasks] = useState<MyTask[]>([]);
   const [capacities, setCapacities] = useState<string[]>([]);
   const [notifs, setNotifs] = useState<{ id: string; title: string; body: string; created_at: string; is_read: boolean }[]>([]);
@@ -415,6 +417,14 @@ function Index() {
               <span className="min-w-0"><span className="block font-display text-xl font-extrabold">الدخول إلى المنصة الأخرى</span><span className="mt-0.5 block text-xs font-normal text-muted-foreground">دخول مباشر بحسابك في منصة السلطان</span></span>
             </a>
           </Button>
+          {canManageGames === true && (
+            <Button asChild variant="ghost" className="section-nav-card mt-4 h-auto w-full justify-start whitespace-normal text-start">
+              <Link to="/games">
+                <span className="section-nav-glyph"><Gamepad2 className="h-6 w-6" /></span>
+                <span className="min-w-0"><span className="block font-display text-xl font-extrabold">الألعاب</span><span className="mt-0.5 block text-xs font-normal text-muted-foreground">تحدي الاتجاهات والشفرات · مشاركة بالرابط أو الباركود</span></span>
+              </Link>
+            </Button>
+          )}
         </main>
 
         <footer className="border-t border-border px-5 py-5 text-xs text-muted-foreground sm:px-8 lg:px-10">

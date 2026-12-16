@@ -120,7 +120,7 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   const pathname = useRouterState({ select: state => state.location.pathname });
-  const publicContent = /^\/(?:student-level|community-survey|doc-request|parent-followup|parent-partnership-survey|participate|q|survey)(?:\/|$)/.test(pathname);
+  const publicContent = /^\/(?:student-level|community-survey|doc-request|parent-followup|parent-partnership-survey|participate|play|q|survey)(?:\/|$)/.test(pathname);
 
   useEffect(() => {
     const onPreload = (e: Event) => { e.preventDefault(); tryAutoReload(); };

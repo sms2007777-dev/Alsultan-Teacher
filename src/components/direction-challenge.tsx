@@ -225,7 +225,7 @@ export function DirectionChallenge() {
         </>}
         {current.kind === "rotate" && <>
           <h1 className="text-xl font-bold leading-8">أدر السهم حتى يشير إلى {directionAt(current.target).name} (<span dir="ltr">{degree(current.target)}</span>) ثم اضغط تأكيد.</h1>
-          <CompassDrawing angle={angle} onAngle={answered ? undefined : setAngle} />
+          <CompassDrawing angle={angle} {...(answered ? {} : { onAngle: setAngle })} />
           <div dir="ltr" className="text-center font-display text-4xl font-black text-primary">{degree(angle)}</div>
           <label className="mt-4 block text-xs font-bold">زاوية السهم<input aria-label="زاوية السهم" type="range" min="0" max="359" value={angle} disabled={answered} onChange={(event) => setAngle(Number(event.target.value))} className="mt-3 h-[52px] w-full accent-[var(--primary)]" /></label>
           <Button className="mt-3 h-[52px] w-full" disabled={answered} onClick={answerRotation}><Check />تأكيد</Button>
@@ -267,7 +267,7 @@ function ChoiceList({ question, answered, choice, onChoose }: { question: Extrac
   return <div className="mt-4 grid grid-cols-2 gap-2">{question.options.map((option) => {
     const correct = answered && option.angle === question.answer;
     const wrong = answered && choice === option.angle && option.angle !== question.answer;
-    return <Button key={option.angle} type="button" variant={correct ? "secondary" : "outline"} disabled={answered} onClick={() => onChoose(option.angle)} className={`h-auto min-h-[60px] whitespace-normal px-2 py-3 text-sm ${correct ? "border-success bg-success/10 text-success" : wrong ? "border-destructive bg-destructive/10 text-destructive" : ""}`}>
+    return <Button key={option.angle} type="button" variant={correct ? "secondary" : "outline"} disabled={answered} onClick={() => onChoose(option.angle)} className={`h-auto min-h-[60px] whitespace-normal px-2 py-3 text-sm disabled:opacity-100 ${correct ? "border-success bg-success/10 text-success" : wrong ? "border-destructive bg-destructive/10 text-destructive" : ""}`}>
       <span>{option.name}</span><span dir="ltr" className="text-xs opacity-75">{degree(option.angle)}</span>
     </Button>;
   })}</div>;
@@ -283,7 +283,7 @@ function CompassDrawing({ angle, onAngle }: { angle: number; onAngle?: (angle: n
     const y = event.clientY - (rect.top + rect.height / 2);
     onAngle(Math.round((Math.atan2(x, -y) * 180 / Math.PI + 360) % 360));
   }
-  return <svg ref={svgRef} dir="ltr" viewBox="0 0 240 240" role="img" aria-label={onAngle ? "بوصلة قابلة للتدوير بالسحب" : `بوصلة تشير إلى زاوية ${ar(angle)} درجة`} className={`mx-auto mt-4 w-full max-w-[280px] ${onAngle ? "touch-none cursor-grab" : ""}`}
+  return <svg ref={svgRef} style={{ direction: "ltr" }} viewBox="0 0 240 240" role="img" aria-label={onAngle ? "بوصلة قابلة للتدوير بالسحب" : `بوصلة تشير إلى زاوية ${ar(angle)} درجة`} className={`mx-auto mt-4 w-full max-w-[280px] ${onAngle ? "touch-none cursor-grab" : ""}`}
     onPointerDown={(event) => { if (!onAngle) return; dragging.current = true; event.currentTarget.setPointerCapture(event.pointerId); update(event); }}
     onPointerMove={(event) => { if (dragging.current) update(event); }}
     onPointerUp={(event) => { dragging.current = false; if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }}
@@ -296,7 +296,7 @@ function CompassDrawing({ angle, onAngle }: { angle: number; onAngle?: (angle: n
 }
 
 function SunDrawing({ timeLabel }: { timeLabel: string }) {
-  return <div className="py-4 text-center"><svg dir="ltr" viewBox="0 0 200 200" role="img" aria-label={`الشمس في الساعة ${timeLabel}`} className="mx-auto size-36">
+  return <div className="py-4 text-center"><svg style={{ direction: "ltr" }} viewBox="0 0 200 200" role="img" aria-label={`الشمس في الساعة ${timeLabel}`} className="mx-auto size-36">
     {Array.from({ length: 12 }, (_, index) => <line key={index} x1="100" y1="15" x2="100" y2="34" stroke="var(--accent-gold)" strokeWidth="5" strokeLinecap="round" transform={`rotate(${index * 30} 100 100)`} />)}
     <circle cx="100" cy="100" r="43" fill="var(--accent-gold)" opacity="0.9" />
   </svg><div className="font-bold text-gold">{timeLabel}</div></div>;
@@ -306,11 +306,11 @@ function PathGrid({ path, answered, selected, onChoose }: { path: PathChallenge;
   const points = pathPoints(path);
   return <div className="mt-4">
     <div className="flex items-center justify-between text-xs text-muted-foreground"><span>الشمال ↑</span><span>كل خانة ١٠ خطوات</span></div>
-    <svg dir="ltr" viewBox="0 0 360 360" role="group" aria-label="شبكة المسار من ست خانات في ست" className="mt-2 w-full rounded-2xl border border-border bg-background">
+    <svg style={{ direction: "ltr" }} viewBox="0 0 360 360" role="group" aria-label="شبكة المسار من ست خانات في ست" className="mt-2 w-full rounded-2xl border border-border bg-background">
       {Array.from({ length: 36 }, (_, index) => {
         const x = index % 6, y = Math.floor(index / 6), point = { x, y };
         const correct = answered && samePoint(point, path.end);
-        const wrong = answered && samePoint(point, selected) && !samePoint(point, path.end);
+        const wrong = answered && samePoint(selected, point) && !samePoint(point, path.end);
         return <g key={index} role="button" tabIndex={answered ? -1 : 0} aria-disabled={answered} aria-label={`الخانة صف ${ar(y + 1)} عمود ${ar(x + 1)}`} data-testid={`grid-cell-${x}-${y}`} className={answered ? "" : "cursor-pointer focus:outline-none"} onClick={() => onChoose(point)} onKeyDown={(event) => { if (!answered && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onChoose(point); } }}>
           <rect x={x * 60 + 1} y={y * 60 + 1} width="58" height="58" rx="5" fill={correct ? "color-mix(in srgb,var(--success) 22%,var(--card))" : wrong ? "color-mix(in srgb,var(--danger) 22%,var(--card))" : "var(--card)"} stroke="var(--border)" className="focus:outline-none focus-visible:stroke-[var(--primary)] focus-visible:stroke-[3px]" />
           {correct && <text x={x * 60 + 30} y={y * 60 + 39} textAnchor="middle" fontSize="25" fontWeight="700" fill="var(--success)">✕</text>}
