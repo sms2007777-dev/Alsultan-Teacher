@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Activity, ChevronLeft, NotebookPen, ArrowUpLeft, AlertTriangle, CalendarClock, CheckCircle2, ClipboardList, FileSignature, RefreshCw, UserX } from "lucide-react";
+import { Activity, ChevronLeft, NotebookPen, ArrowUpLeft, AlertTriangle, CalendarClock, CheckCircle2, ClipboardList, FileSignature, LogOut, RefreshCw, UserX } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ar } from "@/lib/schedule-utils";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,8 @@ type Overview = {
   overdue_plan_items: { plan: string; text: string; due: string; owner: string | null }[];
   open_actions: { teacher: string; title: string; due: string | null; kind: string }[];
 };
-type Key = "abs" | "sub" | "late" | "circ" | "actions" | "weekly";
+type Departure = { date: string | null; missing: { name: string; staff: boolean }[]; invalid: { name: string; staff: boolean; time: string }[] };
+type Key = "abs" | "sub" | "late" | "dep" | "circ" | "actions" | "weekly";
 const weekStart = (d: string) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() - x.getDay()); return iso(x); };
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const hij = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
@@ -34,6 +35,7 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
   const [year, setYear] = useState(1448);
   const [actions, setActions] = useState<{ rows: LatenessFollowupRow[]; from: string; to: string } | null>(null);
   const [weekly, setWeekly] = useState<{ plan: string[]; prep: string[] } | null>(null);
+  const [departure, setDeparture] = useState<Departure | null>(null);
   useEffect(() => {
     let active = true;
     const w = weekStart(date);
@@ -55,11 +57,13 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
     const current = ++requestId.current;
     if (!silent) setBusy(true);
     try {
-      const [overview, followup] = await Promise.all([
+      const [overview, followup, dep] = await Promise.all([
         supabase.rpc("daily_followup_overview", { _date: date }),
         supabase.rpc("teacher_lateness_followup", { _year: year, _date: date }),
+        supabase.rpc("departure_followup", { _date: date }),
       ]);
       if (current !== requestId.current) return;
+      setDeparture(dep.error ? null : dep.data as unknown as Departure | null);
       if (!overview.error) setData(overview.data as unknown as Overview | null);
       if (followup.error) {
         if (!silent) toast.error("تعذّر تحميل متابعة إجراءات التأخر؛ أعد التحديث");
@@ -89,9 +93,11 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
   const today = iso(new Date());
   const lateActions = data.open_actions.filter((a) => a.due && a.due < today);
   const pendingSign = data.circulars.reduce((n, c) => n + (c.total - c.signed), 0);
+  const depCount = (departure?.missing.length ?? 0) + (departure?.invalid.length ?? 0);
   const tiles: { k: Key; icon: ReactNode; n: number; label: string; sub: string; alert: boolean }[] = [
     { k: "abs", icon: <UserX className="h-5 w-5" />, n: data.absences.length, label: "غياب اليوم", sub: `${ar(data.absences.filter((a) => !a.excused).length)} بدون عذر`, alert: data.absences.some((a) => !a.excused) },
     { k: "late", icon: <CalendarClock className="h-5 w-5" />, n: data.lateness.length, label: "تأخر وخروج مبكر", sub: `${ar(data.lateness.reduce((m, l) => m + (l.minutes || 0), 0))} دقيقة`, alert: false },
+    { k: "dep", icon: <LogOut className="h-5 w-5" />, n: depCount, label: "لم يسجّل الانصراف", sub: !departure ? "تعذّر تحميل الانصراف" : !departure.date ? "لا يوجد كشف سابق" : `آخر كشف: ${hij(departure.date)}`, alert: !departure || depCount > 0 },
     { k: "sub", icon: <ClipboardList className="h-5 w-5" />, n: data.substitutions.length, label: "حصص الانتظار", sub: uncovered ? `${ar(uncovered)} بلا بديل` : "كلها مغطاة", alert: uncovered > 0 },
     { k: "circ", icon: <FileSignature className="h-5 w-5" />, n: pendingSign, label: "توقيعات تعاميم ناقصة", sub: `في ${ar(data.circulars.length)} تعميم`, alert: pendingSign > 0 },
     { k: "actions", icon: <CalendarClock className="h-5 w-5" />, n: actions?.rows.length ?? 0, label: "متابعة التأخر", sub: actions ? `إجراءات غير مستكملة · ${ar(year)}هـ` : "تعذّر تحميل المتابعة", alert: !actions || actions.rows.length > 0 },
@@ -147,6 +153,13 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
         {open === "late" && <List empty="لا يوجد تأخر أو خروج مبكر مسجل." action={go("/discipline/attendance", "فتح سجل الدوام")}>
           {data.lateness.map((l, i) => <li key={i}><RecordRow name={l.name} role={LATE_KIND[l.kind] ?? l.kind} status="late" statusLabel={`${ar(l.minutes)} دقيقة${l.excused ? " · بعذر" : ""}`} /></li>)}
         </List>}
+        {open === "dep" && (departure ? <>
+          <p className="mb-2 text-xs text-muted-foreground">{departure.date ? `بحسب آخر كشف حضوري قبل التاريخ المختار: ${hij(departure.date)}` : "لا يوجد كشف حضوري سابق قُرئ فيه الانصراف."}</p>
+          <List empty="الجميع سجّل انصرافًا صحيحًا." action={go("/discipline/attendance", "فتح سجل الدوام")}>
+            {[...departure.missing.map((p) => <li key={`m${p.name}`}><RecordRow name={p.name} role={p.staff ? "إداري" : "معلم"} tone={p.staff ? "gold" : "royal"} status="absent" statusLabel="لم يسجّل الانصراف" /></li>),
+              ...departure.invalid.map((p) => <li key={`i${p.name}`}><RecordRow name={p.name} role={p.staff ? "إداري" : "معلم"} tone={p.staff ? "gold" : "royal"} status="late" statusLabel={`انصراف غير صحيح ${p.time}`} /></li>)]}
+          </List>
+        </> : <p className="text-destructive">تعذّر تحميل بيانات الانصراف. اضغط تحديث لإعادة المحاولة.</p>)}
         {open === "sub" && <List empty="لا توجد حصص انتظار مطلوبة." action={go("/schedule", "توزيع الانتظار")}>
           {data.substitutions.map((s, i) => <Row key={i} a={`الحصة ${ar(s.period)} · ${s.grade} ${s.section} · ${s.subject}`} b={`الغائب: ${s.teacher} — ${s.substitute ? `البديل: ${s.substitute}` : "بلا بديل"}`} warn={!s.substitute} />)}
         </List>}

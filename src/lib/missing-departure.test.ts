@@ -33,4 +33,24 @@ describe('missingDepartures', () => {
   it('لا يحسب في تقرير الانصراف يومًا لم يُقرأ فيه الانصراف لأي أحد', () => {
     expect(departureReport([e('2026-12-03', 'a', 'present', null)])).toEqual([]);
   });
+  it('يعد الانصراف المطابق لوقت الحضور أو بعده بأقل من ٣٠ دقيقة غير صحيح', () => {
+    const r = departureReport([e('2026-12-09', 'a', 'present', '06:54', '06:54'), e('2026-12-09', 'b', 'present', '07:19', '06:50'), e('2026-12-09', 'c', 'present', '07:20', '06:50')]);
+    expect(r.map(p => [p.person_id, p.invalid, p.same])).toEqual([['a', 1, 0], ['b', 1, 0], ['c', 0, 1]]);
+  });
+  it('يحسب دقائق الخروج المبكر للانصراف الصحيح في اليوم نفسه فقط', () => {
+    const r = departureReport([
+      e('2026-12-09', 'a', 'present', '12:20', '06:50'),
+      e('2026-12-10', 'a', 'present', '12:50', '06:50'),
+      { ...e('2026-12-11', 'a', 'present', '07:00', '06:50'), departure_date: '2026-12-12' },
+      e('2026-12-13', 'a', 'present', '06:55', '06:50'),
+      e('2026-12-13', 'b', 'present', null),
+    ], () => '12:50');
+    const a = r.find(p => p.person_id === 'a')!;
+    expect([a.early, a.earlyMinutes]).toEqual([1, 30]);
+    expect(a.days.map(d => d.earlyMinutes)).toEqual([30, 0, 0, 0]);
+    expect(r.find(p => p.person_id === 'b')!.early).toBe(0);
+  });
+  it('لا يحسب خروجًا مبكرًا دون نهاية دوام معروفة', () => {
+    expect(departureReport([e('2026-12-09', 'a', 'present', '10:00', '06:50')])[0]!.early).toBe(0);
+  });
 });

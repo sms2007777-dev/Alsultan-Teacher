@@ -42,7 +42,7 @@
 .df-badge.is-ok{background:color-mix(in oklab,var(--success) 12%,var(--card));color:var(--success)}
 .df-arrow{width:30px;height:30px;flex:none;border-radius:999px;display:grid;place-items:center;background:var(--primary);color:var(--primary-foreground)}
 .df-arrow svg{width:16px;height:16px}
-.df-late .df-ico,.df-actions .df-ico{background:color-mix(in oklab,var(--warning) 12%,var(--card));color:var(--warning);border-color:color-mix(in oklab,var(--warning) 22%,transparent)}
+.df-late .df-ico,.df-dep .df-ico,.df-actions .df-ico{background:color-mix(in oklab,var(--warning) 12%,var(--card));color:var(--warning);border-color:color-mix(in oklab,var(--warning) 22%,transparent)}
 .df-circ .df-ico{background:color-mix(in oklab,var(--accent) 14%,var(--card));color:var(--accent-foreground)}
 .df-weekly .df-ico{background:color-mix(in oklab,var(--info) 12%,var(--card));color:var(--info)}
 @media (max-width:480px){.df-summary-stats b{font-size:22px}.df-summary-stats>div{flex-direction:column;align-items:flex-start;gap:4px}.df-tile-n{font-size:24px}}
