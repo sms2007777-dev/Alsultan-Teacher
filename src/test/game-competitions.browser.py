@@ -44,9 +44,10 @@ async def play_wrong(page, challenge):
         next_name='اعرض النتيجة' if index+1==len(kinds) else 'السؤال التالي'
         await expect(page.get_by_role('button',name=next_name,exact=True)).to_be_enabled()
         if index==0 and challenge=='ciphers':
-            headers={k:val for k,val in answer_request.headers.items() if k in ('content-type','x-tsr-serverfn','x-tsr-serverfn-context')}
+            headers={k:val for k,val in answer_request.headers.items() if k in ('content-type','x-tsr-serverfn','x-tsr-serverfn-context','origin','referer')}
             replay=await page.request.post(answer_request.url,data=answer_request.post_data,headers=headers)
-            assert replay.status==200,replay.status
+            replay_body=await replay.text()
+            assert replay.status==200 and 'score' in replay_body and 'Unauthorized' not in replay_body,(replay.status,replay_body[:300])
         await page.get_by_role('button',name=next_name,exact=True).click()
     await expect(page.get_by_text('انتهى التحدي',exact=True)).to_be_visible()
 async def main():
@@ -105,7 +106,7 @@ async def main():
     assert values==sorted(values),values
     await v.goto(f'http://localhost:8080/play/directions?competition={timed_id}&timer=off',wait_until='domcontentloaded'); await expect(v.get_by_text('لا توجد مشاركات مكتملة بعد؛ كن أول المتصدرين!',exact=True)).to_be_visible()
     await v.get_by_label('اسم المشارك',exact=True).fill('مشارك التحقق'); await v.get_by_role('button',name=re.compile('^تحدي الأسئلة')).click(); await expect(v.get_by_role('progressbar',name='الوقت المتبقي')).to_be_visible()
-    headers={k:val for k,val in request.headers.items() if k in ('content-type','x-tsr-serverfn','x-tsr-serverfn-context')}; response=await viewer.request.post(request.url,data=request.post_data,headers=headers); assert response.status in (401,403),response.status
+    headers={k:val for k,val in request.headers.items() if k in ('content-type','x-tsr-serverfn','x-tsr-serverfn-context','origin','referer')}; response=await viewer.request.post(request.url,data=request.post_data,headers=headers); denied=await response.text(); assert response.status in (401,403) or 'Unauthorized: No authorization header provided' in denied,(response.status,denied[:300])
     await viewer.close(); assert not errors,errors
     print('public: persistent multi-device results, zero-point ties sorted by time, separate cipher board and competitions, saved timer not overridable, anonymous create denied')
   except Exception:
