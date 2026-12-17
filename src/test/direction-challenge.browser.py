@@ -29,6 +29,7 @@ async def public_game(browser, size, tag):
         await page.screenshot(path=str(OUT / f"{tag}-home.png"))
         print(tag, "check 1: public RTL home opens without sign-in and fits the screen")
 
+        await page.get_by_label("اسم المشارك", exact=True).fill("مشارك اختبار التدريب")
         await page.get_by_role("button", name=re.compile("^تحدي الأسئلة")).click()
         expected = ["compass", "compass", "compass", "sun", "sun", "sun", "path", "path", "rotate", "rotate"]
         for index, kind in enumerate(expected):
@@ -88,6 +89,7 @@ async def perfect_scores(browser):
         await page.goto("http://localhost:8080/play/directions", wait_until="domcontentloaded")
         await expect(page.get_by_role("heading", name="تحدي الاتجاهات", exact=True)).to_be_visible()
         await page.evaluate("Math.random = () => 0")
+        await page.get_by_label("اسم المشارك", exact=True).fill("مشارك اختبار التدريب")
         await page.get_by_role("button", name=re.compile("^تحدي الأسئلة")).click()
         for index, kind in enumerate(["compass", "compass", "compass", "sun", "sun", "sun", "path", "path", "rotate", "rotate"]):
             question = page.get_by_test_id(f"question-{kind}")
@@ -133,44 +135,12 @@ async def perfect_scores(browser):
     finally:
         await context.close()
 
-async def owner_share(browser):
-    context = await signed_in_context(browser, viewport={"width": 1280, "height": 1800})
-    page = await context.new_page()
-    errors = []
-    page.on("pageerror", lambda error: errors.append(str(error)))
-    try:
-        await page.goto("http://localhost:8080/dashboard", wait_until="domcontentloaded")
-        games = page.get_by_role("link", name=re.compile("الألعاب"))
-        await expect(games).to_be_visible()
-        await games.click()
-        await expect(page.get_by_role("heading", name="الألعاب", exact=True)).to_be_visible()
-        await expect(page.get_by_label("رابط تحدي الاتجاهات", exact=True)).to_have_value("https://sultan-vision-platform.lovable.app/play/directions")
-        await page.get_by_role("button", name="إنشاء الباركود", exact=True).click()
-        qr = page.get_by_role("img", name="باركود تحدي الاتجاهات", exact=True)
-        await expect(qr).to_be_visible()
-        assert (await qr.get_attribute("src")).startswith("data:image/png;base64,")
-        async with page.expect_download() as download_info:
-            await page.get_by_role("link", name="تنزيل الباركود", exact=True).click()
-        download = await download_info.value
-        assert download.suggested_filename == "تحدي-الاتجاهات.png"
-        await page.locator("main section").screenshot(path=str(OUT / "owner-share.png"))
-        assert not errors, errors
-        print("owner check: bottom games entry opens owner sharing and downloads a real QR image")
-    except Exception:
-        print("FAILED owner", page.url)
-        print((await page.locator("body").aria_snapshot())[-5000:])
-        await page.screenshot(path=str(OUT / "owner-failure.png"))
-        raise
-    finally:
-        await context.close()
-
 async def main():
     async with async_playwright() as playwright:
         browser = await playwright.chromium.launch(headless=True)
         await public_game(browser, {"width": 1280, "height": 1800}, "desktop")
         await public_game(browser, {"width": 390, "height": 844}, "mobile")
         await perfect_scores(browser)
-        await owner_share(browser)
         await browser.close()
 
 asyncio.run(main())

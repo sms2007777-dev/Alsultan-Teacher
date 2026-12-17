@@ -30,6 +30,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { startCompetitionGame, saveCompetitionStep } from "@/lib/direction-competition.functions";
 import type { Competition, GameAnswer } from "@/lib/direction-competition";
 import { GameStandings } from "./game-standings";
+import { useHydrated } from "@tanstack/react-router";
 
 type Challenge = "questions" | "ciphers";
 type Screen = "home" | "play" | "result";
@@ -40,6 +41,7 @@ const initialBest: BestScores = { questions: 0, ciphers: 0 };
 const samePoint = (a: Point | null, b: Point) => Boolean(a && a.x === b.x && a.y === b.y);
 
 export function DirectionChallenge({ timed = true, competition }: { timed?: boolean; competition?: Competition }) {
+  const hydrated = useHydrated();
   const queryClient = useQueryClient();
   const startGame = useServerFn(startCompetitionGame);
   const saveStep = useServerFn(saveCompetitionStep);
@@ -49,6 +51,8 @@ export function DirectionChallenge({ timed = true, competition }: { timed?: bool
   const [saveError, setSaveError] = useState("");
   const pendingAnswer = useRef<{ correct: boolean; timedOut: boolean; answer: GameAnswer } | null>(null);
   const autoAdvanced = useRef(-1);
+  const localDeadline = useRef(0);
+  const soundPlayedAt = useRef(-1);
   const [screen, setScreen] = useState<Screen>("home");
   const [challenge, setChallenge] = useState<Challenge>("questions");
   const [questions, setQuestions] = useState<ChallengeQuestion[]>([]);
@@ -106,10 +110,13 @@ export function DirectionChallenge({ timed = true, competition }: { timed?: bool
     setElapsed(0);
     setSaveError("");
     autoAdvanced.current = -1;
+    soundPlayedAt.current = -1;
     let nextQuestions: ChallengeQuestion[];
     try {
       if (competition) {
+        const requestedAt = Date.now();
         const result = await startMutation.mutateAsync({ data: { id: competition.id, name: cleanedName, challenge: nextChallenge } });
+        localDeadline.current = requestedAt + Math.max(0, result.deadline - result.serverNow);
         sessionToken.current = result.token;
         nextQuestions = result.questions;
       } else nextQuestions = nextChallenge === "questions" ? createDirectionQuestions() : createCipherQuestions();
@@ -129,7 +136,7 @@ export function DirectionChallenge({ timed = true, competition }: { timed?: bool
     answeredRef.current = true;
     pendingAnswer.current = { correct, timedOut, answer };
     setSaveError("");
-    if (timedOut) playTimeUp(sound.current);
+    if (timedOut && soundPlayedAt.current !== index) { playTimeUp(sound.current); soundPlayedAt.current = index; }
     setAnswered(true);
     let points = scoreAnswer(correct, remainingRef.current, current.seconds);
     if (competition) {
@@ -137,6 +144,7 @@ export function DirectionChallenge({ timed = true, competition }: { timed?: bool
         const result = await stepMutation.mutateAsync({ data: { token: sessionToken.current, index, action: "answer", answer } });
         correct = result.correct;
         timedOut = result.timedOut;
+        if (timedOut && soundPlayedAt.current !== index) { playTimeUp(sound.current); soundPlayedAt.current = index; }
         points = result.points;
         setScore(result.score);
         setElapsed(result.elapsed);
@@ -158,10 +166,10 @@ export function DirectionChallenge({ timed = true, competition }: { timed?: bool
 
   useEffect(() => {
     if (screen !== "play" || !current || answered) return;
-    const endAt = Date.now() + current.seconds * 1000;
+    const endAt = competition ? localDeadline.current : Date.now() + current.seconds * 1000;
     questionStartedAt.current = endAt - current.seconds * 1000;
-    remainingRef.current = current.seconds;
-    setRemaining(current.seconds);
+    remainingRef.current = Math.max(0, Math.min(current.seconds, (endAt - Date.now()) / 1000));
+    setRemaining(remainingRef.current);
     const timer = window.setInterval(() => {
       const left = Math.max(0, (endAt - Date.now()) / 1000);
       remainingRef.current = left;
@@ -172,7 +180,7 @@ export function DirectionChallenge({ timed = true, competition }: { timed?: bool
       }
     }, 100);
     return () => window.clearInterval(timer);
-  }, [answered, completeAnswer, current, screen, timed]);
+  }, [answered, completeAnswer, current, screen, timed, competition]);
 
   const nextQuestion = useCallback(async () => {
     if (index + 1 >= questions.length) {
@@ -186,7 +194,7 @@ export function DirectionChallenge({ timed = true, competition }: { timed?: bool
       return;
     }
     if (competition) {
-      try { await stepMutation.mutateAsync({ data: { token: sessionToken.current, index, action: "next", answer: null } }); }
+      try { const requestedAt = Date.now(); const result = await stepMutation.mutateAsync({ data: { token: sessionToken.current, index, action: "next", answer: null } }); localDeadline.current = requestedAt + Math.max(0, (result.deadline ?? result.serverNow) - result.serverNow); }
       catch { setSaveError("تعذر فتح السؤال التالي؛ تحقق من الاتصال واضغط السؤال التالي مجددًا"); return; }
     }
     setSaveError("");
@@ -236,10 +244,10 @@ export function DirectionChallenge({ timed = true, competition }: { timed?: bool
       {competition && <p className="mt-3 font-bold text-tech">{competition.title}</p>}
       <p className="mx-auto mt-4 max-w-md text-sm leading-7 text-muted-foreground">{timed ? "لكل سؤال مؤقت؛ عند انتهائه يُحسب السؤال خطأ وينتقل للتالي مع صوت تنبيه." : "هذه المشاركة بدون مؤقت أو حد زمني للأسئلة."} كلما أجبت أسرع زادت نقاطك، وبعد كل إجابة تعرف السبب.</p>
     </section>
-    <div className="mt-6 text-right"><label htmlFor="participant-name" className="text-sm font-bold">اسم المشارك</label><Input id="participant-name" value={name} maxLength={40} autoComplete="name" onChange={(event) => { setName(event.target.value); setNameError(""); }} placeholder="اكتب اسمك قبل اختيار التحدي" className="mt-2 h-[52px]" aria-invalid={Boolean(nameError)} aria-describedby={nameError ? "participant-name-error" : undefined} />{nameError && <p id="participant-name-error" role="alert" className="mt-2 text-sm text-destructive">{nameError}</p>}</div>
+    <div className="mt-6 text-right"><label htmlFor="participant-name" className="text-sm font-bold">اسم المشارك</label><Input id="participant-name" disabled={!hydrated} value={name} maxLength={40} autoComplete="name" onChange={(event) => { setName(event.target.value); setNameError(""); }} placeholder="اكتب اسمك قبل اختيار التحدي" className="mt-2 h-[52px]" aria-invalid={Boolean(nameError)} aria-describedby={nameError ? "participant-name-error" : undefined} />{nameError && <p id="participant-name-error" role="alert" className="mt-2 text-sm text-destructive">{nameError}</p>}</div>
     <div className="mt-8 space-y-4">
-      <ChallengeButton icon={<Compass />} title="تحدي الأسئلة" description="١٠ أسئلة: بوصلة، شمس، مسار، زوايا" best={best.questions} disabled={startMutation.isPending} onClick={() => void start("questions")} />
-      <ChallengeButton icon={<KeyRound />} title="تحدي الشفرات" description="٤ رسائل مشفّرة تفكّها بنفسك" best={best.ciphers} disabled={startMutation.isPending} onClick={() => void start("ciphers")} />
+      <ChallengeButton icon={<Compass />} title="تحدي الأسئلة" description="١٠ أسئلة: بوصلة، شمس، مسار، زوايا" best={best.questions} disabled={!hydrated || startMutation.isPending} onClick={() => void start("questions")} />
+      <ChallengeButton icon={<KeyRound />} title="تحدي الشفرات" description="٤ رسائل مشفّرة تفكّها بنفسك" best={best.ciphers} disabled={!hydrated || startMutation.isPending} onClick={() => void start("ciphers")} />
     </div>
     {saveError && <p role="alert" className="mt-3 text-sm text-destructive">{saveError}</p>}
     <p className="mt-7 text-center text-xs leading-6 text-muted-foreground">{competition ? "بالمشاركة توافق على ظهور اسمك ونقاطك ووقت إجاباتك لجميع من يملك رابط هذه المسابقة. لا تحتاج إلى تسجيل دخول." : "تجربة تدريبية؛ تُحفظ أفضل نتيجة على هذا الجهاز فقط، ولا تحتاج إلى تسجيل دخول."}</p>
