@@ -1898,6 +1898,13 @@
       "when": 1797489214781,
       "tag": "0270_allow_mirror_and_exam_doc_records",
       "breakpoints": true
+    },
+    {
+      "idx": 271,
+      "version": "7",
+      "when": 1797501883883,
+      "tag": "0271_departure_followup_overview",
+      "breakpoints": true
     }
   ]
 }

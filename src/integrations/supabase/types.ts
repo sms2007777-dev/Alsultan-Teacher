@@ -8501,6 +8501,7 @@ export type Database = {
         Args: { _expected: string; _id: string }
         Returns: boolean
       }
+      departure_followup: { Args: { _date: string }; Returns: Json }
       eval_assignment_role_match: {
         Args: { _role: string; _title: string }
         Returns: boolean
