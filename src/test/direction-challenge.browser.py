@@ -22,6 +22,7 @@ async def public_game(browser, size, tag):
     try:
         await page.goto("http://localhost:8080/play/directions", wait_until="domcontentloaded")
         await expect(page.get_by_role("heading", name="تحدي الاتجاهات", exact=True)).to_be_visible()
+        await expect(page.get_by_label("اسم المشارك", exact=True)).to_be_enabled()
         await expect(page.locator("main")).to_have_attribute("dir", "rtl")
         await expect(page.get_by_role("button", name=re.compile("^تحدي الأسئلة"))).to_be_visible()
         await expect(page.get_by_role("button", name=re.compile("^تحدي الشفرات"))).to_be_visible()
@@ -88,6 +89,7 @@ async def perfect_scores(browser):
     try:
         await page.goto("http://localhost:8080/play/directions", wait_until="domcontentloaded")
         await expect(page.get_by_role("heading", name="تحدي الاتجاهات", exact=True)).to_be_visible()
+        await expect(page.get_by_label("اسم المشارك", exact=True)).to_be_enabled()
         await page.evaluate("Math.random = () => 0")
         await page.get_by_label("اسم المشارك", exact=True).fill("مشارك اختبار التدريب")
         await page.get_by_role("button", name=re.compile("^تحدي الأسئلة")).click()
@@ -123,6 +125,7 @@ async def perfect_scores(browser):
         await expect(page.get_by_role("heading", name="كاسر الشفرات", exact=True)).to_be_visible()
         await page.reload(wait_until="domcontentloaded")
         await expect(page.get_by_role("heading", name="تحدي الاتجاهات", exact=True)).to_be_visible()
+        await expect(page.get_by_label("اسم المشارك", exact=True)).to_be_enabled()
         saved = await page.evaluate("JSON.parse(localStorage.getItem('direction-challenge-best-v1'))")
         assert saved["questions"] >= 1450 and saved["ciphers"] >= 550, saved
         await expect(page.get_by_text(f"أفضل نتيجة: {arabic(saved['questions'])}", exact=True)).to_be_visible()

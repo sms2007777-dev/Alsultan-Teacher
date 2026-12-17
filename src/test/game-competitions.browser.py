@@ -6,12 +6,19 @@ from lovable_playwright_defaults import signed_in_context
 OUT=Path('/tmp/browser/game-competitions'); OUT.mkdir(parents=True,exist_ok=True)
 expect.set_options(timeout=15000)
 IDS=[]
+ID_LOG=Path('/mnt/documents/.lovable/game-test-ids.json')
+ID_LOG.parent.mkdir(parents=True,exist_ok=True)
+def record_id(id):
+    IDS.append(id)
+    previous=json.loads(ID_LOG.read_text()) if ID_LOG.exists() else []
+    ID_LOG.write_text(json.dumps(previous+[id]))
 def ar(v): return str(v).translate(str.maketrans('0123456789','٠١٢٣٤٥٦٧٨٩'))
 def num(v): return int(v.translate(str.maketrans('٠١٢٣٤٥٦٧٨٩','0123456789')))
 async def play_wrong(page, challenge):
     await page.get_by_role('button',name=re.compile('^تحدي الأسئلة' if challenge=='questions' else '^تحدي الشفرات')).click()
     kinds=['compass']*3+['sun']*3+['path']*2+['rotate']*2 if challenge=='questions' else ['numberCipher','caesar','coordinate','arrows']
     for index,kind in enumerate(kinds):
+        await expect(page.get_by_text(f'السؤال {ar(index+1)} من {ar(len(kinds))}',exact=True)).to_be_visible()
         q=page.get_by_test_id('question-'+kind); await expect(q).to_be_visible()
         if kind in ('compass','sun'):
             if kind=='compass': angle=num(re.search(r'زاوية ([٠-٩]+)',await q.get_by_role('img').get_attribute('aria-label')).group(1))
@@ -20,7 +27,7 @@ async def play_wrong(page, challenge):
                 sun=90 if '٦ صباحًا' in title else 135 if '٩ صباحًا' in title else 180 if '١٢ ظهرًا' in title else 225 if '٣ عصرًا' in title else 270
                 angle=sun if 'تواجه الشمس' in title else (sun+180)%360
             for b in await q.get_by_role('button').all():
-                if f'{ar(angle)}°' not in await b.inner_text(): await b.click(); break
+                if num(re.search(r'([٠-٩]+)°',await b.inner_text()).group(1)) != angle: await b.click(); break
         elif kind in ('path','arrows'):
             start=await q.locator('svg g[pointer-events="none"] circle').evaluate('(e)=>({x:(+e.getAttribute("cx")-30)/60,y:(+e.getAttribute("cy")-30)/60})')
             await page.get_by_test_id(f'grid-cell-{start["x"]}-{start["y"]}').click()
@@ -29,16 +36,25 @@ async def play_wrong(page, challenge):
             await page.get_by_label('زاوية السهم',exact=True).fill(str((target+180)%360)); await page.get_by_role('button',name='تأكيد',exact=True).click()
         else:
             await page.get_by_label('إجابة الشفرة',exact=True).fill('إجابة خاطئة'); await page.get_by_role('button',name='تحقق',exact=True).click()
-            await expect(page.get_by_text(re.compile('حاول مرة أخيرة'))).to_be_visible(); await page.get_by_role('button',name='تحقق',exact=True).click()
+            await expect(page.get_by_text(re.compile('حاول مرة أخيرة'))).to_be_visible()
+            if index==0:
+                async with page.expect_request(lambda r:r.method=='POST' and '_serverFn' in r.url) as answer_req: await page.get_by_role('button',name='تحقق',exact=True).click()
+                answer_request=await answer_req.value
+            else: await page.get_by_role('button',name='تحقق',exact=True).click()
         next_name='اعرض النتيجة' if index+1==len(kinds) else 'السؤال التالي'
-        await expect(page.get_by_role('button',name=next_name,exact=True)).to_be_enabled(); await page.get_by_role('button',name=next_name,exact=True).click()
+        await expect(page.get_by_role('button',name=next_name,exact=True)).to_be_enabled()
+        if index==0 and challenge=='ciphers':
+            headers={k:val for k,val in answer_request.headers.items() if k in ('content-type','x-tsr-serverfn','x-tsr-serverfn-context')}
+            replay=await page.request.post(answer_request.url,data=answer_request.post_data,headers=headers)
+            assert replay.status==200,replay.status
+        await page.get_by_role('button',name=next_name,exact=True).click()
     await expect(page.get_by_text('انتهى التحدي',exact=True)).to_be_visible()
 async def main():
  async with async_playwright() as p:
   browser=await p.chromium.launch(headless=True)
   ctx=await browser.new_context(viewport={'width':393,'height':706}); page=await ctx.new_page()
   try:
-    await page.goto('http://localhost:8080/play/directions',wait_until='domcontentloaded'); await expect(page.get_by_label('اسم المشارك',exact=True)).to_be_visible()
+    await page.goto('http://localhost:8080/play/directions',wait_until='domcontentloaded'); await expect(page.get_by_label('اسم المشارك',exact=True)).to_be_enabled()
     await page.get_by_role('button',name=re.compile('^تحدي الأسئلة')).click(); await expect(page.get_by_role('alert')).to_have_text('اكتب اسمك قبل المشاركة')
     await page.get_by_label('اسم المشارك',exact=True).fill('مشارك المؤقت')
     await page.evaluate('() => { window.soundStarts=0; const original=OscillatorNode.prototype.start; OscillatorNode.prototype.start=function(...args){window.soundStarts++;return original.apply(this,args)}; }')
@@ -60,12 +76,12 @@ async def main():
     await page.get_by_label('اسم المسابقة',exact=True).fill('مسابقة اختبار المؤقت')
     async with page.expect_request(lambda r:r.method=='POST' and '_serverFn' in r.url) as req: await page.get_by_role('button',name='إنشاء مسابقة جديدة',exact=True).click()
     request=await req.value; field=page.get_by_label('رابط تحدي الاتجاهات',exact=True); await expect(field).to_be_visible()
-    timed_url=await field.input_value(); timed_id=parse_qs(urlparse(timed_url).query)['competition'][0]; IDS.append(timed_id); (OUT/'ids.json').write_text(json.dumps(IDS))
+    timed_url=await field.input_value(); timed_id=parse_qs(urlparse(timed_url).query)['competition'][0]; record_id(timed_id)
     await page.get_by_role('button',name='إنشاء الباركود',exact=True).click(); await expect(page.get_by_role('img',name='باركود تحدي الاتجاهات',exact=True)).to_be_visible()
     async with page.expect_download() as d: await page.get_by_role('link',name='تنزيل الباركود',exact=True).click()
     download=await d.value; await download.save_as(str(OUT/'qr.png')); assert (OUT/'qr.png').stat().st_size>1000
     await page.get_by_label('اسم المسابقة',exact=True).fill('مسابقة اختبار بلا مؤقت'); await page.get_by_role('checkbox',name='بمؤقت لكل سؤال وصوت عند انتهاء الوقت',exact=True).uncheck(); await expect(field).to_have_count(0)
-    await page.get_by_role('button',name='إنشاء مسابقة جديدة',exact=True).click(); await expect(field).to_be_visible(); url=await field.input_value(); id=parse_qs(urlparse(url).query)['competition'][0]; IDS.append(id); (OUT/'ids.json').write_text(json.dumps(IDS)); assert id!=timed_id
+    await page.get_by_role('button',name='إنشاء مسابقة جديدة',exact=True).click(); await expect(field).to_be_visible(); url=await field.input_value(); id=parse_qs(urlparse(url).query)['competition'][0]; record_id(id); assert id!=timed_id
     await page.screenshot(path=str(OUT/'owner-competition.png')); await page.reload(wait_until='domcontentloaded'); await expect(page.get_by_role('button',name='مسابقة اختبار بلا مؤقت — بدون مؤقت',exact=True)).to_be_visible()
     await page.get_by_role('button',name='مسابقة اختبار بلا مؤقت — بدون مؤقت',exact=True).click(); await expect(field).to_have_value(url)
     print('owner: independent competitions, saved timer choice, QR download, reopening after reload')
@@ -73,7 +89,7 @@ async def main():
       ctx=await browser.new_context(viewport=size); player=await ctx.new_page(); player.on('pageerror',lambda e:errors.append(str(e)))
       try:
         await player.goto(f'http://localhost:8080/play/directions?competition={id}',wait_until='domcontentloaded'); await expect(player.get_by_text('مسابقة اختبار بلا مؤقت',exact=True)).to_be_visible()
-        await player.get_by_label('اسم المشارك',exact=True).fill(name); await play_wrong(player,challenge)
+        await expect(player.get_by_label('اسم المشارك',exact=True)).to_be_enabled(); await player.get_by_label('اسم المشارك',exact=True).fill(name); await play_wrong(player,challenge)
         if challenge=='ciphers': await player.get_by_role('button',name='نتائج الشفرات',exact=True).click()
         await expect(player.get_by_role('cell',name=name,exact=True)).to_be_visible(); await player.screenshot(path=str(OUT/f'player-{challenge}-{name}.png'))
         assert await player.evaluate('document.documentElement.scrollWidth-document.documentElement.clientWidth')<=1

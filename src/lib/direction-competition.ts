@@ -18,3 +18,9 @@ export function compareStandings(a: GameStanding, b: GameStanding): number {
 export function competitionUrl(competition: Competition): string {
   return `https://sultan-vision-platform.lovable.app/play/directions?competition=${competition.id}`;
 }
+
+export function competitionDeadline(requestedAt: number, deadline: number, serverNow: number): number {
+  // Subtract the full request transit time conservatively; a slow connection must
+  // never grant more displayed time than the server has left.
+  return requestedAt + Math.max(0, deadline - serverNow);
+}

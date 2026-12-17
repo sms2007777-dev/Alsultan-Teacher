@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { compareStandings, correctGameAnswer, competitionUrl } from "./direction-competition";
+import { compareStandings, correctGameAnswer, competitionUrl, competitionDeadline } from "./direction-competition";
 import { createDirectionQuestions, createCipherQuestions } from "./direction-challenge";
 
 describe("المسابقات والمتصدرون", () => {
+  it("يستمد المؤقت من موعد انتهاء السؤال ويخصم زمن الاتصال", () => {
+    const deadline = competitionDeadline(1000, 50000, 35000);
+    expect(deadline - 3000).toBe(13000);
+    expect(competitionDeadline(1000, 30000, 35000)).toBe(1000);
+  });
   it("يقدم الأعلى نقاطًا ولو كان أبطأ", () => {
     const a = { id: "a", participant_name: "أحمد", score: 200, elapsed_ms: 9000 };
     const b = { id: "b", participant_name: "علي", score: 100, elapsed_ms: 1000 };

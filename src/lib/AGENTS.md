@@ -47,4 +47,4 @@
 
 - Exam list table blocks drive the editor and paginated portrait/landscape sheets; preserve receiver names, keep handwritten signatures blank and order grade rows only in print, so saved source order remains intact.
 - Exam file texts (meetings, follow-up cards, committee phrases/tasks, question criteria) live verbatim in exam-file-texts.ts; checklists and schedules use fixed matrix blocks saved as flat `{block}_{row}_{col}` values, long documents set `flow` to print as one naturally paginated sheet, and file texts only prefill drafts on request so saved decisions and templates never change.
-- Direction-game generation, scoring and cipher normalization live only in direction-challenge.ts; play state stays in memory with guarded local best scores, and the public game never writes participant data or calls the backend.
+- Direction-game practice uses guarded local best scores; competitions use owner-only creation, scoped public standings, hashed attempt tokens, server-scored optimistic steps and stored receipts, so scores/timing stay authoritative without exposing private accounts.

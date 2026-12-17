@@ -28,7 +28,7 @@ import { createGameSound, playTimeUp } from "@/lib/direction-sound";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { startCompetitionGame, saveCompetitionStep } from "@/lib/direction-competition.functions";
-import type { Competition, GameAnswer } from "@/lib/direction-competition";
+import { competitionDeadline, type Competition, type GameAnswer } from "@/lib/direction-competition";
 import { GameStandings } from "./game-standings";
 import { useHydrated } from "@tanstack/react-router";
 
@@ -116,7 +116,7 @@ export function DirectionChallenge({ timed = true, competition }: { timed?: bool
       if (competition) {
         const requestedAt = Date.now();
         const result = await startMutation.mutateAsync({ data: { id: competition.id, name: cleanedName, challenge: nextChallenge } });
-        localDeadline.current = requestedAt + Math.max(0, result.deadline - result.serverNow);
+        localDeadline.current = competitionDeadline(requestedAt, result.deadline, result.serverNow);
         sessionToken.current = result.token;
         nextQuestions = result.questions;
       } else nextQuestions = nextChallenge === "questions" ? createDirectionQuestions() : createCipherQuestions();
@@ -143,7 +143,7 @@ export function DirectionChallenge({ timed = true, competition }: { timed?: bool
       try {
         const result = await stepMutation.mutateAsync({ data: { token: sessionToken.current, index, action: "answer", answer } });
         correct = result.correct;
-        timedOut = result.timedOut;
+        timedOut = result.timedOut || timedOut;
         if (timedOut && soundPlayedAt.current !== index) { playTimeUp(sound.current); soundPlayedAt.current = index; }
         points = result.points;
         setScore(result.score);
@@ -194,7 +194,7 @@ export function DirectionChallenge({ timed = true, competition }: { timed?: bool
       return;
     }
     if (competition) {
-      try { const requestedAt = Date.now(); const result = await stepMutation.mutateAsync({ data: { token: sessionToken.current, index, action: "next", answer: null } }); localDeadline.current = requestedAt + Math.max(0, (result.deadline ?? result.serverNow) - result.serverNow); }
+      try { const requestedAt = Date.now(); const result = await stepMutation.mutateAsync({ data: { token: sessionToken.current, index, action: "next", answer: null } }); localDeadline.current = competitionDeadline(requestedAt, result.deadline ?? result.serverNow, result.serverNow); }
       catch { setSaveError("تعذر فتح السؤال التالي؛ تحقق من الاتصال واضغط السؤال التالي مجددًا"); return; }
     }
     setSaveError("");
