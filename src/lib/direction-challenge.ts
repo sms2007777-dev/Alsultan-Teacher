@@ -220,3 +220,11 @@ export function weakestAdvice(mistakes: Partial<Record<QuestionCategory, number>
 
 export const PUBLIC_GAME_PATH = "/play/directions";
 export const PUBLIC_GAME_URL = "https://sultan-vision-platform.lovable.app/play/directions";
+
+export function participantName(value: string): string {
+  return value.trim().replace(/\s+/g, " ").slice(0, 40);
+}
+
+export function answerElapsed(startedAt: number, answeredAt: number, seconds: number): number {
+  return Math.round(Math.max(0, Math.min(seconds * 1000, answeredAt - startedAt)));
+}

@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { DirectionChallenge } from "@/components/direction-challenge";
 
 export const Route = createFileRoute("/play/directions")({
+  validateSearch: (search: Record<string, unknown>): { timer?: string } =>
+    search["timer"] === "off" ? { timer: "off" } : {},
   head: () => ({
     meta: [
       { title: "تحدي الاتجاهات | منصة السلطان المدرسية" },
@@ -12,5 +14,10 @@ export const Route = createFileRoute("/play/directions")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: DirectionChallenge,
+  component: PlayDirections,
 });
+
+function PlayDirections() {
+  const { timer } = Route.useSearch();
+  return <DirectionChallenge timed={timer !== "off"} />;
+}

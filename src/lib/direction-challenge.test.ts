@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALPHABET, angularDifference, ar, arrowCode, caesarCipher, coordinateCipher, createCipherQuestions, createDirectionQuestions, createPath, directionOptions, normalizeCipher, numberCipher, pathPoints, rankFor, scoreAnswer, weakestAdvice } from "./direction-challenge";
+import { ALPHABET, angularDifference, ar, arrowCode, caesarCipher, coordinateCipher, createCipherQuestions, createDirectionQuestions, createPath, directionOptions, normalizeCipher, numberCipher, pathPoints, rankFor, scoreAnswer, weakestAdvice, participantName, answerElapsed } from "./direction-challenge";
 
 function seeded(seed = 7) {
   let value = seed;
@@ -67,6 +67,16 @@ describe("تحدي الشفرات", () => {
 });
 
 describe("النتيجة", () => {
+  it("يطلب اسمًا غير فارغ ويضبط طوله", () => {
+    expect(participantName("   ")).toBe("");
+    expect(participantName("  أحمد   علي  ")).toBe("أحمد علي");
+    expect(participantName("ا".repeat(50))).toHaveLength(40);
+  });
+  it("يحسب وقت الإجابات فقط ويقفل وقت السؤال عند انقضاء مدته", () => {
+    expect(answerElapsed(1000, 2500, 15)).toBe(1500);
+    expect(answerElapsed(1000, 21000, 15)).toBe(15000);
+    expect(answerElapsed(1000, 21000, Infinity)).toBe(20000);
+  });
   it("يمنح الرتب بحسب نسبة النقاط", () => {
     expect(rankFor("questions", 1200, 10)).toBe("بوصلة اليوم");
     expect(rankFor("questions", 825, 10)).toBe("دليل الطليعة");

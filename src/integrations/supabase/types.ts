@@ -3154,6 +3154,91 @@ export type Database = {
         }
         Relationships: []
       }
+      game_attempts: {
+        Row: {
+          challenge: string
+          competition_id: string
+          completed_at: string | null
+          correct_count: number
+          created_at: string
+          elapsed_ms: number
+          id: string
+          participant_name: string
+          phase: string
+          question_index: number
+          question_started_at: string
+          questions: NonNullable<Json>
+          score: number
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          challenge: string
+          competition_id: string
+          completed_at?: string | null
+          correct_count?: number
+          created_at?: string
+          elapsed_ms?: number
+          id?: string
+          participant_name: string
+          phase?: string
+          question_index?: number
+          question_started_at?: string
+          questions: NonNullable<Json>
+          score?: number
+          token_hash: string
+        }
+        Update: {
+          challenge?: string
+          competition_id?: string
+          completed_at?: string | null
+          correct_count?: number
+          created_at?: string
+          elapsed_ms?: number
+          id?: string
+          participant_name?: string
+          phase?: string
+          question_index?: number
+          question_started_at?: string
+          questions?: NonNullable<Json>
+          score?: number
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_attempts_competition_id_fkey"
+            columns: ["competition_id"]
+            isOneToOne: false
+            referencedRelation: "game_competitions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      game_competitions: {
+        Row: {
+          created_at: string
+          id: string
+          owner_id: string
+          timed: boolean
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          owner_id: string
+          timed?: boolean
+          title: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          owner_id?: string
+          timed?: boolean
+          title?: string
+        }
+        Relationships: []
+      }
       grading_followups: {
         Row: {
           created_at: string

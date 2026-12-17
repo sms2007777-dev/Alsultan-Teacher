@@ -16,12 +16,15 @@ import {
   pathPoints,
   rankFor,
   scoreAnswer,
+  participantName,
+  answerElapsed,
   weakestAdvice,
   type ChallengeQuestion,
   type PathChallenge,
   type Point,
   type QuestionCategory,
 } from "@/lib/direction-challenge";
+import { createGameSound, playTimeUp } from "@/lib/direction-sound";
 
 type Challenge = "questions" | "ciphers";
 type Screen = "home" | "play" | "result";
@@ -31,7 +34,7 @@ const STORAGE_KEY = "direction-challenge-best-v1";
 const initialBest: BestScores = { questions: 0, ciphers: 0 };
 const samePoint = (a: Point | null, b: Point) => Boolean(a && a.x === b.x && a.y === b.y);
 
-export function DirectionChallenge() {
+export function DirectionChallenge({ timed = true }: { timed?: boolean }) {
   const [screen, setScreen] = useState<Screen>("home");
   const [challenge, setChallenge] = useState<Challenge>("questions");
   const [questions, setQuestions] = useState<ChallengeQuestion[]>([]);
@@ -49,6 +52,11 @@ export function DirectionChallenge() {
   const [answerText, setAnswerText] = useState("");
   const [attempts, setAttempts] = useState(0);
   const [notice, setNotice] = useState("");
+  const [name, setName] = useState("");
+  const [nameError, setNameError] = useState("");
+  const [elapsed, setElapsed] = useState(0);
+  const questionStartedAt = useRef(0);
+  const sound = useRef<AudioContext | null>(null);
   const remainingRef = useRef(0);
   const answeredRef = useRef(false);
   const current = questions[index];
@@ -59,6 +67,8 @@ export function DirectionChallenge() {
       if (saved) setBest({ questions: Number(saved.questions) || 0, ciphers: Number(saved.ciphers) || 0 });
     } catch { /* اللعبة تعمل حتى عندما يمنع المتصفح التخزين المحلي */ }
   }, []);
+
+  useEffect(() => () => { void sound.current?.close().catch(() => undefined); }, []);
 
   const resetAnswer = useCallback(() => {
     answeredRef.current = false;
@@ -73,6 +83,13 @@ export function DirectionChallenge() {
   }, []);
 
   function start(nextChallenge: Challenge) {
+    const cleanedName = participantName(name);
+    if (!cleanedName) { setNameError("اكتب اسمك قبل المشاركة"); return; }
+    setName(cleanedName);
+    setNameError("");
+    if (!sound.current) sound.current = createGameSound();
+    else void sound.current.resume().catch(() => undefined);
+    setElapsed(0);
     setChallenge(nextChallenge);
     setQuestions(nextChallenge === "questions" ? createDirectionQuestions() : createCipherQuestions());
     setIndex(0);
@@ -86,32 +103,35 @@ export function DirectionChallenge() {
   const completeAnswer = useCallback((correct: boolean, timedOut = false) => {
     if (!current || answeredRef.current) return;
     answeredRef.current = true;
+    setElapsed((value) => value + answerElapsed(questionStartedAt.current, Date.now(), timed ? current.seconds : Infinity));
+    if (timedOut) playTimeUp(sound.current);
     const points = scoreAnswer(correct, remainingRef.current, current.seconds);
     setAnswered(true);
     setFeedback({ correct, points, timedOut });
     setScore((value) => value + points);
     if (correct) setCorrectCount((value) => value + 1);
     else setMistakes((value) => ({ ...value, [current.category]: (value[current.category] ?? 0) + 1 }));
-  }, [current]);
+  }, [current, timed]);
 
   useEffect(() => {
     if (screen !== "play" || !current || answered) return;
     const endAt = Date.now() + current.seconds * 1000;
+    questionStartedAt.current = endAt - current.seconds * 1000;
     remainingRef.current = current.seconds;
     setRemaining(current.seconds);
     const timer = window.setInterval(() => {
       const left = Math.max(0, (endAt - Date.now()) / 1000);
       remainingRef.current = left;
       setRemaining(left);
-      if (left <= 0) {
+      if (timed && left <= 0) {
         window.clearInterval(timer);
         completeAnswer(false, true);
       }
     }, 100);
     return () => window.clearInterval(timer);
-  }, [answered, completeAnswer, current, screen]);
+  }, [answered, completeAnswer, current, screen, timed]);
 
-  function nextQuestion() {
+  const nextQuestion = useCallback(() => {
     if (index + 1 >= questions.length) {
       const previous = best[challenge];
       if (score > previous) {
@@ -124,7 +144,11 @@ export function DirectionChallenge() {
     }
     resetAnswer();
     setIndex((value) => value + 1);
-  }
+  }, [best, challenge, index, questions.length, resetAnswer, score]);
+
+  useEffect(() => {
+    if (feedback?.timedOut) nextQuestion();
+  }, [feedback, nextQuestion]);
 
   function answerChoice(value: number) {
     if (!current || (current.kind !== "compass" && current.kind !== "sun") || answered) return;
@@ -158,8 +182,9 @@ export function DirectionChallenge() {
     <section className="text-center">
       <span className="inline-flex items-center gap-2 rounded-full border border-tech/30 bg-tech-soft px-4 py-2 text-xs font-bold text-tech"><Compass className="size-4" />جلسة الاتجاهات وتحديد المسارات</span>
       <h1 className="mt-5 font-display text-4xl font-black leading-tight text-foreground sm:text-5xl">تحدي الاتجاهات</h1>
-      <p className="mx-auto mt-4 max-w-md text-sm leading-7 text-muted-foreground">اختر نوع التحدي. في كل سؤال مؤقت، وكلما أجبت أسرع زادت نقاطك، وبعد كل إجابة تعرف السبب.</p>
+      <p className="mx-auto mt-4 max-w-md text-sm leading-7 text-muted-foreground">{timed ? "لكل سؤال مؤقت؛ عند انتهائه يُحسب السؤال خطأ وينتقل للتالي مع صوت تنبيه." : "هذه المشاركة بدون مؤقت أو حد زمني للأسئلة."} كلما أجبت أسرع زادت نقاطك، وبعد كل إجابة تعرف السبب.</p>
     </section>
+    <div className="mt-6 text-right"><label htmlFor="participant-name" className="text-sm font-bold">اسم المشارك</label><Input id="participant-name" value={name} maxLength={40} autoComplete="name" onChange={(event) => { setName(event.target.value); setNameError(""); }} placeholder="اكتب اسمك قبل اختيار التحدي" className="mt-2 h-[52px]" aria-invalid={Boolean(nameError)} aria-describedby={nameError ? "participant-name-error" : undefined} />{nameError && <p id="participant-name-error" role="alert" className="mt-2 text-sm text-destructive">{nameError}</p>}</div>
     <div className="mt-8 space-y-4">
       <ChallengeButton icon={<Compass />} title="تحدي الأسئلة" description="١٠ أسئلة: بوصلة، شمس، مسار، زوايا" best={best.questions} onClick={() => start("questions")} />
       <ChallengeButton icon={<KeyRound />} title="تحدي الشفرات" description="٤ رسائل مشفّرة تفكّها بنفسك" best={best.ciphers} onClick={() => start("ciphers")} />
@@ -170,6 +195,8 @@ export function DirectionChallenge() {
   if (screen === "result") return <main dir="rtl" lang="ar" className="mx-auto w-full max-w-[520px] px-4 py-8 sm:py-12">
     <section className="rounded-[var(--radius-card)] border border-border bg-card p-6 text-center shadow-brand sm:p-8">
       <span className="inline-flex items-center gap-2 rounded-full bg-gold-soft px-4 py-2 text-xs font-bold text-gold"><Trophy className="size-4" />انتهى التحدي</span>
+      <p className="mt-4 text-lg font-bold">{name}</p>
+      <p className="mt-2 text-sm text-muted-foreground">وقت الإجابات: {ar((elapsed / 1000).toFixed(2))} ثانية</p>
       <div className="mt-6 font-display text-6xl font-black text-primary">{ar(score)}</div>
       <div className="mt-2 text-sm text-muted-foreground">نقطة</div>
       <h1 className="mt-4 font-display text-3xl font-black">{rankFor(challenge, score, questions.length)}</h1>
@@ -193,10 +220,10 @@ export function DirectionChallenge() {
       <div className="text-sm font-bold">السؤال {ar(index + 1)} من {ar(questions.length)}</div>
       <div className="rounded-full bg-gold-soft px-3 py-1.5 text-sm font-bold text-gold">{ar(score)} نقطة</div>
     </div>
-    <div className="rounded-full bg-muted p-1" role="progressbar" aria-label="الوقت المتبقي" aria-valuemin={0} aria-valuemax={current.seconds} aria-valuenow={Math.ceil(remaining)}>
+    {timed && <><div className="rounded-full bg-muted p-1" role="progressbar" aria-label="الوقت المتبقي" aria-valuemin={0} aria-valuemax={current.seconds} aria-valuenow={Math.ceil(remaining)}>
       <div className={`h-2.5 rounded-full transition-[width] duration-100 ${remaining < 5 ? "bg-destructive" : "bg-tech"}`} style={{ width: `${progress}%` }} />
     </div>
-    <div className={`mt-2 flex items-center justify-center gap-1.5 text-xs font-bold ${remaining < 5 ? "text-destructive" : "text-muted-foreground"}`}><Timer className="size-4" /><span>{ar(Math.ceil(remaining))} ثانية</span></div>
+    <div className={`mt-2 flex items-center justify-center gap-1.5 text-xs font-bold ${remaining < 5 ? "text-destructive" : "text-muted-foreground"}`}><Timer className="size-4" /><span>{ar(Math.ceil(remaining))} ثانية</span></div></>}
 
     <section className="mt-5 rounded-[var(--radius-card)] border border-border bg-card p-4 shadow-brand sm:p-6">
       <span className="inline-flex rounded-full bg-tech-soft px-3 py-1 text-xs font-bold text-tech">{current.category}</span>
