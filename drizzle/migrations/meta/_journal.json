@@ -1884,6 +1884,13 @@
       "when": 1797485292973,
       "tag": "0268_direction_game_competitions",
       "breakpoints": true
+    },
+    {
+      "idx": 269,
+      "version": "7",
+      "when": 1797486124699,
+      "tag": "0269_game_attempt_step_receipts",
+      "breakpoints": true
     }
   ]
 }

@@ -3163,6 +3163,7 @@ export type Database = {
           created_at: string
           elapsed_ms: number
           id: string
+          last_receipt: Json | null
           participant_name: string
           phase: string
           question_index: number
@@ -3180,6 +3181,7 @@ export type Database = {
           created_at?: string
           elapsed_ms?: number
           id?: string
+          last_receipt?: Json | null
           participant_name: string
           phase?: string
           question_index?: number
@@ -3196,6 +3198,7 @@ export type Database = {
           created_at?: string
           elapsed_ms?: number
           id?: string
+          last_receipt?: Json | null
           participant_name?: string
           phase?: string
           question_index?: number

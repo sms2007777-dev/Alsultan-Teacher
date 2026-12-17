@@ -1,0 +1,1 @@
+ALTER TABLE public.game_attempts ADD COLUMN last_receipt jsonb;

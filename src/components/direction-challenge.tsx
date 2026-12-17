@@ -25,6 +25,11 @@ import {
   type QuestionCategory,
 } from "@/lib/direction-challenge";
 import { createGameSound, playTimeUp } from "@/lib/direction-sound";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { startCompetitionGame, saveCompetitionStep } from "@/lib/direction-competition.functions";
+import type { Competition, GameAnswer } from "@/lib/direction-competition";
+import { GameStandings } from "./game-standings";
 
 type Challenge = "questions" | "ciphers";
 type Screen = "home" | "play" | "result";
@@ -34,7 +39,16 @@ const STORAGE_KEY = "direction-challenge-best-v1";
 const initialBest: BestScores = { questions: 0, ciphers: 0 };
 const samePoint = (a: Point | null, b: Point) => Boolean(a && a.x === b.x && a.y === b.y);
 
-export function DirectionChallenge({ timed = true }: { timed?: boolean }) {
+export function DirectionChallenge({ timed = true, competition }: { timed?: boolean; competition?: Competition }) {
+  const queryClient = useQueryClient();
+  const startGame = useServerFn(startCompetitionGame);
+  const saveStep = useServerFn(saveCompetitionStep);
+  const startMutation = useMutation({ mutationFn: startGame });
+  const stepMutation = useMutation({ mutationFn: saveStep });
+  const sessionToken = useRef("");
+  const [saveError, setSaveError] = useState("");
+  const pendingAnswer = useRef<{ correct: boolean; timedOut: boolean; answer: GameAnswer } | null>(null);
+  const autoAdvanced = useRef(-1);
   const [screen, setScreen] = useState<Screen>("home");
   const [challenge, setChallenge] = useState<Challenge>("questions");
   const [questions, setQuestions] = useState<ChallengeQuestion[]>([]);
@@ -82,7 +96,7 @@ export function DirectionChallenge({ timed = true }: { timed?: boolean }) {
     setNotice("");
   }, []);
 
-  function start(nextChallenge: Challenge) {
+  async function start(nextChallenge: Challenge) {
     const cleanedName = participantName(name);
     if (!cleanedName) { setNameError("اكتب اسمك قبل المشاركة"); return; }
     setName(cleanedName);
@@ -90,8 +104,18 @@ export function DirectionChallenge({ timed = true }: { timed?: boolean }) {
     if (!sound.current) sound.current = createGameSound();
     else void sound.current.resume().catch(() => undefined);
     setElapsed(0);
+    setSaveError("");
+    autoAdvanced.current = -1;
+    let nextQuestions: ChallengeQuestion[];
+    try {
+      if (competition) {
+        const result = await startMutation.mutateAsync({ data: { id: competition.id, name: cleanedName, challenge: nextChallenge } });
+        sessionToken.current = result.token;
+        nextQuestions = result.questions;
+      } else nextQuestions = nextChallenge === "questions" ? createDirectionQuestions() : createCipherQuestions();
+    } catch { setSaveError("تعذر بدء المشاركة؛ تحقق من الاتصال وحاول مجددًا"); return; }
     setChallenge(nextChallenge);
-    setQuestions(nextChallenge === "questions" ? createDirectionQuestions() : createCipherQuestions());
+    setQuestions(nextQuestions);
     setIndex(0);
     setScore(0);
     setCorrectCount(0);
@@ -100,18 +124,37 @@ export function DirectionChallenge({ timed = true }: { timed?: boolean }) {
     setScreen("play");
   }
 
-  const completeAnswer = useCallback((correct: boolean, timedOut = false) => {
+  const completeAnswer = useCallback(async (correct: boolean, timedOut = false, answer: GameAnswer = null) => {
     if (!current || answeredRef.current) return;
     answeredRef.current = true;
-    setElapsed((value) => value + answerElapsed(questionStartedAt.current, Date.now(), timed ? current.seconds : Infinity));
+    pendingAnswer.current = { correct, timedOut, answer };
+    setSaveError("");
     if (timedOut) playTimeUp(sound.current);
-    const points = scoreAnswer(correct, remainingRef.current, current.seconds);
     setAnswered(true);
+    let points = scoreAnswer(correct, remainingRef.current, current.seconds);
+    if (competition) {
+      try {
+        const result = await stepMutation.mutateAsync({ data: { token: sessionToken.current, index, action: "answer", answer } });
+        correct = result.correct;
+        timedOut = result.timedOut;
+        points = result.points;
+        setScore(result.score);
+        setElapsed(result.elapsed);
+        setCorrectCount(result.correctCount);
+        void queryClient.invalidateQueries({ queryKey: ["game-standings", competition.id] });
+      } catch {
+        answeredRef.current = false;
+        setSaveError("تعذر حفظ الإجابة؛ تحقق من الاتصال واضغط إعادة حفظ الإجابة");
+        return;
+      }
+    } else {
+      setElapsed((value) => value + answerElapsed(questionStartedAt.current, Date.now(), timed ? current.seconds : Infinity));
+      setScore((value) => value + points);
+      if (correct) setCorrectCount((value) => value + 1);
+    }
     setFeedback({ correct, points, timedOut });
-    setScore((value) => value + points);
-    if (correct) setCorrectCount((value) => value + 1);
-    else setMistakes((value) => ({ ...value, [current.category]: (value[current.category] ?? 0) + 1 }));
-  }, [current, timed]);
+    if (!correct) setMistakes((value) => ({ ...value, [current.category]: (value[current.category] ?? 0) + 1 }));
+  }, [current, timed, competition, index, stepMutation.mutateAsync, queryClient]);
 
   useEffect(() => {
     if (screen !== "play" || !current || answered) return;
@@ -131,7 +174,7 @@ export function DirectionChallenge({ timed = true }: { timed?: boolean }) {
     return () => window.clearInterval(timer);
   }, [answered, completeAnswer, current, screen, timed]);
 
-  const nextQuestion = useCallback(() => {
+  const nextQuestion = useCallback(async () => {
     if (index + 1 >= questions.length) {
       const previous = best[challenge];
       if (score > previous) {
@@ -142,54 +185,65 @@ export function DirectionChallenge({ timed = true }: { timed?: boolean }) {
       setScreen("result");
       return;
     }
+    if (competition) {
+      try { await stepMutation.mutateAsync({ data: { token: sessionToken.current, index, action: "next", answer: null } }); }
+      catch { setSaveError("تعذر فتح السؤال التالي؛ تحقق من الاتصال واضغط السؤال التالي مجددًا"); return; }
+    }
+    setSaveError("");
     resetAnswer();
     setIndex((value) => value + 1);
-  }, [best, challenge, index, questions.length, resetAnswer, score]);
+  }, [best, challenge, index, questions.length, resetAnswer, score, competition, stepMutation.mutateAsync]);
 
   useEffect(() => {
-    if (feedback?.timedOut) nextQuestion();
-  }, [feedback, nextQuestion]);
+    if (feedback?.timedOut && autoAdvanced.current !== index) {
+      autoAdvanced.current = index;
+      void nextQuestion();
+    }
+  }, [feedback, index, nextQuestion]);
 
   function answerChoice(value: number) {
     if (!current || (current.kind !== "compass" && current.kind !== "sun") || answered) return;
     setChoice(value);
-    completeAnswer(value === current.answer);
+    void completeAnswer(value === current.answer, false, value);
   }
 
   function answerCell(point: Point) {
     if (!current || (current.kind !== "path" && current.kind !== "arrows") || answered) return;
     setSelected(point);
-    completeAnswer(samePoint(point, current.path.end));
+    void completeAnswer(samePoint(point, current.path.end), false, point);
   }
 
   function answerRotation() {
     if (!current || current.kind !== "rotate" || answered) return;
-    completeAnswer(angularDifference(angle, current.target) <= 12);
+    void completeAnswer(angularDifference(angle, current.target) <= 12, false, angle);
   }
 
   function answerCipher() {
     if (!current || (current.kind !== "numberCipher" && current.kind !== "caesar" && current.kind !== "coordinate") || answered) return;
-    if (normalizeCipher(answerText) === normalizeCipher(current.message)) { completeAnswer(true); return; }
+    if (normalizeCipher(answerText) === normalizeCipher(current.message)) { void completeAnswer(true, false, answerText); return; }
     if (attempts === 0) {
       setAttempts(1);
       setNotice("ليست صحيحة بعد، راجع الجدول وحاول مرة أخيرة.");
       return;
     }
-    completeAnswer(false);
+    void completeAnswer(false, false, answerText);
   }
 
   if (screen === "home") return <main dir="rtl" lang="ar" className="mx-auto w-full max-w-[520px] px-4 py-8 sm:py-12">
     <section className="text-center">
       <span className="inline-flex items-center gap-2 rounded-full border border-tech/30 bg-tech-soft px-4 py-2 text-xs font-bold text-tech"><Compass className="size-4" />جلسة الاتجاهات وتحديد المسارات</span>
       <h1 className="mt-5 font-display text-4xl font-black leading-tight text-foreground sm:text-5xl">تحدي الاتجاهات</h1>
+      {competition && <p className="mt-3 font-bold text-tech">{competition.title}</p>}
       <p className="mx-auto mt-4 max-w-md text-sm leading-7 text-muted-foreground">{timed ? "لكل سؤال مؤقت؛ عند انتهائه يُحسب السؤال خطأ وينتقل للتالي مع صوت تنبيه." : "هذه المشاركة بدون مؤقت أو حد زمني للأسئلة."} كلما أجبت أسرع زادت نقاطك، وبعد كل إجابة تعرف السبب.</p>
     </section>
     <div className="mt-6 text-right"><label htmlFor="participant-name" className="text-sm font-bold">اسم المشارك</label><Input id="participant-name" value={name} maxLength={40} autoComplete="name" onChange={(event) => { setName(event.target.value); setNameError(""); }} placeholder="اكتب اسمك قبل اختيار التحدي" className="mt-2 h-[52px]" aria-invalid={Boolean(nameError)} aria-describedby={nameError ? "participant-name-error" : undefined} />{nameError && <p id="participant-name-error" role="alert" className="mt-2 text-sm text-destructive">{nameError}</p>}</div>
     <div className="mt-8 space-y-4">
-      <ChallengeButton icon={<Compass />} title="تحدي الأسئلة" description="١٠ أسئلة: بوصلة، شمس، مسار، زوايا" best={best.questions} onClick={() => start("questions")} />
-      <ChallengeButton icon={<KeyRound />} title="تحدي الشفرات" description="٤ رسائل مشفّرة تفكّها بنفسك" best={best.ciphers} onClick={() => start("ciphers")} />
+      <ChallengeButton icon={<Compass />} title="تحدي الأسئلة" description="١٠ أسئلة: بوصلة، شمس، مسار، زوايا" best={best.questions} disabled={startMutation.isPending} onClick={() => void start("questions")} />
+      <ChallengeButton icon={<KeyRound />} title="تحدي الشفرات" description="٤ رسائل مشفّرة تفكّها بنفسك" best={best.ciphers} disabled={startMutation.isPending} onClick={() => void start("ciphers")} />
     </div>
-    <p className="mt-7 text-center text-xs leading-6 text-muted-foreground">تُحفظ أفضل نتيجة على هذا الجهاز فقط، ولا تحتاج إلى تسجيل دخول.</p>
+    {saveError && <p role="alert" className="mt-3 text-sm text-destructive">{saveError}</p>}
+    <p className="mt-7 text-center text-xs leading-6 text-muted-foreground">{competition ? "بالمشاركة توافق على ظهور اسمك ونقاطك ووقت إجاباتك لجميع من يملك رابط هذه المسابقة. لا تحتاج إلى تسجيل دخول." : "تجربة تدريبية؛ تُحفظ أفضل نتيجة على هذا الجهاز فقط، ولا تحتاج إلى تسجيل دخول."}</p>
+    {competition && <GameStandings competitionId={competition.id} />}
   </main>;
 
   if (screen === "result") return <main dir="rtl" lang="ar" className="mx-auto w-full max-w-[520px] px-4 py-8 sm:py-12">
@@ -208,6 +262,7 @@ export function DirectionChallenge({ timed = true }: { timed?: boolean }) {
       <p className="mt-5 text-sm leading-7 text-muted-foreground">قارن نتيجتك بزملائك في القاعة: صاحب أعلى نتيجة يصبح «بوصلة اليوم».</p>
       <Button className="mt-6 h-[52px] w-full text-base" onClick={() => setScreen("home")}><RotateCcw />العب مرة أخرى</Button>
     </section>
+    {competition && <GameStandings competitionId={competition.id} />}
   </main>;
 
   if (!current) return null;
@@ -269,6 +324,9 @@ export function DirectionChallenge({ timed = true }: { timed?: boolean }) {
         </>}
       </div>
 
+      {stepMutation.isPending && <p role="status" className="mt-4 text-sm">جارٍ حفظ المشاركة…</p>}
+      {saveError && <div role="alert" className="mt-4 text-sm text-destructive"><p>{saveError}</p>{!feedback && <Button variant="outline" className="mt-2" disabled={stepMutation.isPending} onClick={() => { const pending = pendingAnswer.current; if (pending) void completeAnswer(pending.correct, pending.timedOut, pending.answer); }}>إعادة حفظ الإجابة</Button>}</div>}
+
       {feedback && <div aria-live="polite" className={`mt-5 rounded-2xl border p-4 ${feedback.correct ? "border-success/30 bg-success/10" : "border-destructive/30 bg-destructive/10"}`}>
         <div className={`flex items-center gap-2 font-bold ${feedback.correct ? "text-success" : "text-destructive"}`}>
           {feedback.correct ? <CheckCircle2 /> : <XCircle />}
@@ -276,14 +334,14 @@ export function DirectionChallenge({ timed = true }: { timed?: boolean }) {
         </div>
         <p className="mt-3 text-sm leading-7 text-foreground">{current.explanation}</p>
         {solution && !feedback.correct && <p className="mt-2 rounded-xl bg-card p-3 text-sm font-bold">الحل: {solution}</p>}
-        <Button className="mt-4 h-[52px] w-full" onClick={nextQuestion}>{index + 1 === questions.length ? "اعرض النتيجة" : "السؤال التالي"}<ArrowLeft /></Button>
+        <Button className="mt-4 h-[52px] w-full" disabled={stepMutation.isPending} onClick={() => void nextQuestion()}>{index + 1 === questions.length ? "اعرض النتيجة" : "السؤال التالي"}<ArrowLeft /></Button>
       </div>}
     </section>
   </main>;
 }
 
-function ChallengeButton({ icon, title, description, best, onClick }: { icon: React.ReactNode; title: string; description: string; best: number; onClick: () => void }) {
-  return <button type="button" onClick={onClick} className="group flex min-h-[112px] w-full items-center gap-4 rounded-[var(--radius-card)] border border-border bg-card p-5 text-right shadow-brand transition-colors hover:border-tech focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring">
+function ChallengeButton({ icon, title, description, best, onClick, disabled }: { icon: React.ReactNode; title: string; description: string; best: number; onClick: () => void; disabled: boolean }) {
+  return <button type="button" disabled={disabled} onClick={onClick} className="group flex min-h-[112px] w-full items-center gap-4 rounded-[var(--radius-card)] border border-border bg-card p-5 text-right shadow-brand transition-colors hover:border-tech focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring disabled:opacity-50">
     <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-tech-soft text-tech [&_svg]:size-7">{icon}</span>
     <span className="min-w-0 flex-1"><span className="block font-display text-xl font-bold">{title}</span><span className="mt-1 block text-xs leading-6 text-muted-foreground">{description}</span>{best > 0 && <span className="mt-2 block text-xs font-bold text-gold">أفضل نتيجة: {ar(best)}</span>}</span>
     <ArrowLeft className="size-5 shrink-0 text-tech transition-transform group-hover:-translate-x-1" />
