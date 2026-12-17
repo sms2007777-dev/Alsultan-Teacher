@@ -1891,6 +1891,13 @@
       "when": 1797486124699,
       "tag": "0269_game_attempt_step_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 270,
+      "version": "7",
+      "when": 1797489214781,
+      "tag": "0270_allow_mirror_and_exam_doc_records",
+      "breakpoints": true
     }
   ]
 }
