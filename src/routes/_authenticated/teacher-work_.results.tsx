@@ -25,6 +25,7 @@ import { ResultsInsights } from "@/components/results-insights";
 import { ResultsProgress } from "@/components/results-progress";
 import { ResultsPeriodSummary } from "@/components/results-period-summary";
 import { ResultsAnalysisFolders } from "@/components/results-analysis-folders";
+import { ResultsMissingGrades } from "@/components/results-missing-grades";
 import { resultsFolderRows, resultsScopeChanged, type ResultsFolderScope, type ResultsFolderSearch } from "@/lib/results-folders";
 import { explicitPeriod, periodLabel, type PeriodKey } from "@/lib/results-progress";
 import { StudentSuccess } from "@/components/student-success";
@@ -182,6 +183,9 @@ function ResultsPage() {
   const [sessionNeeds, setSessionNeeds] = useState(false);
   const [board, setBoard] = useState(false);
   const [periods, setPeriods] = useState(false);
+  const [missingGrades, setMissingGrades] = useState(false);
+  const [listLoading, setListLoading] = useState(true);
+  const [listError, setListError] = useState("");
   const [insightFromStrug, setInsightFromStrug] = useState(false);
   const [pp, setPp] = useState<{ kind: "analysis"; a: Analysis } | { kind: "plan"; a: Analysis; p: Plan } | null>(null);
   const doPrint = (t: NonNullable<typeof pp>) => {
@@ -192,8 +196,23 @@ function ResultsPage() {
   const analyze = useServerFn(analyzeResults);
 
   const load = async () => {
-    const { data } = await supabase.from("result_analyses").select("*").order("created_at", { ascending: false }).limit(300);
+    setListLoading(true);
+    setListError("");
+    const data: any[] = [];
+    try {
+      for (;;) {
+        const { data: page, error } = await supabase.from("result_analyses").select("*").order("created_at", { ascending: false }).order("id").range(data.length, data.length + 299);
+        if (error) throw error;
+        if (!page?.length) break;
+        data.push(...page);
+      }
+    } catch {
+      setListError("تعذّر تحميل جميع التحليلات؛ أعد المحاولة قبل عرض التقرير أو طباعته.");
+      setListLoading(false);
+      return;
+    }
     setList((data ?? []).map((d: any) => ({ ...d, max_score: Number(d.max_score), target_pct: Number(d.target_pct), wizard: d.wizard?.classes ? { ...d.wizard, classes: [...d.wizard.classes.slice(0, d.wizard.set?.count ?? d.wizard.classes.length).sort(byGrade((c: any) => c.name, (c: any) => c.name)), ...d.wizard.classes.slice(d.wizard.set?.count ?? d.wizard.classes.length)] } : d.wizard })).sort(byGrade((d: any) => d.grade, (d: any) => d.section)));
+    setListLoading(false);
   };
   const { isAdmin } = Route.useRouteContext() as any;
   const [me, setMe] = useState<string | null>(null);
@@ -319,6 +338,8 @@ function ResultsPage() {
             if (savedScope) changeFolders({ resultGrade: savedScope.grade, resultYear: savedScope.year, resultTerm: savedScope.term, resultPeriod: savedScope.period });
             void load(); return true;
           }} />
+        ) : missingGrades ? (
+          <ResultsMissingGrades list={list} search={folderSearch} onChange={changeFolders} onBack={() => setMissingGrades(false)} loading={listLoading} error={listError} onRetry={() => { void load(); }} />
         ) : sessionNeeds && isAdmin ? (
           <SessionNeeds list={list} onBack={() => setSessionNeeds(false)} />
         ) : success ? (
@@ -358,6 +379,7 @@ function ResultsPage() {
               <FunctionCard axis="التعليم" onClick={() => setStrug(true)}>الطلاب المتعثرون حسب الصف</FunctionCard>
               <FunctionCard axis="التعليم" icon={ClipboardList} onClick={() => setShowPlans(true)}>الخطط العلاجية والدعم{planTotal ? ` (${ar(planTotal)})` : ""}</FunctionCard>
               <FunctionCard axis="الجودة" icon={CalendarRange} onClick={() => setPeriods(true)}>احتساب الفترات واحتياج الطلاب</FunctionCard>
+              <FunctionCard axis="التعليم" icon={ClipboardList} onClick={() => setMissingGrades(true)}>تقرير الدرجات المفقودة</FunctionCard>
             </FunctionGrid>
             <div className="mt-4"><SearchBox q={q} setQ={setQ} ph="ابحث عن تحليل بالعنوان أو المادة أو الصف أو المعلم أو نوع الاختبار" /></div>
             <ResultsAnalysisFolders list={list} search={folderSearch} onChange={changeFolders} onNew={newInFolder} matches={(a) => match(a, q)} render={(sl) => <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
