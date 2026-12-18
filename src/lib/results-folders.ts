@@ -2,7 +2,7 @@ import { gradeRank } from "@/lib/grade-order";
 import { explicitPeriod, inferredPeriodicPeriods, type AnalysisLike, type PeriodKey } from "@/lib/results-progress";
 
 export type ResultsFolderScope = { grade: number; year: string; term: string; period: PeriodKey };
-export type ResultsFolderSearch = { resultGrade?: number | undefined; resultYear?: string | undefined; resultTerm?: string | undefined; resultPeriod?: string | undefined; q?: string | undefined };
+export type ResultsFolderSearch = { resultGrade?: number | undefined; resultYear?: string | undefined; resultTerm?: string | undefined; resultPeriod?: string | undefined; q?: string | undefined; weakTeacher?: string | undefined; weakQ?: string | undefined };
 export const RESULTS_DEFAULT_YEAR = "1448هـ";
 
 /** Use the same legacy-period inference as student cards, never rewrite source records. */

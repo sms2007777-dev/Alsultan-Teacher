@@ -26,6 +26,7 @@ import { ResultsProgress } from "@/components/results-progress";
 import { ResultsPeriodSummary } from "@/components/results-period-summary";
 import { ResultsAnalysisFolders } from "@/components/results-analysis-folders";
 import { ResultsMissingGrades } from "@/components/results-missing-grades";
+import { TeacherWeaknessReports } from "@/components/teacher-weakness-reports";
 import { resultsFolderRows, resultsScopeChanged, type ResultsFolderScope, type ResultsFolderSearch } from "@/lib/results-folders";
 import { explicitPeriod, periodLabel, type PeriodKey } from "@/lib/results-progress";
 import { StudentSuccess } from "@/components/student-success";
@@ -41,6 +42,8 @@ export const Route = createFileRoute("/_authenticated/teacher-work_/results")({
     ...(typeof raw["resultTerm"] === "string" ? { resultTerm: raw["resultTerm"] } : {}),
     ...(typeof raw["resultPeriod"] === "string" ? { resultPeriod: raw["resultPeriod"] } : {}),
     ...(typeof raw["q"] === "string" ? { q: raw["q"] } : {}),
+    ...(typeof raw["weakTeacher"] === "string" ? { weakTeacher: raw["weakTeacher"] } : {}),
+    ...(typeof raw["weakQ"] === "string" ? { weakQ: raw["weakQ"] } : {}),
   }),
   beforeLoad: ({ context }) => {
     if (!context.isAdmin && !context.isTeacher) throw redirect({ to: "/dashboard" });
