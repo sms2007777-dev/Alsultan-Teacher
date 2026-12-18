@@ -33,4 +33,11 @@ describe('missing grades report', () => {
     expect(rows.map(r => r.name)).toEqual(['محمد علي']);
   });
   it('empty analyses do not invent students or unanalysed subjects', () => { expect(resultsMissingGrades([a('العلوم', [])])).toEqual([]); });
+  it('keeps a numbered class even when the grade says all', () => {
+    expect(resultsMissingGrades([a('العلوم', [], { grade: 'رابع الكل', wizard: { info: { year: '1448هـ', term: 'الأول', period: 'p1' }, classes: [{ name: 'رابع ٢', st: [{ n: 'أحمد', a: null }] }] } })])[0]?.cls).toBe('رابع ٢');
+  });
+  it('does not mix custom-named classes', () => {
+    const rows = resultsMissingGrades([a('العلوم', [{ name: 'أحمد', score: null }], { section: 'فصل الإبداع' }), a('الرياضيات', [{ name: 'علي', score: 50 }], { section: 'فصل التميز' })]);
+    expect(rows).toHaveLength(1); expect(rows[0]).toMatchObject({ cls: 'فصل الإبداع', name: 'أحمد', count: 1 });
+  });
 });

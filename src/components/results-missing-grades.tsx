@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowRight, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -13,7 +13,7 @@ import { useHydrated } from '@tanstack/react-router';
 export function ResultsMissingGrades({ list, search, onChange, onBack, loading, error, onRetry }: { list: AnalysisLike[]; search: ResultsFolderSearch; onChange: (s: ResultsFolderSearch) => void; onBack: () => void; loading: boolean; error: string; onRetry: () => void }) {
   const hydrated = useHydrated();
   const printRef = useRef<HTMLElement>(null);
-  const [query, setQuery] = useState('');
+  const query = search.q ?? '';
   const all = useMemo(() => resultsMissingGrades(list), [list]);
   const scopes = useMemo(() => resultsFolderRows(list), [list]);
   const year = search.resultYear ?? '1448هـ', term = search.resultTerm ?? 'الأول';
@@ -33,7 +33,7 @@ export function ResultsMissingGrades({ list, search, onChange, onBack, loading, 
         <Select label="الصف" value={String(search.resultGrade ?? '')} onChange={v => change({ resultGrade: v ? Number(v) : undefined })} options={[["", "جميع الصفوف"], ...['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس'].map((v, i): [string, string] => [String(i + 1), v])]} />
         <Select label="الفترة أو النهائي" value={search.resultPeriod ?? ''} onChange={v => change({ resultPeriod: v || undefined })} options={[["", "جميع الفترات والنهائي"], ...PERIODS.map((p): [string, string] => [p.key, p.label])]} />
       </div>
-      <label className="grid gap-1 text-sm font-bold">بحث عن طالب أو مادة<input className="h-10 rounded-lg border border-input bg-background px-3" value={query} onChange={e => setQuery(e.target.value)} /></label>
+      <label className="grid gap-1 text-sm font-bold">بحث عن طالب أو مادة<input className="h-10 rounded-lg border border-input bg-background px-3" value={query} onChange={e => change({ q: e.target.value || undefined })} /></label>
       {loading ? <p role="status">جارٍ تحميل جميع التحليلات…</p> : error ? <div role="alert"><p>{error}</p><Button variant="outline" onClick={onRetry}>إعادة المحاولة</Button></div> : <><p className="font-bold text-primary">الطلاب: {people.toLocaleString('ar-SA')} · درجات المواد المفقودة: {rows.reduce((n, r) => n + r.count, 0).toLocaleString('ar-SA')}</p>{rows.length ? <div className="overflow-x-auto">{table}</div> : <p className="text-sm text-muted-foreground">لا توجد درجات مفقودة في التحليلات المحفوظة ضمن الاختيار الحالي.</p>}</>}
     </div>
     {hydrated && !loading && !error && createPortal(<section ref={printRef} data-school-stamp-target className="rmg-doc" dir="rtl"><PrintHeader title="تقرير الدرجات المفقودة" sub={sub} /><p>عدد الطلاب: {people.toLocaleString('ar-SA')} · عدد درجات المواد المفقودة: {rows.reduce((n, r) => n + r.count, 0).toLocaleString('ar-SA')}</p>{table}</section>, document.body)}

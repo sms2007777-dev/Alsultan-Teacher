@@ -1,5 +1,5 @@
 import { resultsFolderRows } from './results-folders';
-import { unifiedClassName } from './grade-order';
+import { baseGrade, unifiedClassName } from './grade-order';
 import { specificSectionKey, type AnalysisLike, type PeriodKey } from './results-progress';
 import { followupSubject } from './results-subject-followup';
 
@@ -20,8 +20,11 @@ export function resultsMissingGrades(list: AnalysisLike[]): MissingGradeRow[] {
       : [{ name: a.section, students: a.students }];
     for (const c of classes) {
       const section = specificSectionKey(c.name);
-      const cls = unifiedClassName(a.grade, section || 'الكل');
-      const key = JSON.stringify([scope.grade, section, scope.year, scope.term, scope.period]);
+      const rawClass = nameKey(c.name);
+      const allClass = !rawClass || rawClass === nameKey(a.grade) || rawClass === baseGrade(a.grade) || /(^|\s|\/)الكل$/.test(rawClass);
+      const classKey = section || (allClass ? '' : rawClass);
+      const cls = section || allClass ? unifiedClassName(baseGrade(a.grade), section || 'الكل') : rawClass;
+      const key = JSON.stringify([scope.grade, classKey, scope.year, scope.term, scope.period]);
       const bucket = buckets.get(key) ?? { ...scope, cls, subjects: new Map<string, Snapshot>() };
       // A newer saved class snapshot supersedes the old one, including removed/cleared grades.
       if (a.subject.trim()) bucket.subjects.set(followupSubject(a.subject), { subject: a.subject.trim(), students: c.students.filter(s => nameKey(s.name)) });
