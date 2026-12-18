@@ -2868,6 +2868,7 @@ export type Database = {
           created_by: string | null
           description: string
           due_date: string | null
+          due_manual: boolean
           id: string
           instructions: string
           kind: string
@@ -2891,6 +2892,7 @@ export type Database = {
           created_by?: string | null
           description?: string
           due_date?: string | null
+          due_manual?: boolean
           id?: string
           instructions?: string
           kind?: string
@@ -2913,6 +2915,7 @@ export type Database = {
           created_by?: string | null
           description?: string
           due_date?: string | null
+          due_manual?: boolean
           id?: string
           instructions?: string
           kind?: string
@@ -3031,6 +3034,25 @@ export type Database = {
           period?: string
           title?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      eval_settings: {
+        Row: {
+          id: boolean
+          updated_at: string
+          visit_date: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          updated_at?: string
+          visit_date?: string | null
+        }
+        Update: {
+          id?: boolean
+          updated_at?: string
+          visit_date?: string | null
         }
         Relationships: []
       }
@@ -8514,6 +8536,10 @@ export type Database = {
         Returns: undefined
       }
       eval_my_req_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
+      eval_set_due_dates: {
+        Args: { _date: string; _ids: string[]; _manual_ids?: string[] }
+        Returns: number
+      }
       eval_set_status: {
         Args: { _id: string; _note?: string; _status: string }
         Returns: undefined

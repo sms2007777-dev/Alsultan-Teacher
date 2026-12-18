@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./external-eval.css";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Archive, Bell, Check, ChevronLeft, ChevronRight, Layers3, Users, CheckCircle2, ChevronDown, Eye, FileUp, History, Pencil, Plus, Printer, RefreshCw, Search, Trash2, Upload, X } from "lucide-react";
+import { Archive, Bell, CalendarClock, Check, ChevronLeft, ChevronRight, Layers3, Users, CheckCircle2, ChevronDown, Eye, FileUp, History, Pencil, Plus, Printer, RefreshCw, Search, Trash2, Upload, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage, openPreparedUrl } from "@/lib/print";
@@ -14,11 +14,12 @@ import { currentEvidenceCount, evalDisplayState, evalNodeLabel, evalPersonalScop
 import { extractEvalRequirements } from "@/lib/external-eval.functions";
 import { SelfEvaluation } from "@/components/self-evaluation";
 import { EvidenceThumbnail } from "@/components/evidence-thumbnail";
+import { EvalBulkDueForm, EvalVisitBanner } from "@/components/eval-due-dates";
 
 type Role = { id: string; name: string; sort: number; can_review: boolean };
 type Member = { id: string; role_id: string; user_id: string; name: string };
 type Node = { id: string; parent_id: string | null; level: string; title: string; sort: number; archived: boolean };
-type Req = { id: string; node_id: string | null; role_id: string | null; title: string; description: string; instructions: string; accepted_evidence: string; review_notes: string; kind: string; source_name: string; source_url: string; source_date: string | null; verified_at: string | null; due_date: string | null; priority: string; status: string; archived: boolean; created_at: string; updated_at: string };
+type Req = { id: string; node_id: string | null; role_id: string | null; title: string; description: string; instructions: string; accepted_evidence: string; review_notes: string; kind: string; source_name: string; source_url: string; source_date: string | null; verified_at: string | null; due_date: string | null; due_manual: boolean; priority: string; status: string; archived: boolean; created_at: string; updated_at: string };
 type Asg = { id: string; req_id: string; user_id: string; name: string; is_primary: boolean };
 type Ev = { id: string; req_id: string; user_id: string; uploader_name: string; path: string; file_name: string; mime: string; size: number; description: string; replaces_id: string | null; superseded: boolean; created_at: string };
 type Person = { user_id: string; name: string; title: string };
@@ -67,6 +68,7 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
   const [open, setOpen] = useState<string | null>(null);
   const [edit, setEdit] = useState<Partial<Req> | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [visitDate, setVisitDate] = useState<string | null>(null);
   const [schoolInfo, setSchoolInfo] = useState<SchoolInfo>({ school: "", principal: "", edu: "", students: "", schoolDep: "" });
 
   const load = useCallback(async () => {
@@ -74,7 +76,7 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
     loading.current = true;
     try {
     await supabase.rpc("eval_due_alerts");
-    const [r1, r2, r3, r4, r5, r6, r7, rv, approval] = await Promise.all([
+    const [r1, r2, r3, r4, r5, r6, r7, rv, approval, settings] = await Promise.all([
       supabase.from("eval_roles").select("*").order("sort"),
       supabase.from("eval_role_members").select("*"),
       supabase.from("eval_nodes").select("*").order("sort").order("created_at"),
@@ -84,6 +86,7 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
       supabase.from("eval_notifications").select("*").order("created_at", { ascending: false }).limit(50),
       supabase.rpc("eval_is_reviewer"),
       supabase.rpc("eval_can_approve"),
+      supabase.from("eval_settings").select("visit_date").maybeSingle(),
     ]);
     const failed = [r1, r2, r3, r4, r5, r6, r7, rv, approval].find((r) => r.error);
     if (failed?.error) throw failed.error;
@@ -91,6 +94,7 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
     setRoles((r1.data ?? []) as Role[]); setMembers((r2.data ?? []) as Member[]); setNodes((r3.data ?? []) as Node[]);
     setReqs(scoped.requirements); setAsg(scoped.assignments); setEvs(scoped.evidence); setNotifs((r7.data ?? []) as Notif[]);
     setCanApprove(!approval.error && approval.data === true);
+    if (!settings.error) setVisitDate(settings.data?.visit_date ?? null);
     } catch { toast.error("تعذر تحديث التقويم؛ أبقينا العرض الحالي"); }
     finally { loading.current = false; }
   }, [isAdmin, userId]);
@@ -124,11 +128,12 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
     ...(reviewer ? [["reports", "التقارير"]] : []),
   ];
   const visibleTab = evalVisibleTab(tab, isAdmin);
-  const ctx = { roles, members, nodes, reqs: active, allReqs: reqs, asg, evs, people, isAdmin, reviewer, canApprove, userId, schoolInfo, reload: load, openReq: setOpen, editReq: setEdit };
+  const ctx = { roles, members, nodes, reqs: active, allReqs: reqs, asg, evs, people, isAdmin, reviewer, canApprove, userId, schoolInfo, visitDate, reload: load, openReq: setOpen, editReq: setEdit };
 
   return (
     <div className="external-eval-shell">
       <Hero list={reviewer ? active : mine} mine={!reviewer} evs={evs} />
+      <EvalVisitBanner visitDate={visitDate} isAdmin={isAdmin} onSaved={setVisitDate} />
       <div className="sticky top-16 z-20 -mx-1 mb-5 flex items-center gap-2 bg-background/85 px-1 py-2 backdrop-blur">
         <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto rounded-2xl border border-border bg-card p-1 shadow-sm [scrollbar-width:none]">
           {tabs.map(([k, l]) => <Button variant="ghost" key={k} onClick={() => setTab(k ?? "mine")} className={`shrink-0 rounded-xl px-4 py-2 text-sm font-bold transition-all ${tab === k ? "bg-primary text-primary-foreground shadow-md" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>{l}{k === "mine" && mine.length > 0 && <span className={`ms-1.5 rounded-full px-1.5 text-[11px] ${tab === k ? "bg-gold text-foreground" : "bg-muted"}`}>{mine.length}</span>}</Button>)}
@@ -193,7 +198,7 @@ function Steps({ s }: { s: string }) {
   return <div className="flex gap-1">{STEPS.map((k, j) => <span key={k} className={`h-1.5 flex-1 rounded-full ${j <= i ? (s === "needs_completion" || s === "late" ? "bg-destructive" : j === 3 ? "bg-gold" : "bg-primary") : "bg-muted"}`} />)}</div>;
 }
 
-type Ctx = { roles: Role[]; members: Member[]; nodes: Node[]; reqs: Req[]; allReqs: Req[]; asg: Asg[]; evs: Ev[]; people: Person[]; isAdmin: boolean; reviewer: boolean; canApprove: boolean; userId: string; schoolInfo: SchoolInfo; reload: () => Promise<void>; openReq: (id: string) => void; editReq: (r: Partial<Req>) => void };
+type Ctx = { roles: Role[]; members: Member[]; nodes: Node[]; reqs: Req[]; allReqs: Req[]; asg: Asg[]; evs: Ev[]; people: Person[]; isAdmin: boolean; reviewer: boolean; canApprove: boolean; userId: string; schoolInfo: SchoolInfo; visitDate: string | null; reload: () => Promise<void>; openReq: (id: string) => void; editReq: (r: Partial<Req>) => void };
 
 /** اسم صاحب الدور الوظيفي من بيانات المنصة (مدير المدرسة والوكلاء). */
 function roleHolder(name: string, s: SchoolInfo): string {
@@ -269,6 +274,7 @@ function ProgressBar({ value }: { value: number }) {
 function Dashboard(ctx: Ctx) {
   const [f, setF] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState("");
+  const [bulk, setBulk] = useState(false);
   const list = applyFilters(ctx, ctx.reqs, f);
   const domains = ctx.nodes.filter((n) => !n.parent_id && !n.archived);
   const under = (id: string) => list.filter((r) => nodePath(ctx.nodes, r.node_id).some((n) => n.id === id));
@@ -285,6 +291,11 @@ function Dashboard(ctx: Ctx) {
   return (
     <div>
       <Filters ctx={ctx} f={f} setF={setF} />
+      {ctx.isAdmin && <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm">
+        <span className="text-muted-foreground">{ctx.reqs.filter((r) => !r.due_date).length} متطلب بلا موعد استحقاق من {ctx.reqs.length}</span>
+        <button className={btnP} onClick={() => setBulk(true)}><CalendarClock className="h-4 w-4" />تحديد المواعيد بالجملة</button>
+      </div>}
+      {bulk && <Modal title="تحديد المواعيد بالجملة" wide onClose={() => setBulk(false)}><EvalBulkDueForm nodes={ctx.nodes} reqs={ctx.reqs} visitDate={ctx.visitDate} onDone={(changed) => { setBulk(false); if (changed) void ctx.reload(); }} /></Modal>}
       {f["user"] ? <section aria-label="جميع سجلات الموظف" className="border-y border-border py-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h3 className="font-display font-bold">سجلات {ctx.people.find((p) => p.user_id === f["user"])?.name ?? ctx.asg.find((a) => a.user_id === f["user"])?.name}</h3><span className="text-sm text-muted-foreground">{list.length} متطلب · {pct(list)}٪ معتمد</span></div>
         <ReqList key={f["user"]} {...ctx} list={list} allRows empty="لا توجد متطلبات مسندة لهذا الموظف." />
