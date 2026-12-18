@@ -94,7 +94,7 @@ export function TeacherWeaknessReports({ list, isAdmin, search, onChange, onBack
         {!shown.length && <p className="py-5 text-center text-sm text-muted-foreground">لا توجد أسماء مطابقة للبحث.</p>}
       </> : null}
     </div>
-    {selected && !busy && !failure && <div className="space-y-4">
+    {selected && !busy && !failure && <div className="no-print space-y-4">
       {isAdmin && <Button className="no-print" variant="outline" onClick={() => change({ weakTeacher: undefined })}><Users />كل المعلمين</Button>}
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-5" aria-label={`تقرير الضعف للمعلم ${selected.teacherName}`}>
         <WeaknessDetails report={selected} />
@@ -105,7 +105,7 @@ export function TeacherWeaknessReports({ list, isAdmin, search, onChange, onBack
       <WeaknessDetails report={selected} />
       <div className="twr-signatures"><div><b>معلم المادة</b><p>{selected.teacherName}</p><p>التوقيع بالاطلاع والاستلام: ....................</p></div><div><b>مدير المدرسة</b><p>{principal || '....................'}</p><p>التوقيع: ....................</p></div></div>
     </section>, document.body)}
-    <style>{`.twr-doc{display:none}.twr-signatures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:28px;text-align:center;break-inside:avoid}.twr-signatures p{margin:8px 0}@media print{@page{size:A4 portrait;margin:11mm}.twr-doc{display:block!important;color:var(--print-ink);background:var(--print-paper)}.twr-doc thead{display:table-header-group}.twr-doc tr{break-inside:avoid}.twr-doc table{font-size:9px}.twr-doc th,.twr-doc td{padding:4px!important}}@media(max-width:640px){.twr-signatures{gap:10px;font-size:11px}}`}</style>
+    <style>{`.twr-doc{display:none}.twr-signatures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:28px;text-align:center;break-inside:avoid}.twr-signatures p{margin:8px 0}@media print{@page{size:A4 portrait;margin:11mm}body>:not(.twr-doc):not(#sultan-print-root):not(#sultan-print-footer){display:none!important}.twr-doc{display:block!important;color:var(--print-ink);background:var(--print-paper)}.twr-doc thead{display:table-header-group}.twr-doc tr{break-inside:avoid}.twr-doc .overflow-x-auto{overflow:visible!important}.twr-doc table{min-width:0!important;font-size:9px}.twr-doc th,.twr-doc td{padding:4px!important}}@media(max-width:640px){.twr-signatures{gap:10px;font-size:11px}}`}</style>
   </section>;
 }
 

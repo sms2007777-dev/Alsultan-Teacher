@@ -187,6 +187,7 @@ function ResultsPage() {
   const [board, setBoard] = useState(false);
   const [periods, setPeriods] = useState(false);
   const [missingGrades, setMissingGrades] = useState(false);
+  const [weaknessReports, setWeaknessReports] = useState(false);
   const [listLoading, setListLoading] = useState(true);
   const [listError, setListError] = useState("");
   const [insightFromStrug, setInsightFromStrug] = useState(false);
@@ -341,6 +342,8 @@ function ResultsPage() {
             if (savedScope) changeFolders({ resultGrade: savedScope.grade, resultYear: savedScope.year, resultTerm: savedScope.term, resultPeriod: savedScope.period });
             void load(); return true;
           }} />
+        ) : weaknessReports ? (
+          <TeacherWeaknessReports list={list} isAdmin={!!isAdmin} search={folderSearch} onChange={changeFolders} onBack={() => setWeaknessReports(false)} loading={listLoading} error={listError} onRetry={() => { void load(); }} />
         ) : missingGrades ? (
           <ResultsMissingGrades list={list} search={folderSearch} onChange={changeFolders} onBack={() => setMissingGrades(false)} loading={listLoading} error={listError} onRetry={() => { void load(); }} />
         ) : sessionNeeds && isAdmin ? (
@@ -383,6 +386,7 @@ function ResultsPage() {
               <FunctionCard axis="التعليم" icon={ClipboardList} onClick={() => setShowPlans(true)}>الخطط العلاجية والدعم{planTotal ? ` (${ar(planTotal)})` : ""}</FunctionCard>
               <FunctionCard axis="الجودة" icon={CalendarRange} onClick={() => setPeriods(true)}>احتساب الفترات واحتياج الطلاب</FunctionCard>
               <FunctionCard axis="التعليم" icon={ClipboardList} onClick={() => setMissingGrades(true)}>تقرير الدرجات المفقودة</FunctionCard>
+              <FunctionCard axis="الجودة" icon={ClipboardList} onClick={() => setWeaknessReports(true)}>تقارير الضعف لدى المعلمين</FunctionCard>
             </FunctionGrid>
             <div className="mt-4"><SearchBox q={q} setQ={setQ} ph="ابحث عن تحليل بالعنوان أو المادة أو الصف أو المعلم أو نوع الاختبار" /></div>
             <ResultsAnalysisFolders list={list} search={folderSearch} onChange={changeFolders} onNew={newInFolder} matches={(a) => match(a, q)} render={(sl) => <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
