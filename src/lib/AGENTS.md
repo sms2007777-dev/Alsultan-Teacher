@@ -53,3 +53,5 @@
 - Eval due dates: bulk changes go only through eval_set_due_dates(); a trigger maintains eval_requirements.due_manual, so bulk never overwrites a manually set date unless its id is passed explicitly. The visit date is the single eval_settings row.
 
 - Shared eval evidence is one stored file with one eval_evidence row per requirement (same path); eval_evidence_link_guard limits links to the uploader's own file and own open assignments, so withdrawing (superseded) stays per requirement and files are never deleted.
+
+- Eval accepted-evidence items live as `{id,title}` JSON on eval_requirements.evidence_items; completion is derived from current eval_evidence.item_id (never stored), a trigger rejects items outside the requirement, and accepted_evidence keeps the original text untouched.
