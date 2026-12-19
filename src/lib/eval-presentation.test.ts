@@ -1,5 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { currentEvidenceCount, evalDisplayState, evalRequirementPage, evalStatusNote, EVAL_STATUS_LABELS, EVAL_STATUS_PATH } from "./eval-presentation";
+import { currentEvidenceCount, evalDisplayState, evalRequirementPage, evalStatusNote, EVAL_STATUS_LABELS, EVAL_STATUS_PATH, evalMyRequirementOrder, evalCanSubmit } from "./eval-presentation";
+
+describe("ترتيب متطلباتي والإرسال", () => {
+  it("يقدم أقرب موعد ولا يغير القائمة الأصلية", () => {
+    const rows = [{ id: "a", status: "needs_completion", due_date: "2026-12-25" }, { id: "b", status: "in_progress", due_date: "2026-12-20" }, { id: "c", status: "not_started", due_date: null }];
+    expect(evalMyRequirementOrder(rows).map((r) => r.id)).toEqual(["b", "a", "c"]);
+    expect(rows.map((r) => r.id)).toEqual(["a", "b", "c"]);
+  });
+  it("عند تساوي الموعد أو غيابه يقدم الاستكمال ثم ما لم يبدأ", () => {
+    for (const due_date of [null, "2026-12-20"]) {
+      const rows = ["in_progress", "not_started", "needs_completion"].map((status) => ({ id: status, status, due_date }));
+      expect(evalMyRequirementOrder(rows).map((r) => r.status)).toEqual(["needs_completion", "not_started", "in_progress"]);
+    }
+  });
+  it("لا يتيح إعادة إرسال المعتمد أو المنتظر للاعتماد", () => {
+    expect(evalCanSubmit("completed")).toBe(false);
+    expect(evalCanSubmit("submitted")).toBe(false);
+    for (const status of ["not_started", "in_progress", "needs_completion"]) expect(evalCanSubmit(status)).toBe(true);
+  });
+});
 
 it("يعرض جميع سجلات الشخص المختار دون الاكتفاء بأول تسعة", () => {
   const rows = Array.from({ length: 15 }, (_, id) => ({ id }));

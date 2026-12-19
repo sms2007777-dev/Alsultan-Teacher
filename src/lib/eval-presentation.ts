@@ -1,6 +1,16 @@
 type RequirementState = { status: string; due_date: string | null };
 type EvidenceState = { req_id: string; superseded: boolean };
 
+/** Dates take precedence; status breaks ties and orders undated requirements. */
+export function evalMyRequirementOrder<T extends RequirementState & { id: string }>(rows: T[]) {
+  const rank = (status: string) => status === "needs_completion" ? 0 : status === "not_started" ? 1 : 2;
+  return [...rows].sort((a, b) => (a.due_date ?? "9999-12-31").localeCompare(b.due_date ?? "9999-12-31") || rank(a.status) - rank(b.status) || a.id.localeCompare(b.id));
+}
+
+export function evalCanSubmit(status: string) {
+  return ["not_started", "in_progress", "needs_completion"].includes(status);
+}
+
 export function evalRequirementPage<T>(rows: T[], page: number, allRows = false) {
   return allRows ? rows : rows.slice(page * 9, page * 9 + 9);
 }
