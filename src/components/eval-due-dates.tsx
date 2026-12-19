@@ -107,7 +107,7 @@ export function EvalBulkDueForm({ nodes, reqs, visitDate, onDone }: { nodes: Nod
         <label className="text-sm">المعيار<select className={inp} value={standard} disabled={!standards.length} onChange={(e) => setStandard(e.target.value)}><option value="">كل المعايير</option>{standards.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}</select></label>
         <label className="text-sm">موعد الاستحقاق<input type="date" className={inp} value={date} onChange={(e) => setDate(e.target.value)} /></label>
       </div>
-      {date && date < today && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">هذا الموعد مضى؛ ستظهر المتطلبات غير المكتملة «متأخرة» فور الحفظ.</p>}
+      {date && date < today && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">هذا الموعد مضى؛ ستظهر المتطلبات غير المعتمدة «متأخرة» فور الحفظ.</p>}
       {date && visitDate && date > visitDate && <p className="rounded-lg bg-gold/15 px-3 py-2 text-xs">تنبيه: هذا الموعد بعد موعد الزيارة ({visitDate}).</p>}
       <div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-bold">المتطلبات ({open.length})</h4><div className="flex gap-2"><button className={btn} onClick={() => setOpenAll(true)}>تحديد الكل</button><button className={btn} onClick={() => setOpenAll(false)}>إلغاء التحديد</button></div></div>

@@ -10,7 +10,7 @@ import { reportPdfPages } from "@/lib/performance-reports";
 import { compressImage } from "@/lib/compress-image";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { currentEvidenceCount, evalDisplayState, evalNodeLabel, evalPersonalScope, evalRequirementPage, evalVisibleTab } from "@/lib/eval-presentation";
+import { currentEvidenceCount, evalDisplayState, evalStatusNote, EVAL_STATUS_LABELS, EVAL_STATUS_PATH, evalNodeLabel, evalPersonalScope, evalRequirementPage, evalVisibleTab } from "@/lib/eval-presentation";
 import { extractEvalRequirements } from "@/lib/external-eval.functions";
 import { SelfEvaluation } from "@/components/self-evaluation";
 import { EvidenceThumbnail } from "@/components/evidence-thumbnail";
@@ -28,8 +28,8 @@ type Person = { user_id: string; name: string; title: string };
 type Notif = { id: string; title: string; body: string; is_read: boolean; created_at: string; req_id: string | null };
 type SchoolInfo = { school: string; principal: string; edu: string; students: string; schoolDep: string };
 
-const STATUS: Record<string, string> = { not_started: "لم يبدأ", in_progress: "قيد التنفيذ", uploaded: "رُفعت الشواهد", submitted: "مرفوع للمراجعة", needs_completion: "يحتاج إلى استكمال", completed: "مكتمل", late: "متأخر" };
-const STATUS_CLS: Record<string, string> = { not_started: "bg-muted text-muted-foreground", in_progress: "bg-primary/10 text-primary", uploaded: "bg-success/10 text-success", submitted: "bg-gold/20 text-foreground", needs_completion: "bg-destructive/10 text-destructive", completed: "bg-primary text-primary-foreground", late: "bg-destructive text-destructive-foreground" };
+const STATUS = EVAL_STATUS_LABELS;
+const STATUS_CLS: Record<string, string> = { not_started: "bg-muted text-muted-foreground", in_progress: "bg-primary/10 text-primary", submitted: "bg-gold/20 text-foreground", needs_completion: "bg-destructive/10 text-destructive", completed: "bg-primary text-primary-foreground", late: "bg-destructive text-destructive-foreground" };
 const PRIORITY: Record<string, string> = { high: "عالية", medium: "متوسطة", low: "منخفضة" };
 const LEVEL: Record<string, string> = { domain: "مجال", standard: "معيار", indicator: "مؤشر", section: "قسم فرعي" };
 const CHILD: Record<string, string> = { domain: "standard", standard: "indicator", indicator: "section", section: "section" };
@@ -177,15 +177,15 @@ function Ring({ v, size = 96 }: { v: number; size?: number }) {
 function Hero({ list, mine, evs }: { list: Req[]; mine: boolean; evs: Ev[] }) {
   const c = (s: string) => list.filter((r) => displayState(r, evs) === s).length;
   const done = c("completed"); const v = list.length ? Math.round((done / list.length) * 100) : 0;
-  const stats = [["المتطلبات", list.length], ["معتمدة", done], ["رُفعت الشواهد", c("uploaded")], ["للمراجعة", c("submitted")], ["قيد التنفيذ", c("in_progress")], ["متأخرة", c("late")]] as const;
+  const stats = [["المتطلبات", list.length], ["معتمدة", done], ["بانتظار الاعتماد", c("submitted")], ["قيد التنفيذ", c("in_progress")], ["يحتاج إلى استكمال", c("needs_completion")], ["متأخرة", c("late")]] as const;
   return (
     <div className="relative mb-5 border-b-4 border-gold bg-primary p-5 text-primary-foreground sm:p-6">
       <div className="relative flex items-center gap-4">
         <Ring v={v} />
         <div className="min-w-0">
           <div className="text-xs text-primary-foreground/70">{mine ? "إنجازي في التقويم" : "إنجاز المدرسة في التقويم"}</div>
-          <div className="font-display text-xl font-extrabold">{v === 100 && list.length ? "أبدعت! اكتملت جميع المتطلبات 🎉" : v >= 60 ? "تقدّم رائع، واصل" : list.length ? "خطوة بخطوة نحو الجاهزية" : "لا توجد متطلبات بعد"}</div>
-          <div className="mt-1 text-xs text-primary-foreground/70">{done} من {list.length} مكتمل</div>
+          <div className="font-display text-xl font-extrabold">{v === 100 && list.length ? "أبدعت! اعتُمدت جميع المتطلبات 🎉" : v >= 60 ? "تقدّم رائع، واصل" : list.length ? "خطوة بخطوة نحو الجاهزية" : "لا توجد متطلبات بعد"}</div>
+          <div className="mt-1 text-xs text-primary-foreground/70">{done} من {list.length} معتمد</div>
         </div>
       </div>
       <div className="relative mt-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
@@ -194,7 +194,19 @@ function Hero({ list, mine, evs }: { list: Req[]; mine: boolean; evs: Ev[] }) {
     </div>
   );
 }
-const STEPS = ["not_started", "in_progress", "submitted", "completed"];
+const STEPS: readonly string[] = EVAL_STATUS_PATH;
+function StatusPath({ s }: { s: string }) {
+  const side = s === "needs_completion";
+  const i = side ? 1 : STEPS.indexOf(s);
+  return (
+    <div className="mb-3 rounded-lg border border-border p-3" data-testid="eval-status-path">
+      <ol className="grid grid-cols-4 gap-1 text-center text-[11px] font-bold">
+        {STEPS.map((k, j) => <li key={k} aria-current={j === i && !side ? "step" : undefined} className={j <= i ? "text-primary" : "text-muted-foreground"}><span className={`mb-1 block h-1.5 rounded-full ${j <= i ? (j === 3 ? "bg-gold" : "bg-primary") : "bg-muted"}`} />{STATUS[k]}</li>)}
+      </ol>
+      {side && <p className="mt-2 text-xs font-bold text-destructive">يحتاج إلى استكمال — أكمل ما ورد في ملاحظات المراجعة ثم اضغط «إرسال للمراجعة».</p>}
+    </div>
+  );
+}
 function Steps({ s }: { s: string }) {
   const i = s === "needs_completion" ? 1 : s === "late" ? 0 : STEPS.indexOf(s);
   return <div className="flex gap-1">{STEPS.map((k, j) => <span key={k} className={`h-1.5 flex-1 rounded-full ${j <= i ? (s === "needs_completion" || s === "late" ? "bg-destructive" : j === 3 ? "bg-gold" : "bg-primary") : "bg-muted"}`} />)}</div>;
@@ -371,7 +383,7 @@ function ReqList(ctx: Ctx & { list: Req[]; empty: string; allRows?: boolean }) {
               <div className="flex flex-wrap items-start justify-between gap-2"><b className="min-w-0 flex-1 basis-40 break-words leading-7">{r.title}</b><span className="shrink-0"><Badge s={es} /></span></div>
               {path && <div className="mt-1 truncate text-xs text-muted-foreground">{path}</div>}
               {r.role_id && <div className="mt-1 text-xs font-bold text-primary">{ctx.roles.find((role) => role.id === r.role_id)?.name}</div>}
-              <div className="mt-3"><Steps s={es === "uploaded" ? "in_progress" : es} /></div>
+              <div className="mt-3"><Steps s={es} /></div>
               <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
                 <span className={`rounded-full px-2 py-0.5 ${r.kind === "official" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>{r.kind === "official" ? "رسمي موثق" : "داخلي"}</span>
                 {r.priority === "high" && <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-destructive">أولوية عالية</span>}
@@ -444,6 +456,7 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
         {ctx.isAdmin && <button onClick={() => { ctx.editReq(r); ctx.onClose(); }} className={`${btn} ms-auto`}><Pencil className="h-4 w-4" />تعديل</button>}
       </div>
       {path && <p className="mb-2 text-xs text-muted-foreground">{path}</p>}
+      <StatusPath s={r.status} />
       <div className="grid gap-3 text-sm sm:grid-cols-2">
         {r.description && <div><b>الوصف</b><p className="whitespace-pre-wrap text-muted-foreground">{r.description}</p></div>}
         {r.instructions && <div><b>تعليمات التنفيذ</b><p className="whitespace-pre-wrap text-muted-foreground">{r.instructions}</p></div>}
@@ -495,7 +508,7 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
 
       <h4 className="mb-2 mt-5 flex items-center gap-2 font-bold"><History className="h-4 w-4" />السجل الزمني</h4>
       <ol className="max-h-60 space-y-1 overflow-auto border-s-2 border-gold ps-3 text-xs">
-        {events.map((e) => <li key={e.id}><b>{e.action}</b>{e.note ? ` — ${e.note}` : ""}<span className="text-muted-foreground"> · {e.actor_email} · {new Date(e.created_at).toLocaleString("ar-SA")}</span></li>)}
+        {events.map((e) => <li key={e.id}><b>{e.action}</b>{e.note ? ` — ${e.action === "تغيير الحالة" ? evalStatusNote(e.note) : e.note}` : ""}<span className="text-muted-foreground"> · {e.actor_email} · {new Date(e.created_at).toLocaleString("ar-SA")}</span></li>)}
       </ol>
     </Modal>
   );
@@ -818,7 +831,7 @@ function Reports(ctx: Ctx) {
           <h1 className="mt-3 text-3xl font-extrabold text-[var(--royal-700)]">{title}</h1>
           <div className="mt-6 text-lg">{school}</div>
           <div className="mt-2 text-sm">العام الدراسي 1448هـ — تاريخ الإصدار {new Date().toLocaleDateString("ar-SA-u-ca-islamic")}</div>
-          <div className="mt-8 grid grid-cols-3 gap-4 text-sm"><div>الإجمالي<br /><b className="text-2xl">{list.length}</b></div><div>المكتمل<br /><b className="text-2xl">{c("completed")}</b></div><div>نسبة الإنجاز<br /><b className="text-2xl">{pct(list)}٪</b></div></div>
+          <div className="mt-8 grid grid-cols-3 gap-4 text-sm"><div>الإجمالي<br /><b className="text-2xl">{list.length}</b></div><div>المعتمد<br /><b className="text-2xl">{c("completed")}</b></div><div>نسبة الإنجاز<br /><b className="text-2xl">{pct(list)}٪</b></div></div>
         </div>
       </div>
       <div className="pg">

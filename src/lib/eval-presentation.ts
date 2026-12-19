@@ -18,10 +18,18 @@ export function evalVisibleTab(tab: string, isAdmin: boolean) {
   return isAdmin ? tab : "mine";
 }
 
-/** Presentation only: evidence never grants approval or suppresses overdue/review states. */
-export function evalDisplayState(r: RequirementState, evidenceCount: number, date = new Date().toISOString().slice(0, 10)) {
+/** مسار الحالة الأساسي؛ «يحتاج إلى استكمال» حالة جانبية و«متأخر» مشتق من الموعد. */
+export const EVAL_STATUS_PATH = ["not_started", "in_progress", "submitted", "completed"] as const;
+export const EVAL_STATUS_LABELS: Record<string, string> = { not_started: "لم يبدأ", in_progress: "قيد التنفيذ", submitted: "بانتظار الاعتماد", needs_completion: "يحتاج إلى استكمال", completed: "معتمد", late: "متأخر" };
+
+/** Timeline notes store raw status keys; show them with the current labels without rewriting history. */
+export function evalStatusNote(note: string) {
+  return note.replace(/\b(not_started|in_progress|submitted|needs_completion|completed)\b/g, (k) => EVAL_STATUS_LABELS[k] ?? k);
+}
+
+/** Presentation only: evidence never changes the shown state; only overdue is derived. */
+export function evalDisplayState(r: RequirementState, _evidenceCount: number, date = new Date().toISOString().slice(0, 10)) {
   if (r.status !== "completed" && r.due_date && r.due_date < date) return "late";
-  if (evidenceCount > 0 && ["not_started", "in_progress"].includes(r.status)) return "uploaded";
   return r.status;
 }
 
