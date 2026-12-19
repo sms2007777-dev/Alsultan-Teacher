@@ -1912,6 +1912,13 @@
       "when": 1797585960620,
       "tag": "0272_eval_bulk_due_dates_and_visit_date",
       "breakpoints": true
+    },
+    {
+      "idx": 273,
+      "version": "7",
+      "when": 1797666529988,
+      "tag": "0273_eval_bulk_assignment",
+      "breakpoints": true
     }
   ]
 }

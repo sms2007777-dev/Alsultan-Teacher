@@ -15,6 +15,8 @@ import { extractEvalRequirements } from "@/lib/external-eval.functions";
 import { SelfEvaluation } from "@/components/self-evaluation";
 import { EvidenceThumbnail } from "@/components/evidence-thumbnail";
 import { EvalBulkDueForm, EvalVisitBanner } from "@/components/eval-due-dates";
+import { EvalBulkAssignmentForm } from "@/components/eval-bulk-assignment";
+import { evalUnassigned } from "@/lib/eval-bulk-assignment";
 
 type Role = { id: string; name: string; sort: number; can_review: boolean };
 type Member = { id: string; role_id: string; user_id: string; name: string };
@@ -275,6 +277,8 @@ function Dashboard(ctx: Ctx) {
   const [f, setF] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState("");
   const [bulk, setBulk] = useState(false);
+  const [assignmentOpen, setAssignmentOpen] = useState<"missing" | "all" | null>(null);
+  const unassigned = evalUnassigned(ctx.reqs, ctx.asg);
   const list = applyFilters(ctx, ctx.reqs, f);
   const domains = ctx.nodes.filter((n) => !n.parent_id && !n.archived);
   const under = (id: string) => list.filter((r) => nodePath(ctx.nodes, r.node_id).some((n) => n.id === id));
@@ -295,6 +299,11 @@ function Dashboard(ctx: Ctx) {
         <span className="text-muted-foreground">{ctx.reqs.filter((r) => !r.due_date).length} متطلب بلا موعد استحقاق من {ctx.reqs.length}</span>
         <button className={btnP} onClick={() => setBulk(true)}><CalendarClock className="h-4 w-4" />تحديد المواعيد بالجملة</button>
       </div>}
+      {ctx.isAdmin && <section aria-label="متطلبات غير مسندة" className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-destructive/30 bg-card p-3">
+        <button className="min-w-0 text-start" onClick={() => setAssignmentOpen("missing")}><b className="block text-sm text-destructive">{unassigned.length.toLocaleString("ar-SA")} متطلبًا بلا مسؤول</b><span className="text-xs text-muted-foreground">عرض القائمة واقتراح المسؤول حسب الدور</span></button>
+        <Button variant="outline" className="shrink-0" onClick={() => setAssignmentOpen("all")}><Users className="h-4 w-4" />إسناد بالجملة</Button>
+      </section>}
+      {assignmentOpen && <Modal title={assignmentOpen === "missing" ? "المتطلبات غير المسندة" : "إسناد المتطلبات بالجملة"} wide onClose={() => setAssignmentOpen(null)}><EvalBulkAssignmentForm reqs={ctx.reqs} asg={ctx.asg} roles={ctx.roles} members={ctx.members} people={ctx.people} onlyUnassigned={assignmentOpen === "missing"} onDone={(changed) => { setAssignmentOpen(null); if (changed) void ctx.reload(); }} /></Modal>}
       {bulk && <Modal title="تحديد المواعيد بالجملة" wide onClose={() => setBulk(false)}><EvalBulkDueForm nodes={ctx.nodes} reqs={ctx.reqs} visitDate={ctx.visitDate} onDone={(changed) => { setBulk(false); if (changed) void ctx.reload(); }} /></Modal>}
       {f["user"] ? <section aria-label="جميع سجلات الموظف" className="border-y border-border py-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h3 className="font-display font-bold">سجلات {ctx.people.find((p) => p.user_id === f["user"])?.name ?? ctx.asg.find((a) => a.user_id === f["user"])?.name}</h3><span className="text-sm text-muted-foreground">{list.length} متطلب · {pct(list)}٪ معتمد</span></div>

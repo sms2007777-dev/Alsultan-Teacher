@@ -8536,6 +8536,7 @@ export type Database = {
         Returns: undefined
       }
       eval_my_req_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
+      eval_set_assignments: { Args: { _items: Json }; Returns: number }
       eval_set_due_dates: {
         Args: { _date: string; _ids: string[]; _manual_ids?: string[] }
         Returns: number
