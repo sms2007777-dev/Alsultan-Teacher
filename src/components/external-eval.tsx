@@ -472,13 +472,15 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
 
   const upload = async (list: FileList | null) => {
     if (!list?.length) return; setBusy(true);
+    let saved = 0;
     try {
       for (const raw of Array.from(list)) {
         await uploadRequirementEvidence(ctx, r, raw, desc, replace);
+        saved++;
         setReplace(null);
       }
-      setDesc(""); toast.success("رُفع الشاهد"); await after();
-    } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+      setDesc(""); toast.success("رُفع الشاهد");
+    } catch (e: any) { toast.error(e.message); } finally { if (saved) await after(); setBusy(false); }
   };
   const view = (e: Ev, download = false) => openPreparedUrl(async () => {
     const { data, error } = await supabase.storage.from("external-eval").createSignedUrl(e.path, 600, download ? { download: e.file_name } : undefined);
