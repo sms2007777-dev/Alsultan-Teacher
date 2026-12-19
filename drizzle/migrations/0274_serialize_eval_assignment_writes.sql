@@ -1,0 +1,5 @@
+CREATE OR REPLACE FUNCTION public.eval_assignment_write_lock() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ BEGIN PERFORM pg_advisory_xact_lock(187413,903); RETURN NULL; END; $$;
+REVOKE ALL ON FUNCTION public.eval_assignment_write_lock() FROM PUBLIC, anon, authenticated;
+CREATE TRIGGER eval_assignment_write_lock_t BEFORE INSERT OR UPDATE OR DELETE ON public.eval_assignees FOR EACH STATEMENT EXECUTE FUNCTION public.eval_assignment_write_lock();
+CREATE TRIGGER eval_member_write_lock_t BEFORE INSERT OR UPDATE OR DELETE ON public.eval_role_members FOR EACH STATEMENT EXECUTE FUNCTION public.eval_assignment_write_lock();
+DO $$ DECLARE definition text; BEGIN SELECT pg_get_functiondef('public.eval_set_assignments(jsonb)'::regprocedure) INTO definition; definition := replace(definition, 'BEGIN'||chr(10)||' IF auth.uid()', 'BEGIN'||chr(10)||' PERFORM pg_advisory_xact_lock(187413,903);'||chr(10)||' IF auth.uid()'); IF position('PERFORM pg_advisory_xact_lock(187413,903)' in definition)=0 THEN RAISE EXCEPTION 'لم تضف حماية التزامن'; END IF; EXECUTE definition; END; $$;

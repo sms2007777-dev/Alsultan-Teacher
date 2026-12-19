@@ -1919,6 +1919,13 @@
       "when": 1797666529988,
       "tag": "0273_eval_bulk_assignment",
       "breakpoints": true
+    },
+    {
+      "idx": 274,
+      "version": "7",
+      "when": 1797666796946,
+      "tag": "0274_serialize_eval_assignment_writes",
+      "breakpoints": true
     }
   ]
 }

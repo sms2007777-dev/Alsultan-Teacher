@@ -20,6 +20,7 @@ async def main():
     state['headers']={k:v for k,v in req.headers.items() if k in ('apikey','authorization')};state['base']=req.url.split('/rest/v1/')[0]+'/rest/v1/'
   page.on('request',request); await page.route('**/rest/v1/**',guard)
   created=[]
+  temporary_roles=[]
   try:
    await page.goto('http://localhost:8080/external-eval',wait_until='domcontentloaded')
    alert=page.get_by_role('region',name='متطلبات غير مسندة',exact=True)
@@ -88,11 +89,27 @@ async def main():
    resp,notifs=await api('GET','eval_notifications?req_id=in.('+','.join(r['id'] for r in created)+')&select=id');assert len(notifs)==2
    anon=await ctx.request.post(base+'rpc/eval_set_assignments',headers={'apikey':headers['apikey'],'Content-Type':'application/json'},data=json.dumps({'_items':items}));assert not anon.ok
    print('check 4 ok: real atomic bulk save, primary/helper, conflict rejection, full rollback, unchanged status/date and notifications, anonymous denied')
+   resp,role_rows=await api('POST','eval_roles',{'name':'اختبار تزامن '+str(uuid.uuid4()),'sort':999})
+   assert resp.ok; role_id=role_rows[0]['id'];temporary_roles.append(role_id)
+   r=created[0]
+   resp,updated=await api('PATCH','eval_requirements?id=eq.'+r['id'],{'role_id':role_id});assert resp.ok
+   resp,member=await api('POST','eval_role_members',{'role_id':role_id,'user_id':primary['id'],'name':primary['label']});assert resp.ok
+   resp,current=await api('GET','eval_assignees?req_id=eq.'+r['id']+'&select=*');assert resp.ok
+   race_item={'req_id':r['id'],'updated_at':updated[0]['updated_at'],'primary':primary['id'],'helpers':[helper['id']],'expected':sorted([{'id':x['id'],'user_id':x['user_id'],'is_primary':x['is_primary']} for x in current],key=lambda x:x['id'])}
+   removal,assignment=await asyncio.gather(api('DELETE','eval_role_members?id=eq.'+member[0]['id']),api('POST','rpc/eval_set_assignments',{'_items':[race_item]}))
+   assert removal[0].ok
+   assert assignment[0].ok or 'تغير الإسناد' in assignment[1]['message']
+   resp,remaining=await api('GET','eval_assignees?req_id=eq.'+r['id']+'&select=*');assert resp.ok
+   assert not any(x['user_id']==primary['id'] for x in remaining)
+   print('check 5 ok: concurrent role-member removal and bulk save never resurrect removed assignment')
+
   except Exception:
    print('FAILED at',page.url);print(await page.locator('body').aria_snapshot());await page.screenshot(path=str(OUT/'failure.png'));raise
   finally:
    if created and state['base']:
     resp=await ctx.request.delete(state['base']+'eval_requirements?id=in.('+','.join(r['id'] for r in created)+')',headers=state['headers']);assert resp.ok,'temporary cleanup failed'
-    print('temporary requirements and linked assignment/events/notifications removed')
+    for role_id in temporary_roles:
+     resp=await ctx.request.delete(state['base']+'eval_roles?id=eq.'+role_id,headers=state['headers']);assert resp.ok
+    print('temporary requirements, roles and linked assignment/events/notifications removed')
    await browser.close()
 asyncio.run(main())
