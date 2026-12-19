@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentEvidenceCount, evalDisplayState, evalRequirementPage, evalStatusNote, EVAL_STATUS_LABELS, EVAL_STATUS_PATH, evalMyRequirementOrder, evalCanSubmit } from "./eval-presentation";
+import { evalLinkTargets, evalSharedRequirements, evalEvidenceRows, currentEvidenceCount, evalDisplayState, evalRequirementPage, evalStatusNote, EVAL_STATUS_LABELS, EVAL_STATUS_PATH, evalMyRequirementOrder, evalCanSubmit } from "./eval-presentation";
 
 describe("ترتيب متطلباتي والإرسال", () => {
   it("يقدم أقرب موعد ولا يغير القائمة الأصلية", () => {
@@ -60,5 +60,35 @@ describe("مسار الحالة والتسميات", () => {
   });
   it("يعرض سجل تغيير الحالة بالتسميات الجديدة", () => {
     expect(evalStatusNote("in_progress ← submitted")).toBe("قيد التنفيذ ← بانتظار الاعتماد");
+  });
+});
+
+describe("ربط الشاهد بمتطلبات أخرى", () => {
+  const reqs = [
+    { id: "a", title: "أ", status: "in_progress", archived: false },
+    { id: "b", title: "ب", status: "not_started", archived: false },
+    { id: "c", title: "ج", status: "completed", archived: false },
+    { id: "d", title: "د", status: "in_progress", archived: false },
+    { id: "e", title: "هـ", status: "in_progress", archived: true },
+  ];
+  const asg = [{ req_id: "a", user_id: "u" }, { req_id: "b", user_id: "u" }, { req_id: "c", user_id: "u" }, { req_id: "e", user_id: "u" }, { req_id: "d", user_id: "x" }];
+  it("يعرض المتطلبات المسندة للموظف نفسه فقط دون الحالي والمعتمد", () => {
+    expect(evalLinkTargets(reqs, asg, "u", "a").map((r) => r.id)).toEqual(["b"]);
+    expect(evalLinkTargets(reqs, asg, "x", "a").map((r) => r.id)).toEqual(["d"]);
+  });
+  it("يحفظ الملف مرة واحدة بسجل لكل متطلب مرتبط", () => {
+    const rows = evalEvidenceRows({ req_id: "a", path: "a/u/f.pdf", replaces_id: null }, ["b", "b", "a"]);
+    expect(rows.map((r) => r.req_id)).toEqual(["a", "b"]);
+    expect(new Set(rows.map((r) => r.path)).size).toBe(1);
+  });
+  it("الاستبدال لا يُربط بمتطلبات أخرى", () => {
+    expect(evalEvidenceRows({ req_id: "a", path: "p", replaces_id: "old" }, ["b"])).toHaveLength(1);
+  });
+  it("سحب الشاهد من متطلب لا يسحبه من بقية المتطلبات", () => {
+    const evs = [{ req_id: "a", path: "p", superseded: true }, { req_id: "b", path: "p", superseded: false }, { req_id: "d", path: "q", superseded: false }];
+    expect(currentEvidenceCount(evs, "a")).toBe(0);
+    expect(currentEvidenceCount(evs, "b")).toBe(1);
+    expect(evalSharedRequirements(evs, { req_id: "b", path: "p" })).toEqual([]);
+    expect(evalSharedRequirements(evs, { req_id: "a", path: "p" })).toEqual(["b"]);
   });
 });

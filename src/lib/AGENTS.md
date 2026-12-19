@@ -51,3 +51,5 @@
 - Departure reporting derives states (same/next/missing/invalid) and early-leave minutes from attendance_import_entries only; the invalid-gap rule (30 min after arrival) is mirrored in the departure_followup RPC for the dashboard, and early leave is display-only so lateness records and deductions never change.
 
 - Eval due dates: bulk changes go only through eval_set_due_dates(); a trigger maintains eval_requirements.due_manual, so bulk never overwrites a manually set date unless its id is passed explicitly. The visit date is the single eval_settings row.
+
+- Shared eval evidence is one stored file with one eval_evidence row per requirement (same path); eval_evidence_link_guard limits links to the uploader's own file and own open assignments, so withdrawing (superseded) stays per requirement and files are never deleted.

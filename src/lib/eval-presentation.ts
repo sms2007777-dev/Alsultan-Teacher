@@ -53,3 +53,21 @@ export function evalNodeLabel(title: string, requirements: { title: string }[]) 
   const names = [...new Set(requirements.map((r) => r.title.trim()).filter(Boolean))];
   return names.length ? `${title} — ${names.join("؛ ")}` : `${title} — عنوان المؤشر غير مسجل`;
 }
+/** متطلبات يصح ربط شاهد المستخدم بها: مسندة إليه هو، غير المتطلب الحالي، غير معتمدة أو مؤرشفة. */
+export function evalLinkTargets<R extends { id: string; status: string; archived: boolean; title: string }>(requirements: R[], assignments: { req_id: string; user_id: string }[], userId: string, currentId: string) {
+  const mine = new Set(assignments.filter((a) => a.user_id === userId).map((a) => a.req_id));
+  return requirements
+    .filter((r) => r.id !== currentId && mine.has(r.id) && r.status !== "completed" && !r.archived)
+    .sort((a, b) => a.title.localeCompare(b.title, "ar", { numeric: true }));
+}
+
+/** المتطلبات الأخرى التي ما زال الملف نفسه ظاهرًا فيها؛ سحبه من متطلب لا يمس البقية. */
+export function evalSharedRequirements(evidence: { req_id: string; path: string; superseded: boolean }[], item: { req_id: string; path: string }) {
+  return [...new Set(evidence.filter((e) => e.path === item.path && e.req_id !== item.req_id && !e.superseded).map((e) => e.req_id))];
+}
+
+/** صفوف الحفظ: ملف واحد وسجل لكل متطلب؛ الاستبدال يخص المتطلب الأصلي فقط. */
+export function evalEvidenceRows<T extends { req_id: string; replaces_id: string | null }>(base: T, linkIds: string[]) {
+  const links = base.replaces_id ? [] : [...new Set(linkIds)].filter((id) => id !== base.req_id);
+  return [base, ...links.map((req_id) => ({ ...base, req_id, replaces_id: null }))];
+}

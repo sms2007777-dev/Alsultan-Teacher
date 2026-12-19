@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./external-eval.css";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Archive, Bell, CalendarClock, Check, ChevronLeft, ChevronRight, Layers3, Users, CheckCircle2, ChevronDown, Eye, FileUp, History, Pencil, Plus, Printer, RefreshCw, Search, Trash2, Upload, X } from "lucide-react";
+import { Archive, Bell, CalendarClock, Check, ChevronLeft, ChevronRight, Layers3, Link2, Users, CheckCircle2, ChevronDown, Eye, FileUp, History, Pencil, Plus, Printer, RefreshCw, Search, Trash2, Upload, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage, openPreparedUrl } from "@/lib/print";
@@ -10,7 +10,7 @@ import { reportPdfPages } from "@/lib/performance-reports";
 import { compressImage } from "@/lib/compress-image";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { currentEvidenceCount, evalDisplayState, evalStatusNote, EVAL_STATUS_LABELS, EVAL_STATUS_PATH, evalNodeLabel, evalPersonalScope, evalRequirementPage, evalVisibleTab, evalMyRequirementOrder, evalCanSubmit } from "@/lib/eval-presentation";
+import { currentEvidenceCount, evalDisplayState, evalStatusNote, EVAL_STATUS_LABELS, EVAL_STATUS_PATH, evalNodeLabel, evalPersonalScope, evalRequirementPage, evalVisibleTab, evalMyRequirementOrder, evalCanSubmit, evalLinkTargets, evalSharedRequirements, evalEvidenceRows } from "@/lib/eval-presentation";
 import { extractEvalRequirements } from "@/lib/external-eval.functions";
 import { SelfEvaluation } from "@/components/self-evaluation";
 import { EvidenceThumbnail } from "@/components/evidence-thumbnail";
@@ -404,7 +404,7 @@ function ReqList(ctx: Ctx & { list: Req[]; empty: string; allRows?: boolean; dir
   );
 }
 
-async function uploadRequirementEvidence(ctx: Ctx, r: Req, raw: File, description = "", replaces_id: string | null = null) {
+async function uploadRequirementEvidence(ctx: Ctx, r: Req, raw: File, description = "", replaces_id: string | null = null, linkIds: string[] = []) {
   const blob = await compressImage(raw);
   const f = blob === raw ? raw : new File([blob], raw.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
   if (f.size > 200 * 1024 * 1024) throw new Error(`${raw.name}: الحد الأعلى ٢٠٠ ميجابايت`);
@@ -412,12 +412,28 @@ async function uploadRequirementEvidence(ctx: Ctx, r: Req, raw: File, descriptio
   const up = await supabase.storage.from("external-eval").upload(path, f, { contentType: f.type || "application/octet-stream" });
   if (up.error) throw new Error("تعذّر رفع الملف");
   const name = ctx.asg.find((a) => a.user_id === ctx.userId)?.name || ctx.people.find((p) => p.user_id === ctx.userId)?.name || "";
-  const { data, error } = await supabase.from("eval_evidence").insert({ req_id: r.id, user_id: ctx.userId, uploader_name: name, path, file_name: f.name, mime: f.type, size: f.size, description: description.trim(), replaces_id }).select("*").single();
-  if (error) {
+  const rows = evalEvidenceRows({ req_id: r.id, user_id: ctx.userId, uploader_name: name, path, file_name: f.name, mime: f.type, size: f.size, description: description.trim(), replaces_id }, linkIds);
+  const { data, error } = await supabase.from("eval_evidence").insert(rows).select("*");
+  if (error || !data?.length) {
     await supabase.storage.from("external-eval").remove([path]);
     throw new Error("تعذّر حفظ الشاهد؛ حاول مجددًا");
   }
-  ctx.evidenceSaved(data as Ev);
+  for (const row of [...(data as Ev[])].reverse()) ctx.evidenceSaved(row);
+}
+
+/** اختيار متطلبات أخرى مسندة للمستخدم نفسه ليظهر فيها الشاهد المرفوع دون رفعه مرة ثانية. */
+function EvidenceLinkPicker({ ctx, r, value, onChange, disabled }: { ctx: Ctx; r: Req; value: string[]; onChange: (ids: string[]) => void; disabled: boolean }) {
+  const [open, setOpen] = useState(false);
+  const targets = evalLinkTargets(ctx.allReqs, ctx.asg, ctx.userId, r.id);
+  if (!targets.length) return null;
+  const picked = value.filter((id) => targets.some((t) => t.id === id));
+  return <div className="rounded-lg border border-border bg-background text-start">
+    <button type="button" aria-expanded={open} disabled={disabled} onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-3 py-2 text-xs font-bold disabled:opacity-60"><Link2 className="size-4 shrink-0 text-primary" /><span className="min-w-0 flex-1 text-start">ربطه بمتطلبات أخرى</span>{picked.length > 0 && <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[11px] text-primary-foreground">{picked.length}</span>}<ChevronDown className={`size-4 shrink-0 transition ${open ? "rotate-180" : ""}`} /></button>
+    {open && <div role="group" aria-label={`متطلبات أخرى لربط شاهد ${r.title}`} className="max-h-44 space-y-1 overflow-y-auto border-t border-border p-2">
+      <p className="px-1 pb-1 text-[11px] text-muted-foreground">يُحفظ الملف مرة واحدة ويظهر في كل متطلب تختاره من متطلباتك.</p>
+      {targets.map((t) => <label key={t.id} className="flex cursor-pointer items-start gap-2 rounded-md px-1 py-1.5 text-xs hover:bg-muted"><input type="checkbox" className="mt-0.5 shrink-0" disabled={disabled} checked={picked.includes(t.id)} onChange={(e) => onChange(e.target.checked ? [...picked, t.id] : picked.filter((id) => id !== t.id))} /><span className="min-w-0 break-words">{t.title}</span></label>)}
+    </div>}
+  </div>;
 }
 
 function RequirementCard({ ctx, r, directUpload, children }: { ctx: Ctx; r: Req; directUpload: boolean; children: React.ReactNode }) {
@@ -425,14 +441,17 @@ function RequirementCard({ ctx, r, directUpload, children }: { ctx: Ctx; r: Req;
   const working = useRef(false);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [links, setLinks] = useState<string[]>([]);
   const canUpload = directUpload && r.status !== "completed" && (ctx.isAdmin || ctx.asg.some((a) => a.req_id === r.id && a.user_id === ctx.userId));
   const upload = async (files: File[]) => {
     if (!canUpload || working.current || !files.length) return;
     working.current = true; setBusy(true); setDragging(false);
     let saved = 0;
     try {
-      for (const file of files) { await uploadRequirementEvidence(ctx, r, file); saved++; }
-      toast.success(`رُفع ${saved} شاهد`);
+      const linkIds = evalLinkTargets(ctx.allReqs, ctx.asg, ctx.userId, r.id).filter((t) => links.includes(t.id)).map((t) => t.id);
+      for (const file of files) { await uploadRequirementEvidence(ctx, r, file, "", null, linkIds); saved++; }
+      toast.success(linkIds.length ? `رُفع ${saved} شاهد وظهر في ${linkIds.length} متطلب آخر` : `رُفع ${saved} شاهد`);
+      setLinks([]);
     } catch (e) { toast.error(e instanceof Error ? e.message : "تعذّر رفع الشاهد"); }
     finally { if (saved) await ctx.reload(); working.current = false; setBusy(false); }
   };
@@ -450,6 +469,7 @@ function RequirementCard({ ctx, r, directUpload, children }: { ctx: Ctx; r: Req;
     <div role="button" tabIndex={0} aria-label={`فتح المتطلب: ${r.title}`} onClick={() => ctx.openReq(r.id)} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); ctx.openReq(r.id); } }} className="flex flex-1 cursor-pointer flex-col">{children}</div>
     {canUpload && <div className="mt-auto space-y-2 pt-3">
       <input ref={input} type="file" hidden multiple disabled={busy} aria-label={`شواهد ${r.title}`} accept=".pdf,.doc,.docx,.xls,.xlsx,image/*" onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ""; void upload(files); }} />
+      <EvidenceLinkPicker ctx={ctx} r={r} value={links} onChange={setLinks} disabled={busy} />
       <Button variant="outline" className="w-full" disabled={busy} onClick={() => input.current?.click()}><Upload className="size-4" />{busy ? "جارٍ الحفظ…" : "رفع شاهد"}</Button>
       <p className="text-center text-[11px] text-muted-foreground" aria-live="polite">{dragging ? "أفلت الملفات لرفعها" : "أو اسحب الملفات وأفلتها على البطاقة"}</p>
       {currentEvidenceCount(ctx.evs, r.id) > 0 && evalCanSubmit(r.status) && <Button className="w-full" disabled={busy} onClick={() => void submit()}>إرسال للمراجعة</Button>}
@@ -462,6 +482,7 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
   const [events, setEvents] = useState<{ id: string; action: string; note: string; actor_email: string; created_at: string }[]>([]);
   const [desc, setDesc] = useState(""); const [busy, setBusy] = useState(false); const [note, setNote] = useState("");
   const [replace, setReplace] = useState<string | null>(null); const [showOld, setShowOld] = useState(false);
+  const [links, setLinks] = useState<string[]>([]);
   const loadEv = useCallback(() => { void supabase.from("eval_events").select("*").eq("req_id", ctx.id).order("created_at", { ascending: false }).then(({ data }) => setEvents((data ?? []) as never)); }, [ctx.id]);
   useEffect(loadEv, [loadEv]);
   if (!r) return <Modal title="المتطلب" onClose={ctx.onClose}><p className="text-sm text-muted-foreground">المتطلب غير متاح.</p></Modal>;
@@ -474,12 +495,13 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
     if (!list?.length) return; setBusy(true);
     let saved = 0;
     try {
+      const linkIds = replace ? [] : evalLinkTargets(ctx.allReqs, ctx.asg, ctx.userId, r.id).filter((t) => links.includes(t.id)).map((t) => t.id);
       for (const raw of Array.from(list)) {
-        await uploadRequirementEvidence(ctx, r, raw, desc, replace);
+        await uploadRequirementEvidence(ctx, r, raw, desc, replace, linkIds);
         saved++;
         setReplace(null);
       }
-      setDesc(""); toast.success("رُفع الشاهد");
+      setDesc(""); setLinks([]); toast.success(linkIds.length ? `رُفع الشاهد وظهر في ${linkIds.length} متطلب آخر` : "رُفع الشاهد");
     } catch (e: any) { toast.error(e.message); } finally { if (saved) await after(); setBusy(false); }
   };
   const view = (e: Ev, download = false) => openPreparedUrl(async () => {
@@ -494,7 +516,7 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
     if (error) { toast.error(error.message); return; }
     setNote(""); toast.success("تم تحديث الحالة"); await after();
   };
-  const withdraw = async (e: Ev) => { if (!confirm("سحب هذا الشاهد؟ يبقى محفوظًا في السجل.")) return; const { error } = await supabase.from("eval_evidence").update({ superseded: true }).eq("id", e.id); if (error) toast.error(error.message); else await after(); };
+  const withdraw = async (e: Ev) => { const shared = evalSharedRequirements(ctx.evs, e).length; if (!confirm(shared ? `سحب هذا الشاهد من هذا المتطلب فقط؟ يبقى ظاهرًا في ${shared} متطلب آخر مرتبط به.` : "سحب هذا الشاهد؟ يبقى محفوظًا في السجل.")) return; const { error } = await supabase.from("eval_evidence").update({ superseded: true }).eq("id", e.id); if (error) toast.error(error.message); else await after(); };
   const path = nodePath(ctx.nodes, r.node_id).map((n) => `${LEVEL[n.level]}: ${n.title}`).join(" › ");
 
   return (
@@ -519,7 +541,7 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
         {files.map((e) => (
           <div key={e.id} className={`flex min-w-0 flex-col gap-2 rounded-lg border border-border p-2 text-sm ${e.superseded ? "opacity-50" : ""}`}>
             <EvidenceThumbnail bucket="external-eval" path={e.path} mime={e.mime} name={e.file_name} onOpen={() => void view(e)} />
-            <div className="min-w-0 flex-1"><b className="line-clamp-2 break-all" title={e.file_name}>{e.file_name}</b>{e.superseded && <span className="text-xs">(نسخة سابقة/مسحوبة)</span>}<div className="mt-1 line-clamp-3 break-words text-xs text-muted-foreground">{e.uploader_name} · {new Date(e.created_at).toLocaleString("ar-SA")} · {(e.size / 1024 / 1024).toFixed(2)} م.ب{e.description ? ` · ${e.description}` : ""}</div></div>
+            <div className="min-w-0 flex-1"><b className="line-clamp-2 break-all" title={e.file_name}>{e.file_name}</b>{e.superseded && <span className="text-xs">(نسخة سابقة/مسحوبة)</span>}<div className="mt-1 line-clamp-3 break-words text-xs text-muted-foreground">{e.uploader_name} · {new Date(e.created_at).toLocaleString("ar-SA")} · {(e.size / 1024 / 1024).toFixed(2)} م.ب{e.description ? ` · ${e.description}` : ""}</div>{(() => { const ids = evalSharedRequirements(ctx.evs, e); return ids.length ? <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary" title={ids.map((id) => ctx.allReqs.find((x) => x.id === id)?.title ?? "").filter(Boolean).join("، ")}><Link2 className="size-3" />مرتبط بـ {ids.length} متطلب آخر</div> : null; })()}</div>
             <div className="flex flex-wrap items-center gap-1 border-t border-border pt-2">
               <Button size="icon" variant="ghost" onClick={() => void view(e)} title="معاينة" aria-label="معاينة"><Eye className="size-4" /></Button>
               <Button size="sm" variant="ghost" onClick={() => void view(e, true)}>تنزيل</Button>
@@ -538,6 +560,7 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
             <input type="file" hidden multiple={!replace} disabled={busy} accept=".pdf,.doc,.docx,.xls,.xlsx,image/*" onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
           </label>
           <input className={`${inp} mt-3 rounded-xl`} placeholder="وصف مختصر للشاهد (اختياري)" value={desc} onChange={(e) => setDesc(e.target.value)} />
+          {!replace && <div className="mt-3"><EvidenceLinkPicker ctx={ctx} r={r} value={links} onChange={setLinks} disabled={busy} /></div>}
         </div>
       )}
 

@@ -21,14 +21,20 @@ async def run(browser, viewport, tag):
                     return await route.fulfill(status=200,content_type='application/json',body=json.dumps(data))
             return await route.continue_()
         if '/rest/v1/eval_evidence' in u:
-            writes.append('evidence'); item=req.post_data_json
+            if req.method=='PATCH':
+                eid=u.split('id=eq.')[1].split('&')[0]; assert req.post_data_json=={'superseded':True}; writes.append('withdraw')
+                for e in evidence:
+                    if e['id']==eid: e['superseded']=True
+                return await route.fulfill(status=204,body='')
+            writes.append('evidence'); items=req.post_data_json; assert isinstance(items,list)
             if failed['value']:
                 return await route.fulfill(status=400,content_type='application/json',body=json.dumps({'message':'test failure','code':'23514'}))
-            item.update(id=str(uuid.uuid4()),created_at='2026-12-19T09:00:00Z',superseded=False)
-            evidence.insert(0,item)
-            for r in rows:
-                if r['id']==item['req_id'] and r['status']=='not_started': r['status']='in_progress'
-            return await route.fulfill(status=200,content_type='application/json',body=json.dumps(item))
+            for item in items:
+                item.update(id=str(uuid.uuid4()),created_at='2026-12-19T09:00:00Z',superseded=False)
+                evidence.insert(0,item)
+                for r in rows:
+                    if r['id']==item['req_id'] and r['status']=='not_started': r['status']='in_progress'
+            return await route.fulfill(status=200,content_type='application/json',body=json.dumps(items))
         if '/rest/v1/rpc/eval_set_status' in u:
             data=req.post_data_json; assert data['_status']=='submitted'; writes.append('submitted')
             for r in rows:
@@ -64,6 +70,30 @@ async def run(browser, viewport, tag):
         await expect(side.get_by_text('📎 1 شاهد',exact=True)).to_be_visible()
         await expect(side.get_by_role('button',name='إرسال للمراجعة',exact=True)).to_be_enabled()
         await expect(side.get_by_text('يحتاج إلى استكمال',exact=True)).to_be_visible()
+        # ربط الشاهد بمتطلب آخر: ملف واحد وسجلان، والسحب من متطلب لا يمس الآخر
+        page.on('dialog',lambda d: asyncio.ensure_future(d.accept()))
+        src=page.get_by_role('article',name='لم يبدأ',exact=True); other=page.get_by_role('article',name='قيد التنفيذ',exact=True)
+        await src.get_by_role('button',name='ربطه بمتطلبات أخرى').click()
+        group=src.get_by_role('group')
+        assert sorted(await group.locator('label').all_inner_texts())==sorted(['الأقرب موعدًا','الاستكمال','قيد التنفيذ','بانتظار الاعتماد'])
+        await group.get_by_label('قيد التنفيذ',exact=True).check()
+        stored=writes.count('storage')
+        async with page.expect_file_chooser() as fc:
+            await src.get_by_role('button',name='رفع شاهد',exact=True).click()
+        await (await fc.value).set_files([{'name':'مشترك.doc','mimeType':'application/msword','buffer':b'shared evidence'}])
+        await expect(src.get_by_text('📎 1 شاهد',exact=True)).to_be_visible()
+        await expect(other.get_by_text('📎 1 شاهد',exact=True)).to_be_visible()
+        assert writes.count('storage')==stored+1
+        shared=[e for e in evidence if e['file_name']=='مشترك.doc']
+        assert len(shared)==2 and len({e['path'] for e in shared})==1 and len({e['req_id'] for e in shared})==2
+        await other.get_by_role('button',name='فتح المتطلب: قيد التنفيذ',exact=True).click()
+        await expect(page.get_by_text('مرتبط بـ 1 متطلب آخر',exact=True)).to_be_visible()
+        await page.get_by_role('button',name='سحب الشاهد',exact=True).click()
+        await expect(page.get_by_text('لا توجد شواهد مرفوعة.',exact=True)).to_be_visible()
+        await page.get_by_role('button',name='إغلاق',exact=True).click()
+        await expect(other.get_by_text('📎 0 شاهد',exact=True)).to_be_visible()
+        await expect(src.get_by_text('📎 1 شاهد',exact=True)).to_be_visible()
+        assert writes.count('withdraw')==1 and writes.count('storage')==stored+1
         failed['value']=True
         async with page.expect_file_chooser() as fc:
             await side.get_by_role('button',name='رفع شاهد',exact=True).click()
@@ -71,14 +101,14 @@ async def run(browser, viewport, tag):
         await expect(page.get_by_text('تعذّر حفظ الشاهد؛ حاول مجددًا',exact=True)).to_be_visible()
         await expect(side.get_by_text('📎 1 شاهد',exact=True)).to_be_visible()
         await expect(side.get_by_role('button',name='رفع شاهد',exact=True)).to_be_enabled()
-        assert writes.count('submitted')==1 and len(evidence)==2
+        assert writes.count('submitted')==1 and len(evidence)==4
         await page.reload(wait_until='domcontentloaded')
         await expect(page.get_by_role('button',name='متطلباتي',exact=False)).to_be_visible()
         await page.get_by_role('button',name='متطلباتي',exact=False).click()
         await expect(page.get_by_role('article',name='الاستكمال',exact=True).get_by_text('📎 1 شاهد',exact=True)).to_be_visible()
         assert await page.evaluate('document.documentElement.scrollWidth-document.documentElement.clientWidth')<=1
         await page.screenshot(path=str(OUT/(tag+'.png')))
-        print(tag,'passed: order, chooser, drag-drop, count, submit, approved, failure, reload; all writes intercepted')
+        print(tag,'passed: link, single file, withdraw-one, order, chooser, drag-drop, count, submit, approved, failure, reload; all writes intercepted')
     except Exception:
         print(await page.locator('body').aria_snapshot()); await page.screenshot(path=str(OUT/'failure.png')); raise
     finally: await ctx.close()
