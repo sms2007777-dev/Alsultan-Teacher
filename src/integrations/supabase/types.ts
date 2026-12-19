@@ -2876,6 +2876,7 @@ export type Database = {
           id: string
           instructions: string
           kind: string
+          model_file: Json | null
           node_id: string | null
           priority: string
           review_notes: string
@@ -2901,6 +2902,7 @@ export type Database = {
           id?: string
           instructions?: string
           kind?: string
+          model_file?: Json | null
           node_id?: string | null
           priority?: string
           review_notes?: string
@@ -2925,6 +2927,7 @@ export type Database = {
           id?: string
           instructions?: string
           kind?: string
+          model_file?: Json | null
           node_id?: string | null
           priority?: string
           review_notes?: string

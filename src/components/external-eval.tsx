@@ -17,11 +17,12 @@ import { EvidenceThumbnail } from "@/components/evidence-thumbnail";
 import { EvalBulkDueForm, EvalVisitBanner } from "@/components/eval-due-dates";
 import { EvalBulkAssignmentForm } from "@/components/eval-bulk-assignment";
 import { evalUnassigned } from "@/lib/eval-bulk-assignment";
+import { EvalRequirementModel } from "@/components/eval-model";
 
 type Role = { id: string; name: string; sort: number; can_review: boolean };
 type Member = { id: string; role_id: string; user_id: string; name: string };
 type Node = { id: string; parent_id: string | null; level: string; title: string; sort: number; archived: boolean };
-type Req = { id: string; node_id: string | null; role_id: string | null; title: string; description: string; instructions: string; accepted_evidence: string; evidence_items: unknown; review_notes: string; kind: string; source_name: string; source_url: string; source_date: string | null; verified_at: string | null; due_date: string | null; due_manual: boolean; priority: string; status: string; archived: boolean; created_at: string; updated_at: string };
+type Req = { id: string; model_file?: unknown; node_id: string | null; role_id: string | null; title: string; description: string; instructions: string; accepted_evidence: string; evidence_items: unknown; review_notes: string; kind: string; source_name: string; source_url: string; source_date: string | null; verified_at: string | null; due_date: string | null; due_manual: boolean; priority: string; status: string; archived: boolean; created_at: string; updated_at: string };
 type Asg = { id: string; req_id: string; user_id: string; name: string; is_primary: boolean };
 type Ev = { id: string; req_id: string; user_id: string; uploader_name: string; path: string; file_name: string; mime: string; size: number; description: string; replaces_id: string | null; superseded: boolean; created_at: string; item_id: string | null };
 type Person = { user_id: string; name: string; title: string };
@@ -568,6 +569,7 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
         <div><b>المسؤولون</b><p className="text-muted-foreground">{ctx.asg.filter((a) => a.req_id === r.id).map((a) => a.name + (a.is_primary ? " (أساسي)" : " (مساعد)")).join("، ") || "—"}</p></div>
       </div>
       {r.review_notes && <div className={`mt-3 rounded-lg p-3 text-sm ${r.status === "needs_completion" ? "bg-destructive/10" : "bg-muted"}`}><b>ملاحظات المراجعة: </b>{r.review_notes}</div>}
+      <EvalRequirementModel requirement={r} isAdmin={ctx.isAdmin} onSaved={after} />
 
       <h4 className="mb-2 mt-5 flex items-center gap-2 font-bold">الشواهد <label className="ms-auto flex items-center gap-1 text-xs font-normal"><input type="checkbox" checked={showOld} onChange={(e) => setShowOld(e.target.checked)} />عرض النسخ السابقة</label></h4>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -677,6 +679,7 @@ function ReqEditor(ctx: Ctx & { init: Partial<Req>; onClose: () => void }) {
           <label className="text-sm">آخر تاريخ تحقق<input type="date" className={inp} value={r.verified_at ?? ""} onChange={s("verified_at")} /></label>
         </>}
       </div>
+      {ctx.init.id ? (() => { const saved = ctx.allReqs.find((x) => x.id === ctx.init.id); return saved ? <EvalRequirementModel requirement={saved} isAdmin={ctx.isAdmin} onSaved={ctx.reload} /> : null; })() : <p className="mt-4 text-xs text-muted-foreground">احفظ المتطلب أولًا، ثم افتحه لإرفاق نموذج أو مثال شاهد.</p>}
       <div className="mt-4 rounded-xl border border-border p-3">
         <div className="mb-2 flex flex-wrap items-center gap-2"><b className="text-sm">الإسناد</b>{r.role_id && <button onClick={fromRole} className={`${btn} text-xs`}>إسناد لموظفي الدور</button>}</div>
         <label className="text-sm">المسؤول الأساسي<select className={inp} value={primary} onChange={(e) => { setPrimary(e.target.value); setHelpers((h) => h.filter((x) => x !== e.target.value)); }}><option value="">— اختر —</option>{people.map((p) => <option key={p.user_id} value={p.user_id}>{p.name}{p.title ? ` — ${p.title}` : ""}</option>)}</select></label>

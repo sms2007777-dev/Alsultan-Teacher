@@ -1,0 +1,5 @@
+ALTER TABLE public.eval_requirements ADD COLUMN model_file jsonb;
+ALTER TABLE public.eval_requirements ADD CONSTRAINT eval_model_file_shape CHECK (model_file IS NULL OR (jsonb_typeof(model_file)='object' AND model_file ?& ARRAY['path','name','kind'] AND model_file->>'kind' IN ('model','example') AND model_file->>'path' LIKE id::text || '/%'));
+CREATE POLICY "eval models admin insert" ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id='eval-models' AND public.has_role(auth.uid(),'admin') AND EXISTS (SELECT 1 FROM public.eval_requirements r WHERE r.id::text=(storage.foldername(name))[1]));
+CREATE POLICY "eval models admin delete" ON storage.objects FOR DELETE TO authenticated USING (bucket_id='eval-models' AND public.has_role(auth.uid(),'admin'));
+CREATE POLICY "eval models read" ON storage.objects FOR SELECT TO authenticated USING (bucket_id='eval-models' AND (public.has_role(auth.uid(),'admin') OR EXISTS (SELECT 1 FROM public.eval_requirements r WHERE r.model_file->>'path'=name AND r.id=ANY(public.eval_my_req_ids()))));
