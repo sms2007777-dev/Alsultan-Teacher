@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evalLinkTargets, evalSharedRequirements, evalEvidenceRows, currentEvidenceCount, evalDisplayState, evalRequirementPage, evalStatusNote, EVAL_STATUS_LABELS, EVAL_STATUS_PATH, evalMyRequirementOrder, evalCanSubmit } from "./eval-presentation";
+import { evalLinkTargets, splitEvidenceText, readEvidenceItems, evalItemProgress, evalSharedRequirements, evalEvidenceRows, currentEvidenceCount, evalDisplayState, evalRequirementPage, evalStatusNote, EVAL_STATUS_LABELS, EVAL_STATUS_PATH, evalMyRequirementOrder, evalCanSubmit } from "./eval-presentation";
 
 describe("ترتيب متطلباتي والإرسال", () => {
   it("يقدم أقرب موعد ولا يغير القائمة الأصلية", () => {
@@ -90,5 +90,27 @@ describe("ربط الشاهد بمتطلبات أخرى", () => {
     expect(currentEvidenceCount(evs, "b")).toBe(1);
     expect(evalSharedRequirements(evs, { req_id: "b", path: "p" })).toEqual([]);
     expect(evalSharedRequirements(evs, { req_id: "a", path: "p" })).toEqual(["b"]);
+  });
+});
+
+describe("عناصر الشواهد المقبولة", () => {
+  it("يقسم النص حسب الأسطر دون الأسطر الفارغة وعلامات التعداد", () => {
+    expect(splitEvidenceText("- سجل الاجتماعات\n\n• خطة المتابعة\r\nسجل / الكتب")).toEqual(["سجل الاجتماعات", "خطة المتابعة", "سجل / الكتب"]);
+    expect(splitEvidenceText("  ")).toEqual([]);
+  });
+  it("يهمل العناصر غير الصالحة والمكررة", () => {
+    expect(readEvidenceItems([{ id: "a", title: " أ " }, { id: "a", title: "ب" }, { id: "", title: "ج" }, null, "x"])).toEqual([{ id: "a", title: "أ" }]);
+    expect(readEvidenceItems(null)).toEqual([]);
+  });
+  it("يحسب المكتمل من الإجمالي مثل ٢ من ٤ ويلغي التأشير عند سحب الشاهد", () => {
+    const items = ["a", "b", "c", "d"].map((id) => ({ id, title: id }));
+    const evs = [{ req_id: "r", superseded: false, item_id: "a" }, { req_id: "r", superseded: false, item_id: "a" }, { req_id: "r", superseded: false, item_id: "b" }, { req_id: "r", superseded: true, item_id: "c" }, { req_id: "other", superseded: false, item_id: "d" }, { req_id: "r", superseded: false, item_id: null }];
+    const p = evalItemProgress(items, evs, "r");
+    expect([p.done, p.total]).toEqual([2, 4]);
+    expect(p.rows.map((r) => r.count)).toEqual([2, 1, 0, 0]);
+  });
+  it("العنصر لا ينتقل إلى المتطلبات المرتبطة", () => {
+    const rows = evalEvidenceRows({ req_id: "a", path: "p", replaces_id: null, item_id: "x" }, ["b"]);
+    expect(rows.map((r) => r.item_id)).toEqual(["x", null]);
   });
 });

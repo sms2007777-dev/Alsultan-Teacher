@@ -10,7 +10,7 @@ import { reportPdfPages } from "@/lib/performance-reports";
 import { compressImage } from "@/lib/compress-image";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { currentEvidenceCount, evalDisplayState, evalStatusNote, EVAL_STATUS_LABELS, EVAL_STATUS_PATH, evalNodeLabel, evalPersonalScope, evalRequirementPage, evalVisibleTab, evalMyRequirementOrder, evalCanSubmit, evalLinkTargets, evalSharedRequirements, evalEvidenceRows } from "@/lib/eval-presentation";
+import { currentEvidenceCount, evalDisplayState, evalStatusNote, EVAL_STATUS_LABELS, EVAL_STATUS_PATH, evalNodeLabel, evalPersonalScope, evalRequirementPage, evalVisibleTab, evalMyRequirementOrder, evalCanSubmit, evalLinkTargets, evalSharedRequirements, evalEvidenceRows, evalItemProgress, readEvidenceItems, splitEvidenceText, type EvalEvidenceItem } from "@/lib/eval-presentation";
 import { extractEvalRequirements } from "@/lib/external-eval.functions";
 import { SelfEvaluation } from "@/components/self-evaluation";
 import { EvidenceThumbnail } from "@/components/evidence-thumbnail";
@@ -21,9 +21,9 @@ import { evalUnassigned } from "@/lib/eval-bulk-assignment";
 type Role = { id: string; name: string; sort: number; can_review: boolean };
 type Member = { id: string; role_id: string; user_id: string; name: string };
 type Node = { id: string; parent_id: string | null; level: string; title: string; sort: number; archived: boolean };
-type Req = { id: string; node_id: string | null; role_id: string | null; title: string; description: string; instructions: string; accepted_evidence: string; review_notes: string; kind: string; source_name: string; source_url: string; source_date: string | null; verified_at: string | null; due_date: string | null; due_manual: boolean; priority: string; status: string; archived: boolean; created_at: string; updated_at: string };
+type Req = { id: string; node_id: string | null; role_id: string | null; title: string; description: string; instructions: string; accepted_evidence: string; evidence_items: unknown; review_notes: string; kind: string; source_name: string; source_url: string; source_date: string | null; verified_at: string | null; due_date: string | null; due_manual: boolean; priority: string; status: string; archived: boolean; created_at: string; updated_at: string };
 type Asg = { id: string; req_id: string; user_id: string; name: string; is_primary: boolean };
-type Ev = { id: string; req_id: string; user_id: string; uploader_name: string; path: string; file_name: string; mime: string; size: number; description: string; replaces_id: string | null; superseded: boolean; created_at: string };
+type Ev = { id: string; req_id: string; user_id: string; uploader_name: string; path: string; file_name: string; mime: string; size: number; description: string; replaces_id: string | null; superseded: boolean; created_at: string; item_id: string | null };
 type Person = { user_id: string; name: string; title: string };
 type Notif = { id: string; title: string; body: string; is_read: boolean; created_at: string; req_id: string | null };
 type SchoolInfo = { school: string; principal: string; edu: string; students: string; schoolDep: string };
@@ -40,6 +40,11 @@ const inp = "w-full rounded-lg border border-border bg-background px-3 py-2 text
 const btn = "inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-sm hover:border-gold";
 const btnP = "inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50";
 
+const itemsOf = (r: Pick<Req, "evidence_items">) => readEvidenceItems(r.evidence_items);
+/** نص الشواهد المقبولة للعرض والطباعة: العناصر إن وُجدت وإلا النص الأصلي. */
+const acceptedText = (r: Pick<Req, "evidence_items" | "accepted_evidence">) => { const items = itemsOf(r); return items.length ? items.map((i) => i.title).join("\n") : r.accepted_evidence; };
+const arNum = (n: number) => n.toLocaleString("ar-SA");
+const OTHER_ITEM = "__other__";
 const displayState = (r: Req, evs: Ev[]) => evalDisplayState(r, currentEvidenceCount(evs, r.id));
 
 function Badge({ s }: { s: string }) { return <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_CLS[s]}`}>{STATUS[s]}</span>; }
@@ -377,6 +382,7 @@ function ReqList(ctx: Ctx & { list: Req[]; empty: string; allRows?: boolean; dir
           const a = ctx.asg.filter((x) => x.req_id === r.id);
           const n = ctx.evs.filter((e) => e.req_id === r.id && !e.superseded).length;
           const es = displayState(r, ctx.evs);
+          const items = evalItemProgress(itemsOf(r), ctx.evs, r.id);
           const mine = a.some((x) => x.user_id === ctx.userId);
           return (
             <RequirementCard key={r.id} ctx={ctx} r={r} directUpload={!!ctx.directUpload}>
@@ -390,6 +396,7 @@ function ReqList(ctx: Ctx & { list: Req[]; empty: string; allRows?: boolean; dir
                 {r.priority === "high" && <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-destructive">أولوية عالية</span>}
                 {r.due_date && <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">حتى {r.due_date}</span>}
                 <span className={`rounded-full px-2 py-0.5 ${n ? "bg-gold/20 text-foreground" : "bg-muted text-muted-foreground"}`}>📎 {n} شاهد</span>
+                {items.total > 0 && <span data-testid="items-progress" className={`rounded-full px-2 py-0.5 font-bold ${items.done === items.total ? "bg-success/15 text-success" : "bg-primary/10 text-primary"}`}>العناصر {arNum(items.done)} من {arNum(items.total)}</span>}
               </div>
               {a.length > 0 && <div className="mt-2 truncate text-xs text-muted-foreground">👤 {a.map((x) => x.name + (x.is_primary ? " (أساسي)" : "")).join("، ")}</div>}
               {r.review_notes && es === "needs_completion" && <div className="mt-2 line-clamp-2 rounded-lg bg-destructive/10 p-2 text-xs text-destructive">{r.review_notes}</div>}
@@ -404,7 +411,7 @@ function ReqList(ctx: Ctx & { list: Req[]; empty: string; allRows?: boolean; dir
   );
 }
 
-async function uploadRequirementEvidence(ctx: Ctx, r: Req, raw: File, description = "", replaces_id: string | null = null, linkIds: string[] = []) {
+async function uploadRequirementEvidence(ctx: Ctx, r: Req, raw: File, description = "", replaces_id: string | null = null, linkIds: string[] = [], itemId: string | null = null) {
   const blob = await compressImage(raw);
   const f = blob === raw ? raw : new File([blob], raw.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
   if (f.size > 200 * 1024 * 1024) throw new Error(`${raw.name}: الحد الأعلى ٢٠٠ ميجابايت`);
@@ -412,7 +419,7 @@ async function uploadRequirementEvidence(ctx: Ctx, r: Req, raw: File, descriptio
   const up = await supabase.storage.from("external-eval").upload(path, f, { contentType: f.type || "application/octet-stream" });
   if (up.error) throw new Error("تعذّر رفع الملف");
   const name = ctx.asg.find((a) => a.user_id === ctx.userId)?.name || ctx.people.find((p) => p.user_id === ctx.userId)?.name || "";
-  const rows = evalEvidenceRows({ req_id: r.id, user_id: ctx.userId, uploader_name: name, path, file_name: f.name, mime: f.type, size: f.size, description: description.trim(), replaces_id }, linkIds);
+  const rows = evalEvidenceRows({ req_id: r.id, user_id: ctx.userId, uploader_name: name, path, file_name: f.name, mime: f.type, size: f.size, description: description.trim(), replaces_id, item_id: itemId }, linkIds);
   const { data, error } = await supabase.from("eval_evidence").insert(rows).select("*");
   if (error || !data?.length) {
     await supabase.storage.from("external-eval").remove([path]);
@@ -436,22 +443,39 @@ function EvidenceLinkPicker({ ctx, r, value, onChange, disabled }: { ctx: Ctx; r
   </div>;
 }
 
+/** اختيار عنصر «الشواهد المقبولة» الذي يغطيه الشاهد المرفوع؛ يُؤشَّر العنصر تلقائيًا بعد الحفظ. */
+function EvidenceItemPicker({ ctx, r, value, onChange, disabled }: { ctx: Ctx; r: Req; value: string; onChange: (v: string) => void; disabled: boolean }) {
+  const p = evalItemProgress(itemsOf(r), ctx.evs, r.id);
+  if (!p.total) return null;
+  return <label className="block text-start text-xs font-bold">العنصر الذي يغطيه الشاهد
+    <select aria-label={`العنصر الذي يغطيه شاهد ${r.title}`} className={`${inp} mt-1 text-xs font-normal`} disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">— اختر العنصر —</option>
+      {p.rows.map((i) => <option key={i.id} value={i.id}>{i.count ? "✓ " : ""}{i.title}</option>)}
+      <option value={OTHER_ITEM}>شاهد إضافي خارج القائمة</option>
+    </select>
+  </label>;
+}
+const needItem = (r: Req, item: string) => { if (itemsOf(r).length && !item) { toast.error("اختر العنصر الذي يغطيه الشاهد أولًا"); return true; } return false; };
+const itemValue = (r: Req, item: string) => (itemsOf(r).some((i) => i.id === item) ? item : null);
+
 function RequirementCard({ ctx, r, directUpload, children }: { ctx: Ctx; r: Req; directUpload: boolean; children: React.ReactNode }) {
   const input = useRef<HTMLInputElement>(null);
   const working = useRef(false);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [links, setLinks] = useState<string[]>([]);
+  const [item, setItem] = useState("");
   const canUpload = directUpload && r.status !== "completed" && (ctx.isAdmin || ctx.asg.some((a) => a.req_id === r.id && a.user_id === ctx.userId));
   const upload = async (files: File[]) => {
     if (!canUpload || working.current || !files.length) return;
+    if (needItem(r, item)) { setDragging(false); return; }
     working.current = true; setBusy(true); setDragging(false);
     let saved = 0;
     try {
       const linkIds = evalLinkTargets(ctx.allReqs, ctx.asg, ctx.userId, r.id).filter((t) => links.includes(t.id)).map((t) => t.id);
-      for (const file of files) { await uploadRequirementEvidence(ctx, r, file, "", null, linkIds); saved++; }
+      for (const file of files) { await uploadRequirementEvidence(ctx, r, file, "", null, linkIds, itemValue(r, item)); saved++; }
       toast.success(linkIds.length ? `رُفع ${saved} شاهد وظهر في ${linkIds.length} متطلب آخر` : `رُفع ${saved} شاهد`);
-      setLinks([]);
+      setLinks([]); setItem("");
     } catch (e) { toast.error(e instanceof Error ? e.message : "تعذّر رفع الشاهد"); }
     finally { if (saved) await ctx.reload(); working.current = false; setBusy(false); }
   };
@@ -469,8 +493,9 @@ function RequirementCard({ ctx, r, directUpload, children }: { ctx: Ctx; r: Req;
     <div role="button" tabIndex={0} aria-label={`فتح المتطلب: ${r.title}`} onClick={() => ctx.openReq(r.id)} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); ctx.openReq(r.id); } }} className="flex flex-1 cursor-pointer flex-col">{children}</div>
     {canUpload && <div className="mt-auto space-y-2 pt-3">
       <input ref={input} type="file" hidden multiple disabled={busy} aria-label={`شواهد ${r.title}`} accept=".pdf,.doc,.docx,.xls,.xlsx,image/*" onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ""; void upload(files); }} />
+      <EvidenceItemPicker ctx={ctx} r={r} value={item} onChange={setItem} disabled={busy} />
       <EvidenceLinkPicker ctx={ctx} r={r} value={links} onChange={setLinks} disabled={busy} />
-      <Button variant="outline" className="w-full" disabled={busy} onClick={() => input.current?.click()}><Upload className="size-4" />{busy ? "جارٍ الحفظ…" : "رفع شاهد"}</Button>
+      <Button variant="outline" className="w-full" disabled={busy} onClick={() => { if (!needItem(r, item)) input.current?.click(); }}><Upload className="size-4" />{busy ? "جارٍ الحفظ…" : "رفع شاهد"}</Button>
       <p className="text-center text-[11px] text-muted-foreground" aria-live="polite">{dragging ? "أفلت الملفات لرفعها" : "أو اسحب الملفات وأفلتها على البطاقة"}</p>
       {currentEvidenceCount(ctx.evs, r.id) > 0 && evalCanSubmit(r.status) && <Button className="w-full" disabled={busy} onClick={() => void submit()}>إرسال للمراجعة</Button>}
     </div>}
@@ -483,6 +508,7 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
   const [desc, setDesc] = useState(""); const [busy, setBusy] = useState(false); const [note, setNote] = useState("");
   const [replace, setReplace] = useState<string | null>(null); const [showOld, setShowOld] = useState(false);
   const [links, setLinks] = useState<string[]>([]);
+  const [item, setItem] = useState("");
   const loadEv = useCallback(() => { void supabase.from("eval_events").select("*").eq("req_id", ctx.id).order("created_at", { ascending: false }).then(({ data }) => setEvents((data ?? []) as never)); }, [ctx.id]);
   useEffect(loadEv, [loadEv]);
   if (!r) return <Modal title="المتطلب" onClose={ctx.onClose}><p className="text-sm text-muted-foreground">المتطلب غير متاح.</p></Modal>;
@@ -492,16 +518,20 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
   const after = async () => { await ctx.reload(); loadEv(); };
 
   const upload = async (list: FileList | null) => {
-    if (!list?.length) return; setBusy(true);
+    if (!list?.length) return;
+    const old = replace ? ctx.evs.find((e) => e.id === replace)?.item_id ?? null : null;
+    if (!replace && needItem(r, item)) return;
+    const itemId = item ? itemValue(r, item) : old;
+    setBusy(true);
     let saved = 0;
     try {
       const linkIds = replace ? [] : evalLinkTargets(ctx.allReqs, ctx.asg, ctx.userId, r.id).filter((t) => links.includes(t.id)).map((t) => t.id);
       for (const raw of Array.from(list)) {
-        await uploadRequirementEvidence(ctx, r, raw, desc, replace, linkIds);
+        await uploadRequirementEvidence(ctx, r, raw, desc, replace, linkIds, itemId);
         saved++;
         setReplace(null);
       }
-      setDesc(""); setLinks([]); toast.success(linkIds.length ? `رُفع الشاهد وظهر في ${linkIds.length} متطلب آخر` : "رُفع الشاهد");
+      setDesc(""); setLinks([]); setItem(""); toast.success(linkIds.length ? `رُفع الشاهد وظهر في ${linkIds.length} متطلب آخر` : "رُفع الشاهد");
     } catch (e: any) { toast.error(e.message); } finally { if (saved) await after(); setBusy(false); }
   };
   const view = (e: Ev, download = false) => openPreparedUrl(async () => {
@@ -517,6 +547,8 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
     setNote(""); toast.success("تم تحديث الحالة"); await after();
   };
   const withdraw = async (e: Ev) => { const shared = evalSharedRequirements(ctx.evs, e).length; if (!confirm(shared ? `سحب هذا الشاهد من هذا المتطلب فقط؟ يبقى ظاهرًا في ${shared} متطلب آخر مرتبط به.` : "سحب هذا الشاهد؟ يبقى محفوظًا في السجل.")) return; const { error } = await supabase.from("eval_evidence").update({ superseded: true }).eq("id", e.id); if (error) toast.error(error.message); else await after(); };
+  const progress = evalItemProgress(itemsOf(r), ctx.evs, r.id);
+  const setEvidenceItem = async (e: Ev, value: string) => { setBusy(true); const { error } = await supabase.from("eval_evidence").update({ item_id: value || null }).eq("id", e.id); setBusy(false); if (error) toast.error("تعذّر تحديد عنصر الشاهد"); else await after(); };
   const path = nodePath(ctx.nodes, r.node_id).map((n) => `${LEVEL[n.level]}: ${n.title}`).join(" › ");
 
   return (
@@ -529,7 +561,9 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
       <div className="grid gap-3 text-sm sm:grid-cols-2">
         {r.description && <div><b>الوصف</b><p className="whitespace-pre-wrap text-muted-foreground">{r.description}</p></div>}
         {r.instructions && <div><b>تعليمات التنفيذ</b><p className="whitespace-pre-wrap text-muted-foreground">{r.instructions}</p></div>}
-        {r.accepted_evidence && <div><b>الشواهد المقبولة</b><p className="whitespace-pre-wrap text-muted-foreground">{r.accepted_evidence}</p></div>}
+        {progress.total > 0 ? <div className="sm:col-span-2"><div className="flex flex-wrap items-center gap-2"><b>الشواهد المقبولة</b><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${progress.done === progress.total ? "bg-success/15 text-success" : "bg-primary/10 text-primary"}`}>{arNum(progress.done)} من {arNum(progress.total)}</span></div>
+          <ul aria-label="عناصر الشواهد المقبولة" className="mt-2 space-y-1.5">{progress.rows.map((i) => <li key={i.id} data-done={i.count > 0} className="flex items-start gap-2 rounded-lg border border-border px-3 py-2"><span className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border ${i.count ? "border-success bg-success text-background" : "border-border text-transparent"}`}><Check className="size-3.5" /></span><span className={`min-w-0 flex-1 break-words ${i.count ? "" : "text-muted-foreground"}`}>{i.title}</span><span className="shrink-0 text-xs text-muted-foreground">{i.count ? `${arNum(i.count)} شاهد` : "لم يُرفع"}</span></li>)}</ul></div>
+          : r.accepted_evidence && <div><b>الشواهد المقبولة</b><p className="whitespace-pre-wrap text-muted-foreground">{r.accepted_evidence}</p></div>}
         {r.kind === "official" && <div><b>المرجع الرسمي</b><p className="text-muted-foreground">{r.source_name}{r.source_date ? ` — إصدار ${r.source_date}` : ""}{r.verified_at ? ` — آخر تحقق ${r.verified_at}` : ""}</p>{r.source_url && <a className="text-primary underline" href={r.source_url} target="_blank" rel="noreferrer">فتح المرجع</a>}</div>}
         <div><b>المسؤولون</b><p className="text-muted-foreground">{ctx.asg.filter((a) => a.req_id === r.id).map((a) => a.name + (a.is_primary ? " (أساسي)" : " (مساعد)")).join("، ") || "—"}</p></div>
       </div>
@@ -541,7 +575,10 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
         {files.map((e) => (
           <div key={e.id} className={`flex min-w-0 flex-col gap-2 rounded-lg border border-border p-2 text-sm ${e.superseded ? "opacity-50" : ""}`}>
             <EvidenceThumbnail bucket="external-eval" path={e.path} mime={e.mime} name={e.file_name} onOpen={() => void view(e)} />
-            <div className="min-w-0 flex-1"><b className="line-clamp-2 break-all" title={e.file_name}>{e.file_name}</b>{e.superseded && <span className="text-xs">(نسخة سابقة/مسحوبة)</span>}<div className="mt-1 line-clamp-3 break-words text-xs text-muted-foreground">{e.uploader_name} · {new Date(e.created_at).toLocaleString("ar-SA")} · {(e.size / 1024 / 1024).toFixed(2)} م.ب{e.description ? ` · ${e.description}` : ""}</div>{(() => { const ids = evalSharedRequirements(ctx.evs, e); return ids.length ? <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary" title={ids.map((id) => ctx.allReqs.find((x) => x.id === id)?.title ?? "").filter(Boolean).join("، ")}><Link2 className="size-3" />مرتبط بـ {ids.length} متطلب آخر</div> : null; })()}</div>
+            <div className="min-w-0 flex-1"><b className="line-clamp-2 break-all" title={e.file_name}>{e.file_name}</b>{e.superseded && <span className="text-xs">(نسخة سابقة/مسحوبة)</span>}<div className="mt-1 line-clamp-3 break-words text-xs text-muted-foreground">{e.uploader_name} · {new Date(e.created_at).toLocaleString("ar-SA")} · {(e.size / 1024 / 1024).toFixed(2)} م.ب{e.description ? ` · ${e.description}` : ""}</div>{(() => { const ids = evalSharedRequirements(ctx.evs, e); return ids.length ? <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary" title={ids.map((id) => ctx.allReqs.find((x) => x.id === id)?.title ?? "").filter(Boolean).join("، ")}><Link2 className="size-3" />مرتبط بـ {ids.length} متطلب آخر</div> : null; })()}
+              {progress.total > 0 && !e.superseded && (canUpload && (e.user_id === ctx.userId || ctx.isAdmin)
+                ? <select aria-label={`عنصر الشاهد ${e.file_name}`} className={`${inp} mt-1.5 px-2 py-1 text-xs`} disabled={busy} value={progress.rows.some((i) => i.id === e.item_id) ? e.item_id ?? "" : ""} onChange={(ev) => void setEvidenceItem(e, ev.target.value)}><option value="">بدون عنصر محدد</option>{progress.rows.map((i) => <option key={i.id} value={i.id}>{i.title}</option>)}</select>
+                : (() => { const t = progress.rows.find((i) => i.id === e.item_id)?.title; return t ? <div className="mt-1 break-words text-[11px] font-bold text-success">✓ {t}</div> : null; })())}</div>
             <div className="flex flex-wrap items-center gap-1 border-t border-border pt-2">
               <Button size="icon" variant="ghost" onClick={() => void view(e)} title="معاينة" aria-label="معاينة"><Eye className="size-4" /></Button>
               <Button size="sm" variant="ghost" onClick={() => void view(e, true)}>تنزيل</Button>
@@ -553,7 +590,8 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
       {canUpload && (
         <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void upload(e.dataTransfer.files); }} className="mt-3 rounded-2xl border-2 border-dashed border-gold/60 bg-gold/5 p-4 text-center">
           {replace && <div className="mb-2 flex items-center justify-center gap-2 text-xs">استبدال: <b>{ctx.evs.find((e) => e.id === replace)?.file_name}</b><button onClick={() => setReplace(null)} className="text-destructive">إلغاء</button></div>}
-          <label className="flex cursor-pointer flex-col items-center gap-2">
+          {!replace && <div className="mb-3"><EvidenceItemPicker ctx={ctx} r={r} value={item} onChange={setItem} disabled={busy} /></div>}
+          <label onClick={(e) => { if (!replace && needItem(r, item)) e.preventDefault(); }} className="flex cursor-pointer flex-col items-center gap-2">
             <span className="grid h-12 w-12 place-items-center rounded-2xl bg-gold text-foreground shadow-md"><Upload className="h-6 w-6" /></span>
             <b className="text-sm">{busy ? "جارٍ الرفع…" : replace ? "اختر الملف البديل" : "اضغط لاختيار الشواهد أو اسحبها هنا"}</b>
             <span className="text-xs text-muted-foreground">PDF، Word، Excel، صور — حتى ٢٠٠ ميجابايت، والصور تُضغط تلقائيًا</span>
@@ -590,6 +628,7 @@ function ReqEditor(ctx: Ctx & { init: Partial<Req>; onClose: () => void }) {
   const [primary, setPrimary] = useState(cur.find((a) => a.is_primary)?.user_id ?? "");
   const [helpers, setHelpers] = useState<string[]>(cur.filter((a) => !a.is_primary).map((a) => a.user_id));
   const [q, setQ] = useState(""); const [busy, setBusy] = useState(false);
+  const [items, setItems] = useState<EvalEvidenceItem[]>(() => readEvidenceItems(ctx.init.evidence_items));
   const s = (k: keyof Req) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setR({ ...r, [k]: e.target.value || (["due_date", "source_date", "verified_at", "node_id", "role_id"].includes(k) ? null : "") });
   const pname = (id: string) => ctx.people.find((p) => p.user_id === id)?.name || cur.find((a) => a.user_id === id)?.name || "";
   const people = ctx.people.length ? ctx.people : cur.map((a) => ({ user_id: a.user_id, name: a.name, title: "" }));
@@ -599,8 +638,9 @@ function ReqEditor(ctx: Ctx & { init: Partial<Req>; onClose: () => void }) {
   const save = async () => {
     if (!r.title?.trim()) { toast.error("اكتب عنوان المتطلب"); return; }
     if (r.kind === "official" && (!r.source_name?.trim() || !/^https?:\/\//.test(r.source_url ?? ""))) { toast.error("المتطلب الرسمي يحتاج اسم المصدر ورابطه"); return; }
+    const cleanItems = items.map((i) => ({ id: i.id, title: i.title.trim() })).filter((i) => i.title);
     setBusy(true);
-    const row = { node_id: r.node_id ?? null, role_id: r.role_id ?? null, title: r.title.trim(), description: r.description ?? "", instructions: r.instructions ?? "", accepted_evidence: r.accepted_evidence ?? "", kind: r.kind!, source_name: r.source_name ?? "", source_url: r.source_url ?? "", source_date: r.source_date ?? null, verified_at: r.verified_at ?? null, due_date: r.due_date ?? null, priority: r.priority! };
+    const row = { node_id: r.node_id ?? null, role_id: r.role_id ?? null, title: r.title.trim(), description: r.description ?? "", instructions: r.instructions ?? "", accepted_evidence: r.accepted_evidence || cleanItems.map((i) => i.title).join("\n"), evidence_items: cleanItems, kind: r.kind!, source_name: r.source_name ?? "", source_url: r.source_url ?? "", source_date: r.source_date ?? null, verified_at: r.verified_at ?? null, due_date: r.due_date ?? null, priority: r.priority! };
     const res = r.id ? await supabase.from("eval_requirements").update(row).eq("id", r.id).select("id").single() : await supabase.from("eval_requirements").insert({ ...row, created_by: ctx.userId }).select("id").single();
     if (res.error || !res.data) { setBusy(false); toast.error(res.error?.message ?? "تعذّر الحفظ"); return; }
     const id = res.data.id;
@@ -622,7 +662,11 @@ function ReqEditor(ctx: Ctx & { init: Partial<Req>; onClose: () => void }) {
         <label className="text-sm">الدور الوظيفي المسؤول<select className={inp} value={r.role_id ?? ""} onChange={s("role_id")}><option value="">— بدون —</option>{ctx.roles.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
         <label className="text-sm">الوصف<textarea rows={3} className={inp} value={r.description ?? ""} onChange={s("description")} /></label>
         <label className="text-sm">تعليمات التنفيذ<textarea rows={3} className={inp} value={r.instructions ?? ""} onChange={s("instructions")} /></label>
-        <label className="sm:col-span-2 text-sm">الشواهد المقبولة<textarea rows={2} className={inp} value={r.accepted_evidence ?? ""} onChange={s("accepted_evidence")} /></label>
+        <fieldset className="sm:col-span-2 text-sm"><legend className="mb-1">الشواهد المقبولة <span className="text-xs text-muted-foreground">— عنصر لكل شاهد مطلوب</span></legend>
+          <div className="space-y-2">{items.map((it, n) => <div key={it.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><input aria-label={`عنصر الشاهد ${n + 1}`} className={inp} value={it.title} placeholder="مثال: سجل الاجتماعات" onChange={(e) => setItems(items.map((x) => x.id === it.id ? { ...x, title: e.target.value } : x))} /><Button type="button" size="icon" variant="ghost" className="shrink-0 text-destructive" aria-label={`حذف عنصر الشاهد ${n + 1}`} onClick={() => { if (!ctx.evs.some((e) => e.item_id === it.id && !e.superseded) || confirm("لهذا العنصر شواهد مرفوعة؛ حذفه يبقي الشواهد في المتطلب دون عنصر. متابعة؟")) setItems(items.filter((x) => x.id !== it.id)); }}><Trash2 className="size-4" /></Button></div>)}</div>
+          <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setItems([...items, { id: crypto.randomUUID(), title: "" }])}><Plus className="size-4" />إضافة عنصر</Button>
+          {r.accepted_evidence && r.accepted_evidence !== items.map((i) => i.title).join("\n") && <p className="mt-2 whitespace-pre-wrap rounded-lg bg-muted p-2 text-xs text-muted-foreground"><b>النص الأصلي المحفوظ: </b>{r.accepted_evidence}</p>}
+        </fieldset>
         <label className="text-sm">تاريخ الاستحقاق<input type="date" className={inp} value={r.due_date ?? ""} onChange={s("due_date")} /></label>
         <label className="text-sm">الأولوية<select className={inp} value={r.priority} onChange={s("priority")}>{Object.entries(PRIORITY).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
         <label className="text-sm">نوع المتطلب<select className={inp} value={r.kind} onChange={s("kind")}><option value="internal">تنظيمي داخلي (مقترح من المدرسة)</option><option value="official">رسمي موثق بمرجع</option></select></label>
@@ -685,7 +729,7 @@ function Library(ctx: Ctx) {
         <><div className="mt-3 space-y-2 sm:hidden">{rq.map(({ r, ind, path }) => <div key={r.id} className={`rounded-xl border border-border bg-background p-3 ${r.archived ? "opacity-50" : ""}`}>
           <div className="flex items-start justify-between gap-2"><button onClick={() => ctx.openReq(r.id)} className="min-w-0 text-start text-sm font-bold leading-6">{r.title}</button><span className="shrink-0"><Badge s={displayState(r, ctx.evs)} /></span></div>
           {path && <div className="mt-0.5 text-[11px] text-muted-foreground">{path}</div>}
-          <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">{ind !== "—" && <span className="rounded-full bg-primary/10 px-2 py-0.5 font-bold text-primary">المؤشر {ind}</span>}{r.accepted_evidence && <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">{r.accepted_evidence}</span>}</div>
+          <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">{ind !== "—" && <span className="rounded-full bg-primary/10 px-2 py-0.5 font-bold text-primary">المؤشر {ind}</span>}{acceptedText(r) && <span className="whitespace-pre-line rounded-lg bg-muted px-2 py-0.5 text-muted-foreground">{acceptedText(r)}</span>}</div>
           {ctx.isAdmin && <div className="mt-2 flex justify-end gap-1"><button onClick={() => ctx.editReq(r)} aria-label="تعديل" className="rounded-lg border border-border p-1.5"><Pencil className="h-3.5 w-3.5" /></button><button onClick={() => delReq(r)} aria-label="حذف" className="rounded-lg border border-destructive/40 p-1.5 text-destructive"><Trash2 className="h-3.5 w-3.5" /></button></div>}
         </div>)}</div>
         <div className="mt-2 hidden overflow-x-auto sm:block"><table className="w-full border-collapse text-sm">
@@ -693,7 +737,7 @@ function Library(ctx: Ctx) {
           <tbody>{rq.map(({ r, ind, path }) => <tr key={r.id} className={r.archived ? "opacity-50" : ""}>
             <td className="border border-border p-2"><button onClick={() => ctx.openReq(r.id)} className="text-start font-medium hover:text-primary">{r.title}</button>{path && <div className="text-[11px] text-muted-foreground">{path}</div>}</td>
             <td className="border border-border p-2 whitespace-nowrap font-bold">{ind}</td>
-            <td className="border border-border p-2 whitespace-pre-line text-xs">{r.accepted_evidence || "—"}</td>
+            <td className="border border-border p-2 whitespace-pre-line text-xs">{acceptedText(r) || "—"}</td>
             <td className="border border-border p-2 text-center"><Badge s={displayState(r, ctx.evs)} /></td>
             {ctx.isAdmin && <td className="border border-border p-2"><span className="flex gap-1"><button onClick={() => ctx.editReq(r)} aria-label="تعديل" className="rounded border border-border p-1"><Pencil className="h-3 w-3" /></button><button onClick={() => delReq(r)} aria-label="حذف" className="rounded border border-destructive/40 p-1 text-destructive"><Trash2 className="h-3 w-3" /></button></span></td>}
           </tr>)}</tbody></table></div></>}
@@ -769,7 +813,7 @@ function ImportPdf(ctx: Ctx & { onClose: () => void }) {
     let n = 0;
     for (const r of pick) {
       const d = await ensure(null, "domain", r.domain); const s = await ensure(d, d ? "standard" : "domain", r.standard); const i = await ensure(s, s ? "indicator" : "domain", r.indicator);
-      const { error } = await supabase.from("eval_requirements").insert({ node_id: i, title: r.title.trim(), role_id: r.role_id || null, accepted_evidence: r.evidence, kind: src.kind, source_name: src.name, source_url: src.url, source_date: src.date || null, verified_at: src.kind === "official" ? today() : null, created_by: ctx.userId });
+      const { error } = await supabase.from("eval_requirements").insert({ node_id: i, title: r.title.trim(), role_id: r.role_id || null, accepted_evidence: r.evidence, evidence_items: splitEvidenceText(r.evidence).map((title) => ({ id: crypto.randomUUID(), title })), kind: src.kind, source_name: src.name, source_url: src.url, source_date: src.date || null, verified_at: src.kind === "official" ? today() : null, created_by: ctx.userId });
       if (!error) n++;
     }
     await syncRoleAssignees(ctx);

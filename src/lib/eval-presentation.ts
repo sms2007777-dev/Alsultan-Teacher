@@ -67,7 +67,35 @@ export function evalSharedRequirements(evidence: { req_id: string; path: string;
 }
 
 /** صفوف الحفظ: ملف واحد وسجل لكل متطلب؛ الاستبدال يخص المتطلب الأصلي فقط. */
-export function evalEvidenceRows<T extends { req_id: string; replaces_id: string | null }>(base: T, linkIds: string[]) {
+export function evalEvidenceRows<T extends { req_id: string; replaces_id: string | null; item_id?: string | null }>(base: T, linkIds: string[]) {
   const links = base.replaces_id ? [] : [...new Set(linkIds)].filter((id) => id !== base.req_id);
-  return [base, ...links.map((req_id) => ({ ...base, req_id, replaces_id: null }))];
+  // العنصر يخص قائمة المتطلب الأصلي وحده، فلا ينتقل إلى المتطلبات المرتبطة.
+  return [base, ...links.map((req_id) => ({ ...base, req_id, replaces_id: null, ...("item_id" in base ? { item_id: null } : {}) }))];
+}
+
+export type EvalEvidenceItem = { id: string; title: string };
+
+/** تقسيم النص إلى عناصر حسب الأسطر، مع إزالة علامات التعداد والأسطر الفارغة. */
+export function splitEvidenceText(text: string) {
+  return text.split(/\r?\n/).map((l) => l.replace(/^\s*[-•*·▪●]+\s*/, "").trim()).filter(Boolean);
+}
+
+/** قراءة آمنة لقائمة العناصر المحفوظة؛ أي قيمة غير صالحة تُهمل. */
+export function readEvidenceItems(value: unknown): EvalEvidenceItem[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  return value.flatMap((v) => {
+    const o = v as { id?: unknown; title?: unknown } | null;
+    if (!o || typeof o.id !== "string" || typeof o.title !== "string" || !o.id || !o.title.trim() || seen.has(o.id)) return [];
+    seen.add(o.id);
+    return [{ id: o.id, title: o.title.trim() }];
+  });
+}
+
+/** العنصر مكتمل ما دام له شاهد حالي في المتطلب نفسه؛ سحب الشاهد يلغي التأشير. */
+export function evalItemProgress(items: EvalEvidenceItem[], evidence: { req_id: string; superseded: boolean; item_id?: string | null }[], reqId: string) {
+  const counts = new Map<string, number>();
+  for (const e of evidence) if (e.req_id === reqId && !e.superseded && e.item_id) counts.set(e.item_id, (counts.get(e.item_id) ?? 0) + 1);
+  const rows = items.map((i) => ({ ...i, count: counts.get(i.id) ?? 0 }));
+  return { rows, total: rows.length, done: rows.filter((r) => r.count > 0).length };
 }

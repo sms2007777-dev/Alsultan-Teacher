@@ -2732,6 +2732,7 @@ export type Database = {
           description: string
           file_name: string
           id: string
+          item_id: string | null
           mime: string
           path: string
           replaces_id: string | null
@@ -2747,6 +2748,7 @@ export type Database = {
           description?: string
           file_name: string
           id?: string
+          item_id?: string | null
           mime?: string
           path: string
           replaces_id?: string | null
@@ -2761,6 +2763,7 @@ export type Database = {
           description?: string
           file_name?: string
           id?: string
+          item_id?: string | null
           mime?: string
           path?: string
           replaces_id?: string | null
@@ -2869,6 +2872,7 @@ export type Database = {
           description: string
           due_date: string | null
           due_manual: boolean
+          evidence_items: NonNullable<Json>
           id: string
           instructions: string
           kind: string
@@ -2893,6 +2897,7 @@ export type Database = {
           description?: string
           due_date?: string | null
           due_manual?: boolean
+          evidence_items?: NonNullable<Json>
           id?: string
           instructions?: string
           kind?: string
@@ -2916,6 +2921,7 @@ export type Database = {
           description?: string
           due_date?: string | null
           due_manual?: boolean
+          evidence_items?: NonNullable<Json>
           id?: string
           instructions?: string
           kind?: string
