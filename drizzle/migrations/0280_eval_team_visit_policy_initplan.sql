@@ -1,0 +1,1 @@
+ALTER POLICY "admin read latest visits" ON public.platform_last_visits USING ((select public.has_role((select auth.uid()),'admin')));

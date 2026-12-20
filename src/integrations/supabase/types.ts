@@ -4759,6 +4759,22 @@ export type Database = {
         }
         Relationships: []
       }
+      platform_last_visits: {
+        Row: {
+          user_id: string
+          visited_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          user_id: string
+          visited_at?: string
+        }
+        Update: {
+          user_id?: string
+          visited_at?: string
+        }
+        Relationships: []
+      }
       plc_meetings: {
         Row: {
           academic_year: string
@@ -8558,6 +8574,24 @@ export type Database = {
         Args: { _id: string; _note?: string; _status: string }
         Returns: undefined
       }
+      eval_team_overview: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          approved: number
+          assigned: number
+          covered: number
+          files: number
+          job_title: string
+          last_activity: string
+          last_entry: string
+          name: string
+          overdue: number
+          returned: number
+          started: number
+          submitted: number
+          user_id: string
+        }[]
+      }
       grading_followup_context: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -8713,6 +8747,10 @@ export type Database = {
           _note?: string
           _remove?: boolean
         }
+        Returns: undefined
+      }
+      record_platform_visit: {
+        Args: Record<PropertyKey, never>
         Returns: undefined
       }
       registration_mark_noor: {

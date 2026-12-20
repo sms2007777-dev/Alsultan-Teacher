@@ -20,6 +20,7 @@ import { AppearanceProvider } from '@/components/appearance-switch';
 import { AuthShell, PublicPageShell } from '@/components/auth-shell';
 import { Button } from '@/components/ui/button';
 import { CommunicationPageShare } from '@/components/communication-page-share';
+import { PlatformVisitTracker } from '@/components/platform-visit-tracker';
 import { ArrowRight, RotateCw } from 'lucide-react';
 
 function NotFoundComponent() {
@@ -142,6 +143,7 @@ function RootComponent() {
       <AppearanceProvider>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       {publicContent ? <PublicPageShell><Outlet /></PublicPageShell> : <Outlet />}
+      <PlatformVisitTracker />
       <CommunicationPageShare />
       <Toaster position="top-center" richColors />
       </AppearanceProvider>

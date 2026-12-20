@@ -21,6 +21,7 @@ import { EvalBulkAssignmentForm } from "@/components/eval-bulk-assignment";
 import { evalUnassigned } from "@/lib/eval-bulk-assignment";
 import { EvalRequirementModel } from "@/components/eval-model";
 import { EvalPhotoCapture } from "@/components/eval-photo-capture";
+import { EvalTeam } from "@/components/eval-team";
 
 type Role = { id: string; name: string; sort: number; can_review: boolean };
 type Member = { id: string; role_id: string; user_id: string; name: string };
@@ -337,6 +338,7 @@ function Dashboard(ctx: Ctx) {
   return (
     <div>
       <Filters ctx={ctx} f={f} setF={setF} />
+      {ctx.isAdmin && <EvalTeam isAdmin={ctx.isAdmin} onPerson={(id) => setF({ user: id })} />}
       {ctx.isAdmin && <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm">
         <span className="text-muted-foreground">{ctx.reqs.filter((r) => !r.due_date).length} متطلب بلا موعد استحقاق من {ctx.reqs.length}</span>
         <button className={btnP} onClick={() => setBulk(true)}><CalendarClock className="h-4 w-4" />تحديد المواعيد بالجملة</button>
