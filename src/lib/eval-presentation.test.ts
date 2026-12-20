@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { evalRates, describe, expect, it } from "vitest";
 import { evalLinkTargets, splitEvidenceText, readEvidenceItems, evalItemProgress, evalSharedRequirements, evalEvidenceRows, currentEvidenceCount, evalDisplayState, evalRequirementPage, evalStatusNote, EVAL_STATUS_LABELS, EVAL_STATUS_PATH, evalMyRequirementOrder, evalCanSubmit } from "./eval-presentation";
 
 describe("ترتيب متطلباتي والإرسال", () => {
@@ -112,5 +112,24 @@ describe("عناصر الشواهد المقبولة", () => {
   it("العنصر لا ينتقل إلى المتطلبات المرتبطة", () => {
     const rows = evalEvidenceRows({ req_id: "a", path: "p", replaces_id: null, item_id: "x" }, ["b"]);
     expect(rows.map((r) => r.item_id)).toEqual(["x", null]);
+  });
+});
+
+describe("نسبتا التغطية والاعتماد", () => {
+  const rows = [{ id: "a", status: "in_progress" }, { id: "b", status: "completed" }, { id: "c", status: "not_started" }, { id: "d", status: "submitted" }];
+  const ev = (req_id: string, superseded = false) => ({ req_id, superseded });
+  it("التغطية تحسب المتطلب الذي له شاهد واحد على الأقل مرة واحدة", () => {
+    const r = evalRates(rows, [ev("a"), ev("a"), ev("d"), ev("zz")]);
+    expect(r).toMatchObject({ total: 4, covered: 2, coverage: 50 });
+  });
+  it("الشاهد المسحوب لا يُحتسب في التغطية", () => {
+    expect(evalRates(rows, [ev("a", true)]).coverage).toBe(0);
+  });
+  it("الاعتماد يبقى المعتمد من الإجمالي ولا يتأثر بالشواهد", () => {
+    expect(evalRates(rows, []).approval).toBe(25);
+    expect(evalRates(rows, [ev("a"), ev("c"), ev("d")])).toMatchObject({ approved: 1, approval: 25, coverage: 75 });
+  });
+  it("القائمة الفارغة صفر للنسبتين", () => {
+    expect(evalRates([], [ev("a")])).toEqual({ total: 0, covered: 0, approved: 0, coverage: 0, approval: 0 });
   });
 });

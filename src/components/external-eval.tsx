@@ -10,7 +10,7 @@ import { reportPdfPages } from "@/lib/performance-reports";
 import { compressImage } from "@/lib/compress-image";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { currentEvidenceCount, evalDisplayState, evalStatusNote, EVAL_STATUS_LABELS, EVAL_STATUS_PATH, evalNodeLabel, evalPersonalScope, evalRequirementPage, evalVisibleTab, evalMyRequirementOrder, evalCanSubmit, evalLinkTargets, evalSharedRequirements, evalEvidenceRows, evalItemProgress, readEvidenceItems, splitEvidenceText, type EvalEvidenceItem } from "@/lib/eval-presentation";
+import { currentEvidenceCount, evalDisplayState, evalRates, evalStatusNote, EVAL_STATUS_LABELS, EVAL_STATUS_PATH, evalNodeLabel, evalPersonalScope, evalRequirementPage, evalVisibleTab, evalMyRequirementOrder, evalCanSubmit, evalLinkTargets, evalSharedRequirements, evalEvidenceRows, evalItemProgress, readEvidenceItems, splitEvidenceText, type EvalEvidenceItem } from "@/lib/eval-presentation";
 import { extractEvalRequirements } from "@/lib/external-eval.functions";
 import { SelfEvaluation } from "@/components/self-evaluation";
 import { EvidenceThumbnail } from "@/components/evidence-thumbnail";
@@ -173,27 +173,28 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
   );
 }
 
-function Ring({ v, size = 96 }: { v: number; size?: number }) {
+function Ring({ v, kind, size = 84 }: { v: number; kind: RateKind; size?: number }) {
   const r = (size - 12) / 2, c = 2 * Math.PI * r;
   return (
-    <div className="relative shrink-0" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="-rotate-90"><circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth="10" className="stroke-primary-foreground/15" /><circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth="10" strokeLinecap="round" className="stroke-gold transition-all duration-700" strokeDasharray={c} strokeDashoffset={c - (c * v) / 100} /></svg>
-      <div className="absolute inset-0 grid place-items-center font-display text-2xl font-extrabold">{v}٪</div>
+    <div className="relative shrink-0" role="img" aria-label={`${RATE[kind]} ${v}٪`} style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90"><circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth="10" className="stroke-primary-foreground/15" /><circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth="10" strokeLinecap="round" className={`ee-ring-${kind} transition-all duration-700`} strokeDasharray={c} strokeDashoffset={c - (c * v) / 100} /></svg>
+      <div className="absolute inset-0 grid place-items-center font-display text-xl font-extrabold">{v}٪</div>
     </div>
   );
 }
 function Hero({ list, mine, evs }: { list: Req[]; mine: boolean; evs: Ev[] }) {
   const c = (s: string) => list.filter((r) => displayState(r, evs) === s).length;
-  const done = c("completed"); const v = list.length ? Math.round((done / list.length) * 100) : 0;
+  const done = c("completed"); const rates = evalRates(list, evs); const v = rates.approval;
   const stats = [["المتطلبات", list.length], ["معتمدة", done], ["بانتظار الاعتماد", c("submitted")], ["قيد التنفيذ", c("in_progress")], ["يحتاج إلى استكمال", c("needs_completion")], ["متأخرة", c("late")]] as const;
   return (
     <div className="relative mb-5 border-b-4 border-gold bg-primary p-5 text-primary-foreground sm:p-6">
-      <div className="relative flex items-center gap-4">
-        <Ring v={v} />
+      <div className="relative grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
+        <div data-testid="hero-rates" className="flex gap-4">{(["coverage", "approval"] as const).map((k) => <div key={k} className="text-center"><Ring v={rates[k]} kind={k} /><div className="mt-1.5 text-[11px] font-bold text-primary-foreground/85">{RATE[k]}</div></div>)}</div>
         <div className="min-w-0">
           <div className="text-xs text-primary-foreground/70">{mine ? "إنجازي في التقويم" : "إنجاز المدرسة في التقويم"}</div>
           <div className="font-display text-xl font-extrabold">{v === 100 && list.length ? "أبدعت! اعتُمدت جميع المتطلبات 🎉" : v >= 60 ? "تقدّم رائع، واصل" : list.length ? "خطوة بخطوة نحو الجاهزية" : "لا توجد متطلبات بعد"}</div>
-          <div className="mt-1 text-xs text-primary-foreground/70">{done} من {list.length} معتمد</div>
+          <div className="mt-1 text-xs text-primary-foreground/70">{rates.covered} من {list.length} لها شواهد · {done} من {list.length} معتمد</div>
+          <RateLegend onDark />
         </div>
       </div>
       <div className="relative mt-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
@@ -256,6 +257,10 @@ function nodePath(nodes: Node[], id: string | null) {
   while (cur) { out.unshift(cur); const parentId = cur.parent_id; cur = nodes.find((n) => n.id === parentId); }
   return out;
 }
+type RateKind = "coverage" | "approval";
+const RATE: Record<RateKind, string> = { coverage: "التغطية بالشواهد", approval: "نسبة الاعتماد" };
+const RATE_SHORT: Record<RateKind, string> = { coverage: "التغطية", approval: "الاعتماد" };
+const RATE_HINT: Record<RateKind, string> = { coverage: "متطلبات لها شاهد واحد على الأقل", approval: "متطلبات اعتمدها المدير" };
 const pct = (list: Req[]) => (list.length ? Math.round((list.filter((r) => r.status === "completed").length / list.length) * 100) : 0);
 
 function Filters({ ctx, f, setF }: { ctx: Ctx; f: Record<string, string>; setF: (f: Record<string, string>) => void }) {
@@ -289,8 +294,20 @@ function applyFilters(ctx: Ctx, list: Req[], f: Record<string, string>) {
   });
 }
 
-function ProgressBar({ value }: { value: number }) {
-  return <progress aria-label="نسبة الإنجاز" max={100} value={value} className="ee-progress h-2 w-full" />;
+function RateLegend({ onDark }: { onDark?: boolean }) {
+  return <ul data-testid="rate-legend" className={`mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] ${onDark ? "text-primary-foreground/80" : "text-muted-foreground"}`}>
+    {(["coverage", "approval"] as const).map((k) => <li key={k} className="flex items-center gap-1.5"><i aria-hidden className={`size-2.5 shrink-0 rounded-full ee-dot-${k}`} /><span><b>{RATE[k]}:</b> {RATE_HINT[k]}</span></li>)}
+  </ul>;
+}
+function DualRate({ rows, evs }: { rows: Req[]; evs: Ev[] }) {
+  const rates = evalRates(rows, evs);
+  return <div data-testid="dual-rate" className="grid gap-1.5">
+    {(["coverage", "approval"] as const).map((k) => <div key={k} className="grid grid-cols-[4.75rem_minmax(0,1fr)_2.5rem] items-center gap-2 text-xs" title={RATE_HINT[k]}>
+      <span className="flex items-center gap-1.5 text-muted-foreground"><i aria-hidden className={`size-2 shrink-0 rounded-full ee-dot-${k}`} />{RATE_SHORT[k]}</span>
+      <progress aria-label={RATE[k]} max={100} value={rates[k]} className={`ee-progress ee-progress-${k} h-2 w-full`} />
+      <b data-rate={k} className="text-end tabular-nums">{rates[k]}٪</b>
+    </div>)}
+  </div>;
 }
 
 function Dashboard(ctx: Ctx) {
@@ -308,7 +325,7 @@ function Dashboard(ctx: Ctx) {
   const current = choices.find((d) => d.id === (f["domain"] || selected)) ?? choices.find((d) => d.rows.length) ?? choices[0];
   const focused = current?.rows ?? [];
   const standards = ctx.nodes.filter((n) => n.parent_id === current?.id && !n.archived);
-  const people = [...new Map(ctx.asg.map((a) => [a.user_id, a.name])).entries()].map(([id, name]) => ({ id, name, rows: list.filter((r) => ctx.asg.some((a) => a.req_id === r.id && a.user_id === id)) })).filter((p) => p.rows.length).sort((a, b) => pct(b.rows) - pct(a.rows));
+  const people = [...new Map(ctx.asg.map((a) => [a.user_id, a.name])).entries()].map(([id, name]) => ({ id, name, rows: list.filter((r) => ctx.asg.some((a) => a.req_id === r.id && a.user_id === id)) })).filter((p) => p.rows.length).sort((a, b) => pct(b.rows) - pct(a.rows) || evalRates(b.rows, ctx.evs).coverage - evalRates(a.rows, ctx.evs).coverage);
   const done = focused.filter((r) => r.status === "completed").length;
   const uploaded = focused.filter((r) => currentEvidenceCount(ctx.evs, r.id) > 0).length;
   const changeDomain = (id: string) => { setSelected(id); setF((v) => ({ ...v, domain: "", standard: "" })); };
@@ -326,13 +343,15 @@ function Dashboard(ctx: Ctx) {
       {assignmentOpen && <Modal title={assignmentOpen === "missing" ? "المتطلبات غير المسندة" : "إسناد المتطلبات بالجملة"} wide onClose={() => setAssignmentOpen(null)}><EvalBulkAssignmentForm reqs={ctx.reqs} asg={ctx.asg} roles={ctx.roles} members={ctx.members} people={ctx.people} onlyUnassigned={assignmentOpen === "missing"} onDone={(changed) => { setAssignmentOpen(null); if (changed) void ctx.reload(); }} /></Modal>}
       {bulk && <Modal title="تحديد المواعيد بالجملة" wide onClose={() => setBulk(false)}><EvalBulkDueForm nodes={ctx.nodes} reqs={ctx.reqs} visitDate={ctx.visitDate} onDone={(changed) => { setBulk(false); if (changed) void ctx.reload(); }} /></Modal>}
       {f["user"] ? <section aria-label="جميع سجلات الموظف" className="border-y border-border py-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h3 className="font-display font-bold">سجلات {ctx.people.find((p) => p.user_id === f["user"])?.name ?? ctx.asg.find((a) => a.user_id === f["user"])?.name}</h3><span className="text-sm text-muted-foreground">{list.length} متطلب · {pct(list)}٪ معتمد</span></div>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h3 className="font-display font-bold">سجلات {ctx.people.find((p) => p.user_id === f["user"])?.name ?? ctx.asg.find((a) => a.user_id === f["user"])?.name}</h3><span className="text-sm text-muted-foreground">{list.length} متطلب</span></div>
+        <div className="mb-4 max-w-xl"><DualRate rows={list} evs={ctx.evs} /><RateLegend /></div>
         <ReqList key={f["user"]} {...ctx} list={list} allRows empty="لا توجد متطلبات مسندة لهذا الموظف." />
       </section> : <section aria-label="الإنجاز حسب المجال والمعيار والمؤشر" className="border-y border-border py-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h3 className="flex items-center gap-2 font-display font-bold"><Layers3 className="h-5 w-5 text-primary" />الإنجاز حسب المجال والمعيار والمؤشر</h3>
           <span className="text-xs text-muted-foreground">{domains.length} مجال · {list.length} متطلب</span>
         </div>
+        <div className="mb-4"><RateLegend /></div>
         <Tabs dir="rtl" value={current?.id ?? ""} onValueChange={changeDomain}>
           <div className="max-h-36 overflow-auto border-b border-border pb-3">
             <TabsList aria-label="المجالات" className="flex h-auto w-full flex-wrap justify-start gap-1.5 rounded-none bg-transparent p-0">
@@ -342,13 +361,14 @@ function Dashboard(ctx: Ctx) {
         </Tabs>
         {current ? <div key={current.id} className="motion-safe:animate-in motion-safe:fade-in">
           <div className="grid gap-5 py-5 lg:grid-cols-[1fr_auto]">
-            <div className="min-w-0"><div className="mb-1 text-xs text-muted-foreground">المجال المحدد</div><h4 className="font-display text-lg font-bold text-primary">{current.title}</h4><div className="mt-3 flex items-center gap-3"><ProgressBar value={pct(focused)} /><b className="text-sm text-primary">{pct(focused)}٪</b></div></div>
+            <div className="min-w-0"><div className="mb-1 text-xs text-muted-foreground">المجال المحدد</div><h4 className="font-display text-lg font-bold text-primary">{current.title}</h4><div className="mt-3 max-w-xl"><DualRate rows={focused} evs={ctx.evs} /></div></div>
             <div className="grid grid-cols-3 gap-4 text-center text-xs"><div><b className="mb-1 block text-xl">{focused.length}</b>متطلب</div><div><b className="mb-1 block text-xl text-success">{uploaded}</b>بشواهد</div><div><b className="mb-1 block text-xl text-primary">{done}</b>معتمد</div></div>
           </div>
           {standards.length > 0 && <div className="grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {standards.map((standard) => { const rows = under(standard.id); const indicators = ctx.nodes.filter((n) => n.parent_id === standard.id && !n.archived); return <details key={standard.id} className="group rounded-lg border border-border bg-card">
-              <summary className="flex cursor-pointer list-none items-center gap-3 p-3"><ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" /><div className="min-w-0 flex-1"><div className="text-[11px] text-muted-foreground">{LEVEL[standard.level] ?? "معيار"} · {rows.length} متطلب</div><b className="break-words text-sm">{nodeLabel(standard)}</b></div><b className="text-sm text-primary">{pct(rows)}٪</b></summary>
-              <div className="space-y-3 border-t border-border p-3">{indicators.map((indicator) => { const rows = under(indicator.id); return <div key={indicator.id}><div className="mb-1 flex flex-wrap justify-between gap-3 text-xs"><span className="min-w-0 break-words">{nodeLabel(indicator)}</span><b className="shrink-0">{pct(rows)}٪ · {rows.length} متطلب</b></div><ProgressBar value={pct(rows)} /></div>; })}{!indicators.length && <ProgressBar value={pct(rows)} />}</div>
+              <summary className="flex cursor-pointer list-none items-center gap-3 p-3"><ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" /><div className="min-w-0 flex-1"><div className="text-[11px] text-muted-foreground">{LEVEL[standard.level] ?? "معيار"} · {rows.length} متطلب</div><b className="break-words text-sm">{nodeLabel(standard)}</b></div></summary>
+              <div className="px-3 pb-3"><DualRate rows={rows} evs={ctx.evs} /></div>
+              <div className="space-y-3 border-t border-border p-3">{indicators.map((indicator) => { const rows = under(indicator.id); return <div key={indicator.id}><div className="mb-1 flex flex-wrap justify-between gap-3 text-xs"><span className="min-w-0 break-words">{nodeLabel(indicator)}</span><b className="shrink-0">{rows.length} متطلب</b></div><DualRate rows={rows} evs={ctx.evs} /></div>; })}{!indicators.length && <p className="text-xs text-muted-foreground">لا توجد مؤشرات تحت هذا المعيار.</p>}</div>
             </details>; })}
           </div>}
           <div className="mb-3 mt-5 flex items-center justify-between gap-2"><h4 className="text-sm font-bold">متطلبات {current.title}</h4><span className="text-xs text-muted-foreground">{focused.length} متطلب</span></div>
@@ -356,8 +376,9 @@ function Dashboard(ctx: Ctx) {
         </div> : <p className="py-5 text-sm text-muted-foreground">لا توجد مجالات مسجلة.</p>}
       </section>}
       <section className="py-5">
-        <h3 className="mb-4 flex items-center gap-2 font-bold"><Users className="h-5 w-5 text-primary" />الإنجاز لكل موظف</h3>
-        <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">{people.map((p) => <div key={p.id}><div className="mb-2 flex items-start justify-between gap-3 text-sm"><span className="min-w-0">{p.name}<span className="mt-1 block text-xs text-muted-foreground">{p.rows.filter((r) => r.status === "completed").length} من {p.rows.length} معتمد</span></span><b className="text-primary">{pct(p.rows)}٪</b></div><ProgressBar value={pct(p.rows)} /></div>)}</div>
+        <h3 className="mb-2 flex items-center gap-2 font-bold"><Users className="h-5 w-5 text-primary" />الإنجاز لكل موظف</h3>
+        <div className="mb-4"><RateLegend /></div>
+        <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">{people.map((p) => <div key={p.id} data-testid="person-rates"><div className="mb-2 flex items-start justify-between gap-3 text-sm"><span className="min-w-0">{p.name}<span className="mt-1 block text-xs text-muted-foreground">{p.rows.length} متطلب</span></span></div><DualRate rows={p.rows} evs={ctx.evs} /></div>)}</div>
       </section>
       <details className="border-t border-border py-4"><summary className="flex cursor-pointer items-center gap-2 text-sm font-bold"><History className="h-4 w-4 text-primary" />أحدث الشواهد والملاحظات<ChevronDown className="ms-auto h-4 w-4" /></summary><div className="mt-3 grid gap-x-6 sm:grid-cols-2">{ctx.evs.filter((e) => !e.superseded && list.some((r) => r.id === e.req_id)).slice(0, 8).map((e) => <Button key={e.id} variant="ghost" onClick={() => ctx.openReq(e.req_id)} className="h-auto min-w-0 justify-start whitespace-normal border-b border-border py-3 text-start"><FileUp className="text-success" /><span className="min-w-0"><span className="block break-words text-sm">{ctx.reqs.find((r) => r.id === e.req_id)?.title}</span><span className="text-xs font-normal text-muted-foreground">{e.uploader_name} · {new Date(e.created_at).toLocaleDateString("ar-SA")}</span></span></Button>)}</div></details>
       <details className="border-t border-border py-4"><summary className="cursor-pointer text-sm font-bold">المواعيد القادمة</summary><div className="mt-3">{list.filter((r) => r.status !== "completed" && r.due_date && r.due_date >= today()).map((r) => <Button key={r.id} variant="ghost" onClick={() => ctx.openReq(r.id)} className="h-auto w-full justify-between whitespace-normal text-start"><span>{r.title}</span><span>{r.due_date}</span></Button>)}</div></details>
@@ -953,19 +974,19 @@ function Reports(ctx: Ctx) {
           <h1 className="mt-3 text-3xl font-extrabold text-[var(--royal-700)]">{title}</h1>
           <div className="mt-6 text-lg">{school}</div>
           <div className="mt-2 text-sm">العام الدراسي 1448هـ — تاريخ الإصدار {new Date().toLocaleDateString("ar-SA-u-ca-islamic")}</div>
-          <div className="mt-8 grid grid-cols-3 gap-4 text-sm"><div>الإجمالي<br /><b className="text-2xl">{list.length}</b></div><div>المعتمد<br /><b className="text-2xl">{c("completed")}</b></div><div>نسبة الإنجاز<br /><b className="text-2xl">{pct(list)}٪</b></div></div>
+          <div className="mt-8 grid grid-cols-4 gap-4 text-sm"><div>الإجمالي<br /><b className="text-2xl">{list.length}</b></div><div>المعتمد<br /><b className="text-2xl">{c("completed")}</b></div><div>التغطية بالشواهد<br /><b className="text-2xl">{evalRates(list, ctx.evs).coverage}٪</b></div><div>نسبة الاعتماد<br /><b className="text-2xl">{pct(list)}٪</b></div></div>
         </div>
       </div>
       <div className="pg">
         <h2>الفهرس</h2>
-        <table><thead><tr><th style={{ width: 40 }}>م</th><th>القسم</th><th style={{ width: 80 }}>المتطلبات</th><th style={{ width: 80 }}>الإنجاز</th></tr></thead>
-          <tbody><tr><td>١</td><td>ملخص الحالة</td><td>{list.length}</td><td>{pct(list)}٪</td></tr>{groups.map(([g, l], i) => <tr key={g}><td>{i + 2}</td><td>{g}</td><td>{l.length}</td><td>{pct(l)}٪</td></tr>)}</tbody></table>
+        <table><thead><tr><th style={{ width: 40 }}>م</th><th>القسم</th><th style={{ width: 80 }}>المتطلبات</th><th style={{ width: 80 }}>التغطية بالشواهد</th><th style={{ width: 80 }}>الاعتماد</th></tr></thead>
+          <tbody><tr><td>١</td><td>ملخص الحالة</td><td>{list.length}</td><td>{evalRates(list, ctx.evs).coverage}٪</td><td>{pct(list)}٪</td></tr>{groups.map(([g, l], i) => <tr key={g}><td>{i + 2}</td><td>{g}</td><td>{l.length}</td><td>{evalRates(l, ctx.evs).coverage}٪</td><td>{pct(l)}٪</td></tr>)}</tbody></table>
         <h2>ملخص الحالة</h2>
         <table><thead><tr>{Object.values(STATUS).map((s) => <th key={s}>{s}</th>)}</tr></thead><tbody><tr>{Object.keys(STATUS).map((k) => <td key={k}>{c(k)}</td>)}</tr></tbody></table>
       </div>
       {groups.map(([g, l]) => (
         <section key={g} style={{ breakInside: "auto" }}>
-          <h2>{g} — {pct(l)}٪</h2>
+          <h2>{g} — التغطية بالشواهد {evalRates(l, ctx.evs).coverage}٪ · الاعتماد {pct(l)}٪</h2>
           <table><thead><tr><th style={{ width: 28 }}>م</th><th>المتطلب</th><th>النوع</th><th>المسؤول</th><th>الاستحقاق</th><th>الشواهد</th><th>الحالة</th><th>ملاحظات</th></tr></thead>
             <tbody>{l.map((r, i) => <tr key={r.id}><td>{i + 1}</td><td>{r.title}</td><td>{r.kind === "official" ? `رسمي${r.source_name ? ` (${r.source_name})` : ""}` : "داخلي"}</td><td>{ctx.asg.filter((a) => a.req_id === r.id).map((a) => a.name).join("، ")}</td><td>{r.due_date ?? "—"}</td><td>{ctx.evs.filter((e) => e.req_id === r.id && !e.superseded).length}</td><td>{STATUS[displayState(r, ctx.evs)]}</td><td>{r.review_notes}</td></tr>)}</tbody></table>
         </section>
@@ -981,7 +1002,7 @@ function Reports(ctx: Ctx) {
         {kind === "employee" ? <select className={inp} value={emp} onChange={(e) => setEmp(e.target.value)}><option value="">اختر الموظف</option>{emps.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select> : <span />}
         <button disabled={kind === "employee" && !emp} onClick={() => setShow(true)} className={btnP}><Printer className="h-4 w-4" />معاينة وطباعة</button>
       </div>
-      <p className="mt-3 text-sm text-muted-foreground">يشمل التقرير {list.length} متطلبًا · نسبة الإنجاز {pct(list)}٪. يُطبع بغلاف وفهرس وترقيم صفحات على A4 عمودي، ويمكن حفظه PDF من نافذة الطباعة.</p>
+      <p className="mt-3 text-sm text-muted-foreground">يشمل التقرير {list.length} متطلبًا · التغطية بالشواهد {evalRates(list, ctx.evs).coverage}٪ · نسبة الاعتماد {pct(list)}٪. يُطبع بغلاف وفهرس وترقيم صفحات على A4 عمودي، ويمكن حفظه PDF من نافذة الطباعة.</p>
     </div>
   );
 }

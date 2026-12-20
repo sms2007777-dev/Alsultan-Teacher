@@ -99,3 +99,13 @@ export function evalItemProgress(items: EvalEvidenceItem[], evidence: { req_id: 
   const rows = items.map((i) => ({ ...i, count: counts.get(i.id) ?? 0 }));
   return { rows, total: rows.length, done: rows.filter((r) => r.count > 0).length };
 }
+
+/** Two independent rates: coverage counts requirements holding at least one current evidence; approval stays completed/total. */
+export function evalRates(rows: { id: string; status: string }[], evidence: EvidenceState[]) {
+  const held = new Set(evidence.filter((e) => !e.superseded).map((e) => e.req_id));
+  const total = rows.length;
+  const covered = rows.filter((r) => held.has(r.id)).length;
+  const approved = rows.filter((r) => r.status === "completed").length;
+  const rate = (n: number) => (total ? Math.round((n / total) * 100) : 0);
+  return { total, covered, approved, coverage: rate(covered), approval: rate(approved) };
+}

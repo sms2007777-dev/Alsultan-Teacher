@@ -10,3 +10,11 @@
 .ee-progress::-webkit-progress-bar { background: var(--muted); }
 .ee-progress::-webkit-progress-value { background: var(--primary); border-radius: 4px; }
 .ee-progress::-moz-progress-bar { background: var(--primary); border-radius: 4px; }
+.ee-progress-coverage::-webkit-progress-value { background: var(--accent-tech); }
+.ee-progress-coverage::-moz-progress-bar { background: var(--accent-tech); }
+.ee-progress-approval::-webkit-progress-value { background: var(--accent-gold); }
+.ee-progress-approval::-moz-progress-bar { background: var(--accent-gold); }
+.ee-dot-coverage { background: var(--accent-tech); }
+.ee-dot-approval { background: var(--accent-gold); }
+.ee-ring-coverage { stroke: #37D3DE; }
+.ee-ring-approval { stroke: var(--accent-gold); }
