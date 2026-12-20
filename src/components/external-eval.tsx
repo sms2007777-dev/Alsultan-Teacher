@@ -18,6 +18,7 @@ import { EvalBulkDueForm, EvalVisitBanner } from "@/components/eval-due-dates";
 import { EvalBulkAssignmentForm } from "@/components/eval-bulk-assignment";
 import { evalUnassigned } from "@/lib/eval-bulk-assignment";
 import { EvalRequirementModel } from "@/components/eval-model";
+import { EvalPhotoCapture } from "@/components/eval-photo-capture";
 
 type Role = { id: string; name: string; sort: number; can_review: boolean };
 type Member = { id: string; role_id: string; user_id: string; name: string };
@@ -468,8 +469,8 @@ function RequirementCard({ ctx, r, directUpload, children }: { ctx: Ctx; r: Req;
   const [item, setItem] = useState("");
   const canUpload = directUpload && r.status !== "completed" && (ctx.isAdmin || ctx.asg.some((a) => a.req_id === r.id && a.user_id === ctx.userId));
   const upload = async (files: File[]) => {
-    if (!canUpload || working.current || !files.length) return;
-    if (needItem(r, item)) { setDragging(false); return; }
+    if (!canUpload || working.current || !files.length) return false;
+    if (needItem(r, item)) { setDragging(false); return false; }
     working.current = true; setBusy(true); setDragging(false);
     let saved = 0;
     try {
@@ -477,7 +478,8 @@ function RequirementCard({ ctx, r, directUpload, children }: { ctx: Ctx; r: Req;
       for (const file of files) { await uploadRequirementEvidence(ctx, r, file, "", null, linkIds, itemValue(r, item)); saved++; }
       toast.success(linkIds.length ? `رُفع ${saved} شاهد وظهر في ${linkIds.length} متطلب آخر` : `رُفع ${saved} شاهد`);
       setLinks([]); setItem("");
-    } catch (e) { toast.error(e instanceof Error ? e.message : "تعذّر رفع الشاهد"); }
+      return true;
+    } catch (e) { toast.error(e instanceof Error ? e.message : "تعذّر رفع الشاهد"); return false; }
     finally { if (saved) await ctx.reload(); working.current = false; setBusy(false); }
   };
   const submit = async () => {
@@ -497,6 +499,7 @@ function RequirementCard({ ctx, r, directUpload, children }: { ctx: Ctx; r: Req;
       <EvidenceItemPicker ctx={ctx} r={r} value={item} onChange={setItem} disabled={busy} />
       <EvidenceLinkPicker ctx={ctx} r={r} value={links} onChange={setLinks} disabled={busy} />
       <Button variant="outline" className="w-full" disabled={busy} onClick={() => { if (!needItem(r, item)) input.current?.click(); }}><Upload className="size-4" />{busy ? "جارٍ الحفظ…" : "رفع شاهد"}</Button>
+      <EvalPhotoCapture disabled={busy} beforeCapture={() => !needItem(r, item)} onUpload={(file) => upload([file])} />
       <p className="text-center text-[11px] text-muted-foreground" aria-live="polite">{dragging ? "أفلت الملفات لرفعها" : "أو اسحب الملفات وأفلتها على البطاقة"}</p>
       {currentEvidenceCount(ctx.evs, r.id) > 0 && evalCanSubmit(r.status) && <Button className="w-full" disabled={busy} onClick={() => void submit()}>إرسال للمراجعة</Button>}
     </div>}
@@ -518,10 +521,10 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
   const files = ctx.evs.filter((e) => e.req_id === r.id && (showOld || !e.superseded));
   const after = async () => { await ctx.reload(); loadEv(); };
 
-  const upload = async (list: FileList | null) => {
-    if (!list?.length) return;
+  const upload = async (list: FileList | File[] | null) => {
+    if (!canUpload || busy || !list?.length) return false;
     const old = replace ? ctx.evs.find((e) => e.id === replace)?.item_id ?? null : null;
-    if (!replace && needItem(r, item)) return;
+    if (!replace && needItem(r, item)) return false;
     const itemId = item ? itemValue(r, item) : old;
     setBusy(true);
     let saved = 0;
@@ -533,7 +536,8 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
         setReplace(null);
       }
       setDesc(""); setLinks([]); setItem(""); toast.success(linkIds.length ? `رُفع الشاهد وظهر في ${linkIds.length} متطلب آخر` : "رُفع الشاهد");
-    } catch (e: any) { toast.error(e.message); } finally { if (saved) await after(); setBusy(false); }
+      return true;
+    } catch (e: any) { toast.error(e.message); return false; } finally { if (saved) await after(); setBusy(false); }
   };
   const view = (e: Ev, download = false) => openPreparedUrl(async () => {
     const { data, error } = await supabase.storage.from("external-eval").createSignedUrl(e.path, 600, download ? { download: e.file_name } : undefined);
@@ -599,6 +603,7 @@ function ReqDetail(ctx: Ctx & { id: string; onClose: () => void }) {
             <span className="text-xs text-muted-foreground">PDF، Word، Excel، صور — حتى ٢٠٠ ميجابايت، والصور تُضغط تلقائيًا</span>
             <input type="file" hidden multiple={!replace} disabled={busy} accept=".pdf,.doc,.docx,.xls,.xlsx,image/*" onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
           </label>
+          <div className="mt-3"><EvalPhotoCapture disabled={busy} beforeCapture={() => !!replace || !needItem(r, item)} onUpload={(file) => upload([file])} /></div>
           <input className={`${inp} mt-3 rounded-xl`} placeholder="وصف مختصر للشاهد (اختياري)" value={desc} onChange={(e) => setDesc(e.target.value)} />
           {!replace && <div className="mt-3"><EvidenceLinkPicker ctx={ctx} r={r} value={links} onChange={setLinks} disabled={busy} /></div>}
         </div>
