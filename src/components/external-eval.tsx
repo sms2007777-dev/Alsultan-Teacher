@@ -23,6 +23,7 @@ import { EvalRequirementModel } from "@/components/eval-model";
 import { EvalPhotoCapture } from "@/components/eval-photo-capture";
 import { EvalTeam } from "@/components/eval-team";
 import { EvalActionHeatmap } from "@/components/eval-action-heatmap";
+import { EvalWeeklyReminder } from "@/components/eval-weekly-reminder";
 
 type Role = { id: string; name: string; sort: number; can_review: boolean };
 type Member = { id: string; role_id: string; user_id: string; name: string };
@@ -31,7 +32,7 @@ type Req = { id: string; model_file?: unknown; node_id: string | null; role_id: 
 type Asg = { id: string; req_id: string; user_id: string; name: string; is_primary: boolean };
 type Ev = { id: string; req_id: string; user_id: string; uploader_name: string; path: string; file_name: string; mime: string; size: number; description: string; replaces_id: string | null; superseded: boolean; created_at: string; item_id: string | null };
 type Person = { user_id: string; name: string; title: string };
-type Notif = { id: string; title: string; body: string; is_read: boolean; created_at: string; req_id: string | null };
+type Notif = { id: string; title: string; body: string; is_read: boolean; created_at: string; req_id: string | null; dedupe: string | null };
 type SchoolInfo = { school: string; principal: string; edu: string; students: string; schoolDep: string };
 
 const STATUS = EVAL_STATUS_LABELS;
@@ -161,7 +162,7 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
               <div className="mb-2 flex justify-between text-sm font-bold"><span>الإشعارات</span><button onClick={readAll} className="text-xs text-primary">تعليم الكل كمقروء</button></div>
               <div className="max-h-80 space-y-2 overflow-auto">
                 {notifs.length === 0 && <p className="text-xs text-muted-foreground">لا توجد إشعارات</p>}
-                {notifs.map((n) => <button key={n.id} onClick={() => { if (n.req_id) setOpen(n.req_id); setNotifOpen(false); }} className={`block w-full rounded-lg border p-2 text-start text-xs ${n.is_read ? "border-border" : "border-gold bg-gold/5"}`}><b>{n.title}</b><div className="text-muted-foreground">{n.body}</div><div className="mt-1 text-[10px] text-muted-foreground">{new Date(n.created_at).toLocaleString("ar-SA")}</div></button>)}
+                {notifs.map((n) => <button key={n.id} onClick={() => { if (n.req_id) setOpen(n.req_id); else if (n.dedupe?.startsWith("weekly-summary:") && isAdmin) setTab("roles"); else if (n.dedupe?.startsWith("weekly:")) setTab("mine"); setNotifOpen(false); }} className={`block w-full rounded-lg border p-2 text-start text-xs ${n.is_read ? "border-border" : "border-gold bg-gold/5"}`}><b>{n.title}</b><div className="text-muted-foreground">{n.body}</div><div className="mt-1 text-[10px] text-muted-foreground">{new Date(n.created_at).toLocaleString("ar-SA")}</div></button>)}
               </div>
             </div>
           )}
@@ -909,6 +910,7 @@ function Roles(ctx: Ctx) {
   };
   return (
     <div>
+      <EvalWeeklyReminder openReq={ctx.openReq} />
       <section className="mb-4 rounded-xl border border-gold/40 bg-gold/5 p-4">
         <h3 className="mb-2 font-bold">فريق القيادة — من بيانات المنصة</h3>
         <div className="grid gap-2 sm:grid-cols-2">

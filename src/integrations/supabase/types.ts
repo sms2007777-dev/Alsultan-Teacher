@@ -3051,17 +3051,23 @@ export type Database = {
           id: boolean
           updated_at: string
           visit_date: string | null
+          weekly_reminder: boolean
+          weekly_reminder_last: string | null
         }
         ComputedFields: never
         Insert: {
           id?: boolean
           updated_at?: string
           visit_date?: string | null
+          weekly_reminder?: boolean
+          weekly_reminder_last?: string | null
         }
         Update: {
           id?: boolean
           updated_at?: string
           visit_date?: string | null
+          weekly_reminder?: boolean
+          weekly_reminder_last?: string | null
         }
         Relationships: []
       }
@@ -8562,6 +8568,7 @@ export type Database = {
         Returns: undefined
       }
       eval_my_req_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
+      eval_reminder_day_off: { Args: { _d: string }; Returns: string }
       eval_review_many: {
         Args: { _ids: string[]; _note?: string; _status: string }
         Returns: number
@@ -8593,6 +8600,9 @@ export type Database = {
           user_id: string
         }[]
       }
+      eval_weekly_digest: { Args: { _today: string }; Returns: Json }
+      eval_weekly_reminder: { Args: Record<PropertyKey, never>; Returns: Json }
+      eval_weekly_summary: { Args: Record<PropertyKey, never>; Returns: Json }
       grading_followup_context: {
         Args: Record<PropertyKey, never>
         Returns: Json
