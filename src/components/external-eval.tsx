@@ -15,6 +15,8 @@ import { extractEvalRequirements } from "@/lib/external-eval.functions";
 import { SelfEvaluation } from "@/components/self-evaluation";
 import { EvidenceThumbnail } from "@/components/evidence-thumbnail";
 import { EvalBulkDueForm, EvalVisitBanner } from "@/components/eval-due-dates";
+import { EvalReviewQueue } from "@/components/eval-review-queue";
+import { evalReviewQueue } from "@/lib/eval-review-queue";
 import { EvalBulkAssignmentForm } from "@/components/eval-bulk-assignment";
 import { evalUnassigned } from "@/lib/eval-bulk-assignment";
 import { EvalRequirementModel } from "@/components/eval-model";
@@ -130,6 +132,7 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
 
   const tabs = [
     ...(reviewer ? [["dash", "لوحة المتابعة"]] : []),
+    ...(canApprove ? [["review", "بانتظار المراجعة"]] : []),
     ...(canApprove ? [["self", "التقويم الذاتي"]] : []),
     ["mine", "متطلباتي"],
     ...(reviewer ? [["library", "مكتبة المتطلبات"]] : []),
@@ -137,6 +140,7 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
     ...(reviewer ? [["reports", "التقارير"]] : []),
   ];
   const visibleTab = evalVisibleTab(tab, isAdmin);
+  const pending = evalReviewQueue(active).length;
   const evidenceSaved = (e: Ev) => setEvs((rows) => [e, ...rows.filter((row) => row.id !== e.id)]);
   const ctx = { roles, members, nodes, reqs: active, allReqs: reqs, asg, evs, people, isAdmin, reviewer, canApprove, userId, schoolInfo, visitDate, reload: load, openReq: setOpen, editReq: setEdit, evidenceSaved };
 
@@ -146,7 +150,7 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
       <EvalVisitBanner visitDate={visitDate} isAdmin={isAdmin} onSaved={setVisitDate} />
       <div className="sticky top-16 z-20 -mx-1 mb-5 flex items-center gap-2 bg-background/85 px-1 py-2 backdrop-blur">
         <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto rounded-2xl border border-border bg-card p-1 shadow-sm [scrollbar-width:none]">
-          {tabs.map(([k, l]) => <Button variant="ghost" key={k} onClick={() => setTab(k ?? "mine")} className={`shrink-0 rounded-xl px-4 py-2 text-sm font-bold transition-all ${tab === k ? "bg-primary text-primary-foreground shadow-md" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>{l}{k === "mine" && mine.length > 0 && <span className={`ms-1.5 rounded-full px-1.5 text-[11px] ${tab === k ? "bg-gold text-foreground" : "bg-muted"}`}>{mine.length}</span>}</Button>)}
+          {tabs.map(([k, l]) => <Button variant="ghost" key={k} onClick={() => setTab(k ?? "mine")} className={`shrink-0 rounded-xl px-4 py-2 text-sm font-bold transition-all ${tab === k ? "bg-primary text-primary-foreground shadow-md" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>{l}{k === "review" && pending > 0 && <span data-testid="review-badge" className={`ms-1.5 rounded-full px-1.5 text-[11px] ${tab === k ? "bg-gold text-foreground" : "bg-gold/25 text-foreground"}`}>{pending}</span>}{k === "mine" && mine.length > 0 && <span className={`ms-1.5 rounded-full px-1.5 text-[11px] ${tab === k ? "bg-gold text-foreground" : "bg-muted"}`}>{mine.length}</span>}</Button>)}
         </div>
         <div className="relative shrink-0">
           <button onClick={() => { setNotifOpen((o) => !o); }} className={btn} aria-label="الإشعارات"><Bell className="h-4 w-4" />{unread > 0 && <span className="rounded-full bg-destructive px-1.5 text-xs text-destructive-foreground">{unread}</span>}</button>
@@ -163,6 +167,7 @@ export function ExternalEval({ isAdmin, userId }: { isAdmin: boolean; userId: st
       </div>
       {visibleTab === "dash" && <Dashboard {...ctx} />}
       {visibleTab === "mine" && <ReqList {...ctx} list={evalMyRequirementOrder(mine)} directUpload empty="لا توجد متطلبات مسندة إليك حاليًا." />}
+      {visibleTab === "review" && canApprove && <EvalReviewQueue reqs={active} evs={evs} asg={asg} onOpen={setOpen} onDone={load} />}
       {visibleTab === "library" && <Library {...ctx} />}
       {visibleTab === "roles" && <Roles {...ctx} />}
       {visibleTab === "reports" && <Reports {...ctx} />}
