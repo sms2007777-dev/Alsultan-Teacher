@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { Check, FileText, RotateCcw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { openPreparedUrl } from "@/lib/open-prepared-url";
+import { openPreparedUrl } from "@/lib/print";
 import { evalIsImage, evalReviewProblem, evalReviewQueue, evalReviewSelection, type ReviewAction } from "@/lib/eval-review-queue";
 
 type Req = { id: string; title: string; status: string; archived: boolean; due_date: string | null };
@@ -60,7 +60,7 @@ export function EvalReviewQueue({ reqs, evs, asg, onOpen, onDone }: Props) {
 
   return (
     <section aria-label="بانتظار المراجعة">
-      <div className="sticky top-32 z-10 mb-4 rounded-xl border border-border bg-card p-3 shadow-sm">
+      <div className="mb-4 rounded-xl sm:sticky sm:top-32 sm:z-10 border border-border bg-card p-3 shadow-sm">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <label className="flex min-w-0 items-center gap-2 text-sm font-bold"><input type="checkbox" className="size-4 shrink-0 accent-primary" checked={all} onChange={() => setPicked(all ? [] : queue.map((r) => r.id))} />تحديد الكل</label>
           <span data-testid="review-count" className="text-xs text-muted-foreground">{selected.length.toLocaleString("ar-SA")} محدد من {queue.length.toLocaleString("ar-SA")}</span>

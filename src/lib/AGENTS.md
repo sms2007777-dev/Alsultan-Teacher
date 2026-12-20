@@ -55,3 +55,4 @@
 - Shared eval evidence is one stored file with one eval_evidence row per requirement (same path); eval_evidence_link_guard limits links to the uploader's own file and own open assignments, so withdrawing (superseded) stays per requirement and files are never deleted.
 
 - Eval accepted-evidence items live as `{id,title}` JSON on eval_requirements.evidence_items; completion is derived from current eval_evidence.item_id (never stored), a trigger rejects items outside the requirement, and accepted_evidence keeps the original text untouched.
+- External-evaluation bulk review goes through one approver-only RPC that locks each selected requirement, rejects the whole batch unless all are still submitted, and reuses the single-requirement status routine, so audit rows and assignee notifications cannot drift from individual review.
