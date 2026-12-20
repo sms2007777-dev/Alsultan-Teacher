@@ -17,7 +17,7 @@ export function sortTeam(rows: EvalTeamRow[], key: TeamSort, direction: 'asc' | 
   });
 }
 export function teamCsv(rows: EvalTeamRow[]) {
-  const cells = [TEAM_COLUMNS.map(([,label]) => label).concat('التنبيهات'), ...rows.map(row => [...TEAM_COLUMNS.map(([key]) => key === 'last_activity' || key === 'last_entry' ? teamDate(row[key]) : String(row[key])), teamAlerts(row).join('؛ ')])];
+  const cells = [[...TEAM_COLUMNS.map(([,label]) => label), 'التنبيهات'], ...rows.map(row => [...TEAM_COLUMNS.map(([key]) => key === 'last_activity' || key === 'last_entry' ? teamDate(row[key]) : String(row[key])), teamAlerts(row).join('؛ ')])];
   return '\uFEFF' + cells.map(row => row.map(cell => `"${String(safeSpreadsheetCell(cell)).replace(/"/g, '""')}"`).join(',')).join('\r\n');
 }
 export function teamAlerts(row: EvalTeamRow) {
