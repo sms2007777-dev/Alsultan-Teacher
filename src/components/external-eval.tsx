@@ -22,6 +22,7 @@ import { evalUnassigned } from "@/lib/eval-bulk-assignment";
 import { EvalRequirementModel } from "@/components/eval-model";
 import { EvalPhotoCapture } from "@/components/eval-photo-capture";
 import { EvalTeam } from "@/components/eval-team";
+import { EvalActionHeatmap } from "@/components/eval-action-heatmap";
 
 type Role = { id: string; name: string; sort: number; can_review: boolean };
 type Member = { id: string; role_id: string; user_id: string; name: string };
@@ -319,6 +320,7 @@ function DualRate({ rows, evs }: { rows: Req[]; evs: Ev[] }) {
 function Dashboard(ctx: Ctx) {
   const [f, setF] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState("");
+  const [actionList, setActionList] = useState<{ ids: string[]; title: string } | null>(null);
   const [bulk, setBulk] = useState(false);
   const [assignmentOpen, setAssignmentOpen] = useState<"missing" | "all" | null>(null);
   const unassigned = evalUnassigned(ctx.reqs, ctx.asg);
@@ -337,6 +339,8 @@ function Dashboard(ctx: Ctx) {
   const changeDomain = (id: string) => { setSelected(id); setF((v) => ({ ...v, domain: "", standard: "" })); };
   return (
     <div>
+      {ctx.isAdmin && <EvalActionHeatmap isAdmin={ctx.isAdmin} onList={(ids, title) => setActionList({ ids, title })} />}
+      {actionList && <Modal title={actionList.title} wide onClose={() => setActionList(null)}><p className="mb-3 text-sm text-muted-foreground">{actionList.ids.length.toLocaleString("ar-SA")} متطلب</p><ReqList {...ctx} openReq={(id) => { setActionList(null); ctx.openReq(id); }} list={ctx.reqs.filter(r => actionList.ids.includes(r.id))} allRows empty="لا توجد متطلبات في هذه المجموعة." /></Modal>}
       <Filters ctx={ctx} f={f} setF={setF} />
       {ctx.isAdmin && <EvalTeam isAdmin={ctx.isAdmin} onPerson={(id) => setF({ user: id })} />}
       {ctx.isAdmin && <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm">

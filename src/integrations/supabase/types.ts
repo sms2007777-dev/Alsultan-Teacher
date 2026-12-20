@@ -8549,6 +8549,7 @@ export type Database = {
         Returns: boolean
       }
       departure_followup: { Args: { _date: string }; Returns: Json }
+      eval_action_heatmap: { Args: Record<PropertyKey, never>; Returns: Json }
       eval_assignment_role_match: {
         Args: { _role: string; _title: string }
         Returns: boolean

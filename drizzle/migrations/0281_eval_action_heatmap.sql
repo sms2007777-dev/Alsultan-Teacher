@@ -1,0 +1,17 @@
+CREATE FUNCTION public.eval_action_heatmap() RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public AS $$
+DECLARE output jsonb;
+BEGIN
+ IF auth.uid() IS NULL OR NOT public.has_role(auth.uid(),'admin') THEN RAISE EXCEPTION 'غير مصرح' USING ERRCODE='42501'; END IF;
+ WITH RECURSIVE tree AS (SELECT n.id,n.id domain_id,n.title domain_title,n.sort FROM public.eval_nodes n WHERE n.parent_id IS NULL AND n.level='domain' AND NOT n.archived UNION ALL SELECT n.id,t.domain_id,t.domain_title,t.sort FROM public.eval_nodes n JOIN tree t ON n.parent_id=t.id WHERE NOT n.archived),
+ activity AS (SELECT x.req_id,max(x.at) at FROM (SELECT req_id,created_at at FROM public.eval_events UNION ALL SELECT req_id,created_at FROM public.eval_evidence) x GROUP BY x.req_id),
+ active AS (SELECT r.*,greatest(r.updated_at,r.created_at,a.at) last_activity FROM public.eval_requirements r LEFT JOIN activity a ON a.req_id=r.id WHERE NOT r.archived),
+ allocated AS (SELECT DISTINCT a.user_id,a.req_id FROM public.eval_assignees a JOIN active r ON r.id=a.req_id),
+ employees AS (SELECT DISTINCT ON(d.user_id) d.user_id,d.full_name name FROM public.platform_people_directory() d JOIN allocated a ON a.user_id=d.user_id ORDER BY d.user_id,d.full_name),
+ coverage AS (SELECT DISTINCT e.req_id FROM public.eval_evidence e JOIN active r ON r.id=e.req_id WHERE NOT e.superseded),
+ cells AS (SELECT coalesce(t.domain_id::text,'unclassified') domain_id,coalesce(t.domain_title,'غير مصنف') domain_title,coalesce(t.sort,2147483647) sort,e.user_id,e.name,array_agg(r.id ORDER BY r.title,r.id) req_ids,count(*) total,count(*) FILTER(WHERE c.req_id IS NOT NULL) covered FROM active r JOIN allocated a ON a.req_id=r.id JOIN employees e ON e.user_id=a.user_id LEFT JOIN tree t ON t.id=r.node_id LEFT JOIN coverage c ON c.req_id=r.id GROUP BY t.domain_id,t.domain_title,t.sort,e.user_id,e.name),
+ actions AS (SELECT jsonb_build_object('pending',coalesce(jsonb_agg(id ORDER BY title,id) FILTER(WHERE status='submitted'),'[]'::jsonb),'unassigned',coalesce(jsonb_agg(id ORDER BY title,id) FILTER(WHERE NOT EXISTS(SELECT 1 FROM allocated a WHERE a.req_id=active.id)),'[]'::jsonb),'undated',coalesce(jsonb_agg(id ORDER BY title,id) FILTER(WHERE due_date IS NULL),'[]'::jsonb),'overdue',coalesce(jsonb_agg(id ORDER BY title,id) FILTER(WHERE status<>'completed' AND due_date<CURRENT_DATE),'[]'::jsonb),'stalled',coalesce(jsonb_agg(id ORDER BY title,id) FILTER(WHERE status<>'completed' AND last_activity<now()-interval '7 days'),'[]'::jsonb)) value FROM active)
+ SELECT jsonb_build_object('actions',(SELECT value FROM actions),'employees',coalesce((SELECT jsonb_agg(jsonb_build_object('id',user_id,'name',name) ORDER BY name,user_id) FROM employees),'[]'::jsonb),'domains',coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'title',title) ORDER BY sort,title) FROM (SELECT DISTINCT domain_id id,domain_title title,sort FROM cells UNION SELECT id::text,title,sort FROM public.eval_nodes WHERE parent_id IS NULL AND level='domain' AND NOT archived) domains),'[]'::jsonb),'cells',coalesce((SELECT jsonb_agg(jsonb_build_object('domain_id',domain_id,'user_id',user_id,'req_ids',req_ids,'total',total,'covered',covered) ORDER BY sort,name) FROM cells),'[]'::jsonb)) INTO output;
+ RETURN output;
+END; $$;
+REVOKE ALL ON FUNCTION public.eval_action_heatmap() FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.eval_action_heatmap() TO authenticated;
