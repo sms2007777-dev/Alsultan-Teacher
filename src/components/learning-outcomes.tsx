@@ -7,10 +7,13 @@ import { Button } from '@/components/ui/button';
 import { extractLearningOutcomes } from '@/lib/learning-outcomes.functions';
 import { reportPdfPages } from '@/lib/performance-reports';
 import { openPreparedUrl } from '@/lib/print';
+import { OutcomeJourney, depthTone } from '@/components/outcome-journey';
+import { depthSummary } from '@/lib/textbook-lessons';
 import { cleanOutcome, diffOutcomes, draftProblems, KNOWN_SUBJECTS, mergeExtracted, readOutcomeRows, subjectKey, type OutcomeRow, type SavedOutcome } from '@/lib/learning-outcomes';
 
 type List = { id: string; subject: string; file_path: string | null; file_name: string | null; version: number; approved_at: string | null };
 type Draft = { list_id: string; items: unknown; file_path: string | null; file_name: string | null; updated_at: string };
+type ListOutcome = SavedOutcome & { list_id: string; updated_at: string; learning_outcome_grades: { grade: number; depth: string }[] };
 type EditRow = OutcomeRow & { uid: string };
 type Editor = { list: List; rows: EditRow[]; filePath: string | null; fileName: string | null; current: SavedOutcome[] };
 const inp = 'w-full rounded-lg border border-border bg-background px-3 py-2 text-sm';
@@ -24,7 +27,9 @@ export function LearningOutcomes() {
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [canManage, setCanManage] = useState(false);
   const [selected, setSelected] = useState('');
-  const [outcomes, setOutcomes] = useState<SavedOutcome[]>([]);
+  const [outcomes, setOutcomes] = useState<ListOutcome[]>([]);
+  const [journey, setJourney] = useState<ListOutcome | null>(null);
+  const [tick, setTick] = useState(0);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [q, setQ] = useState('');
@@ -45,15 +50,15 @@ export function LearningOutcomes() {
   }, []);
   useEffect(() => { void load().then((rows) => { if (rows?.length) setSelected((cur) => cur || (rows.find((r) => r.approved_at) ?? rows[0])!.id); }); }, [load]);
 
-  const fetchOutcomes = async (listId: string): Promise<SavedOutcome[] | null> => {
-    const { data, error } = await supabase.from('learning_outcomes').select('id,number,text,domain,active,sort').eq('list_id', listId).order('sort').order('id').limit(2000);
+  const fetchOutcomes = async (listId: string): Promise<ListOutcome[] | null> => {
+    const { data, error } = await supabase.from('learning_outcomes').select('id,list_id,number,text,domain,active,sort,updated_at,learning_outcome_grades(grade,depth)').eq('list_id', listId).order('sort').order('id').limit(2000);
     return error ? null : data ?? [];
   };
   useEffect(() => {
     if (!selected) { setOutcomes([]); return; }
     const mine = ++loadSeq.current;
     void fetchOutcomes(selected).then((rows) => { if (mine !== loadSeq.current) return; if (rows) setOutcomes(rows); else toast.error('تعذر تحميل نواتج المادة؛ حدّث الصفحة'); });
-  }, [selected, lists]);
+  }, [selected, lists, tick]);
 
   const list = lists.find((l) => l.id === selected);
   const draft = drafts.find((d) => d.list_id === selected);
@@ -170,11 +175,13 @@ export function LearningOutcomes() {
       </div>}
       {canManage && list && draft && <div className="mt-3 grid gap-2 border-s-4 border-gold bg-muted p-3 text-sm sm:flex sm:items-center sm:justify-between"><span>مسودة بانتظار الاعتماد{draft.file_name ? ` من الملف «${draft.file_name}»` : ''}؛ لا يراها غير المدير والوكيل.</span><Button size="sm" onClick={() => void openEditor(list, readOutcomeRows(draft.items), draft.file_path, draft.file_name)}>مراجعة المسودة والفروق</Button></div>}
       {list?.approved_at && <div className="mt-4 overflow-x-auto"><table aria-label="جدول نواتج التعلم" className="w-full border-collapse text-sm">
-        <thead><tr>{['رقم الناتج', 'نص الناتج', 'المجال'].map((h) => <th key={h} scope="col" className="border-b border-border bg-muted/60 px-3 py-3 text-start font-bold">{h}</th>)}</tr></thead>
-        <tbody>{shown.map((o) => <tr key={o.id}><td className="w-24 border-b border-border px-3 py-3 align-top font-bold tabular-nums">{o.number}</td><td className="min-w-64 border-b border-border px-3 py-3 align-top leading-7">{o.text}</td><td className="min-w-32 border-b border-border px-3 py-3 align-top text-muted-foreground">{o.domain || '—'}</td></tr>)}</tbody>
+        <thead><tr>{['رقم الناتج', 'نص الناتج', 'المجال', 'الصفوف ومستوى العمق'].map((h) => <th key={h} scope="col" className="border-b border-border bg-muted/60 px-3 py-3 text-start font-bold">{h}</th>)}</tr></thead>
+        <tbody>{shown.map((o) => <tr key={o.id}><td className="w-24 border-b border-border px-3 py-3 align-top font-bold tabular-nums">{o.number}</td><td className="min-w-64 border-b border-border px-3 py-3 align-top leading-7">{o.text}</td><td className="min-w-32 border-b border-border px-3 py-3 align-top text-muted-foreground">{o.domain || '—'}</td><td className="min-w-44 border-b border-border px-3 py-3 align-top"><button type="button" aria-label={`رحلة الناتج ${o.number}`} onClick={() => setJourney(o)} className="flex flex-wrap gap-1 text-start">{o.learning_outcome_grades.length ? depthSummary(o.learning_outcome_grades).map((d) => <span key={d.grade} className={`rounded-full px-2 py-0.5 text-xs font-bold ${depthTone(o.learning_outcome_grades.find((x) => x.grade === d.grade)?.depth ?? null)}`}>{d.text}</span>) : <span className="text-xs text-primary underline">{canManage ? 'ربط بالدروس' : 'غير مرتبط بدروس'}</span>}</button></td></tr>)}</tbody>
       </table>{!shown.length && <p className="py-4 text-sm text-muted-foreground">لا توجد نواتج مطابقة.</p>}</div>}
       {canManage && stopped.length > 0 && <details className="mt-4 border-t border-border pt-3"><summary className="cursor-pointer text-sm font-bold">نواتج موقوفة ({ar(stopped.length)})</summary><p className="my-2 text-xs text-muted-foreground">موقوفة لأنها مرتبطة ببيانات سابقة؛ لا تظهر للمعلمين ولا تُستخدم في جديد، وتبقى سجلاتها السابقة سليمة.</p><ul className="space-y-1 text-sm">{stopped.map((o) => <li key={o.id}><b>{o.number}</b> — {o.text}</li>)}</ul></details>}
     </div>}
+
+    {journey && <OutcomeJourney outcome={journey} canManage={canManage} onClose={() => setJourney(null)} onSaved={() => { setJourney(null); setTick((t) => t + 1); }} />}
 
     {editor && diff && <div role="dialog" aria-modal="true" aria-label="مراجعة نواتج التعلم" className="fixed inset-0 z-50 overflow-auto bg-foreground/40 p-3 sm:p-8">
       <div className="mx-auto max-w-5xl rounded-2xl border border-border bg-card p-4 sm:p-5" dir="rtl">
