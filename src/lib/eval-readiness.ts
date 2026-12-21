@@ -104,3 +104,23 @@ export function readinessSize(bytes: number) {
   const mb = bytes / 1048576;
   return mb >= 1 ? `${mb.toLocaleString('ar-SA', { maximumFractionDigits: 1 })} م.ب` : `${Math.max(1, Math.round(bytes / 1024)).toLocaleString('ar-SA')} ك.ب`;
 }
+
+export const READINESS_INDEX = 'فهرس الشواهد المعتمدة.csv';
+export class ReadinessFileError extends Error { constructor(public fileName: string) { super('readiness file unavailable'); } }
+/** يبني الملف المضغوط ملفًا ملفًا؛ فشل أي شاهد يرفض الملف كله حتى لا يُسلَّم ملف ناقص. */
+export async function buildReadinessZip(entries: ReadinessZipEntry[], open: (path: string) => Promise<Response>, onProgress?: (done: number) => void, cancelled?: () => boolean) {
+  const { downloadZip } = await import('client-zip');
+  const files = async function* () {
+    yield { name: READINESS_INDEX, lastModified: new Date(), input: readinessIndexCsv(entries) };
+    let n = 0;
+    for (const e of entries) {
+      if (cancelled?.()) throw new Error('cancelled');
+      let res: Response;
+      try { res = await open(e.path); } catch { throw new ReadinessFileError(e.file.file_name); }
+      if (!res.ok || !res.body) throw new ReadinessFileError(e.file.file_name);
+      yield { name: e.name, lastModified: new Date(e.file.date), input: res };
+      n += 1; onProgress?.(n);
+    }
+  };
+  return new Blob([await downloadZip(files()).blob()], { type: 'application/zip' });
+}

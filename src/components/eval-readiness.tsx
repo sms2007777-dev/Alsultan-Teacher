@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { PrintHeader } from '@/components/print-header';
 import { deliverFile } from '@/lib/circulars';
 import { printPageWithOptions } from '@/lib/print';
-import { buildReadiness, readinessIndexCsv, readinessSafeName, readinessSize, readinessZipEntries, READINESS_ALL, type ReadinessAsg, type ReadinessEv, type ReadinessNode, type ReadinessReq } from '@/lib/eval-readiness';
+import { buildReadiness, buildReadinessZip, ReadinessFileError, readinessSafeName, readinessSize, readinessZipEntries, READINESS_ALL, type ReadinessAsg, type ReadinessEv, type ReadinessNode, type ReadinessReq } from '@/lib/eval-readiness';
 
 const PRINT_CSS = `@page{size:A4 portrait;margin:12mm 11mm 16mm}.er-doc{direction:rtl;color:var(--print-ink);background:var(--print-paper);font-size:10pt;line-height:1.6}.er-doc h2{font-size:17pt;font-weight:800;text-align:center;margin:10px 0 2px;color:var(--royal-700)}.er-doc h3{font-size:13pt;font-weight:800;margin:16px 0 6px;padding:5px 8px;background:var(--royal-100);color:var(--royal-700);break-after:avoid}.er-doc h4{font-size:11pt;font-weight:800;margin:10px 0 4px;break-after:avoid}.er-doc table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:9pt;margin-bottom:6px}.er-doc th,.er-doc td{border:1px solid var(--print-rule);padding:4px 5px;text-align:right;vertical-align:top;overflow-wrap:anywhere}.er-doc th{background:var(--royal-100);font-weight:800}.er-doc td.n,.er-doc th.n{text-align:center;width:13%}.er-doc tr{break-inside:avoid}.er-doc thead{display:table-header-group}.er-doc ol{margin:0;padding-inline-start:16px;list-style:decimal}.er-doc .er-sub{text-align:center;font-size:10pt;margin-bottom:8px}.er-doc .er-note{font-size:8.5pt;margin:6px 0}.er-doc .er-ind{border:1px solid var(--print-rule);margin-bottom:6px;break-inside:avoid}.er-doc .er-ind>div{padding:4px 7px}.er-doc .er-ind>div:first-child{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;background:var(--royal-100);font-weight:800}.er-doc .er-sign{display:flex;justify-content:space-between;margin-top:26px;break-inside:avoid}`;
 const ar = (n: number) => n.toLocaleString('ar-SA');
@@ -33,7 +33,6 @@ export function EvalReadiness({ nodes, reqs, asg, evs, principal }: Props) {
   const prepare = async () => {
     const mine = ++run.current;
     setBusy(true); setDone(0); setReady(null);
-    let current = '';
     try {
       const paths = [...new Set(entries.map((e) => e.path))];
       const urls = new Map<string, string>();
@@ -42,26 +41,12 @@ export function EvalReadiness({ nodes, reqs, asg, evs, principal }: Props) {
         if (error) throw error;
         for (const s of signed ?? []) if (s.path && s.signedUrl && !s.error) urls.set(s.path, s.signedUrl);
       }
-      const { downloadZip } = await import('client-zip');
-      const files = async function* () {
-        yield { name: 'فهرس الشواهد المعتمدة.csv', lastModified: new Date(), input: readinessIndexCsv(entries) };
-        let n = 0;
-        for (const e of entries) {
-          if (mine !== run.current) throw new Error('cancelled');
-          current = e.file.file_name;
-          const url = urls.get(e.path);
-          if (!url) throw new Error('missing');
-          const res = await fetch(url);
-          if (!res.ok || !res.body) throw new Error('missing');
-          yield { name: e.name, lastModified: new Date(e.file.date), input: res };
-          n += 1; setDone(n);
-        }
-      };
-      const blob = await downloadZip(files()).blob();
+      const blob = await buildReadinessZip(entries, async (path) => { const url = urls.get(path); if (!url) throw new Error('missing'); return fetch(url); }, setDone, () => mine !== run.current);
       if (mine !== run.current) return;
-      setReady({ blob: new Blob([blob], { type: 'application/zip' }), name: `${readinessSafeName(`ملف الجاهزية - ${scopeTitle}`, 80)}.zip`, key });
+      setReady({ blob, name: `${readinessSafeName(`ملف الجاهزية - ${scopeTitle}`, 80)}.zip`, key });
       toast.success('جُهّز الملف المضغوط؛ اضغط «تنزيل الملف المضغوط»');
-    } catch {
+    } catch (e) {
+      const current = e instanceof ReadinessFileError ? e.fileName : '';
       if (mine !== run.current) return;
       // لا يُسلَّم ملف ناقص: فشل أي شاهد يلغي الملف كله.
       toast.error(current ? `تعذر تحميل الشاهد «${current}»؛ لم يُنشأ الملف المضغوط. أعد المحاولة.` : 'تعذر تجهيز الملف المضغوط؛ أعد المحاولة.');

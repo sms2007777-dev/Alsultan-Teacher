@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildReadiness, readinessIndexCsv, readinessSafeName, readinessZipEntries, READINESS_UNLINKED, type ReadinessEv, type ReadinessNode, type ReadinessReq } from './eval-readiness';
+import { buildReadiness, buildReadinessZip, ReadinessFileError, READINESS_INDEX, readinessIndexCsv, readinessSafeName, readinessZipEntries, READINESS_UNLINKED, type ReadinessEv, type ReadinessNode, type ReadinessReq } from './eval-readiness';
 
 const node = (id: string, parent_id: string | null, level: string, title: string, sort = 0): ReadinessNode => ({ id, parent_id, level, title, sort, archived: false });
 const nodes = [node('d1', null, 'domain', 'المجال ١: الإدارة المدرسية', 1), node('d2', null, 'domain', 'المجال ٢: التعليم والتعلم', 2), node('s1', 'd1', 'standard', '١-١', 1), node('i1', 's1', 'indicator', '١-١-١-١', 1), node('i2', 's1', 'indicator', '١-١-١-٢', 2), node('sec', 'i2', 'section', 'الموهوبين'), node('s2', 'd2', 'standard', '٢-١', 1), node('i3', 's2', 'indicator', '٢-١-١-١', 1)];
@@ -53,5 +53,17 @@ describe('ملف الجاهزية', () => {
   it('الفهرس يحمي نصوص الصيغ', () => {
     const csv = readinessIndexCsv(readinessZipEntries(buildReadiness(nodes, [req('a', 'i1', 'completed')], [], [{ ...ev('x', 'a', 'p/x'), file_name: '=cmd.pdf' }])));
     expect(csv.startsWith('\uFEFF')).toBe(true); expect(csv).toContain('"\'=cmd.pdf"');
+  });
+  it('الملف المضغوط يحمل الفهرس وكل شاهد بمساره، ويُرفض كله إذا تعذر شاهد واحد', async () => {
+    const entries = readinessZipEntries(all);
+    const seen: number[] = [];
+    const blob = await buildReadinessZip(entries, async (path) => new Response(`محتوى ${path}`), (n) => seen.push(n));
+    expect(blob.type).toBe('application/zip');
+    const text = new TextDecoder().decode(await blob.arrayBuffer());
+    for (const name of [READINESS_INDEX, ...entries.map((e) => e.name)]) expect(text).toContain(name);
+    expect(text).not.toContain('old.pdf');
+    expect(seen).toEqual([1, 2, 3]);
+    await expect(buildReadinessZip(entries, async (path) => new Response('x', { status: path === 'p/z' ? 404 : 200 }))).rejects.toBeInstanceOf(ReadinessFileError);
+    await expect(buildReadinessZip(entries, async () => new Response('x'), undefined, () => true)).rejects.toThrow('cancelled');
   });
 });

@@ -58,3 +58,4 @@
 - External-evaluation bulk review goes through one approver-only RPC that locks each selected requirement, rejects the whole batch unless all are still submitted, and reuses the single-requirement status routine, so audit rows and assignee notifications cannot drift from individual review.
 
 - Eval weekly reminders run entirely in PostgreSQL via a service-only scheduled function; the existing eval_settings switch and school-calendar holiday ranges gate sending, with deduped own notifications and an admin-only aggregate summary, so no client can trigger delivery or expose others’ reminders.
+- Eval readiness file derives one projection (eval-readiness.ts) for the A4 report and the ZIP: only current evidence of approved requirements, grouped domain/standard/indicator; the ZIP is built client-side from signed URLs and rejected whole if any file fails, so a partial archive is never delivered.
