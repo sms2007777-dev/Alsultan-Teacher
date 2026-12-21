@@ -3579,6 +3579,133 @@ export type Database = {
         }
         Relationships: []
       }
+      learning_outcome_drafts: {
+        Row: {
+          file_name: string | null
+          file_path: string | null
+          items: NonNullable<Json>
+          list_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          file_name?: string | null
+          file_path?: string | null
+          items?: NonNullable<Json>
+          list_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          file_name?: string | null
+          file_path?: string | null
+          items?: NonNullable<Json>
+          list_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "learning_outcome_drafts_list_id_fkey"
+            columns: ["list_id"]
+            isOneToOne: true
+            referencedRelation: "learning_outcome_lists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      learning_outcome_lists: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          created_at: string
+          created_by: string | null
+          file_name: string | null
+          file_path: string | null
+          id: string
+          subject: string
+          updated_at: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          file_name?: string | null
+          file_path?: string | null
+          id?: string
+          subject: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          file_name?: string | null
+          file_path?: string | null
+          id?: string
+          subject?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      learning_outcomes: {
+        Row: {
+          active: boolean
+          created_at: string
+          domain: string
+          id: string
+          list_id: string
+          number: string
+          number_key: string
+          sort: number
+          stopped_at: string | null
+          text: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          domain?: string
+          id?: string
+          list_id: string
+          number: string
+          number_key: string
+          sort?: number
+          stopped_at?: string | null
+          text: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          domain?: string
+          id?: string
+          list_id?: string
+          number?: string
+          number_key?: string
+          sort?: number
+          stopped_at?: string | null
+          text?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "learning_outcomes_list_id_fkey"
+            columns: ["list_id"]
+            isOneToOne: false
+            referencedRelation: "learning_outcome_lists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       madrasati_records: {
         Row: {
           category: string
@@ -8390,6 +8517,10 @@ export type Database = {
         Returns: string
       }
       agenda_open_week: { Args: { _start: string }; Returns: undefined }
+      approve_learning_outcomes: {
+        Args: { _expected: number; _items: Json; _list: string }
+        Returns: Json
+      }
       asg_match: { Args: { _a: string; _b: string }; Returns: boolean }
       asg_norm: { Args: { _t: string }; Returns: string }
       attendance_person_excluded: {
@@ -8403,6 +8534,10 @@ export type Database = {
       can_access_plan_file: { Args: { _name: string }; Returns: boolean }
       can_manage_committee_cycle: { Args: { _cycle: string }; Returns: boolean }
       can_manage_community: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      can_manage_learning_outcomes: {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
@@ -8627,6 +8762,8 @@ export type Database = {
       }
       is_platform_member: { Args: Record<PropertyKey, never>; Returns: boolean }
       lateness_followup_stage: { Args: { _minutes: number }; Returns: number }
+      learning_outcome_in_use: { Args: { _id: string }; Returns: boolean }
+      learning_outcome_key: { Args: { _n: string }; Returns: string }
       my_assignment_titles: {
         Args: Record<PropertyKey, never>
         Returns: string[]

@@ -1982,6 +1982,13 @@
       "when": 1797758096446,
       "tag": "0282_eval_weekly_reminder",
       "breakpoints": true
+    },
+    {
+      "idx": 283,
+      "version": "7",
+      "when": 1797844773154,
+      "tag": "0283_learning_outcomes",
+      "breakpoints": true
     }
   ]
 }
