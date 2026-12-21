@@ -24,6 +24,7 @@ import { EvalPhotoCapture } from "@/components/eval-photo-capture";
 import { EvalTeam } from "@/components/eval-team";
 import { EvalActionHeatmap } from "@/components/eval-action-heatmap";
 import { EvalWeeklyReminder } from "@/components/eval-weekly-reminder";
+import { EvalReadiness } from "@/components/eval-readiness";
 
 type Role = { id: string; name: string; sort: number; can_review: boolean };
 type Member = { id: string; role_id: string; user_id: string; name: string };
@@ -1007,7 +1008,8 @@ function Reports(ctx: Ctx) {
       <div className="mt-10 flex justify-between text-sm" style={{ breakInside: "avoid" }}><div>مسؤول المتابعة<br /><br />التوقيع: ..................</div><div>مدير المدرسة<br />{ctx.schoolInfo.principal}<br />التوقيع: ..................</div></div>
     </div>
   );
-  return (
+  return (<>
+    {ctx.isAdmin && <EvalReadiness nodes={ctx.nodes} reqs={ctx.reqs} asg={ctx.asg} evs={ctx.evs} principal={ctx.schoolInfo.principal} />}
     <div className="rounded-xl border border-border bg-card p-4">
       <div className="grid gap-3 sm:grid-cols-[2fr_1fr_auto]">
         <select className={inp} value={kind} onChange={(e) => setKind(e.target.value)}>{REPORTS.map(([k, l], i) => <option key={k} value={k}>{i + 1}. {l}</option>)}</select>
@@ -1016,5 +1018,5 @@ function Reports(ctx: Ctx) {
       </div>
       <p className="mt-3 text-sm text-muted-foreground">يشمل التقرير {list.length} متطلبًا · التغطية بالشواهد {evalRates(list, ctx.evs).coverage}٪ · نسبة الاعتماد {pct(list)}٪. يُطبع بغلاف وفهرس وترقيم صفحات على A4 عمودي، ويمكن حفظه PDF من نافذة الطباعة.</p>
     </div>
-  );
+  </>);
 }
