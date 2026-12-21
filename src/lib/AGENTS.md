@@ -56,3 +56,5 @@
 
 - Eval accepted-evidence items live as `{id,title}` JSON on eval_requirements.evidence_items; completion is derived from current eval_evidence.item_id (never stored), a trigger rejects items outside the requirement, and accepted_evidence keeps the original text untouched.
 - External-evaluation bulk review goes through one approver-only RPC that locks each selected requirement, rejects the whole batch unless all are still submitted, and reuses the single-requirement status routine, so audit rows and assignee notifications cannot drift from individual review.
+
+- Eval weekly reminders run entirely in PostgreSQL via a service-only scheduled function; the existing eval_settings switch and school-calendar holiday ranges gate sending, with deduped own notifications and an admin-only aggregate summary, so no client can trigger delivery or expose others’ reminders.
