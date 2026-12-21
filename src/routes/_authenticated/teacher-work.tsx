@@ -31,8 +31,8 @@ export const Route = createFileRoute("/_authenticated/teacher-work")({
     const c = Route.useRouteContext();
     const navigate = useNavigate();
     if (c.isAdmin) return <TeacherWorkPage />;
-    if (c.canFollow && !c.isTeacher) return <main dir="rtl" className="mx-auto max-w-6xl p-5"><Button asChild variant="outline"><Link to="/dashboard">الرئيسية</Link></Button><h1 className="my-5 font-display text-3xl">أعمال المعلم</h1><FunctionGrid label="وظائف أعمال المعلم"><FunctionCard icon={BookOpen} onClick={() => navigate({ to: "/teacher-work/grading", search: { tab: "new", teacher: "" } })}>متابعة تصحيح الكتب والواجبات</FunctionCard></FunctionGrid></main>;
-    return <><div dir="rtl" className="mx-auto max-w-4xl px-5 pt-4">{c.canFollow && <Button asChild variant="outline"><Link to="/teacher-work/grading" search={{ tab: "new", teacher: "" }}>متابعة تصحيح الكتب والواجبات</Link></Button>}</div><MyTeacherWork /></>;
+    if (c.canFollow && !c.isTeacher) return <main dir="rtl" className="mx-auto max-w-6xl p-5"><Button asChild variant="outline"><Link to="/dashboard">الرئيسية</Link></Button><h1 className="my-5 font-display text-3xl">أعمال المعلم</h1><FunctionGrid label="وظائف أعمال المعلم"><FunctionCard icon={BookOpen} onClick={() => navigate({ to: "/teacher-work/grading", search: { tab: "new", teacher: "" } })}>متابعة تصحيح الكتب والواجبات</FunctionCard><FunctionCard icon={BookOpen} onClick={() => navigate({ to: "/teacher-work/diagnostics" })}>الاختبارات التشخيصية ونواتج التعلم</FunctionCard></FunctionGrid></main>;
+    return <><div dir="rtl" className="mx-auto max-w-4xl px-5 pt-4">{c.canFollow && <Button asChild variant="outline"><Link to="/teacher-work/grading" search={{ tab: "new", teacher: "" }}>متابعة تصحيح الكتب والواجبات</Link></Button>} <Button asChild variant="outline"><Link to="/teacher-work/diagnostics">الاختبارات التشخيصية ونواتج التعلم</Link></Button></div><MyTeacherWork /></>;
   },
 });
 
@@ -432,6 +432,7 @@ function TeacherWorkPage() {
           {tabBtn("curriculum", "توزيع المنهج", BookOpen)}
           {(Object.keys(DELIV) as DelTab[]).map((k) => <span key={k} className="contents">{tabBtn(k, DELIV[k].label, FileText)}</span>)}
           {tabBtn("rubric", "أنشطة وأعمال المعلم", ClipboardList)}
+          <FunctionCard icon={BookOpen} axis="التعليم" onClick={() => navigate({ to: "/teacher-work/diagnostics" })}>الاختبارات التشخيصية ونواتج التعلم</FunctionCard>
         </FunctionGrid>
 
         {/* الفترة */}

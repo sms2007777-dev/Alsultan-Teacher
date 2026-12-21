@@ -1,0 +1,30 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { ArrowRight, BookOpen } from "lucide-react";
+import { FunctionCard, FunctionGrid } from "@/components/function-navigation";
+import { LearningOutcomes } from "@/components/learning-outcomes";
+
+export const Route = createFileRoute("/_authenticated/teacher-work_/diagnostics")({
+  head: () => ({ meta: [
+    { title: "الاختبارات التشخيصية ونواتج التعلم | منصة السلطان المدرسية" },
+    { name: "description", content: "قائمة نواتج التعلم المعتمدة لكل مادة، يرفعها المدير أو الوكيل ويستخدمها جميع المعلمين." },
+    { property: "og:title", content: "الاختبارات التشخيصية ونواتج التعلم | منصة السلطان المدرسية" },
+    { property: "og:description", content: "قائمة نواتج التعلم المعتمدة لكل مادة." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+  ] }),
+  component: Diagnostics,
+});
+
+function Diagnostics() {
+  const [tab, setTab] = useState("");
+  return <main dir="rtl" className="mx-auto min-h-screen max-w-6xl bg-background px-5 pb-16 pt-6 sm:px-8">
+    <div className="mb-5 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+      <Link to="/teacher-work" aria-label="العودة إلى أعمال المعلم" className="inline-flex size-10 items-center justify-center rounded-lg border border-border bg-card"><ArrowRight className="size-5" /></Link>
+      <div className="min-w-0"><h1 className="font-display text-2xl font-bold sm:text-3xl">الاختبارات التشخيصية ونواتج التعلم</h1><p className="mt-1 text-sm text-muted-foreground">أعمال المعلم</p></div>
+    </div>
+    <FunctionGrid label="وظائف الاختبارات التشخيصية ونواتج التعلم" className="mb-5">
+      <FunctionCard active={tab === "outcomes"} icon={BookOpen} axis="التعليم" onClick={() => setTab("outcomes")}>قائمة نواتج التعلم</FunctionCard>
+    </FunctionGrid>
+    {tab === "outcomes" && <LearningOutcomes />}
+  </main>;
+}

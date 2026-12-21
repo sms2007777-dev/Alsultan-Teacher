@@ -59,3 +59,4 @@
 
 - Eval weekly reminders run entirely in PostgreSQL via a service-only scheduled function; the existing eval_settings switch and school-calendar holiday ranges gate sending, with deduped own notifications and an admin-only aggregate summary, so no client can trigger delivery or expose others’ reminders.
 - Eval readiness file derives one projection (eval-readiness.ts) for the A4 report and the ZIP: only current evidence of approved requirements, grouped domain/standard/indicator; the ZIP is built client-side from signed URLs and rejected whole if any file fails, so a partial archive is never delivered.
+- Learning outcomes are one approved list per subject; manager-only drafts hold reviewed PDF extraction, and a single admin/deputy optimistic RPC applies the number-keyed diff, stopping (never deleting) any outcome referenced by a foreign key. New features that use outcomes must reference learning_outcomes.id with a foreign key so that rule keeps holding.
