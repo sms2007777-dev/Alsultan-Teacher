@@ -3615,6 +3615,73 @@ export type Database = {
           },
         ]
       }
+      learning_outcome_grades: {
+        Row: {
+          depth: string
+          grade: number
+          note: string
+          outcome_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          depth: string
+          grade: number
+          note?: string
+          outcome_id: string
+          updated_at?: string
+        }
+        Update: {
+          depth?: string
+          grade?: number
+          note?: string
+          outcome_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "learning_outcome_grades_outcome_id_fkey"
+            columns: ["outcome_id"]
+            isOneToOne: false
+            referencedRelation: "learning_outcomes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      learning_outcome_lessons: {
+        Row: {
+          created_at: string
+          lesson_id: string
+          outcome_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          lesson_id: string
+          outcome_id: string
+        }
+        Update: {
+          created_at?: string
+          lesson_id?: string
+          outcome_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "learning_outcome_lessons_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "textbook_lessons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "learning_outcome_lessons_outcome_id_fkey"
+            columns: ["outcome_id"]
+            isOneToOne: false
+            referencedRelation: "learning_outcomes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       learning_outcome_lists: {
         Row: {
           approved_at: string | null
@@ -7252,6 +7319,90 @@ export type Database = {
         }
         Relationships: []
       }
+      textbook_books: {
+        Row: {
+          created_at: string
+          grade: number
+          id: string
+          list_id: string
+          updated_at: string
+          updated_by: string | null
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          grade: number
+          id?: string
+          list_id: string
+          updated_at?: string
+          updated_by?: string | null
+          version?: number
+        }
+        Update: {
+          created_at?: string
+          grade?: number
+          id?: string
+          list_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "textbook_books_list_id_fkey"
+            columns: ["list_id"]
+            isOneToOne: false
+            referencedRelation: "learning_outcome_lists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      textbook_lessons: {
+        Row: {
+          active: boolean
+          book_id: string
+          created_at: string
+          id: string
+          sort: number
+          stopped_at: string | null
+          title: string
+          unit: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          book_id: string
+          created_at?: string
+          id?: string
+          sort?: number
+          stopped_at?: string | null
+          title: string
+          unit?: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          book_id?: string
+          created_at?: string
+          id?: string
+          sort?: number
+          stopped_at?: string | null
+          title?: string
+          unit?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "textbook_lessons_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: false
+            referencedRelation: "textbook_books"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       timetable_notifications: {
         Row: {
           body: string
@@ -9037,6 +9188,15 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      save_outcome_journey: {
+        Args: {
+          _expected: string
+          _grades: Json
+          _lessons: string[]
+          _outcome: string
+        }
+        Returns: string
+      }
       save_plan_execution: {
         Args: { _expected: Json; _item: string; _patch: Json; _plan: string }
         Returns: Json
@@ -9203,6 +9363,10 @@ export type Database = {
         }
         Returns: Json
       }
+      save_textbook_lessons: {
+        Args: { _expected: number; _grade: number; _items: Json; _list: string }
+        Returns: Json
+      }
       schedule_class_key: {
         Args: { _grade: string; _section: string }
         Returns: string
@@ -9266,6 +9430,7 @@ export type Database = {
         Args: { _date: string; _year: number }
         Returns: Json
       }
+      textbook_lesson_in_use: { Args: { _id: string }; Returns: boolean }
       timetable_readonly_view: {
         Args: Record<PropertyKey, never>
         Returns: {
