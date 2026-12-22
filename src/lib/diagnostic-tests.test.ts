@@ -10,7 +10,7 @@ const outcomes: CatalogOutcome[] = [
 ];
 const links = [{ lesson_id: 'm5', outcome_id: 'o1' }, { lesson_id: 'm4', outcome_id: 'o1' }, { lesson_id: 'e5', outcome_id: 'o2' }];
 const base = { grade: 5, lessons, links, outcomes };
-const draft = (over: Partial<TestDraft> = {}): TestDraft => ({ id: null, version: 0, title: 'تشخيصي العلوم', kind: 'diagnostic', occasion: 'term_start', listId: 'L', grade: 5, sections: ['1'], lessonIds: ['m5'], includePrior: false, questions: [{ uid: 'a', text: 'س', marks: '4', outcomes: [linkKey('o1', false)] }], ...over });
+const draft = (over: Partial<TestDraft> = {}): TestDraft => ({ id: null, version: 0, year: 1448, title: 'تشخيصي العلوم', kind: 'diagnostic', occasion: 'term_start', listId: 'L', grade: 5, sections: ['1'], lessonIds: ['m5'], includePrior: false, questions: [{ uid: 'a', text: 'س', marks: '4', outcomes: [linkKey('o1', false)], qtype: '', bankId: null }], ...over });
 
 describe('إنشاء الاختبار التشخيصي', () => {
   it('تظهر نواتج الدروس المختارة فقط بمستوى عمقها في صف الاختبار', () => {
@@ -22,7 +22,7 @@ describe('إنشاء الاختبار التشخيصي', () => {
     expect(v.map((x) => [x.key, x.grade, x.depth])).toEqual([['o1:c', 5, 'expand'], ['o1:p', 4, 'intro'], ['o2:c', 5, 'intro']]);
   });
   it('درجة السؤال تُوزع على نواتجه بالتساوي ومجموع الأنصبة يساوي مجموع الدرجات', () => {
-    const qs = [{ marks: '4', outcomes: ['a', 'b'] }, { marks: '5', outcomes: ['a', 'b', 'c'] }, { marks: '٢٫٥', outcomes: ['c', 'c'] }];
+    const qs = [{ marks: '4', outcomes: ['a', 'b'], qtype: '', bankId: null }, { marks: '5', outcomes: ['a', 'b', 'c'], qtype: '', bankId: null }, { marks: '٢٫٥', outcomes: ['c', 'c'], qtype: '', bankId: null }];
     const s = outcomeShares(qs);
     expect([s.get('a'), s.get('b'), s.get('c')]).toEqual([367, 367, 416]);
     expect([...s.values()].reduce((x, y) => x + y, 0)).toBe(totalCents(qs));
@@ -32,7 +32,7 @@ describe('إنشاء الاختبار التشخيصي', () => {
   });
   it('لا يُعتمد اختبار فيه سؤال غير مربوط بناتج، ويُحفظ مسودة', () => {
     const v = visibleOutcomes({ ...base, kind: 'diagnostic', includePrior: false, lessonIds: ['m5'] });
-    const d = draft({ questions: [{ uid: 'a', text: 'س', marks: '4', outcomes: [] }] });
+    const d = draft({ questions: [{ uid: 'a', text: 'س', marks: '4', outcomes: [], qtype: '', bankId: null }] });
     expect(testProblems(d, v, false)).toEqual([]);
     expect(testProblems(d, v, true)).toEqual(['السؤال ١ غير مربوط بناتج']);
     expect(testProblems(draft(), v, true)).toEqual([]);
@@ -51,13 +51,13 @@ describe('إنشاء الاختبار التشخيصي', () => {
     expect([all.listIds, all.sections('X', 4)]).toEqual([['L', 'X'], ['1', '2']]);
   });
   it('الحفظ يرسل الروابط دون تكرار', () => {
-    const p = draftPayload(draft({ kind: 'judgment', includePrior: true, questions: [{ uid: 'a', text: ' س ', marks: '٤', outcomes: ['o1:c', 'o1:c', 'o1:p'] }] }));
+    const p = draftPayload(draft({ kind: 'judgment', includePrior: true, questions: [{ uid: 'a', text: ' س ', marks: '٤', outcomes: ['o1:c', 'o1:c', 'o1:p'], qtype: '', bankId: null }] }));
     expect(p.occasion).toBe(''); expect(p.include_previous).toBe(false);
-    expect(p.questions).toEqual([{ text: 'س', marks: '4', outcomes: [{ id: 'o1', prior: false }, { id: 'o1', prior: true }] }]);
+    expect(p.questions).toEqual([{ text: 'س', marks: '4', qtype: '', bank_id: '', outcomes: [{ id: 'o1', prior: false }, { id: 'o1', prior: true }] }]);
   });
   it('دروس مرتبطة بناتج واحد تربط السؤال به مباشرة، وأكثر من ناتج لا يُربط تلقائيًا', () => {
     const one = visibleOutcomes({ ...base, kind: 'diagnostic', includePrior: true, lessonIds: ['m5'] });
-    const q = [{ uid: 'a', text: 'س', marks: '2', outcomes: [] }, { uid: 'b', text: 'س', marks: '2', outcomes: ['o1:p'] }];
+    const q = [{ uid: 'a', text: 'س', marks: '2', outcomes: [], qtype: '', bankId: null }, { uid: 'b', text: 'س', marks: '2', outcomes: ['o1:p'], qtype: '', bankId: null }];
     expect(autoLink(q, one).map((x) => x.outcomes)).toEqual([['o1:c'], ['o1:p']]);
     const two = visibleOutcomes({ ...base, kind: 'judgment', includePrior: false, lessonIds: ['m5', 'e5'] });
     expect(autoLink(q, two)[0]?.outcomes).toEqual([]);
@@ -68,7 +68,7 @@ describe('إنشاء الاختبار التشخيصي', () => {
     expect(got).toEqual([{ index: 0, key: 'o1:c', confidence: 'high' }]);
   });
   it('اعتماد الكل يربط عالية الثقة ويُبقي المنخفضة للمراجعة', () => {
-    const q = [{ uid: 'a', text: 'س', marks: '2', outcomes: [] }, { uid: 'b', text: 'س', marks: '2', outcomes: [] }];
+    const q = [{ uid: 'a', text: 'س', marks: '2', outcomes: [], qtype: '', bankId: null }, { uid: 'b', text: 'س', marks: '2', outcomes: [], qtype: '', bankId: null }];
     const r = acceptHigh(q, { a: { key: 'o1:c', confidence: 'high' }, b: { key: 'o2:c', confidence: 'low' } });
     expect(r.questions.map((x) => x.outcomes)).toEqual([['o1:c'], []]);
     expect(r.suggestions).toEqual({ b: { key: 'o2:c', confidence: 'low' } });

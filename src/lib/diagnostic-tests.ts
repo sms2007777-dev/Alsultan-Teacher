@@ -14,14 +14,23 @@ export const kindLabel = (kind: string, occasion = '') => {
   return k ? `${k.label}${o ? ` — ${o.label}` : ''}` : kind;
 };
 
+/** العام الدراسي المعتمد؛ يُسأل المستخدم قبل تغييره عند بداية عام جديد. */
+export const ACADEMIC_YEAR = 1448;
+export const yearLabel = (year: number) => `${year.toLocaleString('ar-SA', { useGrouping: false })}هـ`;
+export const QUESTION_TYPES = [
+  { value: 'choice', label: 'اختيار من متعدد' }, { value: 'truefalse', label: 'صح وخطأ' }, { value: 'complete', label: 'إكمال' }, { value: 'short', label: 'إجابة قصيرة' },
+  { value: 'essay', label: 'مقالي' }, { value: 'match', label: 'مزاوجة' }, { value: 'order', label: 'ترتيب' },
+] as const;
+export const qtypeLabel = (value: string) => QUESTION_TYPES.find((t) => t.value === value)?.label ?? 'غير محدد';
+
 /** مفتاح ربط السؤال بالناتج: الناتج في صف الاختبار (c) أو كما دُرس في الصف السابق (p). */
 export const linkKey = (outcomeId: string, prior: boolean) => `${outcomeId}:${prior ? 'p' : 'c'}`;
 export const readLinkKey = (key: string) => ({ id: key.slice(0, -2), prior: key.endsWith(':p') });
 
 export type CatalogOutcome = { id: string; number: string; text: string; grades: { grade: number; depth: string }[] };
 export type VisibleOutcome = { key: string; id: string; prior: boolean; number: string; text: string; grade: number; depth: string | null; lessons: string[] };
-export type TestQuestion = { uid: string; text: string; marks: string; outcomes: string[] };
-export type TestDraft = { id: string | null; version: number; title: string; kind: string; occasion: string; listId: string; grade: number; sections: string[]; lessonIds: string[]; includePrior: boolean; questions: TestQuestion[] };
+export type TestQuestion = { uid: string; text: string; marks: string; outcomes: string[]; qtype: string; bankId: string | null };
+export type TestDraft = { id: string | null; version: number; year: number; title: string; kind: string; occasion: string; listId: string; grade: number; sections: string[]; lessonIds: string[]; includePrior: boolean; questions: TestQuestion[] };
 
 /** النواتج الظاهرة للاختبار: المرتبطة بدروسه المختارة بمستوى عمقها في صفه، ومعها في التشخيصي الناتج نفسه في الصف السابق إن دُرس فيه. */
 export function visibleOutcomes(input: { grade: number; kind: string; includePrior: boolean; lessonIds: string[]; lessons: SavedLesson[]; links: { lesson_id: string; outcome_id: string }[]; outcomes: CatalogOutcome[] }): VisibleOutcome[] {
@@ -100,9 +109,9 @@ export function testProblems(d: TestDraft, visible: VisibleOutcome[], approve: b
 }
 
 export const draftPayload = (d: TestDraft) => ({
-  list_id: d.listId, grade: d.grade, kind: d.kind, occasion: kindOf(d.kind)?.occasions.some((o) => o.value === d.occasion) ? d.occasion : '',
+  list_id: d.listId, grade: d.grade, academic_year: d.year, kind: d.kind, occasion: kindOf(d.kind)?.occasions.some((o) => o.value === d.occasion) ? d.occasion : '',
   title: d.title.trim(), sections: d.sections, lessons: d.lessonIds, include_previous: d.kind === 'diagnostic' && d.includePrior,
-  questions: d.questions.map((q) => ({ text: q.text.trim(), marks: marksText(q.marks), outcomes: [...new Set(q.outcomes)].map(readLinkKey) })),
+  questions: d.questions.map((q) => ({ text: q.text.trim(), marks: marksText(q.marks), qtype: qtypeLabel(q.qtype) === 'غير محدد' ? '' : q.qtype, bank_id: q.bankId ?? '', outcomes: [...new Set(q.outcomes)].map(readLinkKey) })),
 });
 
 export const testContext = z.object({
@@ -112,10 +121,10 @@ export const testContext = z.object({
 });
 export type TestContext = z.infer<typeof testContext>;
 export const testDetail = z.object({
-  test: z.object({ id: z.string(), title: z.string(), kind: z.string(), occasion: z.string(), list_id: z.string(), subject: z.string().nullable(), grade: z.number(), sections: z.array(z.string()), include_previous: z.boolean(), status: z.string(), version: z.number(), can_edit: z.boolean() }),
+  test: z.object({ id: z.string(), title: z.string(), kind: z.string(), occasion: z.string(), list_id: z.string(), subject: z.string().nullable(), grade: z.number(), sections: z.array(z.string()), include_previous: z.boolean(), academic_year: z.number(), status: z.string(), version: z.number(), can_edit: z.boolean() }),
   teachers: z.array(z.string()),
   lessons: z.array(z.object({ id: z.string(), unit: z.string(), title: z.string(), sort: z.number(), active: z.boolean() })),
-  questions: z.array(z.object({ id: z.string(), text: z.string(), marks: z.number(), outcomes: z.array(z.object({ id: z.string(), prior: z.boolean() })) })),
+  questions: z.array(z.object({ id: z.string(), text: z.string(), marks: z.number(), qtype: z.string(), bank_id: z.string().nullable(), outcomes: z.array(z.object({ id: z.string(), prior: z.boolean() })) })),
   outcomes: z.array(z.object({ id: z.string(), number: z.string(), text: z.string(), depth: z.string().nullable(), prior_depth: z.string().nullable() })),
 });
 export type TestDetail = z.infer<typeof testDetail>;

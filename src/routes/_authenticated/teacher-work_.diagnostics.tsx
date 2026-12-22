@@ -1,10 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowRight, BookOpen, FilePlus2, Library } from "lucide-react";
+import { ArrowRight, BookOpen, Database, FilePlus2, Library } from "lucide-react";
 import { FunctionCard, FunctionGrid } from "@/components/function-navigation";
 import { LearningOutcomes } from "@/components/learning-outcomes";
 import { DiagnosticTests } from "@/components/diagnostic-tests";
 import { TextbookLessons } from "@/components/textbook-lessons";
+import { QuestionBank } from "@/components/question-bank";
 
 export const Route = createFileRoute("/_authenticated/teacher-work_/diagnostics")({
   head: () => ({ meta: [
@@ -28,9 +29,11 @@ function Diagnostics() {
       <FunctionCard active={tab === "outcomes"} icon={BookOpen} axis="التعليم" onClick={() => setTab("outcomes")}>قائمة نواتج التعلم</FunctionCard>
       <FunctionCard active={tab === "lessons"} icon={Library} axis="التعليم" onClick={() => setTab("lessons")}>دروس الكتب</FunctionCard>
       <FunctionCard active={tab === "tests"} icon={FilePlus2} axis="التعليم" onClick={() => setTab("tests")}>إنشاء اختبار</FunctionCard>
+      <FunctionCard active={tab === "bank"} icon={Database} axis="التعليم" onClick={() => setTab("bank")}>بنك الأسئلة</FunctionCard>
     </FunctionGrid>
     {tab === "outcomes" && <LearningOutcomes />}
     {tab === "lessons" && <TextbookLessons />}
     {tab === "tests" && <DiagnosticTests />}
+    {tab === "bank" && <QuestionBank />}
   </main>;
 }

@@ -2338,28 +2338,41 @@ export type Database = {
       }
       diagnostic_test_questions: {
         Row: {
+          bank_id: string | null
           id: string
           marks: number
+          qtype: string
           sort: number
           test_id: string
           text: string
         }
         ComputedFields: never
         Insert: {
+          bank_id?: string | null
           id?: string
           marks: number
+          qtype?: string
           sort?: number
           test_id: string
           text: string
         }
         Update: {
+          bank_id?: string | null
           id?: string
           marks?: number
+          qtype?: string
           sort?: number
           test_id?: string
           text?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "diagnostic_test_questions_bank_id_fkey"
+            columns: ["bank_id"]
+            isOneToOne: false
+            referencedRelation: "question_bank"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "diagnostic_test_questions_test_id_fkey"
             columns: ["test_id"]
@@ -2371,8 +2384,10 @@ export type Database = {
       }
       diagnostic_tests: {
         Row: {
+          academic_year: number
           approved_at: string | null
           approved_by: string | null
+          copied_from: string | null
           created_at: string
           created_by: string
           grade: number
@@ -2389,8 +2404,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          academic_year?: number
           approved_at?: string | null
           approved_by?: string | null
+          copied_from?: string | null
           created_at?: string
           created_by: string
           grade: number
@@ -2406,8 +2423,10 @@ export type Database = {
           version?: number
         }
         Update: {
+          academic_year?: number
           approved_at?: string | null
           approved_by?: string | null
+          copied_from?: string | null
           created_at?: string
           created_by?: string
           grade?: number
@@ -2423,6 +2442,13 @@ export type Database = {
           version?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "diagnostic_tests_copied_from_fkey"
+            columns: ["copied_from"]
+            isOneToOne: false
+            referencedRelation: "diagnostic_tests"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "diagnostic_tests_list_id_fkey"
             columns: ["list_id"]
@@ -5423,6 +5449,131 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      question_bank: {
+        Row: {
+          academic_year: number
+          created_at: string
+          current: boolean
+          edited_by: string | null
+          grade: number
+          id: string
+          list_id: string
+          marks: number
+          owner_id: string
+          owner_name: string
+          qtype: string
+          root_id: string
+          text: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          academic_year: number
+          created_at?: string
+          current?: boolean
+          edited_by?: string | null
+          grade: number
+          id?: string
+          list_id: string
+          marks: number
+          owner_id: string
+          owner_name?: string
+          qtype?: string
+          root_id: string
+          text: string
+          version?: number
+        }
+        Update: {
+          academic_year?: number
+          created_at?: string
+          current?: boolean
+          edited_by?: string | null
+          grade?: number
+          id?: string
+          list_id?: string
+          marks?: number
+          owner_id?: string
+          owner_name?: string
+          qtype?: string
+          root_id?: string
+          text?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "question_bank_list_id_fkey"
+            columns: ["list_id"]
+            isOneToOne: false
+            referencedRelation: "learning_outcome_lists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      question_bank_lessons: {
+        Row: {
+          bank_id: string
+          lesson_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          bank_id: string
+          lesson_id: string
+        }
+        Update: {
+          bank_id?: string
+          lesson_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "question_bank_lessons_bank_id_fkey"
+            columns: ["bank_id"]
+            isOneToOne: false
+            referencedRelation: "question_bank"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "question_bank_lessons_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "textbook_lessons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      question_bank_outcomes: {
+        Row: {
+          bank_id: string
+          outcome_id: string
+          prior: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          bank_id: string
+          outcome_id: string
+          prior?: boolean
+        }
+        Update: {
+          bank_id?: string
+          outcome_id?: string
+          prior?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "question_bank_outcomes_bank_id_fkey"
+            columns: ["bank_id"]
+            isOneToOne: false
+            referencedRelation: "question_bank"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "question_bank_outcomes_outcome_id_fkey"
+            columns: ["outcome_id"]
+            isOneToOne: false
+            referencedRelation: "learning_outcomes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       recess_supervision: {
         Row: {
@@ -8938,6 +9089,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string[]
       }
+      copy_diagnostic_test: {
+        Args: { _id: string; _year: number }
+        Returns: Json
+      }
       correct_hadouri_record: {
         Args: {
           _arrival: string
@@ -9003,8 +9158,10 @@ export type Database = {
         Returns: boolean
       }
       departure_followup: { Args: { _date: string }; Returns: Json }
+      diag_bank_sync: { Args: { _test: string }; Returns: undefined }
       diag_grade_no: { Args: { _t: string }; Returns: number }
       diag_manage_all: { Args: Record<PropertyKey, never>; Returns: boolean }
+      diag_my_list_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
       diag_my_scopes: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -9021,6 +9178,10 @@ export type Database = {
         Returns: Json
       }
       diagnostic_test_detail: { Args: { _id: string }; Returns: Json }
+      edit_bank_question: {
+        Args: { _id: string; _marks: number; _qtype: string; _text: string }
+        Returns: string
+      }
       eval_action_heatmap: { Args: Record<PropertyKey, never>; Returns: Json }
       eval_assignment_role_match: {
         Args: { _role: string; _title: string }
@@ -9205,6 +9366,13 @@ export type Database = {
           job_title: string
           person_key: string
           user_id: string
+        }[]
+      }
+      question_bank_outcome_counts: {
+        Args: { _grade: number; _list: string }
+        Returns: {
+          outcome_id: string
+          questions: number
         }[]
       }
       recognition_log: {

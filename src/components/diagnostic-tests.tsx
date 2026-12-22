@@ -1,24 +1,26 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
-import { Check, FileUp, Loader2, Pencil, Plus, Sparkles, Trash2, Undo2, X } from 'lucide-react';
+import { Check, Copy, FileUp, Library, Loader2, Pencil, Plus, Sparkles, Trash2, Undo2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { byUnit, loadTextbooks } from '@/components/textbook-lessons';
 import { depthTone } from '@/components/outcome-journey';
+import { BankPicker } from '@/components/question-bank';
+import { addFromBank } from '@/lib/question-bank';
 import { extractTestQuestions, suggestQuestionOutcomes } from '@/lib/diagnostic-tests.functions';
 import { reportPdfPages } from '@/lib/performance-reports';
 import { depthLabel, gradeName, type SavedLesson } from '@/lib/textbook-lessons';
-import { acceptHigh, autoLink, confidenceLabel, draftPayload, formatMarks, kindLabel, kindOf, linkKey, outcomeShares, pruneQuestions, scopeOptions, TEST_KINDS, testContext, testDetail, testProblems, totalCents, visibleOutcomes, type CatalogOutcome, type Suggestion, type TestContext, type TestDetail, type TestDraft, type TestQuestion, type VisibleOutcome } from '@/lib/diagnostic-tests';
+import { ACADEMIC_YEAR, QUESTION_TYPES, qtypeLabel, yearLabel, acceptHigh, autoLink, confidenceLabel, draftPayload, formatMarks, kindLabel, kindOf, linkKey, outcomeShares, pruneQuestions, scopeOptions, TEST_KINDS, testContext, testDetail, testProblems, totalCents, visibleOutcomes, type CatalogOutcome, type Suggestion, type TestContext, type TestDetail, type TestDraft, type TestQuestion, type VisibleOutcome } from '@/lib/diagnostic-tests';
 
 type List = { id: string; subject: string };
-type TestRow = { id: string; title: string; kind: string; occasion: string; list_id: string; grade: number; sections: string[]; status: string; version: number; created_by: string; diagnostic_test_questions: { marks: number }[] };
+type TestRow = { id: string; title: string; kind: string; occasion: string; list_id: string; grade: number; sections: string[]; status: string; version: number; created_by: string; academic_year: number; diagnostic_test_questions: { marks: number }[] };
 type Catalog = { key: string; lessons: SavedLesson[]; links: { lesson_id: string; outcome_id: string }[]; outcomes: CatalogOutcome[] };
 const inp = 'w-full rounded-lg border border-border bg-background px-3 py-2 text-sm';
 const ar = (n: number) => n.toLocaleString('ar-SA');
 const arabicError = (message: string | undefined, fallback: string) => (message && /[\u0600-\u06FF]/.test(message) ? message : fallback);
 const outcomeOption = (v: VisibleOutcome) => `${v.number} — ${v.text.length > 70 ? `${v.text.slice(0, 70)}…` : v.text} (${gradeName(v.grade)}${v.prior ? ' السابق' : ''}: ${depthLabel(v.depth)})`;
-const emptyDraft = (): TestDraft => ({ id: null, version: 0, title: '', kind: 'diagnostic', occasion: 'term_start', listId: '', grade: 0, sections: [], lessonIds: [], includePrior: false, questions: [] });
+const emptyDraft = (): TestDraft => ({ id: null, version: 0, year: ACADEMIC_YEAR, title: '', kind: 'diagnostic', occasion: 'term_start', listId: '', grade: 0, sections: [], lessonIds: [], includePrior: false, questions: [] });
 
 async function loadCatalog(listId: string, grade: number): Promise<Catalog | null> {
   const [books, outs] = await Promise.all([loadTextbooks(listId), supabase.from('learning_outcomes').select('id,number,text,learning_outcome_grades(grade,depth)').eq('list_id', listId).eq('active', true).order('sort').order('id').limit(2000)]);
@@ -57,12 +59,13 @@ export function DiagnosticTests() {
   const [draft, setDraft] = useState<TestDraft | null>(null);
   const [view, setView] = useState<TestDetail | null>(null);
   const [busy, setBusy] = useState('');
+  const [year, setYear] = useState(ACADEMIC_YEAR);
 
   const load = useCallback(async () => {
     const [c, l, t] = await Promise.all([
       supabase.rpc('diagnostic_test_context'),
       supabase.from('learning_outcome_lists').select('id,subject').not('approved_at', 'is', null).order('subject'),
-      supabase.from('diagnostic_tests').select('id,title,kind,occasion,list_id,grade,sections,status,version,created_by,diagnostic_test_questions(marks)').order('updated_at', { ascending: false }).order('id').limit(300),
+      supabase.from('diagnostic_tests').select('id,title,kind,occasion,list_id,grade,sections,status,version,created_by,academic_year,diagnostic_test_questions(marks)').order('updated_at', { ascending: false }).order('id').limit(300),
     ]);
     const parsed = testContext.safeParse(c.data);
     if (c.error || l.error || t.error || !parsed.success) { setFailed(true); return; }
@@ -82,14 +85,25 @@ export function DiagnosticTests() {
   const edit = async (id: string) => {
     setBusy(id); const d = await detail(id); setBusy('');
     if (!d) return;
-    setDraft({ id: d.test.id, version: d.test.version, title: d.test.title, kind: d.test.kind, occasion: d.test.occasion, listId: d.test.list_id, grade: d.test.grade, sections: d.test.sections, lessonIds: d.lessons.map((x) => x.id), includePrior: d.test.include_previous,
-      questions: d.questions.map((q) => ({ uid: q.id, text: q.text, marks: String(q.marks), outcomes: q.outcomes.map((o) => linkKey(o.id, o.prior)) })) });
+    setDraft({ id: d.test.id, version: d.test.version, year: d.test.academic_year, title: d.test.title, kind: d.test.kind, occasion: d.test.occasion, listId: d.test.list_id, grade: d.test.grade, sections: d.test.sections, lessonIds: d.lessons.map((x) => x.id), includePrior: d.test.include_previous,
+      questions: d.questions.map((q) => ({ uid: q.id, text: q.text, marks: String(q.marks), qtype: q.qtype, bankId: q.bank_id, outcomes: q.outcomes.map((o) => linkKey(o.id, o.prior)) })) });
   };
   const remove = async (t: TestRow) => {
     if (!confirm(`حذف مسودة «${t.title}»؟`)) return;
     const { error } = await supabase.rpc('delete_diagnostic_test', { _id: t.id });
     if (error) { toast.error(arabicError(error.message, 'تعذر حذف الاختبار')); return; }
     toast.success('حُذفت المسودة'); await load();
+  };
+  const copy = async (t: TestRow) => {
+    if (!confirm(`نسخ «${t.title}» (${yearLabel(t.academic_year)}) إلى عام ${yearLabel(ACADEMIC_YEAR)}؟ تُنسخ أسئلته مربوطة بنواتجها، ويبقى الاختبار الأصلي ونتائجه كما هي.`)) return;
+    setBusy(t.id);
+    const { data, error } = await supabase.rpc('copy_diagnostic_test', { _id: t.id, _year: ACADEMIC_YEAR });
+    setBusy('');
+    if (error) { toast.error(arabicError(error.message, 'تعذر نسخ الاختبار؛ لم يتغير شيء.')); return; }
+    const r = data as { status?: string; lost_links?: number } | null;
+    if (r?.status === 'approved') toast.success(`نُسخ الاختبار إلى عام ${yearLabel(ACADEMIC_YEAR)} معتمدًا وجاهزًا للتطبيق`);
+    else toast.warning(r?.lost_links ? `نُسخ الاختبار مسودة: ${ar(r.lost_links)} من روابط النواتج لم تعد متاحة (درس أو ناتج موقوف). راجعه ثم اعتمده.` : 'نُسخ الاختبار مسودة؛ راجعه ثم اعتمده.');
+    setYear(ACADEMIC_YEAR); await load();
   };
   const reopen = async (t: TestRow) => {
     if (!confirm(`إعادة «${t.title}» إلى المسودة؟ لن يظهر للمعلم حتى يُعتمد من جديد.`)) return;
@@ -102,17 +116,20 @@ export function DiagnosticTests() {
   if (!ctx || !options) return <p role="status" className="py-6 text-sm">جارٍ تحميل الاختبارات…</p>;
   if (draft) return <TestEditor ctx={ctx} lists={lists} initial={draft} onClose={() => setDraft(null)} onSaved={() => { setDraft(null); void load(); }} />;
   const canCreate = options.listIds.length > 0;
+  const years = [...new Set([ACADEMIC_YEAR, ...tests.map((t) => t.academic_year)])].sort((a, b) => b - a);
+  const shownTests = year ? tests.filter((t) => t.academic_year === year) : tests;
   return <section aria-label="إنشاء اختبار" dir="rtl" className="space-y-4">
     <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
       <div className="min-w-0"><h2 className="font-display text-xl font-bold">إنشاء اختبار</h2><p className="mt-1 text-xs leading-6 text-muted-foreground">{ctx.manage_all ? 'تنشئ الاختبار لأي مادة وصف، ويظهر للمعلم المعني بعد اعتماده جاهزًا للتطبيق.' : 'تنشئ الاختبار لمادتك وفصولك، وترى اختباراتك والاختبارات المعتمدة لفصولك فقط.'}</p></div>
       <Button disabled={!canCreate} onClick={() => setDraft(emptyDraft())}><Plus />اختبار جديد</Button>
     </div>
     {!canCreate && <p className="rounded-2xl border border-dashed border-border p-4 text-sm leading-7 text-muted-foreground">{ctx.manage_all ? 'لا توجد قائمة نواتج تعلم معتمدة بعد. اعتمد قائمة المادة من «قائمة نواتج التعلم» ثم أضف دروس كتابها.' : 'لا توجد لمادتك قائمة نواتج تعلم معتمدة بعد، أو لم تُسند لك حصص في المنصة. راجع الوكيل.'}</p>}
-    {!tests.length ? <p className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">لا توجد اختبارات بعد.</p> : <ul aria-label="قائمة الاختبارات" className="grid gap-3 sm:grid-cols-2">{tests.map((t) => {
+    <label className="block text-sm sm:max-w-xs">العام الدراسي<select aria-label="العام الدراسي للاختبارات" value={year} onChange={(e) => setYear(Number(e.target.value))} className={`${inp} mt-1`}>{years.map((y) => <option key={y} value={y}>{yearLabel(y)}</option>)}<option value={0}>كل الأعوام</option></select></label>
+    {!shownTests.length ? <p className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{tests.length ? 'لا توجد اختبارات في هذا العام؛ اختر عامًا سابقًا لنسخ اختباراته.' : 'لا توجد اختبارات بعد.'}</p> : <ul aria-label="قائمة الاختبارات" className="grid gap-3 sm:grid-cols-2">{shownTests.map((t) => {
       const mine = ctx.manage_all || t.created_by === ctx.user_id;
       return <li key={t.id} data-testid="test-card" className="rounded-2xl border border-border bg-card p-4">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2"><h3 className="min-w-0 font-bold leading-7">{t.title}</h3><span className={`rounded-full px-3 py-1 text-xs font-bold ${t.status === 'approved' ? 'bg-primary/10 text-primary' : 'bg-muted'}`}>{t.status === 'approved' ? 'معتمد' : 'مسودة'}</span></div>
-        <p className="mt-1 text-sm text-muted-foreground">{kindLabel(t.kind, t.occasion)}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{kindLabel(t.kind, t.occasion)} · {yearLabel(t.academic_year)}</p>
         <p className="mt-2 text-sm leading-7">{subject(t.list_id)} · {gradeName(t.grade)} · الفصول: {t.sections.join('، ')}</p>
         <p className="text-sm text-muted-foreground">{ar(t.diagnostic_test_questions.length)} أسئلة · {formatMarks(Math.round(t.diagnostic_test_questions.reduce((s, q) => s + Number(q.marks), 0) * 100))} درجة</p>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -120,6 +137,7 @@ export function DiagnosticTests() {
           {mine && t.status === 'draft' && <Button variant="outline" size="sm" disabled={busy === t.id} onClick={() => void edit(t.id)}><Pencil />تعديل</Button>}
           {mine && t.status === 'draft' && <Button variant="ghost" size="sm" onClick={() => void remove(t)}><Trash2 />حذف</Button>}
           {mine && t.status === 'approved' && <Button variant="ghost" size="sm" onClick={() => void reopen(t)}><Undo2 />إعادة إلى المسودة</Button>}
+          <Button variant="outline" size="sm" disabled={busy === t.id} onClick={() => void copy(t)}><Copy />{t.academic_year === ACADEMIC_YEAR ? 'نسخ' : `نسخ إلى عام ${yearLabel(ACADEMIC_YEAR)}`}</Button>
         </div>
       </li>;
     })}</ul>}
@@ -134,14 +152,14 @@ function TestView({ detail, onClose }: { detail: TestDetail; onClose: () => void
   const label = (id: string, prior: boolean) => { const o = detail.outcomes.find((x) => x.id === id); return o ? `${o.number}${prior ? ' (الصف السابق)' : ''}` : '—'; };
   return <div role="dialog" aria-modal="true" aria-label="عرض الاختبار" className="fixed inset-0 z-50 overflow-auto bg-foreground/40 p-3 sm:p-8">
     <div className="mx-auto max-w-4xl rounded-2xl border border-border bg-card p-4 sm:p-5" dir="rtl">
-      <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3"><div className="min-w-0"><h2 className="font-display text-lg font-bold">{test.title}</h2><p className="mt-1 text-sm text-muted-foreground">{kindLabel(test.kind, test.occasion)} · {test.subject} · {gradeName(test.grade)} · الفصول: {test.sections.join('، ')} · {test.status === 'approved' ? 'معتمد وجاهز للتطبيق' : 'مسودة'}</p>{detail.teachers.length > 0 && <p className="mt-1 text-sm">المعلم المعني: {detail.teachers.join('، ')}</p>}</div><Button variant="ghost" size="icon" aria-label="إغلاق عرض الاختبار" onClick={onClose}><X /></Button></div>
+      <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3"><div className="min-w-0"><h2 className="font-display text-lg font-bold">{test.title}</h2><p className="mt-1 text-sm text-muted-foreground">{kindLabel(test.kind, test.occasion)} · {yearLabel(test.academic_year)} · {test.subject} · {gradeName(test.grade)} · الفصول: {test.sections.join('، ')} · {test.status === 'approved' ? 'معتمد وجاهز للتطبيق' : 'مسودة'}</p>{detail.teachers.length > 0 && <p className="mt-1 text-sm">المعلم المعني: {detail.teachers.join('، ')}</p>}</div><Button variant="ghost" size="icon" aria-label="إغلاق عرض الاختبار" onClick={onClose}><X /></Button></div>
       <h3 className="mt-4 font-bold">الدروس التي يغطيها</h3>
       <ul className="mt-1 list-disc space-y-1 ps-5 text-sm leading-7">{detail.lessons.map((l) => <li key={l.id}>{l.title}{l.unit && <span className="text-muted-foreground"> — {l.unit}</span>}</li>)}</ul>
       <h3 className="mt-4 font-bold">النواتج ونصيبها من الدرجات</h3>
       <div className="mt-2 overflow-x-auto"><table aria-label="نواتج الاختبار" className="w-full border-collapse text-sm"><thead><tr>{['الناتج', 'الصف ومستوى العمق', 'الدرجة'].map((h) => <th key={h} scope="col" className="border-b border-border bg-muted/60 px-3 py-2 text-start font-bold">{h}</th>)}</tr></thead>
         <tbody>{rows.map((r) => <tr key={linkKey(r.o.id, r.prior)}><td className="min-w-56 border-b border-border px-3 py-2 leading-7"><b>{r.o.number}</b> — {r.o.text}</td><td className="border-b border-border px-3 py-2"><span className={`inline-block rounded-full px-2 py-0.5 text-xs font-bold ${depthTone(r.depth)}`}>{gradeName(r.grade)}{r.prior ? ' (السابق)' : ''}: {depthLabel(r.depth)}</span></td><td className="border-b border-border px-3 py-2 font-bold tabular-nums">{formatMarks(shares.get(linkKey(r.o.id, r.prior)) ?? 0)}</td></tr>)}</tbody></table></div>
       <h3 className="mt-4 font-bold">الأسئلة ({ar(detail.questions.length)}) — المجموع {formatMarks(Math.round(detail.questions.reduce((s, q) => s + q.marks, 0) * 100))} درجة</h3>
-      <ol className="mt-2 space-y-2">{detail.questions.map((q, i) => <li key={q.id} className="rounded-xl border border-border p-3 text-sm leading-7"><div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3"><p className="min-w-0 whitespace-pre-wrap"><b>{ar(i + 1)}. </b>{q.text}</p><b className="tabular-nums">{formatMarks(Math.round(q.marks * 100))} د</b></div><p className="mt-1 text-xs text-muted-foreground">{q.outcomes.length ? `النواتج: ${q.outcomes.map((o) => label(o.id, o.prior)).join('، ')}` : 'غير مربوط بناتج'}</p></li>)}</ol>
+      <ol className="mt-2 space-y-2">{detail.questions.map((q, i) => <li key={q.id} className="rounded-xl border border-border p-3 text-sm leading-7"><div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3"><p className="min-w-0 whitespace-pre-wrap"><b>{ar(i + 1)}. </b>{q.text}</p><b className="tabular-nums">{formatMarks(Math.round(q.marks * 100))} د</b></div><p className="mt-1 text-xs text-muted-foreground">{qtypeLabel(q.qtype)} · {q.outcomes.length ? `النواتج: ${q.outcomes.map((o) => label(o.id, o.prior)).join('، ')}` : 'غير مربوط بناتج'}</p></li>)}</ol>
     </div>
   </div>;
 }
@@ -156,6 +174,7 @@ function TestEditor({ ctx, lists, initial, onClose, onSaved }: { ctx: TestContex
   const [suggestions, setSuggestions] = useState<Record<string, Suggestion>>({});
   const [busy, setBusy] = useState('');
   const [saving, setSaving] = useState(false);
+  const [picker, setPicker] = useState(false);
   const patch = (p: Partial<TestDraft>) => setD((x) => ({ ...x, ...p }));
 
   useEffect(() => {
@@ -194,7 +213,7 @@ function TestEditor({ ctx, lists, initial, onClose, onSaved }: { ctx: TestContex
   const dropSuggestion = (uid: string) => setSuggestions((s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== uid)));
   const link = (q: TestQuestion, key: string, replace?: string) => { setQ(q.uid, { outcomes: [...new Set(replace ? q.outcomes.map((k) => (k === replace ? key : k)) : [...q.outcomes, key])] }); };
   const addQuestions = (rows: { text: string; marks: string }[]) => {
-    const added = rows.map((r) => ({ uid: crypto.randomUUID(), text: r.text, marks: r.marks, outcomes: [] }));
+    const added = rows.map((r) => ({ uid: crypto.randomUUID(), text: r.text, marks: r.marks, qtype: '', bankId: null, outcomes: [] }));
     setD((x) => ({ ...x, questions: autoLink([...x.questions, ...added], visible) }));
     return added;
   };
@@ -299,6 +318,7 @@ function TestEditor({ ctx, lists, initial, onClose, onSaved }: { ctx: TestContex
             <Button variant="ghost" size="icon" aria-label={`حذف السؤال ${i + 1}`} onClick={() => { patch({ questions: d.questions.filter((x) => x.uid !== q.uid) }); dropSuggestion(q.uid); }}><Trash2 /></Button>
           </div>
           <div className="mt-2 space-y-2">
+            <div className="flex flex-wrap items-center gap-2"><select aria-label={`نوع السؤال ${i + 1}`} value={q.qtype} onChange={(e) => setQ(q.uid, { qtype: e.target.value })} className={`${inp} sm:w-56`}><option value="">نوع السؤال: غير محدد</option>{QUESTION_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select>{q.bankId && <span className="rounded-full bg-muted px-3 py-1 text-xs font-bold">من بنك الأسئلة</span>}</div>
             {q.outcomes.map((k, n) => <div key={k} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
               <select aria-label={`ناتج السؤال ${i + 1} رقم ${n + 1}`} value={k} onChange={(e) => link(q, e.target.value, k)} className={inp}>{visible.filter((v) => v.key === k || !q.outcomes.includes(v.key)).map((v) => <option key={v.key} value={v.key}>{outcomeOption(v)}</option>)}</select>
               <Button variant="ghost" size="icon" aria-label={`إزالة ربط السؤال ${i + 1} رقم ${n + 1}`} onClick={() => setQ(q.uid, { outcomes: q.outcomes.filter((x) => x !== k) })}><X /></Button>
@@ -313,7 +333,9 @@ function TestEditor({ ctx, lists, initial, onClose, onSaved }: { ctx: TestContex
           </div>
         </li>;
       })}</ol>
-      <Button variant="outline" size="sm" className="mt-3" onClick={() => addQuestions([{ text: '', marks: '' }])}><Plus />إضافة سؤال</Button>
+      <div className="mt-3 flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => addQuestions([{ text: '', marks: '' }])}><Plus />إضافة سؤال</Button><Button variant="outline" size="sm" disabled={!ready} onClick={() => setPicker(true)}><Library />إضافة من بنك الأسئلة</Button></div>
+      <p className="mt-2 text-xs leading-6 text-muted-foreground">عند اعتماد الاختبار يُحفظ كل سؤال في بنك الأسئلة تلقائيًا مع مادته وصفه ودرسه وناتجه.</p>
+      {picker && ready && <BankPicker listId={d.listId} grade={d.grade} used={new Set(d.questions.flatMap((q) => (q.bankId ? [q.bankId] : [])))} onClose={() => setPicker(false)} onAdd={(b) => { setD((x) => addFromBank(x, b, crypto.randomUUID(), new Set(ready.lessons.map((l) => l.id)))); toast.success('أُضيف السؤال مع ربطه'); }} />}
     </div>}
 
     {(problems.length > 0 || approveProblems.length > 0) && <ul aria-label="ما يمنع اعتماد الاختبار" className="list-disc space-y-1 rounded-2xl border border-border bg-card p-4 ps-9 text-sm text-destructive">{(problems.length ? problems : approveProblems).slice(0, 8).map((p) => <li key={p}>{p}</li>)}{!problems.length && <li className="list-none text-muted-foreground">يمكن حفظه مسودة الآن، ولا يُعتمد حتى تُعالج الملاحظات أعلاه.</li>}</ul>}
