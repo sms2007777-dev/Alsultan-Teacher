@@ -2271,6 +2271,167 @@ export type Database = {
         }
         Relationships: []
       }
+      diagnostic_question_outcomes: {
+        Row: {
+          outcome_id: string
+          prior: boolean
+          question_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          outcome_id: string
+          prior?: boolean
+          question_id: string
+        }
+        Update: {
+          outcome_id?: string
+          prior?: boolean
+          question_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnostic_question_outcomes_outcome_id_fkey"
+            columns: ["outcome_id"]
+            isOneToOne: false
+            referencedRelation: "learning_outcomes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnostic_question_outcomes_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "diagnostic_test_questions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnostic_test_lessons: {
+        Row: {
+          lesson_id: string
+          test_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          lesson_id: string
+          test_id: string
+        }
+        Update: {
+          lesson_id?: string
+          test_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnostic_test_lessons_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "textbook_lessons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnostic_test_lessons_test_id_fkey"
+            columns: ["test_id"]
+            isOneToOne: false
+            referencedRelation: "diagnostic_tests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnostic_test_questions: {
+        Row: {
+          id: string
+          marks: number
+          sort: number
+          test_id: string
+          text: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          marks: number
+          sort?: number
+          test_id: string
+          text: string
+        }
+        Update: {
+          id?: string
+          marks?: number
+          sort?: number
+          test_id?: string
+          text?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnostic_test_questions_test_id_fkey"
+            columns: ["test_id"]
+            isOneToOne: false
+            referencedRelation: "diagnostic_tests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnostic_tests: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          created_at: string
+          created_by: string
+          grade: number
+          id: string
+          include_previous: boolean
+          kind: string
+          list_id: string
+          occasion: string
+          sections: string[]
+          status: string
+          title: string
+          updated_at: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          created_by: string
+          grade: number
+          id?: string
+          include_previous?: boolean
+          kind: string
+          list_id: string
+          occasion?: string
+          sections: string[]
+          status?: string
+          title: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          created_by?: string
+          grade?: number
+          id?: string
+          include_previous?: boolean
+          kind?: string
+          list_id?: string
+          occasion?: string
+          sections?: string[]
+          status?: string
+          title?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnostic_tests_list_id_fkey"
+            columns: ["list_id"]
+            isOneToOne: false
+            referencedRelation: "learning_outcome_lists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       doc_request_links: {
         Row: {
           active: boolean
@@ -8832,6 +8993,7 @@ export type Database = {
         Returns: string
       }
       daily_followup_overview: { Args: { _date: string }; Returns: Json }
+      delete_diagnostic_test: { Args: { _id: string }; Returns: undefined }
       delete_own_performance_evidence: {
         Args: { _id: string; _reason: string }
         Returns: undefined
@@ -8841,6 +9003,24 @@ export type Database = {
         Returns: boolean
       }
       departure_followup: { Args: { _date: string }; Returns: Json }
+      diag_grade_no: { Args: { _t: string }; Returns: number }
+      diag_manage_all: { Args: Record<PropertyKey, never>; Returns: boolean }
+      diag_my_scopes: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          grade: number
+          list_id: string
+          section: string
+        }[]
+      }
+      diag_my_test_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
+      diag_subject_key: { Args: { _t: string }; Returns: string }
+      diag_subject_match: { Args: { _a: string; _b: string }; Returns: boolean }
+      diagnostic_test_context: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      diagnostic_test_detail: { Args: { _id: string }; Returns: Json }
       eval_action_heatmap: { Args: Record<PropertyKey, never>; Returns: Json }
       eval_assignment_role_match: {
         Args: { _role: string; _title: string }
@@ -9080,6 +9260,10 @@ export type Database = {
         Returns: string[]
       }
       remedial_plan_snapshot: { Args: { p: Json }; Returns: Json }
+      reopen_diagnostic_test: {
+        Args: { _expected: number; _id: string }
+        Returns: number
+      }
       save_attendance_daily_note: {
         Args: {
           _date: string
@@ -9134,6 +9318,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      save_diagnostic_test: {
+        Args: { _approve: boolean; _data: Json; _expected: number; _id: string }
+        Returns: Json
       }
       save_duty_semester: {
         Args: {
