@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowRight, BookOpen, Library } from "lucide-react";
+import { ArrowRight, BookOpen, FilePlus2, Library } from "lucide-react";
 import { FunctionCard, FunctionGrid } from "@/components/function-navigation";
 import { LearningOutcomes } from "@/components/learning-outcomes";
+import { DiagnosticTests } from "@/components/diagnostic-tests";
 import { TextbookLessons } from "@/components/textbook-lessons";
 
 export const Route = createFileRoute("/_authenticated/teacher-work_/diagnostics")({
@@ -26,8 +27,10 @@ function Diagnostics() {
     <FunctionGrid label="وظائف الاختبارات التشخيصية ونواتج التعلم" className="mb-5">
       <FunctionCard active={tab === "outcomes"} icon={BookOpen} axis="التعليم" onClick={() => setTab("outcomes")}>قائمة نواتج التعلم</FunctionCard>
       <FunctionCard active={tab === "lessons"} icon={Library} axis="التعليم" onClick={() => setTab("lessons")}>دروس الكتب</FunctionCard>
+      <FunctionCard active={tab === "tests"} icon={FilePlus2} axis="التعليم" onClick={() => setTab("tests")}>إنشاء اختبار</FunctionCard>
     </FunctionGrid>
     {tab === "outcomes" && <LearningOutcomes />}
     {tab === "lessons" && <TextbookLessons />}
+    {tab === "tests" && <DiagnosticTests />}
   </main>;
 }
