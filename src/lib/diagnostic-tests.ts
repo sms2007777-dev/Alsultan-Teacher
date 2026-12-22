@@ -129,3 +129,43 @@ export function scopeOptions(ctx: TestContext, lists: { id: string }[]) {
     sections: (listId: string, grade: number) => scopes.find((s) => s.list_id === listId && s.grade === grade)?.sections ?? [],
   };
 }
+
+/** الربط المباشر: إذا كانت دروس الاختبار مرتبطة بناتج واحد فقط فكل سؤال غير مربوط يُربط به. */
+export function autoLink(questions: TestQuestion[], visible: VisibleOutcome[]): TestQuestion[] {
+  const own = visible.filter((v) => !v.prior);
+  const only = own.length === 1 ? own[0] : undefined;
+  if (!only) return questions;
+  return questions.map((q) => (q.outcomes.length ? q : { ...q, outcomes: [only.key] }));
+}
+
+export type Confidence = 'high' | 'low';
+export type Suggestion = { key: string; confidence: Confidence };
+export const confidenceLabel = (c: Confidence) => (c === 'high' ? 'ثقة عالية' : 'ثقة منخفضة');
+export const extractedQuestions = z.object({ rows: z.array(z.object({ text: z.string(), marks: z.string() })) });
+export const suggestedOutcomes = z.object({ items: z.array(z.object({ question: z.number(), outcome: z.string(), confidence: z.enum(['high', 'low']) })) });
+
+/** المرشحون للاقتراح هم النواتج الظاهرة للاختبار فقط، برموز قصيرة لا يقبل الرد غيرها. */
+export const suggestionRefs = (visible: VisibleOutcome[]) => visible.map((v, i) => ({ ref: `n${i + 1}`, outcome: v }));
+/** يقبل من رد الاقتراح ما يشير إلى سؤال موجود وناتج من المرشحين فقط؛ اقتراح واحد لكل سؤال. */
+export function readSuggestions(items: { question: number; outcome: string; confidence: Confidence }[], visible: VisibleOutcome[], count: number): { index: number; key: string; confidence: Confidence }[] {
+  const byRef = new Map(suggestionRefs(visible).map((r) => [r.ref, r.outcome.key]));
+  const seen = new Set<number>();
+  return items.flatMap((it) => {
+    const index = it.question - 1, key = byRef.get(it.outcome);
+    if (!Number.isInteger(index) || index < 0 || index >= count || !key || seen.has(index)) return [];
+    seen.add(index);
+    return [{ index, key, confidence: it.confidence }];
+  });
+}
+
+/** «اعتماد الكل»: يربط الاقتراحات عالية الثقة فقط، وتبقى المنخفضة حتى يراجعها المعلم. */
+export function acceptHigh(questions: TestQuestion[], suggestions: Record<string, Suggestion>): { questions: TestQuestion[]; suggestions: Record<string, Suggestion> } {
+  const rest: Record<string, Suggestion> = {};
+  const next = questions.map((q) => {
+    const s = suggestions[q.uid];
+    if (!s) return q;
+    if (s.confidence !== 'high') { rest[q.uid] = s; return q; }
+    return { ...q, outcomes: [...new Set([...q.outcomes, s.key])] };
+  });
+  return { questions: next, suggestions: rest };
+}

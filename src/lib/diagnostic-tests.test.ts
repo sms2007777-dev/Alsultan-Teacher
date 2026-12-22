@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { draftPayload, linkKey, marksCents, outcomeShares, pruneQuestions, scopeOptions, testProblems, totalCents, visibleOutcomes, type CatalogOutcome, type TestDraft } from './diagnostic-tests';
+import { acceptHigh, autoLink, readSuggestions, draftPayload, linkKey, marksCents, outcomeShares, pruneQuestions, scopeOptions, testProblems, totalCents, visibleOutcomes, type CatalogOutcome, type TestDraft } from './diagnostic-tests';
 import type { SavedLesson } from './textbook-lessons';
 
 const lesson = (id: string, grade: number, title: string): SavedLesson => ({ id, grade, unit: '', title, sort: 0, active: true });
@@ -54,5 +54,23 @@ describe('إنشاء الاختبار التشخيصي', () => {
     const p = draftPayload(draft({ kind: 'judgment', includePrior: true, questions: [{ uid: 'a', text: ' س ', marks: '٤', outcomes: ['o1:c', 'o1:c', 'o1:p'] }] }));
     expect(p.occasion).toBe(''); expect(p.include_previous).toBe(false);
     expect(p.questions).toEqual([{ text: 'س', marks: '4', outcomes: [{ id: 'o1', prior: false }, { id: 'o1', prior: true }] }]);
+  });
+  it('دروس مرتبطة بناتج واحد تربط السؤال به مباشرة، وأكثر من ناتج لا يُربط تلقائيًا', () => {
+    const one = visibleOutcomes({ ...base, kind: 'diagnostic', includePrior: true, lessonIds: ['m5'] });
+    const q = [{ uid: 'a', text: 'س', marks: '2', outcomes: [] }, { uid: 'b', text: 'س', marks: '2', outcomes: ['o1:p'] }];
+    expect(autoLink(q, one).map((x) => x.outcomes)).toEqual([['o1:c'], ['o1:p']]);
+    const two = visibleOutcomes({ ...base, kind: 'judgment', includePrior: false, lessonIds: ['m5', 'e5'] });
+    expect(autoLink(q, two)[0]?.outcomes).toEqual([]);
+  });
+  it('الاقتراح يُقبل من نواتج دروس الاختبار فقط', () => {
+    const v = visibleOutcomes({ ...base, kind: 'judgment', includePrior: false, lessonIds: ['m5'] });
+    const got = readSuggestions([{ question: 1, outcome: 'n1', confidence: 'high' }, { question: 2, outcome: 'n2', confidence: 'high' }, { question: 2, outcome: 'o2:c', confidence: 'low' }, { question: 9, outcome: 'n1', confidence: 'low' }, { question: 1, outcome: 'n1', confidence: 'low' }], v, 2);
+    expect(got).toEqual([{ index: 0, key: 'o1:c', confidence: 'high' }]);
+  });
+  it('اعتماد الكل يربط عالية الثقة ويُبقي المنخفضة للمراجعة', () => {
+    const q = [{ uid: 'a', text: 'س', marks: '2', outcomes: [] }, { uid: 'b', text: 'س', marks: '2', outcomes: [] }];
+    const r = acceptHigh(q, { a: { key: 'o1:c', confidence: 'high' }, b: { key: 'o2:c', confidence: 'low' } });
+    expect(r.questions.map((x) => x.outcomes)).toEqual([['o1:c'], []]);
+    expect(r.suggestions).toEqual({ b: { key: 'o2:c', confidence: 'low' } });
   });
 });
