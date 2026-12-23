@@ -48,3 +48,10 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.diagnostic_application_students WHERE application_id=_test) THEN RAISE EXCEPTION 'لا يوجد طلاب للفصول المستهدفة في إدارة الطلاب' USING ERRCODE='22023'; END IF;
  RETURN _test;
 END $$;
+
+CREATE OR REPLACE FUNCTION public.diag_student_access(_test uuid,_student uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$
+ SELECT auth.uid() IS NOT NULL AND EXISTS (SELECT 1 FROM public.diagnostic_application_students s JOIN public.diagnostic_tests t ON t.id=s.application_id
+ WHERE s.application_id=_test AND s.student_id=_student AND (public.diag_manage_all() OR EXISTS
+ (SELECT 1 FROM public.diag_my_scopes() m WHERE m.list_id=t.list_id AND m.grade=t.grade AND public.diag_section_key(m.section)=s.section)))
+$$;
