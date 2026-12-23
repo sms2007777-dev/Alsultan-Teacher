@@ -2434,6 +2434,28 @@ export type Database = {
           },
         ]
       }
+      diagnostic_settings: {
+        Row: {
+          id: boolean
+          mastery_threshold: number
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          mastery_threshold?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: boolean
+          mastery_threshold?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       diagnostic_test_lessons: {
         Row: {
           lesson_id: string
@@ -9324,6 +9346,24 @@ export type Database = {
       diag_subject_key: { Args: { _t: string }; Returns: string }
       diag_subject_match: { Args: { _a: string; _b: string }; Returns: boolean }
       diagnostic_application_detail: { Args: { _test: string }; Returns: Json }
+      diagnostic_outcome_summary: {
+        Args: { _year: number }
+        Returns: {
+          earned: number
+          grade: number
+          list_id: string
+          number: string
+          outcome_id: string
+          outcome_text: string
+          possible: number
+          prior: boolean
+          section: string
+          students: number
+          subject: string
+          test_id: string
+          title: string
+        }[]
+      }
       diagnostic_student_test: {
         Args: { _hash: string; _test: string }
         Returns: Json
@@ -9925,6 +9965,7 @@ export type Database = {
         Args: { _hash: string; _student: string; _test: string }
         Returns: undefined
       }
+      set_diagnostic_threshold: { Args: { _value: number }; Returns: number }
       staff_performance_eligible: { Args: { _staff: string }; Returns: boolean }
       staff_school_schedule: {
         Args: { _date: string; _day: number }
