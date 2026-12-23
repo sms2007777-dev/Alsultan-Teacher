@@ -1,0 +1,131 @@
+# يتطلب بيانات تجريبية مؤقتة: مادة معتمدة بمعرّف bbbbbbbb-0000-4000-8000-000000000001 بناتج ودرس للصف الخامس، تُحذف بعد التجربة مع الاختبار وإجاباته.
+import asyncio,json,re
+from pathlib import Path
+from playwright.async_api import async_playwright,expect
+from lovable_playwright_defaults import signed_in_context
+OUT=Path('/tmp/browser/delivery');OUT.mkdir(parents=True,exist_ok=True)
+expect.set_options(timeout=15000)
+LIST='bbbbbbbb-0000-4000-8000-000000000001'
+O1='bbbbbbbb-0000-4000-8000-000000000011'
+async def main():
+ async with async_playwright() as pw:
+  browser=await pw.chromium.launch(headless=True)
+  ctx=await signed_in_context(browser,viewport={'width':1280,'height':1800})
+  page=await ctx.new_page()
+  page.on('pageerror',lambda e:print('PAGEERROR',e))
+  page.on('dialog',lambda d:asyncio.ensure_future(d.accept()))
+  try:
+   await page.goto('http://localhost:8080/teacher-work/diagnostics',wait_until='domcontentloaded')
+   await expect(page.get_by_role('button',name='إنشاء اختبار',exact=True)).to_be_visible()
+   async with page.expect_request('**/rest/v1/rpc/diagnostic_test_context') as rp:
+    await page.get_by_role('button',name='إنشاء اختبار',exact=True).click()
+   req=await rp.value;h=await req.all_headers();base=req.url.rsplit('/rpc/',1)[0]
+   h={k:v for k,v in h.items() if k in ('authorization','apikey')};h['content-type']='application/json'
+   data={'list_id':LIST,'grade':5,'kind':'judgment','occasion':'unit_end','title':'اختبار طرق الإجابة التجريبي','academic_year':1448,'sections':['1'],'lessons':['bbbbbbbb-0000-4000-8000-000000000031'],'include_previous':False,
+    'questions':[{'text':'أي مما يلي محلول؟','marks':'4','qtype':'choice','bank_id':'','outcomes':[{'id':O1,'prior':False}]},{'text':'اشرح الفرق بين المخلوط والمحلول.','marks':'3','qtype':'essay','bank_id':'','outcomes':[{'id':O1,'prior':False}]}]}
+   r=await ctx.request.post(base+'/rpc/save_diagnostic_test',headers=h,data={'_id':None,'_expected':0,'_data':data,'_approve':True})
+   assert r.ok,(r.status,await r.text());tid=(await r.json())['id'];(OUT/'ids.json').write_text(json.dumps({'test':tid}))
+   await page.reload(wait_until='domcontentloaded')
+   await page.get_by_role('button',name='إنشاء اختبار',exact=True).click()
+   card=page.get_by_test_id('test-card').filter(has_text='اختبار طرق الإجابة التجريبي')
+   await card.get_by_role('button',name='تطبيق ورصد النتائج',exact=True).click()
+   await expect(page.get_by_label('تصحيح السؤال 1',exact=True)).to_have_value('choice')
+   await expect(page.get_by_label('تصحيح السؤال 2',exact=True)).to_have_value('essay')
+   for n,t in enumerate(['ماء وملح','رمل وحصى','برادة حديد ورمل','زيت وماء'],1): await page.get_by_label(f'السؤال 1 الخيار {n}',exact=True).fill(t)
+   await page.get_by_label('الإجابة الصحيحة للسؤال 1',exact=True).select_option('0')
+   await page.get_by_role('button',name='تجهيز طرق الإجابة',exact=True).click()
+   rows=page.get_by_test_id('delivery-student')
+   await expect(rows.first).to_be_visible()
+   n=await rows.count();assert n>=3,n
+   await expect(page.get_by_role('img',name='باركود الاختبار الإلكتروني')).to_be_visible()
+   print('check 1 ok: جُهز الاختبار بالطرق الثلاث لـ',n,'طالبًا مع الرابط والباركود')
+   await page.get_by_role('button',name='ورقة الإجابة OMR',exact=True).click()
+   await expect(page.get_by_text('أوراق الطلاب جاهزة')).to_be_visible()
+   await expect(page.get_by_role('button',name='طباعة الآن')).to_be_enabled(timeout=60000)
+   await page.get_by_role('button',name='إغلاق',exact=True).click()
+   await page.get_by_role('button',name='ورقة الأسئلة',exact=True).click()
+   pd=page.get_by_role('dialog',name='طباعة الاختبار',exact=True)
+   await expect(pd).to_contain_text('ماء وملح');await page.get_by_role('button',name='إغلاق الطباعة',exact=True).click()
+   print('check 2 ok: ورقة الأسئلة وورقة الإجابة OMR جاهزتان للطباعة')
+   await page.get_by_role('button',name='أرقام المشاركة الخاصة',exact=True).click()
+   ct=page.get_by_role('table',name='أرقام المشاركة الخاصة',exact=True)
+   await expect(ct.locator('tbody tr')).to_have_count(n,timeout=90000)
+   codes=[(await ct.locator('tbody tr').nth(i).locator('td').nth(0).inner_text(),await ct.locator('tbody tr').nth(i).locator('td').nth(2).inner_text()) for i in range(3)]
+   d=await ctx.request.post(base+'/rpc/diagnostic_application_detail',headers=h,data={'_test':tid});det=await d.json()
+   sid={s['name']:s['id'] for s in det['students']}
+   qs=det['application']['questions'];q1=qs[0]['id'];q2=qs[1]['id']
+   (A,ca),(B,cb),(C,cc)=codes
+   p=await ctx.request.post(base+'/rpc/save_diagnostic_paper',headers=h,data={'_test':tid,'_student':sid[A],'_page':0,'_answers':[{'id':q1,'answer':0,'state':'marked'}]})
+   assert p.ok,(p.status,await p.text())
+   dup=await ctx.request.post(base+'/rpc/save_diagnostic_paper',headers=h,data={'_test':tid,'_student':sid[A],'_page':0,'_answers':[{'id':q1,'answer':1,'state':'marked'}]})
+   assert dup.status==409,(dup.status,await dup.text())
+   man=await ctx.request.post(base+'/rpc/save_diagnostic_marks',headers=h,data={'_test':tid,'_student':sid[A],'_expected':0,'_scores':{q1:0,q2:0}})
+   assert not man.ok and 'إجابة سابقة' in (await man.text()),await man.text()
+   print('check 3 ok: حُفظت إجابة ورقية، ورُفضت ورقة مكررة ورصد يدوي كإجابة ثانية')
+   anon=await browser.new_context(viewport={'width':393,'height':852});sp=await anon.new_page()
+   sp.on('dialog',lambda d:asyncio.ensure_future(d.accept()));sp.on('pageerror',lambda e:print('PAGEERROR student',e))
+   url=f'http://localhost:8080/answer/diagnostic?test={tid}'
+   await sp.goto(url,wait_until='domcontentloaded')
+   await sp.get_by_label('رقم المشاركة',exact=True).fill('0'*24)
+   await sp.get_by_role('button',name='دخول',exact=True).click()
+   await expect(sp.get_by_role('alert')).to_contain_text('رقم المشاركة غير صحيح')
+   await sp.get_by_label('رقم المشاركة',exact=True).fill(ca)
+   await sp.get_by_role('button',name='دخول',exact=True).click()
+   await expect(sp.get_by_role('status')).to_contain_text('لديك إجابة سابقة')
+   await expect(sp.get_by_role('button',name='تسليم الإجابة')).to_have_count(0)
+   body=await sp.locator('body').inner_text();assert B not in body and C not in body
+   print('check 4 ok: الطالب الذي أجاب ورقيًا مُنع من الإجابة من الجوال، ولا يرى غيره')
+   await sp.goto(url,wait_until='domcontentloaded')
+   await sp.get_by_label('رقم المشاركة',exact=True).fill(cb)
+   await sp.get_by_role('button',name='دخول',exact=True).click()
+   await sp.get_by_text('رمل وحصى',exact=True).click()
+   await sp.get_by_label('إجابة السؤال 2',exact=True).fill('المحلول متجانس.')
+   assert await sp.evaluate('document.documentElement.scrollWidth-document.documentElement.clientWidth')<=1
+   await sp.screenshot(path=OUT/'student.png')
+   await sp.get_by_role('button',name='تسليم الإجابة',exact=True).click()
+   await expect(sp.get_by_test_id('student-score')).to_contain_text('٠')
+   await sp.goto(url,wait_until='domcontentloaded')
+   await sp.get_by_label('رقم المشاركة',exact=True).fill(cb)
+   await sp.get_by_role('button',name='دخول',exact=True).click()
+   await expect(sp.get_by_role('status')).to_contain_text('تم استلام إجابتك')
+   await expect(sp.get_by_role('button',name='تسليم الإجابة')).to_have_count(0)
+   print('check 5 ok: إجابة إلكترونية واحدة صُححت تلقائيًا ولا تُعاد')
+   await page.get_by_role('button',name='رجوع للاختبارات',exact=True).click()
+   await card.get_by_role('button',name='تطبيق ورصد النتائج',exact=True).click()
+   rc=rows.filter(has_text=C)
+   await rc.get_by_role('button',name='رصد الدرجات',exact=True).click()
+   await page.get_by_label('رصد درجة السؤال 1',exact=True).fill('4');await page.get_by_label('رصد درجة السؤال 2',exact=True).fill('5')
+   await expect(page.get_by_role('button',name='حفظ الدرجات')).to_be_disabled()
+   await page.get_by_label('رصد درجة السؤال 2',exact=True).fill('3')
+   await page.get_by_role('button',name='حفظ الدرجات',exact=True).click()
+   await expect(rc).to_contain_text('رصد يدوي');await expect(rc).to_contain_text('مكتمل')
+   ra=rows.filter(has_text=A);rb=rows.filter(has_text=B)
+   await expect(ra).to_contain_text('ورقي OMR');await expect(ra).to_contain_text('غير مكتمل')
+   await expect(rb).to_contain_text('إلكتروني من الجوال')
+   await ra.get_by_role('button',name='فتح الإجابة / إكمال',exact=True).click()
+   await expect(page.get_by_label('رصد درجة السؤال 1',exact=True)).to_have_value('4')
+   await page.get_by_label('رصد درجة السؤال 2',exact=True).fill('2')
+   await page.get_by_role('button',name='حفظ الدرجات',exact=True).click()
+   await expect(ra).to_contain_text('٦ / ٧');await expect(ra).to_contain_text('ورقي OMR')
+   await page.screenshot(path=OUT/'results.png')
+   print('check 6 ok: النتائج الثلاث في جدول واحد، والمعلم أكمل مقالي الورقي في النتيجة نفسها')
+   await ra.get_by_role('button',name=re.compile('^حذف إجابة')).click()
+   await expect(ra).to_contain_text('لم يجب')
+   await sp.goto(url,wait_until='domcontentloaded')
+   await sp.get_by_label('رقم المشاركة',exact=True).fill(ca)
+   await sp.get_by_role('button',name='دخول',exact=True).click()
+   await expect(sp.get_by_role('button',name='تسليم الإجابة')).to_be_visible()
+   print('check 7 ok: بعد حذف المعلم للإجابة الورقية صار الطالب يستطيع الإجابة')
+   await page.get_by_role('button',name='رجوع للاختبارات',exact=True).click()
+   await page.get_by_role('button',name='رجوع',exact=True).click()
+   await page.get_by_role('button',name='بنك الأسئلة',exact=True).click()
+   await page.get_by_label('مادة البنك',exact=True).select_option(LIST);await page.get_by_label('صف البنك',exact=True).select_option('5')
+   bq=page.get_by_test_id('bank-question').filter(has_text='أي مما يلي محلول؟')
+   await expect(bq.get_by_test_id('bank-stat')).to_contain_text('استُخدم في ١ اختبار')
+   await expect(bq.get_by_test_id('bank-stat')).to_contain_text('٥٠٪ من ٢ إجابة')
+   print('check 8 ok: إحصائية سؤال البنك: الاستخدام ونسبة الإجابة الصحيحة')
+   print('DELIVERY_OK')
+  except Exception:
+   print('URL',page.url);print((await page.locator('body').aria_snapshot())[:6000]);await page.screenshot(path=OUT/'failure.png');raise
+  finally: await browser.close()
+asyncio.run(main())

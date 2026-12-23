@@ -2038,6 +2038,20 @@
       "when": 1798020034651,
       "tag": "0290_diagnostic_student_classes",
       "breakpoints": true
+    },
+    {
+      "idx": 291,
+      "version": "7",
+      "when": 1798020186971,
+      "tag": "0291_diagnostic_scoring_fix",
+      "breakpoints": true
+    },
+    {
+      "idx": 292,
+      "version": "7",
+      "when": 1798020275141,
+      "tag": "0292_diagnostic_conflict_codes",
+      "breakpoints": true
     }
   ]
 }
