@@ -42,7 +42,7 @@ export function DiagnosticApplication({testId,onClose}:Props){
   if(a.error||t.error||!parsed.success){setFailed(true);return;}
   setTest(parsed.data);
   if(a.data){const p=applicationDetail.safeParse(a.data);if(!p.success){setFailed(true);return;}setDetail(p.data);}
-  else {setDetail(null);setConfig(parsed.data.questions.map((q)=>({id:q.id,type:q.qtype==='choice'?'choice':q.qtype==='truefalse'?'truefalse':'essay',options:q.qtype==='truefalse'?['صح','خطأ']:['','','',''],correct:null})));}
+  else {setDetail(null);setConfig((x)=>x.length?x:parsed.data.questions.map((q)=>({id:q.id,type:q.qtype==='choice'?'choice':q.qtype==='truefalse'?'truefalse':'essay',options:q.qtype==='truefalse'?['صح','خطأ']:['','','',''],correct:null})));}
  },[testId]);
  useEffect(()=>{void load();},[load]);
  const app=detail?.application;
