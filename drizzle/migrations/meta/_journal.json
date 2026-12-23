@@ -2031,6 +2031,13 @@
       "when": 1798019072742,
       "tag": "0289_diagnostic_delivery_fixes",
       "breakpoints": true
+    },
+    {
+      "idx": 290,
+      "version": "7",
+      "when": 1798020034651,
+      "tag": "0290_diagnostic_student_classes",
+      "breakpoints": true
     }
   ]
 }

@@ -9309,9 +9309,17 @@ export type Database = {
         Args: { _answers: Json; _questions: Json }
         Returns: Json
       }
+      diag_section_key: { Args: { _t: string }; Returns: string }
       diag_student_access: {
         Args: { _student: string; _test: string }
         Returns: boolean
+      }
+      diag_student_class: {
+        Args: { _label: string }
+        Returns: {
+          grade: number
+          section: string
+        }[]
       }
       diag_subject_key: { Args: { _t: string }; Returns: string }
       diag_subject_match: { Args: { _a: string; _b: string }; Returns: boolean }
