@@ -37,6 +37,6 @@ function Diagnostics() {
     {tab === "lessons" && <TextbookLessons />}
     {tab === "tests" && <DiagnosticTests />}
     {tab === "bank" && <QuestionBank />}
-    {tab === "diagnosis" && <DiagnosticDiagnosis />}
+    {tab === "diagnosis" && <DiagnosticDiagnosis onOpenTests={() => setTab("tests")} />}
   </main>;
 }

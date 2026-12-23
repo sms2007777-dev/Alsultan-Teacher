@@ -18,6 +18,7 @@ import { PlanDoc, type Plan } from "@/components/results-plans";
 import { supportCeiling } from "@/lib/individual-plans";
 import { closeImprovedPlans, remedialPlanFamily } from "@/lib/remedial-continuity";
 import { RemedialOfficialEditor, PlanApprovalLabel } from "@/components/remedial-official-editor";
+import { DiagnosticPlans } from "@/components/diagnostic-remedy";
 import { ParentCards } from "@/components/parent-card";
 import { Button } from "@/components/ui/button";
 import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
@@ -511,6 +512,7 @@ function PlansHub({ onEnrich, groups: allGroups, onBack, onPrint, onOpen, onPare
       </div>
       <div role="group" aria-label="نوع الخطط" className="flex gap-2 border-b border-border pb-3">{(["rem", "sup"] as const).map((k) => <Button key={k} variant={kind === k ? "default" : "outline"} aria-pressed={kind === k} onClick={() => { setKind(k); setTeacher(null); }}>{k === "rem" ? "الخطط العلاجية" : "خطط الدعم"} ({ar(allGroups.reduce((n, g) => n + g.plans.filter((p) => p.type === "rem" && (k === "sup") === isSupportPlan(p)).length, 0))})</Button>)}</div>
       <PlanApprovalAlerts groups={groups} />
+      {kind === "rem" && <DiagnosticPlans />}
       {teachers.length > 1 && (
         <div role="group" aria-label="تصفية حسب المعلم" className="flex flex-wrap gap-2">
           <Button size="sm" variant={teacher === null ? "default" : "outline"} aria-pressed={teacher === null} onClick={() => setTeacher(null)}>جميع المعلمين ({ar(kindGroups.reduce((n, g) => n + g.plans.length, 0))})</Button>

@@ -236,7 +236,7 @@ function TestEditor({ ctx, lists, initial, onClose, onSaved }: { ctx: TestContex
     if (!list.length) { toast.info('لا توجد أسئلة غير مربوطة لاقتراح نواتج لها'); return; }
     setBusy('جارٍ اقتراح النواتج…');
     try {
-      const r = await suggest({ data: { listId: d.listId, grade: d.grade, kind: d.kind as 'diagnostic' | 'judgment' | 'remeasure', includePrior: d.kind === 'diagnostic' && d.includePrior, lessonIds: d.lessonIds, questions: list.map((q) => ({ text: q.text.trim().slice(0, 4000), marks: q.marks.slice(0, 10) })) } });
+      const r = await suggest({ data: { listId: d.listId, grade: d.grade, kind: d.kind as 'diagnostic' | 'judgment' | 'remeasure', includePrior: (d.kind === 'diagnostic' || d.kind === 'remeasure') && d.includePrior, lessonIds: d.lessonIds, questions: list.map((q) => ({ text: q.text.trim().slice(0, 4000), marks: q.marks.slice(0, 10) })) } });
       if (r.error) throw new Error(r.error);
       const keys = new Set(visible.map((v) => v.key));
       const got = r.items.filter((it) => keys.has(it.key));

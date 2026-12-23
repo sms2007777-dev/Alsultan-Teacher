@@ -2059,6 +2059,13 @@
       "when": 1798020508247,
       "tag": "0293_diagnostic_diagnosis",
       "breakpoints": true
+    },
+    {
+      "idx": 294,
+      "version": "7",
+      "when": 1798021321898,
+      "tag": "0294_diagnostic_remedy",
+      "breakpoints": true
     }
   ]
 }

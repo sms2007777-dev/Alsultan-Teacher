@@ -33,9 +33,11 @@ const field = 'w-full rounded-lg border border-input bg-background p-2 text-sm t
 const validPeriod = (value: string | undefined): value is RemedialScope['period'] => value === 'p1' || value === 'p2' || value === 'final';
 const blankAction = (): RemedialAction => ({ action: '', owner: '', duration: '', date: '', status: '', note: '' });
 
-export function RemedialOfficialEditor({ analysisId, plan, currentScore = null, currentMax = 100, currentPeriod, onClose, onSaved }: {
+export function RemedialOfficialEditor({ analysisId, plan, currentScore = null, currentMax = 100, currentPeriod, onClose, onSaved, onSaveOfficial }: {
   analysisId?: string | undefined; plan: Plan; currentScore?: number | null; currentMax?: number; currentPeriod?: string | undefined;
   onClose: () => void; onSaved: (p: Plan) => void;
+  /** خطة من خارج تحليلات النتائج: تُحفظ عند صاحبها بالنموذج نفسه، دون مسار اعتماد التحليل. */
+  onSaveOfficial?: (o: RemedialOfficial) => Promise<boolean>;
 }) {
   const [o, setO] = useState<RemedialOfficial>(() => officialOf(plan));
   const period = validPeriod(currentPeriod) ? currentPeriod : plan.periodFollowups?.at(-1)?.period;
@@ -78,6 +80,12 @@ export function RemedialOfficialEditor({ analysisId, plan, currentScore = null, 
   }); }, [analysisId]);
 
   const save = async (approve: boolean) => {
+    if (onSaveOfficial) {
+      if (approve) return;
+      setBusy(true); const ok = await onSaveOfficial(o); setBusy(false);
+      if (ok) { onSaved({ ...plan, official: o }); onClose(); }
+      return;
+    }
     if (!analysisId) { toast.error('احفظ التحليل والخطة أولًا'); return; }
     if (approve && locked) { toast.error('الخطة المستمرة أو المعتمدة مقفلة؛ احفظ متابعة الفترة فقط'); return; }
     if (approve && !canApproveSteps(o)) { toast.error('أضف إجراءً علاجيًا واحدًا على الأقل'); return; }
@@ -109,7 +117,7 @@ export function RemedialOfficialEditor({ analysisId, plan, currentScore = null, 
     <div className="mt-4 space-y-6">
       <section className="space-y-3"><h3 className="border-b border-gold pb-2 font-extrabold text-primary">أولًا: التشخيص</h3>
         <div className="flex flex-wrap gap-4">{['اختبار تشخيصي', 'أعمال فصلية', 'ملاحظة المعلم', 'أخرى'].map(s => <label key={s} className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={locked} checked={o.sources.includes(s)} onChange={e => setO({ ...o, sources: e.target.checked ? [...o.sources, s] : o.sources.filter(v => v !== s) })} />{s}</label>)}</div>
-        <p className="rounded-lg bg-primary/5 p-3 text-sm"><b>الدرجة المسحوبة من التحليل: </b>{currentScore === null ? 'غير مرصودة' : `${currentScore} من ${currentMax}`}</p>
+        <p className="rounded-lg bg-primary/5 p-3 text-sm"><b>{onSaveOfficial ? 'نسبة إتقان الناتج في الاختبار التشخيصي: ' : 'الدرجة المسحوبة من التحليل: '}</b>{currentScore === null ? 'غير مرصودة' : `${currentScore} من ${currentMax}`}</p>
         <label className="grid gap-1 text-xs font-bold text-muted-foreground">أسباب الضعف<textarea className={field} readOnly={locked} rows={2} value={o.causes} onChange={e => setO({ ...o, causes: e.target.value })} /></label>
         {o.diagnosis && <p className="whitespace-pre-wrap rounded-lg border border-border bg-muted/40 p-3 text-sm"><b>ملاحظات تشخيصية محفوظة من النموذج السابق (للقراءة): </b>{o.diagnosis}</p>}
       </section>

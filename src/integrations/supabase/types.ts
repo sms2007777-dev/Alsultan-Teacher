@@ -2271,6 +2271,95 @@ export type Database = {
         }
         Relationships: []
       }
+      diagnostic_actions: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          kind: string
+          outcome_id: string
+          plans: NonNullable<Json>
+          prior: boolean
+          rate: number | null
+          remeasure_date: string
+          remeasure_test_id: string | null
+          responsible: string
+          section: string
+          start_date: string
+          status: string
+          students: NonNullable<Json>
+          test_id: string
+          threshold: number
+          updated_at: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          kind: string
+          outcome_id: string
+          plans?: NonNullable<Json>
+          prior?: boolean
+          rate?: number | null
+          remeasure_date: string
+          remeasure_test_id?: string | null
+          responsible: string
+          section: string
+          start_date: string
+          status?: string
+          students: NonNullable<Json>
+          test_id: string
+          threshold: number
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          kind?: string
+          outcome_id?: string
+          plans?: NonNullable<Json>
+          prior?: boolean
+          rate?: number | null
+          remeasure_date?: string
+          remeasure_test_id?: string | null
+          responsible?: string
+          section?: string
+          start_date?: string
+          status?: string
+          students?: NonNullable<Json>
+          test_id?: string
+          threshold?: number
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnostic_actions_outcome_id_fkey"
+            columns: ["outcome_id"]
+            isOneToOne: false
+            referencedRelation: "learning_outcomes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnostic_actions_remeasure_test_id_fkey"
+            columns: ["remeasure_test_id"]
+            isOneToOne: false
+            referencedRelation: "diagnostic_tests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnostic_actions_test_id_fkey"
+            columns: ["test_id"]
+            isOneToOne: false
+            referencedRelation: "diagnostic_applications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       diagnostic_application_students: {
         Row: {
           application_id: string
@@ -2549,6 +2638,7 @@ export type Database = {
           occasion: string
           sections: string[]
           status: string
+          target_students: string[] | null
           title: string
           updated_at: string
           version: number
@@ -2569,6 +2659,7 @@ export type Database = {
           occasion?: string
           sections: string[]
           status?: string
+          target_students?: string[] | null
           title: string
           updated_at?: string
           version?: number
@@ -2588,6 +2679,7 @@ export type Database = {
           occasion?: string
           sections?: string[]
           status?: string
+          target_students?: string[] | null
           title?: string
           updated_at?: string
           version?: number
@@ -9298,7 +9390,12 @@ export type Database = {
         Args: { _start: string }
         Returns: string
       }
+      create_remeasure_test: { Args: { _action: string }; Returns: Json }
       daily_followup_overview: { Args: { _date: string }; Returns: Json }
+      delete_diagnostic_action: {
+        Args: { _expected: number; _id: string }
+        Returns: undefined
+      }
       delete_diagnostic_attempt: {
         Args: { _expected: number; _student: string; _test: string }
         Returns: undefined
@@ -9327,9 +9424,25 @@ export type Database = {
         }[]
       }
       diag_my_test_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
+      diag_outcome_scores: {
+        Args: { _year: number }
+        Returns: {
+          earned: number
+          first_at: string
+          outcome_id: string
+          possible: number
+          prior: boolean
+          student_id: string
+          test_id: string
+        }[]
+      }
       diag_score_answers: {
         Args: { _answers: Json; _questions: Json }
         Returns: Json
+      }
+      diag_section_access: {
+        Args: { _grade: number; _list: string; _section: string }
+        Returns: boolean
       }
       diag_section_key: { Args: { _t: string }; Returns: string }
       diag_student_access: {
@@ -9346,6 +9459,7 @@ export type Database = {
       diag_subject_key: { Args: { _t: string }; Returns: string }
       diag_subject_match: { Args: { _a: string; _b: string }; Returns: boolean }
       diagnostic_application_detail: { Args: { _test: string }; Returns: Json }
+      diagnostic_followup: { Args: { _year: number }; Returns: Json }
       diagnostic_outcome_summary: {
         Args: { _year: number }
         Returns: {
@@ -9696,6 +9810,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      save_diagnostic_action: {
+        Args: { _data: Json; _expected: number; _id: string }
+        Returns: string
+      }
       save_diagnostic_marks: {
         Args: {
           _expected: number
@@ -9708,6 +9826,15 @@ export type Database = {
       save_diagnostic_paper: {
         Args: { _answers: Json; _page: number; _student: string; _test: string }
         Returns: string
+      }
+      save_diagnostic_plan: {
+        Args: {
+          _action: string
+          _expected: number
+          _plan: Json
+          _student: string
+        }
+        Returns: number
       }
       save_diagnostic_test: {
         Args: { _approve: boolean; _data: Json; _expected: number; _id: string }

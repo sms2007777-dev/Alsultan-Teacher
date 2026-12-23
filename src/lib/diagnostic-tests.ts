@@ -42,7 +42,7 @@ export function visibleOutcomes(input: { grade: number; kind: string; includePri
     if (!picked.has(l.lesson_id) || title === undefined) continue;
     byOutcome.set(l.outcome_id, [...(byOutcome.get(l.outcome_id) ?? []), title]);
   }
-  const prior = input.kind === 'diagnostic' && input.includePrior && input.grade > 1;
+  const prior = (input.kind === 'diagnostic' || input.kind === 'remeasure') && input.includePrior && input.grade > 1;
   return input.outcomes.flatMap((o) => {
     const lessons = byOutcome.get(o.id);
     if (!lessons) return [];
@@ -111,7 +111,7 @@ export function testProblems(d: TestDraft, visible: VisibleOutcome[], approve: b
 
 export const draftPayload = (d: TestDraft) => ({
   list_id: d.listId, grade: d.grade, academic_year: d.year, kind: d.kind, occasion: kindOf(d.kind)?.occasions.some((o) => o.value === d.occasion) ? d.occasion : '',
-  title: d.title.trim(), sections: d.sections, lessons: d.lessonIds, include_previous: d.kind === 'diagnostic' && d.includePrior,
+  title: d.title.trim(), sections: d.sections, lessons: d.lessonIds, include_previous: (d.kind === 'diagnostic' || d.kind === 'remeasure') && d.includePrior,
   questions: d.questions.map((q) => ({ text: q.text.trim(), marks: marksText(q.marks), qtype: qtypeLabel(q.qtype) === 'غير محدد' ? '' : q.qtype, bank_id: q.bankId ?? '', outcomes: [...new Set(q.outcomes)].map(readLinkKey) })),
 });
 

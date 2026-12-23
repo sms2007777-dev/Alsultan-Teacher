@@ -1,4 +1,5 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { DiagnosticImpact } from "@/components/diagnostic-remedy";
 import { canManagePerformanceTools } from "@/lib/performance-access.functions";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Plus, Printer, Save, Trash2, FolderOpen, X } from "lucide-react";
@@ -162,6 +163,7 @@ function ImpactPage() {
           </div>
         </div>
 
+        <DiagnosticImpact onUse={(x) => { setId(null); setD({ ...blank(), mode: "test", info: { ...blank().info, title: x.title, owner: x.owner, group: x.group, tool: "اختبار تشخيصي ثم اختبار إعادة قياس", preDate: x.preDate, postDate: x.postDate, goal: `إتقان الناتج: ${x.skill}` }, test: { skill: x.skill, subject: x.subject, cls: x.group, max: "100", master: "80", remedial: String(x.threshold), students: x.students } }); toast.success("فُتحت نتائج قبل العلاج وبعده؛ احفظ القياس إن أردت الاحتفاظ به"); }} />
         {showList && (
           <section className="rounded-xl border border-border bg-card p-4">
             {list.length === 0 ? <p className="text-sm text-muted-foreground">لا توجد قياسات محفوظة.</p> : list.map((x) => (
