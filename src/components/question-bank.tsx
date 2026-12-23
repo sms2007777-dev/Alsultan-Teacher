@@ -10,11 +10,13 @@ import { printPageWithOptions } from '@/lib/print';
 import { safeSpreadsheetRows } from '@/lib/spreadsheet-security';
 import { GRADES, gradeName, type SavedLesson } from '@/lib/textbook-lessons';
 import { formatMarks, marksCents, QUESTION_TYPES, qtypeLabel, testContext, yearLabel, type TestContext } from '@/lib/diagnostic-tests';
+import { difficultyLabel } from '@/lib/diagnostic-delivery';
 import { bankExportRows, filterBank, outcomeCoverage, type BankQuestion } from '@/lib/question-bank';
 
 type List = { id: string; subject: string };
 type Outcome = { id: string; number: string; text: string; active: boolean; grades: number[] };
-export type BankData = { key: string; rows: BankQuestion[]; lessons: SavedLesson[]; outcomes: Outcome[]; counts: Map<string, number> };
+export type BankStat = { uses: number; answers: number; rate: number | null };
+export type BankData = { key: string; stats: Map<string, BankStat>; rows: BankQuestion[]; lessons: SavedLesson[]; outcomes: Outcome[]; counts: Map<string, number> };
 const keyOf = (id: string, prior: boolean) => `${id}:${prior ? 'p' : 'c'}`;
 const inp = 'w-full rounded-lg border border-border bg-background px-3 py-2 text-sm';
 const ar = (n: number) => n.toLocaleString('ar-SA');
@@ -24,12 +26,13 @@ const PRINT_CSS = `@page{size:A4 portrait;margin:12mm 11mm 16mm}.qb-doc{directio
 
 /** أسئلة البنك الحالية لمادة وصف، مع دروس الكتاب ونواتج المادة وعدد الأسئلة لكل ناتج. */
 export async function loadBank(listId: string, grade: number): Promise<BankData | null> {
-  const [books, outs, counts] = await Promise.all([
+  const [books, outs, counts, stats] = await Promise.all([
     loadTextbooks(listId),
     supabase.from('learning_outcomes').select('id,number,text,active,learning_outcome_grades(grade)').eq('list_id', listId).order('sort').order('id').limit(2000),
     grade > 0 ? supabase.rpc('question_bank_outcome_counts', { _list: listId, _grade: grade }) : Promise.resolve({ data: [], error: null }),
+    supabase.rpc('question_bank_statistics', { _list: listId, _grade: grade }),
   ]);
-  if (!books || outs.error || counts.error) return null;
+  if (!books || outs.error || counts.error || stats.error) return null;
   const rows: BankQuestion[] = [];
   for (let from = 0; ; from += 500) {
     let query = supabase.from('question_bank').select('id,root_id,version,list_id,grade,text,marks,qtype,owner_id,owner_name,academic_year,question_bank_lessons(lesson_id),question_bank_outcomes(outcome_id,prior)')
@@ -42,7 +45,7 @@ export async function loadBank(listId: string, grade: number): Promise<BankData 
     if (got.length < 500) break;
   }
   return {
-    key: `${listId}:${grade}`, rows, lessons: books.lessons.filter((l) => grade < 1 || l.grade === grade),
+    key: `${listId}:${grade}`, rows, stats: new Map((stats.data ?? []).map((s) => [s.root_id, { uses: Number(s.uses), answers: Number(s.answers), rate: s.rate === null ? null : Number(s.rate) }])), lessons: books.lessons.filter((l) => grade < 1 || l.grade === grade),
     outcomes: (outs.data ?? []).map((o) => ({ id: o.id, number: o.number, text: o.text, active: o.active, grades: o.learning_outcome_grades.map((g) => g.grade) })),
     counts: new Map((counts.data ?? []).map((c) => [c.outcome_id, Number(c.questions)])),
   };
@@ -64,6 +67,7 @@ function BankCard({ q, data, children }: { q: BankQuestion; data: BankData; chil
   return <li data-testid="bank-question" className="rounded-xl border border-border bg-card p-3 text-sm leading-7">
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3"><p className="min-w-0 whitespace-pre-wrap">{q.text}</p><b className="tabular-nums">{formatMarks(Math.round(q.marks * 100))} د</b></div>
     <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground"><span>{qtypeLabel(q.qtype)}</span><span>{gradeName(q.grade)}</span><span>{yearLabel(q.academic_year)}</span><span>صاحب السؤال: {q.owner_name || '—'}</span>{q.version > 1 && <span>النسخة {ar(q.version)}</span>}</p>
+    {(() => { const st = data.stats.get(q.root_id); const label = difficultyLabel(st?.rate ?? null); const alert = label === 'صعب جدًا' || label === 'سهل جدًا'; return <p data-testid="bank-stat" className="mt-1 flex flex-wrap items-center gap-x-3 text-xs"><span>استُخدم في {ar(st?.uses ?? 0)} اختبار</span><span>{st?.rate == null ? 'نسبة الإجابة الصحيحة: لم تُقَس بعد' : `نسبة الإجابة الصحيحة: ${ar(st.rate)}٪ من ${ar(st.answers)} إجابة`}</span>{alert && <span role="alert" className="rounded-full border border-gold bg-gold/20 px-2 py-0.5 font-bold">{label}</span>}</p>; })()}
     <p className="mt-1 text-xs"><b>الدرس: </b>{q.lessons.map(lesson).filter(Boolean).join('، ') || '—'}</p>
     <p className="text-xs"><b>الناتج: </b>{q.outcomes.map((o) => { const x = outcome(o.id); return x ? `${x.number} — ${short(x.text, 60)}${o.prior ? ' (الصف السابق)' : ''}` : ''; }).filter(Boolean).join(' · ') || '—'}</p>
     {children && <div className="mt-2 flex flex-wrap gap-2">{children}</div>}

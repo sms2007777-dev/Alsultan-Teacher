@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { byUnit, loadTextbooks } from '@/components/textbook-lessons';
 import { depthTone } from '@/components/outcome-journey';
 import { BankPicker } from '@/components/question-bank';
+import { DiagnosticApplication } from '@/components/diagnostic-application';
 import { addFromBank } from '@/lib/question-bank';
 import { extractTestQuestions, suggestQuestionOutcomes } from '@/lib/diagnostic-tests.functions';
 import { reportPdfPages } from '@/lib/performance-reports';
@@ -60,6 +61,7 @@ export function DiagnosticTests() {
   const [view, setView] = useState<TestDetail | null>(null);
   const [busy, setBusy] = useState('');
   const [year, setYear] = useState(ACADEMIC_YEAR);
+  const [apply, setApply] = useState('');
 
   const load = useCallback(async () => {
     const [c, l, t] = await Promise.all([
@@ -122,6 +124,7 @@ export function DiagnosticTests() {
 
   if (failed) return <p role="alert" className="py-6 text-sm text-destructive">تعذر تحميل الاختبارات. حدّث الصفحة.</p>;
   if (!ctx || !options) return <p role="status" className="py-6 text-sm">جارٍ تحميل الاختبارات…</p>;
+  if (apply) return <DiagnosticApplication testId={apply} onClose={() => { setApply(''); void load(); }} />;
   if (draft) return <TestEditor ctx={ctx} lists={lists} initial={draft} onClose={() => setDraft(null)} onSaved={() => { setDraft(null); void load(); }} />;
   const canCreate = options.listIds.length > 0;
   const years = [...new Set([ACADEMIC_YEAR, ...tests.map((t) => t.academic_year)])].sort((a, b) => b - a);
@@ -142,6 +145,7 @@ export function DiagnosticTests() {
         <p className="text-sm text-muted-foreground">{ar(t.diagnostic_test_questions.length)} أسئلة · {formatMarks(Math.round(t.diagnostic_test_questions.reduce((s, q) => s + Number(q.marks), 0) * 100))} درجة</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button variant="outline" size="sm" disabled={busy === t.id} onClick={() => void open(t.id)}>{busy === t.id && <Loader2 className="animate-spin" />}فتح</Button>
+          {t.status === 'approved' && <Button size="sm" onClick={() => setApply(t.id)}>تطبيق ورصد النتائج</Button>}
           {mine && t.status === 'draft' && <Button variant="outline" size="sm" disabled={busy === t.id} onClick={() => void edit(t.id)}><Pencil />تعديل</Button>}
           {mine && t.status === 'draft' && <Button variant="ghost" size="sm" onClick={() => void remove(t)}><Trash2 />حذف</Button>}
           {mine && t.status === 'approved' && <Button variant="ghost" size="sm" onClick={() => void reopen(t)}><Undo2 />إعادة إلى المسودة</Button>}

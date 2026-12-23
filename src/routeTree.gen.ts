@@ -45,6 +45,7 @@ import { Route as AuthenticatedSurveysRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedTeacherWorkRouteImport } from './routes/_authenticated/teacher-work'
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
 import { Route as AuthenticatedVisitsRouteImport } from './routes/_authenticated/visits'
+import { Route as AnswerDiagnosticRouteImport } from './routes/answer.diagnostic'
 import { Route as CIdRouteImport } from './routes/c.$id'
 import { Route as CommunitySurveyTokenRouteImport } from './routes/community-survey.$token'
 import { Route as DocRequestTokenRouteImport } from './routes/doc-request.$token'
@@ -289,6 +290,11 @@ const AuthenticatedVisitsRoute = AuthenticatedVisitsRouteImport.update({
   id: '/visits',
   path: '/visits',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AnswerDiagnosticRoute = AnswerDiagnosticRouteImport.update({
+  id: '/answer/diagnostic',
+  path: '/answer/diagnostic',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const CIdRoute = CIdRouteImport.update({
   id: '/c/$id',
@@ -627,6 +633,7 @@ export interface FileRoutesByFullPath {
   '/teacher-work': typeof AuthenticatedTeacherWorkRoute
   '/users': typeof AuthenticatedUsersRoute
   '/visits': typeof AuthenticatedVisitsRoute
+  '/answer/diagnostic': typeof AnswerDiagnosticRoute
   '/c/$id': typeof CIdRoute
   '/community-survey/$token': typeof CommunitySurveyTokenRoute
   '/doc-request/$token': typeof DocRequestTokenRoute
@@ -715,6 +722,7 @@ export interface FileRoutesByTo {
   '/teacher-work': typeof AuthenticatedTeacherWorkRoute
   '/users': typeof AuthenticatedUsersRoute
   '/visits': typeof AuthenticatedVisitsRoute
+  '/answer/diagnostic': typeof AnswerDiagnosticRoute
   '/c/$id': typeof CIdRoute
   '/community-survey/$token': typeof CommunitySurveyTokenRoute
   '/doc-request/$token': typeof DocRequestTokenRoute
@@ -806,6 +814,7 @@ export interface FileRoutesById {
   '/_authenticated/teacher-work': typeof AuthenticatedTeacherWorkRoute
   '/_authenticated/users': typeof AuthenticatedUsersRoute
   '/_authenticated/visits': typeof AuthenticatedVisitsRoute
+  '/answer/diagnostic': typeof AnswerDiagnosticRoute
   '/c/$id': typeof CIdRoute
   '/community-survey/$token': typeof CommunitySurveyTokenRoute
   '/doc-request/$token': typeof DocRequestTokenRoute
@@ -897,6 +906,7 @@ export interface FileRouteTypes {
     | '/teacher-work'
     | '/users'
     | '/visits'
+    | '/answer/diagnostic'
     | '/c/$id'
     | '/community-survey/$token'
     | '/doc-request/$token'
@@ -985,6 +995,7 @@ export interface FileRouteTypes {
     | '/teacher-work'
     | '/users'
     | '/visits'
+    | '/answer/diagnostic'
     | '/c/$id'
     | '/community-survey/$token'
     | '/doc-request/$token'
@@ -1075,6 +1086,7 @@ export interface FileRouteTypes {
     | '/_authenticated/teacher-work'
     | '/_authenticated/users'
     | '/_authenticated/visits'
+    | '/answer/diagnostic'
     | '/c/$id'
     | '/community-survey/$token'
     | '/doc-request/$token'
@@ -1139,6 +1151,7 @@ export interface RootRouteChildren {
   StudentLevelRoute: typeof StudentLevelRoute
   StudentRegistrationRoute: typeof StudentRegistrationRoute
   TimetableViewRoute: typeof TimetableViewRoute
+  AnswerDiagnosticRoute: typeof AnswerDiagnosticRoute
   CIdRoute: typeof CIdRoute
   CommunitySurveyTokenRoute: typeof CommunitySurveyTokenRoute
   DocRequestTokenRoute: typeof DocRequestTokenRoute
@@ -1405,6 +1418,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/visits'
       preLoaderRoute: typeof AuthenticatedVisitsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/answer/diagnostic': {
+      id: '/answer/diagnostic'
+      path: '/answer/diagnostic'
+      fullPath: '/answer/diagnostic'
+      preLoaderRoute: typeof AnswerDiagnosticRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/c/$id': {
       id: '/c/$id'
@@ -1956,6 +1976,7 @@ const rootRouteChildren: RootRouteChildren = {
   StudentLevelRoute: StudentLevelRoute,
   StudentRegistrationRoute: StudentRegistrationRoute,
   TimetableViewRoute: TimetableViewRoute,
+  AnswerDiagnosticRoute: AnswerDiagnosticRoute,
   CIdRoute: CIdRoute,
   CommunitySurveyTokenRoute: CommunitySurveyTokenRoute,
   DocRequestTokenRoute: DocRequestTokenRoute,

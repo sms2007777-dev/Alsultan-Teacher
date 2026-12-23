@@ -9530,9 +9530,9 @@ export type Database = {
         Args: { _grade: number; _list: string }
         Returns: {
           answers: number
-          bank_id: string
           correct: number
           rate: number
+          root_id: string
           uses: number
         }[]
       }
