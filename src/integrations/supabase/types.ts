@@ -2271,6 +2271,135 @@ export type Database = {
         }
         Relationships: []
       }
+      diagnostic_application_students: {
+        Row: {
+          application_id: string
+          name: string
+          section: string
+          student_id: string
+          token_hash: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          application_id: string
+          name: string
+          section: string
+          student_id: string
+          token_hash?: string | null
+        }
+        Update: {
+          application_id?: string
+          name?: string
+          section?: string
+          student_id?: string
+          token_hash?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnostic_application_students_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "diagnostic_applications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnostic_applications: {
+        Row: {
+          academic_year: number
+          created_at: string
+          created_by: string
+          grade: number
+          id: string
+          methods: string[]
+          open: boolean
+          questions: NonNullable<Json>
+          subject: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          academic_year: number
+          created_at?: string
+          created_by: string
+          grade: number
+          id: string
+          methods: string[]
+          open?: boolean
+          questions: NonNullable<Json>
+          subject: string
+          title: string
+        }
+        Update: {
+          academic_year?: number
+          created_at?: string
+          created_by?: string
+          grade?: number
+          id?: string
+          methods?: string[]
+          open?: boolean
+          questions?: NonNullable<Json>
+          subject?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnostic_applications_id_fkey"
+            columns: ["id"]
+            isOneToOne: true
+            referencedRelation: "diagnostic_tests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnostic_attempts: {
+        Row: {
+          answers: NonNullable<Json>
+          application_id: string
+          created_at: string
+          id: string
+          method: string
+          pages: number[]
+          scores: NonNullable<Json>
+          student_id: string
+          updated_at: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          answers?: NonNullable<Json>
+          application_id: string
+          created_at?: string
+          id?: string
+          method: string
+          pages?: number[]
+          scores?: NonNullable<Json>
+          student_id: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          answers?: NonNullable<Json>
+          application_id?: string
+          created_at?: string
+          id?: string
+          method?: string
+          pages?: number[]
+          scores?: NonNullable<Json>
+          student_id?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnostic_attempts_application_id_student_id_fkey"
+            columns: ["application_id", "student_id"]
+            isOneToOne: true
+            referencedRelation: "diagnostic_application_students"
+            referencedColumns: ["application_id", "student_id"]
+          },
+        ]
+      }
       diagnostic_question_outcomes: {
         Row: {
           outcome_id: string
@@ -9148,6 +9277,10 @@ export type Database = {
         Returns: string
       }
       daily_followup_overview: { Args: { _date: string }; Returns: Json }
+      delete_diagnostic_attempt: {
+        Args: { _expected: number; _student: string; _test: string }
+        Returns: undefined
+      }
       delete_diagnostic_test: { Args: { _id: string }; Returns: undefined }
       delete_own_performance_evidence: {
         Args: { _id: string; _reason: string }
@@ -9159,6 +9292,7 @@ export type Database = {
       }
       departure_followup: { Args: { _date: string }; Returns: Json }
       diag_bank_sync: { Args: { _test: string }; Returns: undefined }
+      diag_can_apply: { Args: { _test: string }; Returns: boolean }
       diag_grade_no: { Args: { _t: string }; Returns: number }
       diag_manage_all: { Args: Record<PropertyKey, never>; Returns: boolean }
       diag_my_list_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
@@ -9171,8 +9305,21 @@ export type Database = {
         }[]
       }
       diag_my_test_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
+      diag_score_answers: {
+        Args: { _answers: Json; _questions: Json }
+        Returns: Json
+      }
+      diag_student_access: {
+        Args: { _student: string; _test: string }
+        Returns: boolean
+      }
       diag_subject_key: { Args: { _t: string }; Returns: string }
       diag_subject_match: { Args: { _a: string; _b: string }; Returns: boolean }
+      diagnostic_application_detail: { Args: { _test: string }; Returns: Json }
+      diagnostic_student_test: {
+        Args: { _hash: string; _test: string }
+        Returns: Json
+      }
       diagnostic_test_context: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -9368,11 +9515,25 @@ export type Database = {
           user_id: string
         }[]
       }
+      prepare_diagnostic_application: {
+        Args: { _config: Json; _methods: string[]; _test: string }
+        Returns: string
+      }
       question_bank_outcome_counts: {
         Args: { _grade: number; _list: string }
         Returns: {
           outcome_id: string
           questions: number
+        }[]
+      }
+      question_bank_statistics: {
+        Args: { _grade: number; _list: string }
+        Returns: {
+          answers: number
+          bank_id: string
+          correct: number
+          rate: number
+          uses: number
         }[]
       }
       recognition_log: {
@@ -9486,6 +9647,19 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      save_diagnostic_marks: {
+        Args: {
+          _expected: number
+          _scores: Json
+          _student: string
+          _test: string
+        }
+        Returns: string
+      }
+      save_diagnostic_paper: {
+        Args: { _answers: Json; _page: number; _student: string; _test: string }
+        Returns: string
       }
       save_diagnostic_test: {
         Args: { _approve: boolean; _data: Json; _expected: number; _id: string }
@@ -9739,6 +9913,10 @@ export type Database = {
           user_id: string
         }[]
       }
+      set_diagnostic_student_token: {
+        Args: { _hash: string; _student: string; _test: string }
+        Returns: undefined
+      }
       staff_performance_eligible: { Args: { _staff: string }; Returns: boolean }
       staff_school_schedule: {
         Args: { _date: string; _day: number }
@@ -9765,6 +9943,10 @@ export type Database = {
       }
       student_level_phone: { Args: { _raw: string }; Returns: string }
       student_level_session: { Args: { _token_hash: string }; Returns: string }
+      submit_diagnostic_student: {
+        Args: { _answers: Json; _hash: string; _test: string }
+        Returns: Json
+      }
       submit_school_participation: {
         Args: {
           _body: string

@@ -266,7 +266,7 @@ type Sheet = { id: string; name: string; grade: string; section: string };
 type McqPage = ReturnType<typeof paginateParts>[number];
 type PrintPage = { kind: "mcq"; code: number; page: McqPage } | { kind: "essay"; code: number; page: EssayPage };
 
-function SheetsPrint({ exam, mode, students, onDone }: { exam: Exam; mode: "key" | "students"; students: Student[]; onDone: () => void }) {
+export function SheetsPrint({ exam, mode, students, onDone }: { exam: Exam; mode: "key" | "students"; students: Student[]; onDone: () => void }) {
   const normalized = useMemo(() => normalizeExam(exam), [exam]);
   const pages = useMemo(() => paginateParts(normalized.parts, exam.option_count, normalized.restart_numbering), [normalized, exam.option_count]);
   const pageMap = useMemo(() => exam.essay_page_map?.version ? exam.essay_page_map : buildEssayPageMap(normalized.parts, exam.option_count, normalized.restart_numbering === true, normalized.essay_questions), [exam, normalized]);
