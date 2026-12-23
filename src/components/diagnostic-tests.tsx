@@ -65,7 +65,15 @@ export function DiagnosticTests() {
     const [c, l, t] = await Promise.all([
       supabase.rpc('diagnostic_test_context'),
       supabase.from('learning_outcome_lists').select('id,subject').not('approved_at', 'is', null).order('subject'),
-      supabase.from('diagnostic_tests').select('id,title,kind,occasion,list_id,grade,sections,status,version,created_by,academic_year,diagnostic_test_questions(marks)').order('updated_at', { ascending: false }).order('id').limit(300),
+      (async () => {
+        const rows: TestRow[] = [];
+        for (let from = 0; ; from += 500) {
+          const page = await supabase.from('diagnostic_tests').select('id,title,kind,occasion,list_id,grade,sections,status,version,created_by,academic_year,diagnostic_test_questions(marks)').order('updated_at', { ascending: false }).order('id').range(from, from + 499);
+          if (page.error) return { data: rows, error: page.error };
+          rows.push(...(page.data ?? []));
+          if ((page.data ?? []).length < 500) return { data: rows, error: null };
+        }
+      })(),
     ]);
     const parsed = testContext.safeParse(c.data);
     if (c.error || l.error || t.error || !parsed.success) { setFailed(true); return; }
@@ -102,7 +110,7 @@ export function DiagnosticTests() {
     if (error) { toast.error(arabicError(error.message, 'تعذر نسخ الاختبار؛ لم يتغير شيء.')); return; }
     const r = data as { status?: string; lost_links?: number } | null;
     if (r?.status === 'approved') toast.success(`نُسخ الاختبار إلى عام ${yearLabel(ACADEMIC_YEAR)} معتمدًا وجاهزًا للتطبيق`);
-    else toast.warning(r?.lost_links ? `نُسخ الاختبار مسودة: ${ar(r.lost_links)} من روابط النواتج لم تعد متاحة (درس أو ناتج موقوف). راجعه ثم اعتمده.` : 'نُسخ الاختبار مسودة؛ راجعه ثم اعتمده.');
+    else toast.warning(r?.lost_links ? `نُسخ الاختبار مسودة: ${ar(r.lost_links)} من روابط النواتج تحتاج مراجعة (درس أو ناتج موقوف). احتُفظ بها كلها؛ راجعه ثم اعتمده.` : 'نُسخ الاختبار مسودة؛ راجعه ثم اعتمده.');
     setYear(ACADEMIC_YEAR); await load();
   };
   const reopen = async (t: TestRow) => {
@@ -274,6 +282,7 @@ function TestEditor({ ctx, lists, initial, onClose, onSaved }: { ctx: TestContex
       <h3 className="font-bold">١. بيانات الاختبار</h3>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <label className="block text-sm sm:col-span-2">عنوان الاختبار<input aria-label="عنوان الاختبار" value={d.title} maxLength={200} onChange={(e) => patch({ title: e.target.value })} placeholder="مثل: اختبار تشخيصي — وحدة المادة" className={`${inp} mt-1`} /></label>
+        <label className="block text-sm">العام الدراسي<select aria-label="عام الاختبار" value={d.year} onChange={(e) => patch({ year: Number(e.target.value) })} className={`${inp} mt-1`}>{[...new Set([d.year, ACADEMIC_YEAR, ACADEMIC_YEAR - 1, ACADEMIC_YEAR - 2, ACADEMIC_YEAR - 3])].sort((a, b) => b - a).map((y) => <option key={y} value={y}>{yearLabel(y)}</option>)}</select></label>
         <label className="block text-sm">نوع الاختبار<select aria-label="نوع الاختبار" value={d.kind} onChange={(e) => patch({ kind: e.target.value, occasion: kindOf(e.target.value)?.occasions[0]?.value ?? '' })} className={`${inp} mt-1`}>{TEST_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label} ({k.hint})</option>)}</select></label>
         {kind && kind.occasions.length > 0 && <label className="block text-sm">التوقيت<select aria-label="توقيت الاختبار" value={d.occasion} onChange={(e) => patch({ occasion: e.target.value })} className={`${inp} mt-1`}>{kind.occasions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>}
         <label className="block text-sm">المادة<select aria-label="مادة الاختبار" value={d.listId} onChange={(e) => patch({ listId: e.target.value, grade: 0, sections: [], lessonIds: [] })} className={`${inp} mt-1`}><option value="">اختر المادة</option>{options.listIds.map((id) => <option key={id} value={id}>{lists.find((l) => l.id === id)?.subject}</option>)}</select></label>
@@ -334,8 +343,8 @@ function TestEditor({ ctx, lists, initial, onClose, onSaved }: { ctx: TestContex
         </li>;
       })}</ol>
       <div className="mt-3 flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => addQuestions([{ text: '', marks: '' }])}><Plus />إضافة سؤال</Button><Button variant="outline" size="sm" disabled={!ready} onClick={() => setPicker(true)}><Library />إضافة من بنك الأسئلة</Button></div>
-      <p className="mt-2 text-xs leading-6 text-muted-foreground">عند اعتماد الاختبار يُحفظ كل سؤال في بنك الأسئلة تلقائيًا مع مادته وصفه ودرسه وناتجه.</p>
-      {picker && ready && <BankPicker listId={d.listId} grade={d.grade} used={new Set(d.questions.flatMap((q) => (q.bankId ? [q.bankId] : [])))} onClose={() => setPicker(false)} onAdd={(b) => { setD((x) => addFromBank(x, b, crypto.randomUUID(), new Set(ready.lessons.map((l) => l.id)))); toast.success('أُضيف السؤال مع ربطه'); }} />}
+      <p className="mt-2 text-xs leading-6 text-muted-foreground">عند حفظ الاختبار يُحفظ كل سؤال مربوط بناتج في بنك الأسئلة تلقائيًا مع مادته وصفه ودرسه وناتجه.</p>
+      {picker && ready && <BankPicker listId={d.listId} grade={d.grade} eligible={new Set(visibleOutcomes({ grade: d.grade, kind: d.kind, includePrior: d.kind === 'diagnostic', lessonIds: ready.lessons.map((l) => l.id), lessons: ready.lessons, links: ready.links, outcomes: ready.outcomes }).map((o) => o.key))} used={new Set(d.questions.flatMap((q) => (q.bankId ? [q.bankId] : [])))} onClose={() => setPicker(false)} onAdd={(b) => { setD((x) => addFromBank(x, b, crypto.randomUUID(), new Set(ready.lessons.map((l) => l.id)))); toast.success('أُضيف السؤال مع ربطه'); }} />}
     </div>}
 
     {(problems.length > 0 || approveProblems.length > 0) && <ul aria-label="ما يمنع اعتماد الاختبار" className="list-disc space-y-1 rounded-2xl border border-border bg-card p-4 ps-9 text-sm text-destructive">{(problems.length ? problems : approveProblems).slice(0, 8).map((p) => <li key={p}>{p}</li>)}{!problems.length && <li className="list-none text-muted-foreground">يمكن حفظه مسودة الآن، ولا يُعتمد حتى تُعالج الملاحظات أعلاه.</li>}</ul>}

@@ -10,9 +10,9 @@ import { QuestionBank } from "@/components/question-bank";
 export const Route = createFileRoute("/_authenticated/teacher-work_/diagnostics")({
   head: () => ({ meta: [
     { title: "الاختبارات التشخيصية ونواتج التعلم | منصة السلطان المدرسية" },
-    { name: "description", content: "قائمة نواتج التعلم المعتمدة لكل مادة، يرفعها المدير أو الوكيل ويستخدمها جميع المعلمين." },
+    { name: "description", content: "نواتج التعلم ودروس الكتب والاختبارات التشخيصية وبنك الأسئلة المشترك لكل معلمي المادة." },
     { property: "og:title", content: "الاختبارات التشخيصية ونواتج التعلم | منصة السلطان المدرسية" },
-    { property: "og:description", content: "قائمة نواتج التعلم المعتمدة لكل مادة." },
+    { property: "og:description", content: "نواتج التعلم والاختبارات التشخيصية وبنك الأسئلة." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
   ] }),
   component: Diagnostics,

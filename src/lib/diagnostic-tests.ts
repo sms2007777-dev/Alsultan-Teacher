@@ -92,6 +92,7 @@ export function pruneQuestions(questions: TestQuestion[], visible: VisibleOutcom
 export function testProblems(d: TestDraft, visible: VisibleOutcome[], approve: boolean): string[] {
   const p: string[] = [];
   const n = (i: number) => (i + 1).toLocaleString('ar-SA');
+  if (!Number.isInteger(d.year) || d.year < 1440 || d.year > 1499) p.push('العام الدراسي غير صحيح');
   if (!d.title.trim()) p.push('اكتب عنوان الاختبار');
   if (!kindOf(d.kind)) p.push('اختر نوع الاختبار');
   if (!d.listId) p.push('اختر المادة');
