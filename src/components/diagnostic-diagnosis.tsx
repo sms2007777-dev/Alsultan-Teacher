@@ -4,6 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { gradeName } from '@/lib/textbook-lessons';
 import { ACADEMIC_YEAR, yearLabel } from '@/lib/diagnostic-tests';
+import { loadOutcomeSummary } from '@/lib/diagnostic-summary';
 import { applicationDetail, type ApplicationDetail } from '@/lib/diagnostic-delivery';
 import { ActionDialog, RemedyView, useFollowup, type ActionTarget } from '@/components/diagnostic-remedy';
 import { actionsFor, kindForGap } from '@/lib/diagnostic-remedy';
@@ -43,11 +44,11 @@ export function DiagnosticDiagnosis({ onOpenTests }: { onOpenTests?: () => void 
 
   const load = useCallback(async () => {
     setFailed(false);
-    const [s, r, u] = await Promise.all([supabase.from('diagnostic_settings').select('mastery_threshold').maybeSingle(), supabase.rpc('diagnostic_outcome_summary', { _year: year }), supabase.auth.getUser()]);
-    if (s.error || r.error) { setFailed(true); return; }
+    const [s, r, u] = await Promise.all([supabase.from('diagnostic_settings').select('mastery_threshold').maybeSingle(), loadOutcomeSummary(year), supabase.auth.getUser()]);
+    if (s.error || !r) { setFailed(true); return; }
     const t = s.data?.mastery_threshold ?? DEFAULT_THRESHOLD;
     setThreshold(t); setDraft(String(t));
-    setRows((r.data ?? []).map((x) => ({ ...x, earned: Number(x.earned), possible: Number(x.possible), students: Number(x.students) })));
+    setRows(r);
     if (u.data.user) { const a = await supabase.rpc('has_role', { _user_id: u.data.user.id, _role: 'admin' }); setAdmin(a.data === true); }
   }, [year]);
   useEffect(() => { void load(); }, [load]);

@@ -7,6 +7,7 @@ import { PrintHeader } from '@/components/print-header';
 import { printPageWithOptions } from '@/lib/print';
 import { gradeName } from '@/lib/textbook-lessons';
 import { ACADEMIC_YEAR, yearLabel } from '@/lib/diagnostic-tests';
+import { loadOutcomeSummary } from '@/lib/diagnostic-summary';
 import { semesterFromDate } from '@/lib/visit-exchange';
 import { CUMULATIVE_LABEL, DEFAULT_THRESHOLD, GAP_KINDS, type SummaryRow } from '@/lib/diagnostic-diagnosis';
 import { ACTION_KINDS, ACTION_STATUSES, actionComparison, followup as followupSchema, type Followup } from '@/lib/diagnostic-remedy';
@@ -69,10 +70,10 @@ export function DiagnosticFiles() {
 
   const load = useCallback(async () => {
     setFailed(false); setLoaded(null);
-    const [s, f, d, p] = await Promise.all([supabase.rpc('diagnostic_outcome_summary', { _year: year }), supabase.rpc('diagnostic_followup', { _year: year }), supabase.rpc('diagnostic_file_data', { _year: year }), supabase.from('school_profile').select('school_name,print_school,principal_name').eq('id', 1).maybeSingle()]);
+    const [s, f, d, p] = await Promise.all([loadOutcomeSummary(year), supabase.rpc('diagnostic_followup', { _year: year }), supabase.rpc('diagnostic_file_data', { _year: year }), supabase.from('school_profile').select('school_name,print_school,principal_name').eq('id', 1).maybeSingle()]);
     const fp = followupSchema.safeParse(f.data), dp = fileData.safeParse(d.data);
-    if (s.error || f.error || d.error || !fp.success || !dp.success) { setFailed(true); return; }
-    setLoaded({ rows: (s.data ?? []).map((x) => ({ ...x, earned: Number(x.earned), possible: Number(x.possible), students: Number(x.students) })), followup: fp.data, data: dp.data, school: p.data?.print_school?.trim() || p.data?.school_name?.trim() || '', principal: p.data?.principal_name?.trim() ?? '' });
+    if (!s || f.error || d.error || !fp.success || !dp.success) { setFailed(true); return; }
+    setLoaded({ rows: s, followup: fp.data, data: dp.data, school: p.data?.print_school?.trim() || p.data?.school_name?.trim() || '', principal: p.data?.principal_name?.trim() ?? '' });
   }, [year]);
   useEffect(() => { void load(); }, [load]);
 
