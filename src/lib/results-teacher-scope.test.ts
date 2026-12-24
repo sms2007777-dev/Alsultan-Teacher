@@ -20,9 +20,10 @@ describe("ربط المعلم بمادته وفصوله في تحليل النت
     expect(teacherClassFill(opts, ["أحمد"], { subject: "", grade: "" })).toEqual({});
     expect(teacherClassFill(opts, ["أحمد"], { subject: "العلوم", grade: "رابع ٢" })).toEqual({});
   });
-  it("الجدول الدراسي يُستخدم لمن لا إسناد له مع توحيد اسم المادة ورمز الفصل", () => {
+  it("الجدول الدراسي هو المرجع مع توحيد اسم المادة ورمز الفصل", () => {
     const opts = teacherScopeOptions([o("أحمد", "العلوم", "الرابع ابتدائي", "1")], [o("أحمد", "دين", "الخامس", "ب"), o("سعد", "لغتي", "الثاني", "ب"), o("سعد", "لغتي", "الثاني", "ب")]);
     expect(opts).toHaveLength(2);
+    expect(teacherClassFill(opts, ["أحمد"], { subject: "", grade: "" })).toEqual({ subject: "الدراسات الإسلامية", grade: "خامس ٢", classes: ["خامس ٢"] });
     expect(teacherClassFill(opts, ["سعد"], { subject: "", grade: "" })).toEqual({ subject: "اللغة العربية", grade: "ثاني ٢", classes: ["ثاني ٢"] });
   });
 });

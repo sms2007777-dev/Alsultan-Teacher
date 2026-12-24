@@ -1,7 +1,7 @@
 import { gradeRank, shortGradeName, toArabicDigits } from "./grade-order";
 import { specificSectionKey } from "./results-progress";
 
-/** مادة وفصل يدرّسهما المعلم؛ المصدر إسناد المواد والفصول، والجدول الدراسي لمن لا إسناد له. */
+/** مادة وفصل يدرّسهما المعلم؛ المصدر الجدول الدراسي، وإسناد المواد والفصول لمن لا جدول له. */
 export type ScopeOption = { teacher: string; subject: string; grade: string; section: string };
 
 const SUBJECT_ALIASES: Record<string, string> = {
@@ -16,18 +16,18 @@ export function sectionNumber(section: string): number {
 }
 
 export function teacherScopeOptions(assignments: ScopeOption[], schedule: ScopeOption[]): ScopeOption[] {
-  const assigned = new Set(assignments.map((a) => a.teacher));
+  const scheduled = new Set(schedule.map((a) => a.teacher));
   const seen = new Set<string>();
   const extra: ScopeOption[] = [];
   for (const row of schedule) {
-    if (!row.teacher || assigned.has(row.teacher)) continue;
+    if (!row.teacher) continue;
     const option = { ...row, subject: canonicalSubject(row.subject) };
     const key = [option.teacher, option.subject, gradeRank(option.grade), sectionNumber(option.section)].join("|");
     if (seen.has(key)) continue;
     seen.add(key);
     extra.push(option);
   }
-  return [...assignments, ...extra];
+  return [...extra, ...assignments.filter((a) => !scheduled.has(a.teacher))];
 }
 
 /**

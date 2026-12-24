@@ -224,15 +224,18 @@ function ResultsPage() {
   const [me, setMe] = useState<string | null>(null);
   // مواد التقويم من ١٠٠: نتيجتها النهائية معدل الفترتين، تُحفظ تلقائيًا في تحليل الاختبار النهائي وتتحدث عند تعديل درجات الفترتين.
   useEffect(() => {
+    // المعلم قد لا يرى تحليل الفترة الأولى؛ لا يسمح له استبدال النهائي بناتج عرض ناقص.
     if (!isAdmin || listLoading || listError || !list.length) return;
     const { inserts, updates } = continuousFinalSync(list as any, () => crypto.randomUUID());
     if (!inserts.length && !updates.length) return;
     let active = true;
     void (async () => {
-      let saved = 0;
-      for (const row of inserts) { const { error } = await supabase.from("result_analyses").insert(row as never); if (!error) saved++; }
-      for (const { id, ...row } of updates) { const { error } = await supabase.from("result_analyses").update(row as never).eq("id", id); if (!error) saved++; }
-      if (!active || !saved) return;
+      let saved = 0, failed = 0;
+      for (const row of inserts) { const { error } = await supabase.from("result_analyses").insert(row as never); if (!error) saved++; else if (error.code !== "23505") failed++; }
+      for (const { id, ...row } of updates) { const { error } = await supabase.from("result_analyses").update(row as never).eq("id", id); if (!error) saved++; else if (error.code !== "23505") failed++; }
+      if (!active) return;
+      if (failed) toast.error("تعذر حفظ بعض النتائج النهائية المحتسبة؛ أعد تحميل التحليلات للمحاولة مجددًا.");
+      if (!saved) return;
       toast.success(`حُدّث ${ar(saved)} تحليل نهائي لمواد التقويم من ١٠٠ بمعدل الفترتين`);
       void load();
     })();

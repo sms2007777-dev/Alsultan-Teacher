@@ -88,7 +88,7 @@ export function gradeSectionLabel(grade: unknown, section?: unknown): string {
   const isAll = ALL_RE.test(g);
   const base = baseGrade(g);
   const items = cleanSections(g, section);
-  if (isAll) return items.length ? `${base} / ${items.join("، ")}` : g;
+  if (isAll) return items.length ? `${base} / ${items.join("، ")}` : gradeDisplay(g);
   if (!base) return items.join("، ");
   if (items.length === 1 && items[0] === "الكل") return `${base} / الكل`;
   return items.length ? `${base} / ${items.join("، ")}` : base;

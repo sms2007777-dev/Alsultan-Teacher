@@ -66,7 +66,7 @@ export function StudentLevelDocument({ card, scope, schoolName, dept }: { card: 
           {scope.periodAverage !== null && (
             <div className="mt-3 h-3 overflow-hidden rounded-full bg-background/70" role="meter" aria-label="نسبة مجموع معدل الفترات" aria-valuemin={0} aria-valuemax={100} aria-valuenow={scope.periodAverage}><div className="h-full rounded-full bg-current transition-all" style={{ width: `${Math.max(0, Math.min(100, scope.periodAverage))}%` }} /></div>
           )}
-          <p className="mt-2 text-xs text-muted-foreground">معدل الفترات لكل مادة = (درجة الفترة الأولى + درجة الفترة الثانية) ÷ ٢ بالنهاية الكبرى للمادة نفسها (٦٠ أو ١٠٠)، ويظهر دون تقدير لبقاء الاختبار النهائي في نهاية الفصل الدراسي.</p>
+          <p className="mt-2 text-xs text-muted-foreground">معدل الفترات لكل مادة = (درجة الفترة الأولى + درجة الفترة الثانية) ÷ ٢ بالنهاية الكبرى للمادة نفسها (٦٠ أو ١٠٠)، مواد ٦٠ يُضاف إليها الاختبار النهائي من ٤٠ لاحقًا؛ مواد ١٠٠ لا اختبار نهائي لها ومتوسط الفترتين هو نتيجتها النهائية.</p>
         </section>
       ) : (
         <section className={`rounded-xl border p-4 ${levelClass(scope.level)}`}>

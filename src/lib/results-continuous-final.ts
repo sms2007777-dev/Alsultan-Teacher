@@ -37,7 +37,7 @@ export function continuousFinalSync(list: AnalysisLike[], newId: () => string): 
     if (!(max > 0)) continue;
     const group = [normName(p1.subject), scope.grade, scope.year, scope.term].join("|");
     for (const c of classesOf(p1)) for (const s of c.st) {
-      if (typeof s.a !== "number" || !Number.isFinite(s.a) || !s.n.trim()) continue;
+      if (typeof s.a !== "number" || !Number.isFinite(s.a) || s.a < 0 || s.a > max || !s.n.trim()) continue;
       const key = `${group}|${identityName(s.n)}`;
       firstPeriod.set(key, [...(firstPeriod.get(key) ?? []), { section: specificSectionKey(c.name), pct: (s.a / max) * 100 }]);
     }
@@ -47,7 +47,7 @@ export function continuousFinalSync(list: AnalysisLike[], newId: () => string): 
     const w = a.wizard;
     if (scope.period !== "p2" || !a.id || !scope.year || !scope.term) continue;
     if (Number(w?.set?.max ?? a.max_score) !== 100 || w?.set?.assessment === "exam" || w?.set?.mode === "compare") continue;
-    if (manualFinals.some((f) => f.scope.year === scope.year && f.scope.term === scope.term && f.scope.grade === scope.grade && normName(f.analysis.subject) === normName(a.subject))) continue;
+    if (manualFinals.some((f) => f.scope.year === scope.year && f.scope.term === scope.term && f.scope.grade === scope.grade && normName(f.analysis.subject) === normName(a.subject) && classesOf(f.analysis).some((fc) => classesOf(a).some((ac) => !specificSectionKey(fc.name) || !specificSectionKey(ac.name) || specificSectionKey(fc.name) === specificSectionKey(ac.name))))) continue;
     const group = [normName(a.subject), scope.grade, scope.year, scope.term].join("|");
     const source = classesOf(a);
     const repeated = new Map<string, number>();
@@ -56,14 +56,14 @@ export function continuousFinalSync(list: AnalysisLike[], newId: () => string): 
       name: c.name,
       st: c.st.filter((s) => s.n.trim()).map((s) => {
         const key = identityName(s.n);
-        let found = repeated.get(key) === 1 && typeof s.a === "number" && Number.isFinite(s.a) ? firstPeriod.get(`${group}|${key}`) ?? [] : [];
+        let found = repeated.get(key) === 1 && typeof s.a === "number" && Number.isFinite(s.a) && s.a >= 0 && s.a <= 100 ? firstPeriod.get(`${group}|${key}`) ?? [] : [];
         if (found.length > 1) { const sec = specificSectionKey(c.name); found = found.filter((r) => r.section === sec); }
         const score = found.length === 1 && typeof s.a === "number" ? (found[0]!.pct + s.a) / 2 : null;
         return { n: s.n, a: score == null ? null : Math.round(score * 100) / 100, b: null };
       }),
     }));
-    if (!classes.some((c) => c.st.some((s) => s.a !== null))) continue;
     const existing = list.find((x) => x.wizard?.derived?.source === a.id);
+    if (!existing && !classes.some((c) => c.st.some((s) => s.a !== null))) continue;
     const id = existing?.id ?? newId();
     const pass = Number(w?.set?.pass) > 0 ? Number(w?.set?.pass) : 50;
     const graded = classes.flatMap((c) => c.st.flatMap((s) => s.a === null ? [] : [{ n: s.n, score: s.a }]));
@@ -77,7 +77,7 @@ export function continuousFinalSync(list: AnalysisLike[], newId: () => string): 
     if (existing) {
       const old = classesOf(existing).map((c) => ({ name: c.name, st: c.st.map((s) => ({ n: s.n, a: typeof s.a === "number" ? s.a : null, b: null })) }));
       const byName = (x: Cls[]) => JSON.stringify([...x].sort((l, r) => l.name.localeCompare(r.name, "ar")));
-      if (byName(old) === byName(classes) && ((existing.wizard?.plans ?? []) as unknown[]).length === plans.length) continue;
+      if (byName(old) === byName(classes) && JSON.stringify(existing.wizard?.plans ?? []) === JSON.stringify(plans)) continue;
     }
     const row: ContinuousFinalRow = {
       id, subject: a.subject, grade: a.grade, section: classes.map((c) => c.name).join("، "), exam_type: CONTINUOUS_FINAL_TYPE, max_score: 100,
