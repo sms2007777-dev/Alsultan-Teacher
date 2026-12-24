@@ -1,0 +1,25 @@
+Rules moved out of src/lib/AGENTS.md (over the 8192 characters the coding agent reads): exams, results, committees and registers.
+
+- Question-decision edits scroll/focus the editor; registers project filtered saved snapshots without writes.
+
+- Student-directory grade/class navigation uses URL scope; student-register.ts projects the same directory rows and chunks at forty, with full-width isolated print fitting after seals so names and pagination cannot drift.
+
+- Grade-entry registers project current wizard classes and single/comparison grades via results-grade-entry.ts into the shared isolated register printer; new students are class-local drafts saved through the existing analysis path, never implicitly added to contacts.
+
+- Question delivery mirror stores term/year statuses, manual additions and excluded subject|grade keys together in exam_records kind question_mirror; merge them with live question decisions for screen/print without changing source decisions. Keep لا يوجد as a no-exam cell status.
+
+- Result subject follow-up derives from resultsFolderRows by grade/year/term/period; the first-semester p1 baseline defines higher-grade subjects, and canonical subject display keys deduplicate counts without rewriting analyses.
+- Fillable exam minutes/forms come from the typed registry in exam-forms.ts (fields, print blocks, notes copied from the approved exams file) and save as exam_records kind exam_doc with flat values (list rows are JSON strings); add new forms to the registry only so editor, saved list and print stay one source. Dates print from the chosen date, never a hard-coded year or author name.
+
+- Exam list table blocks drive the editor and paginated portrait/landscape sheets; preserve receiver names, keep handwritten signatures blank and order grade rows only in print, so saved source order remains intact.
+- Exam file texts (meetings, follow-up cards, committee phrases/tasks, question criteria) live verbatim in exam-file-texts.ts; checklists and schedules use fixed matrix blocks saved as flat `{block}_{row}_{col}` values, long documents set `flow` to print as one naturally paginated sheet, and file texts only prefill drafts on request so saved decisions and templates never change.
+- Committee management uses additive annual cycles with account-linked formations, meeting-linked actions and immutable closing snapshots; chair/member RLS and private attachments scope access without changing legacy decisions. Shared pure metrics derive overdue states, conflicts and effectiveness; optimistic autosave preserves concurrent edits and completion guards require minutes, assigned recommendations and evidence.
+- School role performance uses an official model registry and additive snapshots separate from teacher/supporting-staff reviews; role-verified server writes resolve staff positions and active assignments, and a service-only locked RPC enforces optimistic saves. Owners read approved rows only; unsupported models remain pending, and principal models cannot be self-approved.
+- Semester duty allocations use the saved school calendar, teacher day/period rows and Munkres quota matching; manual rows count against targets and stay fixed, while automatic rows obey eligibility. Targets and roster edits save in one service-only, admin-verified optimistic transaction against the existing duty_roster so monthly/self views stay aligned without touching earlier dates.
+- Growth plan proposals are fresh client-local drafts only after a successful empty saved-plan read; survey refreshes preserve edits and only explicit saving persists them, so existing plans and review intent stay intact.
+- Grading follow-ups are append-only teacher-linked visits with private immutable attached photos, supervisor/deputy RLS and database-assigned observer identity; paginated source projections share latest-visit metrics across histories, performance and smart reports without changing official scores.
+- Monthly conduct uses separate evaluation, confidential-note, acknowledgment and disclosure records with directory identity keys; database scoring and version-locked monthly writes enforce privacy and prevent duplicates, while the original conduct records remain in the legacy view.
+- Student-level cards derive from live result analyses, parent contacts and actual remedial plans; phone-only parent access uses hashed server sessions and attempt logs, and responses contain only children matched to the verified session without source IDs.
+- Principal signature is one private storage image (school-signature/principal/signature.png, admin writes, members read); the print chooser asks for stamp and signature separately on each print.
+
+- Student registration uses annual student_registrations snapshots with private student-registration files and admin-selected student_registration_managers resolved from the account-only platform directory; capability links are submit-only and expire, public attachments bind each distinct kind to its own path, and a locked Noor-confirmation RPC adds one contact atomically without accessing Noor.
