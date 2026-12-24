@@ -21,12 +21,14 @@ export type StudentLevelPeriodScore = { score: number | null; max: number };
 export type StudentLevelPeriodSummary = { total: number; totalMax: number; percentage: number | null };
 export type StudentLevelSubject = {
   subject: string; score: number | null; max: number; remedial: boolean;
-  p1?: StudentLevelPeriodScore | null; p2?: StudentLevelPeriodScore | null; periodAverage?: number | null;
+  p1?: StudentLevelPeriodScore | null; p2?: StudentLevelPeriodScore | null; periodAverage?: number | null; periodAverageMax?: number | null;
 };
 export type StudentLevelScope = {
   key: string; label: string; kind: "periodic" | "exam"; subjects: StudentLevelSubject[]; total: number; totalMax: number;
   percentage: number | null; level: string; remedialSubjects: string[]; warnings: string[];
   p1Summary: StudentLevelPeriodSummary | null; p2Summary: StudentLevelPeriodSummary | null; periodAverage: number | null;
+  /** مجموع معدلات المواد ومجموع نهاياتها؛ periodAverage هي نسبتهما المئوية. */
+  periodAverageTotal: number | null; periodAverageMax: number | null;
 };
 export type StudentLevelCard = {
   key: string; name: string; studentNumber: string; grade: string; scopes: StudentLevelScope[];
@@ -59,7 +61,7 @@ function periodName(period: string): string {
   return period === "p1" ? "الفترة الأولى" : period === "p2" ? "الفترة الثانية" : period === "final" ? "الاختبار النهائي" : "";
 }
 
-function identityName(value: string): string {
+export function identityName(value: string): string {
   // Only orthographic differences, never a shortened or approximate name.
   return normalizeStudentName(value).split(" ").filter(word => word !== "بن" && word !== "ابن").join("");
 }
@@ -137,11 +139,23 @@ function periodSummary(items: StudentLevelPeriodScore[]): StudentLevelPeriodSumm
   return { total, totalMax, percentage };
 }
 
-function averageOutOf100(p1: StudentLevelPeriodScore | null, p2: StudentLevelPeriodScore | null): number | null {
+/** معدل الفترتين للمادة = (الفترة الأولى + الفترة الثانية) ÷ ٢ بالنهاية الكبرى للمادة نفسها (٦٠ أو ١٠٠). */
+export function periodAverageOf(p1: StudentLevelPeriodScore | null, p2: StudentLevelPeriodScore | null): { average: number; max: number } | null {
   if (!p1 || !p2 || p1.score === null || p2.score === null || p1.max <= 0 || p2.max <= 0) return null;
-  const pct1 = (p1.score / p1.max) * 100;
-  const pct2 = (p2.score / p2.max) * 100;
-  return Math.round(((pct1 + pct2) / 2) * 10) / 10;
+  return { average: Math.round(((p1.score + p2.score) / 2) * 100) / 100, max: Math.round(((p1.max + p2.max) / 2) * 100) / 100 };
+}
+
+/** مفتاح الإخوة: اسم الأب والجد والعائلة بعد حذف الاسم الأول؛ لا يُعتمد إلا عند اكتمال الأجزاء الثلاثة. */
+export function siblingKey(name: string): string | null {
+  const words = normalizeStudentName(name).split(" ").filter(word => word && word !== "بن" && word !== "ابن");
+  const parts: string[] = [];
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i]!;
+    if ((word === "عبد" || word === "ابو" || word === "ال") && words[i + 1]) { parts.push(word + words[i + 1]!); i++; }
+    else parts.push(word);
+  }
+  const rest = parts.slice(1);
+  return rest.length >= 3 ? rest.join(" ") : null;
 }
 
 export function buildStudentLevelPayload(
@@ -240,14 +254,16 @@ export function buildStudentLevelPayload(
             score: p2 ? p2.score : p1 ? p1.score : null,
             max: p2 ? p2.max : p1 ? p1.max : 100,
             remedial: pair.p2 ? pair.p2.remedial : Boolean(pair.p1?.remedial),
-            p1, p2, periodAverage: averageOutOf100(p1, p2),
+            p1, p2, periodAverage: periodAverageOf(p1, p2)?.average ?? null, periodAverageMax: periodAverageOf(p1, p2)?.max ?? null,
           };
         }).sort((a, b) => a.subject.localeCompare(b.subject, "ar"));
         const p1Summary = periodSummary(subjects.flatMap(s => s.p1 ? [s.p1] : []));
         const p2Summary = periodSummary(subjects.flatMap(s => s.p2 ? [s.p2] : []));
         const allAveraged = subjects.length > 0 && subjects.every(s => s.periodAverage !== null && s.periodAverage !== undefined);
-        const periodAverage = allAveraged
-          ? Math.round((subjects.reduce((sum, s) => sum + (s.periodAverage ?? 0), 0) / subjects.length) * 10) / 10
+        const periodAverageTotal = allAveraged ? Math.round(subjects.reduce((sum, s) => sum + (s.periodAverage ?? 0), 0) * 100) / 100 : null;
+        const periodAverageMax = allAveraged ? Math.round(subjects.reduce((sum, s) => sum + (s.periodAverageMax ?? 0), 0) * 100) / 100 : null;
+        const periodAverage = periodAverageTotal !== null && periodAverageMax
+          ? Math.round((periodAverageTotal / periodAverageMax) * 1000) / 10
           : null;
         const primary = p1Summary ?? p2Summary;
         const remedialSubjects = [...new Set([
@@ -258,7 +274,7 @@ export function buildStudentLevelPayload(
           key, label: group.label, kind: "periodic", subjects,
           total: primary?.total ?? 0, totalMax: primary?.totalMax ?? 0,
           percentage: periodAverage ?? primary?.percentage ?? null, level: "",
-          remedialSubjects, warnings, p1Summary, p2Summary, periodAverage,
+          remedialSubjects, warnings, p1Summary, p2Summary, periodAverage, periodAverageTotal, periodAverageMax,
         };
       }
       const subjects: StudentLevelSubject[] = group.values.filter(v => v.entry && !v.ambiguous).map(v => ({
@@ -275,7 +291,7 @@ export function buildStudentLevelPayload(
       return {
         key, label: group.label, kind: "exam", subjects, total, totalMax, percentage,
         level: achievementLevel(percentage), remedialSubjects, warnings,
-        p1Summary: null, p2Summary: null, periodAverage: null,
+        p1Summary: null, p2Summary: null, periodAverage: null, periodAverageTotal: null, periodAverageMax: null,
       };
     }).filter(s => s.subjects.length > 0 || s.warnings.length > 0)
       .sort((a, b) => (scopeGroups.get(b.key)?.order ?? "").localeCompare(scopeGroups.get(a.key)?.order ?? "") || b.label.localeCompare(a.label, "ar"));

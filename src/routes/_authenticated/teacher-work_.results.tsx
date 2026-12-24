@@ -30,6 +30,7 @@ import { ResultsMissingGrades } from "@/components/results-missing-grades";
 import { TeacherWeaknessReports } from "@/components/teacher-weakness-reports";
 import { resultsFolderRows, resultsScopeChanged, type ResultsFolderScope, type ResultsFolderSearch } from "@/lib/results-folders";
 import { explicitPeriod, periodLabel, type PeriodKey } from "@/lib/results-progress";
+import { continuousFinalSync, isContinuousFinal } from "@/lib/results-continuous-final";
 import { StudentSuccess } from "@/components/student-success";
 import { excellenceCard } from "@/lib/parent-cards";
 import { StrugglersReport } from "@/components/strugglers-report";
@@ -221,6 +222,22 @@ function ResultsPage() {
   };
   const { isAdmin } = Route.useRouteContext() as any;
   const [me, setMe] = useState<string | null>(null);
+  // مواد التقويم من ١٠٠: نتيجتها النهائية معدل الفترتين، تُحفظ تلقائيًا في تحليل الاختبار النهائي وتتحدث عند تعديل درجات الفترتين.
+  useEffect(() => {
+    if (!isAdmin || listLoading || listError || !list.length) return;
+    const { inserts, updates } = continuousFinalSync(list as any, () => crypto.randomUUID());
+    if (!inserts.length && !updates.length) return;
+    let active = true;
+    void (async () => {
+      let saved = 0;
+      for (const row of inserts) { const { error } = await supabase.from("result_analyses").insert(row as never); if (!error) saved++; }
+      for (const { id, ...row } of updates) { const { error } = await supabase.from("result_analyses").update(row as never).eq("id", id); if (!error) saved++; }
+      if (!active || !saved) return;
+      toast.success(`حُدّث ${ar(saved)} تحليل نهائي لمواد التقويم من ١٠٠ بمعدل الفترتين`);
+      void load();
+    })();
+    return () => { active = false; };
+  }, [list, listLoading, listError, isAdmin]);
   useEffect(() => { void load(); void supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null)); }, []);
 
 
@@ -394,7 +411,7 @@ function ResultsPage() {
                 {sl.map((a) => { const s = stats(a); return (
                   <div key={a.id} className={`${card} cursor-pointer transition hover:border-gold`} onClick={() => setCur(a)}>
                     <div className="flex items-start justify-between gap-2">
-                      <div><b className="text-primary">{a.title}</b><p className="text-xs text-muted-foreground">{a.subject} · {gradeSectionLabel(a.grade, a.section)} · {a.exam_type}</p><p className="mt-1 text-xs text-muted-foreground">{[wizOf(a).info?.year, wizOf(a).info?.term, wizOf(a).info?.period ? periodLabel(wizOf(a).info.period as PeriodKey) : "الفترة غير محددة"].filter(Boolean).join(" · ")}</p>{(a as any).wizard?.info?.teacher ? <p className="mt-1 text-[11px] text-muted-foreground">المعلمون: {(a as any).wizard.info.teacher}</p> : null}</div>
+                      <div><b className="text-primary">{a.title}</b><p className="text-xs text-muted-foreground">{a.subject} · {gradeSectionLabel(a.grade, a.section)} · {a.exam_type}</p><p className="mt-1 text-xs text-muted-foreground">{[wizOf(a).info?.year, wizOf(a).info?.term, wizOf(a).info?.period ? periodLabel(wizOf(a).info.period as PeriodKey) : "الفترة غير محددة"].filter(Boolean).join(" · ")}</p>{(a as any).wizard?.info?.teacher ? <p className="mt-1 text-[11px] text-muted-foreground">المعلمون: {(a as any).wizard.info.teacher}</p> : null}{isContinuousFinal(a as any) ? <p className="mt-1 inline-block rounded-full border border-gold/50 px-2 py-0.5 text-[10px] font-bold text-gold">محسوب تلقائيًا من معدل الفترتين</p> : null}</div>
                       <div className="flex shrink-0 items-center gap-1">
                         <button onClick={(e) => { e.stopPropagation(); doPrint({ kind: "analysis", a }); }} className="text-primary hover:text-gold" title="طباعة سريعة للتقرير" aria-label="طباعة سريعة"><Printer className="h-4 w-4" /></button>
                         {isAdmin || (me && (a as any).created_by === me) ? <button onClick={(e) => { e.stopPropagation(); void del(a.id!); }} className="text-muted-foreground hover:text-destructive" aria-label="حذف"><Trash2 className="h-4 w-4" /></button>

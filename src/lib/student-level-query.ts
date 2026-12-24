@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { normalizeWhatsAppPhone } from "./communication";
-import { buildStudentLevelPayload, type StudentLevelAnalysis, type StudentLevelContact, type StudentLevelPayload, type StudentLevelPlan } from "./student-level";
+import { buildStudentLevelPayload, siblingKey, type StudentLevelAnalysis, type StudentLevelContact, type StudentLevelPayload, type StudentLevelPlan } from "./student-level";
 
 export async function loadStudentLevelSource(client: SupabaseClient<Database>, parentPhone?: string): Promise<StudentLevelPayload> {
   const contacts: StudentLevelContact[] = [];
@@ -27,8 +27,12 @@ export async function loadStudentLevelSource(client: SupabaseClient<Database>, p
   }
   const school = await client.from("school_profile").select("school_name,print_school,print_dept,edu_dept").eq("id", 1).maybeSingle();
   if (school.error) throw new Error("تعذر تحميل بيانات المدرسة.");
-  const selected = parentPhone === undefined
-    ? contacts
-    : contacts.filter(c => normalizeWhatsAppPhone(c.phone ?? "") === parentPhone);
+  let selected = contacts;
+  if (parentPhone !== undefined) {
+    const own = contacts.filter(c => normalizeWhatsAppPhone(c.phone ?? "") === parentPhone);
+    // الإخوة المسجلون برقم آخر: تطابق تام في اسم الأب والجد والعائلة مع أحد أبناء هذا الرقم.
+    const families = new Set(own.flatMap(c => { const key = siblingKey(c.student_name); return key ? [key] : []; }));
+    selected = contacts.filter(c => own.includes(c) || families.has(siblingKey(c.student_name) ?? "\u0000"));
+  }
   return buildStudentLevelPayload(selected, analyses, remedial, school.data, contacts);
 }

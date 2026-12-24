@@ -1,10 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { achievementLevel, buildStudentLevelPayload, maskStudentNumber, type StudentLevelAnalysis, type StudentLevelContact } from "./student-level";
+import { achievementLevel, buildStudentLevelPayload, maskStudentNumber, siblingKey, type StudentLevelAnalysis, type StudentLevelContact } from "./student-level";
 
 const contact = (name: string, key = `import-student:${Math.abs([...name].reduce((n, c) => n + c.charCodeAt(0), 0))}123456`): StudentLevelContact => ({ source_key: key, student_name: name, grade: "الرابع / أ" });
 function analysis(name: string, score: number | null, subject = "العلوم", max = 100): StudentLevelAnalysis {
   return { id: `${subject}-${name}`, title: "اختبار الفترة الأولى", subject, grade: "الرابع الابتدائي الكل", section: "الرابع / أ", exam_type: "اختبار فتري", exam_date: "2026-11-01", max_score: max, created_at: "2026-11-01", students: [{ name, score }], wizard: { info: { year: "1448هـ", term: "الأول", period: "p1" }, set: { mode: "single", max }, classes: [{ name: "الرابع / أ", st: [{ n: name, a: score, b: null }] }], plans: [] } };
 }
+
+describe("إخوة ولي الأمر", () => {
+  it("يطابق الإخوة باسم الأب والجد والعائلة مع اختلاف «بن» والهمزات", () => {
+    expect(siblingKey("عبدالله بن مصطفى بن عبدالله الهتلان")).toBe(siblingKey("ريان مصطفى عبدالله الهتلان"));
+    expect(siblingKey("عبد الله مصطفى عبدالله الهتلان")).toBe(siblingKey("ريان مصطفى عبدالله الهتلان"));
+  });
+  it("لا يربط عند نقص الاسم عن أب وجد وعائلة أو اختلاف أحدها", () => {
+    expect(siblingKey("عبدالرحمن رامز الطحان")).toBeNull();
+    expect(siblingKey("محمد زاهر _ الشيخ")).toBeNull();
+    expect(siblingKey("ريان مصطفى علي الهتلان")).not.toBe(siblingKey("ريان مصطفى عبدالله الهتلان"));
+  });
+});
 
 describe("بطاقة مستوى الطالب", () => {
   it("تبقي النتائج السابقة بعد نقل الطالب دون نقل درجات التحليل أو توسيع المطابقة", () => {
@@ -67,7 +79,7 @@ describe("بطاقة مستوى الطالب", () => {
     expect(finalScope.level).toBe("ممتاز");
   });
 
-  it("تحسب معدل الفترات من ١٠٠ للمواد من ٦٠ ومن ١٠٠ وتدمج الفترتين رغم اختلاف نص نوع الاختبار", () => {
+  it("تحسب معدل الفترات بجمع الفترتين وقسمتهما على ٢ بنهاية المادة نفسها للمواد من ٦٠ ومن ١٠٠ وتدمج الفترتين رغم اختلاف نص نوع الاختبار", () => {
     const math1 = analysis("طالب معدل", 54, "الرياضيات", 60);
     const math2 = analysis("طالب معدل", 48, "الرياضيات", 60);
     math2.id = "math2"; math2.exam_type = "اختبار الفترة الثانية"; math2.wizard!.info!.period = "p2";
@@ -76,8 +88,12 @@ describe("بطاقة مستوى الطالب", () => {
     islamic2.id = "islamic2"; islamic2.exam_type = "اختبار الفترة الثانية"; islamic2.wizard!.info!.period = "p2";
     const scope = buildStudentLevelPayload([contact("طالب معدل")], [math1, math2, islamic1, islamic2], [], null).cards[0]!.scopes[0]!;
     expect(scope.kind).toBe("periodic");
-    expect(scope.subjects.find(s => s.subject === "الرياضيات")?.periodAverage).toBe(85);
+    expect(scope.subjects.find(s => s.subject === "الرياضيات")?.periodAverage).toBe(51);
+    expect(scope.subjects.find(s => s.subject === "الرياضيات")?.periodAverageMax).toBe(60);
     expect(scope.subjects.find(s => s.subject === "الدراسات الإسلامية")?.periodAverage).toBe(85);
+    expect(scope.subjects.find(s => s.subject === "الدراسات الإسلامية")?.periodAverageMax).toBe(100);
+    expect(scope.periodAverageTotal).toBe(136);
+    expect(scope.periodAverageMax).toBe(160);
     expect(scope.periodAverage).toBe(85);
     expect(scope.level).toBe("");
   });
@@ -123,10 +139,10 @@ describe("بطاقة مستوى الطالب", () => {
     const cardB = payload.cards.find(c => c.name === "طالب فصل ب")!.scopes[0]!;
     expect(cardA.subjects[0]?.p1).toEqual({ score: 54, max: 60 });
     expect(cardA.subjects[0]?.p2).toEqual({ score: 48, max: 60 });
-    expect(cardA.subjects[0]?.periodAverage).toBe(85);
+    expect(cardA.subjects[0]?.periodAverage).toBe(51);
     expect(cardB.subjects[0]?.p1).toEqual({ score: 36, max: 60 });
     expect(cardB.subjects[0]?.p2).toEqual({ score: 48, max: 60 });
-    expect(cardB.subjects[0]?.periodAverage).toBe(70);
+    expect(cardB.subjects[0]?.periodAverage).toBe(42);
   });
 
   it("تطابق الصيغة الموحدة للفصول (أول ١، خامس ٣، خامس الكل) مع سجلات التواصل", () => {

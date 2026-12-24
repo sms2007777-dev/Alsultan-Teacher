@@ -12,6 +12,7 @@ import { StudentRegisterPrint } from '@/components/student-register-print';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { addResultsStudent, resultsGradeRegister } from '@/lib/results-grade-entry';
 import { PERIODS, type PeriodKey } from "@/lib/results-progress";
+import { sectionNumber, teacherClassFill, teacherScopeOptions, type ScopeOption } from "@/lib/results-teacher-scope";
 
 /* ======== النموذج ======== */
 export type WStudent = { n: string; a: number | null; b: number | null };
@@ -73,7 +74,7 @@ function makeCalc(W: WState) {
 }
 
 /* ======== المكوّن ======== */
-type Opt = { teacher: string; subject: string; grade: string; section: string };
+type Opt = ScopeOption;
 // Shared classes: several teachers are stored in one info.teacher string separated by "، ".
 const splitT = (s: string) => s.split("،").map((x) => x.trim()).filter(Boolean);
 export function ResultsWizard({ initial, onSave, importFile, analysisId, analyses }: {
@@ -107,6 +108,13 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId, analyse
         supabase.from("teachers").select("id, full_name").order("full_name"),
         supabase.from("teacher_assignments").select("teacher_id, subject, grade, section"),
       ]);
+      const sched: { teacher_id: string; subject: string; grade: string; section: string }[] = [];
+      for (;;) {
+        const { data: page } = await supabase.from("teacher_schedule").select("id, teacher_id, subject, grade, section").order("id").range(sched.length, sched.length + 499);
+        if (!page?.length) break;
+        sched.push(...page);
+        if (page.length < 500) break;
+      }
       const sh = (d?.info ?? {}) as Partial<WInfo>;
       setW((w) => {
         const info = { ...w.info };
@@ -118,14 +126,22 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId, analyse
       });
       const tm = new Map((t ?? []).map((x) => [x.id, x.full_name]));
       setTeachers((t ?? []).map((x) => x.full_name));
-      setOpts((asg ?? []).map((a) => ({ teacher: tm.get(a.teacher_id) ?? "", subject: a.subject, grade: a.grade, section: a.section })));
+      const named = (a: { teacher_id: string; subject: string; grade: string; section: string }) => ({ teacher: tm.get(a.teacher_id) ?? "", subject: a.subject, grade: a.grade, section: a.section });
+      setOpts(teacherScopeOptions((asg ?? []).map(named), sched.map(named)));
       sharedReady.current = true;
     })();
   }, []);
 
   const setInfo = (k: keyof WInfo, v: string) => {
     setW((w) => {
-      const next = { ...w, info: { ...w.info, [k]: v } };
+      let next = { ...w, info: { ...w.info, [k]: v } };
+      if ((k === "teacher" || k === "subject") && !w.classes.some((c) => c.st.length)) {
+        // ربط المعلم بمادته وفصوله من الإسناد/الجدول دون كتابة يدوية
+        const fill = teacherClassFill(opts, splitT(next.info.teacher), next.info);
+        if (fill.subject) next = { ...next, info: { ...next.info, subject: fill.subject } };
+        if (fill.grade && fill.classes) next = { ...next, info: { ...next.info, grade: fill.grade }, classes: fill.classes.map((name) => ({ name, st: [] })), set: { ...next.set, count: fill.classes.length } };
+        return next;
+      }
       if (k === "period" && w.set.assessment === "exam") {
         const max = v === "final" ? 40 : 60;
         return { ...next, set: { ...w.set, max, pass: max === 60 ? 35 : 20 } };
@@ -164,7 +180,7 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId, analyse
       const r = gradeRank(o.grade);
       if (r < 1 || r > 6 || /متوسط|ثانوي/.test(o.grade)) continue;
       const set = byRank.get(r) ?? new Set<number>();
-      const sec = Number(String(o.section ?? "").replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^\d]/g, ""));
+      const sec = sectionNumber(String(o.section ?? ""));
       if (sec > 0) set.add(sec);
       byRank.set(r, set);
     }

@@ -44,9 +44,9 @@ export function StudentLevelDocument({ card, scope, schoolName, dept }: { card: 
         <div className="overflow-x-auto rounded-xl border border-border">
           {scope.kind === "periodic" ? (
             <table className="student-level-table w-full border-collapse text-center text-sm">
-              <thead><tr className="bg-primary text-primary-foreground"><th className="p-2.5 text-start">المادة</th><th className="p-2.5">الفترة الأولى</th><th className="p-2.5">الفترة الثانية</th><th className="p-2.5">معدل الفترات (من ١٠٠)</th></tr></thead>
-              <tbody>{scope.subjects.map(s => <tr key={s.subject} className="border-t border-border"><td className="p-2.5 text-start font-bold">{s.subject}</td><td className="p-2.5">{periodCell(s.p1, "—")}</td><td className="p-2.5">{periodCell(s.p2, "بانتظار الرصد")}</td><td className="p-2.5 font-bold text-primary">{s.periodAverage == null ? "—" : number.format(s.periodAverage)}</td></tr>)}</tbody>
-              <tfoot><tr className="border-t-2 border-primary bg-primary/5 font-extrabold text-primary"><td className="p-2.5 text-start">المجموع / المعدل</td><td className="p-2.5">{scope.p1Summary && scope.p1Summary.totalMax > 0 ? `${number.format(scope.p1Summary.total)} / ${number.format(scope.p1Summary.totalMax)}` : "—"}</td><td className="p-2.5">{scope.p2Summary && scope.p2Summary.totalMax > 0 ? `${number.format(scope.p2Summary.total)} / ${number.format(scope.p2Summary.totalMax)}` : "—"}</td><td className="p-2.5">{scope.periodAverage === null ? "—" : `${number.format(scope.periodAverage)} / ١٠٠`}</td></tr></tfoot>
+              <thead><tr className="bg-primary text-primary-foreground"><th className="p-2.5 text-start">المادة</th><th className="p-2.5">الفترة الأولى</th><th className="p-2.5">الفترة الثانية</th><th className="p-2.5">معدل الفترات</th></tr></thead>
+              <tbody>{scope.subjects.map(s => <tr key={s.subject} className="border-t border-border"><td className="p-2.5 text-start font-bold">{s.subject}</td><td className="p-2.5">{periodCell(s.p1, "—")}</td><td className="p-2.5">{periodCell(s.p2, "بانتظار الرصد")}</td><td className="p-2.5 font-bold text-primary">{s.periodAverage == null || s.periodAverageMax == null ? "—" : `${number.format(s.periodAverage)} / ${number.format(s.periodAverageMax)}`}</td></tr>)}</tbody>
+              <tfoot><tr className="border-t-2 border-primary bg-primary/5 font-extrabold text-primary"><td className="p-2.5 text-start">المجموع / المعدل</td><td className="p-2.5">{scope.p1Summary && scope.p1Summary.totalMax > 0 ? `${number.format(scope.p1Summary.total)} / ${number.format(scope.p1Summary.totalMax)}` : "—"}</td><td className="p-2.5">{scope.p2Summary && scope.p2Summary.totalMax > 0 ? `${number.format(scope.p2Summary.total)} / ${number.format(scope.p2Summary.totalMax)}` : "—"}</td><td className="p-2.5">{scope.periodAverageTotal === null || scope.periodAverageMax === null ? "—" : `${number.format(scope.periodAverageTotal)} / ${number.format(scope.periodAverageMax)}`}</td></tr></tfoot>
             </table>
           ) : (
             <table className="student-level-table w-full border-collapse text-center text-sm">
@@ -60,13 +60,13 @@ export function StudentLevelDocument({ card, scope, schoolName, dept }: { card: 
       {scope.kind === "periodic" ? (
         <section className="rounded-xl border border-primary/25 bg-primary/5 p-4 text-primary">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-bold">معدل الفترات (من ١٠٠)</span>
-            <strong className="text-lg">{scope.periodAverage === null ? "بانتظار استكمال الفترة الثانية" : `${number.format(scope.periodAverage)} من ١٠٠`}</strong>
+            <span className="text-sm font-bold">مجموع معدل الفترات</span>
+            <strong className="text-lg">{scope.periodAverage === null ? "بانتظار استكمال الفترة الثانية" : `${number.format(scope.periodAverageTotal ?? 0)} من ${number.format(scope.periodAverageMax ?? 0)} (${number.format(scope.periodAverage)}٪)`}</strong>
           </div>
           {scope.periodAverage !== null && (
-            <div className="mt-3 h-3 overflow-hidden rounded-full bg-background/70" role="meter" aria-label="معدل الفترات من ١٠٠" aria-valuemin={0} aria-valuemax={100} aria-valuenow={scope.periodAverage}><div className="h-full rounded-full bg-current transition-all" style={{ width: `${Math.max(0, Math.min(100, scope.periodAverage))}%` }} /></div>
+            <div className="mt-3 h-3 overflow-hidden rounded-full bg-background/70" role="meter" aria-label="نسبة مجموع معدل الفترات" aria-valuemin={0} aria-valuemax={100} aria-valuenow={scope.periodAverage}><div className="h-full rounded-full bg-current transition-all" style={{ width: `${Math.max(0, Math.min(100, scope.periodAverage))}%` }} /></div>
           )}
-          <p className="mt-2 text-xs text-muted-foreground">معدل الفترات لكل مادة = (الفترة الأولى + الفترة الثانية) ÷ ٢ من ١٠٠، ويظهر دون تقدير لبقاء الاختبار النهائي في نهاية الفصل الدراسي.</p>
+          <p className="mt-2 text-xs text-muted-foreground">معدل الفترات لكل مادة = (درجة الفترة الأولى + درجة الفترة الثانية) ÷ ٢ بالنهاية الكبرى للمادة نفسها (٦٠ أو ١٠٠)، ويظهر دون تقدير لبقاء الاختبار النهائي في نهاية الفصل الدراسي.</p>
         </section>
       ) : (
         <section className={`rounded-xl border p-4 ${levelClass(scope.level)}`}>
