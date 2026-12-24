@@ -9459,6 +9459,7 @@ export type Database = {
       diag_subject_key: { Args: { _t: string }; Returns: string }
       diag_subject_match: { Args: { _a: string; _b: string }; Returns: boolean }
       diagnostic_application_detail: { Args: { _test: string }; Returns: Json }
+      diagnostic_file_data: { Args: { _year: number }; Returns: Json }
       diagnostic_followup: { Args: { _year: number }; Returns: Json }
       diagnostic_outcome_summary: {
         Args: { _year: number }
