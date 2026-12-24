@@ -7,7 +7,7 @@ import { ACADEMIC_YEAR, yearLabel } from '@/lib/diagnostic-tests';
 import { applicationDetail, type ApplicationDetail } from '@/lib/diagnostic-delivery';
 import { ActionDialog, RemedyView, useFollowup, type ActionTarget } from '@/components/diagnostic-remedy';
 import { actionsFor, kindForGap } from '@/lib/diagnostic-remedy';
-import { classDiagnosis, compareSections, CUMULATIVE_LABEL, DEFAULT_THRESHOLD, GAP_KINDS, isMastered, levelLabel, questionsToReview, studentGaps, weakestOutcomes, type SummaryRow } from '@/lib/diagnostic-diagnosis';
+import { studentOutcomes, masteryRate, classDiagnosis, compareSections, CUMULATIVE_LABEL, DEFAULT_THRESHOLD, GAP_KINDS, isMastered, levelLabel, questionsToReview, studentGaps, weakestOutcomes, type SummaryRow } from '@/lib/diagnostic-diagnosis';
 
 const inp = 'w-full rounded-lg border border-border bg-background px-3 py-2 text-sm';
 const th = 'border-b border-border bg-muted/60 px-3 py-2 text-start font-bold';
@@ -86,11 +86,11 @@ export function DiagnosticDiagnosis({ onOpenTests }: { onOpenTests?: () => void 
   const existing = (id: string, prior: boolean) => (remedy.data && detail && section ? actionsFor({ test_id: detail.application.id, section, outcome_id: id, prior }, remedy.data.actions).length : 0);
   const openAction = (d: (typeof diagnosis)[number]) => {
     if (!detail || !d.kind) return;
-    const one = classDiagnosis(questions, inClass.map((s) => ({ id: s.id, scores: s.attempt?.scores ?? {} })), 101).find((x) => x.key === d.key);
+    const measured = inClass.flatMap((s) => { const sum = studentOutcomes(questions, s.attempt?.scores ?? {}).get(d.key); return sum ? [{ s, rate: masteryRate(sum) }] : []; });
     const gap = remedy.data?.gaps.find((g) => g.test_id === detail.application.id && g.section === section && g.outcome_id === d.id && g.prior === d.prior);
-    const rates = new Map((gap?.students ?? []).map((s) => [s.id, s.rate]));
+
     setTarget({ test_id: detail.application.id, title: detail.application.title, subject: detail.application.subject, grade: detail.application.grade, section, outcome_id: d.id, prior: d.prior, number: d.number, text: d.text, rate: d.rate, kind: kindForGap(d.kind), teachers: gap?.teachers ?? [], threshold,
-      students: inClass.filter((s) => one?.weak.includes(s.id)).map((s) => ({ id: s.id, name: s.name, rate: rates.get(s.id) ?? null, weak: d.weak.includes(s.id) })) });
+      students: measured.map(({ s, rate }) => ({ id: s.id, name: s.name, rate, weak: d.weak.includes(s.id) })) });
   };
   const saveThreshold = async () => {
     const v = Number(draft);

@@ -1,0 +1,3 @@
+CREATE INDEX diagnostic_actions_outcome_idx ON public.diagnostic_actions(outcome_id);
+CREATE INDEX diagnostic_actions_remeasure_idx ON public.diagnostic_actions(remeasure_test_id);
+CREATE INDEX diagnostic_actions_creator_idx ON public.diagnostic_actions(created_by,created_at DESC);
