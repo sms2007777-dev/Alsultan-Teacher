@@ -43,6 +43,8 @@ const CSS = `
 .dgf-signs{display:grid;grid-template-columns:repeat(3,1fr);gap:6mm;margin-top:5mm;text-align:center;break-inside:avoid}
 .dgf-signs b{display:block}.dgf-signs span{display:block;margin-top:1mm}
 .dgf-doc .ph-hint{display:none}
+.dgf-doc .ph-in{background:transparent;border:0}
+.dgf-doc{padding-bottom:2mm}
 @media print{@page{size:A4 portrait;margin:10mm}.dgf-doc{width:auto!important;margin:0!important}}
 `;
 
