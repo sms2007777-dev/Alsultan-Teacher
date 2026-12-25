@@ -4,6 +4,7 @@ import { resultsFolderRows } from "./results-folders";
 import { specificSectionKey, type AnalysisLike } from "./results-progress";
 import { normName } from "./schedule-utils";
 import { identityName } from "./student-level";
+import { resultDirectoryName } from "./results-distribution-names";
 
 /** مواد التقويم من ١٠٠ لا اختبار نهائي لها: نتيجتها النهائية معدل الفترتين، وتُحفظ تحليلًا مشتقًا من تحليل الفترة الثانية. */
 export const CONTINUOUS_FINAL_TYPE = "معدل الفترتين (مادة من ١٠٠ دون اختبار نهائي)";
@@ -19,8 +20,8 @@ type Cls = { name: string; st: { n: string; a: number | null; b: null }[] };
 
 function classesOf(a: AnalysisLike): { name: string; st: { n: string; a: unknown }[] }[] {
   const w = a.wizard;
-  if (w?.classes) return (w.classes as any[]).slice(0, Number(w.set?.count ?? w.classes.length)).map((c) => ({ name: String(c.name ?? ""), st: ((c.st ?? []) as any[]).map((s) => ({ n: String(s.n ?? ""), a: s.a })) }));
-  return [{ name: a.section || a.grade, st: (a.students ?? []).map((s) => ({ n: s.name, a: s.score })) }];
+  if (w?.classes) return (w.classes as any[]).slice(0, Number(w.set?.count ?? w.classes.length)).map((c) => ({ name: String(c.name ?? ""), st: ((c.st ?? []) as any[]).map((s) => ({ n: resultDirectoryName(a,String(s.n ?? "")), a: s.a })) }));
+  return [{ name: a.section || a.grade, st: (a.students ?? []).map((s) => ({ n: resultDirectoryName(a,s.name), a: s.score })) }];
 }
 const isDerived = (a: AnalysisLike) => Boolean(a.wizard?.derived?.source);
 

@@ -4,10 +4,10 @@ export type DistributionMatch = { source_name: string; student_id: string | null
 export type DistributionPreview = { id: string; title: string; grade: string; subject: string; expected: string; matches: DistributionMatch[] };
 export type DistributionOverride = { analysisId: string; sourceName: string; studentId: string };
 export type DistributionResult = { changed: number; unresolved: number; backup: string; scoresPreserved: boolean; directoryPreserved: boolean };
-export async function loadDistributionPreview(): Promise<DistributionPreview[]> {
- const result = await supabase.rpc('result_distribution_preview', {});
+export async function loadDistributionPreview(offset = 0): Promise<{rows:DistributionPreview[];total:number}> {
+ const result = await supabase.rpc('result_distribution_page', {_offset:offset,_limit:8});
  if(result.error) throw new Error(result.error.message || 'تعذر تحميل مراجعة المطابقة.');
- return (result.data ?? []) as unknown as DistributionPreview[];
+ return result.data as unknown as {rows:DistributionPreview[];total:number};
 }
 export async function applyDistribution(overrides: DistributionOverride[]): Promise<DistributionResult> {
  const result=await supabase.rpc('result_distribution_apply',{_overrides: overrides});

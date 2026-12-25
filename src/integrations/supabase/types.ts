@@ -9861,6 +9861,10 @@ export type Database = {
           student_id: string
         }[]
       }
+      result_distribution_page: {
+        Args: { _limit?: number; _offset?: number }
+        Returns: Json
+      }
       result_distribution_preview: { Args: { _id?: string }; Returns: Json }
       result_name_overlap: { Args: { _a: string; _b: string }; Returns: number }
       result_name_parts: { Args: { _name: string }; Returns: string[] }

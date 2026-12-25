@@ -3,6 +3,7 @@ import { resultsFolderRows } from "./results-folders";
 import type { PeriodKey } from "./results-progress";
 import { periodLabel } from "./results-progress";
 import { normName } from "./schedule-utils";
+import { resultDirectoryName } from "./results-distribution-names";
 
 export type RemedialAction = { action: string; owner: string; duration: string; date?: string; status?: string; note?: string };
 export type RemedialPeriodFollowup = {
@@ -79,13 +80,13 @@ function sameGrade(a: string, b: string): boolean {
 }
 
 function analysisScore(analysis: ContinuityAnalysis, name: string): { score: number | null; max: number } | null {
-  const key = normName(name);
+  const key = normName(resultDirectoryName(analysis,name));
   const w = analysis.wizard;
   const max = Number(w?.set?.max ?? analysis.max_score) || 100;
   const rows = w?.classes
     ? (w.classes as any[]).slice(0, Number(w.set?.count ?? w.classes.length)).flatMap(c => (c.st ?? []).map((s: any) => ({ n: String(s.n ?? ""), score: w.set?.mode === "compare" ? s.b : s.a })))
     : (analysis.students ?? []).map(s => ({ n: s.name, score: s.score }));
-  const matches = rows.filter((r: { n: string }) => normName(r.n) === key);
+  const matches = rows.filter((r: { n: string }) => normName(resultDirectoryName(analysis,r.n)) === key);
   if (matches.length !== 1) return null;
   const score = matches[0]?.score;
   return { score: typeof score === "number" && Number.isFinite(score) ? score : null, max };

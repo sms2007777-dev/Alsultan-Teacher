@@ -1,6 +1,7 @@
 /** التحليل الترابطي: يربط نتائج الطالب نفسه في المادة نفسها عبر الفترات من التحليلات المحفوظة فقط */
 import { normName } from "@/lib/schedule-utils";
 import { baseGrade, gradeRank } from "@/lib/grade-order";
+import { resultDirectoryName } from "./results-distribution-names";
 
 export type PeriodKey = "p1" | "p2" | "final" | "other";
 export const PERIODS: { key: PeriodKey; label: string }[] = [
@@ -124,8 +125,8 @@ export function buildResults(list: AnalysisLike[]): PRes[] {
 function rowsOf(a: AnalysisLike): { n: string; s: unknown; c: string }[] {
   const w = a.wizard;
   return w?.classes
-    ? w.classes.slice(0, w.set?.count ?? w.classes.length).flatMap((c: any) => (c.st ?? []).map((s: any) => ({ n: s.n, s: w.set?.mode === "compare" ? s.b : s.a, c: c.name })))
-    : (a.students ?? []).map((s) => ({ n: s.name, s: s.score, c: a.section }));
+    ? w.classes.slice(0, w.set?.count ?? w.classes.length).flatMap((c: any) => (c.st ?? []).map((s: any) => ({ n: resultDirectoryName(a,s.n), s: w.set?.mode === "compare" ? s.b : s.a, c: c.name })))
+    : (a.students ?? []).map((s) => ({ n: resultDirectoryName(a,s.name), s: s.score, c: a.section }));
 }
 
 export type Track = { key: string; name: string; subject: string; grade: string; cls: string; teachers: string[]; by: Partial<Record<PeriodKey, PRes>>; first: PRes; last: PRes; change: number | null; trend: "up" | "down" | "flat" | "single"; failCount: number; repeatedFail: boolean };

@@ -1,5 +1,6 @@
 import { gradeRank, unifiedClassName } from "./grade-order";
 import { explicitPeriod, inferredPeriodicPeriods } from "./results-progress";
+import { resultDirectoryName } from "./results-distribution-names";
 
 export const STUDENT_LEVEL_REMEDIAL_NOTE = "عزيزي ولي الأمر، يحتاج ابنكم إلى متابعة تعليمية ودعم إضافي، ونأمل منكم متابعة تنفيذ الخطة العلاجية بالتنسيق مع معلم المادة؛ للإسهام في تحسين مستواه الدراسي ورفع نواتج تعلمه";
 export const STUDENT_LEVEL_OFFICIAL_NOTE = "هذه البطاقة مخصصة للاطلاع على مستوى الطالب ونتائجه في الاختبارات المرصودة بالمنصة، ولا تُغني عن الرجوع إلى نظام نور؛ حيث يُعد نظام نور المصدر الرسمي والمعتمد للنتائج والدرجات النهائية";
@@ -112,7 +113,7 @@ function entriesForAnalysis(a: StudentLevelAnalysis, inferredPeriod?: string): E
         : [...new Set([year, term, pName, t.test].filter(Boolean))].join(" · ");
       const valid = !row.unclear && typeof t.score === "number" && Number.isFinite(t.score) && t.score >= 0 && t.score <= max;
       return {
-        analysisId: a.id, name: w?.distribution?.matches?.find(m=>m.sourceName===row.name)?.name ?? row.name, grade: a.grade, section: row.section, subject: a.subject || "المادة غير محددة",
+        analysisId: a.id, name: resultDirectoryName(a,row.name), grade: a.grade, section: row.section, subject: a.subject || "المادة غير محددة",
         score: valid ? t.score : null, max, period, periodic,
         scopeKey: periodic ? JSON.stringify(["periodic", year, term]) : JSON.stringify([year, term, period, t.test]),
         scopeLabel: label || "النتائج المرصودة", order,
