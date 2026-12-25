@@ -131,6 +131,7 @@ REVOKE ALL ON FUNCTION public.result_distribute_one(uuid,timestamptz) FROM PUBLI
 GRANT EXECUTE ON FUNCTION public.result_distribute_one(uuid,timestamptz) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.result_distribution_apply(_overrides jsonb DEFAULT '[]') RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+ #variable_conflict use_column
  DECLARE a record; v jsonb; r jsonb; changed integer:=0; unresolved integer:=0; before_scores text; after_scores text; before_contacts text; before_approvals integer; approval_fingerprint text; parent_fingerprint text; batch uuid; w jsonb; source uuid; dest uuid; fp jsonb; pf jsonb; new_pf jsonb; new_plans jsonb;
  BEGIN IF auth.uid() IS NULL OR NOT has_role(auth.uid(),'admin') THEN RAISE EXCEPTION 'توزيع النتائج متاح للمدير فقط'; END IF;
  LOCK TABLE result_analyses IN SHARE ROW EXCLUSIVE MODE;

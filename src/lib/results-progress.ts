@@ -158,7 +158,7 @@ export function buildPlans(list: AnalysisLike[]): PlanLink[] {
     rowsOf(a).forEach((r) => (base[r.n] = isG(r.s) ? r.s : null));
     const candidate = w?.info?.period || explicitPeriod(`${a.exam_type} ${a.title ?? ""}`) || inferred.get(a.id ?? "") || "other";
     const period: PeriodKey = ["p1", "p2", "final"].includes(candidate) ? candidate : "other";
-    return (w.plans as any[]).map((p): PlanLink => ({ aid: a.id ?? "", id: p.id, title: p.title, type: p.type, subject: a.subject, skills: p.skills ?? "", status: p.status, done: p.sessions?.length ?? 0, planned: p.sessionsPlanned ?? 0, students: p.students ?? [], base, post: p.post ?? {}, max, pass, teachers: split(w?.info?.teacher), grade: baseGrade(a.grade), continuityKey: p.continuityKey, originAnalysisId: p.originAnalysisId, period, year: String(w?.info?.year ?? ""), term: String(w?.info?.term ?? "") }));
+    return (w.plans as any[]).map((p): PlanLink => ({ aid: a.id ?? "", id: p.id, title: p.title, type: p.type, subject: a.subject, skills: p.skills ?? "", status: p.status, done: p.sessions?.length ?? 0, planned: p.sessionsPlanned ?? 0, students: (p.students ?? []).map((n:string)=>resultDirectoryName(a,n)), base, post: Object.fromEntries(Object.entries(p.post ?? {}).map(([n,v])=>[resultDirectoryName(a,n),v])) as Record<string,number|null>, max, pass, teachers: split(w?.info?.teacher), grade: baseGrade(a.grade), continuityKey: p.continuityKey, originAnalysisId: p.originAnalysisId, period, year: String(w?.info?.year ?? ""), term: String(w?.info?.term ?? "") }));
   });
   const latest = new Map<string, { plan: PlanLink; order: string }>();
   const rank: Record<PeriodKey, number> = { p1: 1, p2: 2, final: 3, other: 0 };

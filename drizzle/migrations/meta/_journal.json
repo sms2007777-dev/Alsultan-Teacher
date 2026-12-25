@@ -2108,6 +2108,13 @@
       "when": 1798189107351,
       "tag": "0300_results_distribution_paged_review",
       "breakpoints": true
+    },
+    {
+      "idx": 301,
+      "version": "7",
+      "when": 1798189315489,
+      "tag": "0301_results_distribution_apply_record_fix",
+      "breakpoints": true
     }
   ]
 }

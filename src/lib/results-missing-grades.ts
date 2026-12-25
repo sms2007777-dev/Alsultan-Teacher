@@ -2,6 +2,7 @@ import { resultsFolderRows } from './results-folders';
 import { baseGrade, unifiedClassName } from './grade-order';
 import { specificSectionKey, type AnalysisLike, type PeriodKey } from './results-progress';
 import { followupSubject } from './results-subject-followup';
+import { resultDirectoryName } from './results-distribution-names';
 
 export type MissingGradeRow = { key: string; name: string; grade: number; cls: string; year: string; term: string; period: PeriodKey; subjects: string[]; count: number };
 const nameKey = (s: string) => s.replace(/\s+/g, ' ').trim();
@@ -27,7 +28,7 @@ export function resultsMissingGrades(list: AnalysisLike[]): MissingGradeRow[] {
       const key = JSON.stringify([scope.grade, classKey, scope.year, scope.term, scope.period]);
       const bucket = buckets.get(key) ?? { ...scope, cls, subjects: new Map<string, Snapshot>() };
       // A newer saved class snapshot supersedes the old one, including removed/cleared grades.
-      if (a.subject.trim()) bucket.subjects.set(followupSubject(a.subject), { subject: a.subject.trim(), students: c.students.filter(s => nameKey(s.name)) });
+      if (a.subject.trim()) bucket.subjects.set(followupSubject(a.subject), { subject: a.subject.trim(), students: c.students.filter(s => nameKey(s.name)).map(s=>({...s,name:resultDirectoryName(a,s.name)})) });
       buckets.set(key, bucket);
     }
   }
