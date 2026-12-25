@@ -26,6 +26,7 @@ import { ResultsInsights } from "@/components/results-insights";
 import { ResultsProgress } from "@/components/results-progress";
 import { ResultsPeriodSummary } from "@/components/results-period-summary";
 import { ResultsAnalysisFolders } from "@/components/results-analysis-folders";
+import { ResultsDistribution } from "@/components/results-distribution";
 import { ResultsMissingGrades } from "@/components/results-missing-grades";
 import { TeacherWeaknessReports } from "@/components/teacher-weakness-reports";
 import { resultsFolderRows, resultsScopeChanged, type ResultsFolderScope, type ResultsFolderSearch } from "@/lib/results-folders";
@@ -43,6 +44,8 @@ export const Route = createFileRoute("/_authenticated/teacher-work_/results")({
     ...(typeof raw["resultYear"] === "string" ? { resultYear: raw["resultYear"] } : {}),
     ...(typeof raw["resultTerm"] === "string" ? { resultTerm: raw["resultTerm"] } : {}),
     ...(typeof raw["resultPeriod"] === "string" ? { resultPeriod: raw["resultPeriod"] } : {}),
+    ...(typeof raw["resultClass"] === "string" ? { resultClass: raw["resultClass"] } : {}),
+    ...(typeof raw["resultSubject"] === "string" ? { resultSubject: raw["resultSubject"] } : {}),
     ...(typeof raw["q"] === "string" ? { q: raw["q"] } : {}),
     ...(typeof raw["weakTeacher"] === "string" ? { weakTeacher: raw["weakTeacher"] } : {}),
     ...(typeof raw["weakQ"] === "string" ? { weakQ: raw["weakQ"] } : {}),
@@ -67,7 +70,7 @@ type Student = { name: string; score: number | null; unclear?: boolean };
 type Th = { struggling: number; low: number; mid: number };
 type Analysis = {
   id?: string; title: string; plan_title: string; subject: string; grade: string; section: string; exam_type: string;
-  exam_date: string | null; max_score: number; target_pct: number; thresholds: Th; students: Student[]; ai: ResultsAI | null; baseline_id: string | null; created_at?: string;
+  exam_date: string | null; max_score: number; target_pct: number; thresholds: Th; students: Student[]; ai: ResultsAI | null; baseline_id: string | null; created_at?: string; updated_at?: string;
 };
 const blank = (): Analysis => ({ title: "", plan_title: "", subject: "", grade: "", section: "", exam_type: "", exam_date: null, max_score: 100, target_pct: 80, thresholds: { struggling: 50, low: 65, mid: 85 }, students: [], ai: null, baseline_id: null });
 
@@ -190,6 +193,7 @@ function ResultsPage() {
   const [periods, setPeriods] = useState(false);
   const [missingGrades, setMissingGrades] = useState(false);
   const [weaknessReports, setWeaknessReports] = useState(false);
+  const [distribution, setDistribution] = useState(false);
   const [listLoading, setListLoading] = useState(true);
   const [listError, setListError] = useState("");
   const [insightFromStrug, setInsightFromStrug] = useState(false);
@@ -341,7 +345,7 @@ function ResultsPage() {
 
       <main className="ra-print mx-auto max-w-6xl space-y-5 px-4 pb-16 pt-6 sm:px-8">
         {cur ? (
-          <ResultsWizard analysisId={cur.id} analyses={list} key={cur.id ?? "new"} initial={toWizard(cur, resultsFolderRows(list).find((r) => r.analysis.id === cur.id)?.scope.period)} importFile={async (f) => (await readFile(f, extract as any)).students} onSave={async (w0) => {
+          <ResultsWizard analysisId={cur.id} analyses={list} key={`${cur.id ?? "new"}:${cur.updated_at ?? ""}`} initial={toWizard(cur, resultsFolderRows(list).find((r) => r.analysis.id === cur.id)?.scope.period)} importFile={async (f) => (await readFile(f, extract as any)).students} onSave={async (w0) => {
             if (!w0.info.year.trim() || !w0.info.term || !w0.info.period) { toast.error("حدد العام والفصل الدراسي والفترة قبل الحفظ"); return false; }
             const sc = new Map<string, number | null>();
             w0.classes.slice(0, w0.set.count).forEach((c) => c.st.forEach((s) => { const v = w0.set.mode === "compare" ? s.b : s.a; sc.set(String(s.n).replace(/\s+/g, " ").trim(), typeof v === "number" ? v : null); }));
@@ -354,15 +358,21 @@ function ResultsPage() {
             const oldScope = resultsFolderRows(list).find((r) => r.analysis.id === cur.id)?.scope;
             const moved = cur.id && oldScope && resultsScopeChanged(oldScope, w.info);
             if (moved && !confirm("تغيّر العام أو الفصل أو الفترة. سيُحفظ تحليل جديد ويبقى السابق كما هو؛ هل تريد المتابعة؟")) return false;
-            const q = cur.id && !moved ? supabase.from("result_analyses").update(row as never).eq("id", cur.id).select().single() : supabase.from("result_analyses").insert(row as never).select().single();
-            const { data, error } = await q;
-            if (error) { toast.error("تعذّر الحفظ"); return false; }
+            const { data: result, error } = await supabase.rpc('save_distributed_result', { _id: cur.id && !moved ? cur.id : null as any, _expected: cur.id && !moved ? cur.updated_at ?? null as any : null as any, _row: row as any });
+            if (error) { toast.error(error.message || "تعذّر الحفظ؛ لم يُحفظ أي تعديل"); return false; }
+            const saved = result as unknown as {id:string;ids:string[];unresolved:number};
+            const {data,error:reloadError}=await supabase.from('result_analyses').select('*').eq('id',saved.id).single();
+            if(reloadError || !data){toast.error('حُفظ التحليل؛ أعد تحميل الصفحة لعرض فصوله.');void load();return true;}
+            if(saved.ids.length>1) toast.success(`حُفظت النتائج في ${ar(saved.ids.length)} تحليلات مستقلة حسب الفصول`);
+            if(saved.unresolved) toast.warning(`بقيت ${ar(saved.unresolved)} نتيجة غير مؤكدة في «غير مطابق»؛ يراجعها المدير دون تغيير درجاتها.`);
             if (pr.closed.length) toast.success(`أُغلقت ${ar(pr.closed.length)} خطة بقرار «تحققت الأهداف» مع بقاء سجلاتها: ${pr.closed.map((p) => p.students[0]).join("، ")}`);
-            setCur((c) => (c ? { ...c, ...row, id: (data as any).id } as Analysis : c));
+            setCur(data as unknown as Analysis);
             const savedScope = resultsFolderRows([{ ...cur, ...row, id: (data as any).id }]).at(0)?.scope;
             if (savedScope) changeFolders({ resultGrade: savedScope.grade, resultYear: savedScope.year, resultTerm: savedScope.term, resultPeriod: savedScope.period });
             void load(); return true;
           }} />
+        ) : distribution && isAdmin ? (
+          <ResultsDistribution onBack={()=>setDistribution(false)} onApplied={()=>void load()}/>
         ) : weaknessReports ? (
           <TeacherWeaknessReports list={list} isAdmin={!!isAdmin} search={folderSearch} onChange={changeFolders} onBack={() => setWeaknessReports(false)} loading={listLoading} error={listError} onRetry={() => { void load(); }} />
         ) : missingGrades ? (
@@ -399,6 +409,7 @@ function ResultsPage() {
               <FunctionCard axis="التعليم" icon={Users} onClick={() => setBoard(true)}>لوحة المتابعة</FunctionCard>
               <FunctionCard axis="التعليم" icon={Plus} onClick={() => setCur(blank())}>تحليل جديد</FunctionCard>
               {isAdmin && <FunctionCard axis="الجودة" icon={GraduationCap} onClick={() => void navigate({ to: "/teacher-work/student-levels" })}>بطاقة مستوى الطالب</FunctionCard>}
+              {isAdmin && <FunctionCard axis="التعليم" icon={Users} onClick={()=>setDistribution(true)}>توزيع الطلاب ومراجعة المطابقة</FunctionCard>}
               <FunctionCard axis="الجودة" onClick={() => setSuccess(true)}>تميّز الطلاب ومتابعة التقدم</FunctionCard>
               {isAdmin && <FunctionCard axis="التعليم" icon={ClipboardList} onClick={() => setSessionNeeds(true)}>احتياج الحصص العلاجية والإثرائية</FunctionCard>}
               <FunctionCard axis="الجودة" onClick={() => setProg(true)}>التحليل الشامل والمتابعة</FunctionCard>

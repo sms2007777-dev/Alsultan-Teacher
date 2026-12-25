@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { RESULTS_DEFAULT_YEAR, matchesResultsFolder, resultsFolderRows, type ResultsFolderScope, type ResultsFolderSearch } from "@/lib/results-folders";
 import type { AnalysisLike, PeriodKey } from "@/lib/results-progress";
 import { resultsSubjectFollowup } from "@/lib/results-subject-followup";
+import { compareGradeLabels } from "@/lib/grade-order";
 
 const GRADES = ["", "الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
 const gradeLabel = (grade: number) => GRADES[grade] ? `تحليلات الصف ${GRADES[grade]}` : "تحليلات صفوف أخرى";
@@ -23,7 +24,10 @@ export function ResultsAnalysisFolders<T extends AnalysisLike>({ list, search, o
   const terms = [...new Set(["الأول", "الثاني", ...inGrade.map((r) => r.scope.term)])];
   const inTerm = inGrade.filter((r) => r.scope.term === search.resultTerm);
   const periods: PeriodKey[] = ["p1", "p2", "final", ...(inTerm.some((r) => r.scope.period === "other") ? ["other" as const] : [])];
-  const selected = rows.filter((r) => matchesResultsFolder(r.scope, search) && matches(r.analysis)).map((r) => r.analysis);
+  const scoped = rows.filter((r) => matchesResultsFolder(r.scope, search) && matches(r.analysis)).map((r) => r.analysis);
+  const classes = [...new Set(scoped.map(a => a.grade))].sort(compareGradeLabels);
+  const subjects = [...new Set(scoped.map(a => a.subject))].sort((a,b)=>a.localeCompare(b,'ar'));
+  const selected = scoped.filter(a => (!search.resultClass || a.grade === search.resultClass) && (!search.resultSubject || a.subject === search.resultSubject));
   const count = (n: number) => `${n.toLocaleString("ar-SA")} تحليل`;
   const change = (next: ResultsFolderSearch) => onChange({ ...next, resultYear: year });
   const canCreate = search.resultGrade !== undefined && !!year && !!search.resultTerm && ["p1", "p2", "final"].includes(search.resultPeriod ?? "");
@@ -67,6 +71,7 @@ export function ResultsAnalysisFolders<T extends AnalysisLike>({ list, search, o
       : <>
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-extrabold text-primary">{periodLabel(search.resultPeriod, search.resultTerm ?? "")}</h2><p className="text-sm text-muted-foreground">{gradeLabel(search.resultGrade)} · {year} · {search.resultTerm || "فصل غير محدد"}</p></div><Button variant="outline" onClick={() => change({ resultGrade: search.resultGrade, resultTerm: search.resultTerm })}><ArrowRight className="h-4 w-4" />فترات التحليل</Button></div>
         {canCreate && <Button onClick={() => onNew({ grade: search.resultGrade!, year, term: search.resultTerm!, period: search.resultPeriod as PeriodKey })}><Plus className="h-4 w-4" />تحليل جديد لهذه الفترة</Button>}
+        <div className="grid gap-3 sm:grid-cols-2"><label className="grid gap-1 text-sm font-bold">فصل التحليل<select className="h-11 rounded-xl border border-input bg-background px-3" value={search.resultClass??''} onChange={e=>onChange({...search,resultClass:e.target.value||undefined})}><option value="">كل الفصول — تحليلات مستقلة</option>{classes.map(c=><option key={c}>{c}</option>)}</select></label><label className="grid gap-1 text-sm font-bold">مادة التحليل<select className="h-11 rounded-xl border border-input bg-background px-3" value={search.resultSubject??''} onChange={e=>onChange({...search,resultSubject:e.target.value||undefined})}><option value="">كل المواد</option>{subjects.map(s=><option key={s}>{s}</option>)}</select></label></div>
         {selected.length ? render(selected) : <p className="rounded-xl border border-border bg-card p-5 text-center text-muted-foreground">لا توجد تحليلات محفوظة لهذه الفترة بعد.</p>}
       </>}
   </section>;

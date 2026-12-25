@@ -15,6 +15,7 @@ export type StudentLevelAnalysis = {
     set?: { mode?: "single" | "compare"; max?: number; count?: number; t1?: string; t2?: string };
     classes?: { name: string; st: { n: string; a: number | null; b: number | null }[] }[];
     plans?: { type: string; status?: string; students: string[] }[];
+    distribution?: { matches?: { sourceName: string; name: string; studentId: string; grade: string }[] };
   };
 };
 export type StudentLevelPeriodScore = { score: number | null; max: number };
@@ -111,7 +112,7 @@ function entriesForAnalysis(a: StudentLevelAnalysis, inferredPeriod?: string): E
         : [...new Set([year, term, pName, t.test].filter(Boolean))].join(" · ");
       const valid = !row.unclear && typeof t.score === "number" && Number.isFinite(t.score) && t.score >= 0 && t.score <= max;
       return {
-        analysisId: a.id, name: row.name, grade: a.grade, section: row.section, subject: a.subject || "المادة غير محددة",
+        analysisId: a.id, name: w?.distribution?.matches?.find(m=>m.sourceName===row.name)?.name ?? row.name, grade: a.grade, section: row.section, subject: a.subject || "المادة غير محددة",
         score: valid ? t.score : null, max, period, periodic,
         scopeKey: periodic ? JSON.stringify(["periodic", year, term]) : JSON.stringify([year, term, period, t.test]),
         scopeLabel: label || "النتائج المرصودة", order,

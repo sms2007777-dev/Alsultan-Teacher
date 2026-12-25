@@ -6177,6 +6177,92 @@ export type Database = {
           },
         ]
       }
+      result_distribution_backups: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          payload: NonNullable<Json>
+          source_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          payload: NonNullable<Json>
+          source_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          payload?: NonNullable<Json>
+          source_id?: string | null
+        }
+        Relationships: []
+      }
+      result_distribution_links: {
+        Row: {
+          child_id: string
+          class_key: string
+          source_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          child_id: string
+          class_key: string
+          source_id: string
+        }
+        Update: {
+          child_id?: string
+          class_key?: string
+          source_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "result_distribution_links_child_id_fkey"
+            columns: ["child_id"]
+            isOneToOne: false
+            referencedRelation: "result_analyses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      result_distribution_overrides: {
+        Row: {
+          analysis_id: string
+          source_name: string
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          analysis_id: string
+          source_name: string
+          student_id: string
+        }
+        Update: {
+          analysis_id?: string
+          source_name?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "result_distribution_overrides_analysis_id_fkey"
+            columns: ["analysis_id"]
+            isOneToOne: false
+            referencedRelation: "result_analyses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "result_distribution_overrides_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "communication_contacts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       result_session_needs: {
         Row: {
           academic_year: string
@@ -9756,6 +9842,29 @@ export type Database = {
         Args: { _expected: number; _id: string }
         Returns: number
       }
+      result_class_teacher_ids: {
+        Args: { _class: string; _subject: string }
+        Returns: string[]
+      }
+      result_distribute_one: {
+        Args: { _expected?: string; _id: string }
+        Returns: Json
+      }
+      result_distribution_apply: { Args: { _overrides?: Json }; Returns: Json }
+      result_distribution_matches: {
+        Args: { _id: string }
+        Returns: {
+          candidates: Json
+          class_key: string
+          method: string
+          source_name: string
+          student_id: string
+        }[]
+      }
+      result_distribution_preview: { Args: { _id?: string }; Returns: Json }
+      result_name_overlap: { Args: { _a: string; _b: string }; Returns: number }
+      result_name_parts: { Args: { _name: string }; Returns: string[] }
+      result_subject_key: { Args: { _s: string }; Returns: string }
       save_attendance_daily_note: {
         Args: {
           _date: string
@@ -9839,6 +9948,10 @@ export type Database = {
       }
       save_diagnostic_test: {
         Args: { _approve: boolean; _data: Json; _expected: number; _id: string }
+        Returns: Json
+      }
+      save_distributed_result: {
+        Args: { _expected: string; _id: string; _row: Json }
         Returns: Json
       }
       save_duty_semester: {
