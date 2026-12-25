@@ -10,7 +10,17 @@ export async function loadDistributionPreview(offset = 0): Promise<{rows:Distrib
  return result.data as unknown as {rows:DistributionPreview[];total:number};
 }
 export async function applyDistribution(overrides: DistributionOverride[]): Promise<DistributionResult> {
- const result=await supabase.rpc('result_distribution_apply',{_overrides: overrides});
- if(result.error) throw new Error(result.error.message || 'تعذر توزيع النتائج؛ لم يُحفظ أي تعديل.');
- return result.data as unknown as DistributionResult;
+ const start=await supabase.rpc('result_distribution_begin',{});
+ if(start.error) throw new Error('تعذر حفظ النسخة الاحتياطية؛ لم يبدأ التوزيع.');
+ const batch=start.data as unknown as {backup:string;ids:string[]};
+ let changed=0,unresolved=0;
+ for(const id of batch.ids){
+  const step=await supabase.rpc('result_distribution_step',{_id:id,_backup:batch.backup,_overrides:overrides.filter(v=>v.analysisId===id)});
+  if(step.error) throw new Error(`توقف التوزيع عند أحد التحليلات: ${step.error.message}. حُفظت النسخة الأصلية والخطوات المكتملة؛ أعد المحاولة دون حذف نتائج.`);
+  const result=step.data as unknown as {changed:boolean;unresolved:number};
+  changed+=Number(result.changed);unresolved+=result.unresolved;
+ }
+ const end=await supabase.rpc('result_distribution_finish',{_backup:batch.backup});
+ if(end.error) throw new Error(`اكتملت خطوات الفصل ولم يكتمل التحقق النهائي: ${end.error.message}. النسخة الأصلية محفوظة.`);
+ return {...end.data as unknown as DistributionResult,changed,unresolved};
 }

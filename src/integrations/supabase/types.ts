@@ -9851,6 +9851,11 @@ export type Database = {
         Returns: Json
       }
       result_distribution_apply: { Args: { _overrides?: Json }; Returns: Json }
+      result_distribution_begin: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      result_distribution_finish: { Args: { _backup: string }; Returns: Json }
       result_distribution_matches: {
         Args: { _id: string }
         Returns: {
@@ -9866,6 +9871,10 @@ export type Database = {
         Returns: Json
       }
       result_distribution_preview: { Args: { _id?: string }; Returns: Json }
+      result_distribution_step: {
+        Args: { _backup: string; _id: string; _overrides?: Json }
+        Returns: Json
+      }
       result_name_overlap: { Args: { _a: string; _b: string }; Returns: number }
       result_name_parts: { Args: { _name: string }; Returns: string[] }
       result_subject_key: { Args: { _s: string }; Returns: string }

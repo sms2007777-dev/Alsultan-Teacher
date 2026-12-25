@@ -221,7 +221,7 @@ function ResultsPage() {
       setListLoading(false);
       return;
     }
-    setList((data ?? []).map((d: any) => ({ ...d, max_score: Number(d.max_score), target_pct: Number(d.target_pct), wizard: d.wizard?.classes ? { ...d.wizard, classes: [...d.wizard.classes.slice(0, d.wizard.set?.count ?? d.wizard.classes.length).sort(byGrade((c: any) => c.name, (c: any) => c.name)), ...d.wizard.classes.slice(d.wizard.set?.count ?? d.wizard.classes.length)] } : d.wizard })).sort(byGrade((d: any) => d.grade, (d: any) => d.section)));
+    setList((data ?? []).filter((d:any)=>!d.wizard?.distributionEmpty).map((d: any) => ({ ...d, max_score: Number(d.max_score), target_pct: Number(d.target_pct), wizard: d.wizard?.classes ? { ...d.wizard, classes: [...d.wizard.classes.slice(0, d.wizard.set?.count ?? d.wizard.classes.length).sort(byGrade((c: any) => c.name, (c: any) => c.name)), ...d.wizard.classes.slice(d.wizard.set?.count ?? d.wizard.classes.length)] } : d.wizard })).sort(byGrade((d: any) => d.grade, (d: any) => d.section)));
     setListLoading(false);
   };
   const { isAdmin } = Route.useRouteContext() as any;
