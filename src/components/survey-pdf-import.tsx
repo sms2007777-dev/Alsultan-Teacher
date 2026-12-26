@@ -34,7 +34,8 @@ export function SurveyPdfImport({ onApply }: { onApply: (draft: SurveyPdfDraft, 
         toast.success("اكتمل الاستخراج؛ راجع البنود قبل إدراجها وحفظها");
       } finally { await doc.loadingTask.destroy(); }
     } catch (error) {
-      toast.error(error instanceof Error && !error.message.includes("Zod") ? error.message : "لم تُقرأ بنود واضحة؛ جرّب ملفًا أوضح");
+      const message = error instanceof Error ? error.message : "";
+      toast.error(message && !message.includes('"code"') && !message.includes("Zod") ? message : "لم تُقرأ بنود واضحة أو تجاوزت الصفحات حد الحجم؛ ارفع ملفًا أوضح أو أقل حجمًا");
     } finally { setBusy(false); setProgress(""); }
   }
   const field = "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm";

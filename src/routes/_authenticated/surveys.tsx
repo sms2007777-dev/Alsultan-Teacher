@@ -105,7 +105,7 @@ export function SurveysPage({ embedded = false }: { embedded?: boolean }) {
 }
 
 function SurveyChip({ s, n, onOpen }: { s: Survey; n: number; onOpen: () => void }) {
-  return <button onClick={onOpen} className="flex w-full items-center justify-between gap-2 rounded-lg bg-muted/60 px-2.5 py-1.5 text-right text-xs hover:bg-muted">
+  return <button data-testid={`survey-${s.id}`} onClick={onOpen} className="flex w-full items-center justify-between gap-2 rounded-lg bg-muted/60 px-2.5 py-1.5 text-right text-xs hover:bg-muted">
     <span className="truncate">{s.title}</span>
     <span className={`shrink-0 rounded-full px-2 py-0.5 ${s.is_open ? "bg-primary text-primary-foreground" : "bg-background"}`}>{s.is_open ? "مفتوحة" : "مغلقة"} · {ar(n)}</span>
   </button>;
