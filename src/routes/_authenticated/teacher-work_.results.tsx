@@ -21,6 +21,7 @@ import { RemedialOfficialEditor, PlanApprovalLabel } from "@/components/remedial
 import { DiagnosticPlans } from "@/components/diagnostic-remedy";
 import { ParentCards } from "@/components/parent-card";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { ResultsInsights } from "@/components/results-insights";
 import { ResultsProgress } from "@/components/results-progress";
@@ -179,6 +180,8 @@ function ResultsPage() {
   };
   const [list, setList] = useState<Analysis[]>([]);
   const [cur, setCur] = useState<Analysis | null>(null);
+  const [history, setHistory] = useState<{id:string;title:string;payload:{analysis:Analysis}}[]>([]);
+  const [oldVersion, setOldVersion] = useState<{title:string;analysis:Analysis}|null>(null);
   const [busy, setBusy] = useState("");
   const [showTh, setShowTh] = useState(false);
   const [strug, setStrug] = useState(false);
@@ -223,6 +226,14 @@ function ResultsPage() {
     }
     setList((data ?? []).filter((d:any)=>!d.wizard?.distributionEmpty).map((d: any) => ({ ...d, max_score: Number(d.max_score), target_pct: Number(d.target_pct), wizard: d.wizard?.classes ? { ...d.wizard, classes: [...d.wizard.classes.slice(0, d.wizard.set?.count ?? d.wizard.classes.length).sort(byGrade((c: any) => c.name, (c: any) => c.name)), ...d.wizard.classes.slice(d.wizard.set?.count ?? d.wizard.classes.length)] } : d.wizard })).sort(byGrade((d: any) => d.grade, (d: any) => d.section)));
     setListLoading(false);
+    const versions: typeof history = [];
+    for (;;) {
+      const {data: page,error} = await supabase.from('result_analysis_history').select('id,title,payload').order('saved_at',{ascending:false}).order('id').range(versions.length,versions.length+299);
+      if(error){toast.error('تعذر تحميل النسخ السابقة؛ أعد المحاولة.');break;}
+      if(!page?.length)break;
+      versions.push(...page as unknown as typeof history);
+    }
+    setHistory(versions);
   };
   const { isAdmin } = Route.useRouteContext() as any;
   const [me, setMe] = useState<string | null>(null);
@@ -345,7 +356,7 @@ function ResultsPage() {
 
       <main className="ra-print mx-auto max-w-6xl space-y-5 px-4 pb-16 pt-6 sm:px-8">
         {cur ? (
-          <ResultsWizard analysisId={cur.id} analyses={list} key={`${cur.id ?? "new"}:${cur.updated_at ?? ""}`} initial={toWizard(cur, resultsFolderRows(list).find((r) => r.analysis.id === cur.id)?.scope.period)} importFile={async (f) => (await readFile(f, extract as any)).students} onSave={async (w0) => {
+          <ResultsWizard analysisId={cur.id} analyses={list} key={`${cur.id ?? "new"}:${cur.updated_at ?? ""}`} initial={toWizard(cur, resultsFolderRows(list).find((r) => r.analysis.id === cur.id)?.scope.period)} importFile={async (f) => (await readFile(f, extract as any)).students} onSave={async (w0, revision) => {
             if (!w0.info.year.trim() || !w0.info.term || !w0.info.period) { toast.error("حدد العام والفصل الدراسي والفترة قبل الحفظ"); return false; }
             const sc = new Map<string, number | null>();
             w0.classes.slice(0, w0.set.count).forEach((c) => c.st.forEach((s) => { const v = w0.set.mode === "compare" ? s.b : s.a; sc.set(String(s.n).replace(/\s+/g, " ").trim(), typeof v === "number" ? v : null); }));
@@ -358,7 +369,7 @@ function ResultsPage() {
             const oldScope = resultsFolderRows(list).find((r) => r.analysis.id === cur.id)?.scope;
             const moved = cur.id && oldScope && resultsScopeChanged(oldScope, w.info);
             if (moved && !confirm("تغيّر العام أو الفصل أو الفترة. سيُحفظ تحليل جديد ويبقى السابق كما هو؛ هل تريد المتابعة؟")) return false;
-            const { data: result, error } = await supabase.rpc('save_distributed_result', { _id: cur.id && !moved ? cur.id : null as any, _expected: cur.id && !moved ? cur.updated_at ?? null as any : null as any, _row: row as any });
+            const { data: result, error } = await supabase.rpc('save_result_revision', { _id: cur.id && !moved ? cur.id : null as any, _expected: cur.id && !moved ? cur.updated_at ?? null as any : null as any, _row: row as any, _previous: revision?.previous as any ?? [], _choice: revision?.choice ?? null as any });
             if (error) { toast.error(error.message || "تعذّر الحفظ؛ لم يُحفظ أي تعديل"); return false; }
             const saved = result as unknown as {id:string;ids:string[];unresolved:number};
             const {data,error:reloadError}=await supabase.from('result_analyses').select('*').eq('id',saved.id).single();
@@ -436,9 +447,11 @@ function ResultsPage() {
                   </div>
                 ); })}
               </div>} />
+            {history.length > 0 && <section aria-label="النسخ السابقة المؤرخة" className={`${card} mt-5 space-y-3`}><h2 className="font-bold text-primary">النسخ السابقة المؤرخة</h2><p className="text-sm text-muted-foreground">للاطلاع فقط؛ لا تدخل في نتائج الطلاب الحالية أو إحصائياتها.</p>{history.filter(v=>match(v.payload.analysis,q)).map(v=><Button key={v.id} variant="outline" className="h-auto w-full whitespace-normal justify-start text-right" onClick={()=>setOldVersion({title:v.title,analysis:v.payload.analysis})}>{v.title}</Button>)}</section>}
           </div>
         )}
       </main>
+      <Dialog open={!!oldVersion} onOpenChange={open=>{if(!open)setOldVersion(null);}}><DialogContent dir="rtl" className="max-h-[85vh] overflow-y-auto"><DialogTitle>{oldVersion?.title}</DialogTitle><DialogDescription>نسخة محفوظة للاطلاع دون تغيير النتائج الحالية.</DialogDescription>{oldVersion && <><p>{oldVersion.analysis.subject} · {oldVersion.analysis.grade}</p><table className="w-full text-sm"><thead><tr><th className="text-right">الطالب</th><th>الدرجة</th></tr></thead><tbody>{oldVersion.analysis.students.map((s,i)=><tr key={i}><td className="py-2">{s.name}</td><td className="text-center">{s.score??'لم تُرصد'} / {oldVersion.analysis.max_score}</td></tr>)}</tbody></table>{((wizOf(oldVersion.analysis).plans??[]) as Plan[]).map(p=><section key={p.id} className="rounded-lg border border-border p-3"><h3 className="font-bold">{p.title}</h3><p>{p.students.join('، ')}</p><p>{p.skills}</p><p>{p.activities}</p><p>{p.notes}</p></section>)}</>}</DialogContent></Dialog>
       <div className="ra-quick">{pp?.kind === "analysis" ? <AnalysisPrintDoc a={pp.a} /> : pp?.kind === "plan" ? <PlanQuickPrint a={pp.a} p={pp.p} /> : null}</div>
       {steps && <RemedialOfficialEditor analysisId={steps.a.id} plan={steps.p} currentScore={studentsOf(steps.a).find(s => s.n === steps.p.students[0])?.score ?? null} currentMax={Number(wizOf(steps.a).set?.max) || steps.a.max_score} currentPeriod={wizInfo(steps.a).period} onClose={() => setSteps(null)} onSaved={() => { void load(); }} />}
       {parent && <ParentCards analysisId={parent.a.id} analyses={list} key={`${parent.a.id}-${parent.p.id}`} plan={parent.p} students={studentsOf(parent.a)} max={Number(wizOf(parent.a).set?.max) || parent.a.max_score} info={{ subject: parent.a.subject, grade: gradeDisplay(parent.a.grade), school: wizInfo(parent.a).school, teacher: wizInfo(parent.a).teacher, whole: parent.whole }} onClose={() => setParent(null)} onSave={async (name, draft) => {

@@ -13,6 +13,8 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/compone
 import { addResultsStudent, resultsGradeRegister } from '@/lib/results-grade-entry';
 import { PERIODS, type PeriodKey } from "@/lib/results-progress";
 import { sectionNumber, teacherClassFill, teacherScopeOptions, type ScopeOption } from "@/lib/results-teacher-scope";
+import { previousResults, type RevisionChoice } from '@/lib/results-revisions';
+import { Button } from '@/components/ui/button';
 
 /* ======== النموذج ======== */
 export type WStudent = { n: string; a: number | null; b: number | null };
@@ -80,10 +82,16 @@ const splitT = (s: string) => s.split("،").map((x) => x.trim()).filter(Boolean)
 export function ResultsWizard({ initial, onSave, importFile, analysisId, analyses }: {
   analysisId?: string | undefined;
   analyses?: SuccessAnalysis[];
-  initial: WState; onSave: (w: WState) => Promise<boolean>;
+  initial: WState; onSave: (w: WState, revision?: RevisionChoice) => Promise<boolean>;
   importFile: (f: File) => Promise<{ name: string; score: number | null }[]>;
 }) {
   const [W, setW] = useState<WState>(initial);
+  const previous = analysisId ? [] : previousResults(analyses ?? [], W.info);
+  const revisionKey = previous.map(a => `${a.id}:${(a as {updated_at?:string}).updated_at ?? ''}`).sort().join('|');
+  const [revision, setRevision] = useState<{key:string;value:RevisionChoice} | null>(null);
+  const [dismissedRevision, setDismissedRevision] = useState('');
+  const needsRevision = !!revisionKey && revision?.key !== revisionKey;
+  const chooseRevision = (choice:'keep'|'delete') => setRevision({key:revisionKey,value:{choice,previous:previous.map(a=>({id:a.id!,updated_at:(a as {updated_at?:string}).updated_at??null}))}});
   const [gradePrint, setGradePrint] = useState<number | 'all' | null>(null);
   const [newStudent, setNewStudent] = useState<{ name: string; a: string; b: string } | null>(null);
   const [step, setStep] = useState(0);
@@ -255,7 +263,8 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId, analyse
   };
   const save = async () => {
     if (!W.info.year.trim() || !W.info.term || !W.info.period) { toast.error("حدد العام والفصل الدراسي والفترة قبل الحفظ"); return; }
-    setBusy("save"); const ok = await onSave(W); setBusy(""); if (ok) toast.success("تم الحفظ");
+    if (needsRevision) { setDismissedRevision(''); toast.error('اختر ما تريد فعله بالتحليل السابق قبل الحفظ'); return; }
+    setBusy("save"); const ok = await onSave(W, revision?.key === revisionKey ? revision.value : undefined); setBusy(""); if (ok) toast.success("تم الحفظ");
   };
   // Plans follow the displayed period's actual score; period averages remain in their own dashboards.
   const planStudents = all.map((s) => { const value = s[C.CMP ? "b" : "a"]; return { n: s.n, c: s.c, score: isG(value) ? value : null }; });
@@ -339,6 +348,13 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId, analyse
     <div className="space-y-4">
       <style>{`@media print{.rw-screen{display:none!important}.rw-print{display:block!important}}.rw-print{display:none}`}</style>
       {/* شريط الخطوات */}
+      <Dialog open={needsRevision && dismissedRevision !== revisionKey} onOpenChange={open=>{if(!open)setDismissedRevision(revisionKey);}}>
+        <DialogContent dir="rtl"><DialogTitle>يوجد تحليل سابق لهذا الفصل</DialogTitle><DialogDescription>لن يتغير السابق الآن. عند حفظ التحليل الجديد، هل تريد حذف محتوى السابق أم الاحتفاظ به نسخة مؤرخة؟</DialogDescription>
+          <p className="text-sm">{previous.map(a=>a.title).join('، ')}</p>
+          <Button type="button" onClick={()=>chooseRevision('keep')}>الاحتفاظ بالسابق بتاريخ قديم</Button>
+          <Button type="button" variant="destructive" onClick={()=>chooseRevision('delete')}>حذف السابق عند حفظ الجديد</Button>
+        </DialogContent>
+      </Dialog>
       <div className="rw-screen no-print grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7">
         {STEPS.map((s, i) => (
           <button key={s} onClick={() => setStep(i)} className={`flex items-center gap-2 rounded-xl border p-2 text-sm font-bold transition ${step === i ? "border-primary bg-primary text-primary-foreground shadow" : "border-border bg-card text-primary hover:border-gold"}`}>

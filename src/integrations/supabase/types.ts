@@ -6177,6 +6177,42 @@ export type Database = {
           },
         ]
       }
+      result_analysis_history: {
+        Row: {
+          analysis_id: string
+          created_by: string
+          id: string
+          payload: NonNullable<Json>
+          saved_at: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          analysis_id: string
+          created_by: string
+          id?: string
+          payload: NonNullable<Json>
+          saved_at: string
+          title: string
+        }
+        Update: {
+          analysis_id?: string
+          created_by?: string
+          id?: string
+          payload?: NonNullable<Json>
+          saved_at?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "result_analysis_history_analysis_id_fkey"
+            columns: ["analysis_id"]
+            isOneToOne: false
+            referencedRelation: "result_analyses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       result_distribution_backups: {
         Row: {
           created_at: string
@@ -10064,6 +10100,16 @@ export type Database = {
             }
             Returns: Json
           }
+      save_result_revision: {
+        Args: {
+          _choice?: string
+          _expected: string
+          _id: string
+          _previous?: Json
+          _row: Json
+        }
+        Returns: Json
+      }
       save_school_plan_items: {
         Args: {
           _expected: string
