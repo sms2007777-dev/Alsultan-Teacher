@@ -125,7 +125,7 @@ function CertificatesPage() {
 
   if (printing) return (
     <div dir="rtl" className="cert-print">
-      <style>{`@media print{@page{size:A4 landscape;margin:0}.no-print{display:none!important}} .cert-page{width:297mm;height:210mm;page-break-after:always;break-after:page;overflow:hidden}`}</style>
+      <style>{`@media print{@page{size:A4 landscape;margin:0}.no-print{display:none!important}} .cert-page{width:297mm;height:210mm;position:relative;page-break-after:always;break-after:page;overflow:hidden}.cert-page:last-child{page-break-after:auto;break-after:auto}`}</style>
       <div className="no-print flex gap-2 p-4"><button onClick={() => setPrinting(null)} className="rounded-lg border border-border px-4 py-2 text-sm">رجوع</button><button onClick={() => printPage()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">طباعة</button></div>
       {printing.map((c) => <div key={c.id} className="cert-page"><Certificate c={c} school={school.name} /></div>)}
     </div>
@@ -238,7 +238,7 @@ function Certificate({ c, school }: { c: Cert; school: string }) {
           <div style={{ fontFamily: d.titleFont, fontSize: 40, fontWeight: 700, margin: "10px 0", borderBottom: `2px solid ${d.accent}`, padding: "0 40px 6px" }}>{c.recipient_name}</div>
           <div style={{ fontSize: d.compact ? 22 : 21, lineHeight: 2, maxWidth: 860, marginTop: 10, flex: 1 }}>{fillName(c.body, c.recipient_name)}</div>
           <div style={{ width: "100%", display: "flex", justifyContent: c.signers.length > 1 ? "space-between" : "flex-end", padding: "0 40px", fontSize: 17 }}>
-            {c.signers.map((s) => <div key={s.title} style={{ textAlign: "center", minWidth: 200 }}><div style={{ fontWeight: 700, color: d.accent }}>{s.title}</div><div style={{ marginTop: 4 }}>{s.name}</div><div style={{ marginTop: 18 }}>التوقيع: ................</div></div>)}
+            {c.signers.map((s) => <div key={s.title} style={{ textAlign: "center", minWidth: 200 }}><div style={{ fontWeight: 700, color: d.accent }}>{s.title}</div>{s.title === "مدير المدرسة" ? <div data-principal-signature style={{ height: 64, marginTop: 4, position: "relative" }} /> : <><div style={{ marginTop: 4 }}>{s.name}</div><div style={{ marginTop: 18 }}>التوقيع: ................</div></>}</div>)}
           </div>
         </div>
       </div>
