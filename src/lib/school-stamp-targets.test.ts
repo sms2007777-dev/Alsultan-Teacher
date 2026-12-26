@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { leafStampTargets } from './school-stamp-targets';
+import { leafStampTargets, SCHOOL_STAMP_TARGETS } from './school-stamp-targets';
 
 type Target = { id: string; contains: (other: Target) => boolean };
 describe('ختم المطبوعات', () => {
@@ -14,4 +14,10 @@ describe('ختم المطبوعات', () => {
     expect(leafStampTargets([report])).toEqual([report]);
     expect(leafStampTargets<Target>([])).toEqual([]);
   });
+});
+it('يستهدف مستند الإشراف لا شاشة تحريره ويشمل تقرير الانصراف', () => {
+  const targets = SCHOOL_STAMP_TARGETS.split(',');
+  expect(targets).toContain('.sup-doc');
+  expect(targets).not.toContain('.sup-print');
+  expect(targets).toContain('.nodep-doc');
 });

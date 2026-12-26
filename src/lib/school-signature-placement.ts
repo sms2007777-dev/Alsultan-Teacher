@@ -44,6 +44,6 @@ export function principalSignatureAnchor(target: HTMLElement): HTMLElement | nul
   // Reuse the existing handwritten-signature line, below the saved name, without adding height.
   const placeholders = Array.from(area.querySelectorAll<HTMLElement>('p,div,span')).filter(el => !el.children.length && /^(?:التوقيع\s*[:：]?\s*)?[.\s…ـ_\-]+(?:\s*\(معتمد\))?$/.test(el.textContent ?? ''));
   if (placeholders.length) return placeholders.at(-1) ?? area;
-  const name = Array.from(area.children).filter((el): el is HTMLElement => el instanceof HTMLElement && !el.contains(label) && !/التوقيع|الختم/.test(el.textContent ?? '')).at(-1);
-  return name ?? label;
+  const name = Array.from(area.children).filter((el): el is HTMLElement => el instanceof HTMLElement && !el.matches('br,img,style,script') && !!el.textContent?.trim() && !el.contains(label) && !/التوقيع|الختم/.test(el.textContent ?? '')).at(-1);
+  return name ?? area;
 }

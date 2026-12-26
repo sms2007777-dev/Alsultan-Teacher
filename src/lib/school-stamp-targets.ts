@@ -3,7 +3,7 @@ export const SCHOOL_STAMP_TARGETS = [
   '[data-school-stamp-target]', '.student-level-print', '.cert-page', '.rc-print', '.print-doc',
   '.assembly-week-print', '.cf-content', '.alert-print-doc', '.fairness-print-doc',
   '.deduction-document', '.attendance-rate-print', '.lr-print', '.pf-print',
-  '.permission-print', '.sup-print', '.today-print', '#report-print-slot', '.duty-doc', '.abs-rep-doc', '.tp-doc',
+  '.permission-print', '.sup-doc', '.today-print', '#report-print-slot', '.duty-doc', '.abs-rep-doc', '.tp-doc',
   '.ex-question-content', '.ex-committee-content', '.ex-decision', '.ex-print',
   '.md-print', '.an-print', '.tw-print', '.cur-print', '.ra-print',
   '.gp', '.pdp-print', '.plcr-sheet', '.plc-sheet', '.ws-print', '.vol-print',
@@ -12,7 +12,7 @@ export const SCHOOL_STAMP_TARGETS = [
   '.hadouri-print-content', '.comp-print', '.weekly-document', '.agenda-print',
   '.needs-print', '.self-eval-document', '.result-plan-print', '.rw-print',
   '.staff-performance-print', '.ee-print', '.impact-print', '.plan-print',
-  '.dl-print', '.mentor-print', '.print-portrait',
+  '.dl-print', '.mentor-print', '.print-portrait', '.nodep-doc',
 ].join(',');
 
 /** Prefer a leaf document over its wrapper to avoid stamping the same page twice. */

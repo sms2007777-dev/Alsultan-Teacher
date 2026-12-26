@@ -19,7 +19,7 @@ async def main():
   async def select_signature(stamp=False,html=None):
    dialog=page.get_by_role('dialog',name='الختم والتوقيع',exact=True)
    await expect(dialog).to_be_visible()
-   if html is not None:await page.evaluate('''html=>{const sheets=document.querySelectorAll('.cert-page');sheets[0].innerHTML='<div style="padding:50px">'+html+'</div>';sheets[1].remove();}''',html)
+   if html is not None:await page.evaluate('''html=>{const sheets=document.querySelectorAll('.cert-page');const original=Array.from(sheets[0].childNodes);const parent=sheets[1].parentNode;const sibling=sheets[1].nextSibling;sheets[0].innerHTML='<div style="padding:50px">'+html+'</div>';sheets[1].remove();window.addEventListener('afterprint',()=>{sheets[0].replaceChildren(...original);parent.insertBefore(sheets[1],sibling);},{once:true,capture:true});}''',html)
    await dialog.get_by_role('button',name='توقيع مدير المدرسة توقيع المدير',exact=True).click()
    if stamp:await dialog.get_by_role('button',name='ختم المدرسة المعتمد ختم المدرسة',exact=True).click()
    await dialog.get_by_role('button',name='متابعة مع المحدد',exact=True).click()
@@ -60,7 +60,7 @@ async def main():
     await page.get_by_role('button',name='طباعة كل النتائج (٢)',exact=True).click();await select_signature(html=html)
     await expect(page.get_by_role('img',name='توقيع مدير المدرسة',exact=True)).to_have_count(1)
     if slug!='no-title':
-     await expect(page.get_by_text('اسم المدير الموجود',exact=True)).to_have_count(1)
+     assert await page.evaluate('document.querySelector(".cert-page").textContent.split("اسم المدير الموجود").length-1')==1
      geometry=await page.evaluate('''()=>{const sig=document.querySelector('.school-document-signature').getBoundingClientRect();const walk=document.createTreeWalker(document.querySelector('.cert-page'),NodeFilter.SHOW_TEXT);while(walk.nextNode()){if(walk.currentNode.textContent.includes('اسم المدير الموجود')){let range=document.createRange();range.selectNodeContents(walk.currentNode);let name=range.getBoundingClientRect();return {below:sig.top>=name.bottom-1};}}}''')
      assert geometry['below'],(slug,geometry)
     await pdf(slug,1);await finish()

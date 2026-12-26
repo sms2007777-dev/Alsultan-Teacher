@@ -1,7 +1,7 @@
 import { mergeDual } from "@/lib/people";
-import { printPage } from "@/lib/print";
+import { printPageWithOptions } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, ShieldCheck, Sparkles, Plus, Minus, X, Ban, Save, Trash2, Printer, Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
@@ -32,6 +32,7 @@ const ar = (n: number) => n.toLocaleString("ar-SA", { useGrouping: false });
 const coll = new Intl.Collator("ar-SA");
 
 function SupervisionPage() {
+  const printRef = useRef<HTMLDivElement>(null);
   const { isAdmin, user } = Route.useRouteContext();
   const [people, setPeople] = useState<Person[]>([]);
   const [grid, setGrid] = useState<Slot[][]>([[], [], [], [], []]);
@@ -131,7 +132,7 @@ function SupervisionPage() {
     <div className="min-h-screen bg-background pb-28" dir="rtl">
       <style>{`.sup-doc{display:none}@media print{@page{size:A4 portrait;margin:10mm 12mm} body *{visibility:hidden} header{display:none!important} .sup-doc,.sup-doc *{visibility:visible} .sup-doc{display:block;position:absolute;inset:0;background:var(--print-paper);color:var(--print-ink)} .no-print{display:none!important}}`}</style>
       <datalist id="sup-locs">{["الساحة الرئيسية", "المقصف", "الممرات", "دورات المياه", "البوابة", "الملاعب", "المصلى", "الدور العلوي"].map((l) => <option key={l} value={l} />)}</datalist>
-      <div className="sup-doc" dir="rtl" style={{ fontSize: "10.5pt" }}>
+      <div ref={printRef} className="sup-doc" dir="rtl" style={{ fontSize: "10.5pt" }}>
           <PrintHeader />
         <h2 style={{ textAlign: "center", fontSize: "14pt", fontWeight: 700, margin: "4px 0 8px" }}>جدول الإشراف على الفسحة</h2>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
@@ -162,7 +163,7 @@ function SupervisionPage() {
             <h1 className="font-display text-lg">الإشراف على الفسحة</h1>
             <p className="text-xs text-muted-foreground">جدول أسبوعي · {ar(total)} من {ar(need)} مقعد إشراف</p>
           </div>
-          <button onClick={() => printPage()} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card hover:border-gold" aria-label="طباعة"><Printer className="h-4 w-4" /></button>
+          <button onClick={() => { if (printRef.current) void printPageWithOptions({ source: printRef.current, printCss: ".sup-doc{display:block!important;position:static!important;inset:auto!important}" }); }} className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-card hover:border-gold" aria-label="طباعة"><Printer className="h-4 w-4" /></button>
         </div>
       </header>
 
