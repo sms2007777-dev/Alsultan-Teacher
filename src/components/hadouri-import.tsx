@@ -10,8 +10,8 @@ import { attendanceNoteFor, combinedAttendanceNote, noteAttendanceStatus, ATTEND
 import { PrintHeader } from '@/components/print-header';
 import { PdfPages } from '@/components/pdf-pages';
 import { printPage } from '@/lib/print';
-import { loadHadouriDay, saveHadouriDay, correctHadouriRecord, saveAttendanceExclusion, riyadhToday } from '@/lib/hadouri.functions';
-import { dailyHadouriRows, parseDeparture, nextHadouriDate, draftFromLine, morningMinutes, parseArrival, personKey, rowProblem, shiftForDate, validHadouriDate, type HadouriDraft } from '@/lib/hadouri';
+import { loadHadouriDay, saveHadouriDay, correctHadouriRecord, correctHadouriDeparture, saveAttendanceExclusion, riyadhToday } from '@/lib/hadouri.functions';
+import { dailyHadouriRows, correctedDeparture, parseDeparture, nextHadouriDate, draftFromLine, morningMinutes, parseArrival, personKey, rowProblem, shiftForDate, validHadouriDate, type HadouriDraft } from '@/lib/hadouri';
 import { readHadouriExcel, readHadouriLines } from '@/lib/hadouri-pdf';
 import { useAttendanceRefresh } from '@/hooks/use-attendance-refresh';
 
@@ -22,6 +22,11 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
   const loadDay = useServerFn(loadHadouriDay), saveDay = useServerFn(saveHadouriDay);
   const [date, setDate] = useState('');
   const correctRecord = useServerFn(correctHadouriRecord);
+  const correctDeparture = useServerFn(correctHadouriDeparture);
+  const [departureEditor, setDepartureEditor] = useState<{ person: Day['people'][number]; date: string; expected: Day['state']; time: string | null; label: string } | null>(null);
+  const [departureMode, setDepartureMode] = useState<'next' | 'missing'>('next');
+  const [departureBusy, setDepartureBusy] = useState(false);
+  const [departureError, setDepartureError] = useState('');
   const saveExclusion = useServerFn(saveAttendanceExclusion);
   const [excludePerson, setExcludePerson] = useState<Day["people"][number] | null>(null);
   const [excludeScope, setExcludeScope] = useState("day");
@@ -46,7 +51,7 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
   const printRef = useRef<HTMLDivElement>(null);
   useEffect(() => { setDate(initialDate || riyadhToday()); }, [initialDate]);
   useAttendanceRefresh(() => {
-    if (!date || busy || loading || rows.length || printing || noteEditor || excludePerson || noteBusy) return;
+    if (!date || busy || loading || rows.length || printing || noteEditor || excludePerson || noteBusy || departureEditor || departureBusy) return;
     setReload(n => n + 1);
   });
   useEffect(() => {
@@ -152,6 +157,30 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
     } catch (e) { setNoteError(e instanceof Error ? e.message : 'تعذر حفظ الملاحظة'); }
     finally { setNoteBusy(false); }
   }
+  function openDeparture(p: typeof daily[number]) {
+    if (!day) return;
+    const identities = [p, ...(p.aliases ?? [])];
+    const entries = day.state.entries.filter(e => identities.some(a => a.id === e.person_id && a.staff === e.is_staff));
+    const time = entries.find(e => e.departure_time)?.departure_time ?? null;
+    setDepartureEditor({ person: p, date, expected: day.state, time, label: p.departure });
+    setDepartureMode(time ? 'next' : 'missing'); setDepartureError(''); setSuccess('');
+  }
+  async function persistDeparture() {
+    if (!departureEditor || dayOff) return;
+    setDepartureBusy(true); setDepartureError('');
+    try {
+      const editor = departureEditor, p = editor.person;
+      const identities = [p, ...(p.aliases ?? [])];
+      const expected = correctedDeparture({ person_id: p.id, is_staff: p.staff, status: 'present', arrival_time: null, minutes: 0, departure_time: editor.time }, editor.date, departureMode);
+      await correctDeparture({ data: { date: editor.date, personId: p.id, isStaff: p.staff, mode: departureMode, expected: editor.expected } });
+      const fresh = await loadDay({ data: { date: editor.date } });
+      setDay(fresh);
+      const entries = fresh.state.entries.filter(e => identities.some(a => a.id === e.person_id && a.staff === e.is_staff));
+      if (!entries.length || entries.some(e => departureMode === 'missing' ? !!e.departure_time || !!e.departure_date : e.departure_time && (e.departure_time !== expected.departure_time || e.departure_date !== expected.departure_date))) throw new Error('تغير الانصراف بعد الحفظ؛ راجع السجل المحدث');
+      setDepartureEditor(null); setSuccess(departureMode === 'next' ? 'تم تحويل الانصراف إلى اليوم التالي والتحقق من السجل' : 'تم حفظ لا يوجد انصراف والتحقق من السجل');
+    } catch (e) { setDepartureError(e instanceof Error ? e.message : 'تعذر حفظ تصحيح الانصراف'); }
+    finally { setDepartureBusy(false); }
+  }
   async function updateExclusion(p: Day['people'][number], scope: string, excluded: boolean) {
     if (!day) return;
     setNoteBusy(true); setMessage('');
@@ -165,11 +194,11 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
     } catch (e) { setMessage(e instanceof Error ? e.message : 'تعذر حفظ الاستبعاد'); }
     finally { setNoteBusy(false); }
   }
-  const disabledEdit = busy || loading || printing || noteBusy || rows.length > 0 || !!dayOff;
-  const renderTable = (editable: boolean) => <table className="w-full min-w-[680px] text-sm"><thead><tr className="border-b border-border bg-muted/50 text-right text-xs">{['م', 'الاسم', 'العمل', 'الحالة', 'وقت الحضور', 'وقت الانصراف', 'دقائق التأخر', 'ملاحظات'].map(h => <th key={h} className="px-3 py-3 font-semibold">{h}</th>)}</tr></thead><tbody>{daily.map((p, i) => <tr key={personKey(p)} className="border-b border-border"><td className="px-3 py-3">{ar(i + 1)}</td><td className="px-3 py-3 font-medium"><div className="flex items-center gap-2"><span>{p.full_name}</span>{editable && <Button size="icon" variant="ghost" title={`حذف ${p.full_name} من سجل الدوام`} aria-label={`حذف ${p.full_name} من سجل الدوام`} disabled={disabledEdit} onClick={() => { setExcludePerson(p); setExcludeScope("day"); }}><Trash2 className="h-4 w-4" /></Button>}</div></td><td className="px-3 py-3">{p.role}</td><td className="px-3 py-3">{editable ? <select aria-label={`حالة ${p.full_name}`} className={field} value="keep" disabled={disabledEdit} onChange={e => void editRow(p, e.target.value as 'present' | 'absent', p.excused)}><option value="keep">{p.status}</option><option value="present">حاضر</option><option value="absent">غياب</option></select> : p.status}</td><td className="px-3 py-3"><div className="flex items-center gap-1"><span dir="ltr">{p.arrival}</span>{editable && <Button variant="ghost" size="icon" className="shrink-0" title={`رصد وقت حضور ${p.full_name}`} aria-label={`رصد وقت حضور ${p.full_name}`} disabled={disabledEdit} onClick={() => openNote(p, true)}><Clock className="h-4 w-4" /></Button>}</div></td><td className="px-3 py-3"><span className="whitespace-pre-wrap">{p.departure}</span></td><td className="px-3 py-3">{ar(p.minutes)}</td><td className="px-3 py-3"><div className="flex items-start gap-2"><div className="min-w-0 space-y-2"><span className="whitespace-pre-wrap break-words">{p.note || '—'}</span>{editable && (p.minutes > 0 || p.status === 'غياب') && <select aria-label={`عذر ${p.full_name}`} className={field} value={p.excused ? 'excused' : 'unexcused'} disabled={disabledEdit} onChange={e => void editRow(p, 'keep', e.target.value === 'excused')}><option value="excused">{p.minutes > 0 ? 'تأخر' : 'غياب'} بعذر</option><option value="unexcused">{p.minutes > 0 ? 'تأخر' : 'غياب'} بدون عذر</option></select>}</div>{editable && <Button variant="ghost" size="icon" className="shrink-0" title={`ملاحظات ${p.full_name}`} aria-label={`ملاحظات ${p.full_name}`} disabled={disabledEdit} onClick={() => openNote(p)}><Pencil className="h-4 w-4" /></Button>}</div></td></tr>)}</tbody></table>;
+  const disabledEdit = busy || loading || printing || noteBusy || departureBusy || !!departureEditor || rows.length > 0 || !!dayOff;
+  const renderTable = (editable: boolean) => <table className="w-full min-w-[680px] text-sm"><thead><tr className="border-b border-border bg-muted/50 text-right text-xs">{['م', 'الاسم', 'العمل', 'الحالة', 'وقت الحضور', 'وقت الانصراف', 'دقائق التأخر', 'ملاحظات'].map(h => <th key={h} className="px-3 py-3 font-semibold">{h}</th>)}</tr></thead><tbody>{daily.map((p, i) => <tr key={personKey(p)} className="border-b border-border"><td className="px-3 py-3">{ar(i + 1)}</td><td className="px-3 py-3 font-medium"><div className="flex items-center gap-2"><span>{p.full_name}</span>{editable && <Button size="icon" variant="ghost" title={`حذف ${p.full_name} من سجل الدوام`} aria-label={`حذف ${p.full_name} من سجل الدوام`} disabled={disabledEdit} onClick={() => { setExcludePerson(p); setExcludeScope("day"); }}><Trash2 className="h-4 w-4" /></Button>}</div></td><td className="px-3 py-3">{p.role}</td><td className="px-3 py-3">{editable ? <select aria-label={`حالة ${p.full_name}`} className={field} value="keep" disabled={disabledEdit} onChange={e => void editRow(p, e.target.value as 'present' | 'absent', p.excused)}><option value="keep">{p.status}</option><option value="present">حاضر</option><option value="absent">غياب</option></select> : p.status}</td><td className="px-3 py-3"><div className="flex items-center gap-1"><span dir="ltr">{p.arrival}</span>{editable && <Button variant="ghost" size="icon" className="shrink-0" title={`رصد وقت حضور ${p.full_name}`} aria-label={`رصد وقت حضور ${p.full_name}`} disabled={disabledEdit} onClick={() => openNote(p, true)}><Clock className="h-4 w-4" /></Button>}</div></td><td className="px-3 py-3"><div className="flex items-center gap-1"><span className="whitespace-pre-wrap">{p.departure}</span>{editable && <Button variant="ghost" size="icon" className="shrink-0" title={`تعديل انصراف ${p.full_name}`} aria-label={`تعديل انصراف ${p.full_name}`} disabled={disabledEdit || !day?.state.entries.some(e => [p, ...(p.aliases ?? [])].some(a => a.id === e.person_id && a.staff === e.is_staff))} onClick={() => openDeparture(p)}><Pencil className="h-4 w-4" /></Button>}</div></td><td className="px-3 py-3">{ar(p.minutes)}</td><td className="px-3 py-3"><div className="flex items-start gap-2"><div className="min-w-0 space-y-2"><span className="whitespace-pre-wrap break-words">{p.note || '—'}</span>{editable && (p.minutes > 0 || p.status === 'غياب') && <select aria-label={`عذر ${p.full_name}`} className={field} value={p.excused ? 'excused' : 'unexcused'} disabled={disabledEdit} onChange={e => void editRow(p, 'keep', e.target.value === 'excused')}><option value="excused">{p.minutes > 0 ? 'تأخر' : 'غياب'} بعذر</option><option value="unexcused">{p.minutes > 0 ? 'تأخر' : 'غياب'} بدون عذر</option></select>}</div>{editable && <Button variant="ghost" size="icon" className="shrink-0" title={`ملاحظات ${p.full_name}`} aria-label={`ملاحظات ${p.full_name}`} disabled={disabledEdit} onClick={() => openNote(p)}><Pencil className="h-4 w-4" /></Button>}</div></td></tr>)}</tbody></table>;
   return <section className="space-y-5">
     <div className="flex flex-wrap items-end gap-3">
-      <label className="text-xs text-muted-foreground">تاريخ الكشف والسجل<input aria-label="تاريخ كشف حضوري" type="date" max={riyadhToday()} value={date} disabled={busy || printing} onChange={e => selectDate(e.target.value)} className={`${field} mt-1 w-44`} /></label>
+      <label className="text-xs text-muted-foreground">تاريخ الكشف والسجل<input aria-label="تاريخ كشف حضوري" type="date" max={riyadhToday()} value={date} disabled={busy || printing || !!departureEditor || departureBusy} onChange={e => selectDate(e.target.value)} className={`${field} mt-1 w-44`} /></label>
       <div className="basis-full"><DayOffBanner date={date} note="لا يُسمح برفع كشف ليوم إجازة حسب التقويم المدرسي." /></div>
       <Button disabled={busy || loading || !day || !shift} onClick={() => fileInput.current?.click()}><FileUp className="h-4 w-4" />رفع كشف حضوري PDF أو Excel</Button>
       <Button variant="outline" disabled={busy || loading || !day || printing} onClick={() => setPrinting(true)}><Printer className="h-4 w-4" />طباعة سجل اليوم / PDF</Button>
@@ -203,6 +232,21 @@ export function HadouriImport({ initialDate = '', onOpenRecords }: { initialDate
     </div>}
     {day && <><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-display text-xl">سجل الدوام اليومي — {date}</h2><span className="text-xs text-muted-foreground">التأخر الصباحي: {ar(daily.reduce((s, p) => s + p.minutes, 0))} دقيقة · بعذر: {ar(daily.reduce((s, p) => s + p.excusedMinutes, 0))} · المحتسب بدون عذر: {ar(daily.reduce((s, p) => s + p.netMinutes, 0))}</span></div><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy || loading || rows.length > 0} onClick={() => onOpenRecords('absence', date)}><CalendarMinus className="h-4 w-4" />غياب اليوم وتعديل العذر</Button><Button variant="outline" disabled={busy || loading || rows.length > 0} onClick={() => onOpenRecords('followup', date)}><ListChecks className="h-4 w-4" />متابعة غياب اليوم والإجازات</Button><Button variant="outline" disabled={busy || loading || rows.length > 0} onClick={() => onOpenRecords('late', date)}><Clock className="h-4 w-4" />تأخر اليوم وتعديل العذر</Button></div><div className="overflow-x-auto rounded-lg border border-border">{renderTable(true)}</div></>}
     {day && day.excludedPeople.length > 0 && <details className="border-y border-border py-3"><summary className="cursor-pointer text-sm">الأسماء المستبعدة ({ar(day.excludedPeople.length)})</summary><div className="mt-3 space-y-2">{day.excludedPeople.map(p => <div key={personKey(p)} className="flex flex-wrap items-center justify-between gap-2"><span>{p.full_name}</span><div className="flex gap-2">{day.exclusions.filter(e => e.excluded && (e.scope === 'all' || e.scope === date) && [{ id: p.id, staff: p.staff }, ...(p.aliases ?? [])].some(a => a.id === e.person_id && a.staff === e.is_staff)).map(e => <Button key={e.scope} variant="outline" size="sm" disabled={disabledEdit} onClick={() => { if (window.confirm(`إرجاع ${p.full_name} إلى سجل الدوام؟`)) void updateExclusion({ ...p, id: e.person_id, staff: e.is_staff }, e.scope, false); }}><RotateCcw className="h-4 w-4" />{e.scope === 'all' ? 'إلغاء الاستبعاد الدائم' : 'إرجاع إلى هذا اليوم'}</Button>)}</div></div>)}</div></details>}
+    <Dialog open={!!departureEditor} onOpenChange={open => { if (!open && !departureBusy) setDepartureEditor(null); }}>
+      <DialogContent dir="rtl" className="max-w-[calc(100%-2rem)] sm:max-w-lg" onEscapeKeyDown={e => { if (departureBusy) e.preventDefault(); }} onPointerDownOutside={e => { if (departureBusy) e.preventDefault(); }}>
+        <DialogTitle>تعديل الانصراف</DialogTitle>
+        <DialogDescription>{departureEditor?.person.full_name} · يوم الحضور {departureEditor?.date}</DialogDescription>
+        <p className="text-sm">الانصراف الحالي: {departureEditor?.label}</p>
+        <label className="space-y-2 text-sm">تصحيح الانصراف<select aria-label="تصحيح الانصراف" className={field} value={departureMode} disabled={departureBusy} onChange={e => setDepartureMode(e.target.value as typeof departureMode)}>
+          <option value="next" disabled={!departureEditor?.time}>تحويل إلى اليوم التالي</option>
+          <option value="missing">لا يوجد انصراف</option>
+        </select></label>
+        <p className="text-sm">{departureMode === 'next' && departureEditor ? `يُحفظ الوقت ${departureEditor.time} بتاريخ ${nextHadouriDate(departureEditor.date)}، ويبقى في سجل يوم الحضور.` : 'يُمسح وقت الانصراف وتاريخه، ويظهر لم يتم تسجيل الانصراف.'}</p>
+        <p className="text-xs text-muted-foreground">لا تتغير حالة الدوام أو وقت الحضور أو دقائق التأخر أو الملاحظات.</p>
+        {departureError && <p role="alert" className="text-sm text-destructive">{departureError}</p>}
+        <DialogFooter><Button variant="outline" disabled={departureBusy} onClick={() => setDepartureEditor(null)}>إلغاء</Button><Button disabled={departureBusy || !!dayOff || (departureMode === 'next' && !departureEditor?.time)} onClick={() => void persistDeparture()}>{departureBusy ? 'جارٍ الحفظ…' : 'حفظ تصحيح الانصراف'}</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
     <Dialog open={!!excludePerson} onOpenChange={open => { if (!open && !noteBusy) setExcludePerson(null); }}><DialogContent dir="rtl"><DialogTitle>حذف الاسم من سجل الدوام</DialogTitle><DialogDescription>{excludePerson?.full_name} — ملف المنسوب وسجلات الغياب والتأخر السابقة تبقى محفوظة.</DialogDescription><label className="space-y-2 text-sm">نطاق الحذف<select aria-label="نطاق حذف الاسم" className={field} value={excludeScope} disabled={noteBusy} onChange={e => setExcludeScope(e.target.value)}><option value="day">من سجل هذا اليوم فقط — {date}</option><option value="all">استبعاد دائم من سجل الدوام وحضوري</option></select></label><DialogFooter><Button variant="outline" disabled={noteBusy} onClick={() => setExcludePerson(null)}>إلغاء</Button><Button variant="destructive" disabled={noteBusy || !!dayOff} onClick={() => { if (excludePerson) void updateExclusion(excludePerson, excludeScope === 'all' ? 'all' : date, true); }}>تأكيد الحذف</Button></DialogFooter></DialogContent></Dialog>
     <Dialog open={!!noteEditor} onOpenChange={open => { if (!open && !noteBusy) setNoteEditor(null); }}>
       <DialogContent dir="rtl" className="max-w-[calc(100%-2rem)] sm:max-w-lg" onEscapeKeyDown={e => { if (noteBusy) e.preventDefault(); }} onPointerDownOutside={e => { if (noteBusy) e.preventDefault(); }}>

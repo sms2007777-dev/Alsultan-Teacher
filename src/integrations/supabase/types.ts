@@ -520,6 +520,7 @@ export type Database = {
           arrival_time: string | null
           attendance_date: string
           created_at: string
+          departure_corrected_at: string | null
           departure_date: string | null
           departure_time: string | null
           id: string
@@ -539,6 +540,7 @@ export type Database = {
           arrival_time?: string | null
           attendance_date: string
           created_at?: string
+          departure_corrected_at?: string | null
           departure_date?: string | null
           departure_time?: string | null
           id?: string
@@ -557,6 +559,7 @@ export type Database = {
           arrival_time?: string | null
           attendance_date?: string
           created_at?: string
+          departure_corrected_at?: string | null
           departure_date?: string | null
           departure_time?: string | null
           id?: string
@@ -9456,6 +9459,16 @@ export type Database = {
       }
       copy_diagnostic_test: {
         Args: { _id: string; _year: number }
+        Returns: Json
+      }
+      correct_hadouri_departure: {
+        Args: {
+          _date: string
+          _expected: Json
+          _is_staff: boolean
+          _mode: string
+          _person_id: string
+        }
         Returns: Json
       }
       correct_hadouri_record: {

@@ -1,10 +1,10 @@
-export type DepartureEntry = { attendance_date: string; person_id: string; is_staff: boolean; person_name: string; status: string; arrival_time: string | null; departure_time: string | null };
+export type DepartureEntry = { attendance_date: string; person_id: string; is_staff: boolean; person_name: string; status: string; arrival_time: string | null; departure_time: string | null; departure_corrected_at?: string | null };
 export type MissingDepartureDay = { date: string; arrival: string | null };
 export type MissingDeparturePerson = { key: string; person_id: string; is_staff: boolean; name: string; days: MissingDepartureDay[] };
 
 /** حصر الأيام التي حضر فيها المنسوب دون تسجيل انصراف. يُحتسب اليوم فقط إذا تضمّن كشف ذلك اليوم أوقات انصراف لأحد على الأقل، حتى لا تُحسب الكشوف القديمة التي لم يُقرأ منها الانصراف. */
 export function missingDepartures(entries: DepartureEntry[]): MissingDeparturePerson[] {
-  const daysWithDeparture = new Set(entries.filter(e => e.departure_time).map(e => e.attendance_date));
+  const daysWithDeparture = new Set(entries.filter(e => e.departure_time || e.departure_corrected_at).map(e => e.attendance_date));
   const byDay = new Map<string, DepartureEntry[]>();
   for (const e of entries) {
     if (!daysWithDeparture.has(e.attendance_date)) continue;
@@ -32,7 +32,7 @@ const mins = (t: string | null | undefined) => { const m = /^(\d{1,2}):(\d{2})/.
 
 /** تقرير الانصراف لأيام الحضور: صحيح في اليوم نفسه، في يوم لاحق، غير مسجل، أو غير صحيح (قريب من وقت الحضور). الخروج المبكر يُحسب للانصراف الصحيح في اليوم نفسه قبل نهاية الدوام. يستبعد الغياب والأيام التي لم يُقرأ فيها الانصراف لأي منسوب. */
 export function departureReport(entries: DatedEntry[], endOf?: (entry: DatedEntry) => string | null | undefined): DeparturePerson[] {
-  const readDays = new Set(entries.filter(e => e.departure_time).map(e => e.attendance_date));
+  const readDays = new Set(entries.filter(e => e.departure_time || e.departure_corrected_at).map(e => e.attendance_date));
   const byDay = new Map<string, DatedEntry[]>();
   for (const e of entries) {
     if (!readDays.has(e.attendance_date)) continue;

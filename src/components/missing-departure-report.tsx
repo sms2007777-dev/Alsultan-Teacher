@@ -45,7 +45,7 @@ export function MissingDepartureReport() {
     (async () => {
       const all: Entry[] = [];
       for (let offset = 0; ; offset += 1000) {
-        const { data, error } = await supabase.from('attendance_import_entries').select('attendance_date, person_id, is_staff, person_name, status, arrival_time, departure_time, departure_date, season').gte('attendance_date', from).lte('attendance_date', to).order('attendance_date').order('id').range(offset, offset + 999);
+        const { data, error } = await supabase.from('attendance_import_entries').select('attendance_date, person_id, is_staff, person_name, status, arrival_time, departure_time, departure_date, departure_corrected_at, season').gte('attendance_date', from).lte('attendance_date', to).order('attendance_date').order('id').range(offset, offset + 999);
         if (error) throw error;
         all.push(...(data ?? []));
         if (!data || data.length < 1000) break;

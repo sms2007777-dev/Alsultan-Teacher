@@ -51,6 +51,14 @@ export const correctHadouriRecord = createServerFn({ method: 'POST' }).middlewar
   if (result.error) throw new Error(result.error.message);
   return result.data as unknown as HadouriState;
 });
+export const correctHadouriDeparture = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({
+  date: dateSchema, personId: z.string().uuid(), isStaff: z.boolean(), mode: z.enum(['next', 'missing']), expected: z.unknown(),
+})).handler(async ({ data, context }) => {
+  if (!isAttendanceIncluded({ id: data.personId, staff: data.isStaff })) throw new Error('هذا المنسوب مستبعد من سجل الدوام');
+  const result = await context.supabase.rpc('correct_hadouri_departure', { _date: data.date, _person_id: data.personId, _is_staff: data.isStaff, _mode: data.mode, _expected: data.expected as Json });
+  if (result.error) throw new Error(result.error.message);
+  return result.data as unknown as HadouriState;
+});
 export const saveHadouriDay = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({
   date: dateSchema,
   rows: z.array(z.object({ person_id: z.string().uuid(), is_staff: z.boolean(), status: z.enum(['present', 'absent']), arrival_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(), departure_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(), departure_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional() })).min(1).max(1000),

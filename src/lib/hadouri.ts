@@ -66,6 +66,11 @@ export function nextHadouriDate(date: string) {
   day.setUTCDate(day.getUTCDate() + 1);
   return day.toISOString().slice(0, 10);
 }
+export function correctedDeparture(entry: HadouriSaved, date: string, mode: 'next' | 'missing') {
+  if (mode === 'missing') return { departure_time: null, departure_date: null };
+  if (!entry.departure_time || !parseArrival(entry.departure_time)) throw new Error('لا يوجد وقت انصراف محفوظ لتحويله لليوم التالي');
+  return { departure_time: entry.departure_time, departure_date: nextHadouriDate(date) };
+}
 export function parseDeparture(value: string | undefined, date: string) {
   const text = latinDigits(value ?? '').trim();
   if (!text || /^(?:—|-|لم يتم تسجيل الانصراف)$/.test(text)) return { departure: '', departureDate: '', departureIssue: '' };

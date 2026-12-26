@@ -54,3 +54,9 @@ describe('missingDepartures', () => {
     expect(departureReport([e('2026-12-09', 'a', 'present', '10:00', '06:50')])[0]!.early).toBe(0);
   });
 });
+
+it('يبقي اليوم في تقرير عدم الانصراف بعد مسح آخر انصراف يدويًا', () => {
+  const rows = [{ ...e('2026-12-24', 'a', 'present', null), departure_corrected_at: '2026-12-26T07:00:00Z' }];
+  expect(missingDepartures(rows)[0]?.days).toEqual([{ date: '2026-12-24', arrival: '06:50' }]);
+  expect(departureReport(rows)[0]?.missing).toBe(1);
+});

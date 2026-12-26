@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dailyHadouriRows, parseDeparture, draftFromLine, mergeHadouriPeople, morningMinutes, parseArrival, personKey, rowProblem, shiftForDate, validHadouriDate, type HadouriState } from './hadouri';
+import { dailyHadouriRows, correctedDeparture, parseDeparture, draftFromLine, mergeHadouriPeople, morningMinutes, parseArrival, personKey, rowProblem, shiftForDate, validHadouriDate, type HadouriState } from './hadouri';
 import { automaticAbsenceRecords, absenceRecordStatus } from './attendance-links';
 import { matchesFollowup } from './absence-followup';
 import { pendingLatenessStage } from './lateness-followup';
@@ -140,5 +140,23 @@ describe('Hadouri departure dates', () => {
     const entry = { person_id: 't', is_staff: false, status: 'present', arrival_time: '07:00', minutes: 0 };
     expect(rowProblem(row, teacher, { ...state, entries: [entry] }, '2026-12-08')).toBe('');
     expect(rowProblem(row, teacher, { ...state, entries: [{ ...entry, departure_time: '13:00', departure_date: '2026-12-08' }] }, '2026-12-08')).toContain('تعارض مع انصراف محفوظ');
+  });
+});
+
+describe('تصحيح الانصراف المحفوظ', () => {
+  const entry = { person_id: 't', is_staff: false, status: 'present', arrival_time: '07:00', departure_time: '07:05', departure_date: '2026-12-31', minutes: 5 };
+  it('ينقل الانصراف إلى اليوم التالي دون تغيير الوقت والحضور والتأخر', () => {
+    const changed = { ...entry, ...correctedDeparture(entry, '2026-12-31', 'next') };
+    expect(changed).toEqual({ ...entry, departure_date: '2027-01-01' });
+    expect(dailyHadouriRows([teacher], { ...state, entries: [changed] }, '2026-12-31')[0]?.departure).toBe('07:05 — اليوم التالي 2027-01-01');
+  });
+  it('يمسح وقت الانصراف وتاريخه فقط عند اختيار لا يوجد انصراف', () => {
+    const changed = { ...entry, ...correctedDeparture(entry, '2026-12-31', 'missing') };
+    expect(changed).toEqual({ ...entry, departure_time: null, departure_date: null });
+    expect(dailyHadouriRows([teacher], { ...state, entries: [changed] }, '2026-12-31')[0]?.status).toBe('حاضر');
+    expect(dailyHadouriRows([teacher], { ...state, entries: [changed] }, '2026-12-31')[0]?.departure).toBe('لم يتم تسجيل الانصراف');
+  });
+  it('يرفض التحويل إلى اليوم التالي دون وقت محفوظ', () => {
+    expect(() => correctedDeparture({ ...entry, departure_time: null }, '2026-12-31', 'next')).toThrow('لا يوجد وقت انصراف');
   });
 });
