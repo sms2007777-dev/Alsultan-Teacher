@@ -86,7 +86,8 @@ export function ResultsWizard({ initial, onSave, importFile, analysisId, analyse
   importFile: (f: File) => Promise<{ name: string; score: number | null }[]>;
 }) {
   const [W, setW] = useState<WState>(initial);
-  const previous = analysisId ? [] : previousResults(analyses ?? [], W.info);
+  const sameScope = initial.info.year === W.info.year && initial.info.term === W.info.term && initial.info.period === W.info.period;
+  const previous = analysisId && sameScope ? [] : previousResults(analyses ?? [], W.info).filter(a=>a.id!==analysisId);
   const revisionKey = previous.map(a => `${a.id}:${(a as {updated_at?:string}).updated_at ?? ''}`).sort().join('|');
   const [revision, setRevision] = useState<{key:string;value:RevisionChoice} | null>(null);
   const [dismissedRevision, setDismissedRevision] = useState('');
