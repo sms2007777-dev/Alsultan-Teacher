@@ -10,6 +10,8 @@ import { printPage } from "@/lib/print";
 import { ar } from "@/lib/schedule-utils";
 import { fetchAllRows, IDEA_LIBRARY, LIKERT, LIKERT_SCORE, QUALITY_TEMPLATES, STANDARD_AXES, axisStats, impactLabel, interpret, type QIndividual, type QOverall, type QPlanItem, type QQuestion } from "@/lib/quality-surveys";
 import { analyzeQualityResponse, analyzeQualitySurvey, generateImprovementIdeas, generateQualityQuestions } from "@/lib/quality-surveys.functions";
+import { SurveyPdfImport } from "@/components/survey-pdf-import";
+import { SURVEY_AUDIENCES, toggleSurveyAudience } from "@/lib/survey-pdf";
 
 export const Route = createFileRoute("/_authenticated/surveys")({
   beforeLoad: ({ context }) => { if (!context.isAdmin) throw redirect({ to: "/dashboard" }); },
@@ -68,6 +70,7 @@ export function SurveysPage({ embedded = false }: { embedded?: boolean }) {
           <>
             {!embedded && <h1 className="mb-1 font-display text-3xl">الاستبانات</h1>}
             <p className="mb-6 text-sm text-muted-foreground">اختر استبانة لإنشاء نسخة منها، أو أضف استبانة جديدة.</p>
+            <button onClick={() => void create()} className="mb-4 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground"><Plus className="h-4 w-4" />إنشاء استبانة من ملف PDF</button>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {QUALITY_TEMPLATES.map((t) => {
                 const mine = surveys.filter((s) => s.template_key === t.key);
@@ -125,6 +128,8 @@ function Editor({ s, onSaved, onDeleted }: { s: Survey; onSaved: () => Promise<v
     setBusy(false);
   }
   async function save(extra: Partial<Survey> = {}) {
+    if (!f.title.trim()) { toast.error("اكتب عنوان الاستبانة قبل الحفظ"); return false; }
+    if (qs.some(q => !q.text.trim())) { toast.error("عدّل البنود الفارغة أو احذفها قبل الحفظ"); return false; }
     setSaving(true);
     const { error } = await supabase.from("quality_surveys").update({ ...f, questions: qs as never, updated_at: new Date().toISOString(), ...(extra as object) }).eq("id", s.id);
     setSaving(false);
@@ -135,9 +140,14 @@ function Editor({ s, onSaved, onDeleted }: { s: Survey; onSaved: () => Promise<v
 
   return (
     <div className="space-y-4">
+      <SurveyPdfImport onApply={(draft, replace) => {
+        setQs(current => replace ? draft.questions : [...current, ...draft.questions]);
+        setF(current => ({ ...current, title: draft.title || current.title, intro: draft.intro || current.intro }));
+        toast.success("أُدرجت البنود في المحرر؛ اختر المستهدفين ثم احفظ");
+      }} />
       <div className="grid gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-2">
         <label className="text-xs sm:col-span-2">عنوان الاستبانة<input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} className={`${inp} mt-1`} /></label>
-        <label className="text-xs">الفئة المستهدفة<input value={f.audience} onChange={(e) => setF({ ...f, audience: e.target.value })} className={`${inp} mt-1`} /></label>
+        <div className="space-y-2"><label className="text-xs">الفئة المستهدفة<input value={f.audience} onChange={(e) => setF({ ...f, audience: e.target.value })} placeholder="اختر الفئات أو اكتب فئة أخرى" className={`${inp} mt-1`} /></label><div className="flex flex-wrap gap-2">{SURVEY_AUDIENCES.map(audience => <label key={audience} className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs"><input type="checkbox" checked={f.audience.split("،").map(x => x.trim()).includes(audience)} onChange={() => setF(current => ({ ...current, audience: toggleSurveyAudience(current.audience, audience) }))} />{audience}</label>)}</div></div>
         <label className="text-xs">مقدمة للمستجيب<input value={f.intro} onChange={(e) => setF({ ...f, intro: e.target.value })} className={`${inp} mt-1`} /></label>
         <label className="text-xs sm:col-span-2">فكرة الاستبانة (يُبنى عليها التوليد)<textarea value={f.idea} onChange={(e) => setF({ ...f, idea: e.target.value })} rows={3} placeholder="مثال: قياس رضا المعلمين عن بيئة العمل والقيادة والتواصل والتطوير المهني..." className={`${inp} mt-1`} /></label>
         <div className="flex flex-wrap gap-2 sm:col-span-2">
@@ -154,7 +164,7 @@ function Editor({ s, onSaved, onDeleted }: { s: Survey; onSaved: () => Promise<v
           <div key={q.id} className="flex items-start gap-2 rounded-xl border border-border bg-card p-3">
             <span className="mt-2 text-sm font-bold text-primary">{ar(i + 1)}</span>
             <div className="flex-1 space-y-2">
-              <textarea value={q.text} onChange={(e) => upd(i, { text: e.target.value })} rows={2} className={inp} />
+              <textarea aria-label={`نص البند ${i + 1}`} value={q.text} onChange={(e) => upd(i, { text: e.target.value })} rows={2} className={inp} />
               <div className="flex flex-wrap items-center gap-1">
                 <input value={q.axis ?? ""} onChange={(e) => upd(i, { axis: e.target.value })} placeholder="المحور (مثال: بيئة العمل)" className="w-48 rounded-lg border border-border bg-background px-2 py-1 text-xs" />
                 {STANDARD_AXES.filter((a) => (q.axis ?? "") !== a).map((a) => (
