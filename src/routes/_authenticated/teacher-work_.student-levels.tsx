@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StudentLevelDocument } from "@/components/student-level-document";
 import { getStudentLevelAdmin } from "@/lib/student-level.functions";
+import { normalizeStudentName } from "@/lib/student-level";
 import { printPage } from "@/lib/print";
 import { preferWhatsAppWeb } from "@/lib/communication";
 
@@ -31,9 +32,11 @@ function StudentLevelsAdmin() {
   const [scopeKey, setScopeKey] = useState("");
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
-  const card = data.cards.find(c => c.key === selectedKey) ?? data.cards[0];
+  const query = normalizeStudentName(search);
+  const filtered = data.cards.filter(c => normalizeStudentName(`${c.name} ${c.grade}`).includes(query));
+  // البطاقة المعروضة هي دائمًا الطالب الظاهر في القائمة بعد البحث، لا آخر طالب فُتح قبله.
+  const card = filtered.find(c => c.key === selectedKey) ?? filtered[0];
   const scope = card?.scopes.find(s => s.key === scopeKey) ?? card?.scopes[0];
-  const filtered = data.cards.filter(c => `${c.name} ${c.grade}`.includes(search.trim()));
   const unifiedUrl = () => `${window.location.origin}/student-level`;
   const copy = async () => { try { await navigator.clipboard.writeText(unifiedUrl()); toast.success("نُسخ الرابط الموحد"); } catch { toast.error("تعذر النسخ؛ افتح الرابط وانسخه من المتصفح."); } };
   const refresh = async () => { setBusy(true); try { setData(await refreshFn()); toast.success("تم تحديث البطاقات من أحدث النتائج"); } catch (e) { toast.error(e instanceof Error ? e.message : "تعذر التحديث"); } finally { setBusy(false); } };
