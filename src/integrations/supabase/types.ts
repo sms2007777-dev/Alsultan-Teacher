@@ -6302,6 +6302,36 @@ export type Database = {
           },
         ]
       }
+      result_name_aliases: {
+        Row: {
+          created_at: string
+          name_key: string
+          source_name: string
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          name_key: string
+          source_name: string
+          student_id: string
+        }
+        Update: {
+          created_at?: string
+          name_key?: string
+          source_name?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "result_name_aliases_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "communication_contacts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       result_session_needs: {
         Row: {
           academic_year: string
@@ -9924,8 +9954,14 @@ export type Database = {
         Args: { _backup: string; _id: string; _overrides?: Json }
         Returns: Json
       }
+      result_name_key: { Args: { _name: string }; Returns: string }
+      result_name_links: {
+        Args: { _grade: string; _id: string; _students: Json; _wizard: Json }
+        Returns: Json
+      }
       result_name_overlap: { Args: { _a: string; _b: string }; Returns: number }
       result_name_parts: { Args: { _name: string }; Returns: string[] }
+      result_relink_names: { Args: { _grade_no?: string }; Returns: number }
       result_subject_key: { Args: { _s: string }; Returns: string }
       save_attendance_daily_note: {
         Args: {
