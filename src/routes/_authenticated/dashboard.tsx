@@ -133,10 +133,10 @@ function Index() {
           supabase.from("staff").select("position").eq("user_id", data.user.id).maybeSingle(),
         ]);
         const { data: asg } = await supabase.rpc("my_assignment_titles");
-        const { data: myAsg } = await supabase.from("assignments").select("id, task, start_date, end_date, signed").order("start_date", { ascending: false });
+        const { data: myAsg } = await supabase.from("assignments").select("id, task, start_date, end_date, expires_on, signed").order("start_date", { ascending: false });
         setPendingAck((myAsg ?? []).filter((a) => !a.signed).length);
         const today = new Date().toISOString().slice(0, 10);
-        setMyTasks((myAsg ?? []).filter((a) => a.task && (!a.end_date || a.end_date >= today)) as MyTask[]);
+        setMyTasks((myAsg ?? []).filter((a) => a.task && (!a.expires_on || a.expires_on >= today)) as MyTask[]);
         const base = [...(t ? ["معلم"] : []), ...(st ? [st.position] : [])];
         setCapacities([...new Set([...base, ...(((asg as string[] | null) ?? []).filter((x) => (myAsg ?? []).some((a) => a.task === x)))])]);
       }

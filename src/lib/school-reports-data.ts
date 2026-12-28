@@ -151,10 +151,10 @@ export async function fetchBlock(key: SourceKey, r: Range, teacherIds: string[])
         chart: groupCount(held.map((x) => x.committee_cycles?.name ?? "لجنة")) };
     }
     case "assignments": {
-      const { data } = await rng(supabase.from("assignments").select("task, end_date"), "start_date", r);
+      const { data } = await rng(supabase.from("assignments").select("task, expires_on"), "start_date", r);
       const rows = data ?? [];
       const today = new Date().toISOString().slice(0, 10);
-      const active = rows.filter((x) => !x.end_date || x.end_date >= today).length;
+      const active = rows.filter((x) => !x.expires_on || x.expires_on >= today).length;
       return { ...base, count: rows.length, metrics: [{ label: "قرارات تكليف", value: rows.length }, { label: "نشطة", value: active }], chart: groupCount(rows.map((x) => x.task)) };
     }
     case "delivery": {

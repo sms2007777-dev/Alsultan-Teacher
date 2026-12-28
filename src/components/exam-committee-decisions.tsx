@@ -39,7 +39,7 @@ export function ExamCommitteeDecisions({ rows, reload, onPrint, legacy }: { rows
           supabase.from("teachers").select("full_name"),
           supabase.from("staff").select("full_name,position"),
           supabase.from("profiles").select("display_name,job_title"),
-          supabase.from("assignments").select("person_name,category,task,start_date,end_date"),
+          supabase.from("assignments").select("person_name,category,task,start_date,expires_on"),
           supabase.from("school_profile").select("principal_name,deputy_education_name,deputy_students_name,deputy_school_name").eq("id", 1).maybeSingle(),
         ]);
         const error = [t, s, p, a, school].find((res) => res.error)?.error;
@@ -51,7 +51,7 @@ export function ExamCommitteeDecisions({ rows, reload, onPrint, legacy }: { rows
           ...(t.data ?? []).map((x) => ({ name: x.full_name, work: "معلم" })),
           ...(s.data ?? []).map((x) => ({ name: x.full_name, work: x.position })),
           ...(p.data ?? []).map((x) => ({ name: x.display_name ?? "", work: x.job_title ?? "" })),
-          ...(a.data ?? []).filter((x) => (!x.start_date || x.start_date <= today) && (!x.end_date || x.end_date >= today)).map((x) => ({ name: x.person_name, work: assignmentWork(x.category, x.task) })),
+          ...(a.data ?? []).filter((x) => (!x.start_date || x.start_date <= today) && (!x.expires_on || x.expires_on >= today)).map((x) => ({ name: x.person_name, work: assignmentWork(x.category, x.task) })),
           { name: sc?.principal_name ?? "", work: "مدير المدرسة" },
           { name: sc?.deputy_education_name ?? "", work: "وكيل الشؤون التعليمية" },
           { name: sc?.deputy_students_name ?? "", work: "وكيل شؤون الطلاب" },

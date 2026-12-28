@@ -433,6 +433,7 @@ export type Database = {
       }
       assignments: {
         Row: {
+          academic_year: number
           acknowledged_at: string | null
           acknowledged_by: string | null
           body: string
@@ -441,6 +442,7 @@ export type Database = {
           decision_date: string
           decision_no: string
           end_date: string | null
+          expires_on: string | null
           id: string
           person_name: string
           signed: boolean
@@ -449,6 +451,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          academic_year?: number
           acknowledged_at?: string | null
           acknowledged_by?: string | null
           body?: string
@@ -457,6 +460,7 @@ export type Database = {
           decision_date?: string
           decision_no?: string
           end_date?: string | null
+          expires_on?: string | null
           id?: string
           person_name: string
           signed?: boolean
@@ -464,6 +468,7 @@ export type Database = {
           task: string
         }
         Update: {
+          academic_year?: number
           acknowledged_at?: string | null
           acknowledged_by?: string | null
           body?: string
@@ -472,6 +477,7 @@ export type Database = {
           decision_date?: string
           decision_no?: string
           end_date?: string | null
+          expires_on?: string | null
           id?: string
           person_name?: string
           signed?: boolean

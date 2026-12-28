@@ -12,7 +12,7 @@ export const getCircularRecipients = createServerFn({ method: "GET" })
       db.from("profiles").select("user_id,display_name,job_title"),
       db.from("teachers").select("user_id,full_name").not("user_id", "is", null),
       db.from("staff").select("user_id,full_name,position").not("user_id", "is", null),
-      db.from("assignments").select("person_name,task,end_date"),
+      db.from("assignments").select("person_name,task,expires_on"),
     ]);
     if ([profiles, teachers, staff, assignments].some((r) => r.error)) throw new Error("تعذّر تحميل قائمة المستلمين كاملة");
     const people = new Map<string, CircularPerson>();
@@ -39,7 +39,7 @@ export const getCircularRecipients = createServerFn({ method: "GET" })
     }
     const today = new Date().toISOString().slice(0, 10);
     for (const person of accounts.values()) {
-      const tasks = (assignments.data ?? []).filter((a) => a.person_name?.trim() === person.name.trim() && a.task && (!a.end_date || a.end_date >= today)).map((a) => a.task.trim());
+      const tasks = (assignments.data ?? []).filter((a) => a.person_name?.trim() === person.name.trim() && a.task && (!a.expires_on || a.expires_on >= today)).map((a) => a.task.trim());
       const extra = [...new Set(tasks)].filter((task) => !person.kind.includes(task));
       if (extra.length) person.kind = `${person.kind} · ${extra.join(" · ")}`;
     }

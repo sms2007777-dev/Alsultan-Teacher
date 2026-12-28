@@ -13,6 +13,9 @@ import { TemporaryAssignments } from "@/components/temporary-assignments";
 import { CommitteeManagement } from "@/components/committee-management";
 import { Button } from "@/components/ui/button";
 import { ackState, ackDateText, pendingPeople } from "@/lib/assignment-ack";
+import { ASSIGNMENT_YEAR, STATUS_LABEL, assignmentExpiry, assignmentStatus, planTransfer, type YearRange } from "@/lib/assignment-years";
+import { deductionAcademicRange } from "@/lib/lateness-deduction";
+import { DEFAULT_CALENDAR, type Holiday, type SchoolCalendar } from "@/lib/school-weeks";
 
 export const Route = createFileRoute("/_authenticated/assignments")({
   beforeLoad: ({ context }) => {
@@ -49,7 +52,7 @@ type Role = keyof typeof ROLE;
 
 type CustomCommittee = { id: string; code: string; name: string; brief: string };
 
-type Assignment = { id: string; person_name: string; category: string; task: string; decision_no: string; decision_date: string; start_date: string | null; end_date: string | null; body: string; signed: boolean; acknowledged_at: string | null };
+type Assignment = { id: string; person_name: string; category: string; task: string; decision_no: string; decision_date: string; start_date: string | null; end_date: string | null; body: string; signed: boolean; acknowledged_at: string | null; academic_year: number; expires_on: string | null };
 type Member = { id: string; committee_code: string; person_name: string; member_role: Role };
 type Task = { id: string; committee_code: string; title: string; done: boolean };
 type Attendee = { name: string; role: string; present: boolean };
@@ -61,6 +64,16 @@ const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000
 const hijri = (d: string) => { try { return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d + "T12:00:00")); } catch { return ""; } };
 const greg = (d: string) => { try { return new Intl.DateTimeFormat("ar-SA-u-ca-gregory", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d + "T12:00:00")); } catch { return d; } };
 const inputCls = "h-11 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
+const statusCls = { active: "bg-primary/10 text-primary", ended: "bg-muted text-muted-foreground", upcoming: "bg-gold/20 text-foreground" } as const;
+function StatusChip({ a }: { a: Assignment }) {
+  const st = assignmentStatus(a, today());
+  return <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${statusCls[st]}`}>{STATUS_LABEL[st]}</span>;
+}
+async function loadCalendar(): Promise<SchoolCalendar | null> {
+  const { data, error } = await supabase.from("school_calendar").select("first_week_start,total_weeks,holidays,second_semester_start,week_overrides").eq("id", 1).maybeSingle();
+  if (error) return null;
+  return { first_week_start: data?.first_week_start ?? DEFAULT_CALENDAR.first_week_start, total_weeks: data?.total_weeks ?? DEFAULT_CALENDAR.total_weeks, holidays: (data?.holidays as Holiday[] | null) ?? [], week_overrides: (data?.week_overrides as SchoolCalendar["week_overrides"] | null) ?? {} };
+}
 const areaCls = "w-full rounded-lg border border-border bg-background p-3 text-sm leading-7 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
 
 const decisionText = (a: { person_name: string; category: string; task: string; start_date: string | null; end_date: string | null }) =>
@@ -225,7 +238,7 @@ function Modal({ title, onClose, children, wide }: { title: string; onClose: () 
 }
 
 /* ---------------- تكليف معلم (إدخال متتابع) ---------------- */
-function TeacherBatch({ category, names, onClose, onPrint }: { category: string; names: { name: string; hint: string }[]; onClose: () => void; onPrint: (a: Assignment) => void }) {
+function TeacherBatch({ category, names, year, yearEnd, onClose, onPrint }: { category: string; names: { name: string; hint: string }[]; year: number; yearEnd: string; onClose: () => void; onPrint: (a: Assignment) => void }) {
   const teachers = names.filter((n) => n.hint.includes("معلم"));
   const [info, setInfo] = useState({ task: "", decision_date: today(), start_date: today(), end_date: "" });
   const [person, setPerson] = useState("");
@@ -238,7 +251,7 @@ function TeacherBatch({ category, names, onClose, onPrint }: { category: string;
     if (!person) return setMsg("اختر المعلم");
     setBusy(true); setMsg("");
     const base = { person_name: person, category, task: info.task.trim(), start_date: info.start_date || null, end_date: info.end_date || null };
-    const payload = { ...base, decision_no: "", decision_date: info.decision_date, body: decisionText(base) };
+    const payload = { ...base, decision_no: "", decision_date: info.decision_date, body: decisionText(base), academic_year: year, expires_on: base.end_date || yearEnd };
     const { data, error } = await supabase.from("assignments").insert(payload).select().single();
     setBusy(false);
     if (error) return setMsg("تعذّر الحفظ");
@@ -279,12 +292,72 @@ function TeacherBatch({ category, names, onClose, onPrint }: { category: string;
   );
 }
 
+/* ---------------- نقل التكليفات للعام الجديد ---------------- */
+function TransferYear({ rows, calendar, sourceYear, onClose, onDone }: { rows: Assignment[]; calendar: SchoolCalendar; sourceYear: number; onClose: () => void; onDone: (year: number) => void }) {
+  const [target, setTarget] = useState<number | null>(null);
+  const [dates, setDates] = useState<YearRange>({ from: "", to: "" });
+  const [off, setOff] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const options = [1, 2, 3].map((i) => sourceYear + i);
+  const valid = !!target && !!dates.from && !!dates.to && dates.from < dates.to;
+  const items = useMemo(() => (target && valid ? planTransfer(rows, sourceYear, target, dates, today(), decisionText, hijri) : planTransfer(rows, sourceYear, -1, { from: "", to: "" }, today(), decisionText)), [rows, sourceYear, target, dates, valid]);
+  const chosen = items.filter((i) => !i.duplicate && !off.has(i.source.id));
+  const toggle = (id: string) => setOff((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  async function run() {
+    if (!target || !valid) return setMsg("اختر العام الجديد وتأكد من تاريخي بدايته ونهايته");
+    if (!chosen.length) return setMsg("اختر تكليفًا واحدًا على الأقل");
+    if (!confirm(`سيُنشأ ${ar(chosen.length)} قرار تكليف جديد لعام ${target}هـ دون تغيير قرارات ${sourceYear}هـ. متابعة؟`)) return;
+    setBusy(true); setMsg("");
+    const { error } = await supabase.from("assignments").insert(chosen.map((i) => i.draft));
+    setBusy(false);
+    if (error) return setMsg("تعذّر النقل، لم يُنشأ أي قرار");
+    toast.success(`أُنشئ ${ar(chosen.length)} قرار تكليف لعام ${target}هـ`);
+    onDone(target);
+  }
+  return (
+    <Modal title="نقل التكليفات للعام الجديد" onClose={onClose} wide>
+      <div className="space-y-3 rounded-xl border border-gold/40 bg-gold/5 p-4">
+        <p className="text-sm">تُنشأ قرارات جديدة من تكليفات <b>{sourceYear}هـ</b> بتواريخ العام الجديد، وتبقى القرارات القديمة كما هي. القرارات الجديدة تنتظر إقرار المكلَّفين.</p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="block text-xs text-muted-foreground">ما العام الجديد؟<select aria-label="العام الجديد" value={target ?? ""} onChange={(e) => { const y = Number(e.target.value) || null; setMsg(""); setTarget(y); setDates(y ? deductionAcademicRange(calendar, y) : { from: "", to: "" }); setOff(new Set()); }} className={`${inputCls} mt-1`}><option value="">اختر العام الجديد</option>{options.map((y) => <option key={y} value={y}>{y}هـ</option>)}</select></label>
+          <label className="block text-xs text-muted-foreground">بداية العام الجديد<input type="date" disabled={!target} value={dates.from} onChange={(e) => setDates({ ...dates, from: e.target.value })} className={`${inputCls} mt-1`} />{dates.from && <span className="mt-1 block text-[11px] text-gold">{hijri(dates.from)}</span>}</label>
+          <label className="block text-xs text-muted-foreground">نهاية العام الجديد<input type="date" disabled={!target} value={dates.to} onChange={(e) => setDates({ ...dates, to: e.target.value })} className={`${inputCls} mt-1`} />{dates.to && <span className="mt-1 block text-[11px] text-gold">{hijri(dates.to)}</span>}</label>
+        </div>
+        {target && <p className="text-[11px] text-muted-foreground">التاريخان مقترحان من التقويم المدرسي الحالي بعد إزاحته عامًا؛ عدّلهما إن اختلف تقويم {target}هـ.</p>}
+      </div>
+      <div className="flex items-center justify-between text-xs text-muted-foreground">
+        <span>تكليفات {sourceYear}هـ: {ar(items.length)} — المحدد للنقل: <b className="text-foreground">{ar(chosen.length)}</b></span>
+        <span className="flex gap-3"><button className="text-primary" onClick={() => setOff(new Set())}>تحديد الكل</button><button className="text-primary" onClick={() => setOff(new Set(items.map((i) => i.source.id)))}>إلغاء التحديد</button></span>
+      </div>
+      {items.length === 0 ? <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">لا توجد تكليفات في عام {sourceYear}هـ.</p> : (
+        <ul className="max-h-[40vh] space-y-2 overflow-y-auto" aria-label="تكليفات العام الحالي">
+          {items.map((i) => (
+            <li key={i.source.id}>
+              <label className={`grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-lg border border-border px-3 py-2 text-sm ${i.duplicate ? "opacity-60" : ""}`}>
+                <input type="checkbox" className="mt-1 h-4 w-4" disabled={i.duplicate} checked={!i.duplicate && !off.has(i.source.id)} onChange={() => toggle(i.source.id)} />
+                <span className="min-w-0"><span className="font-medium">{i.source.person_name}</span> <span className="text-muted-foreground">— {i.source.task}</span>
+                  <span className="block text-[11px] text-muted-foreground">{i.source.category}{i.duplicate ? " · نُقل سابقًا إلى هذا العام" : i.customBody ? " · نصه مكتوب يدويًا دون تاريخ معروف ويُنسخ كما هو" : ""}</span></span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+      {msg && <p className="text-sm text-destructive">{msg}</p>}
+      <div className="flex gap-2">
+        <button onClick={onClose} className="h-11 rounded-lg border border-border px-5 text-sm">إلغاء</button>
+        <button onClick={run} disabled={busy} className="h-11 flex-1 rounded-lg bg-primary text-sm font-medium text-primary-foreground disabled:opacity-60">{busy ? "جارٍ النقل…" : `إنشاء ${ar(chosen.length)} قرار للعام الجديد`}</button>
+      </div>
+    </Modal>
+  );
+}
+
 /* ---------------- التكليفات ---------------- */
 function AssignTab({ profile, names, print }: { profile: Profile; names: { name: string; hint: string }[]; print: (n: ReactNode) => void }) {
   const [rows, setRows] = useState<Assignment[]>([]);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
-  const [form, setForm] = useState<Omit<Assignment, "id" | "signed" | "acknowledged_at"> & { id?: string; signed?: boolean; acknowledged_at?: string | null } | null>(null);
+  const [form, setForm] = useState<Omit<Assignment, "id" | "signed" | "acknowledged_at" | "expires_on"> & { id?: string; signed?: boolean; acknowledged_at?: string | null; expires_on?: string | null } | null>(null);
   const [step, setStep] = useState(1);
   const [custom, setCustom] = useState(false);
   const [msg, setMsg] = useState("");
@@ -293,7 +366,26 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
     const { data } = await supabase.from("assignments").select("*").order("created_at", { ascending: false });
     setRows((data ?? []) as Assignment[]);
   }
-  useEffect(() => { load(); }, []);
+  const [calendar, setCalendar] = useState<SchoolCalendar | null>(null);
+  const [year, setYear] = useState<number | "all">(ASSIGNMENT_YEAR);
+  const [transfer, setTransfer] = useState(false);
+  useEffect(() => { load(); void loadCalendar().then((c) => { if (c) setCalendar(c); else toast.error("تعذّر تحميل التقويم المدرسي؛ لا يمكن حساب نهاية العام"); }); }, []);
+  const range = (y: number): YearRange | null => (calendar ? deductionAcademicRange(calendar, y) : null);
+  const formYear = year === "all" ? ASSIGNMENT_YEAR : year;
+  const years = useMemo(() => [...new Set([ASSIGNMENT_YEAR, ...rows.map((r) => r.academic_year)])].sort((a, b) => a - b), [rows]);
+  const yearRows = useMemo(() => (year === "all" ? rows : rows.filter((r) => r.academic_year === year)), [rows, year]);
+  // القرار بلا تاريخ انتهاء يتبع نهاية عامه في التقويم: إن تغيّر التقويم يُحدَّث تاريخ انتهاء السريان فقط
+  useEffect(() => {
+    if (!calendar) return;
+    const stale = new Map<string, string[]>();
+    for (const r of rows) {
+      if (r.end_date) continue;
+      const to = deductionAcademicRange(calendar, r.academic_year).to;
+      if (r.expires_on !== to) stale.set(to, [...(stale.get(to) ?? []), r.id]);
+    }
+    if (!stale.size) return;
+    void Promise.all([...stale].map(([to, ids]) => supabase.from("assignments").update({ expires_on: to }).in("id", ids))).then((res) => { if (res.every((x) => !x.error)) load(); });
+  }, [calendar, rows]);
 
   const [onlyPending, setOnlyPending] = useState(false);
   const [accounts, setAccounts] = useState<Set<string> | null>(null);
@@ -303,11 +395,11 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
       setAccounts(new Set([...(t.data ?? []), ...(s.data ?? [])].map((x) => x.full_name.trim())));
     });
   }, []);
-  const pending = useMemo(() => pendingPeople(rows), [rows]);
-  const pendingCount = rows.filter((r) => !r.signed).length;
-  const list = rows.filter((r) => (!onlyPending || !r.signed) && (!cat || r.category === cat) && (!q || `${r.person_name} ${r.task}`.includes(q)));
+  const pending = useMemo(() => pendingPeople(yearRows), [yearRows]);
+  const pendingCount = yearRows.filter((r) => !r.signed).length;
+  const list = yearRows.filter((r) => (!onlyPending || !r.signed) && (!cat || r.category === cat) && (!q || `${r.person_name} ${r.task}`.includes(q)));
   const allCats = useMemo(() => [...CATEGORIES, ...Array.from(new Set(rows.map((r) => r.category).filter((c) => c && !(CATEGORIES as readonly string[]).includes(c))))], [rows]);
-  const counts = useMemo(() => Object.fromEntries(allCats.map((c) => [c, rows.filter((r) => r.category === c).length])), [rows, allCats]);
+  const counts = useMemo(() => Object.fromEntries(allCats.map((c) => [c, yearRows.filter((r) => r.category === c).length])), [yearRows, allCats]);
   const [otherCat, setOtherCat] = useState(false);
   const [manualPerson, setManualPerson] = useState(false);
   const sortedNames = useMemo(() => [...names].sort((a, b) => a.name.localeCompare(b.name, "ar-SA", { sensitivity: "base" })), [names]);
@@ -315,7 +407,7 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
 
   function openNew(category = "") {
     setMsg(""); setStep(1); setCustom(false); setManualPerson(false); setOtherCat(!!category && !allCats.includes(category));
-    setForm({ person_name: "", category, task: "", decision_no: "", decision_date: today(), start_date: today(), end_date: null, body: "" });
+    setForm({ person_name: "", category, task: "", decision_no: "", decision_date: today(), start_date: today(), end_date: null, body: "", academic_year: formYear });
   }
   function next() {
     if (!form) return;
@@ -327,7 +419,9 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
   }
   async function save(andPrint: boolean) {
     if (!form) return;
-    const payload = { person_name: form.person_name.trim(), category: form.category, task: form.task.trim(), decision_no: form.decision_no, decision_date: form.decision_date, start_date: form.start_date || null, end_date: form.end_date || null, body: form.body };
+    const yr = range(form.academic_year);
+    if (!yr) return setMsg("تعذّر تحميل التقويم المدرسي لحساب نهاية العام، أعد المحاولة");
+    const payload = { person_name: form.person_name.trim(), category: form.category, task: form.task.trim(), decision_no: form.decision_no, decision_date: form.decision_date, start_date: form.start_date || null, end_date: form.end_date || null, body: form.body, academic_year: form.academic_year, expires_on: assignmentExpiry(form.end_date || null, yr) };
     const result = form.id
       ? await supabase.from("assignments").update(payload).eq("id", form.id).select().single()
       : await supabase.from("assignments").insert(payload).select().single();
@@ -365,6 +459,13 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative w-full sm:w-72"><Search className="absolute right-3 top-3.5 h-4 w-4 text-muted-foreground" /><input placeholder="ابحث بالاسم أو المهمة" value={q} onChange={(e) => setQ(e.target.value)} className={`${inputCls} pr-9`} /></div>
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">العام الدراسي
+          <select aria-label="العام الدراسي" value={String(year)} onChange={(e) => setYear(e.target.value === "all" ? "all" : Number(e.target.value))} className={`${inputCls} w-32`}>
+            {years.map((y) => <option key={y} value={y}>{y}هـ</option>)}
+            <option value="all">كل الأعوام</option>
+          </select>
+        </label>
+        <button onClick={() => setTransfer(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium transition hover:border-primary"><CalendarDays className="h-4 w-4 text-gold" />نقل التكليفات للعام الجديد</button>
         {cat && <button onClick={() => setCat("")} className="text-xs text-primary">عرض كل الفئات ×</button>}
         <button onClick={() => setBatch("معلم")} className="mr-auto inline-flex h-11 items-center gap-2 rounded-lg border border-gold bg-gold/15 px-5 text-sm font-medium transition hover:-translate-y-0.5"><BookOpen className="h-4 w-4" />تكليف معلم</button>
         <button onClick={() => setBatch("معلم الموهوبين")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold bg-gold/15 px-5 text-sm font-medium transition hover:-translate-y-0.5"><Sparkles className="h-4 w-4" />تكليف معلم الموهوبين</button>
@@ -372,7 +473,7 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
       </div>
       <div className="rounded-2xl border border-border bg-card p-4" data-testid="ack-summary">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="text-sm">قرارات لم يُقرّ بها: <b className="font-display text-xl text-primary">{ar(pendingCount)}</b> <span className="text-muted-foreground">من {ar(rows.length)}</span></div>
+          <div className="text-sm">قرارات لم يُقرّ بها: <b className="font-display text-xl text-primary">{ar(pendingCount)}</b> <span className="text-muted-foreground">من {ar(yearRows.length)}</span></div>
           <button onClick={() => setOnlyPending(!onlyPending)} aria-pressed={onlyPending} className={`mr-auto inline-flex h-9 items-center gap-1.5 rounded-full border px-4 text-xs font-medium transition ${onlyPending ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary"}`}><FileSignature className="h-3.5 w-3.5" />لم يُقر بعد</button>
         </div>
         {pending.length > 0 && (
@@ -384,7 +485,7 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
         )}
         <p className="mt-3 text-xs text-muted-foreground">يقرّ المكلَّف من حسابه بزر «اطلعت وأقر» فيصبح القرار موقّعًا تلقائيًا. لمن ليس له حساب أو وقّع ورقيًا اضغط «توقيع يدوي» على القرار.</p>
       </div>
-      {batch && <TeacherBatch key={batch} category={batch} names={sortedNames} onClose={() => { setBatch(null); load(); }} onPrint={printDoc} />}
+      {batch && range(formYear) && <TeacherBatch key={batch} category={batch} names={sortedNames} year={formYear} yearEnd={range(formYear)?.to ?? ""} onClose={() => { setBatch(null); load(); }} onPrint={printDoc} />}
 
       <button onClick={() => openNew(cat)} aria-label="إضافة قرار تكليف" className="fixed bottom-6 left-6 z-40 inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl ring-4 ring-primary/15 transition hover:scale-110 active:scale-95">
         <Plus className="h-6 w-6" />
@@ -402,10 +503,11 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
               <span className="absolute inset-y-4 right-0 w-1 rounded-l-full bg-gold" />
               <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">{r.category}</span></div>
+                  <div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">{r.category}</span><StatusChip a={r} /><span className="text-[11px] text-muted-foreground">{r.academic_year}هـ</span></div>
                   <h3 className="mt-2 font-display text-lg">{r.person_name}</h3>
                   <p className="mt-1 text-sm text-muted-foreground">{r.task}</p>
                   <p className="mt-2 text-[11px] text-gold">{hijri(r.decision_date)}</p>
+                  {r.expires_on && <p className="mt-1 text-[11px] text-muted-foreground">{assignmentStatus(r, today()) === "ended" ? "انتهى" : "ينتهي"} في {hijri(r.expires_on)}{r.end_date ? "" : " (نهاية العام الدراسي)"}</p>}
                   <p className="mt-1 text-[11px] text-muted-foreground">{r.acknowledged_at ? `أقرّ المكلَّف: ${ackDateText(r.acknowledged_at)}` : r.signed ? "وُقّع يدويًا من المدير" : "لم يُقر بعد"}</p>
                 </div>
                 <button onClick={() => toggleSigned(r)} className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition ${r.signed ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:border-primary"}`}>{r.signed ? <CheckCircle2 className="h-3.5 w-3.5" /> : <FileSignature className="h-3.5 w-3.5" />}{ackState(r) === "acknowledged" ? "موقَّع بإقرار المكلَّف" : r.signed ? "موقَّع يدويًا" : "توقيع يدوي"}</button>
@@ -420,6 +522,7 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
         </div>
       )}
 
+      {transfer && calendar && createPortal(<TransferYear rows={rows} calendar={calendar} sourceYear={formYear} onClose={() => setTransfer(false)} onDone={(y) => { setTransfer(false); setYear(y); load(); }} />, document.body)}
       {form && createPortal(
         <Modal title={form.id ? "تعديل قرار التكليف" : "قرار تكليف جديد"} onClose={() => setForm(null)} wide>
           <ol className="flex items-center gap-2 text-xs">
@@ -460,9 +563,10 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
             <div className="space-y-4">
               <label className="block text-xs text-muted-foreground">مهمة التكليف<input autoFocus value={form.task} onChange={(e) => setForm({ ...form, task: e.target.value })} placeholder="مثال: رائد فصل ٣/١، الإشراف على الفسحة، مسؤول النشاط…" className={`${inputCls} mt-1`} /></label>
               <div className="grid grid-cols-2 gap-3">
+                <label className="block text-xs text-muted-foreground">العام الدراسي<select value={form.academic_year} onChange={(e) => setForm({ ...form, academic_year: Number(e.target.value) })} className={`${inputCls} mt-1`}>{[...new Set([...years, form.academic_year, ASSIGNMENT_YEAR + 1])].sort((a, b) => a - b).map((y) => <option key={y} value={y}>{y}هـ</option>)}</select></label>
                 <label className="block text-xs text-muted-foreground">تاريخ القرار<input type="date" value={form.decision_date} onChange={(e) => setForm({ ...form, decision_date: e.target.value })} className={`${inputCls} mt-1`} /><span className="mt-1 block text-[11px] text-gold">{hijri(form.decision_date)}</span></label>
                 <label className="block text-xs text-muted-foreground">يبدأ من<input type="date" value={form.start_date ?? ""} onChange={(e) => setForm({ ...form, start_date: e.target.value || null })} className={`${inputCls} mt-1`} />{form.start_date && <span className="mt-1 block text-[11px] text-gold">{hijri(form.start_date)}</span>}</label>
-                <label className="block text-xs text-muted-foreground">ينتهي في (اختياري)<input type="date" value={form.end_date ?? ""} onChange={(e) => setForm({ ...form, end_date: e.target.value || null })} className={`${inputCls} mt-1`} />{form.end_date && <span className="mt-1 block text-[11px] text-gold">{hijri(form.end_date)}</span>}</label>
+                <label className="block text-xs text-muted-foreground">ينتهي في (اختياري)<input type="date" value={form.end_date ?? ""} onChange={(e) => setForm({ ...form, end_date: e.target.value || null })} className={`${inputCls} mt-1`} /><span className="mt-1 block text-[11px] text-gold">{form.end_date ? hijri(form.end_date) : range(form.academic_year) ? `بلا تاريخ: ينتهي بنهاية العام ${hijri(range(form.academic_year)?.to ?? "")}` : ""}</span></label>
               </div>
             </div>
           )}
@@ -737,7 +841,7 @@ function MyAssignments() {
           {loading ? <p className="text-sm text-muted-foreground">جارٍ التحميل…</p> : rows.length ? <div className="space-y-3">{rows.map((a) => (
             <div key={a.id} className="rounded-xl border border-border bg-card p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div><div className="font-bold">{a.task}</div><div className="mt-1 text-xs text-muted-foreground">{a.category} · {hijri(a.decision_date)}</div></div>
+                <div><div className="font-bold">{a.task}</div><div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span>{a.category} · {hijri(a.decision_date)} · {a.academic_year}هـ</span><StatusChip a={a} /></div></div>
                 <button onClick={() => printDoc(a)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-bold text-primary hover:border-gold"><Printer className="h-4 w-4" />عرض وطباعة</button>
               </div>
               <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-muted-foreground">{a.body}</p>
