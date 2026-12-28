@@ -192,7 +192,7 @@ function AssignmentsPage() {
         {!profile.school_name && <button onClick={() => setEditProfile(profile)} className="w-full rounded-xl border border-dashed border-gold/60 bg-gold/5 p-4 text-right text-sm">أكمل بيانات الترويسة (اسم المدرسة وإدارة التعليم واسم المدير) لتظهر في القرارات المطبوعة ←</button>}
 
         <FunctionGrid label="وظائف التكليفات واللجان" className="">
-          {([["manage", "متابعة اللجان", ListChecks], ["assign", "قرارات التكليف", FileSignature], ["temporary", "التكليفات المؤقتة", CalendarDays], ["committees", "اجتماعات اللجان", Users], ["jobs", "الوصف الوظيفي", BookOpen]] as const).map(([k, l, I]) => (
+          {([["manage", "متابعة اللجان", ListChecks], ["assign", "قرارات التكليف", FileSignature], ["temporary", "التكليفات المؤقتة", CalendarDays], ["committees", "أرشيف اجتماعات اللجان", Users], ["jobs", "الوصف الوظيفي", BookOpen]] as const).map(([k, l, I]) => (
             <FunctionCard key={k} onClick={() => setTab(k)} active={tab === k}><I className="h-4 w-4" />{l}</FunctionCard>
           ))}
         </FunctionGrid>
@@ -464,7 +464,6 @@ function CommitteesTab({ profile, names, print }: { profile: Profile; names: { n
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [custom, setCustom] = useState<CustomCommittee[]>([]);
   const [open, setOpen] = useState<string | null>(null);
-  const [newC, setNewC] = useState<{ name: string; brief: string } | null>(null);
 
   async function load() {
     const [m, t, g, cc] = await Promise.all([
@@ -482,30 +481,11 @@ function CommitteesTab({ profile, names, print }: { profile: Profile; names: { n
     ...custom.map((x) => ({ code: x.code, name: x.name, brief: x.brief || "لجنة مدرسية مضافة يدويًا", icon: Users, tasks: [] as readonly string[] })),
   ];
 
-  async function saveNew() {
-    if (!newC?.name.trim()) return;
-    const code = `custom-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    const { error } = await supabase.from("custom_committees").insert({ code, name: newC.name.trim(), brief: newC.brief.trim() });
-    if (error) return alert("تعذّر إضافة اللجنة");
-    setNewC(null); await load(); setOpen(code);
-  }
-  async function deleteCustom(x: CustomCommittee) {
-    if (!confirm(`حذف ${x.name}؟ سيُحذف تشكيلها ومهامها واجتماعاتها.`)) return;
-    await supabase.from("committee_members").delete().eq("committee_code", x.code);
-    await supabase.from("committee_tasks").delete().eq("committee_code", x.code);
-    await supabase.from("committee_meetings").delete().eq("committee_code", x.code);
-    await supabase.from("custom_committees").delete().eq("id", x.id);
-    if (open === x.code) setOpen(null);
-    reloadTab();
-  }
-  const reloadTab = () => { load(); };
 
   const c = list.find((x) => x.code === open);
   return (
     <section>
-      <div className="mb-4 flex justify-start">
-        <button onClick={() => setNewC({ name: "", brief: "" })} className="inline-flex h-10 items-center gap-2 rounded-lg border border-gold/60 bg-gold/10 px-4 text-sm transition hover:bg-gold/20"><Plus className="h-4 w-4 text-gold" />لجنة جديدة</button>
-      </div>
+      <p className="mb-4 rounded-xl border border-gold/50 bg-gold/10 p-4 text-sm leading-7">أرشيف للقراءة فقط: السجلات هنا محفوظة كما هي ولا تُعدَّل. إدارة اللجان واجتماعاتها وتكليفاتها تتم من «متابعة اللجان»، وقد نُقلت إليها الاجتماعات السابقة.</p>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {list.map((cm, i) => {
           const mem = members.filter((m) => m.committee_code === cm.code);
@@ -514,7 +494,6 @@ function CommitteesTab({ profile, names, print }: { profile: Profile; names: { n
           const pct = tk.length ? Math.round((done / tk.length) * 100) : 0;
           const chair = mem.find((m) => m.member_role === "chair");
           const nextMeet = meetings.filter((m) => m.committee_code === cm.code && m.meeting_date >= today()).at(-1);
-          const isCustom = cm.code.startsWith("custom-");
           const I = cm.icon;
           return (
             <button key={cm.code} onClick={() => setOpen(cm.code)} style={{ animationDelay: `${i * 70}ms` }} className="ds-card ds-rise group flex-col items-stretch gap-5 p-6 text-right">
@@ -535,7 +514,6 @@ function CommitteesTab({ profile, names, print }: { profile: Profile; names: { n
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">الاجتماع القادم</span>
                   <span className="flex items-center gap-2">
-                    {isCustom && <span onClick={(e) => { e.stopPropagation(); void deleteCustom(custom.find((x) => x.code === cm.code)!); }} aria-label={`حذف ${cm.name}`} className="text-muted-foreground transition hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></span>}
                     <span className="text-gold">{nextMeet ? hijri(nextMeet.meeting_date) : "—"}</span>
                   </span>
                 </div>
@@ -544,98 +522,15 @@ function CommitteesTab({ profile, names, print }: { profile: Profile; names: { n
           );
         })}
       </div>
-      {newC && createPortal(
-        <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4 backdrop-blur-sm" onClick={() => setNewC(null)}>
-          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <h3 className="font-display text-xl">لجنة جديدة</h3>
-            <p className="mt-1 text-xs text-muted-foreground">أضف لجنة غير مذكورة في اللجان الست الرسمية، وستحصل على التشكيل والمهام والاجتماعات كغيرها.</p>
-            <label className="mt-4 block text-xs text-muted-foreground">اسم اللجنة<input value={newC.name} onChange={(e) => setNewC({ ...newC, name: e.target.value })} placeholder="مثال: لجنة التربية الخاصة" className={`${inputCls} mt-1`} /></label>
-            <label className="mt-3 block text-xs text-muted-foreground">وصف مختصر (اختياري)<input value={newC.brief} onChange={(e) => setNewC({ ...newC, brief: e.target.value })} className={`${inputCls} mt-1`} /></label>
-            <div className="mt-5 flex gap-2">
-              <button onClick={() => setNewC(null)} className="h-11 rounded-lg border border-border px-5 text-sm">إلغاء</button>
-              <button onClick={saveNew} className="h-11 flex-1 rounded-lg bg-primary text-sm text-primary-foreground">إضافة اللجنة</button>
-            </div>
-          </div>
-        </div>, document.body)}
-      {c && createPortal(<CommitteeDrawer c={c} profile={profile} names={names} members={members.filter((m) => m.committee_code === c.code)} tasks={tasks.filter((t) => t.committee_code === c.code)} meetings={meetings.filter((m) => m.committee_code === c.code)} reload={reloadTab} onClose={() => setOpen(null)} print={print} />, document.body)}
+      {c && createPortal(<CommitteeDrawer c={c} profile={profile} members={members.filter((m) => m.committee_code === c.code)} tasks={tasks.filter((t) => t.committee_code === c.code)} meetings={meetings.filter((m) => m.committee_code === c.code)} onClose={() => setOpen(null)} print={print} />, document.body)}
     </section>
   );
 }
 
-function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, onClose, print }: { c: CommitteeMeta; profile: Profile; names: { name: string; hint: string }[]; members: Member[]; tasks: Task[]; meetings: Meeting[]; reload: () => void; onClose: () => void; print: (n: ReactNode) => void }) {
+function CommitteeDrawer({ c, profile, members, tasks, meetings, onClose, print }: { c: CommitteeMeta; profile: Profile; members: Member[]; tasks: Task[]; meetings: Meeting[]; onClose: () => void; print: (n: ReactNode) => void }) {
   const [tab, setTab] = useState<"members" | "tasks" | "meetings">("members");
-  const [name, setName] = useState("");
-  const [manualName, setManualName] = useState(false);
-  const [role, setRole] = useState<Role>("member");
-  const [taskTitle, setTaskTitle] = useState("");
-  const [editTask, setEditTask] = useState<{ id: string; title: string } | null>(null);
-  async function saveTaskEdit() { if (editTask && editTask.title.trim()) { await supabase.from("committee_tasks").update({ title: editTask.title.trim() }).eq("id", editTask.id); } setEditTask(null); reload(); }
-  const [meet, setMeet] = useState<Omit<Meeting, "id" | "committee_code"> | null>(null);
-  const genMeeting = useServerFn(generateMeetingContent);
-  const [genBusy, setGenBusy] = useState(false);
-  const [idea, setIdea] = useState("");
-  const [editId, setEditId] = useState<string | null>(null);
-  const genTasksFn = useServerFn(generateCommitteeTasks);
-  const [taskIdea, setTaskIdea] = useState("");
-  const [taskGenBusy, setTaskGenBusy] = useState(false);
-  async function generateTasks() {
-    if (!taskIdea.trim()) { toast.error("اكتب فكرة المهام أولًا ثم اضغط توليد"); return; }
-    setTaskGenBusy(true);
-    try {
-      const r = await genTasksFn({ data: { committee: c.name, brief: c.brief, idea: taskIdea.trim(), existing: tasks.map((t) => t.title).slice(0, 80) } });
-      setTaskTitle((old) => [old.trim(), ...r.tasks].filter(Boolean).join("\n"));
-      toast.success("تم توليد المهام، راجعها وعدّلها ثم اضغط إضافة");
-    } catch (e) { toast.error((e as Error).message); }
-    setTaskGenBusy(false);
-  }
-  async function generateMeet() {
-    if (!meet) return;
-    if (!idea.trim()) { toast.error("اكتب فكرة الاجتماع أولًا ثم اضغط توليد"); return; }
-    if ((meet.agenda.trim() || meet.decisions.trim()) && !confirm("سيُحسَّن جدول الأعمال والقرارات الحاليان ويُستبدلان بالنص المولّد. متابعة؟")) return;
-    setGenBusy(true);
-    try {
-      const r = await genMeeting({ data: { committee: c.name, brief: c.brief, title: meet.title, idea: idea.trim(), tasks: (tasks.length ? tasks.map((t) => t.title) : c.tasks).slice(0, 40), present: meet.attendees.filter((x) => x.present).map((x) => x.name), agenda: meet.agenda, decisions: meet.decisions } });
-      const num = (xs: string[]) => xs.map((x, i) => `${ar(i + 1)}- ${x}`).join("\n");
-      setMeet({ ...meet, agenda: r.agenda.length ? num(r.agenda) : meet.agenda, decisions: r.decisions.length ? num(r.decisions) : meet.decisions });
-      toast.success("تم توليد جدول الأعمال والقرارات، راجعها وعدّلها قبل الحفظ");
-    } catch (e) { toast.error((e as Error).message); }
-    setGenBusy(false);
-  }
-  const [guest, setGuest] = useState("");
   const I = c.icon;
   const sorted = [...members].sort((a, b) => ["chair", "rapporteur", "member"].indexOf(a.member_role) - ["chair", "rapporteur", "member"].indexOf(b.member_role));
-  const people = [...names].sort((a, b) => a.name.localeCompare(b.name, "ar-SA", { sensitivity: "base" }));
-
-  async function addMember() {
-    if (!name.trim()) return;
-    if (members.some((m) => m.person_name.trim() === name.trim())) return alert("هذا المستخدم مضاف بالفعل إلى تشكيل اللجنة");
-    if (role !== "member" && members.some((m) => m.member_role === role)) return alert(`يوجد ${ROLE[role]} بالفعل — احذفه أولًا أو غيّر الدور`);
-    const { error } = await supabase.from("committee_members").insert({ committee_code: c.code, person_name: name.trim(), member_role: role });
-    if (error) return alert("تعذّرت إضافة العضو: " + error.message);
-    setName(""); setRole("member"); setManualName(false); reload();
-  }
-  function parseTasks(text: string) {
-    return text.split(/\r?\n/).map((l) => l.replace(/^\s*(?:[\d\u0660-\u0669\u06F0-\u06F9]+\s*[.)\-–:،]|[-•*▪●○■□✓✔]|\(\s*[\d\u0660-\u0669]+\s*\))\s*/, "").trim()).filter(Boolean);
-  }
-  async function addTask(title: string) {
-    const lines = parseTasks(title);
-    if (!lines.length) return;
-    const base = Date.now();
-    const { error } = await supabase.from("committee_tasks").insert(lines.map((t, i) => ({ committee_code: c.code, title: t, created_at: new Date(base + i * 10).toISOString() })));
-    if (error) return alert("تعذر إضافة المهام: " + error.message);
-    setTaskTitle(""); reload();
-  }
-  async function addSuggested() { const have = new Set(tasks.map((t) => t.title)); const base = Date.now(); const rows = c.tasks.filter((t) => !have.has(t)).map((title, i) => ({ committee_code: c.code, title, created_at: new Date(base + i * 10).toISOString() })); if (rows.length) await supabase.from("committee_tasks").insert(rows); reload(); }
-  async function saveMeeting() {
-    if (!meet) return;
-    const { error } = editId
-      ? await supabase.from("committee_meetings").update({ meeting_date: meet.meeting_date, title: meet.title, agenda: meet.agenda, decisions: meet.decisions, attendees: meet.attendees as never }).eq("id", editId)
-      : await supabase.from("committee_meetings").insert({ committee_code: c.code, ...meet });
-    if (error) return alert("تعذر حفظ الاجتماع: " + error.message);
-    toast.success(editId ? "تم حفظ تعديلات المحضر" : "تم حفظ الاجتماع");
-    setMeet(null); setEditId(null); reload();
-  }
-
   function printFormation() {
     print(
       <div>
@@ -700,36 +595,12 @@ function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, 
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
           {tab === "members" && (
             <>
-              <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-3">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-xs font-medium">اختيار المكلَّف من جميع المستخدمين</p>
-                  <button type="button" onClick={() => { setManualName((value) => !value); setName(""); }} className="shrink-0 text-xs font-medium text-primary transition hover:text-gold">
-                    {manualName ? "العودة إلى قائمة المستخدمين" : "+ إدخال اسم يدويًا"}
-                  </button>
-                </div>
-                {manualName ? (
-                  <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="اكتب اسم العضو" className={inputCls} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); void addMember(); } }} />
-                ) : (
-                  <select value={name} onChange={(e) => setName(e.target.value)} className={inputCls} aria-label="اختر مستخدمًا من منسوبي المدرسة">
-                    <option value="">اختر من جميع المستخدمين ({ar(people.length)})</option>
-                    {people.map((person, index) => {
-                      const alreadyAdded = members.some((m) => m.person_name.trim() === person.name.trim());
-                      return <option key={`${person.name}-${person.hint}-${index}`} value={person.name} disabled={alreadyAdded}>{person.name} — {person.hint}{alreadyAdded ? " (مضاف)" : ""}</option>;
-                    })}
-                  </select>
-                )}
-                <div className="flex gap-2">
-                  <select value={role} onChange={(e) => setRole(e.target.value as Role)} className={`${inputCls} flex-1`}>{(Object.keys(ROLE) as Role[]).map((r) => <option key={r} value={r}>{ROLE[r]}</option>)}</select>
-                  <button onClick={addMember} disabled={!name.trim()} className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm text-primary-foreground transition disabled:cursor-not-allowed disabled:opacity-40"><Plus className="h-4 w-4" />إضافة</button>
-                </div>
-              </div>
-              {sorted.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">أضف رئيس اللجنة والمقرر والأعضاء</p> : (
+              {sorted.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">لا يوجد تشكيل محفوظ في الأرشيف</p> : (
                 <ul className="space-y-2">
                   {sorted.map((m) => (
                     <li key={m.id} className="flex items-center gap-3 rounded-xl border border-border p-3">
                       <span className={`grid h-10 w-10 place-items-center rounded-full font-display ${m.member_role === "chair" ? "bg-gold/20 text-foreground ring-2 ring-gold" : m.member_role === "rapporteur" ? "bg-primary/15 text-primary ring-2 ring-primary/40" : "bg-muted"}`}>{m.person_name.charAt(0)}</span>
                       <div className="flex-1"><div className="text-sm font-medium">{m.person_name}</div><div className="text-[11px] text-muted-foreground">{ROLE[m.member_role]}</div></div>
-                      <button onClick={async () => { await supabase.from("committee_members").delete().eq("id", m.id); reload(); }} aria-label="حذف" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
                     </li>
                   ))}
                 </ul>
@@ -740,46 +611,12 @@ function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, 
 
           {tab === "tasks" && (
             <>
-              <div className="space-y-2 rounded-xl border-2 border-dashed border-gold/60 bg-gold/5 p-3">
-                <p className="text-xs font-medium text-foreground">إضافة مهام اللجنة — الصق القائمة كاملة وتتحول إلى بنود مرقمة (كل سطر مهمة)</p>
-                <div className="space-y-2 rounded-lg border border-gold/40 bg-card p-2">
-                  <textarea rows={2} value={taskIdea} onChange={(e) => setTaskIdea(e.target.value)} placeholder="اكتب فكرة مهام اللجنة ثم اضغط توليد، مثال: متابعة الانضباط المدرسي وتعزيز الحضور" className={`${areaCls} w-full`} />
-                  <button type="button" onClick={generateTasks} disabled={taskGenBusy} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-gold text-sm font-bold text-primary-foreground disabled:opacity-60"><Sparkles className="h-4 w-4" />{taskGenBusy ? "جارٍ التوليد…" : "توليد المهام بالذكاء الاصطناعي"}</button>
-                </div>
-                <textarea rows={6} value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} placeholder={"الصق المهام هنا، كل مهمة في سطر مستقل\n1- المهمة الأولى\n2- المهمة الثانية"} className={`${areaCls} w-full`} />
-                {parseTasks(taskTitle).length > 0 && (
-                  <ol className="max-h-40 list-decimal space-y-1 overflow-auto rounded-lg border border-border bg-card p-3 pe-6 ps-8 text-xs">
-                    {parseTasks(taskTitle).map((t, i) => <li key={i}>{t}</li>)}
-                  </ol>
-                )}
-                <button onClick={() => addTask(taskTitle)} disabled={!parseTasks(taskTitle).length} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm text-primary-foreground transition disabled:opacity-50 sm:w-auto"><Plus className="h-4 w-4" />{parseTasks(taskTitle).length > 1 ? `إضافة ${ar(parseTasks(taskTitle).length)} مهام مرقمة` : "إضافة مهمة"}</button>
-              </div>
-              {c.tasks.some((t) => !tasks.find((x) => x.title === t)) && (
-                <div className="space-y-2">
-                  <button onClick={addSuggested} className="inline-flex items-center gap-2 rounded-lg bg-gold/10 px-3 py-2 text-xs"><Sparkles className="h-3.5 w-3.5 text-gold" />إضافة كل المهام المقترحة من الدليل التنظيمي</button>
-                  <div className="flex flex-wrap gap-2">
-                    {c.tasks.filter((t) => !tasks.find((x) => x.title === t)).map((t) => (
-                      <button key={t} onClick={() => addTask(t)} className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1 text-xs transition hover:border-primary"><Plus className="h-3 w-3" />{t}</button>
-                    ))}
-                  </div>
-                </div>
-              )}
               <ul className="space-y-2">
                 {tasks.map((t, i) => (
                   <li key={t.id} className="flex items-center gap-3 rounded-xl border border-border p-3">
                     <span className="w-6 shrink-0 text-center text-xs font-bold text-gold">{ar(i + 1)}</span>
-                    <button onClick={async () => { await supabase.from("committee_tasks").update({ done: !t.done }).eq("id", t.id); reload(); }} className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border transition ${t.done ? "border-primary bg-primary text-primary-foreground" : "border-border"}`} aria-label="إنجاز">{t.done && <Check className="h-4 w-4" />}</button>
-                    {editTask?.id === t.id ? (
-                      <input autoFocus value={editTask.title} onChange={(e) => setEditTask({ id: t.id, title: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") saveTaskEdit(); if (e.key === "Escape") setEditTask(null); }} className={`${inputCls} h-8 flex-1 text-sm`} />
-                    ) : (
-                      <span className={`flex-1 text-sm ${t.done ? "text-muted-foreground line-through" : ""}`}>{t.title}</span>
-                    )}
-                    {editTask?.id === t.id ? (
-                      <button onClick={saveTaskEdit} aria-label="حفظ التعديل" className="text-primary hover:opacity-80"><Check className="h-4 w-4" /></button>
-                    ) : (
-                      <button onClick={() => setEditTask({ id: t.id, title: t.title })} aria-label="تعديل" className="text-muted-foreground hover:text-primary"><Pencil className="h-4 w-4" /></button>
-                    )}
-                    <button onClick={async () => { await supabase.from("committee_tasks").delete().eq("id", t.id); if (editTask?.id === t.id) setEditTask(null); reload(); }} aria-label="حذف" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
+                    <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border ${t.done ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{t.done && <Check className="h-4 w-4" />}</span>
+                    <span className={`flex-1 text-sm ${t.done ? "text-muted-foreground line-through" : ""}`}>{t.title}</span>
                   </li>
                 ))}
               </ul>
@@ -788,38 +625,6 @@ function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, 
 
           {tab === "meetings" && (
             <>
-              {!meet ? <button onClick={() => setMeet({ meeting_date: today(), title: `الاجتماع ${ar(meetings.length + 1)}`, agenda: "", decisions: "", attendees: sorted.map((x) => ({ name: x.person_name, role: ROLE[x.member_role], present: true })) })} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm text-primary-foreground"><Plus className="h-4 w-4" />تسجيل اجتماع</button> : (
-                <div className="space-y-3 rounded-xl border border-gold/50 bg-gold/5 p-4">
-                  {editId && <p className="text-xs font-bold text-gold">تعديل المحضر — عدّل ما تريد ثم اضغط «حفظ التعديلات»</p>}
-                  <div className="grid grid-cols-2 gap-2">
-                    <label className="text-xs text-muted-foreground">العنوان<input value={meet.title} onChange={(e) => setMeet({ ...meet, title: e.target.value })} className={`${inputCls} mt-1`} /></label>
-                    <label className="text-xs text-muted-foreground">التاريخ<input type="date" value={meet.meeting_date} onChange={(e) => setMeet({ ...meet, meeting_date: e.target.value })} className={`${inputCls} mt-1`} /><span className="mt-1 block text-[11px] text-gold">{hijri(meet.meeting_date)}</span></label>
-                  </div>
-                  <label className="block text-xs text-muted-foreground">فكرة الاجتماع (اكتب الفكرة ثم اضغط توليد)<textarea rows={2} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="مثال: مناقشة خطة تحسين الانضباط المدرسي ومتابعة الغياب" className={`${areaCls} mt-1`} /></label>
-                  <button type="button" onClick={generateMeet} disabled={genBusy} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-gold text-sm font-bold text-primary-foreground disabled:opacity-60"><Sparkles className="h-4 w-4" />{genBusy ? "جارٍ التوليد…" : "توليد جدول الأعمال والقرارات بالذكاء الاصطناعي"}</button>
-                  <label className="block text-xs text-muted-foreground">جدول الأعمال<textarea rows={3} value={meet.agenda} onChange={(e) => setMeet({ ...meet, agenda: e.target.value })} className={`${areaCls} mt-1`} /></label>
-                  <label className="block text-xs text-muted-foreground">القرارات والتوصيات<textarea rows={3} value={meet.decisions} onChange={(e) => setMeet({ ...meet, decisions: e.target.value })} className={`${areaCls} mt-1`} /></label>
-                  <div className="rounded-lg border border-border bg-card p-3">
-                    <p className="mb-2 text-xs font-medium">الحاضرون (من تشكيل اللجنة) — ألغِ التحديد عن الغائب</p>
-                    {meet.attendees.length === 0 && <p className="text-xs text-muted-foreground">لا يوجد أعضاء في التشكيل بعد</p>}
-                    <ul className="space-y-1">
-                      {meet.attendees.map((a, i) => (
-                        <li key={i} className="flex items-center gap-2 text-sm">
-                          <input type="checkbox" checked={a.present} onChange={() => setMeet({ ...meet, attendees: meet.attendees.map((y, j) => j === i ? { ...y, present: !y.present } : y) })} className="h-4 w-4 accent-primary" />
-                          <span className={a.present ? "" : "text-muted-foreground line-through"}>{a.name}</span>
-                          <span className="text-[11px] text-muted-foreground">{a.role}</span>
-                          <button onClick={() => setMeet({ ...meet, attendees: meet.attendees.filter((_, j) => j !== i) })} className="mr-auto text-muted-foreground hover:text-destructive" aria-label="حذف"><X className="h-3.5 w-3.5" /></button>
-                        </li>
-                      ))}
-                    </ul>
-                    <div className="mt-2 flex gap-2">
-                      <input value={guest} onChange={(e) => setGuest(e.target.value)} placeholder="إضافة حاضر من خارج التشكيل" className={`${inputCls} flex-1`} />
-                      <button onClick={() => { if (!guest.trim()) return; setMeet({ ...meet, attendees: [...meet.attendees, { name: guest.trim(), role: "مدعو", present: true }] }); setGuest(""); }} className="h-11 rounded-lg border border-primary px-3 text-sm text-primary"><Plus className="h-4 w-4" /></button>
-                    </div>
-                  </div>
-                  <div className="flex gap-2"><button onClick={() => { setMeet(null); setEditId(null); }} className="h-10 rounded-lg border border-border px-4 text-sm">إلغاء</button><button onClick={saveMeeting} className="h-10 flex-1 rounded-lg bg-primary text-sm text-primary-foreground">{editId ? "حفظ التعديلات" : "حفظ الاجتماع"}</button></div>
-                </div>
-              )}
               <ol className="relative space-y-4 border-r-2 border-border pr-5">
                 {meetings.map((m) => (
                   <li key={m.id} className="relative">
@@ -831,13 +636,11 @@ function CommitteeDrawer({ c, profile, names, members, tasks, meetings, reload, 
                       {(m.attendees ?? []).length > 0 && <p className="mt-1 text-xs text-muted-foreground"><b>الحضور:</b> {ar((m.attendees ?? []).filter((a) => a.present).length)} من {ar((m.attendees ?? []).length)}</p>}
                       <div className="mt-2 flex gap-2">
                         <button onClick={() => printMinutes(m)} className="inline-flex items-center gap-1 text-xs text-primary"><Printer className="h-3.5 w-3.5" />طباعة المحضر للتوقيع</button>
-                        <button onClick={() => { setEditId(m.id); setIdea(""); setMeet({ meeting_date: m.meeting_date, title: m.title, agenda: m.agenda, decisions: m.decisions, attendees: (m.attendees ?? []).map((a) => ({ ...a })) }); window.scrollTo?.({ top: 0 }); }} className="inline-flex items-center gap-1 text-xs text-primary"><Pencil className="h-3.5 w-3.5" />تعديل</button>
-                        <button onClick={async () => { if (!confirm("حذف الاجتماع؟")) return; await supabase.from("committee_meetings").delete().eq("id", m.id); reload(); }} className="mr-auto text-muted-foreground hover:text-destructive" aria-label="حذف"><Trash2 className="h-3.5 w-3.5" /></button>
                       </div>
                     </div>
                   </li>
                 ))}
-                {meetings.length === 0 && !meet && <li className="text-sm text-muted-foreground">لا توجد اجتماعات مسجلة</li>}
+                {meetings.length === 0 && <li className="text-sm text-muted-foreground">لا توجد اجتماعات مسجلة</li>}
               </ol>
             </>
           )}
