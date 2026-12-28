@@ -12,6 +12,7 @@ import { JobDescriptions } from "@/components/job-descriptions";
 import { TemporaryAssignments } from "@/components/temporary-assignments";
 import { CommitteeManagement } from "@/components/committee-management";
 import { Button } from "@/components/ui/button";
+import { ackState, ackDateText, pendingPeople } from "@/lib/assignment-ack";
 
 export const Route = createFileRoute("/_authenticated/assignments")({
   beforeLoad: ({ context }) => {
@@ -48,7 +49,7 @@ type Role = keyof typeof ROLE;
 
 type CustomCommittee = { id: string; code: string; name: string; brief: string };
 
-type Assignment = { id: string; person_name: string; category: string; task: string; decision_no: string; decision_date: string; start_date: string | null; end_date: string | null; body: string; signed: boolean };
+type Assignment = { id: string; person_name: string; category: string; task: string; decision_no: string; decision_date: string; start_date: string | null; end_date: string | null; body: string; signed: boolean; acknowledged_at: string | null };
 type Member = { id: string; committee_code: string; person_name: string; member_role: Role };
 type Task = { id: string; committee_code: string; title: string; done: boolean };
 type Attendee = { name: string; role: string; present: boolean };
@@ -94,7 +95,7 @@ function DecisionDoc({ a, nid, principal }: { a: Assignment; nid: string; princi
       <p className="ad-just"><u>بهدف</u> الإسهام في بناء شخصية الطالب بكافة جوانبها والارتقاء بمستواه التربوي والتعليمي من خلال توفير بيئة تعليمية وتعلمية محفزة - جميع الرتب التعليمية ودعم المعلمين في تحسين عملية التعليم والتعلم - المعلم المتقدم والخبير - وتطوير الممارسات الإبداعية والمبتكرة التي تحسن من عملية التعليم والتعلم - المعلم الخبير..</p>
       <p>مع علمنا بأنك على قدر هذا الأمر. فإننا نوصيك بتقوى الله تعالى في السر والعلن والله المعين لك في أمرك.</p>
       <p style={{ textAlign: "center" }}>شاكرين لكم تعاونكم والله يحفظكم ويرعاكم..</p>
-      <div style={{ marginTop: "2mm", lineHeight: 1.9 }}><div>اسم المكلف: <b>{a.person_name}</b></div><div>التوقيـــع: ……………………………………………</div></div>
+      <div style={{ marginTop: "2mm", lineHeight: 1.9 }}><div>اسم المكلف: <b>{a.person_name}</b></div><div>التوقيـــع: {a.acknowledged_at ? "اطّلع وأقرّ إلكترونيًا من حسابه" : "……………………………………………"}</div>{a.acknowledged_at && <div>تاريخ الإقرار: {ackDateText(a.acknowledged_at)}</div>}</div>
       <div className="ad-sign"><div><b>يعتمد مدير المدرسة :</b><div style={{ marginTop: "3mm", fontWeight: 800 }}>{principal || "……………………"}</div></div></div>
       <ul className="ad-copies" style={red}><li>صورة لوكيل الشؤون التعليمية مع التحية والتقدير.</li><li>صورة لملفه.</li><li>الأصل في ملف القرارات المدرسية.</li></ul>
     </div>
@@ -283,7 +284,7 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
   const [rows, setRows] = useState<Assignment[]>([]);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
-  const [form, setForm] = useState<Omit<Assignment, "id" | "signed"> & { id?: string; signed?: boolean } | null>(null);
+  const [form, setForm] = useState<Omit<Assignment, "id" | "signed" | "acknowledged_at"> & { id?: string; signed?: boolean; acknowledged_at?: string | null } | null>(null);
   const [step, setStep] = useState(1);
   const [custom, setCustom] = useState(false);
   const [msg, setMsg] = useState("");
@@ -294,7 +295,17 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
   }
   useEffect(() => { load(); }, []);
 
-  const list = rows.filter((r) => (!cat || r.category === cat) && (!q || `${r.person_name} ${r.task}`.includes(q)));
+  const [onlyPending, setOnlyPending] = useState(false);
+  const [accounts, setAccounts] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    Promise.all([supabase.from("teachers").select("full_name").not("user_id", "is", null), supabase.from("staff").select("full_name").not("user_id", "is", null)]).then(([t, s]) => {
+      if (t.error || s.error) return;
+      setAccounts(new Set([...(t.data ?? []), ...(s.data ?? [])].map((x) => x.full_name.trim())));
+    });
+  }, []);
+  const pending = useMemo(() => pendingPeople(rows), [rows]);
+  const pendingCount = rows.filter((r) => !r.signed).length;
+  const list = rows.filter((r) => (!onlyPending || !r.signed) && (!cat || r.category === cat) && (!q || `${r.person_name} ${r.task}`.includes(q)));
   const allCats = useMemo(() => [...CATEGORIES, ...Array.from(new Set(rows.map((r) => r.category).filter((c) => c && !(CATEGORIES as readonly string[]).includes(c))))], [rows]);
   const counts = useMemo(() => Object.fromEntries(allCats.map((c) => [c, rows.filter((r) => r.category === c).length])), [rows, allCats]);
   const [otherCat, setOtherCat] = useState(false);
@@ -330,7 +341,14 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
     const nid = await lookupNationalId(current.person_name);
     print(<DecisionDoc a={current} nid={nid} principal={profile.principal_name} />);
   }
-  async function toggleSigned(r: Assignment) { await supabase.from("assignments").update({ signed: !r.signed }).eq("id", r.id); load(); }
+  async function toggleSigned(r: Assignment) {
+    const state = ackState(r);
+    if (state === "acknowledged" && !confirm(`أقرّ ${r.person_name} بهذا القرار من حسابه. إلغاء التوقيع يمسح تاريخ الإقرار، هل تريد المتابعة؟`)) return;
+    if (state === "manual" && !confirm("إلغاء التوقيع اليدوي لهذا القرار؟")) return;
+    const { error } = await supabase.from("assignments").update({ signed: !r.signed }).eq("id", r.id);
+    if (error) toast.error("تعذّر تغيير حالة التوقيع");
+    load();
+  }
   async function remove(r: Assignment) { if (!confirm(`حذف قرار تكليف ${r.person_name}؟`)) return; await supabase.from("assignments").delete().eq("id", r.id); load(); }
 
   return (
@@ -352,6 +370,20 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
         <button onClick={() => setBatch("معلم الموهوبين")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gold bg-gold/15 px-5 text-sm font-medium transition hover:-translate-y-0.5"><Sparkles className="h-4 w-4" />تكليف معلم الموهوبين</button>
         <button onClick={() => openNew(cat)} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground shadow transition hover:-translate-y-0.5"><Plus className="h-4 w-4" />قرار تكليف جديد</button>
       </div>
+      <div className="rounded-2xl border border-border bg-card p-4" data-testid="ack-summary">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="text-sm">قرارات لم يُقرّ بها: <b className="font-display text-xl text-primary">{ar(pendingCount)}</b> <span className="text-muted-foreground">من {ar(rows.length)}</span></div>
+          <button onClick={() => setOnlyPending(!onlyPending)} aria-pressed={onlyPending} className={`mr-auto inline-flex h-9 items-center gap-1.5 rounded-full border px-4 text-xs font-medium transition ${onlyPending ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary"}`}><FileSignature className="h-3.5 w-3.5" />لم يُقر بعد</button>
+        </div>
+        {pending.length > 0 && (
+          <ul className="mt-3 flex flex-wrap gap-2" aria-label="أصحاب القرارات التي لم يُقر بها">
+            {pending.map((p) => (
+              <li key={p.name}><button onClick={() => { setOnlyPending(true); setCat(""); setQ(p.name); }} className="rounded-full border border-border bg-background px-3 py-1 text-xs transition hover:border-gold">{p.name}{p.count > 1 ? ` (${ar(p.count)})` : ""}{accounts && !accounts.has(p.name) ? <span className="mr-1 text-muted-foreground">· بلا حساب</span> : null}</button></li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-3 text-xs text-muted-foreground">يقرّ المكلَّف من حسابه بزر «اطلعت وأقر» فيصبح القرار موقّعًا تلقائيًا. لمن ليس له حساب أو وقّع ورقيًا اضغط «توقيع يدوي» على القرار.</p>
+      </div>
       {batch && <TeacherBatch key={batch} category={batch} names={sortedNames} onClose={() => { setBatch(null); load(); }} onPrint={printDoc} />}
 
       <button onClick={() => openNew(cat)} aria-label="إضافة قرار تكليف" className="fixed bottom-6 left-6 z-40 inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl ring-4 ring-primary/15 transition hover:scale-110 active:scale-95">
@@ -361,7 +393,7 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
       {list.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border p-10 text-center">
           <FileSignature className="mx-auto h-10 w-10 text-gold" />
-          <p className="mt-3 text-sm text-muted-foreground">لا توجد قرارات تكليف{cat ? ` لفئة «${cat}»` : ""} بعد</p>
+          <p className="mt-3 text-sm text-muted-foreground">{onlyPending ? "لا توجد قرارات لم يُقر بها ضمن هذا العرض" : `لا توجد قرارات تكليف${cat ? ` لفئة «${cat}»` : ""} بعد`}</p>
         </div>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
@@ -374,8 +406,9 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
                   <h3 className="mt-2 font-display text-lg">{r.person_name}</h3>
                   <p className="mt-1 text-sm text-muted-foreground">{r.task}</p>
                   <p className="mt-2 text-[11px] text-gold">{hijri(r.decision_date)}</p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">{r.acknowledged_at ? `أقرّ المكلَّف: ${ackDateText(r.acknowledged_at)}` : r.signed ? "وُقّع يدويًا من المدير" : "لم يُقر بعد"}</p>
                 </div>
-                <button onClick={() => toggleSigned(r)} className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition ${r.signed ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:border-primary"}`}>{r.signed ? <CheckCircle2 className="h-3.5 w-3.5" /> : <FileSignature className="h-3.5 w-3.5" />}{r.signed ? "موقَّع" : "بانتظار التوقيع"}</button>
+                <button onClick={() => toggleSigned(r)} className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition ${r.signed ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:border-primary"}`}>{r.signed ? <CheckCircle2 className="h-3.5 w-3.5" /> : <FileSignature className="h-3.5 w-3.5" />}{ackState(r) === "acknowledged" ? "موقَّع بإقرار المكلَّف" : r.signed ? "موقَّع يدويًا" : "توقيع يدوي"}</button>
               </div>
               <div className="mt-4 flex gap-2 border-t border-border pt-3">
                 <button onClick={() => printDoc(r)} className="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 px-3 py-1.5 text-xs text-primary hover:bg-primary hover:text-primary-foreground"><Printer className="h-3.5 w-3.5" />طباعة</button>
@@ -680,6 +713,15 @@ function MyAssignments() {
     const nid = await lookupNationalId(a.person_name);
     print(<DecisionDoc a={a} nid={nid} principal={profile.principal_name} />);
   }
+  const [busy, setBusy] = useState("");
+  async function acknowledge(a: Assignment) {
+    setBusy(a.id);
+    const { data, error } = await supabase.rpc("acknowledge_assignment", { _id: a.id });
+    setBusy("");
+    if (error) { toast.error("تعذّر تسجيل الإقرار، حاول مرة أخرى"); return; }
+    setRows((list) => list.map((x) => (x.id === a.id ? { ...x, signed: true, acknowledged_at: (data as string | null) ?? x.acknowledged_at } : x)));
+    toast.success("تم تسجيل إقرارك بالقرار");
+  }
   return (
     <div className="min-h-screen bg-background font-sans text-foreground" dir="rtl">
       <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
@@ -699,6 +741,12 @@ function MyAssignments() {
                 <button onClick={() => printDoc(a)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-bold text-primary hover:border-gold"><Printer className="h-4 w-4" />عرض وطباعة</button>
               </div>
               <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-muted-foreground">{a.body}</p>
+              <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-border pt-3">
+                {!a.signed ? <>
+                  <Button onClick={() => acknowledge(a)} disabled={busy === a.id}><CheckCircle2 className="h-4 w-4" />{busy === a.id ? "جارٍ التسجيل…" : "اطلعت وأقر"}</Button>
+                  <span className="text-xs text-muted-foreground">بالضغط تقرّ باطلاعك على القرار، ويُسجَّل التاريخ والوقت.</span>
+                </> : <span className="inline-flex items-center gap-1.5 text-xs font-bold text-primary"><CheckCircle2 className="h-4 w-4" />{a.acknowledged_at ? `أقررت بالقرار: ${ackDateText(a.acknowledged_at)}` : "موقَّع (سُجّل التوقيع من المدير)"}</span>}
+              </div>
             </div>))}</div> : <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">لا توجد قرارات تكليف باسمك.</p>}
         </section>
         <section>

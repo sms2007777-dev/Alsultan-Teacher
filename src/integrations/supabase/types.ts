@@ -433,6 +433,8 @@ export type Database = {
       }
       assignments: {
         Row: {
+          acknowledged_at: string | null
+          acknowledged_by: string | null
           body: string
           category: string
           created_at: string
@@ -447,6 +449,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
           body?: string
           category: string
           created_at?: string
@@ -460,6 +464,8 @@ export type Database = {
           task: string
         }
         Update: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
           body?: string
           category?: string
           created_at?: string
@@ -9369,6 +9375,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      acknowledge_assignment: { Args: { _id: string }; Returns: string }
       acknowledge_performance_review: {
         Args: { _comment: string; _id: string }
         Returns: string

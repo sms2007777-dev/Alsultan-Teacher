@@ -81,6 +81,7 @@ function Index() {
   const { data: canCommunicate } = useQuery({ queryKey: ["communication-access", user.id], queryFn: () => getCommunicationAccess(), staleTime: 30000 });
   const { data: canManageGames } = useQuery({ queryKey: ["games-owner-access", user.id], queryFn: () => participationAccess(), staleTime: 30000 });
   const [myTasks, setMyTasks] = useState<MyTask[]>([]);
+  const [pendingAck, setPendingAck] = useState(0);
   const [capacities, setCapacities] = useState<string[]>([]);
   const [notifs, setNotifs] = useState<{ id: string; title: string; body: string; created_at: string; is_read: boolean }[]>([]);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -132,7 +133,8 @@ function Index() {
           supabase.from("staff").select("position").eq("user_id", data.user.id).maybeSingle(),
         ]);
         const { data: asg } = await supabase.rpc("my_assignment_titles");
-        const { data: myAsg } = await supabase.from("assignments").select("id, task, start_date, end_date").order("start_date", { ascending: false });
+        const { data: myAsg } = await supabase.from("assignments").select("id, task, start_date, end_date, signed").order("start_date", { ascending: false });
+        setPendingAck((myAsg ?? []).filter((a) => !a.signed).length);
         const today = new Date().toISOString().slice(0, 10);
         setMyTasks((myAsg ?? []).filter((a) => a.task && (!a.end_date || a.end_date >= today)) as MyTask[]);
         const base = [...(t ? ["معلم"] : []), ...(st ? [st.position] : [])];
@@ -345,6 +347,12 @@ function Index() {
           <DailyFollowup isAdmin={isAdmin} />
           <DashboardPerfWidget uid={user.id} />
 
+          {!isAdmin && pendingAck > 0 && (
+            <Link to="/assignments" className="ds-card mt-6 flex flex-wrap items-center gap-3 rounded-2xl border border-gold bg-gold/10 p-4 transition hover:-translate-y-0.5">
+              <span className="text-sm font-bold">لديك {pendingAck.toLocaleString("ar-SA")} قرار تكليف بانتظار إقرارك</span>
+              <span className="mr-auto rounded-full bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground">عرض القرار والإقرار</span>
+            </Link>
+          )}
           {!isAdmin && myTasks.length > 0 && (
             <section className="ds-card mt-6 rounded-2xl border border-tech/40 bg-card p-5">
               <h2 className="font-display text-lg font-extrabold">تكاليفي</h2>
