@@ -85,4 +85,4 @@
 
 
 
-- Committees live in committee_cycles/*; old committee_* tables are a read-only archive linked by committee_sessions.legacy_id, so moves never duplicate.
+- Committees live in committee_cycles/*; old committee_* tables are a read-only archive linked by committee_sessions.legacy_id, so moves never duplicate; blank cycle dates/counts are derived at read time (effectiveCycle) and never saved.

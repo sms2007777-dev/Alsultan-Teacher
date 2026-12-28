@@ -1,5 +1,5 @@
 import { describe,it,expect } from 'vitest';
-import {committeeStats,actionState,sessionState,meetingsConflict,proposedMeetingDates,type CommitteeCycle,type CommitteeAction,type CommitteeSession} from './committee-management';
+import {effectiveCycle,committeeStats,actionState,sessionState,meetingsConflict,proposedMeetingDates,type CommitteeCycle,type CommitteeAction,type CommitteeSession} from './committee-management';
 const now=new Date('2026-11-21T11:00:00Z');
 const cycle:CommitteeCycle={id:'c',name:'لجنة',committee_code:'code',academic_year:1448,starts_on:'2026-11-01',ends_on:'2027-06-01',required_meetings:4,cadence:'monthly',active:true,duties:'',goals:[],created_at:'',updated_at:''};
 const meeting=(patch:Partial<CommitteeSession>={}):CommitteeSession=>({id:'m',cycle_id:'c',meeting_no:1,title:'اجتماع',starts_at:'2026-11-20T09:00:00Z',duration_minutes:60,status:'scheduled',agenda:'',minutes:'',decisions:'',attendees:[],files:[],legacy_id:null,created_at:'',updated_at:'',...patch});
@@ -14,4 +14,13 @@ describe('committee management rules',()=>{
  it('keeps annual cycles and cancelled meetings out of completion totals',()=>expect(committeeStats(cycle,[meeting({cycle_id:'different',status:'done'})],[action({cycle_id:'different',status:'done'})],now).done).toBe(0));
  it('flags unscheduled remaining meetings only after the plan ends',()=>expect(committeeStats({...cycle,ends_on:'2026-11-20'},[],[],now).late).toBe(4));
  it('does not present an unconfigured committee as completed',()=>{const s=committeeStats({...cycle,required_meetings:0},[],[],now);expect(s.configured).toBe(false);expect(s.effectiveness).toBeNull();});
+ it('a committee without dates takes the school year and a monthly count; manual values stay',()=>{
+  const year={from:'2026-08-23',to:'2027-06-10'},blank={...cycle,starts_on:null,ends_on:null,required_meetings:0};
+  const e=effectiveCycle(blank,year);expect([e.starts_on,e.ends_on,e.required_meetings]).toEqual(['2026-08-23','2027-06-10',10]);
+  expect(proposedMeetingDates(e)).toHaveLength(10);
+  expect(effectiveCycle(cycle,year)).toEqual(cycle);
+  expect(effectiveCycle({...blank,cadence:'plan'},year).required_meetings).toBe(0);
+  expect(effectiveCycle({...blank,required_meetings:3},year).required_meetings).toBe(3);
+  const s=committeeStats(e,[meeting({status:'done',starts_at:'2026-10-18T09:00:00Z'})],[],now);expect([s.planned,s.done,s.remaining,s.late]).toEqual([10,1,9,0]);
+ });
 });

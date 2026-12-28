@@ -40,3 +40,10 @@ export function proposedMeetingDates(c:Pick<CommitteeCycle,'starts_on'|'ends_on'
  if(!c.starts_on||!c.ends_on||c.cadence==='plan')return [];
  const start=new Date(c.starts_on+'T09:00:00+03:00');return Array.from({length:Math.min(c.required_meetings,200)},(_,i)=>c.cadence==='weekly'?addDays(start,i*7):addMonths(start,i*(c.cadence==='semester'?4:1))).filter(d=>isoDay(d)<=String(c.ends_on)).map(d=>d.toISOString());
 }
+/** اللجنة كما تُعرض وتُحسب: التواريخ الفارغة من عام التقويم المدرسي، والعدد غير المحدد من الدورية؛ القيم المحفوظة يدويًا لا تتغير. */
+export function effectiveCycle(c:CommitteeCycle,year:{from:string;to:string}|null):CommitteeCycle{
+ const starts_on=c.starts_on??year?.from??null,ends_on=c.ends_on??year?.to??null;
+ if(starts_on&&ends_on&&ends_on<starts_on)return c;
+ const required_meetings=c.required_meetings>0?c.required_meetings:proposedMeetingDates({starts_on,ends_on,cadence:c.cadence,required_meetings:200}).length;
+ return {...c,starts_on,ends_on,required_meetings};
+}

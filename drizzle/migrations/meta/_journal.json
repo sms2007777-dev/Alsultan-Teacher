@@ -2185,6 +2185,13 @@
       "when": 1798452394640,
       "tag": "0311_committee_legacy_archive",
       "breakpoints": true
+    },
+    {
+      "idx": 312,
+      "version": "7",
+      "when": 1798452820985,
+      "tag": "0312_committee_defaults_and_review_fixes",
+      "breakpoints": true
     }
   ]
 }
