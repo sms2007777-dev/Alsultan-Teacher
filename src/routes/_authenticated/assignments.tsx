@@ -7,8 +7,6 @@ import { createPortal } from "react-dom";
 import { ArrowRight, BookOpen, Building2, CalendarDays, Check, CheckCircle2, FileSignature, Gavel, HandCoins, HeartHandshake, ListChecks, Pencil, Plus, Printer, Search, ShieldCheck, Sparkles, Trash2, TrendingUp, Users, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { useServerFn } from "@tanstack/react-start";
-import { generateCommitteeTasks, generateMeetingContent } from "@/lib/meetings-ai.functions";
 import { IconCommittees } from "@/components/sultan-icons";
 import { JobDescriptions } from "@/components/job-descriptions";
 import { TemporaryAssignments } from "@/components/temporary-assignments";
@@ -653,8 +651,8 @@ function CommitteeDrawer({ c, profile, members, tasks, meetings, onClose, print 
 function MyAssignments() {
   const { user } = Route.useRouteContext();
   const [rows, setRows] = useState<Assignment[]>([]);
-  const [members, setMembers] = useState<Member[]>([]);
-  const [custom, setCustom] = useState<CustomCommittee[]>([]);
+  const [members, setMembers] = useState<(Member & { user_id: string | null })[]>([]);
+  const [cycleNames, setCycleNames] = useState<Record<string, string>>({});
   const [mine, setMine] = useState<string[]>([]);
   const [profile, setProfile] = useState<Profile>({ school_name: "", edu_dept: "", principal_name: "" });
   const [loading, setLoading] = useState(true);
@@ -662,19 +660,22 @@ function MyAssignments() {
   useEffect(() => {
     Promise.all([
       supabase.from("assignments").select("*").order("decision_date", { ascending: false }),
-      supabase.from("committee_members").select("*"),
-      supabase.from("custom_committees").select("*"),
+      supabase.from("committee_cycle_members").select("id, cycle_id, user_id, person_name, member_role, committee_cycles!inner(name, active)").eq("committee_cycles.active", true).order("created_at"),
       supabase.rpc("my_person_names"),
       supabase.from("school_profile").select("*").eq("id", 1).maybeSingle(),
-    ]).then(([a, m, c, me, p]) => {
-      setRows((a.data ?? []) as Assignment[]); setMembers((m.data ?? []) as Member[]); setCustom((c.data ?? []) as CustomCommittee[]);
+    ]).then(([a, m, me, p]) => {
+      const cycleRows = m.data ?? [];
+      setRows((a.data ?? []) as Assignment[]);
+      setMembers(cycleRows.map((x) => ({ id: x.id, committee_code: x.cycle_id, person_name: x.person_name, member_role: x.member_role as Role, user_id: x.user_id })));
+      setCycleNames(Object.fromEntries(cycleRows.map((x) => [x.cycle_id, x.committee_cycles.name])));
       setMine(((me.data as string[] | null) ?? []).map((n) => n.trim()));
       if (p.data) setProfile({ school_name: p.data.school_name, edu_dept: p.data.edu_dept, principal_name: p.data.principal_name });
       setLoading(false);
     });
   }, []);
-  const meta = (code: string) => COMMITTEES.find((c) => c.code === code)?.name ?? custom.find((c) => c.code === code)?.name ?? code;
-  const myCodes = [...new Set(members.filter((m) => mine.includes(m.person_name.trim())).map((m) => m.committee_code))];
+  const meta = (code: string) => cycleNames[code] ?? "لجنة";
+  const isMe = (m: { person_name: string; user_id: string | null }) => m.user_id === user.id || mine.includes(m.person_name.trim());
+  const myCodes = [...new Set(members.filter(isMe).map((m) => m.committee_code))];
   async function printDoc(a: Assignment) {
     const nid = await lookupNationalId(a.person_name);
     print(<DecisionDoc a={a} nid={nid} principal={profile.principal_name} />);
@@ -705,7 +706,7 @@ function MyAssignments() {
           {loading ? null : myCodes.length ? <div className="grid gap-3 sm:grid-cols-2">{myCodes.map((code) => (
             <div key={code} className="rounded-xl border border-border bg-card p-4">
               <div className="font-bold">{meta(code)}</div>
-              <div className="mt-1 text-xs text-gold">صفتك: {members.filter((m) => m.committee_code === code && mine.includes(m.person_name.trim())).map((m) => ROLE[m.member_role] ?? m.member_role).join("، ")}</div>
+              <div className="mt-1 text-xs text-gold">صفتك: {members.filter((m) => m.committee_code === code && isMe(m)).map((m) => ROLE[m.member_role] ?? m.member_role).join("، ")}</div>
               <ul className="mt-3 space-y-1 text-sm">{members.filter((m) => m.committee_code === code).map((m) => <li key={m.id} className="flex justify-between gap-2"><span>{m.person_name}</span><span className="text-xs text-muted-foreground">{ROLE[m.member_role] ?? m.member_role}</span></li>)}</ul>
             </div>))}</div> : <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">لست عضوًا في أي لجنة حاليًا.</p>}
         </section>

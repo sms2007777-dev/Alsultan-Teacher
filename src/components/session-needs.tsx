@@ -62,7 +62,9 @@ export function SessionNeeds({ list, onBack }: { list: AnalysisLike[]; onBack: (
     if (dirty && !confirm('ستطبع التعديلات الحالية غير المحفوظة؛ هل تريد المتابعة؟')) return;
     if (mode === 'assignment') { flushSync(() => setPrintMode(mode)); printPage(); return; }
     setPrinting(true);
-    const { data: members, error } = await supabase.from('committee_members').select('id, person_name, member_role').eq('committee_code', 'guidance').order('created_at');
+    const { data: roster, error } = await supabase.from('committee_cycle_members').select('id, person_name, member_role, committee_cycles!inner(committee_code, active, academic_year)').eq('committee_cycles.committee_code', 'guidance').eq('committee_cycles.active', true).order('created_at');
+    const latest = Math.max(0, ...(roster ?? []).map(m => m.committee_cycles.academic_year));
+    const members = (roster ?? []).filter(m => m.committee_cycles.academic_year === latest).map(m => ({ id: m.id, person_name: m.person_name, member_role: m.member_role }));
     setPrinting(false);
     if (error) { toast.error('تعذّر تحميل أعضاء لجنة التوجيه والإرشاد؛ أعد المحاولة قبل الطباعة'); return; }
     const ranks: Record<string, number> = { chair: 0, rapporteur: 1, member: 2 };

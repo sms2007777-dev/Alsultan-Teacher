@@ -85,3 +85,4 @@
 
 
 
+- Committees live in committee_cycles/*; old committee_* tables are a read-only archive linked by committee_sessions.legacy_id, so moves never duplicate.

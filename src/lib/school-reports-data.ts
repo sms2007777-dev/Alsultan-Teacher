@@ -1,3 +1,4 @@
+import { isoDay } from "@/lib/committee-management";
 import { countedAbsences } from "./absence-accountability";
 import { supabase } from "@/integrations/supabase/client";
 import { pct, SOURCES, type Block, type SourceKey } from "./school-reports";
@@ -138,15 +139,16 @@ export async function fetchBlock(key: SourceKey, r: Range, teacherIds: string[])
     }
     case "meetings": {
       const [{ data: c }, { data: p }] = await Promise.all([
-        rng(supabase.from("committee_meetings").select("committee_code"), "meeting_date", r),
+        supabase.from("committee_sessions").select("starts_at, committee_cycles(name)").eq("status", "done"),
         rng(supabase.from("plc_meetings").select("status"), "meeting_date", r),
       ]);
       const pl = p ?? [];
+      const held = (c ?? []).filter((x) => { const day = isoDay(new Date(x.starts_at)); return (!r.from || day >= r.from) && (!r.to || day <= r.to); });
       const doneP = pl.filter((x) => x.status === "done" || x.status === "completed").length;
-      return { ...base, count: (c ?? []).length + pl.length,
-        metrics: [{ label: "اجتماعات اللجان", value: (c ?? []).length }, { label: "لقاءات مجتمعات التعلم", value: pl.length }, { label: "لقاءات منفذة", value: doneP }],
+      return { ...base, count: held.length + pl.length,
+        metrics: [{ label: "اجتماعات اللجان", value: held.length }, { label: "لقاءات مجتمعات التعلم", value: pl.length }, { label: "لقاءات منفذة", value: doneP }],
         rates: pl.length ? [{ label: "نسبة تنفيذ اللقاءات", pct: pct(doneP, pl.length), goodHigh: true }] : [],
-        chart: groupCount((c ?? []).map((x) => x.committee_code)) };
+        chart: groupCount(held.map((x) => x.committee_cycles?.name ?? "لجنة")) };
     }
     case "assignments": {
       const { data } = await rng(supabase.from("assignments").select("task, end_date"), "start_date", r);
