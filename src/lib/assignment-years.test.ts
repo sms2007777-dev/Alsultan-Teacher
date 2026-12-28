@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { assignmentExpiry, assignmentStatus, planTransfer, type TransferSource } from "./assignment-years";
+import { assignmentExpiry, assignmentStatus, planTransfer, staleExpiryIds, type TransferSource } from "./assignment-years";
 
 const range48 = { from: "2026-08-23", to: "2027-06-24" };
 const range49 = { from: "2027-08-23", to: "2028-06-24" };
@@ -39,5 +39,15 @@ describe("assignment academic years", () => {
     const [item] = planTransfer([row({ body: "أولًا: تكليف سعد اعتبارًا من [2026-08-23]." })], 1448, 1449, range49, "2027-06-20", text, fmt);
     expect(item?.draft.body).toBe("أولًا: تكليف سعد اعتبارًا من [2027-08-23].");
     expect(item?.customBody).toBe(false);
+  });
+  it("a calendar edit moves only its own year's open decisions and never revives ended or other-year ones", () => {
+    const rows = [
+      { id: "same-year", end_date: null, expires_on: "2027-06-24", academic_year: 1448 },
+      { id: "explicit", end_date: "2027-06-30", expires_on: "2027-06-30", academic_year: 1448 },
+      { id: "other-year", end_date: null, expires_on: "2028-06-24", academic_year: 1449 },
+    ];
+    expect(staleExpiryIds(rows, 1448, "2027-06-17", "2026-12-28")).toEqual(["same-year"]);
+    expect(staleExpiryIds(rows, 1448, "2028-06-22", "2027-09-01")).toEqual([]);
+    expect(staleExpiryIds(rows, 1449, "2028-06-22", "2027-09-01")).toEqual(["other-year"]);
   });
 });

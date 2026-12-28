@@ -1,0 +1,2 @@
+ALTER TABLE public.school_calendar ADD COLUMN academic_year integer NOT NULL DEFAULT 1448;
+COMMENT ON COLUMN public.school_calendar.academic_year IS 'Academic (Hijri) year this calendar row describes; assignment expiry resync only touches decisions of this year.';

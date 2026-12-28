@@ -13,7 +13,7 @@ import { TemporaryAssignments } from "@/components/temporary-assignments";
 import { CommitteeManagement } from "@/components/committee-management";
 import { Button } from "@/components/ui/button";
 import { ackState, ackDateText, pendingPeople } from "@/lib/assignment-ack";
-import { ASSIGNMENT_YEAR, STATUS_LABEL, assignmentExpiry, assignmentStatus, planTransfer, type YearRange } from "@/lib/assignment-years";
+import { ASSIGNMENT_YEAR, STATUS_LABEL, assignmentExpiry, assignmentStatus, planTransfer, staleExpiryIds, type YearRange } from "@/lib/assignment-years";
 import { deductionAcademicRange } from "@/lib/lateness-deduction";
 import { DEFAULT_CALENDAR, type Holiday, type SchoolCalendar } from "@/lib/school-weeks";
 
@@ -69,10 +69,13 @@ function StatusChip({ a }: { a: Assignment }) {
   const st = assignmentStatus(a, today());
   return <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${statusCls[st]}`}>{STATUS_LABEL[st]}</span>;
 }
-async function loadCalendar(): Promise<SchoolCalendar | null> {
-  const { data, error } = await supabase.from("school_calendar").select("first_week_start,total_weeks,holidays,second_semester_start,week_overrides").eq("id", 1).maybeSingle();
+type YearCalendar = SchoolCalendar & { academic_year: number };
+/** نطاق عام دراسي محسوبًا من عام التقويم المحفوظ (لا من عام ثابت). */
+const yearRange = (c: YearCalendar, y: number): YearRange => deductionAcademicRange(c, 1448 + (y - c.academic_year));
+async function loadCalendar(): Promise<YearCalendar | null> {
+  const { data, error } = await supabase.from("school_calendar").select("first_week_start,total_weeks,holidays,second_semester_start,week_overrides,academic_year").eq("id", 1).maybeSingle();
   if (error) return null;
-  return { first_week_start: data?.first_week_start ?? DEFAULT_CALENDAR.first_week_start, total_weeks: data?.total_weeks ?? DEFAULT_CALENDAR.total_weeks, holidays: (data?.holidays as Holiday[] | null) ?? [], week_overrides: (data?.week_overrides as SchoolCalendar["week_overrides"] | null) ?? {} };
+  return { academic_year: data?.academic_year ?? ASSIGNMENT_YEAR, first_week_start: data?.first_week_start ?? DEFAULT_CALENDAR.first_week_start, total_weeks: data?.total_weeks ?? DEFAULT_CALENDAR.total_weeks, holidays: (data?.holidays as Holiday[] | null) ?? [], week_overrides: (data?.week_overrides as SchoolCalendar["week_overrides"] | null) ?? {} };
 }
 const areaCls = "w-full rounded-lg border border-border bg-background p-3 text-sm leading-7 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
 
@@ -293,7 +296,7 @@ function TeacherBatch({ category, names, year, yearEnd, onClose, onPrint }: { ca
 }
 
 /* ---------------- نقل التكليفات للعام الجديد ---------------- */
-function TransferYear({ rows, calendar, sourceYear, onClose, onDone }: { rows: Assignment[]; calendar: SchoolCalendar; sourceYear: number; onClose: () => void; onDone: (year: number) => void }) {
+function TransferYear({ rows, calendar, sourceYear, onClose, onDone }: { rows: Assignment[]; calendar: YearCalendar; sourceYear: number; onClose: () => void; onDone: (year: number) => void }) {
   const [target, setTarget] = useState<number | null>(null);
   const [dates, setDates] = useState<YearRange>({ from: "", to: "" });
   const [off, setOff] = useState<Set<string>>(new Set());
@@ -320,7 +323,7 @@ function TransferYear({ rows, calendar, sourceYear, onClose, onDone }: { rows: A
       <div className="space-y-3 rounded-xl border border-gold/40 bg-gold/5 p-4">
         <p className="text-sm">تُنشأ قرارات جديدة من تكليفات <b>{sourceYear}هـ</b> بتواريخ العام الجديد، وتبقى القرارات القديمة كما هي. القرارات الجديدة تنتظر إقرار المكلَّفين.</p>
         <div className="grid gap-3 sm:grid-cols-3">
-          <label className="block text-xs text-muted-foreground">ما العام الجديد؟<select aria-label="العام الجديد" value={target ?? ""} onChange={(e) => { const y = Number(e.target.value) || null; setMsg(""); setTarget(y); setDates(y ? deductionAcademicRange(calendar, y) : { from: "", to: "" }); setOff(new Set()); }} className={`${inputCls} mt-1`}><option value="">اختر العام الجديد</option>{options.map((y) => <option key={y} value={y}>{y}هـ</option>)}</select></label>
+          <label className="block text-xs text-muted-foreground">ما العام الجديد؟<select aria-label="العام الجديد" value={target ?? ""} onChange={(e) => { const y = Number(e.target.value) || null; setMsg(""); setTarget(y); setDates(y ? yearRange(calendar, y) : { from: "", to: "" }); setOff(new Set()); }} className={`${inputCls} mt-1`}><option value="">اختر العام الجديد</option>{options.map((y) => <option key={y} value={y}>{y}هـ</option>)}</select></label>
           <label className="block text-xs text-muted-foreground">بداية العام الجديد<input type="date" disabled={!target} value={dates.from} onChange={(e) => setDates({ ...dates, from: e.target.value })} className={`${inputCls} mt-1`} />{dates.from && <span className="mt-1 block text-[11px] text-gold">{hijri(dates.from)}</span>}</label>
           <label className="block text-xs text-muted-foreground">نهاية العام الجديد<input type="date" disabled={!target} value={dates.to} onChange={(e) => setDates({ ...dates, to: e.target.value })} className={`${inputCls} mt-1`} />{dates.to && <span className="mt-1 block text-[11px] text-gold">{hijri(dates.to)}</span>}</label>
         </div>
@@ -366,25 +369,21 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
     const { data } = await supabase.from("assignments").select("*").order("created_at", { ascending: false });
     setRows((data ?? []) as Assignment[]);
   }
-  const [calendar, setCalendar] = useState<SchoolCalendar | null>(null);
+  const [calendar, setCalendar] = useState<YearCalendar | null>(null);
   const [year, setYear] = useState<number | "all">(ASSIGNMENT_YEAR);
   const [transfer, setTransfer] = useState(false);
   useEffect(() => { load(); void loadCalendar().then((c) => { if (c) setCalendar(c); else toast.error("تعذّر تحميل التقويم المدرسي؛ لا يمكن حساب نهاية العام"); }); }, []);
-  const range = (y: number): YearRange | null => (calendar ? deductionAcademicRange(calendar, y) : null);
+  const range = (y: number): YearRange | null => (calendar ? yearRange(calendar, y) : null);
   const formYear = year === "all" ? ASSIGNMENT_YEAR : year;
   const years = useMemo(() => [...new Set([ASSIGNMENT_YEAR, ...rows.map((r) => r.academic_year)])].sort((a, b) => a - b), [rows]);
   const yearRows = useMemo(() => (year === "all" ? rows : rows.filter((r) => r.academic_year === year)), [rows, year]);
   // القرار بلا تاريخ انتهاء يتبع نهاية عامه في التقويم: إن تغيّر التقويم يُحدَّث تاريخ انتهاء السريان فقط
   useEffect(() => {
     if (!calendar) return;
-    const stale = new Map<string, string[]>();
-    for (const r of rows) {
-      if (r.end_date) continue;
-      const to = deductionAcademicRange(calendar, r.academic_year).to;
-      if (r.expires_on !== to) stale.set(to, [...(stale.get(to) ?? []), r.id]);
-    }
-    if (!stale.size) return;
-    void Promise.all([...stale].map(([to, ids]) => supabase.from("assignments").update({ expires_on: to }).in("id", ids))).then((res) => { if (res.every((x) => !x.error)) load(); });
+    const to = yearRange(calendar, calendar.academic_year).to;
+    const ids = staleExpiryIds(rows, calendar.academic_year, to, today());
+    if (!ids.length) return;
+    void supabase.from("assignments").update({ expires_on: to }).in("id", ids).then(({ error }) => { if (!error) load(); });
   }, [calendar, rows]);
 
   const [onlyPending, setOnlyPending] = useState(false);

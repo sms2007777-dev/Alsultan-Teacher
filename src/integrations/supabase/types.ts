@@ -6399,6 +6399,7 @@ export type Database = {
       }
       school_calendar: {
         Row: {
+          academic_year: number
           first_week_start: string
           holidays: NonNullable<Json>
           id: number
@@ -6411,6 +6412,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          academic_year?: number
           first_week_start?: string
           holidays?: NonNullable<Json>
           id?: number
@@ -6422,6 +6424,7 @@ export type Database = {
           week_overrides?: NonNullable<Json>
         }
         Update: {
+          academic_year?: number
           first_week_start?: string
           holidays?: NonNullable<Json>
           id?: number

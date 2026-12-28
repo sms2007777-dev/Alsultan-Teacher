@@ -2213,6 +2213,13 @@
       "when": 1798461230730,
       "tag": "0315_assignment_academic_year",
       "breakpoints": true
+    },
+    {
+      "idx": 316,
+      "version": "7",
+      "when": 1798461894659,
+      "tag": "0316_school_calendar_academic_year",
+      "breakpoints": true
     }
   ]
 }

@@ -36,3 +36,9 @@ export function planTransfer(rows: TransferSource[], sourceYear: number, targetY
     return { source, duplicate: existing.has(key(source)), customBody: manual && body === source.body, draft: { ...base, decision_no: "", decision_date: today, academic_year: targetYear, expires_on: range.to, body } };
   });
 }
+
+/** القرارات التي يجب تحديث انتهاء سريانها بعد تعديل التقويم: عام التقويم نفسه فقط، بلا تاريخ انتهاء، ولم تنتهِ بعد.
+ * قرارات الأعوام الأخرى والمنتهية لا تُمَس، فتحديث التقويم لعام جديد لا يعيد تفعيل قرارات عام سابق. */
+export function staleExpiryIds(rows: { id: string; end_date: string | null; expires_on: string | null; academic_year: number }[], calendarYear: number, yearEnd: string, today: string) {
+  return rows.filter((r) => !r.end_date && r.academic_year === calendarYear && r.expires_on !== yearEnd && (!r.expires_on || r.expires_on >= today)).map((r) => r.id);
+}
