@@ -81,8 +81,3 @@
 - Student cards share periodic inference with results-progress; match full identities within grade/section, permit only unique orthographic aliases, and never mutate saved analyses to repair projections.
 
 - Students reuse parent contacts; save_student_directory_with_transfer atomically checks admin/version and saves names/classes. Exact source links retain card grades and names across transfers/renames. Deletion removes contacts only; exams block it.
-
-
-
-
-- Committees live in committee_cycles/*; old committee_* tables are a read-only archive linked by committee_sessions.legacy_id, so moves never duplicate; blank cycle dates/counts are derived at read time (effectiveCycle) and never saved.

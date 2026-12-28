@@ -16,3 +16,5 @@
 - Files that must be fetched or generated before opening (signed links, built PDFs) go through openPreparedUrl in print.ts, and custom HTML prints through reservePrintWindow + printHtmlDocument: phones prepare in the visible page and open from a fresh tap, because a reserved tab hides the page and iOS then leaves it blank or blocks the late popup.
 - The library pdf.js module worker buffers messages until its import finishes; without that, getDocument never resolves and library printing hangs.
 - Grade/class labels use compareGradeLabels (or compareClasses for structured timetable rows) in screens and prints, first through sixth then ascending sections; keep name/score/date rankings unchanged and never rewrite saved labels to sort them.
+
+- Committees live in committee_cycles/*; old committee_* tables are a read-only archive linked by committee_sessions.legacy_id, so moves never duplicate; blank cycle dates/counts are derived at read time (effectiveCycle) and never saved.
