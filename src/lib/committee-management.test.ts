@@ -23,4 +23,12 @@ describe('committee management rules',()=>{
   expect(effectiveCycle({...blank,required_meetings:3},year).required_meetings).toBe(3);
   const s=committeeStats(e,[meeting({status:'done',starts_at:'2026-10-18T09:00:00Z'})],[],now);expect([s.planned,s.done,s.remaining,s.late]).toEqual([10,1,9,0]);
  });
+ it('distributes semester meetings across both semesters',()=>{
+  const c={...cycle,cadence:'semester',starts_on:'2026-08-23',ends_on:'2027-06-24',required_meetings:4};
+  const dates=proposedMeetingDates(c,'2027-01-17').map(x=>x.slice(0,10));
+  expect(dates).toHaveLength(4);
+  expect(dates.filter(d=>d<'2027-01-17')).toHaveLength(2);
+  expect(dates.filter(d=>d>='2027-01-17')).toHaveLength(2);
+  expect(effectiveCycle({...c,starts_on:null,ends_on:null,required_meetings:0},{from:'2026-08-23',to:'2027-06-24'}).required_meetings).toBe(2);
+ });
 });

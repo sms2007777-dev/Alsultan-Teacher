@@ -36,14 +36,21 @@ export function committeeStats(c:CommitteeCycle,meetings:CommitteeSession[],acti
  return {planned,done,remaining,late,meetingRate,actionTotal:as.length,actionDone,actionRemaining:as.length-actionDone,actionLate,actionRate,goalRate,effectiveness,commitment,needsIntervention:late>0||actionLate>0,configured:planned>0&&!!c.starts_on&&!!c.ends_on};
 }
 export function meetingsConflict(a:Pick<CommitteeSession,'id'|'starts_at'|'duration_minutes'|'status'>,b:Pick<CommitteeSession,'id'|'starts_at'|'duration_minutes'|'status'>){if(a.id===b.id||a.status==='cancelled'||b.status==='cancelled')return false;const x=new Date(a.starts_at).getTime(),y=new Date(b.starts_at).getTime();return x<y+b.duration_minutes*60000&&y<x+a.duration_minutes*60000;}
-export function proposedMeetingDates(c:Pick<CommitteeCycle,'starts_on'|'ends_on'|'required_meetings'|'cadence'>):string[]{
- if(!c.starts_on||!c.ends_on||c.cadence==='plan')return [];
- const start=new Date(c.starts_on+'T09:00:00+03:00');return Array.from({length:Math.min(c.required_meetings,200)},(_,i)=>c.cadence==='weekly'?addDays(start,i*7):addMonths(start,i*(c.cadence==='semester'?4:1))).filter(d=>isoDay(d)<=String(c.ends_on)).map(d=>d.toISOString());
+export function proposedMeetingDates(c:Pick<CommitteeCycle,'starts_on'|'ends_on'|'required_meetings'|'cadence'>,semesterStart?:string|null):string[]{
+ if(!c.starts_on||!c.ends_on||c.cadence==='plan'||c.required_meetings<=0)return [];
+ const start=new Date(c.starts_on+'T09:00:00+03:00'),end=new Date(c.ends_on+'T09:00:00+03:00');
+ if(c.cadence==='semester'){
+  const midpoint=new Date((start.getTime()+end.getTime())/2),requested=semesterStart?new Date(semesterStart+'T09:00:00+03:00'):midpoint;
+  const second=requested.getTime()>start.getTime()&&requested.getTime()<end.getTime()?requested:midpoint;
+  const total=Math.min(c.required_meetings,200),firstCount=Math.ceil(total/2);
+  return [{from:start,to:second,count:firstCount},{from:second,to:end,count:total-firstCount}].flatMap(({from,to,count})=>Array.from({length:count},(_,i)=>new Date(from.getTime()+(to.getTime()-from.getTime())*(count===1?0:i/count)))).filter(d=>d.getTime()>=start.getTime()&&d.getTime()<=end.getTime()).map(d=>d.toISOString());
+ }
+ return Array.from({length:Math.min(c.required_meetings,200)},(_,i)=>c.cadence==='weekly'?addDays(start,i*7):addMonths(start,i)).filter(d=>isoDay(d)<=String(c.ends_on)).map(d=>d.toISOString());
 }
 /** اللجنة كما تُعرض وتُحسب: التواريخ الفارغة من عام التقويم المدرسي، والعدد غير المحدد من الدورية؛ القيم المحفوظة يدويًا لا تتغير. */
 export function effectiveCycle(c:CommitteeCycle,year:{from:string;to:string}|null):CommitteeCycle{
  const starts_on=c.starts_on??year?.from??null,ends_on=c.ends_on??year?.to??null;
  if(starts_on&&ends_on&&ends_on<starts_on)return c;
- const required_meetings=c.required_meetings>0?c.required_meetings:proposedMeetingDates({starts_on,ends_on,cadence:c.cadence,required_meetings:200}).length;
+ const required_meetings=c.required_meetings>0?c.required_meetings:c.cadence==='semester'?2:proposedMeetingDates({starts_on,ends_on,cadence:c.cadence,required_meetings:200}).length;
  return {...c,starts_on,ends_on,required_meetings};
 }
