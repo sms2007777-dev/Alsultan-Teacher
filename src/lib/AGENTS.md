@@ -18,3 +18,4 @@
 - Grade/class labels use compareGradeLabels (or compareClasses for structured timetable rows) in screens and prints, first through sixth then ascending sections; keep name/score/date rankings unchanged and never rewrite saved labels to sort them.
 
 - Committees live in committee_cycles/*; old committee_* tables are a read-only archive linked by committee_sessions.legacy_id, so moves never duplicate; blank cycle dates/counts are derived at read time (effectiveCycle) and never saved.
+- Assignment acknowledgment dates are written only by acknowledge_assignment() for the decision's owner; a guard trigger keeps manual signing date-less and clears the date on unsign, so the admin UI cannot forge an acknowledgment.
