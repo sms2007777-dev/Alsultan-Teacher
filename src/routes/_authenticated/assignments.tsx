@@ -8,7 +8,7 @@ import { ArrowRight, BookOpen, Building2, CalendarDays, Check, CheckCircle2, Fil
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { IconCommittees } from "@/components/sultan-icons";
-import { JobDescriptions } from "@/components/job-descriptions";
+import { JobDescriptions, GUIDE } from "@/components/job-descriptions";
 import { TemporaryAssignments } from "@/components/temporary-assignments";
 import { CommitteeManagement } from "@/components/committee-management";
 import { Button } from "@/components/ui/button";
@@ -94,7 +94,7 @@ async function lookupNationalId(name: string) {
   return (t.data?.[0]?.national_id || s.data?.[0]?.national_id || "") as string;
 }
 
-function DecisionDoc({ a, nid, principal }: { a: Assignment; nid: string; principal: string }) {
+function DecisionDoc({ a, nid, principal, attachedTasks = [] }: { a: Assignment; nid: string; principal: string; attachedTasks?: string[] }) {
   const body = a.body && a.body.trim() ? a.body : decisionText(a);
   const duration = a.end_date ? `من ${hijri(a.start_date || a.decision_date)} إلى ${hijri(a.end_date)}` : "عام دراسي";
   const red = { color: "var(--danger)" };
@@ -114,6 +114,11 @@ function DecisionDoc({ a, nid, principal }: { a: Assignment; nid: string; princi
       <div style={{ marginTop: "2mm", lineHeight: 1.9 }}><div>اسم المكلف: <b>{a.person_name}</b></div><div>التوقيـــع: {a.acknowledged_at ? "اطّلع وأقرّ إلكترونيًا من حسابه" : "……………………………………………"}</div>{a.acknowledged_at && <div>تاريخ الإقرار: {ackDateText(a.acknowledged_at)}</div>}</div>
       <div className="ad-sign"><div><b>يعتمد مدير المدرسة :</b><div style={{ marginTop: "3mm", fontWeight: 800 }}>{principal || "……………………"}</div></div></div>
       <ul className="ad-copies" style={red}><li>صورة لوكيل الشؤون التعليمية مع التحية والتقدير.</li><li>صورة لملفه.</li><li>الأصل في ملف القرارات المدرسية.</li></ul>
+      {attachedTasks.length > 0 && <section style={{ breakBefore: "page", pageBreakBefore: "always", minHeight: "250mm", paddingTop: "4mm" }}>
+        <PrintHeader title="المهام المرفقة" /><h2 className="ad-title">المهام المرفقة</h2>
+        <p>المسمى الوظيفي: <b>{a.task}</b></p><p>اسم المكلف: <b>{a.person_name}</b></p>
+        <ol style={{ paddingRight: "8mm", lineHeight: 2.1 }}>{attachedTasks.map((task, i) => <li key={i} style={{ marginBottom: "2mm" }}>{task}</li>)}</ol>
+      </section>}
     </div>
   );
 }
