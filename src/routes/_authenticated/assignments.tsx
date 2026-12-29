@@ -4,7 +4,7 @@ import { printPage } from "@/lib/print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, BookOpen, Building2, CalendarDays, Check, CheckCircle2, FileSignature, Gavel, HandCoins, HeartHandshake, ListChecks, Pencil, Plus, Printer, Search, ShieldCheck, Sparkles, Trash2, TrendingUp, Users, X } from "lucide-react";
+import { ArrowRight, BookOpen, Building2, CalendarDays, Check, CheckCircle2, FileSignature, Gavel, HandCoins, HeartHandshake, ListChecks, Pencil, Plus, Printer, Search, ShieldCheck, Sparkles, Trash2, TrendingUp, Users, X, FileUser } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { IconCommittees } from "@/components/sultan-icons";
@@ -202,7 +202,7 @@ function Signature({ label, name }: { label: string; name: string }) {
 
 function AssignmentsPage() {
   const { user } = Route.useRouteContext();
-  const [tab, setTab] = useState<"manage" | "assign" | "committees" | "jobs" | "temporary">("manage");
+  const [tab, setTab] = useState<"manage" | "assign" | "committees" | "jobs" | "temporary" | "people">("manage");
   const [profile, setProfile] = useState<Profile>({ school_name: "", edu_dept: "", principal_name: "" });
   const [editProfile, setEditProfile] = useState<Profile | null>(null);
   const [names, setNames] = useState<{ name: string; hint: string }[]>([]);
@@ -247,12 +247,12 @@ function AssignmentsPage() {
         {!profile.school_name && <button onClick={() => setEditProfile(profile)} className="w-full rounded-xl border border-dashed border-gold/60 bg-gold/5 p-4 text-right text-sm">أكمل بيانات الترويسة (اسم المدرسة وإدارة التعليم واسم المدير) لتظهر في القرارات المطبوعة ←</button>}
 
         <FunctionGrid label="وظائف التكليفات واللجان" className="">
-          {([["manage", "متابعة اللجان", ListChecks], ["assign", "قرارات التكليف", FileSignature], ["temporary", "التكليفات المؤقتة", CalendarDays], ["committees", "أرشيف اجتماعات اللجان", Users], ["jobs", "الوصف الوظيفي", BookOpen]] as const).map(([k, l, I]) => (
+          {([["manage", "متابعة اللجان", ListChecks], ["assign", "قرارات التكليف", FileSignature], ["temporary", "التكليفات المؤقتة", CalendarDays], ["committees", "أرشيف اجتماعات اللجان", Users], ["jobs", "الوصف الوظيفي", BookOpen], ["people", "ملف المنسوبين", FileUser]] as const).map(([k, l, I]) => (
             <FunctionCard key={k} onClick={() => setTab(k)} active={tab === k}><I className="h-4 w-4" />{l}</FunctionCard>
           ))}
         </FunctionGrid>
 
-        {tab === "manage" ? <CommitteeManagement admin userId={user.id} principal={profile.principal_name} /> : tab === "temporary" ? <TemporaryAssignments print={print} principal={profile.principal_name} /> : tab === "assign" ? <AssignTab profile={profile} names={names} print={print} /> : tab === "committees" ? <CommitteesTab profile={profile} names={names} print={print} /> : <JobDescriptions print={print} header={(t) => <DocHeader p={profile} date={today()} title={t} />} />}
+        {tab === "manage" ? <CommitteeManagement admin userId={user.id} principal={profile.principal_name} /> : tab === "temporary" ? <TemporaryAssignments print={print} principal={profile.principal_name} /> : tab === "assign" ? <AssignTab profile={profile} names={names} print={print} /> : tab === "committees" ? <CommitteesTab profile={profile} names={names} print={print} /> : tab === "people" ? <PersonnelFiles print={print} /> : <JobDescriptions print={print} header={(t) => <DocHeader p={profile} date={today()} title={t} />} />}
       </main>
 
       <datalist id="people">{names.map((n, i) => <option key={i} value={n.name}>{n.hint}</option>)}</datalist>
@@ -267,6 +267,49 @@ function AssignmentsPage() {
       {portal}
     </div>
   );
+}
+
+
+type PersonnelRecord = { id:string; name:string; title:string; kind:"teacher"|"staff" };
+type PersonnelSummary = PersonnelRecord & { assignments:Assignment[]; committees:{name:string;role:string}[]; temporary:{title:string;from:string;to:string}[]; periods:number };
+function PersonnelFiles({print}:{print:(node:ReactNode)=>void}) {
+ const [rows,setRows]=useState<PersonnelSummary[]>([]),[selected,setSelected]=useState(""),[loading,setLoading]=useState(true),[error,setError]=useState("");
+ useEffect(()=>{let live=true;(async()=>{
+  const [teachers,staff,assignments,members,cycles,temporary,schedule]=await Promise.all([
+   supabase.from("teachers").select("id,full_name,specialization"),
+   supabase.from("staff").select("id,full_name,position,is_active").eq("is_active",true),
+   supabase.from("assignments").select("*"),
+   supabase.from("committee_cycle_members").select("person_key,person_name,member_role,cycle_id"),
+   supabase.from("committee_cycles").select("id,name,active,starts_on,ends_on"),
+   supabase.from("temporary_assignments").select("person_key,person_name,job_title,start_date,end_date"),
+   supabase.from("teacher_schedule").select("teacher_id,period")
+  ]);
+  const failed=[teachers,staff,assignments,members,cycles,temporary,schedule].find(x=>x.error);
+  if(failed){if(live){setError("تعذّر تحميل بيانات ملف المنسوبين؛ تحقق من الصلاحيات ثم أعد المحاولة.");setLoading(false);}return;}
+  const people:PersonnelRecord[]=[
+   ...(teachers.data??[]).map(p=>({id:p.id,name:p.full_name,title:p.specialization||"معلم",kind:"teacher" as const})),
+   ...(staff.data??[]).map(p=>({id:p.id,name:p.full_name,title:p.position||"منسوب",kind:"staff" as const}))
+  ];
+  const day=today(),cycleMap=new Map((cycles.data??[]).map(c=>[c.id,c]));
+  const result=people.map(p=>{
+   const assigned=(assignments.data??[] as Assignment[]).filter(a=>a.person_name.trim()===p.name.trim()&&(!a.expires_on||a.expires_on>=day)&&(!a.end_date||a.end_date>=day)) as Assignment[];
+   const committee=(members.data??[]).filter(m=>m.person_key===p.id||m.person_name.trim()===p.name.trim()).flatMap(m=>{const c=cycleMap.get(m.cycle_id);if(!c||!c.active||(c.starts_on&&c.starts_on>day)||(c.ends_on&&c.ends_on<day))return[];return[{name:c.name,role:m.member_role==="chair"?"رئيس اللجنة":m.member_role==="rapporteur"?"المقرر":"عضو"}];});
+   const temp=(temporary.data??[]).filter(t=>(t.person_key===p.id||t.person_name.trim()===p.name.trim())&&t.start_date<=day&&t.end_date>=day).map(t=>({title:t.job_title,from:t.start_date,to:t.end_date}));
+   const periods=p.kind==="teacher"?(schedule.data??[]).filter(x=>x.teacher_id===p.id).length:0;
+   return {...p,assignments:assigned,committees:committee,temporary:temp,periods};
+  }).sort((a,b)=>(b.assignments.length+b.committees.length+b.temporary.length)-(a.assignments.length+a.committees.length+a.temporary.length)||b.periods-a.periods||a.name.localeCompare(b.name,"ar"));
+  if(live){setRows(result);setSelected(x=>result.some(p=>p.id===x)?x:result[0]?.id??"");setLoading(false);}
+ })();return()=>{live=false;};},[]);
+ const chosen=rows.find(p=>p.id===selected)??null,total=(p:PersonnelSummary)=>p.assignments.length+p.committees.length+p.temporary.length;
+ const personDoc=(p:PersonnelSummary)=><div dir="rtl" style={{fontFamily:"inherit",color:"#172033",padding:"8mm"}}><PrintHeader title={"ملف المنسوب: "+p.name}/><p>المسمى: {p.title}　|　النصاب الأسبوعي: {p.periods} حصة</p><h3>التكليفات السارية</h3>{p.assignments.length?<ol>{p.assignments.map(a=><li key={a.id}>{a.task} — {a.category}</li>)}</ol>:<p>لا توجد تكليفات سارية.</p>}<h3>اللجان</h3>{p.committees.length?<ol>{p.committees.map((c,i)=><li key={i}>{c.name} — {c.role}</li>)}</ol>:<p>لا توجد عضوية في لجان نشطة.</p>}<h3>التكليفات المؤقتة</h3>{p.temporary.length?<ol>{p.temporary.map((t,i)=><li key={i}>{t.title} — من {t.from} إلى {t.to}</li>)}</ol>:<p>لا توجد.</p>}</div>;
+ return <section className="space-y-5" dir="rtl"><div><h2 className="text-xl font-bold">ملف المنسوب</h2><p className="mt-1 text-sm text-muted-foreground">التكليفات واللجان والنصاب الأسبوعي من الجدول المدرسي.</p></div>
+ {loading?<p className="rounded-xl border p-6 text-center text-sm">جارٍ تحميل الملفات…</p>:error?<p className="rounded-xl border border-destructive/30 p-4 text-sm text-destructive">{error}</p>:<>
+ <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[{label:"إجمالي المنسوبين",value:rows.length},{label:"بلا تكليف أو لجنة",value:rows.filter(p=>!total(p)).length},{label:"أعلى عدد تكليفات ولجان",value:Math.max(0,...rows.map(total))},{label:"إجمالي الحصص",value:rows.reduce((n,p)=>n+p.periods,0)}].map(x=><div key={x.label} className="rounded-xl border bg-card p-3"><b className="block text-2xl">{ar(x.value)}</b><span className="text-xs text-muted-foreground">{x.label}</span></div>)}</div>
+ <div className="grid gap-4 lg:grid-cols-[1.1fr_.9fr]"><div className="space-y-3"><h3 className="font-bold">الترتيب العام — من الأعلى إلى الأقل</h3>
+ <div className="hidden overflow-x-auto rounded-xl border md:block"><table className="w-full text-right text-sm"><thead className="bg-muted/60"><tr><th className="p-3">المنسوب</th><th className="p-3">التكليفات</th><th className="p-3">اللجان</th><th className="p-3">النصاب</th></tr></thead><tbody>{rows.map(p=><tr key={p.id} className="border-t"><td className="p-3"><button className="text-primary" onClick={()=>setSelected(p.id)}>{p.name}</button>{!total(p)&&<small className="mr-2 text-muted-foreground">بلا تكليف أو لجنة</small>}{total(p)>=5&&<small className="mr-2 text-destructive">عبء مرتفع</small>}</td><td className="p-3">{p.assignments.length+p.temporary.length}</td><td className="p-3">{p.committees.length}</td><td className="p-3">{p.periods}</td></tr>)}</tbody></table></div>
+ <div className="grid gap-2 md:hidden">{rows.map(p=><button key={p.id} onClick={()=>setSelected(p.id)} className="rounded-xl border bg-card p-3 text-right"><b>{p.name}</b><div className="mt-2 grid grid-cols-3 gap-2 text-xs"><span>التكليفات: {p.assignments.length+p.temporary.length}</span><span>اللجان: {p.committees.length}</span><span>النصاب: {p.periods}</span></div>{!total(p)&&<small className="mt-2 block text-muted-foreground">لا يوجد تكليف أو لجنة</small>}{total(p)>=5&&<small className="mt-2 block text-destructive">عدد مرتفع من التكليفات واللجان</small>}</button>)}</div>
+ <Button variant="outline" onClick={()=>print(<div dir="rtl"><PrintHeader title="الملف العام للمنسوبين"/><table style={{width:"100%",borderCollapse:"collapse",fontSize:"10pt"}}><thead><tr>{["م","الاسم","المسمى","التكليفات","اللجان","النصاب"].map(x=><th key={x} style={{border:"1px solid #777",padding:6}}>{x}</th>)}</tr></thead><tbody>{rows.map((p,i)=><tr key={p.id}>{[ar(i+1),p.name,p.title,ar(p.assignments.length+p.temporary.length),ar(p.committees.length),ar(p.periods)].map((v,j)=><td key={j} style={{border:"1px solid #777",padding:6}}>{v}</td>)}</tr>)}</tbody></table></div>)}><Printer className="ml-2 size-4"/>طباعة الجدول العام</Button></div>
+ <div className="rounded-xl border bg-card p-4">{chosen?<><div className="flex items-start justify-between gap-2"><div><h3 className="font-bold">{chosen.name}</h3><p className="text-xs text-muted-foreground">{chosen.title}</p></div><Button size="sm" onClick={()=>print(personDoc(chosen))}><Printer className="ml-1 size-4"/>طباعة الملف</Button></div><div className="mt-4 grid grid-cols-2 gap-2 text-center">{[{n:chosen.assignments.length+chosen.temporary.length,t:"التكليفات"},{n:chosen.committees.length,t:"اللجان"},{n:chosen.periods,t:"النصاب"},{n:chosen.temporary.length,t:"المؤقتة"}].map(x=><div key={x.t} className="rounded-lg bg-muted p-3"><b className="block text-xl">{x.n}</b><span className="text-xs">{x.t}</span></div>)}</div><h4 className="mt-4 font-bold">التكليفات السارية</h4>{chosen.assignments.length?chosen.assignments.map(a=><p key={a.id} className="border-b py-2 text-sm">{a.task} — {a.category}</p>):<p className="py-2 text-sm text-muted-foreground">لا توجد.</p>}<h4 className="mt-4 font-bold">اللجان والصفة</h4>{chosen.committees.length?chosen.committees.map((c,i)=><p key={i} className="border-b py-2 text-sm">{c.name} — {c.role}</p>):<p className="py-2 text-sm text-muted-foreground">لا توجد.</p>}<h4 className="mt-4 font-bold">التكليفات المؤقتة</h4>{chosen.temporary.length?chosen.temporary.map((t,i)=><p key={i} className="border-b py-2 text-sm">{t.title} — {t.from} إلى {t.to}</p>):<p className="py-2 text-sm text-muted-foreground">لا توجد.</p>}</>:<p className="text-sm text-muted-foreground">لا يوجد منسوبون.</p>}</div></div></>}</section>;
 }
 
 function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
