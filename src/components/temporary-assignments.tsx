@@ -58,8 +58,15 @@ export function TemporaryAssignments({ print, principal }: { print: (doc: ReactN
           const age = (new Date(todayKey+'T12:00:00').getTime()-new Date(d+'T12:00:00').getTime())/86400000;
           return age >= 0 && age <= 14;
         });
-        if (recent.length < 3) return [];
-        return [{key:person.id,name:person.name,title:role.category,from:recent[0],to:recent[recent.length-1],days:recent.length}];
+        let streak: string[] = [], best: string[] = [];
+        for (const date of recent) {
+          const previous = streak[streak.length - 1];
+          const consecutive = previous && (new Date(date+'T12:00:00').getTime()-new Date(previous+'T12:00:00').getTime())===86400000;
+          streak = consecutive ? [...streak,date] : [date];
+          if (streak.length > best.length) best = streak;
+        }
+        if (best.length < 3) return [];
+        return [{key:person.id,name:person.name,title:role.category,from:best[0],to:best[best.length-1],days:best.length}];
       });
       setAbsenceSuggestions(suggestions);
       await load();
