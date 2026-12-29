@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPage } from "@/lib/print";
 import { ar } from "@/lib/schedule-utils";
-import { fetchAllRows, IDEA_LIBRARY, LIKERT, LIKERT_SCORE, QUALITY_TEMPLATES, STANDARD_AXES, axisStats, impactLabel, interpret, type QIndividual, type QOverall, type QPlanItem, type QQuestion } from "@/lib/quality-surveys";
+import { fetchAllRows, IDEA_LIBRARY, LIKERT, likertScore, QUALITY_TEMPLATES, STANDARD_AXES, axisStats, impactLabel, interpret, type QIndividual, type QOverall, type QPlanItem, type QQuestion } from "@/lib/quality-surveys";
 import { analyzeQualityResponse, analyzeQualitySurvey, generateImprovementIdeas, generateQualityQuestions } from "@/lib/quality-surveys.functions";
 import { SurveyPdfImport } from "@/components/survey-pdf-import";
 import { SURVEY_AUDIENCES, toggleSurveyAudience } from "@/lib/survey-pdf";
@@ -194,10 +194,13 @@ function Results({ s, all, resps, reload }: { s: Survey; all: Survey[]; resps: R
   const others = all.filter((x) => x.id !== s.id);
 
   const stats = useMemo(() => s.questions.filter((q) => q.type !== "text").map((q) => {
-    const vals = resps.map((r) => r.answers?.[q.id]).filter((v) => v != null && v !== "").flat().map(String);
+    const vals = resps.flatMap((r) => {
+      const answer = r.answers?.[q.id];
+      return (Array.isArray(answer) ? answer : answer == null || answer === "" ? [] : [answer]).map(String);
+    });
     const counts: Record<string, number> = {}; vals.forEach((v) => { counts[v] = (counts[v] ?? 0) + 1; });
-    const sc = vals.map((v) => LIKERT_SCORE[v]).filter((x): x is number => !!x);
-    return { q, counts, total: vals.length, mean: sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : null };
+    const sc = vals.map(likertScore).filter((x): x is number => x !== undefined);
+    return { q, counts, total: q.type === "scale" ? sc.length : vals.length, mean: sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : null };
   }), [s, resps]);
 
   const [cmpResps, setCmpResps] = useState<Resp[]>([]);
