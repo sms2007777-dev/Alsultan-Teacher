@@ -30,6 +30,7 @@ AS $$
 DECLARE
  r record;
  inserted_count integer := 0;
+ inserted_rows integer := 0;
  local_today date := (now() AT TIME ZONE 'Asia/Riyadh')::date;
 BEGIN
  -- Meeting reminder: all explicitly linked committee members, one Riyadh day before.
@@ -45,7 +46,8 @@ BEGIN
   VALUES(r.user_id,r.cycle_id,'meeting:'||r.meeting_id::text||':tomorrow','meeting_tomorrow',
    'اجتماع لجنة غداً',r.meeting_title||' · '||r.cycle_name)
   ON CONFLICT(user_id,reminder_key) DO NOTHING;
-  GET DIAGNOSTICS inserted_count = inserted_count + ROW_COUNT;
+  GET DIAGNOSTICS inserted_rows = ROW_COUNT;
+  inserted_count := inserted_count + inserted_rows;
  END LOOP;
 
  -- Missing minutes: only linked chair and rapporteur, from two Riyadh calendar days after meeting.
@@ -62,7 +64,8 @@ BEGIN
   VALUES(r.user_id,r.cycle_id,'minutes:'||r.meeting_id::text||':missing','minutes_overdue',
    'محضر اجتماع لم يُرفع',r.meeting_title||' · '||r.cycle_name||' — مضى يومان دون رفع المحضر')
   ON CONFLICT(user_id,reminder_key) DO NOTHING;
-  GET DIAGNOSTICS inserted_count = inserted_count + ROW_COUNT;
+  GET DIAGNOSTICS inserted_rows = ROW_COUNT;
+  inserted_count := inserted_count + inserted_rows;
  END LOOP;
 
  -- Assigned action owner: two days before due date.
@@ -75,7 +78,8 @@ BEGIN
   VALUES(r.user_id,r.cycle_id,'action:'||r.action_id::text||':due-soon','action_due_soon',
    'اقترب موعد تسليم التوصية',r.action_title||' · '||r.cycle_name||' — موعد التسليم بعد يومين')
   ON CONFLICT(user_id,reminder_key) DO NOTHING;
-  GET DIAGNOSTICS inserted_count = inserted_count + ROW_COUNT;
+  GET DIAGNOSTICS inserted_rows = ROW_COUNT;
+  inserted_count := inserted_count + inserted_rows;
  END LOOP;
 
  -- Overdue action: one persistent notification per action and owner, never re-created on page visits.
@@ -88,7 +92,8 @@ BEGIN
   VALUES(r.user_id,r.cycle_id,'action:'||r.action_id::text||':overdue','action_overdue',
    'توصية متأخرة عن موعد التسليم',r.action_title||' · '||r.cycle_name||' — الموعد المحدد '||r.due_date::text)
   ON CONFLICT(user_id,reminder_key) DO NOTHING;
-  GET DIAGNOSTICS inserted_count = inserted_count + ROW_COUNT;
+  GET DIAGNOSTICS inserted_rows = ROW_COUNT;
+  inserted_count := inserted_count + inserted_rows;
  END LOOP;
  RETURN inserted_count;
 END;
