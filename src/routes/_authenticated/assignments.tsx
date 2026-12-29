@@ -94,6 +94,18 @@ async function lookupNationalId(name: string) {
   return (t.data?.[0]?.national_id || s.data?.[0]?.national_id || "") as string;
 }
 
+async function chooseAssignmentTasks(a: Assignment): Promise<string[]> {
+  const norm = (v: string) => v.trim().replace(/[\\sـ]+/g, " ").toLocaleLowerCase("ar");
+  const { data, error } = await supabase.from("job_descriptions").select("title,tasks");
+  if (error) { toast.error("تعذّر جلب الوصف الوظيفي؛ سيُطبع القرار دون ملحق."); return []; }
+  const saved = (data ?? []).find((r) => norm(r.title) === norm(a.task));
+  const guide = GUIDE.find((r) => norm(r.title) === norm(a.task));
+  const tasks = (saved?.tasks as string[] | null) ?? guide?.tasks ?? [];
+  if (!tasks.length) { toast.warning("لا يوجد وصف وظيفي للمسمى «" + a.task + "». سيُطبع القرار دون ملحق."); return []; }
+  const edited = window.prompt("يمكنك تعديل مهام هذا القرار فقط. اكتب كل مهمة في سطر مستقل:", tasks.join("\\n"));
+  if (edited === null) return [];
+  return edited.split(/\\r?\\n/).map((x) => x.trim()).filter(Boolean);
+}
 function DecisionDoc({ a, nid, principal, attachedTasks = [] }: { a: Assignment; nid: string; principal: string; attachedTasks?: string[] }) {
   const body = a.body && a.body.trim() ? a.body : decisionText(a);
   const duration = a.end_date ? `من ${hijri(a.start_date || a.decision_date)} إلى ${hijri(a.end_date)}` : "عام دراسي";
@@ -436,8 +448,8 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
     if (andPrint && data) printDoc(data as Assignment);
   }
   async function printDoc(current: Assignment) {
-    const nid = await lookupNationalId(current.person_name);
-    print(<DecisionDoc a={current} nid={nid} principal={profile.principal_name} />);
+    const [nid, attachedTasks] = await Promise.all([lookupNationalId(current.person_name), chooseAssignmentTasks(current)]);
+    print(<DecisionDoc a={current} nid={nid} principal={profile.principal_name} attachedTasks={attachedTasks} />);
   }
   async function toggleSigned(r: Assignment) {
     const state = ackState(r);
@@ -818,8 +830,8 @@ function MyAssignments() {
   const isMe = (m: { person_name: string; user_id: string | null }) => m.user_id === user.id || mine.includes(m.person_name.trim());
   const myCodes = [...new Set(members.filter(isMe).map((m) => m.committee_code))];
   async function printDoc(a: Assignment) {
-    const nid = await lookupNationalId(a.person_name);
-    print(<DecisionDoc a={a} nid={nid} principal={profile.principal_name} />);
+    const [nid, attachedTasks] = await Promise.all([lookupNationalId(a.person_name), chooseAssignmentTasks(a)]);
+    print(<DecisionDoc a={a} nid={nid} principal={profile.principal_name} attachedTasks={attachedTasks} />);
   }
   const [busy, setBusy] = useState("");
   async function acknowledge(a: Assignment) {
