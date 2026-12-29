@@ -24,9 +24,9 @@ function CommitteeSystem({admin,userId,principal}:{admin:boolean;userId:string;p
  const rosterIssues=(c:CommitteeCycle)=>{const ms=data.members.filter(m=>m.cycle_id===c.id);return [...(!ms.some(m=>m.member_role==='chair')?['لا يوجد رئيس']:[]),...(!ms.some(m=>m.member_role==='rapporteur')?['لا يوجد مقرر']:[]),...(ms.length<3?[`عدد الأعضاء ${ms.length} (المطلوب ٣ على الأقل)`]:[])];};
  const incomplete=cycles.map(c=>({cycle:c,issues:rosterIssues(c)})).filter(x=>x.issues.length>0);
  const unlinkedMembers=cycles.flatMap(c=>data.members.filter(m=>m.cycle_id===c.id&&!m.user_id).map(m=>({member:m,cycle:c})));
- const tomorrow=saDayOffset(now,1),twoDaysAgo=now.getTime()-2*86400000,today=isoDay(now);
+ const tomorrow=saDayOffset(now,1),twoDaysAgo=saDayOffset(now,-2),today=isoDay(now);
  const meetingReminders=data.meetings.filter(m=>cycles.some(c=>c.id===m.cycle_id)&&m.status!=='cancelled'&&isoDay(new Date(m.starts_at))===tomorrow&&(admin||data.members.some(member=>member.cycle_id===m.cycle_id&&member.user_id===userId)));
- const minutesLate=data.meetings.filter(m=>cycles.some(c=>c.id===m.cycle_id)&&m.status!=='cancelled'&&new Date(m.starts_at).getTime()<=twoDaysAgo&&!String(m.minutes??'').trim()&&(admin||data.members.some(member=>member.cycle_id===m.cycle_id&&member.user_id===userId&&(member.member_role==='chair'||member.member_role==='rapporteur'))));
+ const minutesLate=data.meetings.filter(m=>cycles.some(c=>c.id===m.cycle_id)&&m.status!=='cancelled'&&isoDay(new Date(m.starts_at))<=twoDaysAgo&&!String(m.minutes??'').trim()&&(admin||data.members.some(member=>member.cycle_id===m.cycle_id&&member.user_id===userId&&(member.member_role==='chair'||member.member_role==='rapporteur'))));
  const dueSoon=data.actions.filter(a=>cycles.some(c=>c.id===a.cycle_id)&&a.status!=='done'&&a.due_date===saDayOffset(now,2)&&(admin||a.owner_id===userId));
  const overdueActions=data.actions.filter(a=>cycles.some(c=>c.id===a.cycle_id)&&a.status!=='done'&&a.due_date<today&&(admin||a.owner_id===userId));
  const reminderCount=meetingReminders.length+minutesLate.length+dueSoon.length+overdueActions.length;
