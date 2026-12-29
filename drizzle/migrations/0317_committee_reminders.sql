@@ -28,6 +28,7 @@ AS $$
 DECLARE
  v_today date := (now() AT TIME ZONE 'Asia/Riyadh')::date;
  v_count integer := 0;
+ v_rows integer := 0;
 BEGIN
  -- Upcoming meeting: one reminder on the Riyadh calendar day before, to linked members and admins.
  WITH recipients AS (
@@ -46,7 +47,8 @@ BEGIN
  SELECT user_id,event_type,event_id,due_on,cycle_id,'اجتماع غداً: '||title,'يرجى الاطلاع على موعد الاجتماع والاستعداد له.'
  FROM recipients
  ON CONFLICT(user_id,event_type,event_id,due_on) DO NOTHING;
- GET DIAGNOSTICS v_count = ROW_COUNT;
+ GET DIAGNOSTICS v_rows = ROW_COUNT;
+ v_count := v_count + v_rows;
 
  -- Missing minutes: once two Riyadh calendar days have passed; chair, rapporteur and admins only.
  WITH recipients AS (
@@ -62,10 +64,11 @@ BEGIN
     AND (s.starts_at AT TIME ZONE 'Asia/Riyadh')::date<=v_today-2
  )
  INSERT INTO public.committee_reminders(user_id,event_type,event_id,due_on,cycle_id,title,body)
- SELECT user_id,'minutes_missing',event_id,v_today,cycle_id,'محضر اجتماع لم يُرفع: '||title,'مرّ يومان على الاجتماع ولم يُرفع المحضر. يرجى استكماله.'
+ SELECT user_id,'minutes_missing',event_id,(SELECT (s.starts_at AT TIME ZONE 'Asia/Riyadh')::date + 2 FROM public.committee_sessions s WHERE s.id=event_id),cycle_id,'محضر اجتماع لم يُرفع: '||title,'مرّ يومان على الاجتماع ولم يُرفع المحضر. يرجى استكماله.'
  FROM recipients
  ON CONFLICT(user_id,event_type,event_id,due_on) DO NOTHING;
- GET DIAGNOSTICS v_count = v_count + ROW_COUNT;
+ GET DIAGNOSTICS v_rows = ROW_COUNT;
+ v_count := v_count + v_rows;
 
  -- Recommendation owner: two days before due date. Admins also receive oversight reminders.
  WITH recipients AS (
