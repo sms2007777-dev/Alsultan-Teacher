@@ -197,7 +197,15 @@ export function buildStudentLevelPayload(
     const retained = entries.filter(e => (contact.result_links ?? []).some(link => link.analysis_id === e.analysisId && normalizeStudentName(link.name) === normalizeStudentName(e.name) && classCompatible(link.grade, e)));
     let candidates = (byName.get(normalized) ?? []).filter(compatible);
     const identity = identityName(contact.student_name);
-    const owners = [...directoryIdentities.values()].filter(c => identityName(c.student_name) === identity && sameGrade(c.grade, contact.grade));
+    // الاسم قد يكون مختصرًا أو ناقصًا في تحليل النتائج. نستخدم تطابقًا محافظًا
+    // لثلاثة أجزاء على الأقل، أو جزأين مع توافق الصف، ولا نقبل المرشح إذا نافسه
+    // طالب آخر في دليل الطلاب أو في التحليل نفسه.
+    const contactTokens = identity.split(" ").filter(Boolean);
+    const owners = [...directoryIdentities.values()].filter(c => {
+      const other = identityName(c.student_name).split(" ").filter(Boolean);
+      return contactTokens.length >= 2 && other.length >= 2
+        && contactTokens.filter(token => other.includes(token)).length >= 2;
+    });
     const alternatives = (byIdentity.get(identity) ?? []).filter(compatible);
     const sourceNames = new Map<string, Set<string>>();
     for (const e of alternatives) {
@@ -206,7 +214,15 @@ export function buildStudentLevelPayload(
       sourceNames.set(e.analysisId, names);
     }
     // Aliases may vary across subjects, but never merge competing students in one analysis.
-    if (owners.length === 1) candidates = [...new Set([...candidates, ...alternatives.filter(e => sourceNames.get(e.analysisId)?.size === 1)])];
+    const partialMatches = entries.filter(e => {
+      const tokens = identityName(e.name).split(" ").filter(Boolean);
+      const shared = contactTokens.filter(token => tokens.includes(token)).length;
+      const enough = shared >= 3 || (shared >= 2 && sameGrade(contact.grade, e.grade));
+      return enough && sourceNames.get(e.analysisId)?.size === 1;
+    });
+    if (owners.length === 1) {
+      candidates = [...new Set([...candidates, ...alternatives.filter(e => sourceNames.get(e.analysisId)?.size === 1), ...partialMatches])];
+    }
     candidates = [...new Set([...candidates, ...retained])];
     const selected = new Map<string, { entry: Entry | null; ambiguous: boolean }>();
     const groups = new Map<string, Entry[]>();
