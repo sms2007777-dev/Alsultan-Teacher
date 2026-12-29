@@ -261,7 +261,7 @@ function Results({ s, all, resps, reload }: { s: Survey; all: Survey[]; resps: R
                 {LIKERT.map((l) => <th key={l} className="border border-border p-1.5">{l}</th>)}<th className="border border-border p-1.5">المتوسط</th></tr></thead>
               <tbody>{stats.map(({ q, counts, total, mean }, i) => (
                 <tr key={q.id} className="avoid"><td className="border border-border p-1.5 text-center">{ar(i + 1)}</td><td className="border border-border p-1.5">{q.text}{q.type !== "scale" && <div className="text-muted-foreground">{Object.entries(counts).map(([k, v]) => `${k}: ${ar(v)}`).join(" · ")}</div>}</td>
-                  {LIKERT.map((l) => <td key={l} className="border border-border p-1.5 text-center">{q.type === "scale" && total ? `${ar(Math.round(((counts[l] ?? 0) / total) * 100))}٪` : "—"}</td>)}
+                  {LIKERT.map((l) => <td key={l} className="border border-border p-1.5 text-center">{total && counts[l] ? `${ar(Math.round((counts[l] / total) * 100))}٪` : "—"}</td>)}
                   <td className={`border border-border p-1.5 text-center font-bold ${mean == null ? "" : mean >= 4 ? "text-primary" : mean < 3 ? "text-destructive" : ""}`}>{mean == null ? "—" : ar(+mean.toFixed(2))}</td></tr>
               ))}</tbody>
             </table>
