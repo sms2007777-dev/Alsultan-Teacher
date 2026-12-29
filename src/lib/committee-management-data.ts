@@ -7,7 +7,8 @@ export const committeeManagementQuery = queryOptions({queryKey:['committee-manag
  const [cycles,members,meetings,actions,reports,cal,reminders]=await Promise.all([
   supabase.from('committee_cycles').select('*').order('name'),supabase.from('committee_cycle_members').select('*').order('created_at'),
   supabase.from('committee_sessions').select('*').order('starts_at'),supabase.from('committee_actions').select('*').order('due_date'),supabase.from('committee_closing_reports').select('*').order('created_at',{ascending:false}),
-  supabase.from('school_calendar').select('first_week_start,total_weeks,holidays,second_semester_start,week_overrides').eq('id',1).maybeSingle(),\n  supabase.from('committee_reminder_notifications').select('*').order('created_at',{ascending:false}).limit(100)
+  supabase.from('school_calendar').select('first_week_start,total_weeks,holidays,second_semester_start,week_overrides').eq('id',1).maybeSingle(),
+  supabase.from('committee_reminder_notifications').select('*').order('created_at',{ascending:false}).limit(100)
  ]);for(const r of [cycles,members,meetings,actions,reports,cal,reminders])if(r.error)throw r.error;
  const calendar:SchoolCalendar={first_week_start:cal.data?.first_week_start??DEFAULT_CALENDAR.first_week_start,total_weeks:cal.data?.total_weeks??DEFAULT_CALENDAR.total_weeks,holidays:(cal.data?.holidays as Holiday[]|null)??[],second_semester_start:cal.data?.second_semester_start??null,week_overrides:(cal.data?.week_overrides as SchoolCalendar['week_overrides'])??{}};
  const rawCycles=cycles.data??[];
