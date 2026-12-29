@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertAdmin, callModel, extractJson } from "./madrasati-ai.functions";
-import { fetchAllRows, LIKERT, LIKERT_SCORE, axisStats, interpret, type QIndividual, type QOverall, type QPlanItem, type QQuestion } from "./quality-surveys";
+import { fetchAllRows, LIKERT, LIKERT_SCORE, likertScore, axisStats, interpret, type QIndividual, type QOverall, type QPlanItem, type QQuestion } from "./quality-surveys";
 
 const SYS = "أنت خبير في الجودة والتقويم المدرسي وبناء الاستبانات وتحليلها في المدارس السعودية. أجب بالعربية الفصحى وبصيغة JSON فقط.";
 
@@ -27,7 +27,7 @@ function stats(questions: QQuestion[], rows: { answers: unknown }[]) {
     if (q.type === "text") return { n: i + 1, text: q.text, type: "text", total: vals.length, answers: vals.map(String).sort(() => Math.random() - 0.5).slice(0, 150) };
     const counts: Record<string, number> = {};
     vals.flat().forEach((v) => { counts[String(v)] = (counts[String(v)] ?? 0) + 1; });
-    const scored = vals.map((v) => LIKERT_SCORE[String(v)]).filter((x): x is number => !!x);
+    const scored = vals.flatMap((v) => (Array.isArray(v) ? v : [v]).map(likertScore).filter((x): x is number => x !== undefined));
     const mean = scored.length ? +(scored.reduce((a, b) => a + b, 0) / scored.length).toFixed(2) : null;
     return { n: i + 1, axis: q.axis || "عام", text: q.text, type: q.type, counts, mean, level: interpret(mean).label, agree_pct: scored.length ? Math.round((scored.filter((x) => x >= 4).length / scored.length) * 100) : null };
   });
@@ -66,8 +66,9 @@ export const analyzeQualitySurvey = createServerFn({ method: "POST" })
       const crs = await fetchAllRows<{ answers: unknown }>((a, b) => context.supabase.from("quality_responses").select("answers").eq("survey_id", data.compareId!).order("id").range(a, b));
       if (c && crs?.length) cmp = `\n\nإحصاءات الاستبيان القبلي للمقارنة «${c.title}» (${crs.length} مستجيب):\n${JSON.stringify(stats((c.questions as QQuestion[]) ?? [], crs))}`;
     }
-    const scored = st.filter((x) => "mean" in x && x.mean != null) as { mean: number; agree_pct: number }[];
-    const sat = scored.length ? Math.round(scored.reduce((a, b) => a + b.agree_pct, 0) / scored.length) : null;
+    const scored = st.filter((x) => "mean" in x && x.mean != null) as { mean: number; agree_pct: number | null }[];
+    const validAgree = scored.map((x) => x.agree_pct).filter((x): x is number => x != null);
+    const sat = validAgree.length ? Math.round(validAgree.reduce((a, b) => a + b, 0) / validAgree.length) : null;
     const axes = axisStats((s.questions as QQuestion[]) ?? [], rs).map((a) => ({ ...a, mean: a.mean == null ? null : +a.mean.toFixed(2), level: interpret(a.mean).label }));
     const prompt = `حلّل نتائج استبانة «${s.title}» (الفئة: ${s.audience}) تحليلًا احترافيًا مبنيًا على الإحصاءات الفعلية فقط. عدد المستجيبين: ${rs.length}. نسبة الموافقة العامة المحسوبة: ${sat ?? "—"}٪. مقياس المتوسط من ٥، والتفسير: ٤٫٢ فأكثر مرتفع جدًا، ٣٫٤ مرتفع، ٢٫٦ متوسط، ١٫٨ منخفض، أقل منخفض جدًا.\nإحصاءات المحاور:\n${JSON.stringify(axes)}\nإحصاءات البنود:\n${JSON.stringify(st)}${cmp}\n\nاستشهد بأرقام البنود والمحاور ومتوسطاتها. ضع خطة تحسين من ٣ إلى ٨ إجراءات لكل جانب ضعيف أو متوسط فقط. صنّف البنود ذات المتوسط ٤ فأكثر قوة، وأقل من ٣ ضعفًا. لخص الإجابات المفتوحة في محاور. ${cmp ? "قارن القبلي بالبعدي وقدّر الأثر بالأرقام في pre_post." : ""}\nأعد JSON: {"summary":"ملخص تنفيذي","strengths":["..."],"weaknesses":["..."],"themes":["محاور الإجابات المفتوحة"],"recommendations":["توصية إجرائية قابلة للتنفيذ"],"plan":[{"weakness":"الجانب الضعيف (المحور/البند ومتوسطه)","action":"إجراء تحسين محدد","owner":"المسؤول (وظيفة)","due":"موعد التنفيذ","indicator":"مؤشر نجاح قابل للقياس مثل رفع المتوسط إلى ٣٫٨"}],"pre_post":"${cmp ? "تحليل الأثر" : ""}"}`;
     const out = extractJson(await callModel(SYS, [{ type: "text", text: prompt }])) as QOverall;
