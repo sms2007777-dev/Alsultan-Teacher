@@ -52,14 +52,34 @@ export function impactLabel(pct: number) {
   return "لا يوجد أثر";
 }
 
-/** متوسطات كل محور من الاستجابات (البنود الخماسية فقط). */
+/** يحوّل تسميات الموافقة الشائعة إلى الدرجة الخماسية المعتمدة. */
+export function likertScore(value: unknown): number | undefined {
+  const label = String(value ?? "").trim().replace(/\\s+/g, " ");
+  if (!label) return undefined;
+  const direct = LIKERT_SCORE[label];
+  if (direct !== undefined) return direct;
+  const aliases: Record<string, number> = {
+    "أوافق بشدة": 5, "أوافق جدا": 5, "أوافق جدًا": 5, "موافق جدا": 5, "موافق جدًا": 5,
+    "أوافق": 4, "لا أوافق": 2, "غير موافق إطلاقا": 1, "غير موافق إطلاقًا": 1, "لا أوافق بشدة": 1,
+  };
+  return aliases[label];
+}
+
+/** متوسطات المحاور ونسب الموافقة من كل إجابة تحمل قيمة خماسية، بصرف النظر عن نوع عنصر السؤال. */
 export function axisStats(questions: QQuestion[], rows: { answers: unknown }[]) {
   const map = new Map<string, number[]>();
   for (const q of questions) {
-    if (q.type !== "scale") continue;
+    if (q.type === "text") continue;
     const axis = q.axis?.trim() || "عام";
     const arr = map.get(axis) ?? [];
-    for (const r of rows) { const v = LIKERT_SCORE[String((r.answers as Record<string, unknown>)?.[q.id] ?? "")]; if (v) arr.push(v); }
+    for (const r of rows) {
+      const answer = (r.answers as Record<string, unknown> | null)?.[q.id];
+      const values = Array.isArray(answer) ? answer : [answer];
+      for (const value of values) {
+        const score = likertScore(value);
+        if (score !== undefined) arr.push(score);
+      }
+    }
     map.set(axis, arr);
   }
   return [...map.entries()].map(([axis, xs]) => {
