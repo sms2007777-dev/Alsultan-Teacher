@@ -85,7 +85,8 @@ BEGIN
  SELECT user_id,'action_due_soon',event_id,due_date,cycle_id,'موعد تسليم قريب: '||title,'تبقّى يومان على موعد تسليم التوصية.'
  FROM recipients
  ON CONFLICT(user_id,event_type,event_id,due_on) DO NOTHING;
- GET DIAGNOSTICS v_count = v_count + ROW_COUNT;
+ GET DIAGNOSTICS v_rows = ROW_COUNT;
+ v_count := v_count + v_rows;
 
  -- Overdue recommendation: one reminder per recipient/action/due date, never one on every dashboard visit.
  WITH recipients AS (
@@ -102,7 +103,8 @@ BEGIN
  SELECT user_id,'action_overdue',event_id,due_date,cycle_id,'توصية متأخرة: '||title,'انتهى موعد التسليم ولم تُسجل التوصية كمكتملة.'
  FROM recipients
  ON CONFLICT(user_id,event_type,event_id,due_on) DO NOTHING;
- GET DIAGNOSTICS v_count = v_count + ROW_COUNT;
+ GET DIAGNOSTICS v_rows = ROW_COUNT;
+ v_count := v_count + v_rows;
  RETURN v_count;
 END;
 $$;
