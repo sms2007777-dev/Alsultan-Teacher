@@ -208,7 +208,7 @@ export function buildStudentLevelPayload(
     });
     const alternatives = (byIdentity.get(identity) ?? []).filter(compatible);
     const sourceNames = new Map<string, Set<string>>();
-    for (const e of alternatives) {
+    for (const e of entries) {
       const names = sourceNames.get(e.analysisId) ?? new Set<string>();
       names.add(normalizeStudentName(e.name));
       sourceNames.set(e.analysisId, names);
