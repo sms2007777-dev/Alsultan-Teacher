@@ -1,3 +1,26 @@
+-- Durable private inbox. A recipient can only read/mark their own reminders.
+CREATE TABLE IF NOT EXISTS public.committee_reminder_notifications (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+ cycle_id uuid NOT NULL REFERENCES public.committee_cycles(id) ON DELETE CASCADE,
+ reminder_key text NOT NULL,
+ kind text NOT NULL CHECK (kind IN ('meeting_tomorrow','minutes_overdue','action_due_soon','action_overdue')),
+ title text NOT NULL,
+ body text NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT now(),
+ read_at timestamptz,
+ UNIQUE(user_id, reminder_key)
+);
+CREATE INDEX IF NOT EXISTS committee_reminder_inbox_idx ON public.committee_reminder_notifications(user_id, created_at DESC);
+ALTER TABLE public.committee_reminder_notifications ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, UPDATE ON public.committee_reminder_notifications TO authenticated;
+GRANT ALL ON public.committee_reminder_notifications TO service_role;
+DROP POLICY IF EXISTS committee_reminder_read_own ON public.committee_reminder_notifications;
+CREATE POLICY committee_reminder_read_own ON public.committee_reminder_notifications FOR SELECT TO authenticated USING(user_id=(select auth.uid()));
+DROP POLICY IF EXISTS committee_reminder_mark_own ON public.committee_reminder_notifications;
+CREATE POLICY committee_reminder_mark_own ON public.committee_reminder_notifications FOR UPDATE TO authenticated USING(user_id=(select auth.uid())) WITH CHECK(user_id=(select auth.uid()));
+REVOKE INSERT,DELETE ON public.committee_reminder_notifications FROM authenticated;
+
 -- Replace the earlier committee reminder generator with a single idempotent
 -- implementation using the existing committee_reminder_notifications inbox.
 -- All date boundaries are Asia/Riyadh calendar dates.
