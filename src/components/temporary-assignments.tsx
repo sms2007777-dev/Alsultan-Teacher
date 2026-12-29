@@ -22,6 +22,7 @@ export function TemporaryAssignments({ print, principal }: { print: (doc: ReactN
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [absenceSuggestions, setAbsenceSuggestions] = useState<{key:string;name:string;title:string;from:string;to:string;days:number}[]>([]);
   const load = async () => {
     const { data, error } = await supabase.from('temporary_assignments').select('*').order('created_at', { ascending: false });
     if (error) throw error;
@@ -32,6 +33,35 @@ export function TemporaryAssignments({ print, principal }: { print: (doc: ReactN
       const [teachers, staff, accounts] = await Promise.all([supabase.from('teachers').select('id,full_name,national_id,user_id'), supabase.from('staff').select('id,full_name,national_id,user_id,position'), fetchAccounts()]);
       if (teachers.error || staff.error) throw new Error('تعذر تحميل دليل المنسوبين.');
       setPeople(temporaryPeople(teachers.data ?? [], staff.data ?? [], accounts));
+      const [teacherAbsences, staffAbsences, currentAssignments] = await Promise.all([
+        supabase.from('teacher_absences').select('teacher_id,absence_date').eq('leave_uploaded', true).order('absence_date'),
+        supabase.from('staff_absences').select('teacher_id,absence_date').eq('leave_uploaded', true).order('absence_date'),
+        supabase.from('assignments').select('person_name,category,start_date,end_date,expires_on'),
+      ]);
+      if (teacherAbsences.error || staffAbsences.error || currentAssignments.error) throw new Error('تعذّر فحص الإجازات والتكليفات الإدارية.');
+      const adminTitles = ['وكيل','موجه طلابي','رائد النشاط'];
+      const directory = [
+        ...(teachers.data ?? []).map(p => ({id:p.id,name:p.full_name,title:'معلم'})),
+        ...(staff.data ?? []).map(p => ({id:p.id,name:p.full_name,title:p.position || 'إداري'})),
+      ];
+      const absences = [
+        ...(teacherAbsences.data ?? []).map(x => ({id:x.teacher_id,date:x.absence_date})),
+        ...(staffAbsences.data ?? []).map(x => ({id:x.teacher_id,date:x.absence_date})),
+      ];
+      const todayKey = new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Riyadh'});
+      const suggestions = directory.flatMap(person => {
+        const role = (currentAssignments.data ?? []).find(a => a.person_name.trim() === person.name.trim() && adminTitles.some(t => a.category.includes(t)) && (!a.end_date || a.end_date >= todayKey) && (!a.expires_on || a.expires_on >= todayKey));
+        if (!role) return [];
+        const dates = [...new Set(absences.filter(x=>x.id===person.id).map(x=>x.date))].sort();
+        if (dates.length < 3) return [];
+        const recent = dates.filter(d => {
+          const age = (new Date(todayKey+'T12:00:00').getTime()-new Date(d+'T12:00:00').getTime())/86400000;
+          return age >= 0 && age <= 14;
+        });
+        if (recent.length < 3) return [];
+        return [{key:person.id,name:person.name,title:role.category,from:recent[0],to:recent[recent.length-1],days:recent.length}];
+      });
+      setAbsenceSuggestions(suggestions);
       await load();
     } catch { setError('تعذر تحميل التكليفات أو قائمة المنسوبين. أعد فتح القسم.'); }
     finally { setLoading(false); }
@@ -53,6 +83,7 @@ export function TemporaryAssignments({ print, principal }: { print: (doc: ReactN
     <style>{`@media print{body.printing .print-doc:has(.temporary-document){border:0;padding:0;min-height:0;overflow:visible}.temporary-document .temporary-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8}.temporary-document .temporary-signatures{break-inside:avoid;display:flex;justify-content:space-between;gap:10mm;margin-top:10mm}}`}</style>
     <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="flex items-center gap-2 font-display text-2xl text-primary"><CalendarDays className="size-6 text-gold" />التكليفات المؤقتة</h2><Button disabled={loading || !!error} onClick={() => { setEdit(null); setDraft(blank()); }}><Plus />تكليف مؤقت جديد</Button></div>
     {loading ? <p role="status" className="text-muted-foreground">جارٍ التحميل…</p> : error ? <p role="alert" className="text-destructive">{error}</p> : null}
+    {absenceSuggestions.length > 0 && <section className="rounded-xl border border-gold/40 bg-gold/5 p-4 space-y-3"><div><h3 className="font-bold">اقتراحات تكليف مؤقت بسبب إجازة مسجلة</h3><p className="mt-1 text-xs text-muted-foreground">تظهر عند وجود إجازة مرفوعة لثلاثة أيام أو أكثر خلال آخر ١٤ يومًا لمن لديه تكليف إداري ساري. لا يُنشأ أي تكليف تلقائيًا.</p></div>{absenceSuggestions.map(item=><article key={item.key} className="rounded-lg border bg-card p-3"><b>{item.name}</b><p className="mt-1 text-xs text-muted-foreground">{item.title} · {item.days} أيام مسجلة · {dateLabel(item.from)} — {dateLabel(item.to)}</p><Button size="sm" className="mt-3" onClick={()=>{setEdit(null);setDraft({...blank(),job_title:item.title,start_date:item.from,end_date:item.to,duration:"من "+dateLabel(item.from)+" إلى "+dateLabel(item.to),body:"بناءً على الإجازة المسجلة للمنسوب "+item.name+"، يُقترح تكليف من ينوب عنه بمهام "+item.title+" خلال الفترة المحددة أعلاه."});}}>إصدار تكليف مؤقت <Plus className="size-4"/></Button></article>)}</section>}
     {draft && <form onSubmit={e => { e.preventDefault(); void save(); }} className="space-y-4 border-y border-border py-5">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <label className="text-sm">اسم المكلف<select aria-label="اسم المكلف بالتكليف المؤقت" className={input} value={draft.person_key} required onChange={e => { const person = people.find(p => p.key === e.target.value); if (person) setDraft({ ...draft, person_key: person.key, person_name: person.name, national_id: person.nationalId, job_title: person.jobTitle }); }}><option value="">اختر من القائمة</option>{!people.some(p => p.key === draft.person_key) && draft.person_key && <option value={draft.person_key}>{draft.person_name}</option>}{people.map(p => <option key={p.key} value={p.key}>{p.name} — {p.jobTitle}</option>)}</select></label>
