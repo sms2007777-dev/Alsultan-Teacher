@@ -2220,6 +2220,13 @@
       "when": 1798461894659,
       "tag": "0316_school_calendar_academic_year",
       "breakpoints": true
+    },
+    {
+      "idx": 317,
+      "version": "7",
+      "when": 1798462500000,
+      "tag": "0317_committee_reminders",
+      "breakpoints": true
     }
   ]
 }
