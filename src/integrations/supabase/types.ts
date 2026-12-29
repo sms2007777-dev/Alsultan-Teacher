@@ -1308,6 +1308,50 @@ export type Database = {
         }
         Relationships: []
       }
+      committee_reminder_notifications: {
+        Row: {
+          body: string
+          created_at: string
+          cycle_id: string
+          id: string
+          kind: string
+          read_at: string | null
+          reminder_key: string
+          title: string
+          user_id: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          cycle_id: string
+          id?: string
+          kind: string
+          read_at?: string | null
+          reminder_key: string
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          cycle_id?: string
+          id?: string
+          kind?: string
+          read_at?: string | null
+          reminder_key?: string
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "committee_reminder_notifications_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "committee_cycles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       committee_sessions: {
         Row: {
           agenda: string
