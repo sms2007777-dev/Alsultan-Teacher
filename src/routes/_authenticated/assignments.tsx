@@ -95,17 +95,40 @@ async function lookupNationalId(name: string) {
 }
 
 async function chooseAssignmentTasks(a: Assignment): Promise<string[]> {
-  const norm = (v: string) => v.trim().replace(/[\\sـ]+/g, " ").toLocaleLowerCase("ar");
+  const norm = (v: string) => v.trim().replace(/[\sـ]+/g, " ").toLocaleLowerCase("ar");
   const { data, error } = await supabase.from("job_descriptions").select("title,tasks");
   if (error) { toast.error("تعذّر جلب الوصف الوظيفي؛ سيُطبع القرار دون ملحق."); return []; }
-  const saved = (data ?? []).find((r) => norm(r.title) === norm(a.task));
-  const guide = GUIDE.find((r) => norm(r.title) === norm(a.task));
-  const tasks = (saved?.tasks as string[] | null) ?? guide?.tasks ?? [];
-  if (!tasks.length) { toast.warning("لا يوجد وصف وظيفي للمسمى «" + a.task + "». سيُطبع القرار دون ملحق."); return []; }
-  const edited = window.prompt("يمكنك تعديل مهام هذا القرار فقط. اكتب كل مهمة في سطر مستقل:", tasks.join("\\n"));
+  const saved = (data ?? []).map((r) => ({ title: r.title, tasks: (r.tasks as string[] | null) ?? [] }));
+  const all = [...GUIDE.map((g) => saved.find((r) => norm(r.title) === norm(g.title)) ?? ({ title: g.title, tasks: g.tasks })), ...saved.filter((r) => !GUIDE.some((g) => norm(g.title) === norm(r.title)))];
+  const taskText = norm(a.task);
+  const category = norm(a.category);
+  let candidates = all.filter((r) => norm(r.title) === taskText || taskText.includes(norm(r.title)) || norm(r.title).includes(taskText));
+  if (!candidates.length) candidates = all.filter((r) => norm(r.title).includes(category) || category.includes(norm(r.title)));
+  if (!candidates.length) {
+    toast.warning("لا يوجد وصف وظيفي مطابق لمسمى التكليف «" + a.task + "». سيُطبع القرار دون ملحق.");
+    return [];
+  }
+  if (candidates.length > 1) {
+    const menu = candidates.map((r, i) => (i + 1) + " - " + r.title).join("\n");
+    const selected = window.prompt("اختر المسمى الوظيفي الذي تُسحب مهامه لهذا القرار بكتابة رقمه:\n" + menu, "1");
+    if (selected === null) return [];
+    const index = Number(selected) - 1;
+    if (!Number.isInteger(index) || index < 0 || index >= candidates.length) {
+      toast.warning("لم يتم اختيار مسمى صحيح؛ سيُطبع القرار دون ملحق.");
+      return [];
+    }
+    candidates = [candidates[index]];
+  }
+  const source = candidates[0].tasks.map((x) => String(x).trim()).filter(Boolean);
+  if (!source.length) {
+    toast.warning("الوصف الوظيفي للمسمى «" + candidates[0].title + "» لا يحتوي مهام محفوظة. سيُطبع القرار دون ملحق.");
+    return [];
+  }
+  const edited = window.prompt("مهام «" + candidates[0].title + "» — عدّلها لهذا القرار فقط، كل مهمة في سطر مستقل:", source.join("\n"));
   if (edited === null) return [];
-  return edited.split(/\\r?\\n/).map((x) => x.trim()).filter(Boolean);
+  return edited.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
 }
+
 function DecisionDoc({ a, nid, principal, attachedTasks = [] }: { a: Assignment; nid: string; principal: string; attachedTasks?: string[] }) {
   const body = a.body && a.body.trim() ? a.body : decisionText(a);
   const duration = a.end_date ? `من ${hijri(a.start_date || a.decision_date)} إلى ${hijri(a.end_date)}` : "عام دراسي";
