@@ -190,6 +190,31 @@ describe("بطاقة مستوى الطالب", () => {
     expect(spaces.cards[0]?.scopes[0]?.total).toBe(60);
   });
 
+  it("يربط الاسم الناقص عند تشابه ثلاثة أجزاء حتى مع اختلاف الصف", () => {
+    const source = analysis("محمد عبدالله صالح العتيبي", 88);
+    source.grade = "السادس ابتدائي الكل";
+    source.wizard!.classes![0]!.name = "السادس / ب";
+    const moved = { ...contact("محمد عبدالله صالح العتيبي"), grade: "رابع / أ" };
+    const payload = buildStudentLevelPayload([moved], [source], [], null);
+    expect(payload.cards[0]?.scopes[0]?.subjects[0]?.score).toBe(88);
+  });
+
+  it("يربط اسمين مشتركين عند تطابق الصف مع بقاء الهوية فريدة", () => {
+    const source = analysis("محمد عبدالله", 77);
+    source.grade = "رابع ١";
+    source.wizard!.classes![0]!.name = "رابع ١";
+    const payload = buildStudentLevelPayload([contact("محمد عبدالله صالح العتيبي")], [source], [], null);
+    expect(payload.cards[0]?.scopes[0]?.subjects[0]?.score).toBe(77);
+  });
+
+  it("لا يربط الاسم الناقص عند وجود طالبين منافسين بالاسم نفسه", () => {
+    const source = analysis("محمد عبدالله صالح", 77);
+    const first = contact("محمد عبدالله صالح العتيبي", "first");
+    const second = contact("محمد عبدالله صالح القحطاني", "second");
+    const payload = buildStudentLevelPayload([first], [source], [], null, [first, second]);
+    expect(payload.stats.withResults).toBe(0);
+  });
+
   it("لا يربط الاسم المختصر أو اسم العائلة المختلف تخمينًا", () => {
     const payload = buildStudentLevelPayload([contact("عمر مرعي ناصر سعيد"),contact("سعود عبدالسلام")], [analysis("عمر مرعي ناصر باجحاو", 95),analysis("سعود عبدالسلام بن محمد السماعيل", 80)], [], null);
     expect(payload.stats.withResults).toBe(0);
