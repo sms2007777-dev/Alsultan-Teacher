@@ -61,7 +61,9 @@ function SchedulePage() {
     : [["teacher", "حصص المدرسة", CalendarClock], ["subs", "جدول الانتظار", UserMinus]];
 
   const [loadError, setLoadError] = useState("");
+  const [loading, setLoading] = useState(true);
   async function loadAll() {
+    setLoading(true);
     try {
       setLoadError("");
       if (isAdmin) {
@@ -87,7 +89,7 @@ function SchedulePage() {
       console.error("schedule load failed", e);
       setLoadError("تعذّر تحميل بيانات الجدول؛ حدّث الصفحة، وإن استمرت المشكلة أبلغ الإدارة.");
       toast.error("تعذّر تحميل بيانات الجدول");
-    }
+    } finally { setLoading(false); }
   }
   useEffect(() => { loadAll(); }, []);
 
@@ -137,7 +139,7 @@ function SchedulePage() {
             <div className="ds-glyph"><IconSchedule className="h-6 w-6" /></div>
             <div>
               <h1 className="font-display text-3xl">الجدول المدرسي</h1>
-              <p className="mt-1 text-sm text-muted-foreground">{isTeacher && !isAdmin ? <>جدولك الأسبوعي · {ar(slots.length)} حصة</> : <>{ar(new Set(slots.map((s) => s.teacher_id)).size)} معلم بجداول · {ar(slots.length)} حصة أسبوعيًا</>}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{loading ? "جارٍ تحميل الجدول…" : isTeacher && !isAdmin ? <>جدولك الأسبوعي · {ar(slots.length)} حصة</> : <>{ar(new Set(slots.map((s) => s.teacher_id)).size)} معلم بجداول · {ar(slots.length)} حصة أسبوعيًا</>}</p>
             </div>
           </div>
           <div className="flex items-center gap-2"><TimetableNotifications />{isAdmin && <Link to="/schedule/builder" search={{ s: "home" }} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground"><Wand2 className="h-4 w-4" />بناء الجدول الدراسي لعام جديد</Link>}</div>
@@ -150,7 +152,15 @@ function SchedulePage() {
           )}
         </div>
         {loadError && <p role="alert" className="no-print mb-4 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm font-bold text-destructive">{loadError}</p>}
-        {isStaff && !isTeacher && !isAdmin ? <StaffScheduleView tab={tab === "rotation" ? "teacher" : tab} />
+        {loading && !(isStaff && !isTeacher && !isAdmin) ? (
+          <div role="status" aria-label="جارٍ تحميل جدولك" className="no-print space-y-4">
+            <p className="text-sm font-bold text-muted-foreground">جارٍ تحميل جدولك…</p>
+            <div className="overflow-hidden rounded-2xl border border-border bg-card p-4">
+              <div className="mb-3 h-6 w-40 animate-pulse rounded bg-muted" />
+              <div className="grid grid-cols-7 gap-2">{Array.from({ length: 35 }).map((_, i) => <div key={i} className="h-14 animate-pulse rounded-lg bg-muted/70" />)}</div>
+            </div>
+          </div>
+        ) : isStaff && !isTeacher && !isAdmin ? <StaffScheduleView tab={tab === "rotation" ? "teacher" : tab} />
           : !isAdmin ? <TeacherSelfView teachers={teachers} slots={slots} />
           : tab === "teacher" ? <TeacherTab teachers={teachers} slots={slots} reload={loadAll} />
           : tab === "classes" ? <ClassTab teachers={teachers} slots={slots} reload={loadAll} />
@@ -165,14 +175,16 @@ function SchedulePage() {
 function StaffScheduleView({ tab }: { tab: "teacher" | "classes" | "subs" | "load" }) {
   const [date, setDate] = useState(today());
   const [rows, setRows] = useState<Array<{ id?: string; period: number; teacher?: string; absent_teacher?: string; substitute?: string | null; subject: string; grade: string; section: string }>>([]);
+  const [staffLoading, setStaffLoading] = useState(true);
   useEffect(() => {
+    setStaffLoading(true);
     const d = new Date(date + "T12:00:00");
     const day = schoolDay(date) ?? 0;
-    if (d.getDay() > 4) { setRows([]); return; }
+    if (d.getDay() > 4) { setRows([]); setStaffLoading(false); return; }
     supabase.rpc("staff_school_schedule", { _day: day, _date: date }).then(({ data }) => {
       const x = data as { schedule?: typeof rows; substitutions?: typeof rows } | null;
       setRows(tab === "subs" ? x?.substitutions ?? [] : x?.schedule ?? []);
-    });
+    }).finally(() => setStaffLoading(false));
   }, [date, tab]);
   return (
     <section className="space-y-4">
@@ -184,7 +196,7 @@ function StaffScheduleView({ tab }: { tab: "teacher" | "classes" | "subs" | "loa
       <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full min-w-[680px] text-sm"><thead className="bg-muted/50 text-muted-foreground"><tr><th className="p-3 text-right">الحصة</th><th className="p-3 text-right">{tab === "subs" ? "المعلم الغائب" : "المعلم"}</th><th className="p-3 text-right">الصف</th><th className="p-3 text-right">المادة</th>{tab === "subs" && <th className="p-3 text-right">المنتظر</th>}</tr></thead>
           <tbody>{rows.map((r, i) => <tr key={r.id ?? `${r.period}-${i}`} className="border-t border-border"><td className="p-3 font-bold text-primary">{ar(r.period)}</td><td className="p-3">{tab === "subs" ? r.absent_teacher : r.teacher}</td><td className="p-3">{classLabel(r.grade, r.section)}</td><td className="p-3">{r.subject}</td>{tab === "subs" && <td className="p-3 font-bold">{r.substitute ?? "لم يُسند"}</td>}</tr>)}</tbody></table>
-        {!rows.length && <p className="p-8 text-center text-sm text-muted-foreground">لا توجد بيانات في هذا اليوم.</p>}
+        {staffLoading ? <p role="status" className="p-8 text-center text-sm text-muted-foreground">جارٍ تحميل حصص اليوم…</p> : !rows.length && <p className="p-8 text-center text-sm text-muted-foreground">لا توجد بيانات في هذا اليوم.</p>}
       </div>
     </section>
   );

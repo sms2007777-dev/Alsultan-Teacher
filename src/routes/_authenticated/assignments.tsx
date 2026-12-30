@@ -471,9 +471,12 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
   const [custom, setCustom] = useState(false);
   const [msg, setMsg] = useState("");
 
+  const [loadingRows, setLoadingRows] = useState(true);
   async function load() {
+    try {
     const { data } = await supabase.from("assignments").select("id, person_name, category, task, decision_no, decision_date, start_date, end_date, body, signed, acknowledged_at, academic_year, expires_on, tasks").order("created_at", { ascending: false });
     setRows((data ?? []) as Assignment[]);
+    } finally { setLoadingRows(false); }
   }
   const [calendar, setCalendar] = useState<YearCalendar | null>(null);
   const [year, setYear] = useState<number | "all">(ASSIGNMENT_YEAR);
@@ -556,7 +559,7 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
         {allCats.map((c, i) => (
           <button key={c} onClick={() => setCat(cat === c ? "" : c)} style={{ animationDelay: `${i * 40}ms` }} className={`ds-rise group relative overflow-hidden rounded-xl border p-4 text-right transition hover:-translate-y-0.5 ${cat === c ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-gold"}`}>
             <div className="text-sm font-medium">{c}</div>
-            <div className={`mt-1 font-display text-2xl ${cat === c ? "" : "text-primary"}`}>{ar(counts[c] ?? 0)}</div>
+            <div className={`mt-1 font-display text-2xl ${cat === c ? "" : "text-primary"}`}>{loadingRows ? "…" : ar(counts[c] ?? 0)}</div>
             <span onClick={(e) => { e.stopPropagation(); openNew(c); }} className={`absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full transition hover:scale-110 ${cat === c ? "bg-primary-foreground/20" : "bg-gold/20 text-foreground"}`} aria-label={`تكليف ${c}`}><Plus className="h-4 w-4" /></span>
           </button>
         ))}
@@ -578,7 +581,7 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
       </div>
       <div className="rounded-2xl border border-border bg-card p-4" data-testid="ack-summary">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="text-sm">قرارات لم يُقرّ بها: <b className="font-display text-xl text-primary">{ar(pendingCount)}</b> <span className="text-muted-foreground">من {ar(yearRows.length)}</span></div>
+          <div className="text-sm">قرارات لم يُقرّ بها: {loadingRows ? <span className="text-muted-foreground">جارٍ تحميل القرارات…</span> : <><b className="font-display text-xl text-primary">{ar(pendingCount)}</b> <span className="text-muted-foreground">من {ar(yearRows.length)}</span></>}</div>
           <button onClick={() => setOnlyPending(!onlyPending)} aria-pressed={onlyPending} className={`mr-auto inline-flex h-9 items-center gap-1.5 rounded-full border px-4 text-xs font-medium transition ${onlyPending ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary"}`}><FileSignature className="h-3.5 w-3.5" />لم يُقر بعد</button>
         </div>
         {pending.length > 0 && (
@@ -596,7 +599,9 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
         <Plus className="h-6 w-6" />
       </button>
 
-      {list.length === 0 ? (
+      {loadingRows ? (
+        <div role="status" className="space-y-3"><p className="text-sm font-bold text-muted-foreground">جارٍ تحميل قرارات التكليف…</p><div className="grid gap-3 md:grid-cols-2">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-32 animate-pulse rounded-2xl border border-border bg-muted/60" />)}</div></div>
+      ) : list.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border p-10 text-center">
           <FileSignature className="mx-auto h-10 w-10 text-gold" />
           <p className="mt-3 text-sm text-muted-foreground">{onlyPending ? "لا توجد قرارات لم يُقر بها ضمن هذا العرض" : `لا توجد قرارات تكليف${cat ? ` لفئة «${cat}»` : ""} بعد`}</p>
