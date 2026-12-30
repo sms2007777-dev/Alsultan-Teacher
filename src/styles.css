@@ -756,6 +756,23 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 /* Official print documents (assignment decisions, committee formation) */
 .print-doc { display: none; }
+.print-preview-overlay { position: fixed; inset: 0; z-index: 290; overflow-y: auto; background: rgb(15 27 61 / .72); padding: 64px 12px 32px; }
+.print-preview-bar { position: fixed; inset: 0 0 auto; z-index: 291; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px; background: var(--surface, #fff); color: var(--foreground, #14254a); box-shadow: 0 2px 10px rgb(0 0 0 / .25); font-weight: 700; }
+.print-preview-bar button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 10px 18px; border-radius: 8px; border: 1px solid var(--primary, #14254a); font-weight: 700; cursor: pointer; }
+.print-preview-print { background: var(--primary, #14254a); color: var(--primary-foreground, #fff); }
+.print-preview-print:disabled { opacity: .55; cursor: wait; }
+.print-preview-close { background: transparent; color: inherit; }
+.print-preview-overlay .print-doc { display: block; width: min(210mm, 100%); margin: 0 auto; background: var(--print-paper); color: var(--print-ink); padding: 11mm 14mm; box-sizing: border-box; box-shadow: 0 8px 32px rgb(0 0 0 / .35); font-size: 9.5pt; line-height: 1.55; overflow-wrap: anywhere; }
+.print-preview-overlay .print-doc:has(.assignment-decision) { padding: 11mm 14mm; }
+.print-preview-overlay .assignment-decision .ad-page { width: 100%; height: auto; min-height: 250mm; padding: 0; }
+.print-preview-overlay .assignment-decision .ad-page + .ad-page { margin-top: 12mm; border-top: 1px dashed var(--print-rule); padding-top: 8mm; }
+@media print {
+  .print-preview-overlay { position: static !important; overflow: visible !important; background: var(--print-paper) !important; padding: 0 !important; }
+  .print-preview-bar { display: none !important; }
+  .print-preview-overlay .print-doc { width: 100% !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; }
+  .print-preview-overlay .assignment-decision .ad-page { min-height: 0; }
+  .print-preview-overlay .assignment-decision .ad-page + .ad-page { margin-top: 0; border-top: 0; padding-top: 0; }
+}
 .assignment-decision .ad-page { width: 182mm; height: 265mm; padding: 4mm 6mm; box-sizing: border-box; }
 .assignment-decision .ad-page-content { font-size: 9.5pt; line-height: 1.55; display: flow-root; }
 .assignment-decision .ad-task-list { list-style: decimal; padding: 0 6mm 0 0; margin: 2mm 0 0; line-height: 1.4; }
@@ -780,7 +797,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @media print {
   @page { size: A4; margin: 11mm 14mm; }
   html, body, body.printing { width: 100% !important; height: auto !important; background: var(--print-paper) !important; overflow: visible !important; }
-  body.printing > *:not(.print-doc) { display: none !important; }
+  body.printing > *:not(.print-doc):not(.print-preview-overlay):not(#sultan-print-root):not(#sultan-print-footer):not(.school-stamp-dialog-host) { display: none !important; }
   body.printing .print-doc { display: block !important; width: 100% !important; max-width: 100% !important; min-height: 273mm; box-sizing: border-box; color: var(--print-ink); background: var(--print-paper); border: 1px solid var(--print-rule); padding: 8mm; font-size: 9.5pt; line-height: 1.5; overflow: hidden; overflow-wrap: anywhere; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .print-doc, .print-doc * { box-sizing: border-box; max-width: 100%; }
   .print-doc-header { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 32mm minmax(0, 1fr); gap: 4mm; align-items: start; min-height: 20mm; border-bottom: 1.5px solid var(--print-ink); padding-bottom: 2mm; }
