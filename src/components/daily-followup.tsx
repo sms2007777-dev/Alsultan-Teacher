@@ -37,6 +37,7 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
   const [weekly, setWeekly] = useState<{ plan: string[]; prep: string[] } | null>(null);
   const [departure, setDeparture] = useState<Departure | null>(null);
   useEffect(() => {
+    if (!isAdmin) return;
     let active = true;
     const w = weekStart(date);
     void Promise.all([
@@ -51,9 +52,10 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
       setWeekly({ plan: pick(p.data ?? []), prep: pick(m.data ?? []) });
     });
     return () => { active = false; };
-  }, [date]);
+  }, [date, isAdmin]);
   const requestId = useRef(0);
   const load = useCallback(async (silent = false) => {
+    if (!isAdmin) return;
     const current = ++requestId.current;
     if (!silent) setBusy(true);
     try {
@@ -63,18 +65,23 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
         supabase.rpc("departure_followup", { _date: date }),
       ]);
       if (current !== requestId.current) return;
+      if (dep.error) console.error("departure_followup failed", dep.error.code, dep.error.message);
       setDeparture(dep.error ? null : dep.data as unknown as Departure | null);
-      if (!overview.error) setData(overview.data as unknown as Overview | null);
+      if (overview.error) console.error("daily_followup_overview failed", overview.error.code, overview.error.message);
+      else setData(overview.data as unknown as Overview | null);
       if (followup.error) {
+        console.error("teacher_lateness_followup failed", followup.error.code, followup.error.message);
         if (!silent) toast.error("تعذّر تحميل متابعة إجراءات التأخر؛ أعد التحديث");
       } else setActions(followup.data as unknown as { rows: LatenessFollowupRow[]; from: string; to: string });
-    } catch {
+    } catch (e) {
+      console.error("daily followup load failed", e);
       if (current === requestId.current && !silent) toast.error("تعذّر تحديث المتابعة؛ أعد المحاولة");
     } finally {
       if (current === requestId.current) setBusy(false);
     }
-  }, [date, year]);
+  }, [date, year, isAdmin]);
   useEffect(() => {
+    if (!isAdmin) return;
     void load();
     const refresh = () => { if (document.visibilityState === "visible") void load(true); };
     const timer = window.setInterval(refresh, 15000);
@@ -86,8 +93,8 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [load]);
-  if (!data) return null;
+  }, [load, isAdmin]);
+  if (!isAdmin || !data) return null;
 
   const uncovered = data.substitutions.filter((s) => !s.substitute).length;
   const today = iso(new Date());
