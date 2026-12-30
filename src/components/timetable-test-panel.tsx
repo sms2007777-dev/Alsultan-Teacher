@@ -24,14 +24,15 @@ export function TimetableAuditGate({ open, onOpenChange, audit, action, onConfir
   open: boolean; onOpenChange: (open: boolean) => void; audit: TimetableAudit;
   action: "print" | "export" | "approve"; onConfirm: () => void;
 }) {
-  const cannotOverride = action === "approve" && audit.critical.some(issue => ["subject_capacity", "subject_shared"].includes(issue.kind));
+  const doubleBooked = audit.critical.some(issue => ["teacher", "section"].includes(issue.kind));
+  const cannotOverride = action === "approve" && (doubleBooked || audit.critical.some(issue => ["subject_capacity", "subject_shared"].includes(issue.kind)));
   const labels = { print: "الطباعة", export: "التصدير", approve: "اعتماد ونشر الجدول" };
   const confirmLabels = { print: "طباعة رغم الأخطاء", export: "تصدير رغم الأخطاء", approve: "اعتماد رغم الأخطاء" };
   return <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent dir="rtl" className="max-w-2xl">
       <DialogHeader><DialogTitle className="flex items-center gap-2 text-destructive"><ShieldAlert className="h-5 w-5" />أوقفنا {labels[action]} مؤقتًا</DialogTitle><DialogDescription>وجد الفحص {ar(audit.critical.length)} أخطاء حرجة. راجعها قبل المتابعة، أو تجاوز المنع بقرار صريح.</DialogDescription></DialogHeader>
       <div className="max-h-72 space-y-2 overflow-y-auto">{audit.critical.slice(0, 8).map((issue) => <div key={issue.id} className="rounded-lg bg-destructive/10 p-3 text-sm"><strong>{issue.title}</strong><p className="mt-1 leading-6">{issue.message}</p></div>)}{audit.critical.length > 8 && <p className="text-xs text-muted-foreground">و{ar(audit.critical.length - 8)} أخطاء أخرى ظاهرة في صفحة الاختبار.</p>}</div>
-      {cannotOverride && <p className="text-sm text-destructive">حدود سعة المادة والاشتراك إلزامية؛ أصلحها أو غيّر إعداداتها قبل الاعتماد.</p>}
+      {cannotOverride && <p className="text-sm text-destructive">{doubleBooked ? "تعارض المعلم/الفصل (حصة مزدوجة في نفس الوقت) لا يُتجاوز أبدًا؛ أصلحه قبل الاعتماد. التجاوز متاح لبقية التحذيرات فقط." : "حدود سعة المادة والاشتراك إلزامية؛ أصلحها أو غيّر إعداداتها قبل الاعتماد."}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="outline" onClick={() => onOpenChange(false)}>إلغاء</Button>
         <Link to="/schedule/builder" search={{ s: "test" }}><Button variant="secondary" onClick={() => onOpenChange(false)}>فتح اختبار الجدول</Button></Link>
