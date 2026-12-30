@@ -1308,6 +1308,51 @@ export type Database = {
         }
         Relationships: []
       }
+      committee_reminder_notifications: {
+        Row: {
+          body: string
+          created_at: string
+          cycle_id: string
+          id: string
+          kind: string
+          read_at: string | null
+          reminder_key: string
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          cycle_id: string
+          id?: string
+          kind: string
+          read_at?: string | null
+          reminder_key: string
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          cycle_id?: string
+          id?: string
+          kind?: string
+          read_at?: string | null
+          reminder_key?: string
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "committee_reminder_notifications_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "committee_cycles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       committee_sessions: {
         Row: {
           agenda: string
@@ -9721,6 +9766,10 @@ export type Database = {
       eval_weekly_digest: { Args: { _today: string }; Returns: Json }
       eval_weekly_reminder: { Args: Record<PropertyKey, never>; Returns: Json }
       eval_weekly_summary: { Args: Record<PropertyKey, never>; Returns: Json }
+      generate_committee_reminders: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       grading_followup_context: {
         Args: Record<PropertyKey, never>
         Returns: Json

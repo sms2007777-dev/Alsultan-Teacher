@@ -1,0 +1,4 @@
+DROP POLICY IF EXISTS committee_reminder_read_own ON public.committee_reminder_notifications;
+CREATE POLICY committee_reminder_read_own ON public.committee_reminder_notifications FOR SELECT TO authenticated USING (user_id=(SELECT auth.uid()) AND public.can_read_committee_cycle(cycle_id));
+DROP POLICY IF EXISTS committee_reminder_mark_own ON public.committee_reminder_notifications;
+CREATE POLICY committee_reminder_mark_own ON public.committee_reminder_notifications FOR UPDATE TO authenticated USING (user_id=(SELECT auth.uid()) AND public.can_read_committee_cycle(cycle_id)) WITH CHECK (user_id=(SELECT auth.uid()) AND public.can_read_committee_cycle(cycle_id));

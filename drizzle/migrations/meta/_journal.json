@@ -2227,6 +2227,27 @@
       "when": 1798462500000,
       "tag": "0317_committee_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 318,
+      "version": "7",
+      "when": 1798608953160,
+      "tag": "0318_secure_committee_reminders",
+      "breakpoints": true
+    },
+    {
+      "idx": 319,
+      "version": "7",
+      "when": 1798609008224,
+      "tag": "0319_committee_reminder_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 320,
+      "version": "7",
+      "when": 1798609063353,
+      "tag": "0320_committee_reminder_valid_recipients",
+      "breakpoints": true
     }
   ]
 }
