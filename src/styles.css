@@ -980,8 +980,8 @@ input,textarea,select,button { font-family:inherit; }
 
 /* Public entry surfaces share the brand without changing navigation or auth. */
 :root { --gradient-auth:radial-gradient(ellipse at top right,color-mix(in srgb,var(--accent-tech) 16%,transparent),transparent 65%),radial-gradient(ellipse at bottom left,color-mix(in srgb,var(--accent-gold) 12%,transparent),transparent 65%),var(--gradient-brand); }
-.dark { --gradient-auth:radial-gradient(ellipse at top right,color-mix(in srgb,var(--accent-tech) 12%,transparent),transparent 65%),radial-gradient(ellipse at bottom left,color-mix(in srgb,var(--accent-gold) 8%,transparent),transparent 65%),linear-gradient(135deg,var(--bg),var(--bg-2)); }
-.auth-page-layout { position:relative; display:flex; align-items:center; justify-content:center; min-height:100svh; padding:88px 16px 32px; }
+.dark { --gradient-auth:radial-gradient(ellipse at top right,color-mix(in srgb,var(--accent-tech) 6%,transparent),transparent 65%),radial-gradient(ellipse at bottom left,color-mix(in srgb,var(--accent-gold) 4%,transparent),transparent 65%),linear-gradient(135deg,var(--bg),var(--bg-2)); }
+.auth-page-layout { position:relative; display:flex; align-items:center; justify-content:center; min-height:100svh; padding:72px 16px 32px; }
 .auth-panel { border-radius:var(--radius-dialog); }
 .public-brand-header { background:var(--gradient-brand); color:var(--on-brand); border-bottom:1px solid var(--accent-gold); }
 .public-page-content { min-height:calc(100svh - 96px); }
