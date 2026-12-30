@@ -1222,13 +1222,27 @@ function TeacherSelfView({ teachers, slots }: { teachers: Teacher[]; slots: Slot
     if (!me) return;
     void fetchAllRows<Sub & { sub_date: string }>((f, to) => supabase.from("substitutions").select("sub_date, period, absent_teacher_id, substitute_teacher_id, subject, grade, section").eq("substitute_teacher_id", me.id).gte("sub_date", today()).order("sub_date").range(f, to) as never)
       .then(setMySubs).catch((e) => { console.error("my substitutions load failed", e); toast.error("تعذّر تحميل حصص انتظارك"); });
-    void supabase.from("school_periods").select("period_no, start_time, end_time, season").order("period_no").then(({ data, error }) => {
+    void Promise.all([
+      supabase.from("school_periods").select("period_no, start_time, end_time, season").order("period_no"),
+      supabase.from("attendance_settings").select("active_season, summer_from, winter_from").maybeSingle(),
+    ]).then(([{ data, error }, { data: shift }]) => {
       if (error || !data?.length) return;
+      // الموسم من إعدادات الحضور كما في «الحصص المباشرة»، لا تخمينًا من الشهر؛
+      // فتخمين الشهر قد يختار موسمًا ناقص الحصص فتختفي الحصة السابعة من الجدول.
+      const todayKey = today();
+      const seasonFor = (sh: { active_season: string; summer_from: string | null; winter_from: string | null }) => {
+        if (!sh.summer_from || !sh.winter_from) return sh.active_season;
+        if (sh.summer_from < sh.winter_from) return todayKey >= sh.summer_from && todayKey < sh.winter_from ? "summer" : "winter";
+        return todayKey >= sh.winter_from && todayKey < sh.summer_from ? "winter" : "summer";
+      };
       const seasons = [...new Set(data.map((r) => r.season))];
+      const active = shift ? seasonFor(shift as { active_season: string; summer_from: string | null; winter_from: string | null }) : null;
+      const wanted = active === "winter" ? ["winter", "شتوي", "الشتوي"] : active === "summer" ? ["summer", "صيفي", "الصيفي"] : active ? [active] : [];
       const month = new Date().getMonth() + 1;
-      const wanted = month >= 10 || month <= 3 ? ["winter", "شتوي", "الشتوي"] : ["summer", "صيفي", "الصيفي"];
+      wanted.push(...(month >= 10 || month <= 3 ? ["winter", "شتوي", "الشتوي"] : ["summer", "صيفي", "الصيفي"]));
       const season = seasons.find((x) => wanted.includes(x)) ?? seasons[0];
-      setPeriodTimes(data.filter((r) => r.season === season));
+      const rows = data.filter((r) => r.season === season);
+      setPeriodTimes(rows.length ? rows : data);
     });
   }, [me?.id]);
   const [fair, setFair] = useState<{ name: string; cnt: number }[]>([]);
@@ -1260,6 +1274,7 @@ function TeacherSelfView({ teachers, slots }: { teachers: Teacher[]; slots: Slot
         {!fair.length ? <p className="text-sm text-muted-foreground">لا توجد حصص انتظار مسجلة بعد.</p> : (() => {
           const mine = fair.find((r) => r.name === me.full_name)?.cnt ?? 0;
           const avg = fair.reduce((a, r) => a + r.cnt, 0) / fair.length;
+          const avgShown = Math.round(avg * 10) / 10; // المقارنة بما يراه المعلم معروضًا، فلا يُقال «أقل» وعدده يساوي المتوسط المعروض
           const rank = [...fair].sort((a, b) => b.cnt - a.cnt).findIndex((r) => r.name === me.full_name) + 1;
           const max = Math.max(mine, avg, 1);
           return (
@@ -1269,10 +1284,10 @@ function TeacherSelfView({ teachers, slots }: { teachers: Teacher[]; slots: Slot
                 <div className="h-2.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-gradient-to-l from-gold to-primary" style={{ width: `${(mine / max) * 100}%` }} /></div>
               </div>
               <div>
-                <div className="mb-1 flex justify-between text-muted-foreground"><span>متوسط المعلمين</span><span>{ar(Math.round(avg * 10) / 10)}</span></div>
+                <div className="mb-1 flex justify-between text-muted-foreground"><span>متوسط المعلمين</span><span>{ar(avgShown)}</span></div>
                 <div className="h-2.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-muted-foreground/50" style={{ width: `${(avg / max) * 100}%` }} /></div>
               </div>
-              <p className="text-xs text-muted-foreground">{mine > avg ? "أنت أعلى من المتوسط؛ تُراعى العدالة في التوزيع القادم." : mine < avg ? "أنت أقل من المتوسط." : "أنت عند المتوسط تمامًا."}{rank > 0 && fair.length > 1 ? ` ترتيبك ${ar(rank)} من ${ar(fair.length)} معلمًا من حيث عدد حصص الانتظار.` : ""}</p>
+              <p className="text-xs text-muted-foreground">{mine > avgShown ? "أنت أعلى من المتوسط؛ تُراعى العدالة في التوزيع القادم." : mine < avgShown ? "أنت أقل من المتوسط." : "أنت عند المتوسط تمامًا."}{rank > 0 && fair.length > 1 ? ` ترتيبك ${ar(rank)} من ${ar(fair.length)} معلمًا من حيث عدد حصص الانتظار.` : ""}</p>
             </div>
           );
         })()}
