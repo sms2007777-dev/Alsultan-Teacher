@@ -232,7 +232,7 @@ function AssignmentsPage() {
   const { print, portal } = usePrint();
 
   useEffect(() => {
-    Promise.all([supabase.from("school_profile").select("*").eq("id", 1).maybeSingle(), supabase.rpc("platform_people_directory", {})]).then(([p, directory]) => {
+    Promise.all([supabase.from("school_profile").select("school_name, edu_dept, principal_name").eq("id", 1).maybeSingle(), supabase.rpc("platform_people_directory", {})]).then(([p, directory]) => {
       if (directory.error) toast.error('تعذّر تحميل جميع أسماء المنصة');
       const principal = directory.data?.find((x) => x.job_title === "مدير المدرسة");
       if (p.data) setProfile({ ...p.data, principal_name: p.data.principal_name || principal?.full_name || "" });
@@ -301,7 +301,7 @@ function PersonnelFiles({print}:{print:(node:ReactNode)=>void}) {
   const [teachers,staff,assignments,members,cycles,temporary,schedule]=await Promise.all([
    supabase.from("teachers").select("id,full_name,specialization"),
    supabase.from("staff").select("id,full_name,position,is_active").eq("is_active",true),
-   supabase.from("assignments").select("*"),
+   supabase.from("assignments").select("id, person_name, category, task, decision_no, decision_date, start_date, end_date, body, signed, acknowledged_at, academic_year, expires_on, tasks"),
    supabase.from("committee_cycle_members").select("person_key,person_name,member_role,cycle_id"),
    supabase.from("committee_cycles").select("id,name,active,starts_on,ends_on"),
    supabase.from("temporary_assignments").select("person_key,person_name,job_title,start_date,end_date"),
@@ -472,7 +472,7 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
   const [msg, setMsg] = useState("");
 
   async function load() {
-    const { data } = await supabase.from("assignments").select("*").order("created_at", { ascending: false });
+    const { data } = await supabase.from("assignments").select("id, person_name, category, task, decision_no, decision_date, start_date, end_date, body, signed, acknowledged_at, academic_year, expires_on, tasks").order("created_at", { ascending: false });
     setRows((data ?? []) as Assignment[]);
   }
   const [calendar, setCalendar] = useState<YearCalendar | null>(null);
@@ -905,10 +905,10 @@ function MyAssignments() {
   const { print, portal } = usePrint();
   useEffect(() => {
     Promise.all([
-      supabase.from("assignments").select("*").order("decision_date", { ascending: false }),
+      supabase.from("assignments").select("id, person_name, category, task, decision_no, decision_date, start_date, end_date, body, signed, acknowledged_at, academic_year, expires_on, tasks").order("decision_date", { ascending: false }),
       supabase.from("committee_cycle_members").select("id, cycle_id, user_id, person_name, member_role, committee_cycles!inner(name, active)").eq("committee_cycles.active", true).order("created_at"),
       supabase.rpc("my_person_names"),
-      supabase.from("school_profile").select("*").eq("id", 1).maybeSingle(),
+      supabase.from("school_profile").select("school_name, edu_dept, principal_name").eq("id", 1).maybeSingle(),
     ]).then(([a, m, me, p]) => {
       const cycleRows = m.data ?? [];
       setRows((a.data ?? []) as Assignment[]);

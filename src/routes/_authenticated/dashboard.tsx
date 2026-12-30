@@ -18,6 +18,7 @@ import { PendingPlansCard } from "@/components/pending-plans-card";
 import { WorldOccasions } from "@/components/world-occasions";
 import { AppearanceSwitch } from '@/components/appearance-switch';
 import { ServiceTile, ServiceTileContent } from '@/components/record-presentation';
+import { getMyIdentity } from "@/lib/identity-cache";
 
 type MyTask = { id: string; task: string; start_date: string | null; end_date: string | null };
 
@@ -121,28 +122,29 @@ function Index() {
   }
 
   useEffect(() => {
-    supabase.auth.getUser().then(async ({ data }) => {
-      if (!data.user) return;
-      setCurrentEmail(data.user.email ?? "");
-      setPendingEmail(data.user.new_email ?? "");
-      const { data: row } = await supabase.from("profiles").select("display_name, job_title").eq("user_id", data.user.id).maybeSingle();
-      if (row) setProfile(row);
-      if (!isAdmin) {
-        void supabase.rpc("can_manage_community").then(({ data }) => setHasCommunity(data === true));
-        void supabase.rpc("my_followup_codes").then(({ data: fc }) => setHasFollowup(((fc as string[] | null) ?? []).length > 0));
-        const [{ data: t }, { data: st }] = await Promise.all([
-          supabase.from("teachers").select("id").eq("user_id", data.user.id).maybeSingle(),
-          supabase.from("staff").select("position").eq("user_id", data.user.id).maybeSingle(),
-        ]);
-        const { data: asg } = await supabase.rpc("my_assignment_titles");
-        const { data: myAsg } = await supabase.from("assignments").select("id, task, start_date, end_date, expires_on, signed").order("start_date", { ascending: false });
-        setPendingAck((myAsg ?? []).filter((a) => !a.signed).length);
-        const today = new Date().toISOString().slice(0, 10);
-        setMyTasks((myAsg ?? []).filter((a) => a.task && (!a.expires_on || a.expires_on >= today)) as MyTask[]);
-        const base = [...(t ? ["معلم"] : []), ...(st ? [st.position] : [])];
-        setCapacities([...new Set([...base, ...(((asg as string[] | null) ?? []).filter((x) => (myAsg ?? []).some((a) => a.task === x)))])]);
-      }
-    });
+    // كل طلبات اللوحة بالتوازي وبلا getUser إضافي (المستخدم من سياق المسار)
+    setCurrentEmail(user.email ?? "");
+    setPendingEmail(user.new_email ?? "");
+    void getMyIdentity(user.id).then((me) => {
+      if (me.displayName || me.jobTitle) setProfile((c) => ({ display_name: me.displayName ?? c.display_name, job_title: me.jobTitle ?? c.job_title }));
+    }).catch(() => {});
+    if (isAdmin) return;
+    void Promise.all([
+      supabase.rpc("can_manage_community"),
+      supabase.rpc("my_followup_codes"),
+      getMyIdentity(user.id),
+      supabase.rpc("my_assignment_titles"),
+      supabase.from("assignments").select("id, task, start_date, end_date, expires_on, signed").order("start_date", { ascending: false }).limit(200),
+    ]).then(([community, fc, me, asg, myAsgRes]) => {
+      setHasCommunity(community.data === true);
+      setHasFollowup(((fc.data as string[] | null) ?? []).length > 0);
+      const myAsg = myAsgRes.data ?? [];
+      setPendingAck(myAsg.filter((a) => !a.signed).length);
+      const today = new Date().toISOString().slice(0, 10);
+      setMyTasks(myAsg.filter((a) => a.task && (!a.expires_on || a.expires_on >= today)) as MyTask[]);
+      const base = [...(me.teacherId ? ["معلم"] : []), ...(me.staffPosition ? [me.staffPosition] : [])];
+      setCapacities([...new Set([...base, ...(((asg.data as string[] | null) ?? []).filter((x) => myAsg.some((a) => a.task === x)))])]);
+    }).catch(() => {});
   }, []);
 
   useEffect(() => {
