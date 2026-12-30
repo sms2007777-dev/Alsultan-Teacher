@@ -14,6 +14,7 @@ import { LivePeriods } from "@/components/live-periods";
 import { DashboardPerfWidget } from "@/components/perf-celebrate";
 import { DailyFollowup } from "@/components/daily-followup";
 import { MyLatenessCard } from "@/components/my-lateness-card";
+import { PendingPlansCard } from "@/components/pending-plans-card";
 import { WorldOccasions } from "@/components/world-occasions";
 import { AppearanceSwitch } from '@/components/appearance-switch';
 import { ServiceTile, ServiceTileContent } from '@/components/record-presentation';
@@ -346,6 +347,7 @@ function Index() {
             </div>
           </section>
           {isAdmin && <DailyFollowup isAdmin={isAdmin} />}
+          {!isAdmin && isTeacher && <PendingPlansCard uid={user.id} />}
           {!isAdmin && isTeacher && <MyLatenessCard uid={user.id} />}
           <DashboardPerfWidget uid={user.id} />
 
@@ -524,3 +526,4 @@ function Index() {
     </div>
   );
 }
+
