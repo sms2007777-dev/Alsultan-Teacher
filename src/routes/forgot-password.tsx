@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Mail } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,6 +21,8 @@ export const Route = createFileRoute("/forgot-password")({
 function ForgotPassword() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [role, setRole] = useState<"admin" | "teacher">("admin");
+  useEffect(() => { try { if (sessionStorage.getItem("alsultan-login-role") === "teacher") setRole("teacher"); } catch { /* يبقى الرجوع لدخول الإدارة. */ } }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -40,7 +42,8 @@ function ForgotPassword() {
         <div className="relative"><Mail aria-hidden="true" className="absolute right-3 top-3 h-5 w-5 text-muted-foreground" /><Input id="recovery-email" name="email" type="email" required maxLength={255} dir="ltr" className="h-12 pr-11 text-left" /></div>
         {message && <p className="text-sm leading-6 text-primary" role="status">{message}</p>}
         <Button className="h-12 w-full" loading={loading}>{loading ? "جارٍ الإرسال..." : "إرسال رابط الاستعادة"}</Button>
-        <Button asChild variant="ghost" className="w-full"><Link to="/"><ArrowRight /> العودة لتسجيل الدخول</Link></Button>
+        <Button asChild variant="ghost" className="min-h-11 w-full"><Link to={role === "teacher" ? "/login" : "/"}><ArrowRight /> العودة إلى دخول {role === "teacher" ? "المعلمين" : "الإدارة"}</Link></Button>
+        <Button asChild variant="link" className="min-h-11 w-full"><Link to={role === "teacher" ? "/" : "/login"}>دخول {role === "teacher" ? "الإدارة" : "المعلمين"}</Link></Button>
       </form>
     </AuthShell>
   );

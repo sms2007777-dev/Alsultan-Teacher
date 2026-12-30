@@ -8,7 +8,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
     <section className="auth-panel w-full max-w-md border border-border bg-surface p-6 shadow-brand sm:p-8">
       <div className="mx-auto mb-6 w-full max-w-56"><Logo /></div>
       <h1 className="text-center text-2xl font-bold leading-relaxed">{title}</h1>
-      {subtitle && <p className="mb-7 mt-3 text-center text-sm leading-7 text-muted-foreground">{subtitle}</p>}
+      {subtitle && <p className="mb-7 mt-3 text-center text-base font-medium leading-8 text-foreground/80">{subtitle}</p>}
       <div className={subtitle ? '' : 'mt-7'}>{children}</div>
     </section>
   </main>;
