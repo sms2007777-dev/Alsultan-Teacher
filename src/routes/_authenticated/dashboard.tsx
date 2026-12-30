@@ -13,6 +13,7 @@ import { SchoolLogo } from '@/components/school-logo';
 import { LivePeriods } from "@/components/live-periods";
 import { DashboardPerfWidget } from "@/components/perf-celebrate";
 import { DailyFollowup } from "@/components/daily-followup";
+import { MyLatenessCard } from "@/components/my-lateness-card";
 import { WorldOccasions } from "@/components/world-occasions";
 import { AppearanceSwitch } from '@/components/appearance-switch';
 import { ServiceTile, ServiceTileContent } from '@/components/record-presentation';
@@ -344,7 +345,8 @@ function Index() {
 
             </div>
           </section>
-          <DailyFollowup isAdmin={isAdmin} />
+          {isAdmin && <DailyFollowup isAdmin={isAdmin} />}
+          {!isAdmin && isTeacher && <MyLatenessCard uid={user.id} />}
           <DashboardPerfWidget uid={user.id} />
 
           {!isAdmin && pendingAck > 0 && (
