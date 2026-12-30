@@ -50,6 +50,7 @@ export const Route = createFileRoute("/_authenticated/teacher-work_/results")({
     ...(typeof raw["q"] === "string" ? { q: raw["q"] } : {}),
     ...(typeof raw["weakTeacher"] === "string" ? { weakTeacher: raw["weakTeacher"] } : {}),
     ...(typeof raw["weakQ"] === "string" ? { weakQ: raw["weakQ"] } : {}),
+    ...(typeof raw["plans"] === "string" ? { plans: raw["plans"] } : {}),
   }),
   beforeLoad: ({ context }) => {
     if (!context.isAdmin && !context.isTeacher) throw redirect({ to: "/dashboard" });
@@ -185,7 +186,7 @@ function ResultsPage() {
   const [busy, setBusy] = useState("");
   const [showTh, setShowTh] = useState(false);
   const [strug, setStrug] = useState(false);
-  const [showPlans, setShowPlans] = useState(false);
+  const [showPlans, setShowPlans] = useState(folderSearch.plans === "pending");
   const [enrDoc, setEnrDoc] = useState(false);
   const [parent, setParent] = useState<{ a: Analysis; p: Plan; whole?: { score: number; max: number } | undefined } | null>(null);
   const [steps, setSteps] = useState<{ a: Analysis; p: Plan } | null>(null);
@@ -237,6 +238,7 @@ function ResultsPage() {
   };
   const { isAdmin } = Route.useRouteContext() as any;
   const [me, setMe] = useState<string | null>(null);
+  const [myName, setMyName] = useState("");
   // مواد التقويم من ١٠٠: نتيجتها النهائية معدل الفترتين، تُحفظ تلقائيًا في تحليل الاختبار النهائي وتتحدث عند تعديل درجات الفترتين.
   useEffect(() => {
     // المعلم قد لا يرى تحليل الفترة الأولى؛ لا يسمح له استبدال النهائي بناتج عرض ناقص.
@@ -256,7 +258,7 @@ function ResultsPage() {
     })();
     return () => { active = false; };
   }, [list, listLoading, listError, isAdmin]);
-  useEffect(() => { void load(); void supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null)); }, []);
+  useEffect(() => { void load(); void supabase.auth.getUser().then(async ({ data }) => { setMe(data.user?.id ?? null); if (data.user) { const { data: t } = await supabase.from("teachers").select("full_name").eq("user_id", data.user.id).maybeSingle(); if (t?.full_name) setMyName(t.full_name.trim()); } }); }, []);
 
 
   const st = useMemo(() => (cur ? stats(cur) : null), [cur]);
@@ -410,7 +412,7 @@ function ResultsPage() {
         ) : enrDoc ? (
           <EnrichmentDocs isAdmin={!!isAdmin} onBack={() => setEnrDoc(false)} />
         ) : showPlans ? (
-          <div className="ra-screen"><PlansHub onEnrich={() => setEnrDoc(true)} groups={planGroups.filter((g) => match(g.a, pq) || g.plans.some((p: any) => JSON.stringify(p).includes(pq.trim())))} q={pq} setQ={setPq} onBack={() => setShowPlans(false)} onPrint={(a, p) => doPrint({ kind: "plan", a, p })} onParent={(a, p) => setParent({ a, p })} onSteps={(a,p) => setSteps({a,p})} onOpen={(a) => { setShowPlans(false); setCur(a); }} /></div>
+          <div className="ra-screen"><PlansHub initialTeacher={folderSearch.plans === "pending" && !isAdmin ? myName : ""} onEnrich={() => setEnrDoc(true)} groups={planGroups.filter((g) => match(g.a, pq) || g.plans.some((p: any) => JSON.stringify(p).includes(pq.trim())))} q={pq} setQ={setPq} onBack={() => setShowPlans(false)} onPrint={(a, p) => doPrint({ kind: "plan", a, p })} onParent={(a, p) => setParent({ a, p })} onSteps={(a,p) => setSteps({a,p})} onOpen={(a) => { setShowPlans(false); setCur(a); }} /></div>
         ) : (
           <div className="ra-screen">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -539,9 +541,10 @@ function PlanQuickPrint({ a, p }: { a: Analysis; p: Plan }) {
 
 /** شاشة الخطط العلاجية والدعم المولدة من كل التحليلات المحفوظة */
 const isSupportPlan = (p: Plan) => p.type === "rem" && p.title.trim().startsWith("خطة دعم");
-function PlansHub({ onEnrich, groups: allGroups, onBack, onPrint, onOpen, onParent, onSteps, q, setQ }: { onEnrich: () => void; q: string; setQ: (v: string) => void; groups: { a: Analysis; plans: Plan[] }[]; onBack: () => void; onPrint: (a: Analysis, p: Plan) => void; onOpen: (a: Analysis) => void; onParent: (a: Analysis, p: Plan) => void; onSteps: (a: Analysis, p: Plan) => void }) {
+function PlansHub({ onEnrich, groups: allGroups, onBack, onPrint, onOpen, onParent, onSteps, q, setQ, initialTeacher = "" }: { initialTeacher?: string; onEnrich: () => void; q: string; setQ: (v: string) => void; groups: { a: Analysis; plans: Plan[] }[]; onBack: () => void; onPrint: (a: Analysis, p: Plan) => void; onOpen: (a: Analysis) => void; onParent: (a: Analysis, p: Plan) => void; onSteps: (a: Analysis, p: Plan) => void }) {
   const [kind, setKind] = useState<"rem" | "sup">("rem");
   const [teacher, setTeacher] = useState<string | null>(null);
+  useEffect(() => { if (initialTeacher) setTeacher(initialTeacher); }, [initialTeacher]);
   const kindGroups = allGroups.map((g) => ({ ...g, plans: g.plans.filter((p) => p.type === "rem" && (kind === "sup") === isSupportPlan(p)) })).filter((g) => g.plans.length);
   const teacherCounts = new Map<string, number>();
   for (const g of kindGroups) { const t = wizInfo(g.a).teacher.trim(); if (t) teacherCounts.set(t, (teacherCounts.get(t) ?? 0) + g.plans.length); }
@@ -679,3 +682,4 @@ function SearchBox({ q, setQ, ph }: { q: string; setQ: (v: string) => void; ph: 
     </div>
   );
 }
+
