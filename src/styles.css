@@ -756,6 +756,27 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 /* Official print documents (assignment decisions, committee formation) */
 .print-doc { display: none; }
+.assignment-decision .ad-page { width: 182mm; height: 265mm; padding: 4mm 6mm; box-sizing: border-box; }
+.assignment-decision .ad-page-content { font-size: 9.5pt; line-height: 1.55; display: flow-root; }
+.assignment-decision .ad-task-list { list-style: decimal; padding: 0 6mm 0 0; margin: 2mm 0 0; line-height: 1.4; }
+.assignment-decision .ad-task-list li { margin-bottom: .65mm; padding-inline-start: 1mm; break-inside: avoid; }
+.assignment-decision .ad-task-list li::marker { font-weight: 700; }
+.assignment-decision.ad-fitting .ph-hint { display: none !important; }
+.assignment-decision.ad-fitting .ph-in { background: transparent !important; border: none !important; }
+.assignment-decision .ph-row { padding-top: 0; padding-bottom: 1mm; }
+.assignment-decision .ph-logo { height: 25mm; }
+.assignment-decision .ph-rule { margin: 1mm 0 3mm; }
+.ad-form { font-size: 9.5pt; line-height: 1.55; color: var(--print-ink); }
+.ad-form p { margin: 1mm 0; }
+.ad-title { text-align: center; font-size: 16pt; font-weight: 800; margin: 0 0 2mm; }
+.ad-just { text-align: justify; }
+.ad-meta { display: flex; justify-content: space-between; gap: 4mm; margin: 2mm 0; }
+.ad-table { width: 100%; border-collapse: collapse; border: 1.5px solid var(--print-ink); }
+.ad-table th { background: var(--text-3) !important; color: var(--print-paper) !important; font-weight: 500; padding: 1mm; border: 1.5px solid var(--print-ink); }
+.ad-table td { background: var(--royal-50) !important; height: 8mm; text-align: center; font-weight: 700; border: 1.5px solid var(--print-ink); }
+.ad-sign { display: flex; justify-content: flex-end; text-align: center; margin-top: 2mm; }
+.ad-copies { list-style: none; padding: 0 6mm; margin-top: 3mm; }
+.ad-copies li::before { content: "✓  "; color: var(--print-ink); }
 @media print {
   @page { size: A4; margin: 11mm 14mm; }
   html, body, body.printing { width: 100% !important; height: auto !important; background: var(--print-paper) !important; overflow: visible !important; }
@@ -768,23 +789,11 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .print-doc-meta-date { text-align: left; }
   .print-doc-title { margin: 3mm 0; text-align: center; font-size: 14pt; line-height: 1.3; overflow-wrap: anywhere; }
   body.printing .print-doc:has(.jd-doc) { min-height: auto; overflow: visible; border: 0; padding: 0; }
-  body.printing .print-doc:has(.assignment-decision) { min-height: 0; height: 240mm; padding: 4mm 6mm; border: 0; break-inside: avoid; page-break-inside: avoid; }
-  .assignment-decision { height: 100%; overflow: hidden; break-inside: avoid; page-break-inside: avoid; font-size: 9.5pt; line-height: 1.65; }
-  .assignment-decision .ph-row { padding-top: 0; padding-bottom: 1mm; }
-  .assignment-decision .ph-logo { height: 25mm; }
+  body.printing .print-doc:has(.assignment-decision) { min-height: 0; height: auto; padding: 0; border: 0; overflow: visible; }
+  .assignment-decision { height: auto; overflow: visible; font-size: 9.5pt; line-height: 1.65; }
+  .assignment-decision .ad-page { width: 100%; break-inside: avoid; page-break-inside: avoid; }
+  .assignment-decision .ad-page + .ad-page { break-before: page; page-break-before: always; }
   .assignment-decision .ph-title { margin: 1mm 0; font-size: 14pt; }
-  .assignment-decision .ph-rule { margin: 1mm 0 3mm; }
-  .ad-form { font-size: 9.5pt; line-height: 1.55; color: var(--print-ink); }
-  .ad-form p { margin: 1mm 0; }
-  .ad-title { text-align: center; font-size: 16pt; font-weight: 800; margin: 0 0 2mm; }
-  .ad-just { text-align: justify; }
-  .ad-meta { display: flex; justify-content: space-between; gap: 4mm; margin: 2mm 0; }
-  .ad-table { width: 100%; border-collapse: collapse; border: 1.5px solid var(--print-ink); }
-  .ad-table th { background: var(--text-3) !important; color: var(--print-paper) !important; font-weight: 500; padding: 1mm; border: 1.5px solid var(--print-ink); }
-  .ad-table td { background: var(--royal-50) !important; height: 8mm; text-align: center; font-weight: 700; border: 1.5px solid var(--print-ink); }
-  .ad-sign { display: flex; justify-content: flex-end; text-align: center; margin-top: 2mm; }
-  .ad-copies { list-style: none; padding: 0 6mm; margin-top: 3mm; }
-  .ad-copies li::before { content: "✓  "; color: var(--print-ink); }
   .jd-doc { font-size: 9pt; }
   .jd-doc .jd-print-table { width: 100%; border-collapse: collapse; margin-bottom: 2.5mm; }
   .jd-doc .jd-print-table th, .jd-doc .jd-print-table td { border: 1px solid var(--print-ink); padding: 1.3mm 2mm; font-size: .92em; line-height: 1.4; vertical-align: top; }

@@ -1,6 +1,7 @@
 import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { PrintHeader } from "@/components/print-header";
-import { printPage } from "@/lib/print";
+import { printPageWithOptions } from "@/lib/print";
+import { fitAssignmentPages } from "@/lib/assignment-print";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -140,6 +141,7 @@ function DecisionDoc({ a, nid, principal, attachedTasks = [] }: { a: Assignment;
   const red = { color: "var(--danger)" };
   return (
     <div className="assignment-decision ad-form">
+      <section className="ad-page ad-decision-page"><div className="ad-page-content" data-school-stamp-target>
       <PrintHeader />
       <h2 className="ad-title">قرار التكليف</h2>
       <p style={{ ...red, margin: "0 0 3mm 0" }}>بشــأن: تكليف {a.category === "معلم" ? "المعلمين" : a.category}</p>
@@ -154,11 +156,12 @@ function DecisionDoc({ a, nid, principal, attachedTasks = [] }: { a: Assignment;
       <div style={{ marginTop: "2mm", lineHeight: 1.9 }}><div>اسم المكلف: <b>{a.person_name}</b></div><div>التوقيـــع: {a.acknowledged_at ? "اطّلع وأقرّ إلكترونيًا من حسابه" : "……………………………………………"}</div>{a.acknowledged_at && <div>تاريخ الإقرار: {ackDateText(a.acknowledged_at)}</div>}</div>
       <div className="ad-sign"><div><b>يعتمد مدير المدرسة :</b><div style={{ marginTop: "3mm", fontWeight: 800 }}>{principal || "……………………"}</div></div></div>
       <ul className="ad-copies" style={red}><li>صورة لوكيل الشؤون التعليمية مع التحية والتقدير.</li><li>صورة لملفه.</li><li>الأصل في ملف القرارات المدرسية.</li></ul>
-      {attachedTasks.length > 0 && <section style={{ breakBefore: "page", pageBreakBefore: "always", minHeight: "250mm", paddingTop: "4mm" }}>
-        <PrintHeader title="المهام المرفقة" /><h2 className="ad-title">المهام المرفقة</h2>
+      </div></section>
+      {attachedTasks.length > 0 && <section className="ad-page ad-tasks-page"><div className="ad-page-content">
+        <PrintHeader /><h2 className="ad-title">المهام المرفقة</h2>
         <p>المسمى الوظيفي: <b>{a.task}</b></p><p>اسم المكلف: <b>{a.person_name}</b></p>
-        <ol style={{ paddingRight: "8mm", lineHeight: 2.1 }}>{attachedTasks.map((task, i) => <li key={i} style={{ marginBottom: "2mm" }}>{task}</li>)}</ol>
-      </section>}
+        <ol className="ad-task-list">{attachedTasks.map((task, i) => <li key={i}>{task}</li>)}</ol>
+      </div></section>}
     </div>
   );
 }
@@ -173,15 +176,10 @@ function usePrint() {
     const t = setTimeout(() => {
       void (async () => {
         try { await document.fonts.ready; } catch { /* تجاهل */ }
-        // ضغط قرار التكليف تلقائيًا ليبقى في صفحة A4 واحدة مهما طال النص
-        const el = document.querySelector<HTMLElement>(".print-doc .assignment-decision");
-        if (el) {
-          el.style.zoom = "1";
-          const avail = el.clientHeight || 1;
-          const need = el.scrollHeight;
-          if (need > avail) el.style.zoom = String(Math.max(0.5, avail / need));
-        }
-        printPage();
+        await printPageWithOptions({ beforePrint: async () => {
+          const el = document.querySelector<HTMLElement>(".print-doc .assignment-decision");
+          if (el) await fitAssignmentPages(el);
+        } }).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "تعذرت الطباعة؛ أعد المحاولة."));
       })();
     }, 120);
     return () => { clearTimeout(t); window.removeEventListener("afterprint", done); };
