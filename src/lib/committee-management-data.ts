@@ -15,5 +15,5 @@ export const committeeManagementQuery = queryOptions({queryKey:['committee-manag
  if(reminders.error)console.warn('committee reminders unavailable',reminders.error.code);
  const calendar:SchoolCalendar={first_week_start:cal.data?.first_week_start??DEFAULT_CALENDAR.first_week_start,total_weeks:cal.data?.total_weeks??DEFAULT_CALENDAR.total_weeks,holidays:(cal.data?.holidays as Holiday[]|null)??[],second_semester_start:cal.data?.second_semester_start??null,week_overrides:(cal.data?.week_overrides as SchoolCalendar['week_overrides'])??{}};
  const rawCycles=cycles.data??[];
- return {rawCycles,cycles:rawCycles.map(c=>effectiveCycle(c,deductionAcademicRange(calendar,c.academic_year))),members:members.data??[],meetings:meetings.data??[],actions:actions.data??[],reports:reports.data??[],reminders:reminders.data??[],secondSemesterStart:calendar.second_semester_start??null};
+ return {rawCycles,cycles:rawCycles.map(c=>effectiveCycle(c,deductionAcademicRange(calendar,c.academic_year))),members:members.data??[],meetings:meetings.data??[],actions:actions.data??[],reports:reports.data??[],reminders:(reminders.data??[]).filter(r=>rawCycles.some(c=>c.id===r.cycle_id&&c.active)),secondSemesterStart:calendar.second_semester_start??null};
 }});

@@ -22,7 +22,8 @@ export function committeeGoals(value:Json):CommitteeGoal[] {return Array.isArray
 export function sessionState(m:Pick<CommitteeSession,'status'|'starts_at'|'duration_minutes'>,now:Date){return m.status==='done'?'done':m.status==='cancelled'?'cancelled':new Date(m.starts_at).getTime()+m.duration_minutes*60000<now.getTime()?'late':'scheduled';}
 export function actionState(a:Pick<CommitteeAction,'status'|'due_date'>,today:string){return a.status==='done'?'done':a.due_date<today?'late':a.status==='in_progress'?'in_progress':'not_started';}
 export const percent = (done:number,total:number) => total?Math.min(100,Math.round(done/total*1000)/10):0;
-export function committeeStats(c:CommitteeCycle,meetings:CommitteeSession[],actions:CommitteeAction[],now:Date) {
+export function committeeStats(c:CommitteeCycle,meetings:CommitteeSession[],actions:CommitteeAction[],now:Date):{planned:number;done:number;remaining:number;late:number;meetingRate:number;actionTotal:number;actionDone:number;actionRemaining:number;actionLate:number;actionRate:number;goalRate:number|null;effectiveness:number|null;commitment:number|null;needsIntervention:boolean;configured:boolean} {
+ if(!c.active)return committeeStats({...c,active:true,required_meetings:0,goals:[]},[],[],now);
  const ms=meetings.filter(m=>m.cycle_id===c.id),as=actions.filter(a=>a.cycle_id===c.id),done=ms.filter(m=>m.status==='done').length,planned=c.required_meetings,remaining=Math.max(0,planned-done);
  const datedLate=ms.filter(m=>sessionState(m,now)==='late').length;
  const ended=!!c.ends_on&&c.ends_on<isoDay(now);
@@ -51,6 +52,7 @@ export function proposedMeetingDates(c:Pick<CommitteeCycle,'starts_on'|'ends_on'
 }
 /** اللجنة كما تُعرض وتُحسب: التواريخ الفارغة من عام التقويم المدرسي، والعدد غير المحدد من الدورية؛ القيم المحفوظة يدويًا لا تتغير. */
 export function effectiveCycle(c:CommitteeCycle,year:{from:string;to:string}|null):CommitteeCycle{
+ if(!c.active)return {...c,required_meetings:0};
  const starts_on=c.starts_on??year?.from??null,ends_on=c.ends_on??year?.to??null;
  if(starts_on&&ends_on&&ends_on<starts_on)return c;
  const required_meetings=c.required_meetings>0?c.required_meetings:c.cadence==='semester'?2:proposedMeetingDates({starts_on,ends_on,cadence:c.cadence,required_meetings:200}).length;

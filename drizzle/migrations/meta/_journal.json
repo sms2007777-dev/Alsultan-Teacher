@@ -2248,6 +2248,13 @@
       "when": 1798609063353,
       "tag": "0320_committee_reminder_valid_recipients",
       "breakpoints": true
+    },
+    {
+      "idx": 321,
+      "version": "7",
+      "when": 1798609340496,
+      "tag": "0321_committee_reminders_active_only",
+      "breakpoints": true
     }
   ]
 }
