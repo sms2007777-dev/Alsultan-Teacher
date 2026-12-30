@@ -4,6 +4,18 @@ import { FileText, Loader2, Maximize2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 
+// حدّ تنزيلات المصغّرات المتزامنة حتى لا يتراكم الحمل على الجوال
+let activeThumbs = 0;
+const thumbQueue: (() => void)[] = [];
+async function withThumbSlot<T>(run: () => Promise<T>): Promise<T> {
+  if (activeThumbs >= 3) await new Promise<void>((resolve) => thumbQueue.push(resolve));
+  activeThumbs++;
+  try { return await run(); } finally { activeThumbs--; thumbQueue.shift()?.(); }
+}
+function withTimeout<T>(promise: Promise<T>, ms = 20_000): Promise<T> {
+  return Promise.race([promise, new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error("timeout")), ms))]);
+}
+
 /** Private, viewport-loaded previews; PDFs render only their first page. */
 export function EvidenceThumbnail({ bucket, path, mime, name, onOpen }: {
   bucket: string; path: string; mime: string; name: string; onOpen: () => void;
@@ -34,7 +46,7 @@ export function EvidenceThumbnail({ bucket, path, mime, name, onOpen }: {
     setPreview(null); setState("loading");
     void (async () => {
       try {
-        const { data, error } = await supabase.storage.from(bucket).download(path);
+        const { data, error } = await withThumbSlot(() => withTimeout(supabase.storage.from(bucket).download(path)));
         if (cancelled) return;
         if (error || !data) throw new Error("preview");
         if (isPdf) {
@@ -53,6 +65,7 @@ export function EvidenceThumbnail({ bucket, path, mime, name, onOpen }: {
           if (!context || cancelled) return;
           await page.render({ canvas, canvasContext: context, viewport }).promise;
           if (!cancelled) { setPreview(canvas.toDataURL("image/png")); setState("ready"); }
+          canvas.width = 0; canvas.height = 0;
           page.cleanup();
         } else {
           objectUrl = URL.createObjectURL(new Blob([data], { type: mime || data.type }));
@@ -67,7 +80,7 @@ export function EvidenceThumbnail({ bucket, path, mime, name, onOpen }: {
   return <div ref={box} className="relative min-w-0">
     <Button variant="ghost" onClick={onOpen} aria-label={`تكبير الشاهد: ${name}`} title="تكبير الشاهد"
       className="relative flex aspect-[4/3] h-auto w-full overflow-hidden rounded-md border border-border bg-muted/40 p-2 hover:bg-muted focus-visible:ring-primary">
-      {preview && state !== "error" ? <img src={preview} alt={name} onLoad={() => setState("ready")} onError={() => setState("error")} className="h-full w-full object-contain" /> :
+      {preview && state !== "error" ? <img src={preview} alt={name} loading="lazy" decoding="async" onLoad={() => setState("ready")} onError={() => setState("error")} className="h-full w-full object-contain" /> :
         <span className="flex flex-col items-center gap-2 text-xs text-muted-foreground">
           {state === "loading" ? <Loader2 className="size-6 animate-spin" /> : <FileText className="size-8 text-primary" />}
           {state === "error" ? "تعذّرت المعاينة" : state === "file" ? (name.split(".").pop()?.toUpperCase() || "ملف") : "جارٍ التحميل…"}
