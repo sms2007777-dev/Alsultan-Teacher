@@ -3,6 +3,7 @@ import { CalendarClock, CheckCircle2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ar } from "@/lib/schedule-utils";
 import { LATENESS_STAGES, reachedLatenessStage } from "@/lib/lateness-followup";
+import { getMyIdentity } from "@/lib/identity-cache";
 
 type LateRow = { late_date: string; minutes: number; kind: string; excused: boolean };
 const KIND: Record<string, string> = { morning: "تأخر صباحي", early_leave: "خروج قبل نهاية الدوام", late_entry: "تأخر عن دخول الحصة", early_exit: "خروج قبل نهاية الحصة", missed_standby: "عدم حضور الانتظار", missed_duty: "عدم تفعيل المناوبة" };
@@ -15,10 +16,13 @@ export function MyLatenessCard({ uid }: { uid: string }) {
   useEffect(() => {
     let active = true;
     void (async () => {
-      const { data: teacher, error: tErr } = await supabase.from("teachers").select("id").eq("user_id", uid).maybeSingle();
+      const [teacherId, { data: cal }] = await Promise.all([
+        getMyIdentity(uid).then((me) => me.teacherId).catch(() => null),
+        supabase.from("school_calendar").select("first_week_start,total_weeks").eq("academic_year", 1448).maybeSingle(),
+      ]);
       if (!active) return;
-      if (tErr || !teacher) { if (tErr) console.error("my lateness: teacher lookup failed", tErr.code, tErr.message); setRows(null); return; }
-      const { data: cal } = await supabase.from("school_calendar").select("first_week_start,total_weeks").eq("academic_year", 1448).maybeSingle();
+      if (!teacherId) { setRows(null); return; }
+      const teacher = { id: teacherId };
       let q = supabase.from("teacher_lateness").select("late_date,minutes,kind,excused").eq("teacher_id", teacher.id).order("late_date", { ascending: false }).limit(500);
       if (cal?.first_week_start) {
         const from = cal.first_week_start;

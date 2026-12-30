@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Award, Crown, Download, Sparkles, Trophy, X } from "lucide-react";
 import { toPng } from "html-to-image";
 import { supabase } from "@/integrations/supabase/client";
+import { getMyIdentity } from "@/lib/identity-cache";
 import sultanLogo from "@/assets/sultan-school-light.png.asset.json";
 import { rankRows } from "@/lib/leaderboard-rank";
 import { type CelebrationKind, computeProgress, detectPerfCat, LEVELS, levelFor, lineFor, type PerfCat } from "@/lib/perf-progress";
@@ -189,12 +190,9 @@ export function DashboardPerfWidget({ uid }: { uid: string }) {
   const [state, setState] = useState<{ pct: number; done: number; total: number } | null>(null);
   useEffect(() => {
     void (async () => {
-      const [t, s, p] = await Promise.all([
-        supabase.from("teachers").select("id").eq("user_id", uid).maybeSingle(),
-        supabase.from("staff").select("position").eq("user_id", uid).maybeSingle(),
-        supabase.from("profiles").select("job_title").eq("user_id", uid).maybeSingle(),
-      ]);
-      const cat: PerfCat | null = (s.data ? detectPerfCat(s.data.position ?? "") : null) ?? (t.data ? "teacher" : detectPerfCat(p.data?.job_title ?? ""));
+      const me = await getMyIdentity(uid).catch(() => null);
+      if (!me) return;
+      const cat: PerfCat | null = (me.staffPosition ? detectPerfCat(me.staffPosition) : null) ?? (me.teacherId ? "teacher" : detectPerfCat(me.jobTitle ?? ""));
       if (!cat) return;
       const [tpl, ev] = await Promise.all([
         supabase.from("perf_templates").select("items").eq("category", cat).maybeSingle(),

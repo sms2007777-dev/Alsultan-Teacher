@@ -84,13 +84,11 @@ export function DailyFollowup({ isAdmin }: { isAdmin: boolean }) {
     if (!isAdmin) return;
     void load();
     const refresh = () => { if (document.visibilityState === "visible") void load(true); };
-    const timer = window.setInterval(refresh, 15000);
-    window.addEventListener("focus", refresh);
+    const timer = window.setInterval(refresh, 60000);
     document.addEventListener("visibilitychange", refresh);
     return () => {
       ++requestId.current;
       window.clearInterval(timer);
-      window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [load, isAdmin]);

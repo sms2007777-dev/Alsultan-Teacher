@@ -52,7 +52,7 @@ const miladi = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ar-S
 const dayLine = (d: string) => `${schoolDay(d) !== null ? DAYS[schoolDay(d) as number] : "عطلة نهاية الأسبوع"} · ${hijri(d)} · ${miladi(d)}`;
 
 function SchedulePage() {
-  const { isAdmin, isTeacher, isStaff } = Route.useRouteContext();
+  const { isAdmin, isTeacher, isStaff, user } = Route.useRouteContext();
   const [tab, setTab] = useState<"teacher" | "classes" | "subs" | "load" | "rotation">("teacher");
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [slots, setSlots] = useState<Slot[]>([]);
@@ -73,9 +73,7 @@ function SchedulePage() {
         setSlots(sl);
       } else if (isTeacher) {
         // المعلم: سجله وحصصه فقط، بلا أرقام جوالات الزملاء وبلا الاعتماد على RLS وحدها
-        const { data: u } = await supabase.auth.getUser();
-        const uid = u.user?.id;
-        if (!uid) { setTeachers([]); setSlots([]); return; }
+        const uid = user.id;
         const { data: me, error: meErr } = await supabase.from("teachers").select("id, full_name, specialization, no_substitution").eq("user_id", uid).maybeSingle();
         if (meErr) throw new Error(meErr.message);
         setTeachers(me ? [me as Teacher] : []);

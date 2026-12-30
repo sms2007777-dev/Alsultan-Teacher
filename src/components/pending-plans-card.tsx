@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { ar } from "@/lib/schedule-utils";
 import { remedialPlanFamily } from "@/lib/remedial-continuity";
 import { planApprovalSnapshot, sameSnapshot } from "@/lib/remedial-official";
+import { getMyIdentity } from "@/lib/identity-cache";
 
 type PlanLike = { id: string; type: string; title?: string; continuityKey?: string; originAnalysisId?: string; continuedFromPeriod?: string; closureDecision?: string };
 type AnalysisLike = { id: string; subject?: string; created_at?: string; wizard?: { plans?: PlanLike[]; info?: { period?: string } } };
@@ -21,9 +22,10 @@ export function PendingPlansCard({ uid }: { uid: string }) {
   useEffect(() => {
     let active = true;
     void (async () => {
-      const { data: teacher, error: tErr } = await supabase.from("teachers").select("id").eq("user_id", uid).maybeSingle();
+      const teacherId = (await getMyIdentity(uid).catch(() => null))?.teacherId;
       if (!active) return;
-      if (tErr || !teacher) { if (tErr) console.error("pending plans: teacher lookup failed", tErr.code, tErr.message); setState(null); return; }
+      if (!teacherId) { setState(null); return; }
+      const teacher = { id: teacherId };
       const analyses: AnalysisLike[] = [];
       for (;;) {
         const { data: page, error } = await supabase
