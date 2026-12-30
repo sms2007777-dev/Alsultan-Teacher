@@ -15,7 +15,7 @@ export const ACTION_STATES = {not_started:'لم يبدأ',in_progress:'جارٍ 
 export const MEMBER_ROLES = {chair:'رئيس اللجنة',rapporteur:'المقرر',member:'عضو'};
 export const isoDay = (d:Date) => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
 /** إزاحة يوم تقويمي وفق توقيت الرياض، دون الاعتماد على المنطقة الزمنية للجهاز. */
-export const saDayOffset = (date:Date, days:number) => { const [year,month,day]=isoDay(date).split('-').map(Number); const shifted=new Date(Date.UTC(year,month-1,day+days,12)); return shifted.toISOString().slice(0,10); };
+export const saDayOffset = (date:Date, days:number) => { const [year=0,month=1,day=1]=isoDay(date).split('-').map(Number); const shifted=new Date(Date.UTC(year,month-1,day+days,12)); return shifted.toISOString().slice(0,10); };
 export const saDate = (s:string) => new Intl.DateTimeFormat('ar-SA-u-ca-gregory',{timeZone:'Asia/Riyadh',day:'numeric',month:'short',year:'numeric'}).format(new Date(s.length===10?s+'T12:00:00+03:00':s));
 export function committeeFiles(value:Json):CommitteeFile[] {return Array.isArray(value)?value.flatMap(f=>f&&typeof f==='object'&&!Array.isArray(f)&&typeof f['path']==='string'&&typeof f['name']==='string'?[{path:f['path'],name:f['name']}]:[]):[];}
 export function committeeGoals(value:Json):CommitteeGoal[] {return Array.isArray(value)?value.flatMap(g=>g&&typeof g==='object'&&!Array.isArray(g)&&typeof g['id']==='string'&&typeof g['title']==='string'?[{id:g['id'],title:g['title'],indicator:typeof g['indicator']==='string'?g['indicator']:'',target:typeof g['target']==='number'?g['target']:0,achieved:typeof g['achieved']==='number'?g['achieved']:0}]:[]):[];}

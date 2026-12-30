@@ -66,7 +66,7 @@ export function TemporaryAssignments({ print, principal }: { print: (doc: ReactN
           if (streak.length > best.length) best = streak;
         }
         if (best.length < 3) return [];
-        return [{key:person.id,name:person.name,title:role.category,from:best[0],to:best[best.length-1],days:best.length}];
+        return [{key:person.id,name:person.name,title:role.category,from:best[0]??"",to:best[best.length-1]??"",days:best.length}];
       });
       setAbsenceSuggestions(suggestions);
       await load();

@@ -117,14 +117,16 @@ async function chooseAssignmentTasks(a: Assignment): Promise<string[]> {
       toast.warning("لم يتم اختيار مسمى صحيح؛ سيُطبع القرار دون ملحق.");
       return [];
     }
-    candidates = [candidates[index]];
+    candidates = candidates.slice(index, index + 1);
   }
-  const source = candidates[0].tasks.map((x) => String(x).trim()).filter(Boolean);
+  const picked = candidates[0];
+  if (!picked) return [];
+  const source = picked.tasks.map((x) => String(x).trim()).filter(Boolean);
   if (!source.length) {
-    toast.warning("الوصف الوظيفي للمسمى «" + candidates[0].title + "» لا يحتوي مهام محفوظة. سيُطبع القرار دون ملحق.");
+    toast.warning("الوصف الوظيفي للمسمى «" + picked.title + "» لا يحتوي مهام محفوظة. سيُطبع القرار دون ملحق.");
     return [];
   }
-  const edited = window.prompt("مهام «" + candidates[0].title + "» — عدّلها لهذا القرار فقط، كل مهمة في سطر مستقل:", source.join("\n"));
+  const edited = window.prompt("مهام «" + picked.title + "» — عدّلها لهذا القرار فقط، كل مهمة في سطر مستقل:", source.join("\n"));
   if (edited === null) return [];
   return edited.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
 }

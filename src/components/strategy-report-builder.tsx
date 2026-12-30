@@ -50,11 +50,11 @@ const strategies: Strategy[] = groups.flatMap(([category, items]) => items.map((
 })));
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]!));
 export function StrategyReportBuilder() {
-  const [opened,setOpened]=useState(false), [query,setQuery]=useState(""), [chosen,setChosen]=useState(strategies[0].name);
+  const [opened,setOpened]=useState(false), [query,setQuery]=useState(""), [chosen,setChosen]=useState(strategies[0]?.name??"");
   const [lesson,setLesson]=useState(""), [grade,setGrade]=useState(""), [section,setSection]=useState(""), [date,setDate]=useState(new Date().toISOString().slice(0,10));
   const [images,setImages]=useState<Array<{name:string;url:string}>>([]);
   const [notes,setNotes]=useState("");
-  const strategy=useMemo(()=>strategies.find(s=>s.name===chosen)??strategies[0],[chosen]);
+  const strategy=useMemo(()=>(strategies.find(s=>s.name===chosen)??strategies[0])!,[chosen]);
   const matches=strategies.filter(s=>`${s.name} ${s.category}`.includes(query.trim()));
   function addImages(files: FileList|null) { if(!files)return; Array.from(files).slice(0,8-images.length).forEach(file=>{if(!file.type.startsWith("image/"))return;const reader=new FileReader();reader.onload=()=>setImages(old=>[...old,{name:file.name,url:String(reader.result)}]);reader.readAsDataURL(file);}); }
   async function printReport(){ if(!lesson.trim()||!grade.trim()||!section.trim()||!date){return;}
