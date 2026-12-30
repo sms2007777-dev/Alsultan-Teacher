@@ -448,6 +448,7 @@ export type Database = {
           signed: boolean
           start_date: string | null
           task: string
+          tasks: NonNullable<Json>
         }
         ComputedFields: never
         Insert: {
@@ -466,6 +467,7 @@ export type Database = {
           signed?: boolean
           start_date?: string | null
           task: string
+          tasks?: NonNullable<Json>
         }
         Update: {
           academic_year?: number
@@ -483,6 +485,7 @@ export type Database = {
           signed?: boolean
           start_date?: string | null
           task?: string
+          tasks?: NonNullable<Json>
         }
         Relationships: []
       }

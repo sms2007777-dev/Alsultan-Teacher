@@ -2255,6 +2255,13 @@
       "when": 1798609340496,
       "tag": "0321_committee_reminders_active_only",
       "breakpoints": true
+    },
+    {
+      "idx": 322,
+      "version": "7",
+      "when": 1798610593914,
+      "tag": "0322_assignment_tasks",
+      "breakpoints": true
     }
   ]
 }

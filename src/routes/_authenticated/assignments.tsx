@@ -52,7 +52,8 @@ type Role = keyof typeof ROLE;
 
 type CustomCommittee = { id: string; code: string; name: string; brief: string };
 
-type Assignment = { id: string; person_name: string; category: string; task: string; decision_no: string; decision_date: string; start_date: string | null; end_date: string | null; body: string; signed: boolean; acknowledged_at: string | null; academic_year: number; expires_on: string | null };
+type Assignment = { id: string; person_name: string; category: string; task: string; decision_no: string; decision_date: string; start_date: string | null; end_date: string | null; body: string; signed: boolean; acknowledged_at: string | null; academic_year: number; expires_on: string | null; tasks?: unknown };
+const savedTasks = (a: { tasks?: unknown }) => (Array.isArray(a.tasks) ? a.tasks.map((x) => String(x).trim()).filter(Boolean) : []);
 type Member = { id: string; committee_code: string; person_name: string; member_role: Role };
 type Task = { id: string; committee_code: string; title: string; done: boolean };
 type Attendee = { name: string; role: string; present: boolean };
@@ -95,6 +96,8 @@ async function lookupNationalId(name: string) {
 }
 
 async function chooseAssignmentTasks(a: Assignment): Promise<string[]> {
+  const own = savedTasks(a);
+  if (own.length) return own;
   const norm = (v: string) => v.trim().replace(/[\sـ]+/g, " ").toLocaleLowerCase("ar");
   const { data, error } = await supabase.from("job_descriptions").select("title,tasks");
   if (error) { toast.error("تعذّر جلب الوصف الوظيفي؛ سيُطبع القرار دون ملحق."); return []; }
@@ -397,7 +400,7 @@ function TransferYear({ rows, calendar, sourceYear, onClose, onDone }: { rows: A
     if (!chosen.length) return setMsg("اختر تكليفًا واحدًا على الأقل");
     if (!confirm(`سيُنشأ ${ar(chosen.length)} قرار تكليف جديد لعام ${target}هـ دون تغيير قرارات ${sourceYear}هـ. متابعة؟`)) return;
     setBusy(true); setMsg("");
-    const { error } = await supabase.from("assignments").insert(chosen.map((i) => i.draft));
+    const { error } = await supabase.from("assignments").insert(chosen.map((i) => ({ ...i.draft, tasks: savedTasks(i.source as Assignment) })));
     setBusy(false);
     if (error) return setMsg("تعذّر النقل، لم يُنشأ أي قرار");
     toast.success(`أُنشئ ${ar(chosen.length)} قرار تكليف لعام ${target}هـ`);
@@ -505,7 +508,7 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
     if (!form) return;
     const yr = range(form.academic_year);
     if (!yr) return setMsg("تعذّر تحميل التقويم المدرسي لحساب نهاية العام، أعد المحاولة");
-    const payload = { person_name: form.person_name.trim(), category: form.category, task: form.task.trim(), decision_no: form.decision_no, decision_date: form.decision_date, start_date: form.start_date || null, end_date: form.end_date || null, body: form.body, academic_year: form.academic_year, expires_on: assignmentExpiry(form.end_date || null, yr) };
+    const payload = { person_name: form.person_name.trim(), category: form.category, task: form.task.trim(), decision_no: form.decision_no, decision_date: form.decision_date, start_date: form.start_date || null, end_date: form.end_date || null, body: form.body, academic_year: form.academic_year, expires_on: assignmentExpiry(form.end_date || null, yr), tasks: savedTasks(form) };
     const result = form.id
       ? await supabase.from("assignments").update(payload).eq("id", form.id).select().single()
       : await supabase.from("assignments").insert(payload).select().single();
@@ -658,6 +661,9 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
             <div className="space-y-3">
               <div className="flex items-center justify-between text-xs text-muted-foreground"><span>نص القرار — يمكنك تعديله قبل الطباعة</span><button onClick={() => { setCustom(false); setForm({ ...form, body: decisionText(form) }); }} className="text-primary">إعادة توليد النص</button></div>
               <textarea rows={11} value={form.body} onChange={(e) => { setCustom(true); setForm({ ...form, body: e.target.value }); }} className={areaCls} />
+              <label className="block text-xs text-muted-foreground">مهام التكليف — تُطبع في صفحة ثانية بعد القرار، كل مهمة في سطر مستقل
+                <textarea rows={8} aria-label="مهام التكليف" value={Array.isArray(form.tasks) ? form.tasks.map(String).join("\n") : ""} onChange={(e) => setForm({ ...form, tasks: e.target.value.split(/\r?\n/) })} placeholder="اتركها فارغة لسحب المهام من الوصف الوظيفي عند الطباعة" className={`${areaCls} mt-1`} />
+              </label>
             </div>
           )}
 
@@ -929,6 +935,7 @@ function MyAssignments() {
                 <button onClick={() => printDoc(a)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-bold text-primary hover:border-gold"><Printer className="h-4 w-4" />عرض وطباعة</button>
               </div>
               <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-muted-foreground">{a.body}</p>
+              {savedTasks(a).length > 0 && <details className="mt-3 rounded-lg border border-border bg-muted/40 p-3 text-sm"><summary className="cursor-pointer font-bold text-primary">المهام المرفقة بالقرار ({ar(savedTasks(a).length)})</summary><ol className="mt-2 list-decimal space-y-1 pr-5 leading-7">{savedTasks(a).map((t, i) => <li key={i}>{t}</li>)}</ol></details>}
               <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-border pt-3">
                 {!a.signed ? <>
                   <Button onClick={() => acknowledge(a)} disabled={busy === a.id}><CheckCircle2 className="h-4 w-4" />{busy === a.id ? "جارٍ التسجيل…" : "اطلعت وأقر"}</Button>
