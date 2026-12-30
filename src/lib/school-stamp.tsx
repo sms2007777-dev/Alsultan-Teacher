@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useState } from 'react';
 import { Printer } from 'lucide-react';
 import { loadSignatureUrl } from './school-signature';
-import asset from '@/assets/school-stamp-clear.png.asset.json';
+import stampUrl from '@/assets/school-stamp-clear.svg';
 import { sealDecision, type SealOptions } from './school-stamp-choice';
 import { hasPrintDocumentContent, principalSignatureAnchor } from './school-signature-placement';
 
@@ -33,7 +33,7 @@ export function chooseSchoolStamp(onConfirm?: () => void): Promise<SealOptions |
         <style>{STYLE}</style>
         <DialogHeader><DialogTitle>الختم والتوقيع</DialogTitle><DialogDescription>اختر ما تريد إرفاقه بهذه النسخة.</DialogDescription></DialogHeader>
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" aria-pressed={stamp} onClick={() => setStamp(v => !v)} className={`rounded-lg border-2 bg-print-paper p-2 text-sm font-bold ${stamp ? 'border-primary' : 'border-border opacity-60'}`}><img src={asset.url} alt="ختم المدرسة المعتمد" className="mx-auto h-20 w-full object-contain" />{stamp ? '✓ ' : ''}ختم المدرسة</button>
+          <button type="button" aria-pressed={stamp} onClick={() => setStamp(v => !v)} className={`rounded-lg border-2 bg-print-paper p-2 text-sm font-bold ${stamp ? 'border-primary' : 'border-border opacity-60'}`}><img src={stampUrl} alt="ختم المدرسة المعتمد" className="mx-auto h-20 w-full object-contain" />{stamp ? '✓ ' : ''}ختم المدرسة</button>
           {signatureUrl ? <button type="button" aria-pressed={signature} onClick={() => setSignature(v => !v)} className={`rounded-lg border-2 bg-print-paper p-2 text-sm font-bold ${signature ? 'border-primary' : 'border-border opacity-60'}`}><img src={signatureUrl} alt="توقيع مدير المدرسة" className="mx-auto h-20 w-full object-contain" />{signature ? '✓ ' : ''}توقيع المدير</button>
             : <div className="grid place-items-center rounded-lg border border-dashed border-border p-2 text-center text-xs text-muted-foreground">لا يوجد توقيع محفوظ؛ ارفعه من الإعدادات</div>}
         </div>
@@ -76,7 +76,7 @@ export function addSchoolStamp(target: HTMLElement, opts: { stamp: boolean; sign
   }
   if (opts.stamp) {
     const block = document.createElement('div'); block.className = 'school-document-stamp';
-    const image = document.createElement('img'); image.src = asset.url; image.alt = 'ختم المدرسة'; block.append(image);
+    const image = document.createElement('img'); image.src = stampUrl; image.alt = 'ختم المدرسة'; block.append(image);
     if (opts.signatureUrl && !target.matches('.cert-page')) { position(target); block.style.cssText = 'position:absolute;inset-inline-end:46mm;bottom:3mm;margin:0'; }
     target.append(block); cleanups.push(() => block.remove());
   }
