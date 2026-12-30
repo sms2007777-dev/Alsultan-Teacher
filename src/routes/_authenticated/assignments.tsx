@@ -135,6 +135,8 @@ async function chooseAssignmentTasks(a: Assignment): Promise<string[]> {
   return edited.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
 }
 
+const decisionNo = (a: Assignment) => a.decision_no?.trim() || `${a.academic_year}/${a.id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
+
 function DecisionDoc({ a, nid, principal, attachedTasks = [] }: { a: Assignment; nid: string; principal: string; attachedTasks?: string[] }) {
   const body = a.body && a.body.trim() ? a.body : decisionText(a);
   const duration = a.end_date ? `من ${hijri(a.start_date || a.decision_date)} إلى ${hijri(a.end_date)}` : "عام دراسي";
@@ -145,7 +147,7 @@ function DecisionDoc({ a, nid, principal, attachedTasks = [] }: { a: Assignment;
       <PrintHeader />
       <h2 className="ad-title">قرار التكليف</h2>
       <p style={{ ...red, margin: "0 0 3mm 0" }}>بشــأن: تكليف {a.category === "معلم" ? "المعلمين" : a.category}</p>
-      <div className="ad-meta"><span>اليوم: {dayName(a.decision_date)}</span><span>التاريخ: {hijriNum(a.decision_date)} هـ</span><span>المدة: {duration}</span></div>
+      <div className="ad-meta"><span>رقم القرار: <b>{decisionNo(a)}</b></span><span>اليوم: {dayName(a.decision_date)}</span><span>التاريخ: {hijriNum(a.decision_date)} هـ</span><span>العام الدراسي: {ar(a.academic_year)}هـ</span><span>المدة: {duration}</span></div>
       <table className="ad-table"><thead><tr><th style={{ width: "35%" }}>رقم السجل المدني</th><th>الاسم</th></tr></thead><tbody><tr><td>{nid || " "}</td><td>{a.person_name}</td></tr></tbody></table>
       <p style={{ margin: "2mm 0 0" }}><span style={{ color: "var(--accent-tech)" }}>إن مدير المدرسة :</span> {principal || "……………………………………"}</p>
       <p className="ad-just">بناء على الصلاحيات الممنوحة لنا والواردة بقرار معالي وزير التعليم رقم 37617168 وتاريخ 1/ 4/ 1437هـ ، والقاضي بمنح مديري المدارس الصلاحيات المرفقة بالقرار واستنادًا إلى ما ورد في الدليل التنظيمي لمدارس التعليم العام الصادر ١٤٤٢هـ وبمقتضى النظام ، نقرر بمشيئة الله ما يلي :</p>
@@ -168,23 +170,41 @@ function DecisionDoc({ a, nid, principal, attachedTasks = [] }: { a: Assignment;
 
 function usePrint() {
   const [doc, setDoc] = useState<ReactNode>(null);
+  const [busy, setBusy] = useState(false);
+  const close = () => { document.body.classList.remove("printing"); setDoc(null); setBusy(false); };
   useEffect(() => {
     if (!doc) return;
     document.body.classList.add("printing");
-    const done = () => { document.body.classList.remove("printing"); setDoc(null); };
-    window.addEventListener("afterprint", done, { once: true });
-    const t = setTimeout(() => {
-      void (async () => {
-        try { await document.fonts.ready; } catch { /* تجاهل */ }
-        await printPageWithOptions({ beforePrint: async () => {
-          const el = document.querySelector<HTMLElement>(".print-doc .assignment-decision");
-          if (el) await fitAssignmentPages(el);
-        } }).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "تعذرت الطباعة؛ أعد المحاولة."));
-      })();
-    }, 120);
-    return () => { clearTimeout(t); window.removeEventListener("afterprint", done); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    window.addEventListener("keydown", onKey);
+    return () => { window.removeEventListener("keydown", onKey); document.body.classList.remove("printing"); };
   }, [doc]);
-  const portal = doc ? createPortal(<div className="print-doc" dir="rtl">{doc}</div>, document.body) : null;
+  async function printNow() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const sheet = document.querySelector<HTMLElement>(".print-preview-overlay .print-doc");
+      await printPageWithOptions({
+        source: sheet ?? undefined,
+        printCss: "@page{size:A4 portrait;margin:11mm 14mm}.print-doc{display:block!important;width:100%!important;max-width:100%!important;margin:0!important;box-shadow:none!important}",
+        beforePrint: async () => {
+          const el = document.querySelector<HTMLElement>(".print-preview-overlay .print-doc .assignment-decision");
+          if (el) await fitAssignmentPages(el);
+        },
+      });
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "تعذرت الطباعة؛ أعد المحاولة.");
+    } finally { setBusy(false); }
+  }
+  const portal = doc ? createPortal(
+    <div className="print-preview-overlay" dir="rtl" role="dialog" aria-modal="true" aria-label="معاينة الطباعة">
+      <div className="print-preview-bar">
+        <span>معاينة المستند قبل الطباعة</span>
+        <button type="button" onClick={() => void printNow()} disabled={busy} className="print-preview-print"><Printer className="h-4 w-4" />{busy ? "جارٍ التجهيز…" : "طباعة الآن"}</button>
+        <button type="button" onClick={close} className="print-preview-close"><X className="h-4 w-4" />إغلاق الطباعة</button>
+      </div>
+      <div className="print-doc" dir="rtl">{doc}</div>
+    </div>, document.body) : null;
   return { print: setDoc, portal };
 }
 
@@ -650,6 +670,7 @@ function AssignTab({ profile, names, print }: { profile: Profile; names: { name:
               <div className="grid grid-cols-2 gap-3">
                 <label className="block text-xs text-muted-foreground">العام الدراسي<select value={form.academic_year} onChange={(e) => setForm({ ...form, academic_year: Number(e.target.value) })} className={`${inputCls} mt-1`}>{[...new Set([...years, form.academic_year, ASSIGNMENT_YEAR + 1])].sort((a, b) => a - b).map((y) => <option key={y} value={y}>{y}هـ</option>)}</select></label>
                 <label className="block text-xs text-muted-foreground">تاريخ القرار<input type="date" value={form.decision_date} onChange={(e) => setForm({ ...form, decision_date: e.target.value })} className={`${inputCls} mt-1`} /><span className="mt-1 block text-[11px] text-gold">{hijri(form.decision_date)}</span></label>
+                <label className="block text-xs text-muted-foreground">رقم القرار (اختياري)<input value={form.decision_no} onChange={(e) => setForm({ ...form, decision_no: e.target.value })} placeholder="يُولَّد تلقائيًا عند الطباعة إن تُرك فارغًا" className={`${inputCls} mt-1`} /></label>
                 <label className="block text-xs text-muted-foreground">يبدأ من<input type="date" value={form.start_date ?? ""} onChange={(e) => setForm({ ...form, start_date: e.target.value || null })} className={`${inputCls} mt-1`} />{form.start_date && <span className="mt-1 block text-[11px] text-gold">{hijri(form.start_date)}</span>}</label>
                 <label className="block text-xs text-muted-foreground">ينتهي في (اختياري)<input type="date" value={form.end_date ?? ""} onChange={(e) => setForm({ ...form, end_date: e.target.value || null })} className={`${inputCls} mt-1`} /><span className="mt-1 block text-[11px] text-gold">{form.end_date ? hijri(form.end_date) : range(form.academic_year) ? `بلا تاريخ: ينتهي بنهاية العام ${hijri(range(form.academic_year)?.to ?? "")}` : ""}</span></label>
               </div>
