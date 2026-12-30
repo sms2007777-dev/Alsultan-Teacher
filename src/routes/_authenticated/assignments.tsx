@@ -185,7 +185,7 @@ function usePrint() {
     try {
       const sheet = document.querySelector<HTMLElement>(".print-preview-overlay .print-doc");
       await printPageWithOptions({
-        source: sheet ?? undefined,
+        ...(sheet ? { source: sheet } : {}),
         printCss: "@page{size:A4 portrait;margin:11mm 14mm}.print-doc{display:block!important;width:100%!important;max-width:100%!important;margin:0!important;box-shadow:none!important}",
         beforePrint: async () => {
           const el = document.querySelector<HTMLElement>(".print-preview-overlay .print-doc .assignment-decision");

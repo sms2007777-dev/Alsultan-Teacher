@@ -5,8 +5,9 @@
 //     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { loadEnv, mergeConfig, type ConfigEnv } from "vite";
 
-export default defineConfig({
+const baseConfig = defineConfig({
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
@@ -25,3 +26,18 @@ export default defineConfig({
     },
   },
 });
+
+export default async (env: ConfigEnv) => {
+  const config = await baseConfig(env);
+  const values = loadEnv(env.mode, process.cwd(), "");
+  // Only public connection settings belong in the browser bundle, never private keys.
+  const publicSettings = {
+    VITE_SUPABASE_URL: values['VITE_SUPABASE_URL'] || values['SUPABASE_URL'],
+    VITE_SUPABASE_PUBLISHABLE_KEY: values['VITE_SUPABASE_PUBLISHABLE_KEY'] || values['SUPABASE_PUBLISHABLE_KEY'],
+  };
+  const definitions: Record<string, string> = {};
+  for (const [key, value] of Object.entries(publicSettings)) {
+    if (value) definitions[`import.meta.env.${key}`] = JSON.stringify(value);
+  }
+  return mergeConfig(config, { define: definitions });
+};

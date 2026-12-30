@@ -181,7 +181,7 @@ function StaffScheduleView({ tab }: { tab: "teacher" | "classes" | "subs" | "loa
     const d = new Date(date + "T12:00:00");
     const day = schoolDay(date) ?? 0;
     if (d.getDay() > 4) { setRows([]); setStaffLoading(false); return; }
-    supabase.rpc("staff_school_schedule", { _day: day, _date: date }).then(({ data }) => {
+    Promise.resolve(supabase.rpc("staff_school_schedule", { _day: day, _date: date })).then(({ data }) => {
       const x = data as { schedule?: typeof rows; substitutions?: typeof rows } | null;
       setRows(tab === "subs" ? x?.substitutions ?? [] : x?.schedule ?? []);
     }).finally(() => setStaffLoading(false));
