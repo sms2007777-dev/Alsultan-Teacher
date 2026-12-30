@@ -70,7 +70,7 @@ function Index() {
   const [mobileTab, setMobileTab] = useState("الرئيسية");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
-  const [profile, setProfile] = useState({ display_name: "سلطان العفري", job_title: "وكيل الشؤون التعليمية" });
+  const [profile, setProfile] = useState({ display_name: "", job_title: "" });
   const [message, setMessage] = useState("");
   const [currentEmail, setCurrentEmail] = useState("");
   const [pendingEmail, setPendingEmail] = useState("");
@@ -212,7 +212,7 @@ function Index() {
     setProfile({ display_name: displayName, job_title: jobTitle }); setMessage("تم حفظ التغييرات بنجاح." + emailNote);
   }
 
-  const initials = profile.display_name.trim().charAt(0) || "س";
+  const initials = profile.display_name.trim().charAt(0) || "…";
 
   const rail = (
     <div className="rail-grid flex h-full flex-col bg-rail text-rail-foreground">
@@ -250,7 +250,7 @@ function Index() {
         <div className="flex items-center gap-3 rounded-xl bg-rail-active p-3">
           <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-tech font-display text-lg text-rail">{initials}</div>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-medium">{profile.display_name}</div>
+            <div className="truncate text-sm font-medium">{profile.display_name || "جارٍ التحميل…"}</div>
             <div className="truncate text-[11px] text-rail-muted">{profile.job_title}</div>
           </div>
           <button onClick={() => { setNavOpen(false); setSettingsOpen(true); }} className="grid h-8 w-8 place-items-center rounded-md text-rail-muted transition-colors hover:bg-rail hover:text-tech" aria-label="إعدادات الحساب"><UserCog className="h-4 w-4" /></button>
@@ -336,7 +336,7 @@ function Index() {
                 <h1 className="font-display text-2xl leading-[1.5] sm:text-3xl lg:text-4xl">
                   منصة السلطان المدرسية
                 </h1>
-                <p className="mt-3 text-base text-brand-muted">مرحبًا، {profile.display_name.split(" ")[0]}</p>
+                <p className="mt-3 text-base text-brand-muted">{profile.display_name ? <>مرحبًا، {profile.display_name.split(" ")[0]}</> : "مرحبًا بك"}</p>
                 {capacities.length > 1 && (
                   <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
                     <span className="text-rail-muted">صفاتك في المنصة:</span>

@@ -92,7 +92,7 @@ export function LoginScreen({ staff = false }: { staff?: boolean }) {
     `flex min-h-11 items-center justify-center rounded-lg px-2 text-sm font-bold transition-colors ${active ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`;
 
   return (
-    <AuthShell title="مرحبًا بك في منصة السلطان المدرسية" subtitle={audience === "family" ? "دخول الطلاب وأولياء الأمور" : staff ? "دخول المعلمين" : "دخول الإدارة"}>
+    <AuthShell title="مرحبًا بك في منصة السلطان المدرسية" subtitle={audience === "family" ? "دخول الطلاب وأولياء الأمور" : audience === "teacher" ? "دخول المعلمين" : "دخول الإدارة"}>
               <nav aria-label="نوع الدخول" className="mb-6 grid grid-cols-3 gap-1 rounded-xl border border-border bg-muted/50 p-1">
                 <Link to="/" aria-current={audience === "admin" ? "page" : undefined} onClick={() => setAudience("admin")} className={tabClass(audience === "admin")}>إدارة</Link>
                 <Link to="/login" aria-current={audience === "teacher" ? "page" : undefined} onClick={() => setAudience("teacher")} className={tabClass(audience === "teacher")}>معلم</Link>
