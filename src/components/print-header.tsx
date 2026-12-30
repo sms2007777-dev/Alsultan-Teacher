@@ -12,6 +12,16 @@ const EMPTY: Fields = { dept: "بالمنطقة الشرقية", school: "مدر
 
 export function PrintHeader({ title, sub }: { title?: string | undefined; sub?: string | undefined }) {
   const [f, setF] = useState<Fields>(EMPTY);
+  // التحرير للإدارة فقط؛ غيرها يرى الترويسة نصًا ثابتًا ولا يكتب في القاعدة أو الجهاز
+  const [canEdit, setCanEdit] = useState(false);
+  useEffect(() => {
+    void (async () => {
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) return;
+      const { data } = await supabase.rpc("has_role", { _user_id: u.user.id, _role: "admin" });
+      setCanEdit(Boolean(data));
+    })();
+  }, []);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     let local: Partial<Fields> = {};
@@ -87,17 +97,17 @@ export function PrintHeader({ title, sub }: { title?: string | undefined; sub?: 
             <div className="ph-line">وزارة التعليم</div>
             <div className="ph-line">
               <span>الإدارة العامة للتعليم</span>
-              <input className="ph-in" value={f.dept} onChange={set("dept")} placeholder="بالمنطقة ……" aria-label="الإدارة العامة للتعليم" />
+              {canEdit ? <input className="ph-in" value={f.dept} onChange={set("dept")} placeholder="بالمنطقة ……" aria-label="الإدارة العامة للتعليم" /> : <span>{f.dept}</span>}
             </div>
             <div className="ph-line">
-              <input className="ph-in" value={f.school} onChange={set("school")} placeholder="اسم المدرسة ……" aria-label="اسم المدرسة" />
+              {canEdit ? <input className="ph-in" value={f.school} onChange={set("school")} placeholder="اسم المدرسة ……" aria-label="اسم المدرسة" /> : <span>{f.school}</span>}
             </div>
           </div>
         </div>
         {title && <h2 className="ph-title">{title}</h2>}
         {sub && <p className="ph-sub">{sub}</p>}
         <div className="ph-rule" />
-        <p className="ph-hint">اضغط على الحقول المظللة لتغيير اسم المدرسة والإدارة — تُحفظ تلقائيًا ولا يظهر التظليل في الطباعة</p>
+        {canEdit && <p className="ph-hint">اضغط على الحقول المظللة لتغيير اسم المدرسة والإدارة — تُحفظ تلقائيًا ولا يظهر التظليل في الطباعة</p>}
       </div>
     </>
   );

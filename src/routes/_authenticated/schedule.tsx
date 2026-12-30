@@ -20,6 +20,8 @@ import { extractSchedule, type ExtractedSlot } from "@/lib/schedule-import.funct
 import { syncClassPeriods } from "@/lib/class-sync";
 import { fetchSemesterRange } from "@/lib/school-weeks";
 import { classLabel, DAYS, PERIODS, ar, compareClasses, matchTeacher, pdfToImages, schoolDay, toneFor } from "@/lib/schedule-utils";
+import { fetchAllRows } from "@/lib/fetch-all";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/schedule")({
   head: () => ({
@@ -58,13 +60,36 @@ function SchedulePage() {
     ? [["teacher", "جداول المعلمين", CalendarClock], ["classes", "جداول الفصول", CalendarClock], ["subs", "جدول الانتظار", UserMinus], ["rotation", "مداورة الفصول المدموجة", ArrowDownUp], ["load", "خريطة توزيع الأنصبة", BarChart3]]
     : [["teacher", "حصص المدرسة", CalendarClock], ["subs", "جدول الانتظار", UserMinus]];
 
+  const [loadError, setLoadError] = useState("");
   async function loadAll() {
-    const [t, s] = await Promise.all([
-      supabase.from("teachers").select("id, full_name, specialization, no_substitution, phone"),
-      supabase.from("teacher_schedule").select("id, teacher_id, day, period, subject, grade, section"),
-    ]);
-    setTeachers(((t.data ?? []) as Teacher[]).sort((a, b) => coll.compare(a.full_name, b.full_name)));
-    setSlots((s.data ?? []) as Slot[]);
+    try {
+      setLoadError("");
+      if (isAdmin) {
+        const [t, sl] = await Promise.all([
+          fetchAllRows<Teacher>((f, to) => supabase.from("teachers").select("id, full_name, specialization, no_substitution, phone").range(f, to) as never),
+          fetchAllRows<Slot>((f, to) => supabase.from("teacher_schedule").select("id, teacher_id, day, period, subject, grade, section").range(f, to) as never),
+        ]);
+        setTeachers([...t].sort((a, b) => coll.compare(a.full_name, b.full_name)));
+        setSlots(sl);
+      } else if (isTeacher) {
+        // المعلم: سجله وحصصه فقط، بلا أرقام جوالات الزملاء وبلا الاعتماد على RLS وحدها
+        const { data: u } = await supabase.auth.getUser();
+        const uid = u.user?.id;
+        if (!uid) { setTeachers([]); setSlots([]); return; }
+        const { data: me, error: meErr } = await supabase.from("teachers").select("id, full_name, specialization, no_substitution").eq("user_id", uid).maybeSingle();
+        if (meErr) throw new Error(meErr.message);
+        setTeachers(me ? [me as Teacher] : []);
+        setSlots(me ? await fetchAllRows<Slot>((f, to) => supabase.from("teacher_schedule").select("id, teacher_id, day, period, subject, grade, section").eq("teacher_id", me.id).range(f, to) as never) : []);
+      } else {
+        // هيئة إدارية: عدّادات الترويسة فقط، بلا بيانات معلمين أو جوالات
+        setTeachers([]);
+        setSlots(await fetchAllRows<Slot>((f, to) => supabase.from("teacher_schedule").select("id, teacher_id, day, period, subject, grade, section").range(f, to) as never));
+      }
+    } catch (e) {
+      console.error("schedule load failed", e);
+      setLoadError("تعذّر تحميل بيانات الجدول؛ حدّث الصفحة، وإن استمرت المشكلة أبلغ الإدارة.");
+      toast.error("تعذّر تحميل بيانات الجدول");
+    }
   }
   useEffect(() => { loadAll(); }, []);
 
@@ -114,7 +139,7 @@ function SchedulePage() {
             <div className="ds-glyph"><IconSchedule className="h-6 w-6" /></div>
             <div>
               <h1 className="font-display text-3xl">الجدول المدرسي</h1>
-              <p className="mt-1 text-sm text-muted-foreground">{ar(new Set(slots.map((s) => s.teacher_id)).size)} معلم بجداول · {ar(slots.length)} حصة أسبوعيًا</p>
+              <p className="mt-1 text-sm text-muted-foreground">{isTeacher && !isAdmin ? <>جدولك الأسبوعي · {ar(slots.length)} حصة</> : <>{ar(new Set(slots.map((s) => s.teacher_id)).size)} معلم بجداول · {ar(slots.length)} حصة أسبوعيًا</>}</p>
             </div>
           </div>
           <div className="flex items-center gap-2"><TimetableNotifications />{isAdmin && <Link to="/schedule/builder" search={{ s: "home" }} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground"><Wand2 className="h-4 w-4" />بناء الجدول الدراسي لعام جديد</Link>}</div>
@@ -126,6 +151,7 @@ function SchedulePage() {
             </FunctionGrid>
           )}
         </div>
+        {loadError && <p role="alert" className="no-print mb-4 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm font-bold text-destructive">{loadError}</p>}
         {isStaff && !isTeacher && !isAdmin ? <StaffScheduleView tab={tab === "rotation" ? "teacher" : tab} />
           : !isAdmin ? <TeacherSelfView teachers={teachers} slots={slots} />
           : tab === "teacher" ? <TeacherTab teachers={teachers} slots={slots} reload={loadAll} />
@@ -341,7 +367,18 @@ function WorkloadTab({ teachers, slots }: { teachers: Teacher[]; slots: Slot[] }
 }
 
 /* ---------------- Weekly grid ---------------- */
-function WeekGrid({ slots, onCell, onMove, label }: { slots: Slot[]; onCell?: (day: number, period: number) => void; onMove?: (from: { day: number; period: number }, to: { day: number; period: number }) => void; label?: (s: Slot) => string }) {
+export type PeriodTime = { period_no: number; start_time: string; end_time: string };
+const toMin = (t: string) => { const [h, m] = t.split(":").map(Number); return (h ?? 0) * 60 + (m ?? 0); };
+const fmtTime = (t: string) => { const [h, m] = t.split(":").map(Number); const hh = ((h ?? 0) + 11) % 12 + 1; return `${ar(hh)}:${ar(m ?? 0).padStart(2, "٠")}`; };
+function WeekGrid({ slots, onCell, onMove, label, periodTimes, highlightNow }: { slots: Slot[]; onCell?: (day: number, period: number) => void; onMove?: (from: { day: number; period: number }, to: { day: number; period: number }) => void; label?: (s: Slot) => string; periodTimes?: PeriodTime[]; highlightNow?: boolean }) {
+  const [, setTick] = useState(0);
+  useEffect(() => { if (!highlightNow) return; const id = setInterval(() => setTick((x) => x + 1), 60000); return () => clearInterval(id); }, [highlightNow]);
+  const todayIdx = highlightNow ? schoolDay(today()) : null;
+  const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+  const sortedTimes = [...(periodTimes ?? [])].sort((a, b) => a.period_no - b.period_no);
+  const currentPeriod = todayIdx !== null ? sortedTimes.find((t) => nowMin >= toMin(t.start_time) && nowMin < toMin(t.end_time))?.period_no ?? null : null;
+  const nextPeriod = todayIdx !== null && currentPeriod === null ? sortedTimes.find((t) => toMin(t.start_time) > nowMin)?.period_no ?? null : null;
+  const timeOf = (per: number) => sortedTimes.find((t) => t.period_no === per);
   const [drag, setDrag] = useState<{ day: number; period: number } | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [ghost, setGhost] = useState<{ x: number; y: number } | null>(null);
@@ -427,7 +464,7 @@ function WeekGrid({ slots, onCell, onMove, label }: { slots: Slot[]; onCell?: (d
       <table className="w-full min-w-[820px] border-separate border-spacing-1.5 p-2 text-sm">
         <thead><tr>
           <th className="w-24 p-2 text-right text-xs text-muted-foreground">اليوم / الحصة</th>
-          {PERIODS.map((p) => <th key={p} className="p-2 text-center"><span className="inline-grid h-8 w-8 place-items-center rounded-full border border-gold/50 font-display text-gold">{ar(p)}</span></th>)}
+          {PERIODS.map((p) => { const t = timeOf(p); return <th key={p} className={`p-2 text-center ${p === currentPeriod ? "rounded-lg bg-gold/20" : ""}`}><span className={`inline-grid h-8 w-8 place-items-center rounded-full border font-display ${p === currentPeriod ? "border-gold bg-gold font-bold text-primary" : "border-gold/50 text-gold"}`}>{ar(p)}</span>{t && <span className="mt-1 block text-[10px] font-medium text-muted-foreground">{fmtTime(t.start_time)}–{fmtTime(t.end_time)}</span>}{p === currentPeriod && <span className="mt-0.5 block text-[10px] font-bold text-gold">الآن</span>}{p === nextPeriod && <span className="mt-0.5 block text-[10px] font-bold text-primary">القادمة</span>}</th>; })}
           <th className="p-2 text-center text-xs text-muted-foreground">النصاب</th>
         </tr></thead>
         <tbody>
@@ -435,7 +472,7 @@ function WeekGrid({ slots, onCell, onMove, label }: { slots: Slot[]; onCell?: (d
             const n = slots.filter((s) => s.day === d).length;
             return (
               <tr key={d}>
-                <th className="rounded-lg bg-muted/60 p-2 text-right font-display text-primary">{dn}</th>
+                <th className={`rounded-lg p-2 text-right font-display text-primary ${d === todayIdx ? "bg-gold/25 ring-1 ring-gold" : "bg-muted/60"}`}>{dn}{d === todayIdx && <span className="mt-0.5 block text-[10px] font-bold text-gold">اليوم</span>}</th>
                 {PERIODS.map((p) => {
                   const s = at(d, p);
                   const Tag = onCell ? "button" : "div";
@@ -452,7 +489,7 @@ function WeekGrid({ slots, onCell, onMove, label }: { slots: Slot[]; onCell?: (d
                         onDragOver={onMove && drag ? (e: React.DragEvent) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; setOver(`${d}:${p}`); } : undefined}
                         onDragLeave={onMove && drag ? () => setOver((o) => (o === `${d}:${p}` ? null : o)) : undefined}
                         onDrop={onMove && drag ? (e: React.DragEvent) => { e.preventDefault(); const from = drag; setDrag(null); setOver(null); if (from.day !== d || from.period !== p) onMove(from, { day: d, period: p }); } : undefined}
-                        className={`group relative flex h-20 w-full select-none flex-col [-webkit-touch-callout:none] items-center justify-center rounded-xl border px-1 text-center transition ${s ? toneFor(s.subject) : "border-dashed border-border text-muted-foreground/60"} ${onCell ? "hover:-translate-y-0.5 hover:border-gold hover:shadow-md" : ""} ${onMove && s ? "cursor-grab active:cursor-grabbing" : ""} ${drag && drag.day === d && drag.period === p ? "opacity-40" : ""} ${over === `${d}:${p}` && !(drag && drag.day === d && drag.period === p) ? "scale-[1.04] border-gold ring-2 ring-gold/60" : ""}`}>
+                        className={`group relative flex h-20 w-full select-none flex-col ${d === todayIdx && p === currentPeriod ? "ring-2 ring-gold " : d === todayIdx ? "ring-1 ring-gold/50 " : ""} [-webkit-touch-callout:none] items-center justify-center rounded-xl border px-1 text-center transition ${s ? toneFor(s.subject) : "border-dashed border-border text-muted-foreground/60"} ${onCell ? "hover:-translate-y-0.5 hover:border-gold hover:shadow-md" : ""} ${onMove && s ? "cursor-grab active:cursor-grabbing" : ""} ${drag && drag.day === d && drag.period === p ? "opacity-40" : ""} ${over === `${d}:${p}` && !(drag && drag.day === d && drag.period === p) ? "scale-[1.04] border-gold ring-2 ring-gold/60" : ""}`}>
                         {drag && over === `${d}:${p}` && !(drag.day === d && drag.period === p) && (
                           <span className="absolute inset-x-1 top-1 z-10 rounded-md bg-gold px-1 text-[10px] font-bold text-primary-foreground">{s ? "⇄ تبادل" : "↓ هنا"}</span>
                         )}
@@ -493,9 +530,11 @@ function WeekGrid({ slots, onCell, onMove, label }: { slots: Slot[]; onCell?: (d
 }
 
 function PrintHead({ title, sub }: { title: string; sub?: string | undefined }) {
+  const d = today();
   return (
     <div className="schedule-print-head print-only hidden">
       <PrintHeader title={title} sub={sub} />
+      <p className="mt-1 text-center text-[10px] text-muted-foreground">طُبع بتاريخ {hijri(d)} · {miladi(d)}</p>
     </div>
   );
 }
@@ -764,10 +803,12 @@ export function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slot
     let off = false;
     void (async () => {
       const r = await fetchSemesterRange(date);
-      const { data } = await supabase.from("substitutions").select("substitute_teacher_id, sub_date").gte("sub_date", r.from).lte("sub_date", r.to).neq("sub_date", date);
+      let data: { substitute_teacher_id: string | null }[] = [];
+      try { data = await fetchAllRows<{ substitute_teacher_id: string | null }>((f, to) => supabase.from("substitutions").select("substitute_teacher_id, sub_date").gte("sub_date", r.from).lte("sub_date", r.to).neq("sub_date", date).range(f, to) as never); }
+      catch (e) { console.error("semester standby load failed", e); if (!off) setMsg("تعذّر تحميل عدّادات عدالة الفصل؛ أعد التحميل قبل التوليد."); return; }
       if (off) return;
       const m = new Map<string, number>();
-      (data ?? []).forEach((x: { substitute_teacher_id: string | null }) => x.substitute_teacher_id && m.set(x.substitute_teacher_id, (m.get(x.substitute_teacher_id) ?? 0) + 1));
+      data.forEach((x) => x.substitute_teacher_id && m.set(x.substitute_teacher_id, (m.get(x.substitute_teacher_id) ?? 0) + 1));
       setSemCount(m); setSemLabel(r.label);
     })();
     return () => { off = true; };
@@ -789,24 +830,31 @@ export function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slot
     setMsg(""); setDirty(false);
     const month = date.slice(0, 7);
     const lastDay = `${month}-${String(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate()).padStart(2, "0")}`;
-    const [ab, sb, mc, st, ex] = await Promise.all([
-      supabase.from("teacher_absences").select("teacher_id").eq("absence_date", date),
-      supabase.from("substitutions").select("absent_teacher_id, period, substitute_teacher_id, substitute_staff_id, subject, grade, section").eq("sub_date", date),
-      supabase.from("substitutions").select("substitute_teacher_id, substitute_staff_id, sub_date").gte("sub_date", `${month}-01`).lte("sub_date", lastDay).neq("sub_date", date),
-      supabase.from("staff").select("id, full_name, position, phone").eq("is_active", true),
-      supabase.from("substitution_exclusions").select("id, absent_teacher_id, period").eq("exclusion_date", date),
-    ]);
-    const existing = (sb.data ?? []) as Sub[];
+    type StaffRow = { id: string; full_name: string; position: string; phone?: string };
+    let ab: { teacher_id: string }[], existing: Sub[], mc: { substitute_teacher_id: string | null; substitute_staff_id: string | null }[], st: StaffRow[], ex: SubExclusion[];
+    try {
+      [ab, existing, mc, st, ex] = await Promise.all([
+        fetchAllRows<{ teacher_id: string }>((f, to) => supabase.from("teacher_absences").select("teacher_id").eq("absence_date", date).range(f, to) as never),
+        fetchAllRows<Sub>((f, to) => supabase.from("substitutions").select("absent_teacher_id, period, substitute_teacher_id, substitute_staff_id, subject, grade, section").eq("sub_date", date).range(f, to) as never),
+        fetchAllRows<{ substitute_teacher_id: string | null; substitute_staff_id: string | null }>((f, to) => supabase.from("substitutions").select("substitute_teacher_id, substitute_staff_id, sub_date").gte("sub_date", `${month}-01`).lte("sub_date", lastDay).neq("sub_date", date).range(f, to) as never),
+        fetchAllRows<StaffRow>((f, to) => supabase.from("staff").select("id, full_name, position, phone").eq("is_active", true).range(f, to) as never),
+        fetchAllRows<SubExclusion>((f, to) => supabase.from("substitution_exclusions").select("id, absent_teacher_id, period").eq("exclusion_date", date).range(f, to) as never),
+      ]);
+    } catch (e) {
+      console.error("standby load failed", e);
+      setMsg("تعذّر تحميل بيانات الانتظار لهذا اليوم؛ لا تحفظ قبل إعادة التحميل حتى لا تُفقد البيانات المحفوظة.");
+      return;
+    }
     setSubs(existing);
-    setAbsent([...new Set([...(ab.data ?? []).map((r) => r.teacher_id), ...existing.map((s) => s.absent_teacher_id)])]);
+    setAbsent([...new Set([...ab.map((r) => r.teacher_id), ...existing.map((s) => s.absent_teacher_id)])]);
     const m = new Map<string, number>();
-    (mc.data ?? []).forEach((r) => r.substitute_teacher_id && m.set(r.substitute_teacher_id, (m.get(r.substitute_teacher_id) ?? 0) + 1));
+    mc.forEach((r) => r.substitute_teacher_id && m.set(r.substitute_teacher_id, (m.get(r.substitute_teacher_id) ?? 0) + 1));
     setMonthCount(m);
     const sm = new Map<string, number>();
-    (mc.data ?? []).forEach((r) => { if (r.substitute_staff_id) sm.set(r.substitute_staff_id, (sm.get(r.substitute_staff_id) ?? 0) + 1); });
+    mc.forEach((r) => { if (r.substitute_staff_id) sm.set(r.substitute_staff_id, (sm.get(r.substitute_staff_id) ?? 0) + 1); });
     setStaffCounts(sm);
-    setStaff(((st.data ?? []) as { id: string; full_name: string; position: string; phone?: string }[]).sort((a, b) => coll.compare(a.full_name, b.full_name)));
-    setExcluded((ex.data ?? []) as SubExclusion[]);
+    setStaff([...st].sort((a, b) => coll.compare(a.full_name, b.full_name)));
+    setExcluded(ex);
   }
   useEffect(() => { load(); }, [date]);
 
@@ -870,6 +918,7 @@ export function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slot
   }
 
   function generate() {
+    if (dirty && subs.length && !window.confirm("لديك تعديلات انتظار غير محفوظة؛ سيستبدلها التوليد التلقائي. متابعة؟")) return;
     const next: Sub[] = [];
     const todayCount = new Map<string, number>();
     for (const n of needs) {
@@ -903,6 +952,7 @@ export function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slot
   }
 
   function manualGenerate() {
+    if (dirty && subs.length && !window.confirm("لديك تعديلات انتظار غير محفوظة؛ سيستبدلها التوزيع اليدوي. متابعة؟")) return;
     if (!needs.length) return setMsg("لا توجد حصص فارغة لهذا اليوم.");
     if (!staffSel.length) return setMsg("اختر من الهيئة الإدارية أولًا.");
     const next: Sub[] = [];
@@ -919,13 +969,29 @@ export function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slot
   }
 
   async function save() {
+    const rows0 = subs.filter((s) => absent.includes(s.absent_teacher_id));
+    // منع الحفظ المتعارض: منتظر مكرر في نفس الحصة، أو مشغول بحصته، أو معفى، أو غائب
+    const seen = new Set<string>();
+    for (const r of rows0) {
+      const subId = r.substitute_teacher_id ?? r.substitute_staff_id;
+      if (!subId) continue;
+      const key = `${subId}|${r.period}`;
+      if (seen.has(key)) return setMsg(`تعارض: ${name(subId)} مسند إليه أكثر من انتظار في الحصة ${ar(r.period)}؛ صحّح الإسناد ثم احفظ.`);
+      seen.add(key);
+      if (r.substitute_teacher_id) {
+        if (absent.includes(r.substitute_teacher_id)) return setMsg(`تعارض: ${name(r.substitute_teacher_id)} ضمن الغائبين ولا يمكن إسناد الانتظار إليه.`);
+        if (teachers.find((t) => t.id === r.substitute_teacher_id)?.no_substitution) return setMsg(`تعارض: ${name(r.substitute_teacher_id)} معفى من الانتظار؛ اختر غيره.`);
+        if (busyAt(r.substitute_teacher_id, r.period)) return setMsg(`تعارض: ${name(r.substitute_teacher_id)} لديه حصة أصلية في الحصة ${ar(r.period)}؛ اختر معلمًا فارغًا.`);
+      }
+    }
     const { data: u } = await supabase.auth.getUser();
     const by = u.user?.id ?? null, email = u.user?.email ?? "";
-    await supabase.from("substitutions").delete().eq("sub_date", date);
-    const rows = subs.filter((s) => absent.includes(s.absent_teacher_id)).map((s) => ({ ...s, sub_date: date, created_by: by, created_by_email: email, method }));
+    const { error: delErr } = await supabase.from("substitutions").delete().eq("sub_date", date);
+    if (delErr) return setMsg("تعذّر الحفظ: لم يُحذف الانتظار السابق (" + delErr.message + ")؛ لم يتغير شيء، أعد المحاولة.");
+    const rows = rows0.map((s) => ({ ...s, sub_date: date, created_by: by, created_by_email: email, method }));
     if (rows.length) {
       const { error } = await supabase.from("substitutions").insert(rows);
-      if (error) return setMsg("تعذّر الحفظ: " + error.message);
+      if (error) return setMsg("تنبيه: حُذف الانتظار السابق لكن تعذّر إدراج الجديد (" + error.message + ")؛ اضغط حفظ مرة أخرى فورًا لاستعادته من الشاشة.");
     }
     const staffRows = rows.filter((s) => s.substitute_staff_id);
     if (rows.length) {
@@ -998,7 +1064,7 @@ export function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slot
           }`}</style>); })()}
         <PrintHead title="جدول الانتظار اليومي" sub={dayLine(date)} />
         <div className="no-print mb-4 grid gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[200px_1fr]">
-          <label><span className="mb-1 block text-xs font-bold text-primary">التاريخ</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} /><span className="mt-1 block text-xs text-muted-foreground">{day !== null ? DAYS[day] : "عطلة نهاية الأسبوع"} · {hijri(date)}</span></label>
+          <label><span className="mb-1 block text-xs font-bold text-primary">التاريخ</span><input type="date" value={date} onChange={(e) => { if (dirty && !window.confirm("لديك تعديلات انتظار غير محفوظة ستضيع عند تغيير التاريخ. متابعة؟")) return; setDate(e.target.value); }} className={inputCls} /><span className="mt-1 block text-xs text-muted-foreground">{day !== null ? DAYS[day] : "عطلة نهاية الأسبوع"} · {hijri(date)}</span></label>
           <div className="col-span-full"><DayOffBanner date={date} note="لا يُسمح بالإدخال في أيام الإجازات حسب التقويم المدرسي." /></div>
           <div>
             <span className="mb-1 block text-xs font-bold text-primary">المعلمون الغائبون (يُجلب الغياب المسجّل تلقائيًا)</span>
@@ -1017,10 +1083,10 @@ export function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slot
           <button onClick={() => setStaffPanel(!staffPanel)} className="inline-flex h-10 items-center gap-2 rounded-lg border border-gold/60 bg-gold/10 px-4 text-sm font-bold text-primary transition hover:-translate-y-0.5"><UserCog className="h-4 w-4" />سند يدوي — غير المعلمين{staffSel.length ? ` (${ar(staffSel.length)})` : ""}</button>
           <button onClick={generate} disabled={!needs.length} className="inline-flex h-10 items-center gap-2 rounded-lg bg-gold px-4 text-sm font-bold text-primary-foreground transition hover:-translate-y-0.5 disabled:opacity-50"><Wand2 className="h-4 w-4" />توليد تلقائي بعدالة</button>
           <button onClick={save} disabled={!dirty} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50"><Save className="h-4 w-4" />حفظ</button>
-          <button onClick={() => printPage()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary hover:border-gold"><Printer className="h-4 w-4" />طباعة للتوقيع</button>
-          <button onClick={sharePdf} disabled={sharing || !needs.length} className="inline-flex h-10 items-center gap-2 rounded-lg bg-success px-4 text-sm font-bold text-primary-foreground disabled:opacity-50">{sharing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}إرسال PDF عبر واتساب</button>
-          <button onClick={() => setNotifyPanel(!notifyPanel)} disabled={!myList.length} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary hover:border-gold disabled:opacity-50"><MessageCircle className="h-4 w-4" />إبلاغ كل منتظر</button>
-          {dirty && <span className="self-center text-xs text-gold">تغييرات غير محفوظة</span>}
+          <button onClick={() => printPage()} disabled={dirty} title={dirty ? "احفظ الانتظار أولًا" : undefined} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary hover:border-gold disabled:opacity-50"><Printer className="h-4 w-4" />طباعة للتوقيع</button>
+          <button onClick={sharePdf} disabled={sharing || !needs.length || dirty} title={dirty ? "احفظ الانتظار أولًا" : undefined} className="inline-flex h-10 items-center gap-2 rounded-lg bg-success px-4 text-sm font-bold text-primary-foreground disabled:opacity-50">{sharing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}إرسال PDF عبر واتساب</button>
+          <button onClick={() => setNotifyPanel(!notifyPanel)} disabled={!myList.length || dirty} title={dirty ? "احفظ الانتظار أولًا" : undefined} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary hover:border-gold disabled:opacity-50"><MessageCircle className="h-4 w-4" />إبلاغ كل منتظر</button>
+          {dirty && <span className="self-center text-xs font-bold text-gold">تغييرات غير محفوظة — احفظ قبل الطباعة أو الإرسال</span>}
         </div>
         {msg && <p className="no-print mb-3 text-sm text-primary">{msg}</p>}
         {excluded.length > 0 && (
@@ -1041,7 +1107,7 @@ export function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slot
               {myList.map((g) => (
                 <div key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
                   <div><span className="font-bold">{g.name}</span><span className="ms-2 text-xs text-muted-foreground">{g.items.map((i) => `الحصة ${ar(i.period)}`).join("، ")}</span>{!g.phone && <span className="ms-2 text-[10px] text-destructive">لا يوجد رقم جوال</span>}</div>
-                  <a href={waLink(g.phone, teacherMsg(g))} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold text-on-brand bg-success"><Send className="h-3 w-3" />إرسال</a>
+                  <a href={waLink(g.phone, teacherMsg(g))} target="_blank" rel="noreferrer" aria-disabled={dirty} onClick={(e) => { if (dirty) { e.preventDefault(); setMsg("احفظ جدول الانتظار أولًا قبل إبلاغ المنتظرين."); } }} className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold text-on-brand bg-success ${dirty ? "opacity-50" : ""}`}><Send className="h-3 w-3" />إرسال</a>
                 </div>
               ))}
             </div>
@@ -1148,11 +1214,23 @@ export function SubsTab({ teachers, slots, reload }: { teachers: Teacher[]; slot
 
 /* ---------------- Teacher self view ---------------- */
 function TeacherSelfView({ teachers, slots }: { teachers: Teacher[]; slots: Slot[] }) {
+  // teachers هنا مقيدة أصلًا بسجل المعلم الحالي (user_id = auth uid) في loadAll
   const me = teachers[0];
   const [mySubs, setMySubs] = useState<(Sub & { sub_date: string })[]>([]);
+  const [periodTimes, setPeriodTimes] = useState<PeriodTime[]>([]);
   useEffect(() => {
-    supabase.from("substitutions").select("sub_date, period, absent_teacher_id, substitute_teacher_id, subject, grade, section").gte("sub_date", today()).order("sub_date").then(({ data }) => setMySubs((data ?? []) as never));
-  }, []);
+    if (!me) return;
+    void fetchAllRows<Sub & { sub_date: string }>((f, to) => supabase.from("substitutions").select("sub_date, period, absent_teacher_id, substitute_teacher_id, subject, grade, section").eq("substitute_teacher_id", me.id).gte("sub_date", today()).order("sub_date").range(f, to) as never)
+      .then(setMySubs).catch((e) => { console.error("my substitutions load failed", e); toast.error("تعذّر تحميل حصص انتظارك"); });
+    void supabase.from("school_periods").select("period_no, start_time, end_time, season").order("period_no").then(({ data, error }) => {
+      if (error || !data?.length) return;
+      const seasons = [...new Set(data.map((r) => r.season))];
+      const month = new Date().getMonth() + 1;
+      const wanted = month >= 10 || month <= 3 ? ["winter", "شتوي", "الشتوي"] : ["summer", "صيفي", "الصيفي"];
+      const season = seasons.find((x) => wanted.includes(x)) ?? seasons[0];
+      setPeriodTimes(data.filter((r) => r.season === season));
+    });
+  }, [me?.id]);
   const [fair, setFair] = useState<{ name: string; cnt: number }[]>([]);
   useEffect(() => {
     const d = new Date(); const from = new Date(d.getFullYear(), d.getMonth() - 3, d.getDate());
@@ -1161,12 +1239,11 @@ function TeacherSelfView({ teachers, slots }: { teachers: Teacher[]; slots: Slot
   }, []);
   if (!me) return <p className="text-muted-foreground">لم يُربط حسابك بسجل معلم بعد.</p>;
   const todaySubs = mySubs.filter((s) => s.sub_date === today());
-  const maxFair = Math.max(1, ...fair.map((r) => r.cnt));
   return (
     <div className="schedule-print-page space-y-6 print:space-y-0">
       <PrintHead title={`جدول المعلم: ${me.full_name}`} />
       <div className="no-print flex items-center justify-between"><h2 className="font-display text-2xl">جدولي الأسبوعي</h2><button onClick={() => printPage()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-primary"><Printer className="h-4 w-4" />طباعة</button></div>
-      <WeekGrid slots={slots.filter((s) => s.teacher_id === me.id)} />
+      <WeekGrid slots={slots.filter((s) => s.teacher_id === me.id)} periodTimes={periodTimes} highlightNow />
       <PrintSign teacher={me.full_name} />
       <div className="no-print rounded-2xl border border-border bg-card p-4">
         <h3 className="mb-2 font-display text-lg">انتظاري اليوم</h3>
@@ -1179,8 +1256,26 @@ function TeacherSelfView({ teachers, slots }: { teachers: Teacher[]; slots: Slot
       </div>
       <div className="no-print rounded-2xl border border-border bg-card p-4">
         <h3 className="font-display text-lg">العدالة في توزيع الانتظار</h3>
-        <p className="mb-3 text-xs text-muted-foreground">عدد حصص الانتظار لكل معلم خلال آخر ثلاثة أشهر</p>
-        {!fair.length ? <p className="text-sm text-muted-foreground">لا توجد حصص انتظار مسجلة بعد.</p> : <ul className="space-y-1.5">{fair.map((r) => <li key={r.name} className={`grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-2 text-xs ${r.name === me.full_name ? "font-bold text-primary" : ""}`}><span className="truncate">{r.name}{r.name === me.full_name ? " (أنت)" : ""}</span><span className="h-2 overflow-hidden rounded-full bg-muted"><span className="block h-full bg-primary" style={{ width: `${(r.cnt / maxFair) * 100}%` }} /></span><span>{ar(r.cnt)}</span></li>)}</ul>}
+        <p className="mb-3 text-xs text-muted-foreground">موقعك من توزيع الانتظار خلال آخر ثلاثة أشهر، دون عرض أسماء الزملاء</p>
+        {!fair.length ? <p className="text-sm text-muted-foreground">لا توجد حصص انتظار مسجلة بعد.</p> : (() => {
+          const mine = fair.find((r) => r.name === me.full_name)?.cnt ?? 0;
+          const avg = fair.reduce((a, r) => a + r.cnt, 0) / fair.length;
+          const rank = [...fair].sort((a, b) => b.cnt - a.cnt).findIndex((r) => r.name === me.full_name) + 1;
+          const max = Math.max(mine, avg, 1);
+          return (
+            <div className="space-y-3 text-sm">
+              <div>
+                <div className="mb-1 flex justify-between"><span className="font-bold text-primary">حصص انتظارك</span><span className="font-bold">{ar(mine)}</span></div>
+                <div className="h-2.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-gradient-to-l from-gold to-primary" style={{ width: `${(mine / max) * 100}%` }} /></div>
+              </div>
+              <div>
+                <div className="mb-1 flex justify-between text-muted-foreground"><span>متوسط المعلمين</span><span>{ar(Math.round(avg * 10) / 10)}</span></div>
+                <div className="h-2.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-muted-foreground/50" style={{ width: `${(avg / max) * 100}%` }} /></div>
+              </div>
+              <p className="text-xs text-muted-foreground">{mine > avg ? "أنت أعلى من المتوسط؛ تُراعى العدالة في التوزيع القادم." : mine < avg ? "أنت أقل من المتوسط." : "أنت عند المتوسط تمامًا."}{rank > 0 && fair.length > 1 ? ` ترتيبك ${ar(rank)} من ${ar(fair.length)} معلمًا من حيث عدد حصص الانتظار.` : ""}</p>
+            </div>
+          );
+        })()}
       </div>
     </div>
   );

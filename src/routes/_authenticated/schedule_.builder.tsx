@@ -7,7 +7,8 @@ import { ArrowRight, BookOpen, CalendarCog, CheckCircle2, DoorOpen, ClipboardChe
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { ar } from "@/lib/schedule-utils";
-import { saveTimetable } from "@/lib/school-timetable";
+import { fetchAllRows } from "@/lib/fetch-all";
+import { saveTimetable, normalizeClass } from "@/lib/school-timetable";
 import { generateTimetable, testTimetable, type BuilderCard, type BuilderRelation, type BuilderSlot } from "@/lib/timetable-builder";
 import { TimetableWorkspace } from "@/components/timetable-workspace";
 import { TimetableFairnessPanel } from "@/components/timetable-fairness-panel";
@@ -81,19 +82,37 @@ function BuilderPage() {
   const year = years.find((y) => y.id === yearId) ?? null;
 
   const loadYears = useCallback(async () => {
-    const { data } = await supabase.from("tt_academic_years").select("*").order("created_at", { ascending: false });
-    const list = (data ?? []) as Year[]; setYears(list);
+    let list: Year[] = [];
+    try { list = await fetchAllRows<Year>((f, to) => supabase.from("tt_academic_years").select("*").order("created_at", { ascending: false }).range(f, to) as never); }
+    catch (e) { console.error("builder years load failed", e); toast.error("تعذّر تحميل الأعوام الدراسية؛ حدّث الصفحة"); setLoading(false); return; }
+    setYears(list);
     setYearId((cur) => (cur && list.some((y) => y.id === cur) ? cur : list[0]?.id ?? ""));
     if (!list.length) setLoading(false);
   }, []);
   const load = useCallback(async () => {
     if (!yearId) return;
-    const q = (t: string, order = "created_at") => tb(t).select("*").eq("year_id", yearId).order(order);
-    const r = await Promise.all([q("tt_days", "day_index"), q("tt_periods", "sort"), q("tt_holidays", "start_date"), q("tt_stages", "sort"), q("tt_rooms"), q("tt_subjects", "sort"), tb("tt_subject_quotas").select("*").eq("year_id", yearId), q("tt_teachers", "full_name"), tb("tt_teacher_availability").select("*").eq("year_id", yearId), tb("tt_teacher_roles").select("*").eq("year_id", yearId), q("tt_grades", "sort"), q("tt_sections", "name"), q("tt_section_groups"), q("tt_lesson_cards"), tb("tt_timetable_slots").select("*").eq("year_id", yearId), q("tt_versions"), tb("tt_fairness_settings").select("*").eq("year_id", yearId).maybeSingle(), q("tt_special_days", "day_date"), q("tt_class_groups", "name"), q("tt_card_relations", "name"), tb("tt_timetable_edit_logs").select("id,action,details,created_at").eq("year_id", yearId).order("created_at", { ascending: false }).limit(100)]);
-    const v = r.map((x: { data: unknown }) => x.data ?? []);
+    // ترقيم كامل لكل جدول حتى لا تُقتطع المسودة بصمت عند سقف 1000 صف، وأي خطأ يظهر ولا يتحول لبيانات فارغة
+    const q = (t: string, order = "created_at") => fetchAllRows((f, to) => tb(t).select("*").eq("year_id", yearId).order(order).range(f, to));
+    const qPlain = (t: string) => fetchAllRows((f, to) => tb(t).select("*").eq("year_id", yearId).range(f, to));
+    let v: unknown[]; let fairRow: unknown;
+    try {
+      const parts = await Promise.all([q("tt_days", "day_index"), q("tt_periods", "sort"), q("tt_holidays", "start_date"), q("tt_stages", "sort"), q("tt_rooms"), q("tt_subjects", "sort"), qPlain("tt_subject_quotas"), q("tt_teachers", "full_name"), qPlain("tt_teacher_availability"), qPlain("tt_teacher_roles"), q("tt_grades", "sort"), q("tt_sections", "name"), q("tt_section_groups"), q("tt_lesson_cards"), qPlain("tt_timetable_slots"), q("tt_versions"), q("tt_special_days", "day_date"), q("tt_class_groups", "name"), q("tt_card_relations", "name")]);
+      const fairRes = await tb("tt_fairness_settings").select("*").eq("year_id", yearId).maybeSingle();
+      if (fairRes.error) throw new Error(fairRes.error.message);
+      fairRow = fairRes.data ?? null;
+      const logsRes = await tb("tt_timetable_edit_logs").select("id,action,details,created_at").eq("year_id", yearId).order("created_at", { ascending: false }).limit(100);
+      if (logsRes.error) throw new Error(logsRes.error.message);
+      // إعادة ترتيب النتائج على الفهارس القديمة: 16=العدالة، 17=الأيام الخاصة، 18=مجموعات الفصول، 19=العلاقات، 20=السجل
+      v = [...parts.slice(0, 16), fairRow, parts[16], parts[17], parts[18], logsRes.data ?? []];
+    } catch (e) {
+      console.error("builder load failed", e);
+      toast.error("تعذّر تحميل بيانات بناء الجدول كاملة؛ حدّث الصفحة ولا تعتمد جدولًا قبل اكتمال التحميل");
+      setLoading(false);
+      return;
+    }
     const all = v[1] as Period[];
     const relations: BuilderRelation[] = (v[19] as RelationRow[]).map((r) => ({ id: r.id, name: r.name, kind: r.kind as BuilderRelation["kind"], cardIds: r.card_ids?.length ? r.card_ids : [r.card_a, r.card_b], strength: r.strength as BuilderRelation["strength"], weight: r.weight, minGap: r.min_gap, roomId: r.room_id, capacity: r.capacity }));
-    setD({ days: v[0], allPeriods: all, periods: all.filter((p) => !p.stage_id && p.kind === "teaching"), special: v[17], holidays: v[2], stages: v[3], rooms: v[4], subjects: v[5], quotas: v[6], teachers: v[7], avail: v[8], roles: v[9], grades: v[10], sections: v[11], groups: v[12], cards: v[13], slots: v[14], versions: v[15], fair: r[16].data ?? null, classGroups: v[18], relations, editLogs: v[20] } as Data);
+    setD({ days: v[0], allPeriods: all, periods: all.filter((p) => !p.stage_id && p.kind === "teaching"), special: v[17], holidays: v[2], stages: v[3], rooms: v[4], subjects: v[5], quotas: v[6], teachers: v[7], avail: v[8], roles: v[9], grades: v[10], sections: v[11], groups: v[12], cards: v[13], slots: v[14], versions: v[15], fair: fairRow ?? null, classGroups: v[18], relations, editLogs: v[20] } as Data);
     setLoading(false);
   }, [yearId]);
   useEffect(() => { if (isAdmin) void loadYears(); }, [isAdmin, loadYears]);
@@ -796,19 +815,50 @@ function TestSec({ y, d, run }: SecProps) {
   const n = useNames(d), eng = useEngine(d), audit = useAudit(d);
   async function approve(override: boolean) {
     if (audit.critical.some(issue => ["subject_capacity", "subject_shared"].includes(issue.kind))) { toast.error("أصلح حدود سعة المادة والحصص المشتركة قبل الاعتماد"); return; }
-    await run(async () => {
-      const ex = await must(supabase.from("teacher_schedule").select("id, teacher_id, day, period, subject, grade, section"));
-      const rows = d.slots.flatMap((s) => {
-        const c = d.cards.find((x) => x.id === s.card_id); const t = d.teachers.find((x) => x.id === (s.tt_teacher_id ?? c?.tt_teacher_id)); const sec = d.sections.find((x) => x.id === c?.section_id);
+    // تعارض المعلم/الفصل (حجز مزدوج) لا يُتجاوز أبدًا؛ التجاوز لبقية التحذيرات فقط
+    const doubleBooked = audit.critical.filter(issue => ["teacher", "section"].includes(issue.kind));
+    if (doubleBooked.length) { toast.error(`لا يمكن الاعتماد: يوجد ${ar(doubleBooked.length)} تعارض معلم/فصل (حصة مزدوجة في نفس الوقت)، وهذا النوع لا يُتجاوز بـ«رغم الأخطاء»؛ أصلحه أولًا`); return; }
+    // خانات يتيمة (بطاقة/معلم/فصل مفقود) كانت تُحذف بصمت عند الاعتماد؛ الآن تمنع الاعتماد برسالة واضحة
+    const orphans = d.slots.filter((sl) => {
+      const c = d.cards.find((x) => x.id === sl.card_id);
+      const t = d.teachers.find((x) => x.id === (sl.tt_teacher_id ?? c?.tt_teacher_id));
+      const sec = d.sections.find((x) => x.id === c?.section_id);
+      return !c || !t?.teacher_id || !sec;
+    });
+    if (orphans.length) { toast.error(`لا يمكن الاعتماد: ${ar(orphans.length)} خانة يتيمة (بطاقة أو معلم غير مرتبط أو فصل مفقود) كانت ستُحذف بصمت؛ عالجها من تبويب الجدول أو اربط المعلم بحسابه أولًا`); return; }
+    // حالة كل خطوة لتكون إعادة المحاولة آمنة وتُظهر ما تم فعلًا عند فشل جزئي
+    let published = false, stamped = false, archived = false;
+    try {
+      // التأكد أن المسودة لم تتغير منذ التحميل (لا يوجد updated_at، فنقارن بصمة الخانات)
+      const freshSlots = await fetchAllRows<{ id: string; card_id: string; day: number; period: number; locked: boolean; room_id: string | null; tt_teacher_id: string | null }>((f, to) => tb("tt_timetable_slots").select("id,card_id,day,period,locked,room_id,tt_teacher_id").eq("year_id", y.id).range(f, to));
+      const fp = (rows: typeof freshSlots) => rows.map((r) => `${r.id}|${r.card_id}|${r.day}|${r.period}|${r.locked}|${r.room_id ?? ""}|${r.tt_teacher_id ?? ""}`).sort().join(";");
+      if (fp(freshSlots) !== fp(d.slots as typeof freshSlots)) { toast.error("تغيّرت المسودة منذ تحميل الصفحة (ربما عدّلها آخرون)؛ حدّث الصفحة وراجع الاختبار قبل الاعتماد"); return; }
+      const ex = await fetchAllRows<{ id: string; teacher_id: string; day: number; period: number; subject: string; grade: string; section: string }>((f, to) => supabase.from("teacher_schedule").select("id, teacher_id, day, period, subject, grade, section").range(f, to) as never);
+      const rows = d.slots.flatMap((sl) => {
+        const c = d.cards.find((x) => x.id === sl.card_id); const t = d.teachers.find((x) => x.id === (sl.tt_teacher_id ?? c?.tt_teacher_id)); const sec = d.sections.find((x) => x.id === c?.section_id);
         if (!c || !t?.teacher_id || !sec) return [];
-        return [{ teacher_id: t.teacher_id, day: s.day, period: s.period, subject: n.sub.get(c.subject_id) ?? "", grade: d.grades.find((g) => g.id === sec.grade_id)?.name ?? "", section: sec.name }];
+        return [{ teacher_id: t.teacher_id, day: sl.day, period: sl.period, subject: n.sub.get(c.subject_id) ?? "", grade: d.grades.find((g) => g.id === sec.grade_id)?.name ?? "", section: sec.name }];
       });
-      await saveTimetable(ex ?? [], rows, (ex ?? []).map((r) => r.id), override);
+      // إعادة محاولة بعد نشر جزئي: إن كان الجدول الحي مطابقًا للمسودة نتخطى النشر حتى لا تتكرر الإشعارات
+      const rowKey = (r: { teacher_id: string; day: number; period: number; subject: string; grade: string; section: string }) => { const c = normalizeClass(r.grade, r.section); return `${r.teacher_id}|${r.day}|${r.period}|${r.subject}|${c.grade}|${c.section}`; };
+      const alreadyLive = ex.length === rows.length && ex.map(rowKey).sort().join(";") === rows.map(rowKey).sort().join(";");
+      if (!alreadyLive) await saveTimetable(ex, rows, ex.map((r) => r.id), override);
+      published = true;
       const now = new Date().toISOString();
       await must(supabase.from("tt_academic_years").update({ approved_at: now, tested_at: now }).eq("id", y.id));
-      await must(tb("tt_versions").insert({ year_id: y.id, name: `النسخة المعتمدة ${new Date().toLocaleDateString("ar-SA")}`, slots: d.slots.map((s) => ({ card_id: s.card_id, day: s.day, period: s.period, locked: s.locked, room_id: s.room_id, tt_teacher_id: s.tt_teacher_id })), approved: true }));
+      stamped = true;
+      await must(tb("tt_versions").insert({ year_id: y.id, name: `النسخة المعتمدة ${new Date().toLocaleDateString("ar-SA")}`, slots: d.slots.map((sl) => ({ card_id: sl.card_id, day: sl.day, period: sl.period, locked: sl.locked, room_id: sl.room_id, tt_teacher_id: sl.tt_teacher_id })), approved: true }));
+      archived = true;
       if (override) await must(tb("tt_edit_logs").insert({ year_id: y.id, action: "اعتماد رغم الأخطاء", details: { critical: audit.critical.length, messages: audit.critical.map((issue) => issue.message) } }));
-    }, override ? "اعتُمد الجدول رغم الأخطاء وسُجل قرار التجاوز" : "اعتُمد الجدول ونُقل إلى الجدول المدرسي");
+      toast.success(override ? "اعتُمد الجدول رغم الأخطاء وسُجل قرار التجاوز" : "اعتُمد الجدول ونُقل إلى الجدول المدرسي");
+      await run(async () => undefined);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "تعذر الاعتماد";
+      if (published && !stamped) toast.error(`نُشر الجدول فعليًا لكن فشل ختم الاعتماد (${msg})؛ الجدول الحي محدّث، أعد الاعتماد لإكمال الختم والأرشفة فقط`);
+      else if (published && stamped && !archived) toast.error(`نُشر الجدول وخُتم الاعتماد لكن فشلت أرشفة النسخة (${msg})؛ أعد الاعتماد لإكمال الأرشفة`);
+      else if (published) toast.error(`نُشر الجدول وخُتم وأُرشف لكن فشل تسجيل التجاوز (${msg})`);
+      else toast.error(msg);
+    }
   }
   return <TimetableTestPanel y={y} d={d} run={run} engine={{ ...eng, unavailable: eng.un }} audit={audit} onApprove={approve} />;
 }

@@ -23,10 +23,11 @@ export function timetableErrors(existing: TimetableSlot[], rows: TimetableSlot[]
   });
   return [...errors];
 }
-export function assertTimetableSave(existing: TimetableSlot[], rows: TimetableSlot[], deleted: string[], override = false) {
+export function assertTimetableSave(existing: TimetableSlot[], rows: TimetableSlot[], deleted: string[], _override = false) {
   if (rows.some(s => !s.teacher_id || !s.subject.trim() || !s.grade.trim() || !s.section.trim() || !Number.isInteger(s.day) || s.day < 0 || s.day > 4 || !Number.isInteger(s.period) || s.period < 1 || s.period > 7)) throw new Error("أكمل المعلم والمادة والصف والفصل لكل حصة");
   const errors = timetableErrors(existing, rows, deleted);
-  if (errors.length && !override) throw new Error(errors.join("\n"));
+  // أخطاء timetableErrors كلها حجز مزدوج (معلم/فصل)؛ لا تُتجاوز حتى مع override، فالتجاوز لبقية تحذيرات التدقيق فقط
+  if (errors.length) throw new Error("لا يمكن الحفظ مع تعارض معلم/فصل:\n" + errors.join("\n"));
 }
 export async function saveTimetable(existing: TimetableSlot[], rows: TimetableSlot[], deleted: string[], override = false) {
   const normalized = rows.map(s => ({ ...s, ...normalizeClass(s.grade, s.section) }));
