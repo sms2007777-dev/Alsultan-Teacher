@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, Loader2, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import moeLogo from "@/assets/moe-official-logo.png";
-import type { QQuestion } from "@/lib/quality-surveys";
+import { LIKERT, type QQuestion } from "@/lib/quality-surveys";
 
 export const Route = createFileRoute("/q/$token")({
   head: () => ({
@@ -71,7 +71,7 @@ function QPage() {
                   <textarea value={(ans[q.id] as string) ?? ""} onChange={(e) => setAns({ ...ans, [q.id]: e.target.value })} rows={2} maxLength={1000} className="w-full rounded-lg border border-border bg-background px-3 py-2" />
                 ) : (
                   <div className="flex flex-wrap gap-2">
-                    {(q.options ?? []).map((o) => {
+                    {(q.type === "scale" ? LIKERT : (q.options ?? [])).map((o) => {
                       const multi = q.type === "multi"; const cur = ans[q.id];
                       const on = multi ? ((cur as string[]) ?? []).includes(o) : cur === o;
                       return <button type="button" key={o} onClick={() => setAns({ ...ans, [q.id]: multi ? (on ? ((cur as string[]) ?? []).filter((x) => x !== o) : [...((cur as string[]) ?? []), o]) : o })}
