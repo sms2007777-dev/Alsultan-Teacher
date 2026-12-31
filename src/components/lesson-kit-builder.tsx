@@ -8,7 +8,8 @@ import { toast } from "sonner";
 const subjects = ["لغتي", "الرياضيات", "العلوم", "الدراسات الإسلامية", "الدراسات الاجتماعية", "اللغة الإنجليزية", "المهارات الرقمية", "التربية الفنية", "التربية البدنية"];
 const grades = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
 const strategies = ["فكر–زاوج–شارك", "التعلم التعاوني", "التعلم باللعب", "المحطات التعليمية", "التعلم بالاستقصاء", "التعلم بالأقران", "العصف الذهني", "خرائط المفاهيم"];
-const DRAFT_KEY = "alsultan-lesson-kit-draft-v1";\nconst escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
+const DRAFT_KEY = "alsultan-lesson-kit-draft-v1";
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
 type Plan = { stage: string; minutes: number; activity: string; teacher: string; evidence: string };
 export function LessonKitBuilder() {
   const [subject,setSubject] = useState(subjects[0]);
@@ -19,10 +20,32 @@ export function LessonKitBuilder() {
   const [strategy,setStrategy] = useState(strategies[0]);
   const [notes,setNotes] = useState("");
   const [ready,setReady] = useState(false);
+  const [restored,setRestored] = useState(false);
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as Partial<{subject:string;grade:string;lesson:string;duration:number;outcome:string;strategy:string;notes:string;ready:boolean}>;
+        if (saved.subject && subjects.includes(saved.subject)) setSubject(saved.subject);
+        if (saved.grade && grades.includes(saved.grade)) setGrade(saved.grade);
+        if (typeof saved.lesson === "string") setLesson(saved.lesson);
+        if (typeof saved.duration === "number" && Number.isFinite(saved.duration)) setDuration(Math.max(20,Math.min(60,Math.round(saved.duration))));
+        if (typeof saved.outcome === "string") setOutcome(saved.outcome);
+        if (saved.strategy && strategies.includes(saved.strategy)) setStrategy(saved.strategy);
+        if (typeof saved.notes === "string") setNotes(saved.notes);
+        if (typeof saved.ready === "boolean") setReady(saved.ready);
+        setRestored(true);
+      }
+    } catch { toast.error("تعذر استعادة المسودة المحفوظة"); }
+  }, []);
   const plan = useMemo<Plan[]>(() => {
-    const d = Math.max(20,Math.min(60,duration||40));
-    const parts = [Math.round(d*.125),Math.round(d*.25),Math.round(d*.375),Math.round(d*.15)];
-    parts.push(d-parts.reduce((a,b)=>a+b,0));
+    const d = Math.max(20,Math.min(60,Math.round(duration||40)));
+    const weights = [12.5,25,37.5,15,10];
+    const raw = weights.map(w => d*w/100);
+    const parts = raw.map(Math.floor);
+    const order = raw.map((v,i)=>({i,rest:v-Math.floor(v)})).sort((a,b)=>b.rest-a.rest || a.i-b.i);
+    for (let i=0;i<d-parts.reduce((a,b)=>a+b,0);i++) parts[order[i].i]++;
+
     const title = lesson.trim() || "موضوع الدرس";
     return [
       {stage:"التهيئة والتحفيز",minutes:parts[0],activity:`اعرض صورة أو موقفًا قصيرًا مرتبطًا بـ «${title}»، واطرح سؤالًا يثير الفضول.`,teacher:"يربط خبرات الطلاب السابقة بموضوع الدرس ويستقبل التوقعات.",evidence:"مشاركة شفهية وتوقعات أولية."},
@@ -42,10 +65,19 @@ export function LessonKitBuilder() {
     const rows = plan.map(p=>`<tr><td>${escapeHtml(p.stage)}</td><td>${p.minutes} دقيقة</td><td>${escapeHtml(p.activity)}</td><td>${escapeHtml(p.evidence)}</td></tr>`).join("");
     return `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>خطة تنفيذ درس - ${escapeHtml(title)}</title><style>body{font-family:Arial,sans-serif;margin:28px;color:#17212b;line-height:1.7}h1,h2{color:#087f83}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ccd5d8;padding:9px;text-align:right;vertical-align:top}th{background:#e8f5f4}.meta{background:#f3f7f7;padding:12px;border-radius:8px}@media print{body{margin:12mm}}</style><h1>خطة تنفيذ الدرس</h1><div class="meta">المادة: ${escapeHtml(subject)} | الصف: ${escapeHtml(grade)} | الدرس: ${escapeHtml(title)} | الزمن: ${duration} دقيقة<br>ناتج التعلم: ${escapeHtml(outcome||"يحدد المعلم ناتج التعلم") }<br>الاستراتيجية: ${escapeHtml(strategy)}</div><h2>سير الحصة</h2><table><thead><tr><th>المرحلة</th><th>الزمن</th><th>إجراء التنفيذ</th><th>دليل التعلم</th></tr></thead><tbody>${rows}</tbody></table><h2>أسئلة التقويم</h2><ol>${questions.map(q=>`<li>${escapeHtml(q)}</li>`).join("")}</ol><h2>مراعاة الفروق الفردية</h2><p><b>دعم علاجي:</b> مثال محلول مع تلميحات متدرجة وتقليل عدد الخطوات.</p><p><b>مستوى أساسي:</b> تطبيق مستقل على مثال مشابه.</p><p><b>إثراء:</b> مسألة جديدة تتطلب تفسيرًا أو أكثر من طريقة للحل.</p><h2>ملاحظات المعلم</h2><p>${escapeHtml(notes||"—")}</p></html>`;
   };
+  function saveDraft() {
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({subject,grade,lesson,duration,outcome,strategy,notes,ready}));
+      toast.success("حُفظت الخطة في هذا الجهاز ويمكن استعادتها عند العودة");
+    } catch { toast.error("تعذر الحفظ؛ تحقق من مساحة التخزين وإعدادات المتصفح"); }
+  }
   function print() {
-    const w = window.open("","_blank","noopener,noreferrer");
-    if (!w) { toast.error("اسمح بفتح النوافذ المنبثقة لإعداد الطباعة"); return; }
-    w.document.write(html()); w.document.close(); w.focus(); w.onload=()=>w.print();
+    const w = window.open("", "_blank");
+    if (!w) { toast.error("تعذر فتح نافذة الطباعة؛ اسمح بالنوافذ المنبثقة لهذا الموقع ثم أعد المحاولة"); return; }
+    try {
+      w.document.open(); w.document.write(html()); w.document.close(); w.focus();
+      w.setTimeout(() => { try { w.print(); } catch { toast.error("تعذرت الطباعة من النافذة الجديدة"); } }, 600);
+    } catch { w.close(); toast.error("تعذر تجهيز صفحة الطباعة"); }
   }
   function download() {
     const blob = new Blob([html()],{type:"text/html;charset=utf-8"});
@@ -62,7 +94,7 @@ export function LessonKitBuilder() {
       <label className="space-y-1 text-sm font-semibold sm:col-span-2 lg:col-span-3">ناتج التعلم المتوقع<Textarea value={outcome} onChange={e=>setOutcome(e.target.value)} placeholder="مثال: أن يميز الطالب بين..." rows={2}/></label>
       <label className="space-y-1 text-sm font-semibold sm:col-span-2 lg:col-span-3">استراتيجية التدريس<select className="h-10 w-full rounded-md border border-input bg-background px-3" value={strategy} onChange={e=>setStrategy(e.target.value)}>{strategies.map(s=><option key={s}>{s}</option>)}</select></label>
     </div>
-    <div className="flex flex-wrap items-center gap-2"><div className="flex flex-wrap items-center gap-2"><Button onClick={()=>setReady(true)}><CalendarCheck className="h-4 w-4"/>إعداد خطة الحصة</Button><Button variant="outline" onClick={saveDraft}><Save className="h-4 w-4"/>حفظ المسودة</Button>{restored&&<span className="text-xs text-muted-foreground">تم استعادة مسودة محفوظة على هذا الجهاز</span>}</div><Button variant="outline" onClick={saveDraft}><Save className="h-4 w-4"/>حفظ المسودة</Button>{restored&&<span className="text-xs text-muted-foreground">توجد بيانات سابقة محفوظة على هذا الجهاز</span>}</div>
+    <div className="flex flex-wrap items-center gap-2"><div className="flex flex-wrap items-center gap-2"><div className="flex flex-wrap items-center gap-2"><Button onClick={()=>setReady(true)}><CalendarCheck className="h-4 w-4"/>إعداد خطة الحصة</Button><Button variant="outline" onClick={saveDraft}><Save className="h-4 w-4"/>حفظ المسودة</Button>{restored&&<span className="text-xs text-muted-foreground">تم استعادة مسودة محفوظة على هذا الجهاز</span>}</div><Button variant="outline" onClick={saveDraft}><Save className="h-4 w-4"/>حفظ المسودة</Button>{restored&&<span className="text-xs text-muted-foreground">تم استعادة مسودة محفوظة على هذا الجهاز</span>}</div><Button variant="outline" onClick={saveDraft}><Save className="h-4 w-4"/>حفظ المسودة</Button>{restored&&<span className="text-xs text-muted-foreground">توجد بيانات سابقة محفوظة على هذا الجهاز</span>}</div>
     {ready&&<div className="space-y-4 border-t border-border pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2"><div className="text-xs text-muted-foreground">مجموع أزمنة المراحل: {plan.reduce((sum,p)=>sum+p.minutes,0)} من {duration} دقيقة</div><h3 className="flex items-center gap-2 font-bold"><Target className="h-5 w-5 text-primary"/>خطة درس: {title}</h3><div className="flex gap-2"><Button variant="outline" onClick={download}><Download className="h-4 w-4"/>حفظ HTML</Button><Button onClick={print}><Printer className="h-4 w-4"/>طباعة / PDF</Button></div></div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{plan.map((p,i)=><article key={p.stage} className="rounded-xl border border-border bg-background p-3"><div className="flex items-center justify-between gap-2"><b>{i+1}. {p.stage}</b><span className="text-xs font-bold text-primary">{p.minutes} د</span></div><p className="mt-2 text-sm">{p.activity}</p><p className="mt-2 text-xs text-muted-foreground">دور المعلم: {p.teacher}</p><p className="mt-1 text-xs text-muted-foreground">دليل التعلم: {p.evidence}</p></article>)}</div>
