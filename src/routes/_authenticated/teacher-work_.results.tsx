@@ -1,3 +1,6 @@
+import { pendingRemedialPlans, signableRemedialPlans } from '@/lib/pending-remedial-plans';
+import { loadPlanApprovalKeys } from '@/lib/pending-remedial-plans.data';
+import { getMyIdentity } from '@/lib/identity-cache';
 import { PlanApprovalAlerts } from "@/components/plan-approval-alerts";
 import { TeacherFollowup } from "@/components/teacher-followup";
 import { SessionNeeds } from "@/components/session-needs";
@@ -51,6 +54,8 @@ export const Route = createFileRoute("/_authenticated/teacher-work_/results")({
     ...(typeof raw["weakTeacher"] === "string" ? { weakTeacher: raw["weakTeacher"] } : {}),
     ...(typeof raw["weakQ"] === "string" ? { weakQ: raw["weakQ"] } : {}),
     ...(typeof raw["plans"] === "string" ? { plans: raw["plans"] } : {}),
+    ...(typeof raw["openAnalysis"] === "string" ? { openAnalysis: raw["openAnalysis"] } : {}),
+    ...(typeof raw["openPlan"] === "string" ? { openPlan: raw["openPlan"] } : {}),
   }),
   beforeLoad: ({ context }) => {
     if (!context.isAdmin && !context.isTeacher) throw redirect({ to: "/dashboard" });
@@ -71,7 +76,7 @@ export const Route = createFileRoute("/_authenticated/teacher-work_/results")({
 type Student = { name: string; score: number | null; unclear?: boolean };
 type Th = { struggling: number; low: number; mid: number };
 type Analysis = {
-  id?: string; title: string; plan_title: string; subject: string; grade: string; section: string; exam_type: string;
+  teacher_ids?: string[]; id?: string; title: string; plan_title: string; subject: string; grade: string; section: string; exam_type: string;
   exam_date: string | null; max_score: number; target_pct: number; thresholds: Th; students: Student[]; ai: ResultsAI | null; baseline_id: string | null; created_at?: string; updated_at?: string;
 };
 const blank = (): Analysis => ({ title: "", plan_title: "", subject: "", grade: "", section: "", exam_type: "", exam_date: null, max_score: 100, target_pct: 80, thresholds: { struggling: 50, low: 65, mid: 85 }, students: [], ai: null, baseline_id: null });
@@ -186,7 +191,7 @@ function ResultsPage() {
   const [busy, setBusy] = useState("");
   const [showTh, setShowTh] = useState(false);
   const [strug, setStrug] = useState(false);
-  const [showPlans, setShowPlans] = useState(folderSearch.plans === "pending");
+  const [showPlans, setShowPlans] = useState(Boolean(folderSearch.plans));
   const [enrDoc, setEnrDoc] = useState(false);
   const [parent, setParent] = useState<{ a: Analysis; p: Plan; whole?: { score: number; max: number } | undefined } | null>(null);
   const [steps, setSteps] = useState<{ a: Analysis; p: Plan } | null>(null);
@@ -239,6 +244,32 @@ function ResultsPage() {
   const { isAdmin } = Route.useRouteContext() as any;
   const [me, setMe] = useState<string | null>(null);
   const [myName, setMyName] = useState("");
+  const [myTeacherId, setMyTeacherId] = useState<string | null>(null);
+  const [identityReady, setIdentityReady] = useState(false);
+  const [approvalKeys, setApprovalKeys] = useState<Set<string> | null>(null);
+  const [approvalError, setApprovalError] = useState(false);
+  const pendingOnly = folderSearch.plans === "pending";
+  const myAnalyses = useMemo(() => isAdmin ? list : list.filter(a => myTeacherId && a.teacher_ids?.includes(myTeacherId)), [isAdmin, list, myTeacherId]);
+  useEffect(() => {
+    if (!pendingOnly || listLoading || !identityReady) return;
+    let active = true;
+    setApprovalKeys(null); setApprovalError(false);
+    const candidates = signableRemedialPlans(myAnalyses, a => (wizOf(a).plans ?? []) as Plan[]);
+    void loadPlanApprovalKeys(candidates.map(({ a, p }) => p.originAnalysisId || a.id!)).then(keys => { if (active) setApprovalKeys(keys); }).catch(() => { if (active) setApprovalError(true); });
+    return () => { active = false; };
+  }, [pendingOnly, listLoading, myAnalyses, identityReady]);
+  const pendingRows = useMemo(() => approvalKeys ? pendingRemedialPlans(myAnalyses, a => (wizOf(a).plans ?? []) as Plan[], approvalKeys) : [], [myAnalyses, approvalKeys]);
+  const closeSteps = () => {
+    setSteps(null);
+    if (folderSearch.openPlan || folderSearch.openAnalysis) void folderNavigate({ search: prev => ({ ...prev, openPlan: undefined, openAnalysis: undefined }), replace: true });
+  };
+  useEffect(() => {
+    if (!pendingOnly || !approvalKeys || listLoading || listError || !folderSearch.openPlan || !folderSearch.openAnalysis) return;
+    const hit = pendingRows.find(({ a, p }) => a.id === folderSearch.openAnalysis && p.id === folderSearch.openPlan);
+    if (hit) setSteps({ a: hit.a, p: hit.p });
+    else { toast.info("هذه الخطة لم تعد تنتظر التوقيع؛ حُدّثت القائمة."); closeSteps(); }
+  }, [pendingOnly, approvalKeys, listLoading, listError, pendingRows, folderSearch.openPlan, folderSearch.openAnalysis]);
+  useEffect(() => { if (folderSearch.plans) setShowPlans(true); }, [folderSearch.plans]);
   // مواد التقويم من ١٠٠: نتيجتها النهائية معدل الفترتين، تُحفظ تلقائيًا في تحليل الاختبار النهائي وتتحدث عند تعديل درجات الفترتين.
   useEffect(() => {
     // المعلم قد لا يرى تحليل الفترة الأولى؛ لا يسمح له استبدال النهائي بناتج عرض ناقص.
@@ -258,7 +289,11 @@ function ResultsPage() {
     })();
     return () => { active = false; };
   }, [list, listLoading, listError, isAdmin]);
-  useEffect(() => { void load(); void supabase.auth.getUser().then(async ({ data }) => { setMe(data.user?.id ?? null); if (data.user) { const { data: t } = await supabase.from("teachers").select("full_name").eq("user_id", data.user.id).maybeSingle(); if (t?.full_name) setMyName(t.full_name.trim()); } }); }, []);
+  useEffect(() => { void load(); void supabase.auth.getUser().then(async ({ data }) => {
+    setMe(data.user?.id ?? null);
+    if (data.user) { const identity = await getMyIdentity(data.user.id); setMyName(identity.teacherName ?? ""); setMyTeacherId(identity.teacherId); }
+    setIdentityReady(true);
+  }).catch(() => { setIdentityReady(true); }); }, []);
 
 
   const st = useMemo(() => (cur ? stats(cur) : null), [cur]);
@@ -412,7 +447,7 @@ function ResultsPage() {
         ) : enrDoc ? (
           <EnrichmentDocs isAdmin={!!isAdmin} onBack={() => setEnrDoc(false)} />
         ) : showPlans ? (
-          <div className="ra-screen"><PlansHub initialTeacher={folderSearch.plans === "pending" && !isAdmin ? myName : ""} onEnrich={() => setEnrDoc(true)} groups={planGroups.filter((g) => match(g.a, pq) || g.plans.some((p: any) => JSON.stringify(p).includes(pq.trim())))} q={pq} setQ={setPq} onBack={() => setShowPlans(false)} onPrint={(a, p) => doPrint({ kind: "plan", a, p })} onParent={(a, p) => setParent({ a, p })} onSteps={(a,p) => setSteps({a,p})} onOpen={(a) => { setShowPlans(false); setCur(a); }} /></div>
+          <div className="ra-screen"><PlansHub pendingOnly={pendingOnly} pendingLoading={pendingOnly && (listLoading || !identityReady || !approvalKeys)} pendingError={Boolean(listError) || approvalError} onRetry={() => void load()} initialTeacher={!pendingOnly && !isAdmin ? myName : ""} onEnrich={() => setEnrDoc(true)} groups={(pendingOnly ? myAnalyses.map(a => ({ a, plans: pendingRows.filter(r => r.a.id === a.id).map(r => r.p) })).filter(g => g.plans.length) : planGroups).filter((g) => match(g.a, pq) || g.plans.some((p: any) => JSON.stringify(p).includes(pq.trim())))} q={pq} setQ={setPq} onBack={() => { setShowPlans(false); void folderNavigate({ search: prev => ({ ...prev, plans: undefined, openPlan: undefined, openAnalysis: undefined }), replace: true }); }} onPrint={(a, p) => doPrint({ kind: "plan", a, p })} onParent={(a, p) => setParent({ a, p })} onSteps={(a,p) => setSteps({a,p})} onOpen={(a) => { setShowPlans(false); setCur(a); }} /></div>
         ) : (
           <div className="ra-screen">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -455,7 +490,7 @@ function ResultsPage() {
       </main>
       <Dialog open={!!oldVersion} onOpenChange={open=>{if(!open)setOldVersion(null);}}><DialogContent dir="rtl" className="max-h-[85vh] overflow-y-auto"><DialogTitle>{oldVersion?.title}</DialogTitle><DialogDescription>نسخة محفوظة للاطلاع دون تغيير النتائج الحالية.</DialogDescription>{oldVersion && <><p>{oldVersion.analysis.subject} · {oldVersion.analysis.grade}</p><table className="w-full text-sm"><thead><tr><th className="text-right">الطالب</th><th>الدرجة</th></tr></thead><tbody>{oldVersion.analysis.students.map((s,i)=><tr key={i}><td className="py-2">{s.name}</td><td className="text-center">{s.score??'لم تُرصد'} / {oldVersion.analysis.max_score}</td></tr>)}</tbody></table>{((wizOf(oldVersion.analysis).plans??[]) as Plan[]).map(p=><section key={p.id} className="rounded-lg border border-border p-3"><h3 className="font-bold">{p.title}</h3><p>{p.students.join('، ')}</p><p>{p.skills}</p><p>{p.activities}</p><p>{p.notes}</p></section>)}</>}</DialogContent></Dialog>
       <div className="ra-quick">{pp?.kind === "analysis" ? <AnalysisPrintDoc a={pp.a} /> : pp?.kind === "plan" ? <PlanQuickPrint a={pp.a} p={pp.p} /> : null}</div>
-      {steps && <RemedialOfficialEditor analysisId={steps.a.id} plan={steps.p} currentScore={studentsOf(steps.a).find(s => s.n === steps.p.students[0])?.score ?? null} currentMax={Number(wizOf(steps.a).set?.max) || steps.a.max_score} currentPeriod={wizInfo(steps.a).period} onClose={() => setSteps(null)} onSaved={() => { void load(); }} />}
+      {steps && <RemedialOfficialEditor analysisId={steps.a.id} plan={steps.p} currentScore={studentsOf(steps.a).find(s => s.n === steps.p.students[0])?.score ?? null} currentMax={Number(wizOf(steps.a).set?.max) || steps.a.max_score} currentPeriod={wizInfo(steps.a).period} onClose={closeSteps} onSaved={() => { closeSteps(); void load(); }} />}
       {parent && <ParentCards analysisId={parent.a.id} analyses={list} key={`${parent.a.id}-${parent.p.id}`} plan={parent.p} students={studentsOf(parent.a)} max={Number(wizOf(parent.a).set?.max) || parent.a.max_score} info={{ subject: parent.a.subject, grade: gradeDisplay(parent.a.grade), school: wizInfo(parent.a).school, teacher: wizInfo(parent.a).teacher, whole: parent.whole }} onClose={() => setParent(null)} onSave={async (name, draft) => {
         if (!parent.a.id) throw new Error("missing analysis");
         const wizard = wizOf(parent.a);
@@ -541,7 +576,7 @@ function PlanQuickPrint({ a, p }: { a: Analysis; p: Plan }) {
 
 /** شاشة الخطط العلاجية والدعم المولدة من كل التحليلات المحفوظة */
 const isSupportPlan = (p: Plan) => p.type === "rem" && p.title.trim().startsWith("خطة دعم");
-function PlansHub({ onEnrich, groups: allGroups, onBack, onPrint, onOpen, onParent, onSteps, q, setQ, initialTeacher = "" }: { initialTeacher?: string; onEnrich: () => void; q: string; setQ: (v: string) => void; groups: { a: Analysis; plans: Plan[] }[]; onBack: () => void; onPrint: (a: Analysis, p: Plan) => void; onOpen: (a: Analysis) => void; onParent: (a: Analysis, p: Plan) => void; onSteps: (a: Analysis, p: Plan) => void }) {
+function PlansHub({ onEnrich, groups: allGroups, onBack, onPrint, onOpen, onParent, onSteps, q, setQ, initialTeacher = "", pendingOnly = false, pendingLoading = false, pendingError = false, onRetry }: { pendingOnly?: boolean; pendingLoading?: boolean; pendingError?: boolean; onRetry: () => void; initialTeacher?: string; onEnrich: () => void; q: string; setQ: (v: string) => void; groups: { a: Analysis; plans: Plan[] }[]; onBack: () => void; onPrint: (a: Analysis, p: Plan) => void; onOpen: (a: Analysis) => void; onParent: (a: Analysis, p: Plan) => void; onSteps: (a: Analysis, p: Plan) => void }) {
   const [kind, setKind] = useState<"rem" | "sup">("rem");
   const [teacher, setTeacher] = useState<string | null>(null);
   useEffect(() => { if (initialTeacher) setTeacher(initialTeacher); }, [initialTeacher]);
@@ -554,21 +589,21 @@ function PlansHub({ onEnrich, groups: allGroups, onBack, onPrint, onOpen, onPare
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="text-2xl font-extrabold text-primary">{kindLabel}</h1><p className="text-sm text-muted-foreground">جميع الخطط المولدة من تحليلات النتائج المحفوظة — اطبع أي خطة مباشرة.</p></div>
-        <div className="flex gap-2"><button onClick={onEnrich} className="inline-flex h-11 items-center gap-2 rounded-lg bg-gold px-4 font-bold text-primary">✨ الخطط الإثرائية</button><button onClick={onBack} className="inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 font-bold text-primary"><ArrowRight className="h-4 w-4" /> رجوع</button></div>
+        <div><h1 className="text-2xl font-extrabold text-primary">{pendingOnly ? "خطط تنتظر توقيعك" : kindLabel}</h1><p className="text-sm text-muted-foreground">{pendingOnly ? pendingLoading ? "جارٍ تحميل الخطط المنتظرة للتوقيع…" : pendingError ? "تعذر التأكد من عدد الخطط؛ أعد المحاولة." : `الخطط غير الموقعة فقط (${ar(allGroups.reduce((n, g) => n + g.plans.length, 0))}) — افتح الخطة لإعدادها وتوقيعها.` : "جميع الخطط المولدة من تحليلات النتائج المحفوظة — اطبع أي خطة مباشرة."}</p></div>
+        <div className="flex gap-2">{!pendingOnly && <button onClick={onEnrich} className="inline-flex h-11 items-center gap-2 rounded-lg bg-gold px-4 font-bold text-primary">✨ الخطط الإثرائية</button>}<button onClick={onBack} className="inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 font-bold text-primary"><ArrowRight className="h-4 w-4" /> رجوع</button></div>
       </div>
-      <div role="group" aria-label="نوع الخطط" className="flex gap-2 border-b border-border pb-3">{(["rem", "sup"] as const).map((k) => <Button key={k} variant={kind === k ? "default" : "outline"} aria-pressed={kind === k} onClick={() => { setKind(k); setTeacher(null); }}>{k === "rem" ? "الخطط العلاجية" : "خطط الدعم"} ({ar(allGroups.reduce((n, g) => n + g.plans.filter((p) => p.type === "rem" && (k === "sup") === isSupportPlan(p)).length, 0))})</Button>)}</div>
-      <PlanApprovalAlerts groups={groups} />
-      {kind === "rem" && <DiagnosticPlans />}
-      {teachers.length > 1 && (
+      {!pendingOnly && <div role="group" aria-label="نوع الخطط" className="flex gap-2 border-b border-border pb-3">{(["rem", "sup"] as const).map((k) => <Button key={k} variant={kind === k ? "default" : "outline"} aria-pressed={kind === k} onClick={() => { setKind(k); setTeacher(null); }}>{k === "rem" ? "الخطط العلاجية" : "خطط الدعم"} ({ar(allGroups.reduce((n, g) => n + g.plans.filter((p) => p.type === "rem" && (k === "sup") === isSupportPlan(p)).length, 0))})</Button>)}</div>}
+      {!pendingOnly && <PlanApprovalAlerts groups={groups} />}
+      {!pendingOnly && kind === "rem" && <DiagnosticPlans />}
+      {!pendingOnly && teachers.length > 1 && (
         <div role="group" aria-label="تصفية حسب المعلم" className="flex flex-wrap gap-2">
           <Button size="sm" variant={teacher === null ? "default" : "outline"} aria-pressed={teacher === null} onClick={() => setTeacher(null)}>جميع المعلمين ({ar(kindGroups.reduce((n, g) => n + g.plans.length, 0))})</Button>
           {teachers.map(([t, n]) => <Button key={t} size="sm" variant={teacher === t ? "default" : "outline"} aria-pressed={teacher === t} onClick={() => setTeacher(teacher === t ? null : t)}>{t} ({ar(n)})</Button>)}
         </div>
       )}
       <SearchBox q={q} setQ={setQ} ph="ابحث عن خطة بالمادة أو الصف أو المعلم أو محتوى الخطة" />
-      {!groups.length ? <p className="rounded-2xl border border-border bg-card p-5 text-center text-sm text-muted-foreground">لا توجد {kindLabel} بعد — افتح أي تحليل ثم انتقل إلى خطوة «الخطط العلاجية والدعم» وولّد الخطط.</p> : (
-        <GradeFolders items={groups} grade={gradeOfA} prefix="خطط" count={(g) => g.plans.length} searching={!!q.trim()} render={(gs) => <div className="space-y-5">
+      {pendingOnly && pendingError ? <div role="alert"><p>تعذر تحميل الخطط المنتظرة للتوقيع.</p><Button onClick={onRetry}>إعادة تحميل الخطط</Button></div> : pendingOnly && pendingLoading ? <p role="status">جارٍ تحميل الخطط المنتظرة للتوقيع…</p> : !groups.length ? <p className="rounded-2xl border border-border bg-card p-5 text-center text-sm text-muted-foreground">{pendingOnly ? "لا توجد خطط تنتظر توقيعك حاليًا." : `لا توجد ${kindLabel} بعد — افتح أي تحليل ثم انتقل إلى خطوة «الخطط العلاجية والدعم» وولّد الخطط.`}</p> : (
+        <GradeFolders items={groups} grade={gradeOfA} prefix="خطط" count={(g) => g.plans.length} searching={pendingOnly || !!q.trim()} render={(gs) => <div className="space-y-5">
           {gs.map((g) => (
             <section key={g.a.id} className="rounded-2xl border border-border bg-card p-4 sm:p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -589,7 +624,7 @@ function PlansHub({ onEnrich, groups: allGroups, onBack, onPrint, onOpen, onPare
                     </div>
                     <button onClick={() => onPrint(g.a, p)} className="mt-3 inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground"><Printer className="h-4 w-4" /> طباعة سريعة</button>
                     {p.type === "rem" && <Button variant="outline" size="sm" className="mt-2" onClick={() => onParent(g.a, p)}>بطاقات ولي الأمر</Button>}
-                    {p.type === "rem" && <Button variant="outline" size="sm" className="mt-2" onClick={() => onSteps(g.a,p)}>خطوات الخطة واعتمادها</Button>}
+                    {p.type === "rem" && (pendingOnly ? <Link to="/teacher-work/results" search={{ plans: "pending", openAnalysis: g.a.id!, openPlan: p.id }} className="mt-2 rounded-lg border border-border p-2 text-center text-sm font-bold text-primary">فتح للتوقيع</Link> : <Button variant="outline" size="sm" className="mt-2" onClick={() => onSteps(g.a,p)}>خطوات الخطة واعتمادها</Button>)}
                   </div>
                 ))}
               </div>
