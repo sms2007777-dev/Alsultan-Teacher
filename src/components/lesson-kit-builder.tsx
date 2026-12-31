@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { CalendarCheck, ClipboardList, Download, Printer, Sparkles, Target } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { CalendarCheck, ClipboardList, Download, Printer, Save, Sparkles, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -8,7 +8,7 @@ import { toast } from "sonner";
 const subjects = ["لغتي", "الرياضيات", "العلوم", "الدراسات الإسلامية", "الدراسات الاجتماعية", "اللغة الإنجليزية", "المهارات الرقمية", "التربية الفنية", "التربية البدنية"];
 const grades = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
 const strategies = ["فكر–زاوج–شارك", "التعلم التعاوني", "التعلم باللعب", "المحطات التعليمية", "التعلم بالاستقصاء", "التعلم بالأقران", "العصف الذهني", "خرائط المفاهيم"];
-const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
+const DRAFT_KEY = "alsultan-lesson-kit-draft-v1";\nconst escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
 type Plan = { stage: string; minutes: number; activity: string; teacher: string; evidence: string };
 export function LessonKitBuilder() {
   const [subject,setSubject] = useState(subjects[0]);
@@ -62,9 +62,9 @@ export function LessonKitBuilder() {
       <label className="space-y-1 text-sm font-semibold sm:col-span-2 lg:col-span-3">ناتج التعلم المتوقع<Textarea value={outcome} onChange={e=>setOutcome(e.target.value)} placeholder="مثال: أن يميز الطالب بين..." rows={2}/></label>
       <label className="space-y-1 text-sm font-semibold sm:col-span-2 lg:col-span-3">استراتيجية التدريس<select className="h-10 w-full rounded-md border border-input bg-background px-3" value={strategy} onChange={e=>setStrategy(e.target.value)}>{strategies.map(s=><option key={s}>{s}</option>)}</select></label>
     </div>
-    <Button onClick={()=>setReady(true)}><CalendarCheck className="h-4 w-4"/>إعداد خطة الحصة</Button>
+    <div className="flex flex-wrap items-center gap-2"><Button onClick={()=>setReady(true)}><CalendarCheck className="h-4 w-4"/>إعداد خطة الحصة</Button><Button variant="outline" onClick={saveDraft}><Save className="h-4 w-4"/>حفظ المسودة</Button>{restored&&<span className="text-xs text-muted-foreground">توجد بيانات سابقة محفوظة على هذا الجهاز</span>}</div>
     {ready&&<div className="space-y-4 border-t border-border pt-4">
-      <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 font-bold"><Target className="h-5 w-5 text-primary"/>خطة درس: {title}</h3><div className="flex gap-2"><Button variant="outline" onClick={download}><Download className="h-4 w-4"/>حفظ HTML</Button><Button onClick={print}><Printer className="h-4 w-4"/>طباعة / PDF</Button></div></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><div className="text-xs text-muted-foreground">مجموع أزمنة المراحل: {plan.reduce((sum,p)=>sum+p.minutes,0)} من {duration} دقيقة</div><h3 className="flex items-center gap-2 font-bold"><Target className="h-5 w-5 text-primary"/>خطة درس: {title}</h3><div className="flex gap-2"><Button variant="outline" onClick={download}><Download className="h-4 w-4"/>حفظ HTML</Button><Button onClick={print}><Printer className="h-4 w-4"/>طباعة / PDF</Button></div></div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{plan.map((p,i)=><article key={p.stage} className="rounded-xl border border-border bg-background p-3"><div className="flex items-center justify-between gap-2"><b>{i+1}. {p.stage}</b><span className="text-xs font-bold text-primary">{p.minutes} د</span></div><p className="mt-2 text-sm">{p.activity}</p><p className="mt-2 text-xs text-muted-foreground">دور المعلم: {p.teacher}</p><p className="mt-1 text-xs text-muted-foreground">دليل التعلم: {p.evidence}</p></article>)}</div>
       <div className="grid gap-3 md:grid-cols-2"><div className="rounded-xl bg-muted/40 p-3"><h4 className="mb-2 font-bold"><ClipboardList className="ms-1 inline h-4 w-4"/>أسئلة تقويم مقترحة</h4><ol className="list-inside list-decimal space-y-2 text-sm">{questions.map(q=><li key={q}>{q}</li>)}</ol></div><div className="rounded-xl bg-muted/40 p-3"><h4 className="mb-2 font-bold">مراعاة الفروق الفردية</h4><p className="text-sm"><b>علاجي:</b> مثال محلول وتلميحات متدرجة.</p><p className="mt-2 text-sm"><b>أساسي:</b> تطبيق مستقل على مثال مشابه.</p><p className="mt-2 text-sm"><b>إثرائي:</b> تحدٍ جديد يتطلب تفسيرًا أو أكثر من طريقة.</p></div></div>
       <label className="block space-y-1 text-sm font-semibold">ملاحظات المعلم<Textarea rows={2} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="أضف ملاحظاتك قبل الطباعة"/></label>
