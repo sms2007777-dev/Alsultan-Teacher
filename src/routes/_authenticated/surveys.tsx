@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
 import { printPageWithOptions } from "@/lib/print";
 import { ar } from "@/lib/schedule-utils";
-import { fetchAllRows, IDEA_LIBRARY, LIKERT, likertScore, QUALITY_TEMPLATES, STANDARD_AXES, axisStats, impactLabel, interpret, type QIndividual, type QOverall, type QPlanItem, type QQuestion } from "@/lib/quality-surveys";
+import { fetchAllRows, IDEA_LIBRARY, LIKERT, likertScore, QUALITY_TEMPLATES, STANDARD_AXES, TEACHER_SEMESTER_SURVEY, axisStats, impactLabel, interpret, type QIndividual, type QOverall, type QPlanItem, type QQuestion } from "@/lib/quality-surveys";
 import { analyzeQualityResponse, analyzeQualitySurvey, generateImprovementIdeas, generateQualityQuestions } from "@/lib/quality-surveys.functions";
 import { SurveyPdfImport } from "@/components/survey-pdf-import";
 import { SURVEY_AUDIENCES, toggleSurveyAudience } from "@/lib/survey-pdf";
@@ -48,7 +48,13 @@ export function SurveysPage({ embedded = false }: { embedded?: boolean }) {
   useEffect(() => { void load(); }, []);
 
   async function create(tpl?: { key: string; title: string; audience: string }) {
-    const { data, error } = await supabase.from("quality_surveys").insert({ template_key: tpl?.key ?? "custom", title: tpl?.title ?? "استبانة جديدة", audience: tpl?.audience ?? "" }).select("id").single();
+    const preset = tpl?.key === "teachers_semester_impact" ? TEACHER_SEMESTER_SURVEY : null;
+    const { data, error } = await supabase.from("quality_surveys").insert({
+      template_key: tpl?.key ?? "custom",
+      title: tpl?.title ?? "استبانة جديدة",
+      audience: tpl?.audience ?? "",
+      ...(preset ? { intro: preset.intro, idea: preset.idea, questions: preset.questions } : {}),
+    }).select("id").single();
     if (error) { toast.error("تعذر الإنشاء"); return; }
     await load(); setSel(data.id); setTab("edit");
   }
