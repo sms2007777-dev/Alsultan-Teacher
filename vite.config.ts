@@ -27,13 +27,21 @@ const baseConfig = defineConfig({
   },
 });
 
+// Public (browser-safe) connection settings, used only when the environment file has not been
+// restored yet at startup; otherwise the bundle is built without them and the app shows a blank screen.
+const PUBLIC_FALLBACK = {
+  url: "https://c--b1b47916-4298-44ab-a594-efdd13ef7935-prod.lovable.cloud",
+  key: "sb_publishable_ftEQzEUL-oGvz4bgebQ-0A_em1Tjbod",
+};
+
 export default async (env: ConfigEnv) => {
   const config = await baseConfig(env);
   const values = loadEnv(env.mode, process.cwd(), "");
   // Only public connection settings belong in the browser bundle, never private keys.
   const publicSettings = {
-    VITE_SUPABASE_URL: values['VITE_SUPABASE_URL'] || values['SUPABASE_URL'],
-    VITE_SUPABASE_PUBLISHABLE_KEY: values['VITE_SUPABASE_PUBLISHABLE_KEY'] || values['SUPABASE_PUBLISHABLE_KEY'],
+    VITE_SUPABASE_URL: values['VITE_SUPABASE_URL'] || values['SUPABASE_URL'] || PUBLIC_FALLBACK.url,
+    VITE_SUPABASE_PUBLISHABLE_KEY:
+      values['VITE_SUPABASE_PUBLISHABLE_KEY'] || values['SUPABASE_PUBLISHABLE_KEY'] || PUBLIC_FALLBACK.key,
   };
   const definitions: Record<string, string> = {};
   for (const [key, value] of Object.entries(publicSettings)) {
