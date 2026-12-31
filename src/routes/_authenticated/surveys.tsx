@@ -1,12 +1,12 @@
 import { FunctionGrid, FunctionCard } from "@/components/function-navigation";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, BarChart3, Copy, Lightbulb, Loader2, Lock, Plus, Printer, Save, Sparkles, Trash2, Unlock, User, Wand2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PrintHeader } from "@/components/print-header";
-import { printPage } from "@/lib/print";
+import { printPageWithOptions } from "@/lib/print";
 import { ar } from "@/lib/schedule-utils";
 import { fetchAllRows, IDEA_LIBRARY, LIKERT, likertScore, QUALITY_TEMPLATES, STANDARD_AXES, axisStats, impactLabel, interpret, type QIndividual, type QOverall, type QPlanItem, type QQuestion } from "@/lib/quality-surveys";
 import { analyzeQualityResponse, analyzeQualitySurvey, generateImprovementIdeas, generateQualityQuestions } from "@/lib/quality-surveys.functions";
@@ -191,7 +191,16 @@ function Results({ s, all, resps, reload }: { s: Survey; all: Survey[]; resps: R
   const [busy, setBusy] = useState<string | null>(null);
   const [cmp, setCmp] = useState<string>("");
   const [openR, setOpenR] = useState<string | null>(null);
+  const reportRef = useRef<HTMLDivElement>(null);
   const others = all.filter((x) => x.id !== s.id);
+
+  async function printReport() {
+    try {
+      await printPageWithOptions({ source: reportRef.current ?? undefined });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "تعذرت الطباعة؛ أعد المحاولة.");
+    }
+  }
 
   const stats = useMemo(() => s.questions.filter((q) => q.type !== "text").map((q) => {
     const vals = resps.flatMap((r) => {
@@ -248,10 +257,10 @@ function Results({ s, all, resps, reload }: { s: Survey; all: Survey[]; resps: R
           {others.map((o) => <option key={o.id} value={o.id}>مقارنة مع: {o.title}</option>)}
         </select>
         <button onClick={() => void runAll()} disabled={!!busy || !resps.length} className="inline-flex items-center gap-1 rounded-lg bg-gold px-4 py-2 text-sm font-bold text-primary disabled:opacity-50">{busy === "all" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}تحليل جماعي</button>
-        <button onClick={() => printPage()} className="inline-flex items-center gap-1 rounded-lg border border-border px-4 py-2 text-sm"><Printer className="h-4 w-4" />طباعة التقرير</button>
+        <button type="button" onClick={() => void printReport()} className="inline-flex items-center gap-1 rounded-lg border border-border px-4 py-2 text-sm"><Printer className="h-4 w-4" />طباعة التقرير</button>
       </div>
 
-      <div className="space-y-4 rounded-2xl border border-border bg-card p-4 print:border-0 print:p-0">
+      <div ref={reportRef} className="space-y-4 rounded-2xl border border-border bg-card p-4 print:border-0 print:p-0">
         <div className="hidden print:block"><PrintHeader /></div>
         <div className="text-center"><h2 className="font-display text-xl font-bold">تقرير نتائج: {s.title}</h2><p className="text-xs text-muted-foreground">الفئة: {s.audience || "—"} · عدد المستجيبين: {ar(resps.length)}</p></div>
         {!resps.length ? <p className="text-center text-sm text-muted-foreground">لا توجد استجابات بعد.</p> : (
