@@ -51,6 +51,6 @@ export function strategyReportHtml(input: ReportInput) {
     .sr-footer{display:flex;justify-content:space-between;border-top:1px solid var(--sr-line);padding-top:2mm;margin-top:auto;font-size:7.5pt;color:#53617F;break-inside:avoid}
     .sr-photos{display:grid;grid-template-columns:1fr 1fr;gap:5mm;margin-top:3mm}.sr-photos figure{margin:0;border:1px solid var(--sr-line);border-radius:2mm;padding:2mm;break-inside:avoid}.sr-photos img{display:block;width:100%;height:70mm;object-fit:contain}.sr-photos figcaption{display:grid;text-align:center;font-size:8pt;line-height:1.4;gap:1mm;padding-top:2mm;overflow-wrap:anywhere}.sr-photos figcaption span{color:#53617F}
     @media screen{body{margin:0;background:#EAEFF8}.sr-document{padding:20mm 0 8mm}.sr-page{margin:0 auto 6mm;box-shadow:0 2px 14px #0B1F5C18}}
-    @media print{body{margin:0!important}.sr-document{padding:0}.sr-page{margin:0;box-shadow:none;print-color-adjust:exact}#sultan-print-footer{display:none!important}}
+    @media print{body{margin:0!important}.sr-document{padding:0}.sr-page{margin:0;box-shadow:none;print-color-adjust:exact}body #sultan-print-footer{display:none!important}}
   </style></head><body><main class="sr-document">${first}${second}${photoPages.join('')}</main></body></html>`;
 }
