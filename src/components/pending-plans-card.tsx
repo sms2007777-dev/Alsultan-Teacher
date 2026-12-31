@@ -59,9 +59,9 @@ export function PendingPlansCard({ uid }: { uid: string }) {
   }, [uid, retry]);
 
   if (error) return <section className="ds-card mt-6 rounded-2xl border border-border bg-card p-5"><p>تعذر تحميل الخطط المنتظرة للتوقيع.</p><button className="mt-2 font-bold text-primary" onClick={() => setRetry(n => n + 1)}>إعادة تحميل الخطط</button></section>;
-  if (state === undefined || state === null || state.total === 0) return null;
+  if (state === undefined || state === null) return null;
   const done = state.total - state.pending;
-  const pct = Math.round((done / state.total) * 100);
+  const pct = state.total ? Math.round((done / state.total) * 100) : 0;
 
   if (state.pending === 0) {
     return (
@@ -69,7 +69,7 @@ export function PendingPlansCard({ uid }: { uid: string }) {
         <span className="grid size-10 place-items-center rounded-xl bg-tech/15 text-tech"><CheckCircle2 className="h-5 w-5" aria-hidden="true" /></span>
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-lg font-extrabold">الخطط العلاجية</h2>
-          <p className="text-xs text-muted-foreground">اعتمدت جميع خططك المسندة إليك ({ar(state.total)}) — لا توجد خطط تنتظر توقيعك.</p>
+          <p className="text-xs text-muted-foreground">{state.total ? `اعتمدت جميع خططك المسندة إليك (${ar(state.total)}) — لا توجد خطط تنتظر توقيعك.` : "لا توجد خطط علاجية تنتظر توقيعك حاليًا (٠)."}</p>
         </div>
         <Link to="/teacher-work/results" search={{ plans: "all" }} className="rounded-full border border-tech/50 px-4 py-2 text-xs font-bold text-tech transition hover:bg-tech/10">عرض خططي</Link>
       </section>
@@ -85,7 +85,7 @@ export function PendingPlansCard({ uid }: { uid: string }) {
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-xl font-extrabold text-primary sm:text-2xl">
-            لديك {ar(state.pending)} {state.pending === 1 ? "خطة علاجية تنتظر" : state.pending === 2 ? "خطتان علاجيتان تنتظران" : "خطط علاجية تنتظر"} توقيعك
+            خطط علاجية تنتظر توقيعك: {ar(state.pending)}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             اعتمدها الآن ليظهر أثرها للمشرف وتبدأ متابعتها{state.subjects.length ? <> · {state.subjects.join("، ")}</> : null}
