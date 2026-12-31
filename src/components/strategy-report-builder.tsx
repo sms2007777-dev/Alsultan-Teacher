@@ -3,7 +3,8 @@ import { BookOpenCheck, ImagePlus, Printer, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { printHtmlDocument } from "@/lib/print";
+import { printHtmlDocument, reservePrintWindow } from "@/lib/print";
+import { strategyReportHtml } from "@/lib/strategy-report-print";
 import moeLogo from "@/assets/moe-official-logo.png";
 
 type Strategy = { name: string; category: string; purpose: string; steps: string[] };
@@ -48,7 +49,6 @@ const groups: Array<[string, Array<[string,string,string[]]>]> = [
 const strategies: Strategy[] = groups.flatMap(([category, items]) => items.map(([name,purpose,steps]) => ({
   name, category, purpose, steps
 })));
-const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]!));
 export function StrategyReportBuilder() {
   const [opened,setOpened]=useState(false), [query,setQuery]=useState(""), [chosen,setChosen]=useState(strategies[0]?.name??"");
   const [lesson,setLesson]=useState(""), [grade,setGrade]=useState(""), [section,setSection]=useState(""), [date,setDate]=useState(new Date().toISOString().slice(0,10));
@@ -58,14 +58,14 @@ export function StrategyReportBuilder() {
   const matches=strategies.filter(s=>`${s.name} ${s.category}`.includes(query.trim()));
   function addImages(files: FileList|null) { if(!files)return; Array.from(files).slice(0,8-images.length).forEach(file=>{if(!file.type.startsWith("image/"))return;const reader=new FileReader();reader.onload=()=>setImages(old=>[...old,{name:file.name,url:String(reader.result)}]);reader.readAsDataURL(file);}); }
   async function printReport(){ if(!lesson.trim()||!grade.trim()||!section.trim()||!date){return;}
-    const list=(heading:string,items:string[])=>`<h2>${heading}</h2><ol>${items.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`;
-    const photos=images.map((im,i)=>`<figure><img src="${im.url}" alt="صورة توثيقية ${i+1}"><figcaption>${esc(im.name)}</figcaption></figure>`).join("");
+    const tab = reservePrintWindow();
+    if (tab === null) return;
     let printFields: {dept?:string;school?:string} = {};
-    try { printFields = JSON.parse(localStorage.getItem("sultan-print-header-v1") || "{}"); } catch { /* use platform defaults */ }
-    const dept = esc(printFields.dept?.trim() || "بالمنطقة الشرقية");
-    const school = esc(printFields.school?.trim() || "مدرسة طارق بن زياد");
-    const html=`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير استراتيجية تعليمية</title><style>@font-face{font-family:"Thmanyah Sans";src:url("/fonts/thmanyahsans-Regular.woff2") format("woff2");font-weight:400;font-display:swap}@font-face{font-family:"Thmanyah Sans";src:url("/fonts/thmanyahsans-Medium.woff2") format("woff2");font-weight:500;font-display:swap}@font-face{font-family:"Thmanyah Sans";src:url("/fonts/thmanyahsans-Bold.woff2") format("woff2");font-weight:700;font-display:swap}body{font-family:"Thmanyah Sans",sans-serif;color:#172033;line-height:1.8;margin:18mm}h1{color:#173b63;text-align:center}.ph-row{display:flex;align-items:center;justify-content:center;gap:20px;padding:4px 0 8px;direction:rtl}.ph-logo{height:24mm;max-width:48mm;object-fit:contain}.ph-div{width:1.5px;align-self:stretch;background:#d7e2ee;min-height:22mm}.ph-side{font-size:10pt;line-height:1.75;font-weight:800;color:#245a7b;text-align:right}.ph-rule{border-top:1.5px solid #d7e2ee;margin:4px 0 10px}h2{color:#245a7b;border-bottom:1px solid #ccd5df;padding-bottom:4px;margin-top:22px}p,li{font-size:12pt}.meta{background:#f2f5f8;padding:12px;border-radius:8px}.tools{list-style:none;padding:0;margin:8px 0}.tools li{display:flex;align-items:flex-start;gap:10px;margin:7px 0;break-inside:avoid}.check{display:inline-block;width:5mm;height:5mm;border:1.4px solid #26364b;flex:0 0 5mm;margin-top:1mm}.photos{display:grid;grid-template-columns:1fr 1fr;gap:12px}figure{margin:0;break-inside:avoid}figure img{width:100%;max-height:230px;object-fit:contain}figcaption{text-align:center;font-size:10pt}@page{size:A4;margin:15mm}</style></head><body><header><div class="ph-row"><img class="ph-logo" src="${moeLogo}" alt="شعار وزارة التعليم"><span class="ph-div"></span><div class="ph-side"><div>المملكة العربية السعودية</div><div>وزارة التعليم</div><div>الإدارة العامة للتعليم ${dept}</div><div>${school}</div></div></div><h1>تقرير تنفيذ استراتيجية تعليمية</h1><div class="ph-rule"></div></header><div class="meta"><b>الاستراتيجية:</b> ${esc(strategy.name)}<br><b>المجال:</b> ${esc(strategy.category)}<br><b>الدرس:</b> ${esc(lesson)}<br><b>الصف:</b> ${esc(grade)}　<b>الشعبة:</b> ${esc(section)}<br><b>التاريخ:</b> ${esc(date)}</div><h2>تعريف الاستراتيجية</h2><p>${esc(strategy.name)}: ${esc(strategy.purpose)} وهي طريقة منظمة يمكن توظيفها لتحقيق نواتج التعلم المحددة في الدرس.</p>${list("أهداف الاستراتيجية",["تحقيق ناتج التعلم المرتبط بموضوع الدرس.","تنمية مشاركة المتعلمين والتفاعل الهادف.","تعزيز الفهم والتطبيق والتفكير.","توفير شواهد تساعد على متابعة تقدم المتعلمين."])}${list("خطوات التنفيذ",strategy.steps)}<h2>دور المعلم</h2><p>تهيئة بيئة التعلم، وشرح المهمة ومعايير النجاح، وتنظيم الوقت والأدوار، وتيسير التعلم، وملاحظة الأداء، وتقديم تغذية راجعة دون تقديم الإجابات نيابة عن المتعلمين.</p><h2>دور المتعلم</h2><p>المشاركة في المهمة، والتفاعل باحترام، وتوظيف المعرفة والمهارات، وتوضيح التفكير، ومراجعة العمل في ضوء التغذية الراجعة.</p><h2>الأدوات والوسائل</h2><ul class="tools">${["السبورة أو الشاشة","بطاقات وأنشطة مطبوعة","مصادر تعلم مناسبة","أدوات رقمية عند الحاجة"].map(item=>`<li><span class="check" aria-hidden="true"></span><span>${item}</span></li>`).join("")}</ul><h2>الأثر التعليمي المتوقع</h2><p>زيادة وضوح المفهوم ومشاركة المتعلمين وتحسن قدرتهم على أداء المهمة المستهدفة؛ ويُوثق الأثر الفعلي بعد التنفيذ من خلال شواهد وتقويم المعلم.</p><h2>ملاحظات المعلم</h2><p>${esc(notes||"لم تُضف ملاحظات.")}</p><h2>التوثيق المصور</h2><div class="photos">${photos||"<p>لا توجد صور مرفقة.</p>"}</div><p style="margin-top:30px">إعداد المعلم: ____________________　التوقيع: ____________________</p></body></html>`;
-    await printHtmlDocument(html);
+    try { printFields = JSON.parse(localStorage.getItem("sultan-print-header-v1") || "{}"); } catch { /* use existing defaults */ }
+    const html = strategyReportHtml({ strategy, lesson, grade, section, date, notes, images,
+      dept: printFields.dept?.trim() || "بالمنطقة الشرقية",
+      school: printFields.school?.trim() || "مدرسة طارق بن زياد", logo: moeLogo, origin: location.origin });
+    await printHtmlDocument(html, tab);
   }
   return <section className="rounded-xl border border-primary/20 bg-card p-4 sm:p-5 space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><div className="rounded-lg bg-primary/10 p-2 text-primary"><BookOpenCheck className="h-6 w-6"/></div><div><h3 className="font-bold text-lg">تقارير الاستراتيجيات التعليمية</h3><p className="text-sm text-muted-foreground">{strategies.length} استراتيجية تربوية جاهزة بمحتوى ثابت</p></div></div><Button onClick={()=>setOpened(v=>!v)}>{opened?"إغلاق المنشئ":"إنشاء تقرير استراتيجية"}</Button></div>
